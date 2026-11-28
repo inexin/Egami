@@ -193,7 +193,7 @@ catch (NotSupportedException e)
 
   <h3 id="Egami_Video_Containers_MovFormat_CanMux" data-uid="Egami.Video.Containers.MovFormat.CanMux">
   CanMux
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L59"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Egami.Video.Containers.ContainerFormat.html#Egami_Video_Containers_ContainerFormat_CreateMuxer_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TrackInfo__Egami_Video_MediaMetadata_Egami_Video_MediaContext_System_Boolean_">CreateMuxer(Stream, IReadOnlyList&lt;TrackInfo&gt;, MediaMetadata, MediaContext, bool)</a> is supported.</p>
@@ -383,6 +383,49 @@ file. With moov at the end the media goes straight to the output, which must be 
 
 
 
+  <a id="Egami_Video_Containers_MovFormat_StartTimecode_" data-uid="Egami.Video.Containers.MovFormat.StartTimecode*"></a>
+
+  <h3 id="Egami_Video_Containers_MovFormat_StartTimecode" data-uid="Egami.Video.Containers.MovFormat.StartTimecode">
+  StartTimecode
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L44"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the start timecode of the timecode (tmcd) track writers add, as SMPTE text: &quot;HH:MM:SS:FF&quot;, such as &quot;01:00:00:00&quot;,
+or with &quot;;&quot; (or &quot;.&quot;) before the frames, such as &quot;01:00:00;00&quot;, for drop-frame timecode at 29.97 or 59.94 frames a
+second. The track counts at the first video track's frame rate and runs as long as it; the video track refers to it, so
+players and editing applications show it. It takes the place of timecode tracks among the tracks given, which keep their
+track number and get this timecode. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) adds none and writes timecode tracks read from
+QuickTime or MP4 back with their own timecode. <a class="xref" href="Egami.Video.MediaInfo.html#Egami_Video_MediaInfo_Timecode">Timecode</a> reads it back.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? StartTimecode { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The text is not a timecode in that form, or has hours above 23, or minutes or seconds above 59.</p>
+</dd>
+  </dl>
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
 
@@ -391,7 +434,7 @@ file. With moov at the end the media goes straight to the output, which must be 
 
   <h3 id="Egami_Video_Containers_MovFormat_CreateMuxer_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TrackInfo__Egami_Video_MediaMetadata_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.Containers.MovFormat.CreateMuxer(System.IO.Stream,System.Collections.Generic.IReadOnlyList{Egami.Video.TrackInfo},Egami.Video.MediaMetadata,Egami.Video.MediaContext,System.Boolean)">
   CreateMuxer(Stream, IReadOnlyList&lt;TrackInfo&gt;, MediaMetadata, MediaContext, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a muxer that writes a QuickTime movie: ftyp with the qt brand, moov, a wide atom and one mdat; QuickTime media and
@@ -447,7 +490,12 @@ output that cannot seek and read back, the media waits in a temporary file.</p>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
     <dd><p>QuickTime cannot hold one of the tracks (AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis and the rest: the message names MP4 or
-Matroska instead), or <a class="xref" href="Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_MoovAtEnd">MoovAtEnd</a> is set and the stream cannot seek.</p>
+Matroska instead), or <a class="xref" href="Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_MoovAtEnd">MoovAtEnd</a> is set and the stream cannot seek, or <a class="xref" href="Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_StartTimecode">StartTimecode</a> is set
+and there is no video track with a known <a class="xref" href="Egami.Video.VideoTrackInfo.html#Egami_Video_VideoTrackInfo_FrameRate">FrameRate</a> to count it at.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><a class="xref" href="Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_StartTimecode">StartTimecode</a> does not exist at the video's frame rate: a frame past the last of a second, drop frame at a
+rate other than 29.97 or 59.94, or a frame number drop-frame timecode skips.</p>
 </dd>
   </dl>
 
@@ -457,7 +505,7 @@ Matroska instead), or <a class="xref" href="Egami.Video.Containers.MovFormat.htm
 
   <h3 id="Egami_Video_Containers_MovFormat_IsMatch_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Video.Containers.MovFormat.IsMatch(System.ReadOnlySpan{System.Byte})">
   IsMatch(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns whether the file's first bytes belong to this format.</p>
@@ -496,7 +544,7 @@ Matroska instead), or <a class="xref" href="Egami.Video.Containers.MovFormat.htm
 
   <h3 id="Egami_Video_Containers_MovFormat_OpenDemuxer_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.Containers.MovFormat.OpenDemuxer(System.IO.Stream,Egami.Video.MediaContext,System.Boolean)">
   OpenDemuxer(Stream, MediaContext, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MovFormat.cs/#L65"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a demuxer that reads packets from <code class="paramref">stream</code>, starting at its current position.</p>

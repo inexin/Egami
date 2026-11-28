@@ -133247,6 +133247,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.MovFormat.SignatureLength
   nameWithType: MovFormat.SignatureLength
+- uid: Egami.Video.Containers.MovFormat.StartTimecode
+  name: StartTimecode
+  href: api/Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_StartTimecode
+  commentId: P:Egami.Video.Containers.MovFormat.StartTimecode
+  fullName: Egami.Video.Containers.MovFormat.StartTimecode
+  nameWithType: MovFormat.StartTimecode
+- uid: Egami.Video.Containers.MovFormat.StartTimecode*
+  name: StartTimecode
+  href: api/Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_StartTimecode_
+  commentId: Overload:Egami.Video.Containers.MovFormat.StartTimecode
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MovFormat.StartTimecode
+  nameWithType: MovFormat.StartTimecode
 - uid: Egami.Video.Containers.Mp3Format
   name: Mp3Format
   href: api/Egami.Video.Containers.Mp3Format.html

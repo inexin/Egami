@@ -117,6 +117,14 @@ egami-video ffprobe -v error -show_entries format=duration -of default=noprint_w
 <td><code>remux --fragment=keyframe</code>, <code>encode --fragment=keyframe</code></td>
 </tr>
 <tr>
+<td><code>-f mov</code> (or a .mov output), <code>-f mp4</code></td>
+<td><code>--format mov</code> (QuickTime), <code>--format mp4</code> (ISO MP4)</td>
+</tr>
+<tr>
+<td><code>-timecode 01:00:00:00</code> (<code>;</code> before the frames for drop frame) with <code>-c copy</code>, <code>-metadata</code> or an image input</td>
+<td><code>--timecode</code> on <code>remux</code>, <code>metadata</code> or <code>encode</code></td>
+</tr>
+<tr>
 <td><code>-ss</code>, <code>-to</code>, <code>-t</code> with <code>-c copy</code></td>
 <td><code>trim</code></td>
 </tr>

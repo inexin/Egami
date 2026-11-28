@@ -385,6 +385,17 @@ give one of the two for its playlists only. Subtitle and data tracks are left ou
 <pre><code class="lang-sh">egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
 </code></pre>
+<h2 id="quicktime">QuickTime</h2>
+<p>A .mov output (or <code>--format mov</code>) is a QuickTime movie, as cameras and editing applications write them; <code>--format mp4</code> writes
+ISO MP4 whatever the extension. <code>--timecode</code> on <code>remux</code>, <code>encode</code> and <code>metadata</code> adds a timecode track that starts at a SMPTE
+timecode and counts at the video's frame rate: <code>01:00:00:00</code>, or <code>01:00:00;00</code> (<code>;</code> before the frames, quoted in the shell)
+for drop-frame timecode at 29.97 or 59.94 frames a second. It replaces a .mov input's timecode, which is kept otherwise. Tags
+such as TITLE, DATE, LOCATION, MAKE and MODEL are written as QuickTime meta keys too (com.apple.quicktime.make and the like),
+and <code>--set com.apple.quicktime.rating.user=5</code> writes that key. QuickTime has no fragmented layout, so <code>--fragment</code> to a .mov
+writes fragmented MP4.</p>
+<pre><code class="lang-sh">egami-video remux in.avi -o camera.mov --timecode 01:00:00:00
+egami-video metadata camera.mov -o tagged.mov --set TITLE=Harbour --set MAKE=Egami --timecode 10:00:00:00
+</code></pre>
 <h2 id="subtitles">Subtitles</h2>
 <p><code>subs</code> works on text subtitles: SRT, WebVTT and ASS (SSA is read and written as ASS). <code>subs convert</code> writes another format, named
 by <code>-o</code>'s extension or <code>--format</code>; what the target cannot hold, such as ASS colours in WebVTT, is left out and reported once per
