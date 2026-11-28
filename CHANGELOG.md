@@ -3,6 +3,15 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Egami.Fonts 1.6.0 (unreleased)
+
+- `ParagraphStyle.LineHeightStep` rounds every line box up to a whole multiple of the step, the extra split half above and
+  half below, as on a word processor's document grid (the idea of CSS Rhythmic Sizing's `line-height-step`). It applies
+  after the `Strut` and before `MaxHeight` and `TrimEdges`.
+- `TextDecoration.SkipTrailingSpaces` leaves the spaces at the end of a line undecorated, at a wrap or before a forced
+  break, as word processors do; no-break spaces and tabs stay decorated. Off by default, so lines are decorated as in
+  Chromium.
+
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
 A preview of the next release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic,
@@ -636,6 +645,22 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   writes their sample descriptions and samples back byte for byte. `RawVideoCodec` decodes and encodes the "raw " layout.
 - A Motion JPEG track read from QuickTime as mjpa (or dmb1, AVDJ) keeps that type when written to a QuickTime movie; other
   Motion JPEG tracks are written as jpeg.
+
+## Egami.Video.Drawing 1.4.0 (unreleased)
+
+A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.
+
+- `SubtitleRenderer` draws the cues of a `SubtitleDocument` into a `YuvVideoFrame`'s planes, in its own matrix, range and bit
+  depth (8 to 16 bits, 4:2:0, 4:2:2 and 4:4:4; PQ and HLG with white at 203 cd/m²), or onto a `Raster<Rgba8>` at a time.
+- Laid out with Egami.Fonts as libass lays it out: ASS styles (font, size, bold, italic, underline, strikeout, colors with
+  alpha, outline and shadow or the opaque box, `ScaleX` and `ScaleY`, spacing, the nine alignments, margins) scaled from
+  `PlayResX` and `PlayResY`, span styles, `\N` breaks and libass's wrapping for each `WrapStyle`. SRT cues look as FFmpeg
+  draws them; WebVTT cues get the W3C default look.
+- Each cue is drawn once and kept while it shows: frames whose cues have not changed allocate nothing.
+- `SubtitleBurnIn` (an `IVideoFilter`) and `SubtitleRenderer.AsEffect` (for `EditEffect.Of`).
+- `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts`, `Fallback`, `ForceStyle` and `AuthoredSize`. Missing fonts
+  and features not drawn yet (positioning and animation tags, WebVTT cue settings, regions, collisions, attached fonts) are
+  reported through `MediaContext.Warnings`.
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 

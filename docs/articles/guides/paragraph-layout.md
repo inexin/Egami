@@ -174,7 +174,7 @@ the line box's top, bottom or middle. Bidi, line breaking and indexes treat it a
 
 `ParagraphStyle` holds the rest: the `DefaultStyle`, the paragraph `Direction`, `TextAlign`, `TextAlignLast` and `TextJustify`,
 the `LineBreakOptions` in `LineBreaking`, `LineFill` (greedy or balanced), the `Hyphen` and `Ellipsis` strings, `MaxLines` and
-`MaxHeight`, a `Strut`, `TrimEdges`, `TabSize` or `TabStop`s with their `TabAlignment`, the `WritingMode` and
+`MaxHeight`, a `Strut`, a `LineHeightStep`, `TrimEdges`, `TabSize` or `TabStop`s with their `TabAlignment`, the `WritingMode` and
 `TextOrientation`, and the font `Fallback`.
 
 `Paragraph.Create` prepares the text once: it resolves the styles, finds the bidi levels and break opportunities, splits the text
@@ -238,6 +238,10 @@ Line boxes follow CSS Inline Layout 3, with the numbers browsers use:
   the top half rounded down. A `BaselineShift` moves the box down (or up, when negative).
 - Every line also holds the root inline box, from the paragraph's `DefaultStyle`, as CSS's strut does; a `Strut` adds a
   minimum box of its own, and with `Force` it alone sets every line box, for line grids.
+- `LineHeightStep` rounds each line box up to a whole multiple of the step (the idea of CSS Rhythmic Sizing's
+  `line-height-step`), the extra split half above and half below, so text sits centred in its rows as on a word processor's
+  document grid. It applies after the strut, forced or not, and before `MaxHeight` and `TrimEdges`; in vertical text it
+  rounds the column width.
 - Placeholders sit by their alignment: on the baseline at an offset, above or below it, or at the middle (half the default
   font's x-height above the baseline, as CSS's `middle`); boxes aligned to the line's top or bottom stretch it last.
 - `TrimEdges` drops the space above the first line's text and below the last one's (CSS `text-box-trim`).
@@ -345,6 +349,10 @@ Positions follow Chromium's `text-decoration` rules rather than the font's under
 font size, floored to whole pixels; the underline sits half a thickness below the baseline (or `UnderlineOffset` below it);
 the overline on the ascent; the line-through a third of the ascent up. Thicknesses, positions and skip-ink gaps equal
 Chromium's ink within half a pixel on sans and serif text. Vertical layouts have no decorations yet.
+
+Like Chromium, lines are decorated up to the end of a line, spaces included; only the line break itself is left out. With
+`SkipTrailingSpaces`, a decoration leaves out the spaces at the end of a line, at a wrap or before a forced break, as word
+processors do. No-break spaces and tabs stay decorated, so an underlined tab still draws a signature line.
 
 ### Drawing paragraphs
 
@@ -463,6 +471,13 @@ needs them.
 
 With `SpaceShrink`, a line that would overflow by a little shrinks its word spaces and keeps the next word, so justified text
 takes fewer lines and its spaces vary less between loose and tight lines.
+
+### Lines on a document grid
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#line-grid)]
+
+The 24-point heading takes two 18-point rows and the body line one, each centred in its rows; the heading's underline stops
+at its last letter.
 
 ### Justified lines before a line break, as in Word
 

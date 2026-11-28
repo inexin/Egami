@@ -197,3 +197,7 @@ static Egami.Fonts.Layout.TextEmphasis.operator !=(Egami.Fonts.Layout.TextEmphas
 static Egami.Fonts.Layout.TextEmphasis.operator ==(Egami.Fonts.Layout.TextEmphasis? left, Egami.Fonts.Layout.TextEmphasis? right) -> bool
 ~override Egami.Fonts.Layout.TextCombine.Equals(object obj) -> bool
 ~override Egami.Fonts.Layout.TextCombine.ToString() -> string
+Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.get -> float?
+Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.init -> void
+Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces.get -> bool
+Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces.init -> void

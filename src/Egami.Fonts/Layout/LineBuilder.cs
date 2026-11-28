@@ -1269,7 +1269,7 @@ internal sealed partial class LineBuilder
         }
 
         float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
-        (float ascent, float descent) = LineMetrics(pieces, start, rubies);
+        (float ascent, float descent) = Stepped(LineMetrics(pieces, start, rubies));
         return new LineDraft
         {
             Start = start,
@@ -1768,6 +1768,22 @@ internal sealed partial class LineBuilder
         }
 
         return (ascent, descent);
+    }
+
+    /// <summary>
+    /// A line box rounded up to a whole number of <see cref="ParagraphStyle.LineHeightStep"/>s, the extra split evenly above and
+    /// below; unchanged without a step. A line already a whole number of steps tall keeps its height.
+    /// </summary>
+    private (float Ascent, float Descent) Stepped((float Ascent, float Descent) box)
+    {
+        if (_paragraph.Style.LineHeightStep is not float step)
+        {
+            return box;
+        }
+
+        float height = box.Ascent + box.Descent;
+        float extra = (MathF.Ceiling((height / step) - 1e-4f) * step) - height;
+        return extra > 0 ? (box.Ascent + (extra / 2), box.Descent + (extra / 2)) : box;
     }
 
     /// <summary>The root inline box: the default style's primary font and line height.</summary>
@@ -2551,6 +2567,7 @@ internal sealed partial class LineBuilder
         }
 
         (float ascent, float descent) = LineMetrics(runs, line.Start, kept.Rubies);
+        (float Ascent, float Descent) stepped = Stepped((Math.Max(ascent, line.Ascent), Math.Max(descent, line.Descent)));
         return new LineDraft
         {
             Start = line.Start,
@@ -2559,8 +2576,8 @@ internal sealed partial class LineBuilder
             Runs = runs,
             ContentWidth = Measure(line.Start, content) + advance,
             HangWidth = 0,
-            Ascent = Math.Max(ascent, line.Ascent),
-            Descent = Math.Max(descent, line.Descent),
+            Ascent = stepped.Ascent,
+            Descent = stepped.Descent,
             ParagraphLevel = kept.ParagraphLevel,
             ContentEnd = content,
             Ellipsized = true,

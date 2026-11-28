@@ -16,6 +16,7 @@ public sealed record class ParagraphStyle
     private readonly float _tabSize = 8;
     private readonly int? _maxLines;
     private readonly float? _maxHeight;
+    private readonly float? _lineHeightStep;
     private readonly float _spaceShrink;
     private readonly RubyOptions _ruby = RubyOptions.Default;
 
@@ -146,6 +147,20 @@ public sealed record class ParagraphStyle
 
     /// <summary>Gets the minimum (or, with <see cref="Strut.Force"/>, exact) line box every line has.</summary>
     public Strut? Strut { get; init; }
+
+    /// <summary>
+    /// Gets the unit every line box's height is rounded up to a whole multiple of, in canvas units, or null to leave heights
+    /// as they are (the idea of CSS Rhythmic Sizing's <c>line-height-step</c>, and of a word processor's line grid). The
+    /// extra space goes half above and half below the line's content, so text sits centred in its rows. It applies after
+    /// <see cref="Strut"/>, forced or not, and before <see cref="MaxHeight"/> and <see cref="TrimEdges"/> (a trimmed
+    /// edge is trimmed from the stepped line). In vertical writing it rounds the line's block size, the column's width.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is 0, negative or not finite.</exception>
+    public float? LineHeightStep
+    {
+        get => _lineHeightStep;
+        init => _lineHeightStep = value is null || (float.IsFinite(value.Value) && value > 0) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A step is more than 0.");
+    }
 
     /// <summary>Gets whether the first line's space above its ascent and the last line's below its descent are dropped
     /// (CSS <c>text-box-trim</c>).</summary>
