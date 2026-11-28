@@ -2824,6 +2824,12 @@ static void InstanceFont(Stream stream)
         return;
     }
 
+    if (face.Outlines == Egami.Fonts.FontOutlines.None)
+    {
+        // Documented: a face without outlines has none to subset (ArgumentException).
+        return;
+    }
+
     foreach (Egami.Fonts.Typeface at in Positions(face, data).Skip(1).Take(2))
     {
         ushort[] glyphs = [.. Enumerable.Range(0, Math.Min(at.GlyphCount, 24)).Select(g => (ushort)g)];

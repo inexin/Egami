@@ -13,6 +13,8 @@ namespace Egami.Fonts.Subsetting;
 /// </summary>
 internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, GlyphRemap glyphs, Func<int, int> lookupMap, bool gpos, VariationBake? bake = null)
 {
+    private readonly Dictionary<int, PairPos2Info> _pairPos2 = [];
+
     private ReadOnlySpan<byte> D => data.Span;
 
     /// <summary>The subtable of a lookup type (never an extension) at <paramref name="t"/>.</summary>
@@ -705,62 +707,83 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             return false;
         }
 
-        if (covered.Count == 0 && !AddCovered(first, covered))
+        PairPos2Info a = PairPos2(first), b = PairPos2(next);
+        if (!a.InRange || !b.InRange || !a.Second.AsSpan().SequenceEqual(b.Second))
         {
             return false;
         }
 
-        if (!SecondClasses(first).SequenceEqual(SecondClasses(next)))
+        if (covered.Count == 0)
         {
-            return false;
+            covered.UnionWith(a.Covered);
         }
 
-        var mine = new HashSet<int>();
-        if (!AddCovered(next, mine) || mine.Overlaps(covered))
+        foreach (int old in b.Covered)
         {
-            return false;
-        }
-
-        covered.UnionWith(mine);
-        return true;
-    }
-
-    // Adds a PairPos format 2 subtable's kept first glyphs; false when one has a class past its matrix.
-    private bool AddCovered(int t, HashSet<int> covered)
-    {
-        ReadOnlySpan<byte> d = D;
-        int classDef1 = Off16(d, t, t + 8);
-        int class1Count = U16(d, t + 12);
-        foreach ((int old, _) in LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs))
-        {
-            if (classDef1 != 0 && ClassOf(d, classDef1, (uint)old) >= class1Count)
+            if (covered.Contains(old))
             {
                 return false;
             }
-
-            covered.Add(old);
         }
 
+        covered.UnionWith(b.Covered);
         return true;
     }
 
-    // The kept glyphs' second classes as a PairPos format 2 subtable writes them, and how many there are.
-    private List<(int Glyph, int Class)> SecondClasses(int t)
+    // What merging needs of a PairPos format 2 subtable, read once.
+    private PairPos2Info PairPos2(int t)
     {
+        if (_pairPos2.TryGetValue(t, out PairPos2Info? info))
+        {
+            return info;
+        }
+
         ReadOnlySpan<byte> d = D;
+        int classDef1 = Off16(d, t, t + 8);
+        int class1Count = U16(d, t + 12);
+        List<(int Old, int Index)> coveredGlyphs = LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs);
+        int[] covered = new int[coveredGlyphs.Count];
+        int[] rows = new int[coveredGlyphs.Count];
+        bool inRange = true;
+        for (int i = 0; i < covered.Length; i++)
+        {
+            int old = coveredGlyphs[i].Old;
+            int class1 = classDef1 == 0 ? 0 : ClassOf(d, classDef1, (uint)old);
+            inRange &= class1 < class1Count;
+            covered[i] = old;
+            rows[i] = class1;
+        }
+
+        Array.Sort(rows);
+        int distinct = 0;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (distinct == 0 || rows[distinct - 1] != rows[i])
+            {
+                rows[distinct++] = rows[i];
+            }
+        }
+
+        // The kept glyphs' second classes as the subtable writes them, after how many there are.
         int classDef2 = Off16(d, t, t + 10);
         var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), U16(d, t + 14));
-        List<(int, int)> entries = [(-1, classes2.Count)];
+        List<(int, int)> second = [(-1, classes2.Count)];
         if (classDef2 != 0)
         {
             foreach ((int old, int klass) in LayoutCommon.Classed(d, classDef2, glyphs))
             {
-                entries.Add((old, classes2.Map(klass)));
+                second.Add((old, classes2.Map(klass)));
             }
         }
 
-        return entries;
+        info = new PairPos2Info(covered, inRange, [.. second], rows[..distinct], classes2.Count);
+        _pairPos2[t] = info;
+        return info;
     }
+
+    // A PairPos format 2 subtable's kept first glyphs, whether their classes are all within its matrix, its kept second classes,
+    // its kept first glyphs' classes in order, and how many second classes it keeps.
+    private sealed record PairPos2Info(int[] Covered, bool InRange, (int Glyph, int Class)[] Second, int[] Rows, int Classes2);
 
     /// <summary>
     /// PairPos format 2 subtables that <see cref="CanMergePairPos2"/> allows, written as one: the first glyphs of each with
@@ -789,12 +812,12 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             }
 
             int classDef1 = Off16(d, t, t + 8);
-            List<int> rowClasses = RowClasses(t, rows.Count == 0);
+            int[] rowClasses = RowClasses(t, rows.Count == 0);
             int first = rows.Count;
             foreach ((int old, _) in glyphsCovered)
             {
                 covered.Add(glyphs.Map(old));
-                int now = first + rowClasses.IndexOf(classDef1 == 0 ? 0 : ClassOf(d, classDef1, (uint)old));
+                int now = first + Array.IndexOf(rowClasses, classDef1 == 0 ? 0 : ClassOf(d, classDef1, (uint)old));
                 if (now > 0)
                 {
                     classes1.Add((glyphs.Map(old), now));
@@ -841,32 +864,18 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     public int PairPos2MatrixSize(int t, int rows)
     {
         ReadOnlySpan<byte> d = D;
-        int classDef2 = Off16(d, t, t + 10);
-        var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), U16(d, t + 14));
         int values = ValueLength(Baked(U16(d, t + 4) & 0xFF)) + ValueLength(Baked(U16(d, t + 6) & 0xFF));
-        return rows * classes2.Count * values * 2;
+        return rows * PairPos2(t).Classes2 * values * 2;
     }
 
     /// <summary>The rows a PairPos format 2 subtable adds to a merged matrix.</summary>
-    public int PairPos2Rows(int t, bool first) => RowClasses(t, first).Count;
+    public int PairPos2Rows(int t, bool first) => RowClasses(t, first).Length;
 
     // The first classes of a subtable's kept first glyphs, in order: those of a merged matrix's first subtable from class 0.
-    private List<int> RowClasses(int t, bool first)
+    private int[] RowClasses(int t, bool first)
     {
-        ReadOnlySpan<byte> d = D;
-        int classDef1 = Off16(d, t, t + 8);
-        var used = new SortedSet<int>();
-        if (first)
-        {
-            used.Add(0);
-        }
-
-        foreach ((int old, _) in LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs))
-        {
-            used.Add(classDef1 == 0 ? 0 : ClassOf(d, classDef1, (uint)old));
-        }
-
-        return [.. used];
+        int[] rows = PairPos2(t).Rows;
+        return first && (rows.Length == 0 || rows[0] != 0) ? [0, .. rows] : rows;
     }
 
     private OtObject? CursivePos(int t)

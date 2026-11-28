@@ -1,3 +1,5 @@
+using System.Buffers;
+
 using Egami.Fonts.Cff;
 using Egami.Fonts.Parsing;
 
@@ -37,9 +39,18 @@ internal sealed class CharStringWriter
     private readonly bool _allowSeac;
 
     private readonly HashSet<CharStringId> _inline = [];
-    private readonly Dictionary<CharStringId, Frame> _subrs = [];
+    private readonly Dictionary<CharStringId, Encoded> _subrs = [];
     private readonly List<Frame> _frames = [];
-    private readonly Stack<Frame> _pool = [];
+    // The frames a writer on this thread used before, their lists grown already.
+    [ThreadStatic]
+    private static Stack<Frame>? t_pool;
+
+    private readonly Stack<Frame> _pool = TakePool();
+    private readonly ByteWriter _out = new(256);
+    private readonly List<Token> _written = [];
+    private readonly List<(int At, CharStringId Callee)> _calls = [];
+    private readonly List<(CharStringId Id, Encoded Encoded)> _calledEncoded = [];
+    private double? _widthOperand;
     private readonly List<CharStringId> _marked = [];
     private readonly List<CharStringId> _seen = [];
     private readonly List<(CharStringId Id, Frame Frame)> _called = [];
@@ -59,6 +70,7 @@ internal sealed class CharStringWriter
     private double? _width;
     private bool _ended;
     private bool _abort;
+    private bool _moved;
 
     public CharStringWriter(CffFont font, float[]? scalars, bool round, bool dropHints, bool allowSeac)
     {
@@ -107,13 +119,13 @@ internal sealed class CharStringWriter
     /// </summary>
     public void Write(ushort[] oldIds, Dictionary<ushort, ushort> map, Func<int, double?>? width, Func<int, double?, byte[]> fallback)
     {
-        var roots = new Frame?[oldIds.Length];
+        var roots = new Encoded?[oldIds.Length];
         var widths = new double?[oldIds.Length];
 
         // What each glyph's last run called, and how many subroutines were marked to inline before it: a glyph runs again in a
         // later pass only when one it called was marked since.
         var seen = new CharStringId[]?[oldIds.Length];
-        var called = new (CharStringId, Frame)[]?[oldIds.Length];
+        var called = new (CharStringId, Encoded)[]?[oldIds.Length];
         var markedAt = new int[oldIds.Length];
         bool inlineAllBefore = false;
         for (int pass = 0; ; pass++)
@@ -132,8 +144,8 @@ internal sealed class CharStringWriter
 
                 if (!rerunAll && seen[g] is CharStringId[] ids && !MarkedSince(ids, markedAt[g]))
                 {
-                    _called.Clear();
-                    _called.AddRange(called[g]!);
+                    _calledEncoded.Clear();
+                    _calledEncoded.AddRange(called[g]!);
                     Commit();
                     continue;
                 }
@@ -143,33 +155,36 @@ internal sealed class CharStringWriter
                 {
                     int inlined = _inline.Count;
                     markedAt[g] = _marked.Count;
-                    roots[g] = Run(old);
+                    roots[g] = Run(old, last: tries >= MaxPasses, width);
+                    if (_inline.Count != inlined && tries < MaxPasses)
+                    {
+                        // Run again with the new subroutines inlined; this run's charstrings are not kept.
+                        continue;
+                    }
+
                     if (roots[g] is null)
                     {
                         widths[g] = width?.Invoke(old);
-                        _called.Clear();
+                        _calledEncoded.Clear();
                     }
                     else
                     {
-                        widths[g] = width is null ? _width : width(old);
+                        widths[g] = _widthOperand;
                     }
 
-                    if (_inline.Count == inlined || tries >= MaxPasses)
-                    {
-                        break;
-                    }
+                    break;
                 }
 
                 seen[g] = [.. _seen];
-                called[g] = [.. _called];
+                called[g] = [.. _calledEncoded];
                 Commit();
             }
 
             if (!_changed)
             {
                 // Stable: inline the subroutines that cost more kept than inlined, and run again if any.
-                Dictionary<CharStringId, int> counts = StaticCounts(roots);
-                foreach ((CharStringId id, Frame frame) in _subrs)
+                Dictionary<CharStringId, int> counts = StaticCounts(roots, _subrs);
+                foreach ((CharStringId id, Encoded frame) in _subrs)
                 {
                     int calls = counts.GetValueOrDefault(id);
                     if (calls == 0)
@@ -177,7 +192,7 @@ internal sealed class CharStringWriter
                         continue;
                     }
 
-                    int body = EncodedSize(frame);
+                    int body = frame.Size;
                     if (calls == 1 || body * (calls - 1) <= (2 * calls) + 3)
                     {
                         Mark(id);
@@ -187,6 +202,7 @@ internal sealed class CharStringWriter
                 if (!_changed)
                 {
                     Finish(oldIds, map, roots, widths, counts, fallback);
+                    ReturnPool();
                     return;
                 }
             }
@@ -196,6 +212,28 @@ internal sealed class CharStringWriter
                 _inlineAll = true;
             }
         }
+    }
+
+    private static Stack<Frame> TakePool()
+    {
+        Stack<Frame> pool = t_pool ?? [];
+        t_pool = null;
+        return pool;
+    }
+
+    private void ReturnPool()
+    {
+        const int MaxFrames = 64;
+        foreach (Frame frame in _frames)
+        {
+            if (_pool.Count < MaxFrames)
+            {
+                _pool.Push(frame);
+            }
+        }
+
+        _frames.Clear();
+        t_pool = _pool;
     }
 
     // Whether a subroutine of ids was marked to inline after the first `from` marks.
@@ -212,7 +250,7 @@ internal sealed class CharStringWriter
         return false;
     }
 
-    private void Finish(ushort[] oldIds, Dictionary<ushort, ushort> map, Frame?[] roots, double?[] widths, Dictionary<CharStringId, int> counts, Func<int, double?, byte[]> fallback)
+    private void Finish(ushort[] oldIds, Dictionary<ushort, ushort> map, Encoded?[] roots, double?[] widths, Dictionary<CharStringId, int> counts, Func<int, double?, byte[]> fallback)
     {
         // Numbers: the most called first, so they take the shortest operands.
         var globalIds = new List<CharStringId>();
@@ -259,25 +297,13 @@ internal sealed class CharStringWriter
                 continue;
             }
 
-            if (roots[g] is not Frame root)
+            if (roots[g] is not Encoded root)
             {
                 Glyphs[g] = fallback(old, widths[g]);
                 continue;
             }
 
-            var w = new ByteWriter(64);
-            if (widths[g] is double operand)
-            {
-                CffEncoding.CharStringNumber(w, operand);
-            }
-
-            Encode(root, w, Operand, glyph: true, widths[g] is not null);
-            if (!root.Ends)
-            {
-                w.U8(14);
-            }
-
-            Glyphs[g] = w.ToArray();
+            Glyphs[g] = root.Write(_out, Operand, root.Ends ? -1 : 14);
         }
 
         GlobalSubrs.AddRange(globalIds.Select(_ => Array.Empty<byte>()));
@@ -288,15 +314,8 @@ internal sealed class CharStringWriter
 
         foreach ((CharStringId id, int number) in numbers)
         {
-            Frame frame = _subrs[id];
-            var w = new ByteWriter(32);
-            Encode(frame, w, Operand, glyph: false, width: false);
-            if (frame.LastKind() != Kind.End)
-            {
-                w.U8(11);
-            }
-
-            (id.Kind == CharStringKind.Global ? GlobalSubrs : LocalSubrs[id.FontDict])[number] = w.ToArray();
+            Encoded frame = _subrs[id];
+            (id.Kind == CharStringKind.Global ? GlobalSubrs : LocalSubrs[id.FontDict])[number] = frame.Write(_out, Operand, frame.EndsWithEndchar ? -1 : 11);
         }
     }
 
@@ -312,21 +331,18 @@ internal sealed class CharStringWriter
     }
 
     // How many calls of each kept subroutine the written charstrings hold.
-    private Dictionary<CharStringId, int> StaticCounts(Frame?[] roots)
+    private static Dictionary<CharStringId, int> StaticCounts(Encoded?[] roots, Dictionary<CharStringId, Encoded> subrs)
     {
         var counts = new Dictionary<CharStringId, int>();
-        void Count(Frame frame)
+        void Count(Encoded frame)
         {
-            foreach (Token token in frame.Tokens)
+            foreach ((_, CharStringId callee) in frame.Calls)
             {
-                if (token.Kind == Kind.Call)
-                {
-                    counts[token.Callee] = counts.GetValueOrDefault(token.Callee) + 1;
-                }
+                counts[callee] = counts.GetValueOrDefault(callee) + 1;
             }
         }
 
-        foreach (Frame? root in roots)
+        foreach (Encoded? root in roots)
         {
             if (root is not null)
             {
@@ -334,7 +350,7 @@ internal sealed class CharStringWriter
             }
         }
 
-        foreach (Frame frame in _subrs.Values)
+        foreach (Encoded frame in subrs.Values)
         {
             Count(frame);
         }
@@ -342,15 +358,9 @@ internal sealed class CharStringWriter
         return counts;
     }
 
-    private static int EncodedSize(Frame frame)
-    {
-        var w = new ByteWriter(32);
-        Encode(frame, w, _ => 0, glyph: false, width: false);
-        return w.Length + 1;
-    }
-
-    // The glyph's root frame, or null when the writer does not model it and the caller draws it instead.
-    private Frame? Run(int glyph)
+    // The glyph's root frame; null when the writer does not model it (the caller draws it) or, unless last, when the run marked
+    // subroutines to inline (it runs again).
+    private Encoded? Run(int glyph, bool last, Func<int, double?>? width)
     {
         if ((uint)glyph >= (uint)_font.GlyphCount)
         {
@@ -365,6 +375,7 @@ internal sealed class CharStringWriter
         _width = null;
         _ended = false;
         _abort = false;
+        _moved = false;
         _vsindex = _font.Privates[_fontDict].VsIndex;
 
         // The frames of the run before were copied out: their lists are used again.
@@ -377,39 +388,37 @@ internal sealed class CharStringWriter
         _called.Clear();
         _seen.Clear();
         Frame root = NewFrame(new CharStringId(CharStringKind.Glyph, _fontDict, glyph), -1);
+        int marked = _marked.Count;
         Execute(_font.CharStrings[glyph], 0, root);
-        if (_abort)
+        if (_abort || (_marked.Count != marked && !last))
         {
+            // Drawn by the caller, or run again with what it marked inlined.
             return null;
         }
 
-        // Each frame copied out with what it writes only: operands nothing took and those left out go.
-        var compact = new Frame[_frames.Count];
-        for (int f = 0; f < compact.Length; f++)
+        // Each charstring encoded but for its calls' operands, numbered once the kept subroutines are known; the glyph's after
+        // its width operand.
+        _widthOperand = width is null ? _width : width(glyph);
+        Encoded encoded = Encode(root, _widthOperand);
+        _calledEncoded.Clear();
+        foreach ((CharStringId id, Frame child) in _called)
         {
-            compact[f] = _frames[f].Compact();
+            _calledEncoded.Add((id, Encode(child, null)));
         }
 
-        for (int c = 0; c < _called.Count; c++)
-        {
-            _called[c] = (_called[c].Id, compact[_called[c].Frame.Serial]);
-        }
-
-        root = compact[0];
-
-        return root;
+        return encoded;
     }
 
     // Each kept subroutine's charstring must be the one its other calls wrote.
     private void Commit()
     {
-        foreach ((CharStringId id, Frame child) in _called)
+        foreach ((CharStringId id, Encoded child) in _calledEncoded)
         {
-            if (child.LastKind() is null)
+            if (child.Empty)
             {
                 Mark(id);
             }
-            else if (_subrs.TryGetValue(id, out Frame? before))
+            else if (_subrs.TryGetValue(id, out Encoded? before))
             {
                 if (!before.SameAs(child))
                 {
@@ -422,7 +431,7 @@ internal sealed class CharStringWriter
             }
         }
 
-        _called.Clear();
+        _calledEncoded.Clear();
     }
 
     private Frame NewFrame(CharStringId id, int parent)
@@ -899,6 +908,16 @@ internal sealed class CharStringWriter
 
     private void PathOp(Frame frame, int op)
     {
+        bool move = op is 21 or 22 or 4;
+        if ((!move && !_moved) || !ValidCount(op, _sp))
+        {
+            // A path before the first move, or operands the operator does not take whole: the caller draws the glyph as the
+            // interpreter does.
+            Abort();
+            return;
+        }
+
+        _moved |= move;
         if (Take(frame, 0))
         {
             Decompose(op, _stack, frame, Mode.Write);
@@ -960,6 +979,24 @@ internal sealed class CharStringWriter
     }
 
     // The segments of a path operator, written as values or only moving the pen.
+    // Whether a path operator takes exactly n operands (after the width).
+    private static bool ValidCount(int op, int n) => op switch
+    {
+        21 => n == 2,
+        22 or 4 => n == 1,
+        5 => n >= 2 && n % 2 == 0,
+        6 or 7 => n >= 1,
+        8 => n >= 6 && n % 6 == 0,
+        24 => n >= 8 && (n - 2) % 6 == 0,
+        25 => n >= 8 && n % 2 == 0,
+        26 or 27 or 30 or 31 => n >= 4 && n % 4 is 0 or 1,
+        1234 => n == 7,
+        1235 => n == 13,
+        1236 => n == 9,
+        1237 => n == 11,
+        _ => false,
+    };
+
     private void Decompose(int op, double[] s, Frame f, Mode mode)
     {
         int sp = _sp;
@@ -1296,10 +1333,34 @@ internal sealed class CharStringWriter
 
     private static CorruptDataException Error(string problem) => FontErrors.Corrupt(-1, problem);
 
-    // Writes a charstring's tokens, operators with their shortest forms; the first may carry the glyph's width before it.
-    private static void Encode(Frame frame, ByteWriter w, Func<CharStringId, int> subr, bool glyph, bool width)
+    // A charstring's encoding, the width operand first when it has one.
+    private Encoded Encode(Frame frame, double? width)
     {
-        List<Token> tokens = frame.Written();
+        _written.Clear();
+        foreach (Token token in frame.Tokens)
+        {
+            if (token.Kind is not (Kind.Pending or Kind.Skip))
+            {
+                _written.Add(token);
+            }
+        }
+
+        ByteWriter w = _out;
+        w.Clear();
+        _calls.Clear();
+        if (width is double operand)
+        {
+            CffEncoding.CharStringNumber(w, operand);
+        }
+
+        Encode(frame, _written, w, _calls, width is not null);
+        return new Encoded(w.ToArray(), _calls.Count == 0 ? [] : [.. _calls], frame.Ends, _written.Count > 0 && _written[^1].Kind == Kind.End);
+    }
+
+    // Writes the tokens that write something, operators with their shortest forms; each call's operand is left out and its
+    // position recorded. The first operator may carry the glyph's width before it.
+    private static void Encode(Frame frame, List<Token> tokens, ByteWriter w, List<(int At, CharStringId Callee)> calls, bool width)
+    {
         List<double> v = frame.Values;
         int reserved = width ? 1 : 0;
         for (int i = 0; i < tokens.Count; i++)
@@ -1312,20 +1373,8 @@ internal sealed class CharStringWriter
                     break;
                 case Kind.Move:
                     {
-                        // Moves with nothing between them are one move; a glyph's last move draws nothing.
+                        // Every move is kept, even one that draws nothing: the interpreter gives it as a contour of its own.
                         double dx = v[token.Start], dy = v[token.Start + 1];
-                        while (i + 1 < tokens.Count && tokens[i + 1].Kind == Kind.Move)
-                        {
-                            i++;
-                            dx += v[tokens[i].Start];
-                            dy += v[tokens[i].Start + 1];
-                        }
-
-                        if (glyph && reserved == 0 && (i + 1 == tokens.Count || tokens[i + 1].Kind == Kind.End))
-                        {
-                            break;
-                        }
-
                         if (dy == 0)
                         {
                             CffEncoding.CharStringNumber(w, dx);
@@ -1414,7 +1463,7 @@ internal sealed class CharStringWriter
                     w.U8(14);
                     break;
                 case Kind.Call:
-                    CffEncoding.CharStringInteger(w, subr(token.Callee));
+                    calls.Add((w.Length, token.Callee));
                     w.U8(token.Code);
                     break;
                 case Kind.Raw:
@@ -1486,14 +1535,15 @@ internal sealed class CharStringWriter
     {
         int n = to - from;
         Span<int> cost = n <= 256 ? stackalloc int[n + 1] : new int[n + 1];
-        var choice = new (Form Form, int Count)[n];
+        (Form Form, int Count)[] choice = ArrayPool<(Form, int)>.Shared.Rent(n);
         cost[n] = 0;
 
         // Each segment's values, their sizes and whether it is a curve, read once.
-        double[] values = new double[n * 6];
-        int[] sizes = new int[n * 6];
-        int[] sums = new int[n];
-        bool[] curves = new bool[n];
+        double[] values = ArrayPool<double>.Shared.Rent(n * 6);
+        int[] sizes = ArrayPool<int>.Shared.Rent(n * 6);
+        int[] sums = ArrayPool<int>.Shared.Rent(n);
+        bool[] curves = ArrayPool<bool>.Shared.Rent(n);
+        Array.Clear(sums, 0, n);
         for (int s = 0; s < n; s++)
         {
             Token token = tokens[from + s];
@@ -1766,6 +1816,12 @@ internal sealed class CharStringWriter
                     }
             }
         }
+
+        ArrayPool<(Form, int)>.Shared.Return(choice);
+        ArrayPool<double>.Shared.Return(values);
+        ArrayPool<int>.Shared.Return(sizes);
+        ArrayPool<int>.Shared.Return(sums);
+        ArrayPool<bool>.Shared.Return(curves);
     }
 
     // The bytes CffEncoding.CharStringNumber writes for a value.
@@ -1781,6 +1837,49 @@ internal sealed class CharStringWriter
     }
 
     private readonly record struct Token(Kind Kind, int Code, int Start, int Count, int MaskStart = 0, int MaskLength = 0, CharStringId Callee = default);
+
+    // A charstring as written but for its calls' operands: its bytes, where each call's operand goes and whom it calls, whether
+    // it ends the glyph and whether its last operator is endchar.
+    private sealed class Encoded(byte[] bytes, (int At, CharStringId Callee)[] calls, bool ends, bool endsWithEndchar)
+    {
+        public (int At, CharStringId Callee)[] Calls { get; } = calls;
+
+        public bool Ends { get; } = ends;
+
+        public bool EndsWithEndchar { get; } = endsWithEndchar;
+
+        // Writes nothing at all.
+        public bool Empty => bytes.Length == 0 && Calls.Length == 0;
+
+        // Its size kept: one-byte call operands and the return.
+        public int Size => bytes.Length + Calls.Length + 1;
+
+        // The charstring with each call's operand, and the operator close after it unless that is negative.
+        public byte[] Write(ByteWriter w, Func<CharStringId, int> operand, int close)
+        {
+            w.Clear();
+            int at = 0;
+            foreach ((int position, CharStringId callee) in Calls)
+            {
+                w.Bytes(bytes.AsSpan(at, position - at));
+                CffEncoding.CharStringInteger(w, operand(callee));
+                at = position;
+            }
+
+            w.Bytes(bytes.AsSpan(at));
+            if (close >= 0)
+            {
+                w.U8(close);
+            }
+
+            return w.ToArray();
+        }
+
+        public bool SameAs(Encoded other) =>
+            Ends == other.Ends && bytes.AsSpan().SequenceEqual(other.Bytes) && Calls.AsSpan().SequenceEqual(other.Calls);
+
+        private byte[] Bytes => bytes;
+    }
 
     // What one charstring writes, and where its pen ended relative to where it started, before and after rounding.
     private sealed class Frame
@@ -1805,72 +1904,11 @@ internal sealed class CharStringWriter
             Masks = [];
         }
 
-        private Frame(int tokens, int values, int masks)
-        {
-            Tokens = new List<Token>(tokens);
-            Values = new List<double>(values);
-            Masks = new List<byte>(masks);
-        }
-
         public List<Token> Tokens { get; }
 
         public List<double> Values { get; }
 
         public List<byte> Masks { get; }
-
-        // A copy holding only the tokens that write something, with their values and masks.
-        public Frame Compact()
-        {
-            int tokens = 0, values = 0, masks = 0;
-            foreach (Token t in Tokens)
-            {
-                if (t.Kind is not (Kind.Pending or Kind.Skip))
-                {
-                    tokens++;
-                    values += t.Kind == Kind.Number ? 1 : t.Count;
-                    masks += t.MaskLength;
-                }
-            }
-
-            var copy = new Frame(tokens, values, masks)
-            {
-                Serial = Serial,
-                Parent = Parent,
-                Id = Id,
-                TrueX = TrueX,
-                TrueY = TrueY,
-                RoundX = RoundX,
-                RoundY = RoundY,
-                BaseTrueX = BaseTrueX,
-                BaseTrueY = BaseTrueY,
-                BaseRoundX = BaseRoundX,
-                BaseRoundY = BaseRoundY,
-                Ends = Ends,
-            };
-            foreach (Token t in Tokens)
-            {
-                if (t.Kind is Kind.Pending or Kind.Skip)
-                {
-                    continue;
-                }
-
-                int count = t.Kind == Kind.Number ? 1 : t.Count;
-                int start = copy.Values.Count, maskStart = copy.Masks.Count;
-                for (int k = 0; k < count; k++)
-                {
-                    copy.Values.Add(Values[t.Start + k]);
-                }
-
-                for (int k = 0; k < t.MaskLength; k++)
-                {
-                    copy.Masks.Add(Masks[t.MaskStart + k]);
-                }
-
-                copy.Tokens.Add(t with { Start = start, MaskStart = t.MaskLength > 0 ? maskStart : t.MaskStart });
-            }
-
-            return copy;
-        }
 
         public void Reset(int serial, int parent, CharStringId id)
         {
@@ -1883,73 +1921,6 @@ internal sealed class CharStringWriter
             Tokens.Clear();
             Values.Clear();
             Masks.Clear();
-        }
-
-        // The tokens that write something.
-        public List<Token> Written() => [.. Tokens.Where(t => t.Kind is not (Kind.Pending or Kind.Skip))];
-
-        public Kind? LastKind()
-        {
-            for (int t = Tokens.Count - 1; t >= 0; t--)
-            {
-                if (Tokens[t].Kind is not (Kind.Pending or Kind.Skip))
-                {
-                    return Tokens[t].Kind;
-                }
-            }
-
-            return null;
-        }
-
-        public bool SameAs(Frame other)
-        {
-            if (Ends != other.Ends)
-            {
-                return false;
-            }
-
-            List<Token> a = Tokens, b = other.Tokens;
-            int i = 0, j = 0;
-            while (true)
-            {
-                while (i < a.Count && a[i].Kind is Kind.Pending or Kind.Skip)
-                {
-                    i++;
-                }
-
-                while (j < b.Count && b[j].Kind is Kind.Pending or Kind.Skip)
-                {
-                    j++;
-                }
-
-                if (i == a.Count || j == b.Count)
-                {
-                    return i == a.Count && j == b.Count;
-                }
-
-                Token x = a[i++], y = b[j++];
-                if (x.Kind != y.Kind || x.Code != y.Code || x.Count != y.Count || x.Callee != y.Callee || x.MaskLength != y.MaskLength)
-                {
-                    return false;
-                }
-
-                int values = x.Kind == Kind.Number ? 1 : x.Count;
-                for (int k = 0; k < values; k++)
-                {
-                    if (Values[x.Start + k] != other.Values[y.Start + k])
-                    {
-                        return false;
-                    }
-                }
-
-                for (int k = 0; k < x.MaskLength; k++)
-                {
-                    if (Masks[x.MaskStart + k] != other.Masks[y.MaskStart + k])
-                    {
-                        return false;
-                    }
-                }
-            }
         }
     }
 

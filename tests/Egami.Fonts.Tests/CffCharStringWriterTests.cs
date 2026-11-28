@@ -108,6 +108,38 @@ public class CffCharStringWriterTests
         Assert.True(subset.Data.Length < 8500, $"{subset.Data.Length} bytes");
     }
 
+    /// <summary>
+    /// Fuzz findings: a CFF font whose charstrings have moves that draw nothing (37, 38), paths before their first move (39, 40)
+    /// and the random operator (41, and 42 with its hints kept). The subset draws every glyph as the face does, empty contours
+    /// and all; a glyph using random draws the same whichever glyphs were drawn before it.
+    /// </summary>
+    [Theory]
+    [InlineData("subset-37.bin", true)]
+    [InlineData("subset-38.bin", true)]
+    [InlineData("subset-39.bin", true)]
+    [InlineData("subset-40.bin", true)]
+    [InlineData("subset-41.bin", true)]
+    [InlineData("subset-42.bin", false)]
+    public void SubsetsKeepOddCharstringsOutlines(string file, bool dropHinting)
+    {
+        // The glyphs the subset fuzz target keeps for the file.
+        byte[] data = File.ReadAllBytes(Path.Combine(TestFonts.Root, "tests", "images", "fuzz", "font-regressions", file));
+        Typeface face = Typeface.FromMemory(data);
+        ushort[] glyphs = [.. Enumerable.Range(0, Math.Min(face.GlyphCount, 40)).Where(g => ((g + data[^1]) % 3) != 0).Select(g => (ushort)g)];
+        FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions { DropHinting = dropHinting });
+        Typeface written = subset.ToTypeface();
+        foreach ((ushort old, ushort now) in subset.GlyphMap)
+        {
+            var expected = new TextSink();
+            var actual = new TextSink();
+            if (face.GetGlyphOutline(old, expected))
+            {
+                Assert.True(written.GetGlyphOutline(now, actual));
+                AssertSameOutline(expected, actual, 1e-3, $"{file} glyph {old}");
+            }
+        }
+    }
+
     internal static void AssertSameOutline(TextSink expected, TextSink actual, double tolerance, string where)
     {
         Assert.True(expected.Verbs.SequenceEqual(actual.Verbs), $"{where}: verbs {new string([.. actual.Verbs])}, expected {new string([.. expected.Verbs])}");

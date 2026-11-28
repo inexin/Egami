@@ -81,7 +81,8 @@ internal sealed class CharStringInterpreter
     private bool _widthOnly;
     private int _fontDict;
     private int _glyph;
-    private readonly Random _random = new(0);
+    // The random operator's state, started again for each glyph so a glyph draws the same whatever was drawn before it.
+    private uint _random;
 
     public CharStringInterpreter(CffFont font)
     {
@@ -108,6 +109,7 @@ internal sealed class CharStringInterpreter
         _widthOnly = false;
         _seacDepth = 0;
         _offsetX = _offsetY = 0;
+        _random = RandomStart;
         Run(glyph);
         sink?.Finish();
         return _width;
@@ -122,8 +124,22 @@ internal sealed class CharStringInterpreter
         _widthOnly = true;
         _seacDepth = 0;
         _offsetX = _offsetY = 0;
+        _random = RandomStart;
         Run(glyph);
         return _width;
+    }
+
+    private const uint RandomStart = 0x2545F491;
+
+    // A xorshift step: in [0, 1).
+    private double NextRandom()
+    {
+        uint x = _random;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        _random = x;
+        return x / 4294967296.0;
     }
 
     private void Run(int glyph)
@@ -525,7 +541,7 @@ internal sealed class CharStringInterpreter
                     }
 
                 case 1223: // random
-                    Push((_random.NextDouble() * 0.999) + 0.001);
+                    Push((NextRandom() * 0.999) + 0.001);
                     break;
                 case 1224: // mul
                     Check(2);

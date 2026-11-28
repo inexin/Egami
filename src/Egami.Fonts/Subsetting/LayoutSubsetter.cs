@@ -71,6 +71,7 @@ internal sealed class LayoutTableWriter
     private readonly ReadOnlyMemory<byte> _data;
     private readonly bool _gpos;
     private readonly GlyphRemap _glyphs;
+    private readonly HashSet<int> _covered = [];
     private readonly LayoutTable _table;
     private readonly SortedSet<int> _features;
     private readonly Dictionary<int, int> _featureMap = [];
@@ -246,7 +247,8 @@ internal sealed class LayoutTableWriter
             return 1;
         }
 
-        var covered = new HashSet<int>();
+        HashSet<int> covered = _covered;
+        covered.Clear();
         int first = lookup.Subtables[i];
         int rows = 0, n = 1;
         while (i + n < lookup.Subtables.Length && lookup.SubtableTypes[i + n] == 2)

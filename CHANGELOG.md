@@ -295,6 +295,8 @@ Smaller font subsets (CFF2 instances and unhinted CFF).
   the outlines unchanged; `egami font subset --no-hinting` follows.
 - A variable face's static subset writes the PairPos format 2 subtables of a GPOS lookup as one where their first glyphs
   don't overlap and the matrix stays within 16-bit offsets, as fontTools does.
+- Fixed: a CFF glyph using the random operator drew differently depending on which glyphs were drawn before it; the
+  operator's sequence now starts again for each glyph.
 
 ## Egami.Fonts 1.6.0-preview.1 (2026-11-27)
 
