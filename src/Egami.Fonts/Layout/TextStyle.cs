@@ -150,6 +150,13 @@ public sealed record class TextDecoration
 
     /// <summary>Gets whether underlines and overlines leave gaps where glyphs cross them.</summary>
     public TextDecorationSkipInk SkipInk { get; init; }
+
+    /// <summary>
+    /// Gets whether the lines leave out the spaces at the end of a text line, where it wraps or before a forced break, as word
+    /// processors do; off by default, as in Chromium, which decorates them. Spaces are the Unicode space separators that are
+    /// not no-break spaces; tabs stay decorated, so an underlined tab at the end of a line still draws its line.
+    /// </summary>
+    public bool SkipTrailingSpaces { get; init; }
 }
 
 /// <summary>Which decoration lines are drawn.</summary>

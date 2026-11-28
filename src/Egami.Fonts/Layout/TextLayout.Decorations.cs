@@ -239,11 +239,18 @@ public sealed partial class TextLayout
         for (int li = 0; li < Lines.Count; li++)
         {
             TextLine line = Lines[li];
-            // Chromium decorates the spaces hanging at a wrap too; only the line break itself goes undecorated.
+            // Chromium decorates the spaces hanging at a wrap too; only the line break itself goes undecorated. Decorations
+            // with SkipTrailingSpaces also leave out the spaces before it.
             int contentEnd = line.End;
             while (contentEnd > line.Start && text[contentEnd - 1] is '\n' or '\r' or '\u2028' or '\u2029' or '\u000B' or '\u000C' or '\u0085')
             {
                 contentEnd--;
+            }
+
+            int spacesStart = contentEnd;
+            while (spacesStart > line.Start && IsTrailingSpace(text[spacesStart - 1]))
+            {
+                spacesStart--;
             }
 
             // Stretches: visually adjacent clusters with the same decoration.
@@ -269,7 +276,7 @@ public sealed partial class TextLayout
                 {
                     float advance = glyphs.AdvanceAt(g);
                     int cluster = glyphs.Clusters[g];
-                    if (cluster < contentEnd && (run.Length > 0) && Decoration(cluster) is (TextDecoration d, int s))
+                    if (cluster < contentEnd && (run.Length > 0) && Decoration(cluster) is (TextDecoration d, int s) && !(d.SkipTrailingSpaces && cluster >= spacesStart))
                     {
                         Extend(stretches, d, s, pen, pen + advance, (glyphs.Font, glyphs, g));
                     }
@@ -317,6 +324,13 @@ public sealed partial class TextLayout
         }
 
         return [.. shapes];
+    }
+
+    /// <summary>A space <see cref="TextDecoration.SkipTrailingSpaces"/> leaves undecorated at a line's end: a space separator
+    /// other than the no-break ones.</summary>
+    private static bool IsTrailingSpace(char c)
+    {
+        return c is not (' ' or ' ' or ' ') && char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.SpaceSeparator;
     }
 
     private (TextDecoration, int)? Decoration(int index)
