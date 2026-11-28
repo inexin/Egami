@@ -425,4 +425,16 @@ public class SubtitlePlacementTests
         Assert.Equal(0.8024, WebVttPlacement.Ease(0.5), 0.001);
         Assert.Equal(1, WebVttPlacement.Ease(1));
     }
+
+    [Theory]
+    [InlineData("MQowMDowMDowMCwwMDAgLS0+IDAwOjAwOjAzLDAwMApTaG93biBmaXJzdAoKMgowMDowMDowMCw1MDAgLS0+IDAwOjE3Nzc3Nzc3Nzc3NwowMDowMDowMCxBMDAgLS0+CjIKMDA6MDA6MDAsMAo6c3RhcjAwOjIwOjAzMgowMDowMDowMCw1MDAgLS0+IDAwOjAwOjAyLDAwMAo8Zm9udCBjb2xvcj0iIzAwZmYwMCI+U2hv")]
+    [InlineData("MQowMDowMDowMCwwMDAwMDAwMDAgLS0+IDAwOjAwOjAzLDAwMApTaG93biBmaXJzdAoKMgowMDowMDowMCw1MDAgLS0+IDAwOiAwOjAwCjxmb250IGNvbD4KCjMKMDA6MDA6MDExMTExMTExMTExMSwwMDAgLS0+IDAwOjAwOjAyLDUwMAp7XGF9QXQgdGhlIHRvcA==")]
+    public void TimesTooLargeForNanosecondsDoNotThrow(string base64)
+    {
+        // AFL++ (burnin target): SRT times of billions of minutes overflowed the renderer's nanosecond clock.
+        SubtitleDocument document = SubtitleDocument.Load(new MemoryStream(Convert.FromBase64String(base64)));
+        using var renderer = new SubtitleRenderer(document, SubtitleRendererTests.Options);
+        using Raster<Rgba8> raster = Raster.Create(320, 180, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(raster, MediaTime.FromSeconds(1));
+    }
 }

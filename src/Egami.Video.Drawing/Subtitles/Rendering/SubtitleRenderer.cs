@@ -610,7 +610,25 @@ public sealed class SubtitleRenderer : IDisposable
         _ => HdrTransfer.Sdr,
     };
 
-    private static long Nanoseconds(MediaTime time) => time.Rescale(Rational.Nanosecond).Ticks;
+    /// <summary>
+    /// A time in nanoseconds, held within about 73 years either way so that times far outside any video (a damaged file's)
+    /// neither overflow nor make the differences between them overflow.
+    /// </summary>
+    private static long Nanoseconds(MediaTime time)
+    {
+        const long Limit = 1L << 61;
+        long ticks;
+        try
+        {
+            ticks = time.Rescale(Rational.Nanosecond).Ticks;
+        }
+        catch (OverflowException)
+        {
+            ticks = time.Ticks < 0 ? -Limit : Limit;
+        }
+
+        return Math.Clamp(ticks, -Limit, Limit);
+    }
 
     /// <summary>Whole milliseconds, the clock libass times tags on.</summary>
     private static long Milliseconds(long nanoseconds) => nanoseconds >= 0 ? nanoseconds / 1_000_000 : ((nanoseconds + 1) / 1_000_000) - 1;
