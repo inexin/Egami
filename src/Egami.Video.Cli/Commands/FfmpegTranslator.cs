@@ -28,13 +28,24 @@ internal static class FfmpegTranslator
     {
         string? fragment = Fragment(line);
         IReadOnlyList<string[]> commands = TranslateJob(line, session, explain);
+        if (line.Timecode is { } timecode)
+        {
+            // -timecode adds a QuickTime timecode track: an option of the commands that write a .mov of their own.
+            if (commands is not [[("remux" or "encode" or "metadata"), ..] written])
+            {
+                throw FfmpegMode.Unsupported("-timecode", why: "egami-video writes a timecode track with a stream copy (-c copy), -metadata or an encode of images to .mov");
+            }
+
+            commands = [[.. written, "--timecode", timecode]];
+        }
+
         if (fragment is null)
         {
             return commands;
         }
 
         // Fragmented MP4 is an option of the commands that write an MP4 of their own: remux (stream copy) and encode.
-        if (commands is not [[("remux" or "encode"), ..] job] || System.IO.Path.GetExtension(Path(line.Output!)).ToLowerInvariant() is not (".mp4" or ".m4v" or ".mov" or ".m4a") && OutputFormat(line.Format, line.Output!) != "mp4")
+        if (commands is not [[("remux" or "encode"), ..] job] || System.IO.Path.GetExtension(Path(line.Output!)).ToLowerInvariant() is not (".mp4" or ".m4v" or ".mov" or ".m4a") && OutputFormat(line.Format, line.Output!) is not ("mp4" or "mov"))
         {
             throw FfmpegMode.Unsupported(line.FragmentDuration is not null ? "-frag_duration" : "-movflags frag_keyframe", why: "egami-video fragments the MP4 that a stream copy (-c copy) or an encode of images writes");
         }
@@ -1355,7 +1366,8 @@ internal static class FfmpegTranslator
         {
             "matroska" => "mkv",
             "yuv4mpegpipe" => "y4m",
-            "mov" or "mp4" => "mp4",
+            "mov" => "mov",
+            "mp4" => "mp4",
             "webm" or "ivf" or "avi" or "wav" or "flac" or "ogg" or "w64" => format,
             "image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" => format,
             _ => throw FfmpegMode.Unsupported($"-f {format}"),

@@ -26,6 +26,8 @@ Egami.Video.Containers.MovFormat
 Egami.Video.Containers.MovFormat.MoovAtEnd.get -> bool
 Egami.Video.Containers.MovFormat.MoovAtEnd.init -> void
 Egami.Video.Containers.MovFormat.MovFormat() -> void
+Egami.Video.Containers.MovFormat.StartTimecode.get -> string?
+Egami.Video.Containers.MovFormat.StartTimecode.init -> void
 Egami.Video.VideoWriterOptions.Hevc.get -> Egami.Video.Codecs.HevcEncoderOptions?
 Egami.Video.VideoWriterOptions.Hevc.init -> void
 override Egami.Video.Codecs.HevcEncoderOptions.Equals(object? obj) -> bool

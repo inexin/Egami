@@ -25,6 +25,8 @@ prints `egami-video run in.mkv resize 640 + flip horizontal -o out.mkv --codec m
 | --- | --- |
 | `-i in -c copy out` (any container change, `-map`, `-an`, `-sn`) | `remux` |
 | `-movflags frag_keyframe+empty_moov+default_base_moof` with `-c copy` or an image input | `remux --fragment=keyframe`, `encode --fragment=keyframe` |
+| `-f mov` (or a .mov output), `-f mp4` | `--format mov` (QuickTime), `--format mp4` (ISO MP4) |
+| `-timecode 01:00:00:00` (`;` before the frames for drop frame) with `-c copy`, `-metadata` or an image input | `--timecode` on `remux`, `metadata` or `encode` |
 | `-ss`, `-to`, `-t` with `-c copy` | `trim` |
 | several `-i` with `-map 0 -map 1:a` | `embed` |
 | `-f concat -i list.txt -c copy` | `concat` with the files the list names |

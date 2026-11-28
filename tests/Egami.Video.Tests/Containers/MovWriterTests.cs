@@ -744,4 +744,219 @@ public class MovWriterTests
         Assert.Contains("Matroska", e.Message, StringComparison.Ordinal);
         Assert.Throws<NotSupportedException>(() => new MovFormat { MoovAtEnd = true }.CreateMuxer(new Mp4WriterTests.NonSeekableWriteStream(new MemoryStream()), [Raw("UYVY", ChromaFormat.Yuv422, 8)], MediaContext.Default, leaveOpen: false));
     }
+
+    /// <summary>A second of 2vuy frames at a frame rate, in a time base of the rate's numerator.</summary>
+    private static (VideoTrackInfo Track, List<(int, Mp4WriterTests.Packet)> Packets) Frames(Rational rate, int count)
+    {
+        VideoTrackInfo track = Raw("UYVY", ChromaFormat.Yuv422, 8) with { TimeBase = new Rational(1, rate.Numerator), FrameRate = rate };
+        List<(int, Mp4WriterTests.Packet)> packets = [.. Enumerable.Range(0, count).Select(i => (1, new Mp4WriterTests.Packet(0, i * rate.Denominator, i * rate.Denominator, rate.Denominator, true, false, new byte[50 * 4 * 2])))];
+        return (track, packets);
+    }
+
+    private static uint FirstTimecodeSample(byte[] file)
+    {
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(file));
+        int number = demuxer.Tracks.Single(t => t.CodecPrivate.Length >= 8 && t.CodecPrivate.Span[4..8].SequenceEqual("tmcd"u8)).Number;
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                if (packet.TrackNumber == number)
+                {
+                    return BinaryPrimitives.ReadUInt32BigEndian(packet.Data.Span);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No timecode sample.");
+    }
+
+    [Theory]
+    [InlineData(25, 1, "01:00:00:00", 90_000u, 2u)]
+    [InlineData(25, 1, "10:59:59:24", 989_999u, 2u)]
+    [InlineData(30000, 1001, "01:00:00:00", 108_000u, 2u)]
+    [InlineData(30000, 1001, "01:00:00;00", 107_892u, 3u)]
+    [InlineData(30000, 1001, "00:10:00;00", 17_982u, 3u)]
+    [InlineData(30000, 1001, "00:01:00;02", 1_800u, 3u)]
+    [InlineData(30000, 1001, "23:59:59;29", 2_589_407u, 3u)]
+    [InlineData(60000, 1001, "01:00:00;00", 215_784u, 3u)]
+    [InlineData(60000, 1001, "00:01:00.04", 3_600u, 3u)]
+    [InlineData(24000, 1001, "00:00:01:23", 47u, 2u)]
+    public void StartTimecodeWritesATimecodeTrackTheVideoRefersTo(int numerator, int denominator, string timecode, uint frame, uint flags)
+    {
+        Rational rate = new(numerator, denominator);
+        (VideoTrackInfo track, List<(int, Mp4WriterTests.Packet)> packets) = Frames(rate, 30);
+        MovFormat format = new() { StartTimecode = timecode };
+        Assert.Equal(timecode, format.StartTimecode);
+        byte[] file = Write([track], MediaMetadata.Empty, packets, format);
+        List<Box> boxes = Boxes(file);
+
+        // The sample description: drop frame (1) and 24-hour (2) flags, the video's time scale and frame duration, and the
+        // whole frames a second; one sample, the frame number, lasting as long as the video.
+        Box entry = Single(boxes, "stsd/tmcd");
+        ReadOnlySpan<byte> e = Content(file, entry);
+        Assert.Equal(flags, BinaryPrimitives.ReadUInt32BigEndian(e[12..]));
+        Assert.Equal((uint)numerator, BinaryPrimitives.ReadUInt32BigEndian(e[16..]));
+        Assert.Equal((uint)denominator, BinaryPrimitives.ReadUInt32BigEndian(e[20..]));
+        Assert.Equal((int)Math.Round((double)numerator / denominator), e[24]);
+        Assert.Equal(frame, FirstTimecodeSample(file));
+        Box stts = boxes.Where(b => b.Path.EndsWith("stbl/stts", StringComparison.Ordinal)).Last();
+        Assert.Equal(1u, BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(stts.Content + 8)));
+        Assert.Equal((uint)(30 * denominator), BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(stts.Content + 12)));
+
+        // The video track refers to it (tref tmcd with its track id, 2), and its gmhd has the timecode media information.
+        Box tref = Single(boxes, "tref/tmcd");
+        Assert.Equal(2u, BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(tref.Content)));
+        Assert.Contains(boxes, b => b.Path.EndsWith("mdia/hdlr", StringComparison.Ordinal) && Encoding.Latin1.GetString(file, b.Content + 4, 8) == "mhlrtmcd");
+        Single(boxes, "minf/gmhd/gmin");
+        Single(boxes, "minf/gmhd/tmcd");
+
+        // It reads back as the same timecode, with ';' for drop frame.
+        MediaInfo info = MediaFile.Probe(new MemoryStream(file));
+        Assert.Equal(timecode.Replace('.', ';'), info.Timecode);
+        Assert.Equal(2, info.Tracks.Count);
+        Assert.False(info.Tracks[1].IsDefault);
+    }
+
+    [Theory]
+    [InlineData("1:00:00:00")]
+    [InlineData("01:00:00")]
+    [InlineData("01-00-00-00")]
+    [InlineData("01:00:00:0a")]
+    [InlineData("24:00:00:00")]
+    [InlineData("00:60:00:00")]
+    [InlineData("00:00:60:00")]
+    [InlineData("01;00;00;00")]
+    [InlineData("")]
+    public void StartTimecodeThatIsNoTimecodeIsRefused(string timecode)
+    {
+        ArgumentException e = Assert.Throws<ArgumentException>(() => new MovFormat { StartTimecode = timecode });
+        Assert.Contains("HH:MM:SS:FF", e.Message, StringComparison.Ordinal);
+        Assert.Equal(nameof(MovFormat.StartTimecode), e.ParamName);
+    }
+
+    [Theory]
+    [InlineData(25, 1, "00:00:00:25", "frame 25")]
+    [InlineData(25, 1, "01:00:00;00", "drop-frame")]
+    [InlineData(30, 1, "01:00:00;00", "drop-frame")]
+    [InlineData(30000, 1001, "00:01:00;00", "skipped")]
+    [InlineData(30000, 1001, "00:01:00;01", "skipped")]
+    [InlineData(60000, 1001, "00:02:00;03", "skipped")]
+    public void StartTimecodeThatTheFrameRateDoesNotHaveIsRefused(int numerator, int denominator, string timecode, string message)
+    {
+        (VideoTrackInfo track, _) = Frames(new Rational(numerator, denominator), 1);
+        ArgumentException e = Assert.Throws<ArgumentException>(() => new MovFormat { StartTimecode = timecode }.CreateMuxer(new MemoryStream(), [track], MediaContext.Default, leaveOpen: false));
+        Assert.Contains(message, e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StartTimecodeNeedsAVideoTrackWithAFrameRate()
+    {
+        AudioTrackInfo audio = new() { Number = 1, Kind = TrackKind.Audio, CodecId = CodecIds.PcmLittleEndian, TimeBase = new Rational(1, 48000), SampleRate = 48000, Channels = 1, BitsPerSample = 16 };
+        Assert.Contains("video track", Assert.Throws<NotSupportedException>(() => new MovFormat { StartTimecode = "01:00:00:00" }.CreateMuxer(new MemoryStream(), [audio], MediaContext.Default, leaveOpen: false)).Message, StringComparison.Ordinal);
+        VideoTrackInfo video = Raw("UYVY", ChromaFormat.Yuv422, 8) with { FrameRate = null };
+        Assert.Contains("frame rate", Assert.Throws<NotSupportedException>(() => new MovFormat { StartTimecode = "01:00:00:00" }.CreateMuxer(new MemoryStream(), [video], MediaContext.Default, leaveOpen: false)).Message, StringComparison.Ordinal);
+
+        // Without a start timecode no timecode track is added.
+        (VideoTrackInfo track, List<(int, Mp4WriterTests.Packet)> packets) = Frames(new Rational(25, 1), 5);
+        Assert.Null(MediaFile.Probe(new MemoryStream(Write([track], MediaMetadata.Empty, packets))).Timecode);
+    }
+
+    [Fact]
+    public void StartTimecodeTakesThePlaceOfTheSourcesTimecode()
+    {
+        MediaInfo source = MediaFile.Probe(PathOf("mov-tmcd.mov"));
+        Assert.Equal("01:00:00:00", source.Timecode);
+        byte[] file = Remux(PathOf("mov-tmcd.mov"), new MovFormat { StartTimecode = "02:30:00:12" });
+        MediaInfo info = MediaFile.Probe(new MemoryStream(file));
+        Assert.Equal("02:30:00:12", info.Timecode);
+
+        // The timecode track keeps its place among the tracks, and there is only the one.
+        Assert.Equal(source.Tracks.Select(t => (t.Number, t.Kind)), info.Tracks.Select(t => (t.Number, t.Kind)));
+        Assert.Single(Boxes(file), b => b.Path.EndsWith("stsd/tmcd", StringComparison.Ordinal));
+        Assert.Equal((uint)(((2 * 60) + 30) * 60 * 25) + 12, FirstTimecodeSample(file));
+
+        // Without one, the source's comes back, now with the video track's reference and the timecode media information.
+        byte[] kept = Remux(PathOf("mov-tmcd.mov"));
+        List<Box> boxes = Boxes(kept);
+        Assert.Equal(2u, BinaryPrimitives.ReadUInt32BigEndian(kept.AsSpan(Single(boxes, "tref/tmcd").Content)));
+        Single(boxes, "minf/gmhd/tmcd");
+        Assert.Equal("01:00:00:00", MediaFile.Probe(new MemoryStream(kept)).Timecode);
+    }
+
+    [Fact]
+    public void StartTimecodeGoesThroughTheContext()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"egami-mov-{Guid.NewGuid():N}.mov");
+        try
+        {
+            MediaContext context = MediaContext.Default.WithContainer(new MovFormat { StartTimecode = "00:59:58:10" });
+            MediaFile.Remux(PathOf("mp4-h264-aac.mp4"), path, context: context, cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal("00:59:58:10", MediaFile.Probe(path).Timecode);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void TagsAreAlsoQuickTimeMetaKeys()
+    {
+        (VideoTrackInfo track, List<(int, Mp4WriterTests.Packet)> packets) = Frames(new Rational(25, 1), 5);
+        Dictionary<string, string> tags = new()
+        {
+            ["TITLE"] = "Fjord",
+            ["DATE"] = "2026-11-28T10:00:00+0100",
+            ["LOCATION"] = "+59.9139+010.7522/",
+            ["MAKE"] = "Egami",
+            ["MODEL"] = "Test camera",
+            ["ENCODER"] = "Egami.Video",
+            ["com.apple.quicktime.rating.user"] = "4",
+            ["COMMENT"] = "Ünïcode ✓",
+            ["CUSTOM"] = "freeform",
+        };
+        byte[] file = Write([track], new MediaMetadata { Tags = tags }, packets);
+        List<Box> boxes = Boxes(file);
+
+        // moov's meta, before udta (FFmpeg reads keys only there), with an mdta handler, the keys, and one item each.
+        Box meta = Single(boxes, "moov/meta");
+        Assert.True(meta.Content < Single(boxes, "moov/udta").Content);
+        string text = Encoding.UTF8.GetString(file, meta.Content, meta.Length);
+        Assert.Equal("hdlr", Encoding.Latin1.GetString(file, meta.Content + 4, 4));
+        Assert.Equal("mdta", Encoding.Latin1.GetString(file, meta.Content + 8 + 8, 4));
+        string[] keys = ["title", "creationdate", "location.ISO6709", "make", "model", "software", "rating.user", "comment"];
+        foreach (string key in keys)
+        {
+            Assert.Contains("mdta" + Mp4Metadata.AppleKeyPrefix + key, text, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("CUSTOM", text, StringComparison.Ordinal);
+
+        // MAKE and MODEL have no iTunes item: they are not freeform items as well. TITLE keeps its user data text and item.
+        string udta = Encoding.UTF8.GetString(file, Single(boxes, "moov/udta").Content, Single(boxes, "moov/udta").Length);
+        Assert.DoesNotContain("MAKE", udta, StringComparison.Ordinal);
+        Assert.DoesNotContain("rating", udta, StringComparison.Ordinal);
+        Assert.Contains("CUSTOM", udta, StringComparison.Ordinal);
+        Single(boxes, "moov/udta/©nam");
+
+        // Every tag reads back with its name and value.
+        MediaInfo info = MediaFile.Probe(new MemoryStream(file));
+        Assert.Equal(tags.OrderBy(t => t.Key, StringComparer.Ordinal), info.Tags.Where(t => t.Key != "MAJOR_BRAND").OrderBy(t => t.Key, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void LowercaseTagNamesTakeTheirQuickTimeNames()
+    {
+        // FFmpeg's names (title, comment) are QuickTime's ©nam and ©cmt, and read back as TITLE and COMMENT.
+        (VideoTrackInfo track, List<(int, Mp4WriterTests.Packet)> packets) = Frames(new Rational(25, 1), 5);
+        byte[] file = Write([track], new MediaMetadata { Tags = new Dictionary<string, string> { ["title"] = "T", ["comment"] = "C", ["make"] = "M" } }, packets);
+        List<Box> boxes = Boxes(file);
+        Single(boxes, "moov/udta/©nam");
+        Single(boxes, "moov/udta/©cmt");
+        MediaInfo info = MediaFile.Probe(new MemoryStream(file));
+        Assert.Equal("T", info.Tags["TITLE"]);
+        Assert.Equal("C", info.Tags["COMMENT"]);
+        Assert.Equal("M", info.Tags["MAKE"]);
+    }
 }

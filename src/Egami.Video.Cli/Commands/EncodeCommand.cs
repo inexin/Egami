@@ -29,7 +29,7 @@ internal static class EncodeCommand
             Arity = ArgumentArity.OneOrMore,
         };
         Option<string?> output = new("--output", "-o") { Description = "The clip to write, or - for standard output (with --format).", HelpName = "path" };
-        Option<string?> format = new("--format", "-f") { Description = "The container by name or extension (mkv, avi, mp4, y4m), when -o's extension does not say; always for -o -.", HelpName = "container" };
+        Option<string?> format = new("--format", "-f") { Description = "The container by name or extension (mkv, avi, mp4, mov, y4m), when -o's extension does not say; always for -o -.", HelpName = "container" };
         Option<string?> rate = new("--rate") { Description = "Frames per second, such as 25, 29.97 or 30000/1001; 25 for images, and a video's own rate for a video.", HelpName = "fps" };
         Option<string?> codec = new("--codec", "-c") { Description = "The video codec: mjpeg (the default), vp8 or vp9 (for webm, mkv and ivf), av1 (also for mp4 and obu), ffv1 (lossless, for mkv and avi), or raw (uncompressed, the default for y4m).", HelpName = "codec" };
         Option<int?> quality = new("--quality") { Description = "Quality from 0 to 100: 75 by default for Motion JPEG, 60 for VP8, VP9 and AV1.", HelpName = "0-100" };
@@ -55,6 +55,8 @@ internal static class EncodeCommand
         command.Options.Add(audio);
         Option<string?> fragment = Fragments.CreateOption();
         command.Options.Add(fragment);
+        Option<string?> timecode = Timecodes.CreateOption();
+        command.Options.Add(timecode);
         filters.AddTo(command);
         EncoderExtras.AddTo(command);
         Deinterlacing.AddTo(command);
@@ -97,7 +99,7 @@ internal static class EncodeCommand
             }
 
             InputFile first = source.Display;
-            MediaTarget target = Fragments.Apply(MediaIO.Resolve(session, first, OutputTemplate.Parse(text), result.GetValue(format), "mkv"), Fragments.Parse(result, fragment));
+            MediaTarget target = Timecodes.Apply(Fragments.Apply(MediaIO.Resolve(session, first, OutputTemplate.Parse(text), result.GetValue(format), "mkv"), Fragments.Parse(result, fragment)), result.GetValue(timecode));
             if (target.IsStdout && target.Container is AviFormat)
             {
                 throw new UsageException("AVI needs a file it can seek in; write mkv or y4m to standard output.");
@@ -176,7 +178,7 @@ internal static class EncodeCommand
             options = settings.Extras.Apply(options);
             MediaTime? duration = source.Count is { } count ? new MediaTime(count, frameRate.Reciprocal()) : source.Duration;
             JobProgress progress = new(session.ProgressSink?.For(source.Display, 0, 1), duration, [], session.Cancellation, counted);
-            MediaContext context = target.Container is Mp4Format { Fragments: not null } ? session.Context.WithContainer(target.Container) : session.Context;
+            MediaContext context = Timecodes.ContextFor(session, target);
             using VideoWriter writer = VideoWriter.Create(counted, target.Container.Extensions[0].TrimStart('.'), options, context, leaveOpen: true);
             EncodedPacket? waiting = null;
             MediaTime frameDuration = new(1, frameRate.Reciprocal());

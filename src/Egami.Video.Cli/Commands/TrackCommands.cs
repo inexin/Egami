@@ -155,9 +155,9 @@ internal static class TrackCommands
         return container switch
         {
             MatroskaFormat => null,
-            Mp4Format when added.All(a => a.IsCoverArt && a.MediaType is "image/jpeg" or "image/png") => null,
+            Mp4Format or MovFormat when added.All(a => a.IsCoverArt && a.MediaType is "image/jpeg" or "image/png") => null,
             FlacFormat when added.All(a => a.MediaType.StartsWith("image/", StringComparison.Ordinal)) => null,
-            Mp4Format => "MP4 holds cover art (JPEG or PNG) but no other attachments; write .mkv.",
+            Mp4Format or MovFormat => $"{container.Name} holds cover art (JPEG or PNG) but no other attachments; write .mkv.",
             FlacFormat => "FLAC holds pictures but no other attachments; write .mkv.",
             _ => $"{container.Name} holds no attachments; write .mkv.",
         };
@@ -242,7 +242,7 @@ internal static class TrackCommands
                 using (demuxer)
                 {
                     MediaInfo info = demuxer.Info;
-                    bool chapters = target.Container is MatroskaFormat or Mp4Format || (target.Container is WavFormat && !target.IsStdout);
+                    bool chapters = target.Container is MatroskaFormat or Mp4Format or MovFormat || (target.Container is WavFormat && !target.IsStdout);
                     MediaMetadata metadata = new() { Tags = info.Tags, Chapters = chapters ? info.Chapters : [] };
                     TrackCopy.Write(
                         session,

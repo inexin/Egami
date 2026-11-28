@@ -216,7 +216,7 @@ internal static class AudioCommand
         bool opusFile = container == MatroskaFormat.WebM || IsOpusFile(target, request.Format);
         string codecName = request.Codec ?? (opusFile ? "opus"
             : container is WavFormat or AviFormat or AiffFormat or CafFormat ? "pcm"
-            : container is AdtsFormat or Mp4Format ? "aac"
+            : container is AdtsFormat or Mp4Format or MovFormat ? "aac"
             : "flac");
         if (container is AdtsFormat && codecName != "aac")
         {
@@ -334,7 +334,7 @@ internal static class AudioCommand
             return null;
         }
 
-        string name = container == MatroskaFormat.WebM ? "opus" : container is Mp4Format ? "aac" : container is AviFormat ? "pcm" : "flac";
+        string name = container == MatroskaFormat.WebM ? "opus" : container is Mp4Format or MovFormat ? "aac" : container is AviFormat ? "pcm" : "flac";
         AudioRequest request = new(name, null, null, null, null, null, TrackSelection.Parse(null, false, false), null, plan);
         LoudnessReport? measured = null;
         if (plan.Measures && reopen is not null)

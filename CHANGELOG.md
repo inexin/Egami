@@ -599,8 +599,19 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   and RGB as raw (planar, YUY2 and AVI BGR packets are repacked), AAC, MP3, ALAC, PCM and mov_text, and writes tracks read from
   a .mov in other codecs (a timecode, say) back byte for byte. Other codecs (AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, AC-3)
   throw `NotSupportedException` naming MP4 or Matroska, where .mov used to take them as MP4. `MovFormat` comes before
-  `Mp4Format` in `MediaContext.Default`; `Mp4Format` chosen by name still writes MP4. The `egami-video` command still writes
-  .mov as MP4 for now.
+  `Mp4Format` in `MediaContext.Default`; `Mp4Format` chosen by name still writes MP4.
+- **QuickTime timecode and meta keys.** `MovFormat.StartTimecode` ("01:00:00:00", or "01:00:00;00" for drop-frame timecode at
+  29.97 and 59.94) adds a timecode (tmcd) track counted at the first video track's frame rate, which the video track refers
+  to; it takes the place of a source's timecode track, which is otherwise written back with the video's reference and the
+  timecode media information it lacked. Strings that are no timecode throw `ArgumentException` when set; timecodes the frame
+  rate does not have (frame 25 at 25, drop frame at 25, a frame number drop-frame timecode skips) throw `ArgumentException`
+  from `CreateMuxer`. Tags with one of Apple's keys (TITLE as com.apple.quicktime.title, DATE as creationdate, LOCATION as
+  location.ISO6709, ENCODER as software, MAKE, MODEL, COMMENT, ARTIST and the like) are also written as QuickTime meta keys
+  (an mdta meta atom in moov), as are tags named with an Apple key; MAKE, MODEL and those named with a key are no longer
+  iTunes freeform items too. The MP4 and QuickTime writers take tag names in any case, so FFmpeg's title and comment are
+  ©nam and ©cmt.
+- The MP4 reader reads the QuickTime meta keys com.apple.quicktime.director, producer, publisher and keywords as DIRECTOR,
+  PRODUCER, PUBLISHER and KEYWORDS.
 - The MP4 reader reads AAC and MP3 whose esds sits in a QuickTime wave atom (as QuickTime and FFmpeg write .mov files) as AAC
   and MP3, not as a pass-through track, and takes in24 and in32's byte order from the wave atom's enda.
 - QuickTime's 2vuy, v210 and 24-bit raw video read as uncompressed video (`CodecIds.Uncompressed`, FourCC "UYVY", "v210" or
@@ -611,6 +622,12 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- A .mov output, and `--format mov` (or qt, quicktime), is a QuickTime movie (`MovFormat`) instead of MP4; `--format mp4`
+  still writes MP4 whatever the extension. In ffmpeg mode, `-f mov` writes QuickTime and `-f mp4` MP4. `--fragment` to a
+  .mov still writes fragmented MP4, as QuickTime has no fragmented layout.
+- `remux`, `encode` and `metadata` take `--timecode HH:MM:SS:FF` (";" before the frames for drop frame) for a QuickTime
+  timecode track; without it a .mov input's timecode is kept. In ffmpeg mode, `-timecode` with `-c copy`, `-metadata` or an
+  encode of images.
 - `egami-video encode` takes an animated SVG and draws it frame by frame at `--rate` (25 by default), for `--duration` or the
   length the document gives, at the size `--size` fits.
 - `egami-video mcp` serves four resources: `egami-video://schema/info` and `egami-video://schema/metadata` (the JSON schemas of
