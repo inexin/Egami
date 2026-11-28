@@ -15,7 +15,7 @@ namespace Egami.Video.Subtitles.Rendering;
 /// The script-wide settings layout needs: the script resolution positions and sizes are in, whether borders and shadows scale
 /// with it, the wrap style, and for WebVTT the CSS look (sizes are em sizes, boxes hug each line).
 /// </summary>
-internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool ScaledBorderAndShadow, int WrapStyle, Size? LayoutRes, bool Css)
+internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool ScaledBorderAndShadow, int WrapStyle, Size? LayoutRes, bool Css, bool UnicodeWrap = true)
 {
     /// <summary>Reads the settings of a document: ASS's [Script Info], and the built-in ones of SRT and WebVTT.</summary>
     public static ScriptSettings Of(SubtitleDocument document, Size? authored)
@@ -42,7 +42,9 @@ internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool Sca
         double lx = Number(document, "LayoutResX"), ly = Number(document, "LayoutResY");
         Size? layout = lx > 0 && ly > 0 ? new Size((int)lx, (int)ly) : authored;
         int wrap = (int)Number(document, "WrapStyle");
-        return new ScriptSettings(x, y, scaled is not null && scaled.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase), wrap is >= 0 and <= 3 ? wrap : 0, layout, false);
+        // FFmpeg's subtitles filter has libass wrap an ASS script at spaces only, as VSFilter does, and converted subtitles (SRT,
+        // WebVTT) at every UAX #14 opportunity.
+        return new ScriptSettings(x, y, scaled is not null && scaled.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase), wrap is >= 0 and <= 3 ? wrap : 0, layout, false, UnicodeWrap: false);
     }
 
     private static string? Text(SubtitleDocument document, string key)
@@ -135,6 +137,11 @@ internal sealed class CueLayout
         float maxWidth = Math.Max(1, right - left);
         // Fields a span leaves unset come from the paragraph's default style, so it carries no decoration or language of its own.
         ParagraphStyle paragraph = new() { Fallback = _fonts.Fallback, DefaultStyle = runs[0].Style with { Decoration = null, Language = null } };
+
+        if (!_script.Css)
+        {
+            runs = ItalicOverhangs(all, runs, paragraph);
+        }
 
         // Lines: each hard break (\N) starts a segment, and each segment wraps to the margins.
         var lines = new List<Line>();
@@ -234,7 +241,15 @@ internal sealed class CueLayout
                 {
                     if (run.Glyphs is GlyphRun glyphs && glyphs.Count > 0)
                     {
-                        Path path = glyphs.ToPath(at).Transform(matrix);
+                        Path path = LibassPath(glyphs, at);
+                        float reslant = Reslant(glyphs.Font);
+                        if (reslant != 0)
+                        {
+                            float baseline = at.Y + textLine.Baseline;
+                            path = path.Transform(new Matrix3x2(1, 0, -reslant, 1, reslant * baseline, 0));
+                        }
+
+                        path = path.Transform(matrix);
                         fills.Add((path, layout.Paragraph.GetStyle(run.StyleIndex).Color ?? style.PrimaryColor));
                         outline.AddPath(path);
                         bounds = Union(bounds, path.Bounds);
@@ -244,15 +259,20 @@ internal sealed class CueLayout
 
             foreach (DecorationShape decoration in layout.Decorations)
             {
-                // libass lines each glyph's advance, so a decorated stretch ends without the letter spacing after its last glyph.
                 float spacing = layout.Paragraph.GetStyle(decoration.StyleIndex).LetterSpacing ?? 0;
                 (float lineTop, float thickness) = DecorationLine(layout, decoration);
                 var pieces = new PathBuilder();
                 for (int i = 0; i < decoration.Segments.Count; i++)
                 {
                     DecorationSegment segment = decoration.Segments[i];
-                    float end = i == decoration.Segments.Count - 1 ? Math.Max(segment.Left, segment.Right - spacing) : segment.Right;
-                    pieces.AddRect(new RectF(segment.Left + at.X, lineTop + at.Y, end - segment.Left, thickness));
+                    if (spacing != 0)
+                    {
+                        // libass lines each glyph's own advance, so letter spacing leaves gaps between the pieces.
+                        Spaced(pieces, layout.Lines[decoration.LineIndex], decoration.StyleIndex, segment, spacing, at, lineTop, thickness);
+                        continue;
+                    }
+
+                    pieces.AddRect(new RectF(segment.Left + at.X, lineTop + at.Y, segment.Right - segment.Left, thickness));
                 }
 
                 Path path = pieces.ToPath().Transform(matrix);
@@ -344,8 +364,96 @@ internal sealed class CueLayout
         }
     }
 
+    /// <summary>Adds one decoration piece per glyph of a stretch, each the glyph's advance without the letter spacing after it.</summary>
+    private static void Spaced(PathBuilder pieces, TextLine line, int styleIndex, DecorationSegment segment, float spacing, Vector2 at, float top, float thickness)
+    {
+        foreach (LayoutRun run in line.Runs)
+        {
+            if (run.StyleIndex != styleIndex || run.Glyphs is not GlyphRun glyphs || glyphs.Count == 0)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<Vector2> positions = glyphs.Positions;
+            for (int g = 0; g < glyphs.Count; g++)
+            {
+                float x = positions[g].X, next = g + 1 < glyphs.Count ? positions[g + 1].X : glyphs.Advance;
+                float advance = Math.Abs(next - x) - spacing;
+                float left = Math.Min(x, x + (next < x ? -advance : 0));
+                if (advance > 0 && left >= segment.Left - 0.5f && left < segment.Right - 0.5f)
+                {
+                    pieces.AddRect(new RectF(left + at.X, top + at.Y, advance, thickness));
+                }
+            }
+        }
+    }
+
     /// <summary>
-    /// Where libass draws an underline or strikeout: at the decorated text's font's own position and thickness (OS/2 and post), not
+    /// How much more x per unit of height above the baseline libass slants a synthetic italic than Egami.Fonts does (tan 14°):
+    /// libass shears an outline by 0x5700 / 65536 (about tan 18.77°, as GDI does), or by 0x2d24 / 65536 (tan 10°) when the font
+    /// has PostScript (CFF) outlines; 0 when the font is not a synthetic italic. The advance stays the same.
+    /// </summary>
+    internal static float Reslant(Font font)
+    {
+        if ((font.Synthesis & FontSynthesis.Italic) == 0 || !font.AllowSynthesis)
+        {
+            return 0;
+        }
+
+        return (font.Typeface.Outlines == FontOutlines.Cff ? 0x2d24 : 0x5700) / 65536f - EgamiSkew;
+    }
+
+    /// <summary>
+    /// libass's synthetic bold for a font that has it: FreeType's emboldening by an em/64 strength, which grows the outline by the
+    /// strength to the right and up while its left and bottom stay, and leaves the advance alone. Egami.Fonts' own synthetic bold
+    /// grows every side by more, so the font comes back without it and with half the strength as an outset, and the shift that
+    /// keeps the left and bottom edges in place.
+    /// </summary>
+    private static (Font Font, Vector2 Shift) LibassBold(Font font)
+    {
+        if ((font.Synthesis & FontSynthesis.Bold) == 0 || !font.AllowSynthesis)
+        {
+            return (font, Vector2.Zero);
+        }
+
+        float half = font.Size / 128;
+        return (new Font(font.Typeface, font.Size) { Synthesis = font.Synthesis & ~FontSynthesis.Bold, Embolden = half }, new Vector2(half, -half));
+    }
+
+    /// <summary>A glyph run's outline as libass draws it, synthetic bold included (synthetic italic's slant is left to the caller).</summary>
+    private static Path LibassPath(GlyphRun glyphs, Vector2 origin)
+    {
+        (Font font, Vector2 shift) = LibassBold(glyphs.Font);
+        if (shift == Vector2.Zero || !glyphs.Transforms.IsEmpty)
+        {
+            return glyphs.ToPath(origin);
+        }
+
+        return GlyphRun.Create(font, glyphs.Glyphs, glyphs.Positions, glyphs.Text, glyphs.Clusters).ToPath(origin + shift);
+    }
+
+    /// <summary>A glyph's ink, y up, as libass draws it: with libass's synthetic bold and italic slant.</summary>
+    private static GlyphExtents Ink(Font font, ushort glyph)
+    {
+        (Font drawn, Vector2 shift) = LibassBold(font);
+        GlyphExtents ink = drawn.GetGlyphExtents(glyph);
+        if (ink.IsEmpty)
+        {
+            return ink;
+        }
+
+        float reslant = Reslant(font);
+        return new GlyphExtents(
+            ink.XMin + shift.X + (reslant * Math.Min(ink.YMin, 0)),
+            ink.YMin - shift.Y,
+            ink.XMax + shift.X + (reslant * Math.Max(ink.YMax - shift.Y, 0)),
+            ink.YMax - shift.Y);
+    }
+
+    private static readonly float EgamiSkew = MathF.Tan(14 * MathF.PI / 180);
+
+    /// <summary>
+    /// Where libass draws an underline or strikeout: centered on the decorated text's font's own position, at its thickness (OS/2 and post), not
     /// at the lowest and thickest of the line as CSS does.
     /// </summary>
     private static (float Top, float Thickness) DecorationLine(TextLayout layout, DecorationShape decoration)
@@ -355,10 +463,12 @@ internal sealed class CueLayout
         {
             if (run.StyleIndex == decoration.StyleIndex && run.Glyphs is GlyphRun glyphs && glyphs.Count > 0)
             {
+                // libass centers the line on the font's position rather than hanging it from it.
                 FontExtents extents = glyphs.Font.Extents;
-                return decoration.Line == TextDecorationLines.LineThrough
-                    ? (line.Baseline - extents.StrikeoutPosition, Math.Max(extents.StrikeoutSize, 1e-3f))
-                    : (line.Baseline - extents.UnderlinePosition, Math.Max(extents.UnderlineThickness, 1e-3f));
+                (float position, float thickness) = decoration.Line == TextDecorationLines.LineThrough
+                    ? (extents.StrikeoutPosition, Math.Max(extents.StrikeoutSize, 1e-3f))
+                    : (extents.UnderlinePosition, Math.Max(extents.UnderlineThickness, 1e-3f));
+                return (line.Baseline - position - (thickness / 2), thickness);
             }
         }
 
@@ -515,30 +625,43 @@ internal sealed class CueLayout
             return prefix[b] - prefix[a] - leftBearings[a] - rightBearings[b - 1];
         }
 
+        // The break opportunities, as the index of the first character after each: after each space in an ASS script, at each
+        // UAX #14 opportunity in SRT and WebVTT.
         var breaks = new List<int>();
-        foreach (LineBreak lineBreak in LineBreaks.Enumerate(segment))
+        var allowed = new bool[segment.Length + 1];
+        if (_script.UnicodeWrap)
         {
-            // libass breaks before the character that a UAX #14 break follows: at a space that changes nothing (the space is
-            // trimmed), but after a hyphen it moves the hyphen down ("self" / "-evident") when it balances lines, as FFmpeg's
-            // subtitles filter shows. Filling a line breaks at spaces only ("well-known" stays whole).
-            int at = lineBreak.Index >= segment.Length ? segment.Length : lineBreak.Index - 1;
-            if (at > 0 && (breaks.Count == 0 || breaks[^1] < at))
+            foreach (LineBreak lineBreak in LineBreaks.Enumerate(segment))
             {
-                breaks.Add(at);
+                int at = Math.Min(lineBreak.Index, segment.Length);
+                if (at > 0 && (breaks.Count == 0 || breaks[^1] < at))
+                {
+                    breaks.Add(at);
+                    allowed[at] = true;
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < segment.Length; i++)
+            {
+                if (segment[i] == ' ' || i == segment.Length - 1)
+                {
+                    breaks.Add(i + 1);
+                    allowed[i + 1] = true;
+                }
             }
         }
 
-        var spaces = breaks.FindAll(b => b == segment.Length || IsSpace(segment[b]));
-
-        // Greedy: as much as fits on each line; a word wider than the line stays whole and overflows.
+        // Greedy (libass): as much as fits on each line; a word wider than the line stays whole and overflows.
         var ends = new List<int>();
         int lineStart = 0, k = 0;
-        while (lineStart < segment.Length && k < spaces.Count)
+        while (lineStart < segment.Length && k < breaks.Count)
         {
             int best = -1;
-            for (int j = k; j < spaces.Count; j++)
+            for (int j = k; j < breaks.Count; j++)
             {
-                if (Width(lineStart, spaces[j]) <= maxWidth || best < 0 && j == k)
+                if (Width(lineStart, breaks[j]) <= maxWidth || best < 0 && j == k)
                 {
                     best = j;
                 }
@@ -548,39 +671,55 @@ internal sealed class CueLayout
                 }
             }
 
-            ends.Add(spaces[best]);
-            lineStart = spaces[best];
+            ends.Add(breaks[best]);
+            lineStart = breaks[best];
             k = best + 1;
         }
 
         if (_script.WrapStyle is 0 or 3 && ends.Count > 1)
         {
-            // Balance: move a break back one opportunity while that brings the two lines' widths closer (style 0), or while
-            // the upper line is still the wider (style 3, which wants the lower line wider).
+            // Balance as libass does, for wrap styles 0 and 3 alike: while it brings two lines' widths closer, move the upper line's
+            // last word down. The word starts after the last space before the line's end or, after a hyphen or another break that
+            // is no space, at that character itself, which so moves down with the word ("self" / "-evident").
             bool moved;
             do
             {
                 moved = false;
                 for (int i = 1; i < ends.Count; i++)
                 {
-                    int a1 = i > 1 ? ends[i - 2] : 0, b1 = ends[i - 1], b2 = ends[i];
-                    int index = breaks.IndexOf(b1);
-                    if (index <= 0 || breaks[index - 1] <= a1)
+                    int s1 = i > 1 ? ends[i - 2] : 0, s2 = ends[i - 1], s3 = ends[i];
+                    int w = s2 - 1;
+                    while (w > s1 && IsSpace(segment[w]))
+                    {
+                        w--;
+                    }
+
+                    int lastOld = w;
+                    while (w > s1 && !allowed[w + 1])
+                    {
+                        w--;
+                    }
+
+                    int last = w;
+                    while (last > s1 && IsSpace(segment[last]))
+                    {
+                        last--;
+                    }
+
+                    if (IsSpace(segment[w]))
+                    {
+                        w++;
+                    }
+
+                    if (w <= s1)
                     {
                         continue;
                     }
 
-                    int candidate = breaks[index - 1];
-                    float l1 = Width(a1, b1), l2 = Width(b1, b2), n1 = Width(a1, candidate), n2 = Width(candidate, b2);
-                    if (n2 > maxWidth || n1 <= 0)
+                    float l1 = Width(s1, lastOld + 1), l2 = Width(s2, s3), n1 = Width(s1, last + 1), n2 = Width(w, s3);
+                    if (Math.Abs(n1 - n2) < Math.Abs(l1 - l2))
                     {
-                        continue;
-                    }
-
-                    bool better = Math.Abs(n1 - n2) < Math.Abs(l1 - l2);
-                    if (better)
-                    {
-                        ends[i - 1] = candidate;
+                        ends[i - 1] = w;
                         moved = true;
                     }
                 }
@@ -604,6 +743,125 @@ internal sealed class CueLayout
     /// Each character's advance on one unwrapped line, and the gaps between its pen box and its ink on the left and right (the
     /// letter spacing after it in the right one).
     /// </summary>
+    /// <summary>
+    /// Widens the glyph that ends an italic stretch before upright text, as libass does: it walks back over the stretch's inkless
+    /// glyphs (spaces) to the last glyph with ink and raises that glyph's advance to its ink's right edge when the ink reaches
+    /// further, before the letter spacing; an italic "f" before an upright space gets the room its overhang takes.
+    /// </summary>
+    private static List<(int Start, int Length, TextStyle Style)> ItalicOverhangs(string text, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph)
+    {
+        static bool Italic(TextStyle style) => style.FontStyle is { Slant: not FontSlant.Upright };
+
+        bool any = false;
+        for (int r = 1; r < runs.Count && !any; r++)
+        {
+            any = Italic(runs[r - 1].Style) && !Italic(runs[r].Style);
+        }
+
+        if (!any)
+        {
+            return runs;
+        }
+
+        var italic = new bool[text.Length];
+        foreach ((int start, int length, TextStyle style) in runs)
+        {
+            italic.AsSpan(start, length).Fill(Italic(style));
+        }
+
+        // Each character's advance without its letter spacing, and how far its ink reaches right of its origin.
+        var advances = new float[text.Length];
+        var reach = new float[text.Length];
+        var inked = new bool[text.Length];
+        List<StyleSpan> spans = runs.ConvertAll(r => new StyleSpan(r.Start, r.Length, r.Style));
+        TextLayout layout = Paragraph.Create(new RichText(text, spans), paragraph).Layout(float.PositiveInfinity);
+        foreach (TextLine line in layout.Lines)
+        {
+            foreach (LayoutRun run in line.Runs)
+            {
+                if (run.Glyphs is not GlyphRun glyphs || glyphs.Count == 0)
+                {
+                    continue;
+                }
+
+                float spacing = layout.Paragraph.GetStyle(run.StyleIndex).LetterSpacing ?? 0;
+                ReadOnlySpan<Vector2> positions = glyphs.Positions;
+                ReadOnlySpan<int> clusters = glyphs.Clusters;
+                for (int g = 0; g < glyphs.Count; g++)
+                {
+                    int cluster = clusters.Length > g ? clusters[g] : 0;
+                    if ((uint)cluster >= (uint)text.Length)
+                    {
+                        continue;
+                    }
+
+                    float next = g + 1 < glyphs.Count ? positions[g + 1].X : glyphs.Advance;
+                    advances[cluster] = Math.Abs(next - positions[g].X) - spacing;
+                    GlyphExtents ink = Ink(glyphs.Font, glyphs.Glyphs[g]);
+                    if (!ink.IsEmpty)
+                    {
+                        inked[cluster] = true;
+                        reach[cluster] = Math.Max(reach[cluster], ink.XMax);
+                    }
+                }
+            }
+        }
+
+        var extra = new SortedDictionary<int, float>();
+        for (int i = 1; i < text.Length; i++)
+        {
+            if (!italic[i - 1] || italic[i])
+            {
+                continue;
+            }
+
+            int k = i - 1;
+            while (k > 0 && italic[k] && !inked[k])
+            {
+                k--;
+            }
+
+            if (inked[k] && reach[k] > advances[k])
+            {
+                extra[k] = reach[k] - advances[k];
+            }
+        }
+
+        if (extra.Count == 0)
+        {
+            return runs;
+        }
+
+        // Each widened character becomes a run of its own with that much more letter spacing.
+        var result = new List<(int Start, int Length, TextStyle Style)>();
+        foreach ((int start, int length, TextStyle style) in runs)
+        {
+            int from = start;
+            foreach ((int at, float more) in extra)
+            {
+                if (at < start || at >= start + length)
+                {
+                    continue;
+                }
+
+                if (at > from)
+                {
+                    result.Add((from, at - from, style));
+                }
+
+                result.Add((at, 1, style with { LetterSpacing = (style.LetterSpacing ?? 0) + more }));
+                from = at + 1;
+            }
+
+            if (from < start + length)
+            {
+                result.Add((from, start + length - from, style));
+            }
+        }
+
+        return result;
+    }
+
     private static (float[] Advances, float[] LeftBearings, float[] RightBearings) Advances(string text, List<StyleSpan> spans, ParagraphStyle paragraph)
     {
         var advances = new float[text.Length];
@@ -632,8 +890,9 @@ internal sealed class CueLayout
                     {
                         float advance = Math.Abs(next - positions[g].X);
                         advances[cluster] += advance;
-                        GlyphExtents ink = glyphs.Font.GetGlyphExtents(glyphs.Glyphs[g]);
-                        float left = ink.IsEmpty ? 0 : ink.XMin, right = ink.IsEmpty ? 0 : advance - ink.XMax;
+                        GlyphExtents ink = Ink(glyphs.Font, glyphs.Glyphs[g]);
+                        float left = ink.IsEmpty ? 0 : ink.XMin;
+                        float right = ink.IsEmpty ? 0 : advance - ink.XMax;
                         if (decorated)
                         {
                             // An underline or strikeout is ink too, from the pen to the advance before the spacing (libass).

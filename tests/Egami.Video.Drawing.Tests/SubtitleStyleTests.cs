@@ -625,4 +625,83 @@ public class SubtitleStyleTests
         using Raster<Rgba8> raster = Raster.Create(64, 64, new Rgba8(0, 0, 0, 255));
         Assert.Throws<ObjectDisposedException>(() => renderer.Draw(raster, MediaTime.FromSeconds(2)));
     }
+
+    [Fact]
+    public void SyntheticItalicSlantsAsLibassDoes()
+    {
+        // Roboto has no italic face: libass shears a TrueType outline by 0x5700 / 65536 (about 0.34), more than CSS's 14 degrees.
+        using Raster<Rgba8> raster = Render(Cue("I", Style(font: "Roboto", size: 200, italic: 1, alignment: 7, marginL: 100, marginV: 100)));
+        (int _, int top, int _, int bottom) = InkOf(raster);
+        int LeftEdge(int y)
+        {
+            Span<Rgba8> row = raster.Row(y);
+            for (int x = 0; x < row.Length; x++)
+            {
+                if (row[x].R > 127)
+                {
+                    return x;
+                }
+            }
+
+            return -1;
+        }
+
+        int upper = top + 10, lower = bottom - 10;
+        double slope = (LeftEdge(upper) - LeftEdge(lower)) / (double)(lower - upper);
+        Assert.InRange(slope, 0.32, 0.36);
+    }
+
+    [Fact]
+    public void SyntheticBoldGrowsRightAndUpByAnEmOver64()
+    {
+        using Raster<Rgba8> regular = Render(Cue("I", Style(font: "Roboto", size: 200, alignment: 7, marginL: 100, marginV: 100)));
+        using Raster<Rgba8> bold = Render(Cue("I", Style(font: "Roboto", size: 200, bold: 1, alignment: 7, marginL: 100, marginV: 100)));
+        (int l0, int t0, int r0, int b0) = InkOf(regular);
+        (int l1, int t1, int r1, int b1) = InkOf(bold);
+
+        // Roboto's em at a 200 cell is 200 * 2048 / 2701, about 152 pixels; libass emboldens by em/64, about 2.4.
+        Assert.InRange(l1 - l0, -1, 1);
+        Assert.InRange(b1 - b0, -1, 1);
+        Assert.InRange(r1 - r0, 1, 4);
+        Assert.InRange(t0 - t1, 1, 4);
+    }
+
+    [Fact]
+    public void AssScriptsWrapAtSpacesOnly()
+    {
+        // FFmpeg's libass wraps an ASS script at spaces, as VSFilter does: "well-known" moves down whole, not after its hyphen.
+        static int Width(string text)
+        {
+            using Raster<Rgba8> alone = Render(Cue(text, Style(alignment: 1, marginL: 20, marginR: 20)));
+            return InkOf(alone).Right;
+        }
+
+        int part = Width("aaaa well-"), whole = Width("aaaa well-known");
+        int maxWidth = ((part + whole) / 2) - 20;
+        SubtitleDocument document = Ass(
+            "Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,aaaa well-known",
+            Style(alignment: 1, marginL: 20, marginR: 1920 - 20 - maxWidth),
+            "WrapStyle: 1");
+        using Raster<Rgba8> raster = Render(document);
+        List<(int Left, int Right)> lines = Lines(raster);
+        Assert.Equal(2, lines.Count);
+        int alone = Width("well-known");
+        Assert.InRange(lines[1].Right + 1, alone - 2, alone + 2);
+    }
+
+    [Fact]
+    public void LetterSpacingLeavesGapsInUnderlines()
+    {
+        // libass underlines each glyph's own advance, so the spacing after each glyph stays open.
+        using Raster<Rgba8> raster = Render(Cue("ab", Style(font: "Roboto", size: 100, underline: 1, spacing: 20, alignment: 7, marginL: 100, marginV: 100)));
+        (int _, int _, int _, int bottom) = InkOf(raster);
+        Span<Rgba8> row = raster.Row(bottom - 2);
+        int pieces = 0;
+        for (int x = 1; x < row.Length; x++)
+        {
+            pieces += row[x].R > 127 && row[x - 1].R <= 127 ? 1 : 0;
+        }
+
+        Assert.Equal(2, pieces);
+    }
 }

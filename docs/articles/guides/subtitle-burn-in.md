@@ -17,8 +17,9 @@ ASS and SSA styles: the font, size, bold, italic, underline and strikeout, the c
 (`BorderStyle` 1) or the opaque box (`BorderStyle` 3), `ScaleX` and `ScaleY`, spacing, the nine alignments and the margins,
 all scaled from the script's `PlayResX` and `PlayResY` to the frame. Spans inside a cue change bold, italic, underline,
 strikeout, color, font and size, and `\N` breaks lines. Lines wrap at the margins as libass wraps them for the script's
-`WrapStyle`, and the layout follows libass's: a font size is the height of the font's line, there is no kerning, and a missing
-`ScaledBorderAndShadow` means the outline is not scaled.
+`WrapStyle` (an ASS script at spaces only, SRT at every Unicode line break opportunity, as FFmpeg has libass do), and the
+layout follows libass's: a font size is the height of the font's line, there is no kerning, a missing `ScaledBorderAndShadow`
+means the outline is not scaled, and a family with no bold or italic face gets libass's synthetic bold and slant.
 
 SRT cues get the look FFmpeg gives them: Arial 16 at a 384×288 script, a thin black outline, at the bottom. WebVTT cues get the
 W3C default look: white sans-serif text 5% of the frame's height, on a box of 80% black, centered at the bottom.
@@ -53,6 +54,5 @@ On an RGBA raster, at a time on the subtitles' clock:
 ## Matching FFmpeg
 
 The layout is checked against `ffmpeg -vf subtitles` (libass) on a corpus of 60 SRT, WebVTT and ASS files at 720p and 1080p:
-the line breaks and the subtitles' boxes, and the pixels inside them. Fonts differ in their details: libass makes bold and
-italic up from the regular face when a family has no such face, and Egami.Fonts makes them differently, so give the renderer
-the real faces.
+the line breaks and the subtitles' boxes, and the pixels inside them. Give the renderer the same font files FFmpeg finds, or
+the text differs where the fonts do.
