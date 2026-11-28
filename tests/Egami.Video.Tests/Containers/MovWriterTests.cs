@@ -207,10 +207,19 @@ public class MovWriterTests
             }
 
             List<Mp4WriterTests.Packet> after = Mp4WriterTests.ReadAll(again);
-            Assert.True(before.Count == after.Count, $"{layout}: {after.Count} packets, {before.Count} before");
-            for (int i = 0; i < before.Count; i++)
+            HashSet<int> pcm = [.. Enumerable.Range(0, original.Tracks.Count).Where(i => IsPcm(original.Tracks[i]))];
+            foreach (int track in pcm)
             {
-                Mp4WriterTests.Packet x = before[i], y = after.Where(p => p.Track == x.Track).ElementAt(before.Take(i).Count(p => p.Track == x.Track));
+                // QuickTime PCM is a sample a frame, read back a chunk at a time: the same frames at the same times.
+                AssertSamePcm(layout, (AudioTrackInfo)original.Tracks[track], [.. before.Where(p => p.Track == track)], [.. after.Where(p => p.Track == track)]);
+            }
+
+            List<Mp4WriterTests.Packet> others = [.. before.Where(p => !pcm.Contains(p.Track))];
+            after = [.. after.Where(p => !pcm.Contains(p.Track))];
+            Assert.True(others.Count == after.Count, $"{layout}: {after.Count} packets, {others.Count} before");
+            for (int i = 0; i < others.Count; i++)
+            {
+                Mp4WriterTests.Packet x = others[i], y = after.Where(p => p.Track == x.Track).ElementAt(others.Take(i).Count(p => p.Track == x.Track));
                 Assert.True(x.Data.AsSpan().SequenceEqual(y.Data), $"{layout} packet {i}: bytes differ");
                 Assert.True((x.Pts, x.Dts, x.Key) == (y.Pts, y.Dts, y.Key), $"{layout} packet {i}: {(y.Pts, y.Dts, y.Key)}, before {(x.Pts, x.Dts, x.Key)}");
                 Assert.True(fragmented || x.Discard == y.Discard, $"{layout} packet {i}: discardable {y.Discard}, before {x.Discard}");
@@ -285,11 +294,22 @@ public class MovWriterTests
     public void PcmTakesQuickTimesSoundDescriptions(string codec, int bits, int channels, int rate, string type, int version)
     {
         AudioTrackInfo track = new() { Number = 1, Kind = TrackKind.Audio, CodecId = codec, TimeBase = new Rational(1, rate), SampleRate = rate, Channels = channels, BitsPerSample = bits };
-        int frame = bits / 8 * channels;
-        byte[] data = new byte[frame * 1000];
+        int frame = bits / 8 * channels, perPacket = rate / 50;
+        byte[] data = new byte[frame * perPacket * 60];
         new Random(bits * channels).NextBytes(data);
-        byte[] file = Write([track], MediaMetadata.Empty, [(1, new Mp4WriterTests.Packet(0, 0, 0, 1000, true, false, data))]);
+        List<(int, Mp4WriterTests.Packet)> packets = [.. Enumerable.Range(0, 60).Select(i => (1, new Mp4WriterTests.Packet(0, (long)i * perPacket, (long)i * perPacket, perPacket, true, false, data.AsSpan(i * perPacket * frame, perPacket * frame).ToArray())))];
+        byte[] file = Write([track], MediaMetadata.Empty, packets);
         List<Box> boxes = Boxes(file);
+
+        // QuickTime's layout, as QuickTime and FFmpeg write it: a sample a frame, each one tick of the sample rate, in chunks
+        // of about half a second (or 1 MB).
+        uint total = (uint)(perPacket * 60);
+        int packetBytes = perPacket * frame;
+        Assert.Equal((uint[])[0, 1, total, 1], U32s(Content(file, Single(boxes, "stts"))));
+        Assert.Equal((uint[])[0, (uint)frame, total], U32s(Content(file, Single(boxes, "stsz"))));
+        uint[] stsc = U32s(Content(file, Single(boxes, "stsc")));
+        Assert.Equal((uint)(perPacket * Math.Min(26, ((1 << 20) + packetBytes - 1) / packetBytes)), stsc[3]);
+        Assert.DoesNotContain(boxes, b => b.Path.EndsWith("/stss", StringComparison.Ordinal));
         Box entry = Single(boxes, "stsd/" + type);
         Assert.Equal(version, BinaryPrimitives.ReadUInt16BigEndian(Content(file, entry)[8..]));
         if (type is "in24" or "in32" or "fl32" or "fl64")
@@ -301,7 +321,50 @@ public class MovWriterTests
         using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(file));
         AudioTrackInfo back = Assert.IsType<AudioTrackInfo>(demuxer.Tracks[0]);
         Assert.Equal((codec, bits, channels, rate), (back.CodecId, back.BitsPerSample, back.Channels, back.SampleRate));
-        Assert.Equal(data, Mp4WriterTests.ReadAll(demuxer).SelectMany(p => p.Data).ToArray());
+        List<Mp4WriterTests.Packet> read = Mp4WriterTests.ReadAll(demuxer);
+        Assert.Equal(data, read.SelectMany(p => p.Data).ToArray());
+        AssertSamePcm("written", track, [.. packets.Select(p => p.Item2)], read);
+    }
+
+    [Fact]
+    public void PcmWithGapsKeepsASampleAPacket()
+    {
+        // A gap between packets cannot be told a sample a frame (every frame lasts one tick), so such a track keeps a sample a
+        // packet, the layout older Egami.Video wrote, which reads back packet for packet.
+        AudioTrackInfo track = new() { Number = 1, Kind = TrackKind.Audio, CodecId = CodecIds.PcmLittleEndian, TimeBase = new Rational(1, 48000), SampleRate = 48000, Channels = 2, BitsPerSample = 16 };
+        List<(int, Mp4WriterTests.Packet)> packets = [.. Enumerable.Range(0, 10).Select(i => (1, new Mp4WriterTests.Packet(0, i * 2000L + (i >= 5 ? 500 : 0), i * 2000L + (i >= 5 ? 500 : 0), 1920, true, false, Enumerable.Repeat((byte)i, 1920 * 4).ToArray())))];
+        byte[] file = Write([track], MediaMetadata.Empty, packets);
+        Assert.Equal((uint[])[0, 1920 * 4, 10], U32s(Content(file, Single(Boxes(file), "stsz"))));
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(file));
+        List<Mp4WriterTests.Packet> read = Mp4WriterTests.ReadAll(demuxer);
+        Assert.Equal(packets.Select(p => (p.Item2.Pts, p.Item2.Data.Length)), read.Select(p => (p.Pts, p.Data.Length)));
+        Assert.Equal(packets.SelectMany(p => p.Item2.Data), read.SelectMany(p => p.Data));
+    }
+
+    private static uint[] U32s(ReadOnlySpan<byte> content)
+    {
+        uint[] values = new uint[content.Length / 4];
+        for (int i = 0; i < values.Length; i++)
+        {
+            values[i] = BinaryPrimitives.ReadUInt32BigEndian(content[(i * 4)..]);
+        }
+
+        return values;
+    }
+
+    private static bool IsPcm(TrackInfo track) => track.CodecId is CodecIds.PcmLittleEndian or CodecIds.PcmBigEndian or CodecIds.PcmFloat;
+
+    /// <summary>Asserts that two runs of PCM packets hold the same frames at the same times, however they are cut into packets.</summary>
+    private static void AssertSamePcm(string layout, AudioTrackInfo track, List<Mp4WriterTests.Packet> before, List<Mp4WriterTests.Packet> after)
+    {
+        int bits = track.BitsPerSample > 0 ? track.BitsPerSample : track.CodecId == CodecIds.PcmFloat ? 32 : 16;
+        int frame = bits / 8 * Math.Max(1, track.Channels);
+        Assert.True(before.SelectMany(p => p.Data).SequenceEqual(after.SelectMany(p => p.Data)), $"{layout}: PCM bytes differ");
+        Assert.All(after, p => Assert.True(p.Key && p.Pts == p.Dts, $"{layout}: PCM packet at {p.Pts} is not a sync packet"));
+
+        // Each frame's time, from the packet that holds it: equal frame for frame.
+        static IEnumerable<long> Times(List<Mp4WriterTests.Packet> packets, int frame) => packets.SelectMany(p => Enumerable.Range(0, p.Data.Length / frame).Select(i => p.Pts + i));
+        Assert.True(Times(before, frame).SequenceEqual(Times(after, frame)), $"{layout}: PCM frame times differ");
     }
 
     [Fact]
