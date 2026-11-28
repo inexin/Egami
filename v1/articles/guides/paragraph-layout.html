@@ -510,7 +510,7 @@ paints reach text. <code>Background</code> or <code>BackgroundPaint</code> fill 
 the line box's top, bottom or middle. Bidi, line breaking and indexes treat it as one character.</p>
 <p><code>ParagraphStyle</code> holds the rest: the <code>DefaultStyle</code>, the paragraph <code>Direction</code>, <code>TextAlign</code>, <code>TextAlignLast</code> and <code>TextJustify</code>,
 the <code>LineBreakOptions</code> in <code>LineBreaking</code>, <code>LineFill</code> (greedy or balanced), the <code>Hyphen</code> and <code>Ellipsis</code> strings, <code>MaxLines</code> and
-<code>MaxHeight</code>, a <code>Strut</code>, <code>TrimEdges</code>, <code>TabSize</code> or <code>TabStop</code>s with their <code>TabAlignment</code>, the <code>WritingMode</code> and
+<code>MaxHeight</code>, a <code>Strut</code>, a <code>LineHeightStep</code>, <code>TrimEdges</code>, <code>TabSize</code> or <code>TabStop</code>s with their <code>TabAlignment</code>, the <code>WritingMode</code> and
 <code>TextOrientation</code>, and the font <code>Fallback</code>.</p>
 <p><code>Paragraph.Create</code> prepares the text once: it resolves the styles, finds the bidi levels and break opportunities, splits the text
 into runs where the bidi level, script, font or a shaping field changes, and shapes each run. Paint fields never split a run, so
@@ -604,6 +604,10 @@ floored to 1/64 unit, browsers' layout unit, so stacked lines do not drift). The
 the top half rounded down. A <code>BaselineShift</code> moves the box down (or up, when negative).</li>
 <li>Every line also holds the root inline box, from the paragraph's <code>DefaultStyle</code>, as CSS's strut does; a <code>Strut</code> adds a
 minimum box of its own, and with <code>Force</code> it alone sets every line box, for line grids.</li>
+<li><code>LineHeightStep</code> rounds each line box up to a whole multiple of the step (the idea of CSS Rhythmic Sizing's
+<code>line-height-step</code>), the extra split half above and half below, so text sits centred in its rows as on a word processor's
+document grid. It applies after the strut, forced or not, and before <code>MaxHeight</code> and <code>TrimEdges</code>; in vertical text it
+rounds the column width.</li>
 <li>Placeholders sit by their alignment: on the baseline at an offset, above or below it, or at the middle (half the default
 font's x-height above the baseline, as CSS's <code>middle</code>); boxes aligned to the line's top or bottom stretch it last.</li>
 <li><code>TrimEdges</code> drops the space above the first line's text and below the last one's (CSS <code>text-box-trim</code>).</li>
@@ -729,6 +733,9 @@ layout.ToPath(path);
 font size, floored to whole pixels; the underline sits half a thickness below the baseline (or <code>UnderlineOffset</code> below it);
 the overline on the ascent; the line-through a third of the ascent up. Thicknesses, positions and skip-ink gaps equal
 Chromium's ink within half a pixel on sans and serif text. Vertical layouts have no decorations yet.</p>
+<p>Like Chromium, lines are decorated up to the end of a line, spaces included; only the line break itself is left out. With
+<code>SkipTrailingSpaces</code>, a decoration leaves out the spaces at the end of a line, at a wrap or before a forced break, as word
+processors do. No-break spaces and tabs stay decorated, so an underlined tab still draws a signature line.</p>
 <h3 id="drawing-paragraphs">Drawing paragraphs</h3>
 <p><code>Canvas.DrawTextLayout</code> (Egami.Drawing) draws a layout with its top-left corner at a point, line by line in CSS's order: text
 shadows, run backgrounds, underlines and overlines, glyphs and placeholders, then line-throughs. A run's paint is its style's
@@ -946,6 +953,21 @@ TextLayout layout = Paragraph.Create(text, style).Layout(200);
 </code></pre>
 <p>With <code>SpaceShrink</code>, a line that would overflow by a little shrinks its word spaces and keeps the next word, so justified text
 takes fewer lines and its spaces vary less between loose and tight lines.</p>
+<h3 id="lines-on-a-document-grid">Lines on a document grid</h3>
+<pre><code class="lang-csharp">// Lines on an 18-point grid, as a word processor's document grid places them: each line box is rounded up to whole
+// rows, its text centred in them; the underline leaves out the spaces at the line's end.
+TextStyle body = new()
+{
+    FontFamilies = [family],
+    Size = 12,
+    Decoration = new TextDecoration { SkipTrailingSpaces = true },
+};
+ParagraphStyle style = new() { DefaultStyle = body, LineHeightStep = 18 };
+RichText text = new(&quot;A heading line   \nand body text on the grid&quot;, [new StyleSpan(0, 14, body with { Size = 24 })]);
+TextLayout layout = Paragraph.Create(text, style).Layout(400);
+</code></pre>
+<p>The 24-point heading takes two 18-point rows and the body line one, each centred in its rows; the heading's underline stops
+at its last letter.</p>
 <h3 id="justified-lines-before-a-line-break-as-in-word">Justified lines before a line break, as in Word</h3>
 <pre><code class="lang-csharp">// Justified as Word lays out Shift+Enter: the line before a line break stretches like a wrapped line, and no-break
 // spaces keep their width.

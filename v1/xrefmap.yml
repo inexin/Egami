@@ -31944,6 +31944,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.LineFill
   nameWithType: ParagraphStyle.LineFill
+- uid: Egami.Fonts.Layout.ParagraphStyle.LineHeightStep
+  name: LineHeightStep
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_LineHeightStep
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.LineHeightStep
+  fullName: Egami.Fonts.Layout.ParagraphStyle.LineHeightStep
+  nameWithType: ParagraphStyle.LineHeightStep
+- uid: Egami.Fonts.Layout.ParagraphStyle.LineHeightStep*
+  name: LineHeightStep
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_LineHeightStep_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.LineHeightStep
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.LineHeightStep
+  nameWithType: ParagraphStyle.LineHeightStep
 - uid: Egami.Fonts.Layout.ParagraphStyle.MaxHeight
   name: MaxHeight
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_MaxHeight
@@ -33236,6 +33249,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.TextDecoration.SkipInk
   nameWithType: TextDecoration.SkipInk
+- uid: Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces
+  name: SkipTrailingSpaces
+  href: api/Egami.Fonts.Layout.TextDecoration.html#Egami_Fonts_Layout_TextDecoration_SkipTrailingSpaces
+  commentId: P:Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces
+  fullName: Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces
+  nameWithType: TextDecoration.SkipTrailingSpaces
+- uid: Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces*
+  name: SkipTrailingSpaces
+  href: api/Egami.Fonts.Layout.TextDecoration.html#Egami_Fonts_Layout_TextDecoration_SkipTrailingSpaces_
+  commentId: Overload:Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces
+  nameWithType: TextDecoration.SkipTrailingSpaces
 - uid: Egami.Fonts.Layout.TextDecoration.Style
   name: Style
   href: api/Egami.Fonts.Layout.TextDecoration.html#Egami_Fonts_Layout_TextDecoration_Style
