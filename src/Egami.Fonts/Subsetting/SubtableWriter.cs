@@ -776,14 +776,18 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             }
         }
 
-        info = new PairPos2Info(covered, inRange, [.. second], rows[..distinct], classes2.Count);
+        info = new PairPos2Info(covered, inRange, [.. second], rows[..distinct], classes2.OldClasses());
         _pairPos2[t] = info;
         return info;
     }
 
     // A PairPos format 2 subtable's kept first glyphs, whether their classes are all within its matrix, its kept second classes,
-    // its kept first glyphs' classes in order, and how many second classes it keeps.
-    private sealed record PairPos2Info(int[] Covered, bool InRange, (int Glyph, int Class)[] Second, int[] Rows, int Classes2);
+    // its kept first glyphs' classes in order, and its own class numbers of the second classes it keeps, in their new order:
+    // subtables merge when their kept classes are the same, numbered alike or not.
+    private sealed record PairPos2Info(int[] Covered, bool InRange, (int Glyph, int Class)[] Second, int[] Rows, int[] OldClasses2)
+    {
+        public int Classes2 => OldClasses2.Length;
+    }
 
     /// <summary>
     /// PairPos format 2 subtables that <see cref="CanMergePairPos2"/> allows, written as one: the first glyphs of each with
@@ -849,7 +853,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         foreach ((int t, int c1) in rows)
         {
             int class2Count = U16(d, t + 14);
-            foreach (int c2 in oldClasses2)
+            foreach (int c2 in PairPos2(t).OldClasses2)
             {
                 int record = t + 16 + ((((c1 * class2Count) + c2) * (length1 + length2)) * 2);
                 WriteValue(w, format1, t, record);
