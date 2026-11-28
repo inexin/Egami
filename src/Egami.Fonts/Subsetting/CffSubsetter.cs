@@ -26,7 +26,7 @@ internal static class CffSubsetter
             return SubsetCff2(face, wanted, options, format);
         }
 
-        var usage = new SubrUsage(cff.Privates.Length);
+        var usage = new SubrUsage(cff.Privates.Length, countCalls: options.DropHinting);
         CharStringInterpreter interpreter = CharStringInterpreter.For(cff);
         var kept = new SortedSet<ushort>();
         var pending = new Stack<ushort>(wanted);
@@ -219,6 +219,7 @@ internal static class CffSubsetter
             }
 
             var writer = new CharStringWriter(cff, null, round: false, dropHints: true, allowSeac: !cid);
+            writer.InlineCalledOnce(usage.Calls!);
             writer.Write(oldIds, map, null, Drawn);
             charStrings = [.. writer.Glyphs];
             globalSubrs = writer.GlobalSubrs;

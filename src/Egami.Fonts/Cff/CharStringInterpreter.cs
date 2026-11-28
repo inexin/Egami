@@ -6,8 +6,9 @@ namespace Egami.Fonts.Cff;
 /// <summary>Which subroutines a set of charstrings calls, by font dict for the local ones.</summary>
 internal sealed class SubrUsage
 {
-    public SubrUsage(int fontDicts)
+    public SubrUsage(int fontDicts, bool countCalls = false)
     {
+        Calls = countCalls ? [] : null;
         Local = new HashSet<int>[fontDicts];
         for (int i = 0; i < fontDicts; i++)
         {
@@ -27,6 +28,12 @@ internal sealed class SubrUsage
 
     /// <summary>Gets each charstring's subroutine call sites: where the literal operand of a callsubr or callgsubr lies.</summary>
     public Dictionary<CharStringId, SortedDictionary<int, CallSite>> Sites { get; } = [];
+
+    /// <summary>
+    /// Gets how many times the drawn glyphs call each subroutine, counting every call a subroutine makes each time it runs, or null
+    /// when not counted.
+    /// </summary>
+    public Dictionary<CharStringId, int>? Calls { get; }
 
     /// <summary>Gets or sets whether some call takes its operand from arithmetic, so subroutines cannot be renumbered.</summary>
     public bool Unrewritable { get; set; }
@@ -439,6 +446,11 @@ internal sealed class CharStringInterpreter
                         }
 
                         var callee = new CharStringId(global ? CharStringKind.Global : CharStringKind.Local, global ? 0 : _fontDict, index);
+                        if (_usage?.Calls is not null)
+                        {
+                            _usage.Calls[callee] = _usage.Calls.GetValueOrDefault(callee) + 1;
+                        }
+
                         Execute(subrs.Value[index], depth + 1, callee);
                         break;
                     }

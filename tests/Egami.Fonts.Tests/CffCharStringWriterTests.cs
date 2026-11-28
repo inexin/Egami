@@ -108,6 +108,30 @@ public class CffCharStringWriterTests
         Assert.True(subset.Data.Length < 8500, $"{subset.Data.Length} bytes");
     }
 
+    [Theory]
+    [InlineData("SourceSans3-Regular.otf", 0f, false, 5552, "8B48099A3079499B")]
+    [InlineData("SourceSans3-Regular.otf", 0f, true, 4096, "6C75618AE5411CD8")]
+    [InlineData("SourceSerif4-Regular.otf", 0f, true, 4828, "DD6E93A76932D4EB")]
+    [InlineData("derived/SourceSans3-VF-subset.otf", 300f, false, 4008, "48EA74F8E1066A28")]
+    [InlineData("derived/SourceSans3-VF-subset.otf", 300f, true, 3952, "BB9C05A0D36DBCD7")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, false, 6396, "7BE1084C6494B9FB")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, true, 5380, "172A1FA560F2C87D")]
+    public void WrittenCharstringsStayTheSame(string file, float weight, bool dropHinting, int size, string hash)
+    {
+        // Pins the writer's bytes: a change that makes it faster must not change what it writes.
+        Typeface face = TestFonts.Load(file);
+        if (weight != 0)
+        {
+            face = face.WithVariations(FontVariation.Weight(weight));
+        }
+
+        int[] chars = [.. "The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow! 0123456789".Distinct().Select(c => (int)c)];
+        FontSubset subset = FontSubsetter.Subset(face, chars.Select(c => face.GetGlyph(c)), new SubsetOptions { Characters = chars, DropHinting = dropHinting });
+        byte[] data = subset.Data.ToArray();
+        string actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data))[..16];
+        Assert.True(size == data.Length && hash == actual, $"{data.Length} bytes, hash {actual}");
+    }
+
     /// <summary>
     /// Fuzz findings: a CFF font whose charstrings have moves that draw nothing (37, 38), paths before their first move (39, 40)
     /// and the random operator (41, and 42 with its hints kept). The subset draws every glyph as the face does, empty contours

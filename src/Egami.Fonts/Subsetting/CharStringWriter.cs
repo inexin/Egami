@@ -1,4 +1,3 @@
-using System.Buffers;
 
 using Egami.Fonts.Cff;
 using Egami.Fonts.Parsing;
@@ -47,6 +46,7 @@ internal sealed class CharStringWriter
 
     private readonly Stack<Frame> _pool = TakePool();
     private readonly ByteWriter _out = new(256);
+    private readonly PathScratch _paths = new();
     private readonly List<Token> _written = [];
     private readonly List<(int At, CharStringId Callee)> _calls = [];
     private readonly List<(CharStringId Id, Encoded Encoded)> _calledEncoded = [];
@@ -58,8 +58,11 @@ internal sealed class CharStringWriter
     private readonly double[] _rounded = new double[CharStringInterpreter.MaxStackCff2];
     private readonly List<double> _trueDeltas = [];
     private readonly List<double> _roundedDeltas = [];
+    // Where each operand on the stack was pushed: its frame, and its token (-1 until it needs one: an operand its own frame's
+    // next operator takes never gets one, nor a value in the frame).
     private readonly (int Frame, int Token)[] _slot = new (int, int)[CharStringInterpreter.MaxStackCff2];
     private bool _changed;
+    private int _quiet;
     private bool _inlineAll;
     private int _sp;
     private int _stems;
@@ -155,13 +158,16 @@ internal sealed class CharStringWriter
                 {
                     int inlined = _inline.Count;
                     markedAt[g] = _marked.Count;
+                    _quiet = 0;
                     roots[g] = Run(old, last: tries >= MaxPasses, width);
-                    if (_inline.Count != inlined && tries < MaxPasses)
+                    if (_inline.Count != inlined + _quiet && tries < MaxPasses)
                     {
                         // Run again with the new subroutines inlined; this run's charstrings are not kept.
                         continue;
                     }
 
+                    // Its own quiet marks don't run it again.
+                    markedAt[g] = _marked.Count;
                     if (roots[g] is null)
                     {
                         widths[g] = width?.Invoke(old);
@@ -210,6 +216,21 @@ internal sealed class CharStringWriter
             if (pass >= MaxPasses)
             {
                 _inlineAll = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Inlines from the start the subroutines the glyphs call once in all, by <paramref name="calls"/>: a subroutine called once
+    /// is inlined in the end anyway, and inlining it first saves running its glyph again.
+    /// </summary>
+    public void InlineCalledOnce(Dictionary<CharStringId, int> calls)
+    {
+        foreach ((CharStringId id, int count) in calls)
+        {
+            if (count == 1 && id.Kind != CharStringKind.Glyph)
+            {
+                _inline.Add(id);
             }
         }
     }
@@ -390,7 +411,7 @@ internal sealed class CharStringWriter
         Frame root = NewFrame(new CharStringId(CharStringKind.Glyph, _fontDict, glyph), -1);
         int marked = _marked.Count;
         Execute(_font.CharStrings[glyph], 0, root);
-        if (_abort || (_marked.Count != marked && !last))
+        if (_abort || (_marked.Count != marked + _quiet && !last))
         {
             // Drawn by the caller, or run again with what it marked inlined.
             return null;
@@ -720,13 +741,51 @@ internal sealed class CharStringWriter
         child.BaseTrueY = frame.BaseTrueY + frame.TrueY;
         child.BaseRoundX = frame.BaseRoundX + frame.RoundX;
         child.BaseRoundY = frame.BaseRoundY + frame.RoundY;
+        Materialize();
         frame.Tokens.Add(new Token(Kind.Call, global ? 29 : 10, 0, 0, Callee: id));
         Execute(subrs.Value[index], depth + 1, child);
         frame.TrueX += child.TrueX;
         frame.TrueY += child.TrueY;
         frame.RoundX += child.RoundX;
         frame.RoundY += child.RoundY;
+        if (WritesNothing(child) && frame.Tokens.Count > 0 && frame.Tokens[^1].Kind == Kind.Call)
+        {
+            // A subroutine that wrote nothing and left nothing on the stack (hints only, without hints): as it would be inlined, so
+            // it is inlined from now on without running the glyph again.
+            frame.Tokens.RemoveAt(frame.Tokens.Count - 1);
+            if (_inline.Add(id))
+            {
+                _changed = true;
+                _marked.Add(id);
+                _quiet++;
+            }
+
+            return;
+        }
+
         _called.Add((id, child));
+    }
+
+    // Whether a frame that returned writes nothing: no token but operands left out, and none of its operands on the stack.
+    private bool WritesNothing(Frame frame)
+    {
+        foreach (Token token in frame.Tokens)
+        {
+            if (token.Kind is not (Kind.Pending or Kind.Skip))
+            {
+                return false;
+            }
+        }
+
+        for (int e = 0; e < _sp; e++)
+        {
+            if (_slot[e].Frame == frame.Serial)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // blend: n default values, n * k deltas and n; the n values become the defaults plus each region's delta times its scalar.
@@ -808,9 +867,7 @@ internal sealed class CharStringWriter
             throw Error("A charstring overflows the operand stack.");
         }
 
-        _slot[_sp] = (frame.Serial, frame.Tokens.Count);
-        frame.Tokens.Add(new Token(Kind.Pending, 0, frame.Values.Count, 1));
-        frame.Values.Add(value);
+        _slot[_sp] = (frame.Serial, -1);
         _stack[_sp++] = value;
     }
 
@@ -818,6 +875,19 @@ internal sealed class CharStringWriter
     // dropped from its tokens for the operator to write; otherwise each becomes a number token where it was pushed.
     private bool Take(Frame frame, int from)
     {
+        // The usual case: the operands were all pushed in this frame since its last token.
+        bool fresh = true;
+        for (int e = from; e < _sp && fresh; e++)
+        {
+            fresh = _slot[e].Frame == frame.Serial && _slot[e].Token < 0;
+        }
+
+        if (fresh)
+        {
+            return true;
+        }
+
+        Materialize();
         bool local = true;
         int first = frame.Tokens.Count;
         for (int e = from; e < _sp; e++)
@@ -878,8 +948,33 @@ internal sealed class CharStringWriter
         for (int e = from; e < to; e++)
         {
             (int f, int t) = _slot[e];
-            List<Token> tokens = _frames[f].Tokens;
-            tokens[t] = tokens[t] with { Kind = Kind.Skip };
+            if (t >= 0)
+            {
+                List<Token> tokens = _frames[f].Tokens;
+                tokens[t] = tokens[t] with { Kind = Kind.Skip };
+            }
+            else
+            {
+                // Never written: no token stands for it.
+                _slot[e].Token = int.MinValue;
+            }
+        }
+    }
+
+    // Gives every operand on the stack without a token one where it was pushed: the end of its frame's tokens, as nothing was
+    // added to that frame since.
+    private void Materialize()
+    {
+        for (int e = 0; e < _sp; e++)
+        {
+            (int f, int t) = _slot[e];
+            if (t == -1)
+            {
+                Frame owner = _frames[f];
+                _slot[e].Token = owner.Tokens.Count;
+                owner.Tokens.Add(new Token(Kind.Pending, 0, owner.Values.Count, 1));
+                owner.Values.Add(_stack[e]);
+            }
         }
     }
 
@@ -1353,13 +1448,13 @@ internal sealed class CharStringWriter
             CffEncoding.CharStringNumber(w, operand);
         }
 
-        Encode(frame, _written, w, _calls, width is not null);
+        Encode(frame, _written, w, _calls, width is not null, _paths);
         return new Encoded(w.ToArray(), _calls.Count == 0 ? [] : [.. _calls], frame.Ends, _written.Count > 0 && _written[^1].Kind == Kind.End);
     }
 
     // Writes the tokens that write something, operators with their shortest forms; each call's operand is left out and its
     // position recorded. The first operator may carry the glyph's width before it.
-    private static void Encode(Frame frame, List<Token> tokens, ByteWriter w, List<(int At, CharStringId Callee)> calls, bool width)
+    private static void Encode(Frame frame, List<Token> tokens, ByteWriter w, List<(int At, CharStringId Callee)> calls, bool width, PathScratch scratch)
     {
         List<double> v = frame.Values;
         int reserved = width ? 1 : 0;
@@ -1404,7 +1499,7 @@ internal sealed class CharStringWriter
                             end++;
                         }
 
-                        Path(tokens, v, i, end, w);
+                        Path(tokens, v, i, end, w, scratch);
                         i = end - 1;
                         break;
                     }
@@ -1531,18 +1626,19 @@ internal sealed class CharStringWriter
     }
 
     // The shortest operators for a run of lines and curves: each choice of operator and length, by dynamic programming.
-    private static void Path(List<Token> tokens, List<double> v, int from, int to, ByteWriter w)
+    private static void Path(List<Token> tokens, List<double> v, int from, int to, ByteWriter w, PathScratch scratch)
     {
         int n = to - from;
-        Span<int> cost = n <= 256 ? stackalloc int[n + 1] : new int[n + 1];
-        (Form Form, int Count)[] choice = ArrayPool<(Form, int)>.Shared.Rent(n);
+        scratch.Ensure(n);
+        int[] cost = scratch.Cost;
+        (Form Form, int Count)[] choice = scratch.Choice;
         cost[n] = 0;
 
         // Each segment's values, their sizes and whether it is a curve, read once.
-        double[] values = ArrayPool<double>.Shared.Rent(n * 6);
-        int[] sizes = ArrayPool<int>.Shared.Rent(n * 6);
-        int[] sums = ArrayPool<int>.Shared.Rent(n);
-        bool[] curves = ArrayPool<bool>.Shared.Rent(n);
+        double[] values = scratch.Values;
+        int[] sizes = scratch.Sizes;
+        int[] sums = scratch.Sums;
+        bool[] curves = scratch.Curves;
         Array.Clear(sums, 0, n);
         for (int s = 0; s < n; s++)
         {
@@ -1577,9 +1673,15 @@ internal sealed class CharStringWriter
 
             // rlineto and rlinecurve
             int sum = 0;
+            // (Each loop stops once what it writes before the rest is no shorter than the best: the rest can't make it shorter.)
             for (int j = i; j < n && !IsCurve(j) && 2 * (j - i + 1) <= MaxOperands; j++)
             {
                 sum += Size2(j);
+                if (1 + sum >= best)
+                {
+                    break;
+                }
+
                 Offer(1 + sum + cost[j + 1], Form.RLine, j - i + 1);
                 if (j + 1 < n && IsCurve(j + 1) && (2 * (j - i + 1)) + 6 <= MaxOperands)
                 {
@@ -1599,7 +1701,12 @@ internal sealed class CharStringWriter
                         break;
                     }
 
-                    sum += Size(horizontal ? D(j, 0) : D(j, 1));
+                    sum += horizontal ? Sz(j, 0) : Sz(j, 1);
+                    if (1 + sum >= best)
+                    {
+                        break;
+                    }
+
                     Offer(1 + sum + cost[j + 1], first == 0 ? Form.HLine : Form.VLine, j - i + 1);
                     horizontal = !horizontal;
                 }
@@ -1610,6 +1717,11 @@ internal sealed class CharStringWriter
             for (int j = i; j < n && IsCurve(j) && 6 * (j - i + 1) <= MaxOperands; j++)
             {
                 sum += Size6(j);
+                if (1 + sum >= best)
+                {
+                    break;
+                }
+
                 Offer(1 + sum + cost[j + 1], Form.RRCurve, j - i + 1);
                 if (j + 1 < n && !IsCurve(j + 1) && (6 * (j - i + 1)) + 2 <= MaxOperands)
                 {
@@ -1638,6 +1750,11 @@ internal sealed class CharStringWriter
                     }
 
                     sum += (lead == 1 ? Sz(j, cross1) : 0) + Sz(j, along1) + Sz(j, 2) + Sz(j, 3) + Sz(j, along3);
+                    if (1 + sum >= best)
+                    {
+                        break;
+                    }
+
                     Offer(1 + sum + cost[j + 1], axis == 0 ? Form.HHCurve : Form.VVCurve, j - i + 1);
                 }
             }
@@ -1666,7 +1783,12 @@ internal sealed class CharStringWriter
                         break;
                     }
 
-                    Offer(1 + sum + body + (offAxis != 0 ? Size(offAxis) : 0) + cost[j + 1], first == 0 ? Form.HVCurve : Form.VHCurve, j - i + 1);
+                    if (1 + sum + body >= best)
+                    {
+                        break;
+                    }
+
+                    Offer(1 + sum + body + (offAxis != 0 ? Sz(j, horizontal ? 4 : 5) : 0) + cost[j + 1], first == 0 ? Form.HVCurve : Form.VHCurve, j - i + 1);
                     if (offAxis != 0)
                     {
                         break;
@@ -1817,11 +1939,33 @@ internal sealed class CharStringWriter
             }
         }
 
-        ArrayPool<(Form, int)>.Shared.Return(choice);
-        ArrayPool<double>.Shared.Return(values);
-        ArrayPool<int>.Shared.Return(sizes);
-        ArrayPool<int>.Shared.Return(sums);
-        ArrayPool<bool>.Shared.Return(curves);
+    }
+
+    // The arrays Path works in, grown as runs need.
+    private sealed class PathScratch
+    {
+        public int[] Cost = new int[65];
+        public (Form Form, int Count)[] Choice = new (Form, int)[64];
+        public double[] Values = new double[64 * 6];
+        public int[] Sizes = new int[64 * 6];
+        public int[] Sums = new int[64];
+        public bool[] Curves = new bool[64];
+
+        public void Ensure(int n)
+        {
+            if (n <= Choice.Length)
+            {
+                return;
+            }
+
+            int size = Math.Max(n, Choice.Length * 2);
+            Cost = new int[size + 1];
+            Choice = new (Form, int)[size];
+            Values = new double[size * 6];
+            Sizes = new int[size * 6];
+            Sums = new int[size];
+            Curves = new bool[size];
+        }
     }
 
     // The bytes CffEncoding.CharStringNumber writes for a value.
