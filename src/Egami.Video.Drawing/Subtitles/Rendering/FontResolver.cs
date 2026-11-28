@@ -4,7 +4,8 @@ using Egami.Fonts.Shaping;
 namespace Egami.Video.Subtitles.Rendering;
 
 /// <summary>
-/// Finds the families styles name: in the app's fonts, then the font folders, then the system's fonts; a family found nowhere
+/// Finds the families styles name: in the app's fonts, then the fonts attached to the file, then the font folders, then the
+/// system's fonts; a family found nowhere
 /// is reported once and replaced by the fallback fonts' family of that name, their first family, or the system's sans-serif.
 /// </summary>
 internal sealed class FontResolver
@@ -16,12 +17,17 @@ internal sealed class FontResolver
     private FontFamily? _default;
     private bool _defaultResolved;
 
-    public FontResolver(SubtitleRenderOptions options, MediaContext context)
+    public FontResolver(SubtitleRenderOptions options, MediaContext context, IEnumerable<SubtitleAttachment>? attachments = null)
     {
         _context = context;
         if (options.Fonts is not null)
         {
             _collections.Add(options.Fonts);
+        }
+
+        if (Attached(attachments, context) is FontCollection attached)
+        {
+            _collections.Add(attached);
         }
 
         if (options.FontFolders.Count > 0)
@@ -64,6 +70,33 @@ internal sealed class FontResolver
 
         Fallback = fallbackFamilies.Count == 0 && !options.UseSystemFonts ? FontFallback.None
             : new FontFallback(fallbackFamilies, options.UseSystemFonts ? SystemFontFallback.Instance : null);
+    }
+
+    /// <summary>The fonts a file carries (ASS [Fonts], Matroska attachments), or <see langword="null"/> when it has none that load.</summary>
+    private static FontCollection? Attached(IEnumerable<SubtitleAttachment>? attachments, MediaContext context)
+    {
+        FontCollection? collection = null;
+        foreach (SubtitleAttachment attachment in attachments ?? [])
+        {
+            if (!attachment.IsFont)
+            {
+                continue;
+            }
+
+            try
+            {
+                foreach (Typeface typeface in FontLoader.LoadAll(attachment.Data))
+                {
+                    (collection ??= new FontCollection()).Add(typeface);
+                }
+            }
+            catch (EgamiException e)
+            {
+                context.Warnings?.Invoke(new MediaWarning("subtitle-font-attachment", $"The attached font \"{attachment.Name}\" could not be read: {e.Message}"));
+            }
+        }
+
+        return collection;
     }
 
     /// <summary>Gets the per-character fallback: the given fonts, the fallback fonts, then the system's choice for the script.</summary>

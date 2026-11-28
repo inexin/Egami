@@ -100,27 +100,40 @@ internal sealed class CueImage
         return new CueImage(x + left, y + top, width, height, image, rowStart, rowEnd);
     }
 
-    /// <summary>Blends the cue into planes, converting it to their format first if the last planes had another.</summary>
-    public void BlendInto(YuvRaster raster, in YuvFormatKey key)
+    /// <summary>
+    /// Blends the cue into planes at an opacity from 0 to 255 (a fade), converting it to their format first if the last planes
+    /// had another.
+    /// </summary>
+    public void BlendInto(YuvRaster raster, in YuvFormatKey key, int opacity = 255)
     {
         if (_overlay is null || !_overlay.Key.Equals(key))
         {
             _overlay = new YuvOverlay(this, key);
         }
 
+        if (opacity <= 0)
+        {
+            return;
+        }
+
         if (raster is YuvRaster<byte> bytes)
         {
-            _overlay.Blend(bytes);
+            _overlay.Blend(bytes, opacity);
         }
         else if (raster is YuvRaster<ushort> words)
         {
-            _overlay.Blend(words);
+            _overlay.Blend(words, opacity);
         }
     }
 
-    /// <summary>Blends the cue over an RGBA raster, in its encoded values, as players blend subtitles.</summary>
-    public void BlendInto(Raster<Rgba8> target)
+    /// <summary>Blends the cue over an RGBA raster at an opacity from 0 to 255, in its encoded values, as players blend subtitles.</summary>
+    public void BlendInto(Raster<Rgba8> target, int opacity = 255)
     {
+        if (opacity <= 0)
+        {
+            return;
+        }
+
         int rows = Math.Min(Height, target.Height - Y);
         for (int row = Math.Max(0, -Y); row < rows; row++)
         {
@@ -135,6 +148,11 @@ internal sealed class CueImage
             for (int i = 0; i < source.Length; i++)
             {
                 Rgba8 s = source[i];
+                if (opacity < 255)
+                {
+                    s.A = (byte)(((s.A * opacity) + 127) / 255);
+                }
+
                 if (s.A == 0)
                 {
                     continue;
@@ -305,24 +323,24 @@ internal sealed class YuvOverlay
 
     public YuvFormatKey Key { get; }
 
-    public void Blend<T>(YuvRaster<T> raster)
+    public void Blend<T>(YuvRaster<T> raster, int opacity)
         where T : unmanaged, IBinaryInteger<T>
     {
-        BlendPlane(raster.Y, _x, _y, _width, _height, _luma, _alpha, _rowStart, _rowEnd);
+        BlendPlane(raster.Y, _x, _y, _width, _height, _luma, _alpha, _rowStart, _rowEnd, opacity);
         if (raster.U is not null && _u.Length > 0)
         {
-            BlendPlane(raster.U, _cx, _cy, _cWidth, _cHeight, _u, _cAlpha, _cRowStart, _cRowEnd);
-            BlendPlane(raster.V!, _cx, _cy, _cWidth, _cHeight, _v, _cAlpha, _cRowStart, _cRowEnd);
+            BlendPlane(raster.U, _cx, _cy, _cWidth, _cHeight, _u, _cAlpha, _cRowStart, _cRowEnd, opacity);
+            BlendPlane(raster.V!, _cx, _cy, _cWidth, _cHeight, _v, _cAlpha, _cRowStart, _cRowEnd, opacity);
         }
 
         if (raster.A is YuvPlane<T> alphaPlane)
         {
             // The burned-in text is part of the picture, so it is as opaque as it is drawn.
-            BlendOpaque(alphaPlane);
+            BlendOpaque(alphaPlane, opacity);
         }
     }
 
-    private void BlendOpaque<T>(YuvPlane<T> plane)
+    private void BlendOpaque<T>(YuvPlane<T> plane, int opacity)
         where T : unmanaged, IBinaryInteger<T>
     {
         int rows = Math.Min(_height, plane.Height - _y);
@@ -333,14 +351,15 @@ internal sealed class YuvOverlay
             ReadOnlySpan<byte> alpha = _alpha.AsSpan(row * _width, _width);
             for (int i = start; i < end; i++)
             {
-                int w = alpha[i] + (alpha[i] >> 7);
+                int a = opacity < 255 ? ((alpha[i] * opacity) + 127) / 255 : alpha[i];
+                int w = a + (a >> 7);
                 int d = int.CreateTruncating(destination[_x + i]);
                 destination[_x + i] = T.CreateTruncating(d + ((((_max - d) * w) + 128) >> 8));
             }
         }
     }
 
-    private static void BlendPlane<T>(YuvPlane<T> plane, int x0, int y0, int width, int height, ushort[] values, byte[] alphas, int[] rowStart, int[] rowEnd)
+    private static void BlendPlane<T>(YuvPlane<T> plane, int x0, int y0, int width, int height, ushort[] values, byte[] alphas, int[] rowStart, int[] rowEnd, int opacity)
         where T : unmanaged, IBinaryInteger<T>
     {
         int rows = Math.Min(height, plane.Height - y0);
@@ -358,6 +377,11 @@ internal sealed class YuvOverlay
             for (int i = 0; i < destination.Length; i++)
             {
                 int a = alpha[i];
+                if (opacity < 255)
+                {
+                    a = ((a * opacity) + 127) / 255;
+                }
+
                 if (a == 0)
                 {
                     continue;

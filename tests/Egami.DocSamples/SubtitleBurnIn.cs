@@ -1,6 +1,7 @@
 using Egami.Pixels;
 using Egami.Video;
 using Egami.Video.Codecs;
+using Egami.Video.Containers;
 using Egami.Video.Editing;
 using Egami.Video.Subtitles;
 using Egami.Video.Subtitles.Rendering;
@@ -150,5 +151,94 @@ public class SubtitleBurnInSamples
         #endregion
 
         Assert.True(written > 0);
+    }
+
+    [Fact]
+    public void Track()
+    {
+        using SampleFiles files = new();
+        string fonts = Fonts;
+        SubtitleDocument ass = SubtitleDocument.Parse("""
+            [Script Info]
+            PlayResX: 640
+            PlayResY: 360
+
+            [V4+ Styles]
+            Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+            Style: Default,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,20,20,20,1
+
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,In the font the file carries
+            """);
+        var track = new SubtitleTrackWriter(ass, 1, SubtitleTrackWriter.CodecIdFor("mkv", ass.Format));
+        byte[] font = File.ReadAllBytes(Path.Combine(fonts, "DejaVuSans.ttf"));
+        var metadata = new MediaMetadata { Attachments = [new AttachmentInfo("DejaVuSans.ttf", "font/ttf", font)] };
+        using (IMuxer muxer = MediaFile.CreateMuxer("movie.mkv", [track.Track], metadata: metadata))
+        {
+            foreach (EncodedPacket packet in track.Packets)
+            {
+                using (packet)
+                {
+                    muxer.WritePacket(packet);
+                }
+            }
+
+            muxer.Finish();
+        }
+
+        var warnings = new List<MediaWarning>();
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+
+        #region burnin-track
+        // The first subtitle track of a Matroska file, with the fonts attached to the file: they come before the folders' and
+        // the system's, as libass takes them.
+        using SubtitleRenderer renderer = SubtitleRenderer.FromTrack("movie.mkv", track: 0, new SubtitleRenderOptions { UseSystemFonts = false }, context);
+        using Raster<Rgba8> still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(still, MediaTime.FromSeconds(1));
+        #endregion
+
+        Assert.DoesNotContain(warnings, w => w.Code == "subtitle-font-missing");
+        Assert.Contains(Enumerable.Range(0, still.Height), y => still.Row(y).ToArray().Any(p => p.R > 200));
+    }
+
+    [Fact]
+    public void Placement()
+    {
+        string fonts = Fonts;
+
+        #region burnin-placement
+        // WebVTT cue settings, a region that scrolls up and ::cue CSS; ASS \pos, \move and \fad work the same way.
+        SubtitleDocument subtitles = SubtitleDocument.Parse("""
+            WEBVTT
+
+            REGION
+            id:talk
+            width:40%
+            lines:3
+            regionanchor:0%,100%
+            viewportanchor:10%,90%
+            scroll:up
+
+            STYLE
+            ::cue(.sign) { color: yellow; font-weight: bold }
+            ::cue(v[voice="Ann"]) { color: cyan }
+
+            00:00.000 --> 00:04.000 line:10% position:50% align:center
+            <c.sign>THE NORTH GATE</c>
+
+            00:00.000 --> 00:04.000 region:talk
+            <v Ann>Where were you?
+
+            00:01.000 --> 00:04.000 region:talk
+            <v Bo>Out.
+            """);
+        using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts], UseSystemFonts = false });
+        using Raster<Rgba8> still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(still, MediaTime.FromSeconds(2));
+        #endregion
+
+        Assert.Contains(Enumerable.Range(0, 60), y => still.Row(y).ToArray().Any(p => p.R > 200 && p.G > 200 && p.B < 80));
+        Assert.Contains(Enumerable.Range(180, 180), y => still.Row(y).ToArray().Any(p => p.R < 80 && p.G > 200 && p.B > 200));
     }
 }

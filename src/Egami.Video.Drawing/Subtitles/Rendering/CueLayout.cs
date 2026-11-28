@@ -91,15 +91,22 @@ internal sealed class CueLayout
     /// <summary>One shaped line: its layout, width, ascent and descent before ScaleX and ScaleY.</summary>
     private sealed record Line(TextLayout? Layout, float Width, float Ascent, float Descent, float LastAdvance = 0);
 
-    /// <summary>Draws a cue for a frame of a size, or returns <see langword="null"/> when nothing shows.</summary>
-    public CueImage? Draw(SubtitleCue cue, SubtitleStyle style, int width, int height, EgamiContext egami)
+    /// <summary>Lays a cue out and draws it where the layout puts it, or returns <see langword="null"/> when nothing shows.</summary>
+    public CueImage? Draw(SubtitleCue cue, SubtitleStyle style, int width, int height, EgamiContext egami) =>
+        Lay(cue, cue.Spans, style, width, height, default) is { } laid ? Render(laid, Vector2.Zero, null, width, height, egami) : null;
+
+    /// <summary>
+    /// Lays a cue out for a frame of a size: its lines broken and shaped and placed by the alignment and margins, or by the
+    /// frame's anchor or box, and turned into the shapes to draw. Returns <see langword="null"/> when nothing shows.
+    /// </summary>
+    public LaidCue? Lay(SubtitleCue cue, IReadOnlyList<SubtitleSpan> spans, SubtitleStyle style, int width, int height, in CueFrame frame)
     {
         double scaleX = width / _script.PlayResX, scaleY = height / _script.PlayResY;
         double fontScale = _script.Css ? 1 : scaleY;
         double stretch = _script.LayoutRes is Size authored && authored.Width > 0 && authored.Height > 0
             ? ((double)width / authored.Width) / ((double)height / authored.Height) : 1;
         float sx = (float)(style.ScaleX / 100 * stretch), sy = (float)(style.ScaleY / 100);
-        if (sx <= 0 || sy <= 0)
+        if (sx <= 0 || sy <= 0 || !float.IsFinite(sx) || !float.IsFinite(sy))
         {
             return null;
         }
@@ -107,7 +114,7 @@ internal sealed class CueLayout
         // The text and its style runs; ASS drawings (\p) are left for the full ASS renderer.
         var text = new StringBuilder();
         var runs = new List<(int Start, int Length, TextStyle Style)>();
-        foreach (SubtitleSpan span in cue.Spans)
+        foreach (SubtitleSpan span in spans)
         {
             if (span.IsDrawing || span.Text.Length == 0)
             {
@@ -134,6 +141,13 @@ internal sealed class CueLayout
         int marginRight = cue.MarginRight != 0 ? cue.MarginRight : style.MarginRight;
         int marginVertical = cue.MarginVertical != 0 ? cue.MarginVertical : style.MarginVertical;
         float left = (float)(marginLeft * scaleX), right = (float)(width - (marginRight * scaleX));
+        if (frame.BoxWidth is float boxWidth)
+        {
+            // A WebVTT cue box: the lines wrap to it and align in it.
+            left = frame.BoxLeft;
+            right = frame.BoxLeft + boxWidth;
+        }
+
         float maxWidth = Math.Max(1, right - left);
         // Fields a span leaves unset come from the paragraph's default style, so it carries no decoration or language of its own.
         ParagraphStyle paragraph = new() { Fallback = _fonts.Fallback, DefaultStyle = runs[0].Style with { Decoration = null, Language = null } };
@@ -170,13 +184,19 @@ internal sealed class CueLayout
         }
 
         SubtitleAlignment alignment = cue.Alignment ?? style.Alignment;
-        int row = ((int)alignment - 1) / 3, column = ((int)alignment - 1) % 3;
+        int row = ((int)alignment - 1) / 3, column = frame.Column ?? ((int)alignment - 1) % 3;
         float top = row switch
         {
             0 => (float)(height - (marginVertical * scaleY)) - total,
             2 => (float)(marginVertical * scaleY),
             _ => (height - total) / 2,
         };
+
+        if (frame.BoxWidth is not null)
+        {
+            // A WebVTT cue starts at the top; its line settings move it.
+            top = 0;
+        }
 
         bool box = style.BorderStyle == 3;
         // Scaled borders and shadows scale as the script's x and y do (libass), so they are wider than tall on a 4:3 script
@@ -186,6 +206,8 @@ internal sealed class CueLayout
         float borderX = (float)(Math.Max(0, style.Outline) * (scaled ? scaleX : _script.ScaledBorderAndShadow ? scaleY : 1));
         float shadow = (float)(style.Shadow * (_script.ScaledBorderAndShadow ? scaleY : 1));
         float shadowX = (float)(style.Shadow * (scaled ? scaleX : _script.ScaledBorderAndShadow ? scaleY : 1));
+        // libass counts the borders, rounded, in the rectangle collisions are found with.
+        int collisionBorderY = (int)(border + 0.5f), collisionBorderX = (int)(borderX + 0.5f);
         if (box && !_script.Css)
         {
             // libass pads an opaque box by at least a pixel.
@@ -193,13 +215,12 @@ internal sealed class CueLayout
             borderX = Math.Max(1, borderX);
         }
 
-        var placed = new List<(Line Line, Vector2 Origin)>(lines.Count);
-        RectF bounds = default;
-        bool any = false;
-        float y = top;
-        foreach (Line line in lines)
+        // Each line's pen origin: aligned between the margins (or in the cue box), stacked from the top.
+        var origins = new Vector2[lines.Count];
+        float y = top, minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
+        for (int i = 0; i < lines.Count; i++)
         {
-            float baseline = y + (line.Ascent * sy);
+            Line line = lines[i];
             float w = line.Width * sx;
             float x = column switch
             {
@@ -207,21 +228,64 @@ internal sealed class CueLayout
                 2 => right - w,
                 _ => ((left + right) / 2) - (w / 2),
             };
+            origins[i] = new Vector2(x, y + (line.Ascent * sy));
             y += (line.Ascent + line.Descent) * sy;
+            if (line.Layout is not null)
+            {
+                minX = Math.Min(minX, x);
+                maxX = Math.Max(maxX, x + w);
+            }
+        }
+
+        if (minX > maxX)
+        {
+            return null;
+        }
+
+        if (frame.Anchor is Vector2 anchor)
+        {
+            // \pos and \move: the alignment's point of the text's box goes to the position (libass's base point).
+            float baseX = column switch
+            {
+                0 => minX,
+                2 => maxX,
+                _ => (minX + maxX) / 2,
+            };
+            float baseY = row switch
+            {
+                0 => top + total,
+                2 => top,
+                _ => top + (total / 2),
+            };
+            var move = new Vector2(anchor.X - baseX, anchor.Y - baseY);
+            for (int i = 0; i < origins.Length; i++)
+            {
+                origins[i] += move;
+            }
+
+            minX += move.X;
+            maxX += move.X;
+            top += move.Y;
+        }
+
+        var placed = new List<(Line Line, Vector2 Origin)>(lines.Count);
+        var lineBoxes = new List<RectF>(lines.Count);
+        RectF bounds = default;
+        bool any = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            Line line = lines[i];
+            Vector2 origin = origins[i];
+            RectF extent = new(origin.X, origin.Y - (line.Ascent * sy), line.Width * sx, (line.Ascent + line.Descent) * sy);
+            lineBoxes.Add(extent);
             if (line.Layout is null)
             {
                 continue;
             }
 
-            placed.Add((line, new Vector2(x, baseline)));
-            RectF extent = new(x, baseline - (line.Ascent * sy), w, (line.Ascent + line.Descent) * sy);
+            placed.Add((line, origin));
             bounds = any ? Union(bounds, extent) : extent;
             any = true;
-        }
-
-        if (!any)
-        {
-            return null;
         }
 
         // The shapes, in frame pixels: each line's glyphs and decorations with their colors, its outline and its box.
@@ -289,8 +353,6 @@ internal sealed class CueLayout
             }
         }
 
-        Path outlinePath = outline.ToPath();
-        Path boxPath = boxes.ToPath();
         float reach = Math.Max(border, borderX) + 2;
         RectF area = new(bounds.X - reach, bounds.Y - reach, bounds.Width + (2 * reach), bounds.Height + (2 * reach));
         if (shadow != 0 || shadowX != 0)
@@ -298,21 +360,51 @@ internal sealed class CueLayout
             area = Union(area, new RectF(area.X + shadowX, area.Y + shadow, area.Width, area.Height));
         }
 
-        int x0 = Math.Max(0, (int)Math.Floor(area.X)), y0 = Math.Max(0, (int)Math.Floor(area.Y));
-        int x1 = Math.Min(width, (int)Math.Ceiling(area.Right)), y1 = Math.Min(height, (int)Math.Ceiling(area.Bottom));
+        // libass's rectangle for collisions: the text's box and its rounded borders, in whole pixels.
+        var collision = new CueRect(
+            (int)(minX - collisionBorderX + 0.5f),
+            (int)(top - collisionBorderY),
+            (int)(maxX - minX + (2 * collisionBorderX) + 0.5f),
+            (int)(total + (2 * collisionBorderY)));
+        return new LaidCue(style, fills, outline.ToPath(), boxes.ToPath(), area, box, border, borderX, shadow, shadowX)
+        {
+            Block = new RectF(minX, top, maxX - minX, total),
+            LineBoxes = lineBoxes,
+            Collision = collision,
+        };
+    }
+
+    /// <summary>Draws a laid-out cue moved by an offset and cut to a clip rectangle, or returns <see langword="null"/> when nothing shows.</summary>
+    public static CueImage? Render(LaidCue laid, Vector2 offset, RectF? clip, int width, int height, EgamiContext egami)
+    {
+        RectF area = laid.Area;
+        float ax = area.X + offset.X, ay = area.Y + offset.Y;
+        int x0 = Math.Max(0, (int)Math.Floor(ax)), y0 = Math.Max(0, (int)Math.Floor(ay));
+        int x1 = Math.Min(width, (int)Math.Ceiling(ax + area.Width)), y1 = Math.Min(height, (int)Math.Ceiling(ay + area.Height));
+        if (clip is RectF c)
+        {
+            x0 = Math.Max(x0, (int)Math.Round(c.X));
+            y0 = Math.Max(y0, (int)Math.Round(c.Y));
+            x1 = Math.Min(x1, (int)Math.Round(c.Right));
+            y1 = Math.Min(y1, (int)Math.Round(c.Bottom));
+        }
+
         if (x1 <= x0 || y1 <= y0)
         {
             return null;
         }
 
+        SubtitleStyle style = laid.Style;
+        float border = laid.Border, borderX = laid.BorderX, shadow = laid.Shadow, shadowX = laid.ShadowX;
+        Path outlinePath = laid.Outline, boxPath = laid.Boxes;
         Raster<Rgba8> raster = Raster.Create<Rgba8>(x1 - x0, y1 - y0, egami);
         try
         {
             using (RasterCanvas<Rgba8> canvas = raster.CreateCanvas())
             {
-                canvas.Translate(-x0, -y0);
+                canvas.Translate(offset.X - x0, offset.Y - y0);
                 Stroke? pen = border > 0 ? new Stroke(2 * border) { Join = LineJoin.Round, Cap = LineCap.Round } : null;
-                if (box)
+                if (laid.IsBox)
                 {
                     // BorderStyle 3: an opaque box in the outline color around each line, its shadow in the back color.
                     if (shadow != 0 && style.BackColor.A > 0)
@@ -347,7 +439,7 @@ internal sealed class CueLayout
                     }
                 }
 
-                foreach ((Path path, Rgba8 color) in fills)
+                foreach ((Path path, Rgba8 color) in laid.Fills)
                 {
                     if (color.A > 0)
                     {

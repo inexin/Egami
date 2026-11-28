@@ -7,12 +7,15 @@ Egami.Video.Drawing burns subtitles into video for Egami.Video, in managed code,
   `Raster<Rgba8>`.
 - Text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) as libass lays it
   out: ASS styles, outlines, shadows and boxes, scaling, spacing, the nine alignments, margins, span styles and wrapping.
+- Placement: ASS `\pos`, `\move`, `\fad` and collision stacking as libass does them; WebVTT cue settings, overlap, regions
+  with scroll-up and `::cue` CSS (through Egami.Css) as W3C WebVTT says.
 - Each cue is drawn once and kept while it shows: a frame whose cues have not changed allocates nothing.
 - `SubtitleBurnIn` is the same as a video filter, and `AsEffect()` as an effect for a `VideoEdit`.
-- Fonts from an app's `FontCollection`, font folders and the system; missing fonts are reported through `MediaContext.Warnings`.
+- Fonts attached to a Matroska file, an app's `FontCollection`, font folders and the system; `SubtitleRenderer.FromTrack`
+  reads a file's subtitle track with its fonts. Missing fonts are reported through `MediaContext.Warnings`.
 
-Preview: ASS positioning and animation tags, WebVTT cue settings and regions, collision stacking and attached fonts are not
-drawn yet, and are reported as warnings.
+Preview: `\t`, karaoke, `\org`, clips, blur, rotation, drawings and vertical WebVTT cues are not drawn yet, and are reported
+as warnings.
 
 Egami is MIT-licensed, fully managed C# for .NET 10: no native binaries, no P/Invoke and no third-party dependencies, trimming
 and Native AOT clean. Documentation: [inexin.github.io/Egami](https://inexin.github.io/Egami/). Source and changelog:

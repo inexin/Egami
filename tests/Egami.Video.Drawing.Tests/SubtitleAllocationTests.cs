@@ -54,6 +54,64 @@ public class SubtitleAllocationTests
         }));
     }
 
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void PlacedFadingAndStackedCuesAllocateNothing()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+
+        // Cues that collide, one at a \pos, one fading in all the while: a fade changes only the blend, not the drawing.
+        SubtitleDocument ass = SubtitleRendererTests.Ass("""
+            Dialogue: 0,0:00:01.00,0:00:09.00,Default,,0,0,0,,The first cue
+            Dialogue: 0,0:00:01.50,0:00:09.00,Default,,0,0,0,,A second one stacked above
+            Dialogue: 0,0:00:01.00,0:00:09.00,Default,,0,0,0,,{\pos(960,300)\fad(8000,0)}Placed and fading
+            """);
+
+        // WebVTT cues moved out of each other's way, styled by a sheet, and a region whose scrolling has ended.
+        SubtitleDocument vtt = SubtitleDocument.Parse("""
+            WEBVTT
+
+            REGION
+            id:r width:40% lines:2 scroll:up
+
+            STYLE
+            ::cue(.a) { color: yellow }
+
+            00:01.000 --> 00:09.000
+            <c.a>Bottom</c>
+
+            00:01.500 --> 00:09.000
+            Above it
+
+            00:01.000 --> 00:09.000 region:r
+            One
+
+            00:01.200 --> 00:09.000 region:r
+            Two
+            """);
+        foreach (SubtitleDocument document in (SubtitleDocument[])[ass, vtt])
+        {
+            using var renderer = new SubtitleRenderer(document, SubtitleRendererTests.Options);
+            using YuvRaster raster = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+            var frames = new YuvVideoFrame[100];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = new YuvVideoFrame(raster, MediaTime.FromSeconds(3 + (i * 0.04)));
+            }
+
+            renderer.Draw(frames[0]);
+            renderer.Draw(frames[1]);
+            long bytes = Fewest(() =>
+            {
+                for (int i = 2; i < frames.Length; i++)
+                {
+                    renderer.Draw(frames[i]);
+                }
+            });
+            Assert.True(bytes == 0, document.Format + ": " + bytes + " bytes");
+        }
+    }
+
     /// <summary>
     /// The fewest bytes the test thread allocates in three runs of <paramref name="action"/>: the runtime itself can allocate
     /// on the thread now and then (tiering up a method the runs call), which the renderer does not.

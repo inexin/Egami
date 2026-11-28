@@ -10,6 +10,7 @@ using Egami.Video.Containers;
 using Egami.Video.Filters;
 using Egami.Video.Hardware;
 using Egami.Video.Subtitles;
+using Egami.Video.Subtitles.Rendering;
 
 using SharpFuzz;
 
@@ -102,6 +103,7 @@ static Action<Stream> Target(string name) => name switch
     "opusenc" => EncodeOpus,
     "subs" => ReadSubtitles,
     "subtrack" => ReadSubtitleTracks,
+    "burnin" => BurnIn,
     "vp9enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Vp9),
     "av1enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Av1),
     "trim" => Trim,
@@ -113,7 +115,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -1911,6 +1913,54 @@ static void DecodeAv1Packets(Stream stream)
 // A subtitle file (V1.2): read leniently, which only fails when the format is not recognised; a file read without repairs or an
 // encoding guess must save back to the same bytes, and retimed must save to a file with as many cues. Then converted to every
 // format and read back, and read strictly.
+// Subtitle burn-in (Egami.Video.Drawing): an SRT, WebVTT, ASS or SSA file drawn at the start, middle and end of its first cues,
+// and at a few fixed times, into 8-bit 4:2:0 planes and onto an RGBA raster, at a size the file's last byte picks. Placement,
+// \move, \fad, collisions, WebVTT settings, regions and ::cue CSS all run; nothing may throw.
+static void BurnIn(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    MediaContext context = Context();
+    SubtitleDocument document;
+    try
+    {
+        document = SubtitleDocument.Load(data, context: context);
+    }
+    catch (UnsupportedFormatException)
+    {
+        return;
+    }
+
+    if (document.Cues.Count > 48)
+    {
+        document.Cues.RemoveRange(48, document.Cues.Count - 48);
+    }
+
+    SubtitleRenderOptions options = new() { Fonts = BurnInFonts.Collection, UseSystemFonts = false };
+    using SubtitleRenderer renderer = new(document, options, context);
+    List<MediaTime> times = [MediaTime.Zero, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2.5)];
+    foreach (SubtitleCue cue in document.Cues.Take(6))
+    {
+        times.Add(cue.Start);
+        times.Add(cue.Start + new MediaTime((cue.End - cue.Start).Ticks / 2, cue.End.TimeBase));
+        times.Add(cue.Start + MediaTime.FromSeconds(0.2));
+    }
+
+    (int width, int height) = (data.Length > 0 ? data[^1] % 4 : 0) switch
+    {
+        0 => (96, 54),
+        1 => (160, 90),
+        2 => (33, 17),
+        _ => (128, 128),
+    };
+    using YuvRaster yuv = YuvRaster.Create(width, height, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+    using Raster<Rgba8> rgba = Raster.Create(width, height, new Rgba8(0, 0, 0, 255));
+    foreach (MediaTime time in times)
+    {
+        renderer.Draw(new YuvVideoFrame(yuv, time));
+        renderer.Draw(rgba, time);
+    }
+}
+
 static void ReadSubtitles(Stream stream)
 {
     List<EgamiDiagnostic> reported = [];
@@ -2336,4 +2386,24 @@ internal sealed class ForwardOnlyStream(byte[] data) : Stream
     public override void SetLength(long value) => throw new NotSupportedException();
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+/// <summary>The fonts the burnin target draws with, loaded once per process.</summary>
+internal static class BurnInFonts
+{
+    private static Egami.Fonts.FontCollection? s_collection;
+
+    public static Egami.Fonts.FontCollection Collection => s_collection ??= Load();
+
+    private static Egami.Fonts.FontCollection Load()
+    {
+        Egami.Fonts.FontCollection fonts = new();
+        string folder = Path.Combine(AppContext.BaseDirectory, "fonts");
+        if (Directory.Exists(folder))
+        {
+            fonts.AddDirectory(folder);
+        }
+
+        return fonts;
+    }
 }

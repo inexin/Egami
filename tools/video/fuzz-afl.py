@@ -27,6 +27,7 @@ SEEDS = {"avi": "tests/video/fuzz-seeds/avi/*", "mkv": "tests/video/fuzz-seeds/m
          "vorbisraw": "tests/video/fuzz-seeds/vorbisraw/*", "vp8enc": "tests/video/fuzz-seeds/vp8enc/*", "mp3": "tests/video/fuzz-seeds/mp3/*",
          "mp3raw": "tests/video/fuzz-seeds/mp3raw/*", "opusenc": "tests/video/fuzz-seeds/opusenc/*",
          "subs": "tests/video/fuzz-seeds/subs/*", "subtrack": "tests/video/fuzz-seeds/subtrack/*",
+         "burnin": "tests/video/fuzz-seeds/burnin/* tests/video/fuzz-seeds/subs/*",
          "vp9enc": "tests/video/fuzz-seeds/vp9enc/*", "av1enc": "tests/video/fuzz-seeds/av1enc/*", "trim": "tests/video/fuzz-seeds/trim/*",
          "ffv1": "tests/video/fuzz-seeds/ffv1/*", "ffv1raw": "tests/video/fuzz-seeds/ffv1raw/*", "ffv1enc": "tests/video/fuzz-seeds/ffv1enc/*", "h264enc": "tests/video/fuzz-seeds/h264enc/*", "hevcenc": "tests/video/fuzz-seeds/hevcenc/*", "afilters": "tests/video/fuzz-seeds/afilters/*",
          "deinterlace": "tests/video/fuzz-seeds/deinterlace/*"}
@@ -34,13 +35,15 @@ SEEDS = {"avi": "tests/video/fuzz-seeds/avi/*", "mkv": "tests/video/fuzz-seeds/m
 # The VP8 decoder itself is in Egami; its own fuzzing (Egami 2.3.5) covers it, and the vp8 target instruments it too.
 INSTRUMENT = {"h264": "sharpfuzz /out/Egami.Video.H264.dll", "h264enc": "sharpfuzz /out/Egami.Video.H264.dll", "hevc": "sharpfuzz /out/Egami.Video.Hevc.dll\nsharpfuzz /out/Egami.Heic.dll", "hevcenc": "sharpfuzz /out/Egami.Video.Hevc.dll\nsharpfuzz /out/Egami.Heic.dll", "vp8": "sharpfuzz /out/Egami.dll", "av1": "sharpfuzz /out/Egami.dll",
               "av1raw": "sharpfuzz /out/Egami.dll", "av1enc": "sharpfuzz /out/Egami.dll",
-              "trim": "sharpfuzz /out/Egami.dll"}
+              "trim": "sharpfuzz /out/Egami.dll",
+              "burnin": "sharpfuzz /out/Egami.Video.Drawing.dll\nsharpfuzz /out/Egami.Css.dll"}
 
 SCRIPT = """
 set -e
 mkdir -p /build/tests
 cp -r /src/src /build/
 cp -r /src/tests/Egami.Video.Fuzz /build/tests/
+mkdir -p /build/tests/fonts && cp /src/tests/fonts/*.ttf /build/tests/fonts/
 cp /src/Directory.Build.props /src/Directory.Packages.props /src/global.json /build/
 cp /src/Directory.Build.targets /build/ 2>/dev/null || true
 cp /src/.editorconfig /build/ 2>/dev/null || true

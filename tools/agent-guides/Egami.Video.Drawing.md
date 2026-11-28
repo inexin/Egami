@@ -2,8 +2,9 @@
 
 Egami.Video.Drawing burns subtitles into video: it draws the cues of an Egami.Video `SubtitleDocument` (SRT, WebVTT, ASS, SSA)
 into `YuvVideoFrame` planes in the frame's own matrix and bit depth, HDR included, or onto a `Raster<Rgba8>`, laid out with
-Egami.Fonts as libass lays them out. It is in preview: positioning tags, WebVTT cue settings and the rest of the ASS tags come
-later, and are reported as warnings meanwhile.
+Egami.Fonts as libass lays them out, with ASS `\pos`, `\move`, `\fad` and collision stacking, and WebVTT cue settings,
+regions and `::cue` CSS. It is in preview: `\t`, karaoke, clips, rotation and drawings come later, and are reported as warnings
+meanwhile.
 
 Namespaces: `Egami.Video.Subtitles.Rendering` (`SubtitleRenderer`, `SubtitleRenderOptions`, `SubtitleBurnIn`), with
 `Egami.Video`, `Egami.Video.Subtitles` and `Egami.Pixels`.
@@ -15,6 +16,7 @@ Namespaces: `Egami.Video.Subtitles.Rendering` (`SubtitleRenderer`, `SubtitleRend
 - `new SubtitleRenderer(document, options, context)`: draws with `Draw(YuvVideoFrame)` (at the frame's time) or
   `Draw(Raster<Rgba8>, MediaTime)`. Dispose it. Not thread safe.
 - `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts` (true), `Fallback`, `ForceStyle`, `AuthoredSize`.
+- `SubtitleRenderer.FromTrack(path, track, options, context)`: a file's subtitle track, with the fonts attached to it.
 - `new SubtitleBurnIn(...)`: the same as an `IVideoFilter`; it copies the frames sent to it.
 - `renderer.AsEffect()` with `EditEffect.Of`: burn subtitles into a `VideoEdit`.
 
@@ -40,14 +42,22 @@ As a filter:
 
 {{sample SubtitleBurnIn.cs#burnin-filter}}
 
+A Matroska file's track and its attached fonts:
+
+{{sample SubtitleBurnIn.cs#burnin-track}}
+
+WebVTT placement, regions and CSS:
+
+{{sample SubtitleBurnIn.cs#burnin-placement}}
+
 ## Common mistakes
 
 - Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts`, and watch
   `MediaContext.Warnings` for `subtitle-font-missing`.
 - Making a renderer per frame. Cues are drawn once and kept; a new renderer draws them again each time.
 - Sharing one renderer between threads. Use one per thread, or lock (the edit effect locks for you).
-- Expecting `\pos`, `\move`, `\fad`, karaoke or WebVTT positions to apply. They are not drawn yet; each warns once as
-  `subtitle-not-drawn`.
+- Expecting `\t`, karaoke, `\clip` or `\org` to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
+- Loading a Matroska track with `SubtitleDocument` and then a renderer: the attached fonts are lost. Use `FromTrack`.
 - Disposing the frame `Draw` drew into before writing it. `Draw` changes the frame in place.
 
 ## More

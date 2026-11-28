@@ -4,7 +4,7 @@
     <RootNamespace>Egami.Video.Subtitles.Rendering</RootNamespace>
     <PackageId>Egami.Video.Drawing</PackageId>
     <!-- Egami.Video.Drawing ships at Egami.Video's version, like Egami.Video.H264 and Egami.Video.Hevc (Subtitle Burn-in Plan,
-         Q1). It draws with Egami.Fonts and Egami.Drawing, which Egami.Video itself does not reference (V1.2 Q10). -->
+         Q1). It draws with Egami.Fonts and Egami.Drawing and reads WebVTT's ::cue CSS with Egami.Css, which Egami.Video itself does not reference (V1.2 Q10; Subtitle Burn-in Plan, Q5). -->
     <Version>$(EgamiVideoVersion)</Version>
     <Description>Subtitle burn-in for Egami.Video, in managed code: draws SRT, WebVTT and ASS cues into decoded video frames, straight into their Y, U and V planes in the frame's own matrix and bit depth, or onto Rgba8 rasters, with Egami.Fonts' shaping, bidi, line breaking and font fallback.</Description>
     <PackageTags>$(EgamiPackageTags);video;subtitles;ass;srt;webvtt;burn-in</PackageTags>
@@ -22,16 +22,18 @@
     <ProjectReference Include="..\Egami.Video\Egami.Video.csproj" />
   </ItemGroup>
 
-  <!-- Packed against the released Egami.Fonts and Egami.Drawing (UseReleasedDependencies=true, which release.yml packs with and
+  <!-- Packed against the released Egami.Fonts, Egami.Drawing and Egami.Css (UseReleasedDependencies=true, which release.yml packs with and
        ci.yml checks), as Egami.Video.Hevc is against the released Egami.Heic; day to day it builds against the projects. -->
   <ItemGroup Condition="'$(UseReleasedDependencies)' != 'true'">
     <ProjectReference Include="..\Egami.Fonts\Egami.Fonts.csproj" />
     <ProjectReference Include="..\Egami.Drawing\Egami.Drawing.csproj" />
+    <ProjectReference Include="..\Egami.Css\Egami.Css.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseReleasedDependencies)' == 'true'">
     <PackageReference Include="Egami.Fonts" VersionOverride="1.5.0" />
     <PackageReference Include="Egami.Drawing" VersionOverride="1.5.0" />
+    <PackageReference Include="Egami.Css" VersionOverride="1.5.0" />
   </ItemGroup>
 
   <ItemGroup>

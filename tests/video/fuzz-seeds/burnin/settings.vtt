@@ -1,0 +1,32 @@
+WEBVTT
+
+REGION
+id:chat width:60% lines:2 regionanchor:0%,100% viewportanchor:10%,90% scroll:up
+
+STYLE
+::cue { color: lime; background-color: rgba(0, 0, 64, 0.5); font-size: 120% }
+::cue(.loud) { font-weight: bold; text-decoration: underline }
+::cue(v[voice="Ann"]) { color: #ff8800; font-style: italic }
+::cue(#intro) { opacity: 0.5 }
+
+intro
+00:00:00.000 --> 00:00:03.000 line:0 align:start
+Top left, <c.loud>loud</c>
+
+00:00:00.000 --> 00:00:03.000
+<v Ann>Bottom, centered</v>
+
+00:00:00.200 --> 00:00:03.000
+Overlaps the last, so it moves up
+
+00:00:00.000 --> 00:00:03.000 line:50% line-align:center position:20% size:30% align:right
+<c.yellow.bg_blue>Half way</c> down, wrapped in a narrow box
+
+00:00:00.000 --> 00:00:03.000 region:chat
+One
+
+00:00:01.000 --> 00:00:03.000 region:chat
+Two scrolls in
+
+00:00:01.100 --> 00:00:03.000 region:chat
+Three pushes One out

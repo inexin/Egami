@@ -24,9 +24,31 @@ means the outline is not scaled, and a family with no bold or italic face gets l
 SRT cues get the look FFmpeg gives them: Arial 16 at a 384×288 script, a thin black outline, at the bottom. WebVTT cues get the
 W3C default look: white sans-serif text 5% of the frame's height, on a box of 80% black, centered at the bottom.
 
-Not drawn yet: ASS override tags beyond the span styles (`\pos`, `\move`, `\fad`, `\t`, karaoke, clips, blur, rotation,
-drawings), WebVTT cue settings, regions and `::cue` CSS, collision stacking of cues shown together, and fonts attached to the
-file. Each is reported once through `MediaContext.Warnings` as `subtitle-not-drawn`.
+Not drawn yet: the other ASS override tags (`\t`, karaoke, `\org`, clips, blur, rotation, drawings), vertical WebVTT
+cues and ruby. Each is reported once through `MediaContext.Warnings` as `subtitle-not-drawn`.
+
+## Placement
+
+ASS cues are placed as libass places them:
+
+- `\pos(x,y)` puts the alignment's point of the text at a point of the script; `\move(x1,y1,x2,y2[,t1,t2])` moves it there
+  over the cue's time, or between `t1` and `t2` milliseconds into it. The first `\pos` or `\move` of a cue counts.
+- `\fad(in,out)` fades the cue in and out over those milliseconds, and `\fade(a1,a2,a3,t1,t2,t3,t4)` goes through three
+  transparencies.
+- Cues shown together that would overlap are stacked, as libass stacks them: a cue keeps its place while it shows, and a new
+  one moves up from a bottom alignment or down from the others, layer by layer. Positioned cues are not moved.
+
+WebVTT cues are placed as W3C WebVTT says:
+
+- The cue settings `line`, `position`, `size` and `align`; with `line` a number (or none), a cue that overlaps another moves a
+  line at a time, and one that fits nowhere is not shown.
+- Regions: their width, lines and anchors, and `scroll:up`, which slides the lines up as a new one comes in.
+- `::cue` style sheets, through Egami.Css: `color`, `background-color`, `opacity`, `visibility`, `font-family`, `font-size`,
+  `font-weight`, `font-style` and `text-decoration-line`, on `::cue`, `::cue(#id)` and selectors of the cue's `c`, `v`,
+  `lang`, `b`, `i` and `u` elements and their classes. The default color classes (`.yellow`, `.bg_blue` and the others) work
+  too. Properties the renderer does not draw are reported once.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-placement)]
 
 ## Fonts
 
@@ -36,6 +58,11 @@ system's fonts unless `UseSystemFonts` is off. A family no source has is replace
 style, as FFmpeg's `force_style` does, and `AuthoredSize` is the size the subtitles were made for when the file does not say.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-options)]
+
+Fonts attached to a Matroska file come first, as libass takes them. `SubtitleRenderer.FromTrack` reads a file's subtitle track
+with them:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-track)]
 
 ## Frames
 

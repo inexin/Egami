@@ -642,8 +642,13 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 - Each cue is drawn once and kept while it shows: frames whose cues have not changed allocate nothing.
 - `SubtitleBurnIn` (an `IVideoFilter`) and `SubtitleRenderer.AsEffect` (for `EditEffect.Of`).
 - `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts`, `Fallback`, `ForceStyle` and `AuthoredSize`. Missing fonts
-  and features not drawn yet (positioning and animation tags, WebVTT cue settings, regions, collisions, attached fonts) are
+  and features not drawn yet (`\t`, karaoke, `\org`, clips, blur, rotation, drawings, vertical WebVTT cues, ruby) are
   reported through `MediaContext.Warnings`.
+- Placement: ASS `\pos`, `\move` and `\fad`/`\fade`, and collision stacking of cues shown together, as libass does them.
+  WebVTT cue settings (`line`, `position`, `size`, `align`) with the overlap rule, regions with `scroll:up`, and `::cue` style
+  sheets through Egami.Css, as W3C WebVTT gives them.
+- Fonts attached to a Matroska file are used before the others, and `SubtitleRenderer.FromTrack` reads a file's subtitle track
+  with them.
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 

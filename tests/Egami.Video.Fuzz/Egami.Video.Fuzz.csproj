@@ -11,6 +11,14 @@
     <ProjectReference Include="..\..\src\Egami.Video.H264\Egami.Video.H264.csproj" />
     <ProjectReference Include="..\..\src\Egami.Video.Hevc\Egami.Video.Hevc.csproj" />
     <ProjectReference Include="..\..\src\Egami.Video.Hardware\Egami.Video.Hardware.csproj" />
+    <ProjectReference Include="..\..\src\Egami.Video.Drawing\Egami.Video.Drawing.csproj" />
+  </ItemGroup>
+
+  <!-- The burnin target draws with these. -->
+  <ItemGroup>
+    <None Include="../fonts/DejaVuSans.ttf" Link="fonts/DejaVuSans.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fonts/NotoSans-Regular.ttf" Link="fonts/NotoSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fonts/NotoSans-Bold.ttf" Link="fonts/NotoSans-Bold.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
