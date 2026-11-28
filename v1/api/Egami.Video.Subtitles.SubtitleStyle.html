@@ -296,7 +296,7 @@ string saved = sign.ToText();</code></pre>
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleStyle.cs/#L32"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the shadow color, or the box color when <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html#Egami_Video_Subtitles_SubtitleStyle_BorderStyle">BorderStyle</a> is 3.</p>
+  <div class="markdown level1 summary"><p>Gets the shadow color; when <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html#Egami_Video_Subtitles_SubtitleStyle_BorderStyle">BorderStyle</a> is 3, the color of the box's shadow (the box itself is <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html#Egami_Video_Subtitles_SubtitleStyle_OutlineColor">OutlineColor</a>, as libass and VSFilter draw it).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -360,7 +360,7 @@ string saved = sign.ToText();</code></pre>
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleStyle.cs/#L59"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the border style: 1 for an outline and shadow, 3 for an opaque box.</p>
+  <div class="markdown level1 summary"><p>Gets the border style: 1 for an outline and shadow, 3 for an opaque box in <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html#Egami_Video_Subtitles_SubtitleStyle_OutlineColor">OutlineColor</a> with its shadow in <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html#Egami_Video_Subtitles_SubtitleStyle_BackColor">BackColor</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -680,7 +680,7 @@ string saved = sign.ToText();</code></pre>
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleStyle.cs/#L29"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the outline color (SSA's tertiary color).</p>
+  <div class="markdown level1 summary"><p>Gets the outline color (SSA's tertiary color); when <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html#Egami_Video_Subtitles_SubtitleStyle_BorderStyle">BorderStyle</a> is 3, the color of the opaque box.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

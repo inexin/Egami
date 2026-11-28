@@ -133,6 +133,16 @@
     },
     {
       "type": "Resource",
+      "source_relative_path": "agents/Egami.Video.Drawing.md",
+      "output": {
+        "resource": {
+          "relative_path": "agents/Egami.Video.Drawing.md"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Resource",
       "source_relative_path": "agents/Egami.Video.H264.md",
       "output": {
         "resource": {
@@ -20525,6 +20535,62 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleBurnIn.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleBurnIn.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Subtitles.Rendering.SubtitleBurnIn",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.Rendering.SubtitleBurnIn.yml\" sourcestartlinenumber=\"1\">A video filter that burns subtitles into the frames passing through it, as FFmpeg's <code>subtitles</code> filter does: each\nframe comes out as a copy with the cues showing at its time drawn into its planes. It holds no frames back.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Subtitles.Rendering.SubtitleRenderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.yml\" sourcestartlinenumber=\"1\">Where <xref href=\"Egami.Video.Subtitles.Rendering.SubtitleRenderer\" data-throw-if-not-resolved=\"false\"></xref> finds fonts, what it falls back to, and how it changes the file's styles. The defaults\nlook fonts up in the system's fonts and draw the styles as the file gives them.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Subtitles.Rendering.SubtitleRenderer",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.yml\" sourcestartlinenumber=\"1\">Draws the cues of a <xref href=\"Egami.Video.Subtitles.SubtitleDocument\" data-throw-if-not-resolved=\"false\"></xref> into video frames, as FFmpeg's <code>subtitles</code> filter does: into a\n<xref href=\"Egami.Video.YuvVideoFrame\" data-throw-if-not-resolved=\"false\"></xref>'s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with\nEgami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept\nwhile it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Subtitles.Rendering.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Subtitles.Rendering.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Subtitles.Rendering",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.Subtitles.SubtitleAlignment.yml",
       "output": {
         ".html": {
@@ -21954,6 +22020,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/streaming-mp4.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/subtitle-burn-in.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/subtitle-burn-in.html"
         }
       },
       "version": ""

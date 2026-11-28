@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SubtitleRenderOptions | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SubtitleRenderOptions | Egami ">
+      
+      <meta name="description" content="Where  finds fonts, what it falls back to, and how it changes the file&#39;s styles. The defaults look fonts up in the system&#39;s fonts and draw the styles as the file gives them.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Video_Subtitles_Rendering_SubtitleRenderOptions.md&amp;value=---%0Auid%3A%20Egami.Video.Subtitles.Rendering.SubtitleRenderOptions%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions">
+
+
+
+  <h1 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions" class="text-break">
+Class SubtitleRenderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Video.html">Video</a>.<a class="xref" href="Egami.Video.Subtitles.html">Subtitles</a>.<a class="xref" href="Egami.Video.Subtitles.Rendering.html">Rendering</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Video.Drawing.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Where <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html">SubtitleRenderer</a> finds fonts, what it falls back to, and how it changes the file's styles. The defaults
+look fonts up in the system's fonts and draw the styles as the file gives them.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record SubtitleRenderOptions : IEquatable&lt;SubtitleRenderOptions&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SubtitleRenderOptions</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html">SubtitleRenderOptions</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_examples">Examples</h2>
+  <pre><code class="lang-csharp">// Fonts come from the folders first, then the system's. A font a style names that none has is replaced by the default one,
+// with a warning; ForceStyle changes every style, as FFmpeg's force_style does.
+SubtitleRenderOptions options = new()
+{
+    FontFolders = [fonts],
+    UseSystemFonts = false,
+    ForceStyle = style =&gt; style with { FontName = "Noto Sans", FontSize = 20 },
+};
+MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), options, context);</code></pre>
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_AuthoredSize_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.AuthoredSize*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_AuthoredSize" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.AuthoredSize">
+  AuthoredSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the frame size the subtitles were written for, used when the file does not say (an ASS file's
+<code>LayoutResX</code> and <code>LayoutResY</code>), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. When frames have another shape, letters keep the
+proportions they had at this size, as FFmpeg's <code>original_size</code> does; without it they are never stretched.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Size? AuthoredSize { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Size.html">Size</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Fallback_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.Fallback*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Fallback" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.Fallback">
+  Fallback
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets fonts to use when a style's font is found nowhere and for characters its font lacks, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>
+for none (the default). Egami.Fonts.Substitutes' collection makes files written for Arial or Times New Roman draw
+at the same widths where those fonts are not installed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public FontCollection? Fallback { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.FontCollection.html">FontCollection</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_FontFolders_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.FontFolders*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_FontFolders" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.FontFolders">
+  FontFolders
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets folders of font files (TrueType, OpenType, WOFF and collections), searched by family name after <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Fonts">Fonts</a>
+and before the system's fonts, as FFmpeg's <code>fontsdir</code> is. Subfolders are searched too.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;string&gt; FontFolders { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Fonts_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.Fonts*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Fonts" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.Fonts">
+  Fonts
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L18"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the app's own fonts, searched by family name before <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_FontFolders">FontFolders</a> and the system's fonts, or
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for none.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public FontCollection? Fonts { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.FontCollection.html">FontCollection</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_ForceStyle_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForceStyle*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_ForceStyle" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForceStyle">
+  ForceStyle
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a change made to every style before it is drawn, as FFmpeg's <code>force_style</code> is, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. It
+gets the styles of ASS and SSA files and the built-in styles of SRT and WebVTT files.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Func&lt;SubtitleStyle, SubtitleStyle&gt;? ForceStyle { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;<a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html">SubtitleStyle</a>, <a class="xref" href="Egami.Video.Subtitles.SubtitleStyle.html">SubtitleStyle</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_UseSystemFonts_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.UseSystemFonts*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_UseSystemFonts" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.UseSystemFonts">
+  UseSystemFonts
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L30"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the system's installed fonts are searched, last, and used for characters no named font has. Defaults to
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>. Turn it off on servers to draw only with the fonts given.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool UseSystemFonts { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderOptions.cs/#L12" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

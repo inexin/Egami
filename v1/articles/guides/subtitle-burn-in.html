@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Burning in subtitles | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Burning in subtitles | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/subtitle-burn-in.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="burning-in-subtitles">Burning in subtitles</h1>
+
+<p>Egami.Video.Drawing draws subtitles into video frames: the cues of a <code>SubtitleDocument</code> (SRT, WebVTT, ASS or SSA, see
+<a href="subtitles.html">Subtitles</a>) become pixels of the picture, as FFmpeg's <code>subtitles</code> filter burns them in. It is fully managed:
+the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
+Egami.Drawing. The package is in preview with Egami.Video 1.4; this page grows with it.</p>
+<ul>
+<li><code>SubtitleRenderer</code> draws into a <code>YuvVideoFrame</code>'s planes, in the frame's own matrix, range and bit depth (8 to 16 bits,
+4:2:0, 4:2:2 and 4:4:4), or onto a <code>Raster&lt;Rgba8&gt;</code>. PQ and HLG frames get white at 203 cd/m², as BT.2408 says.</li>
+<li>Each cue is drawn once, when it first shows, and kept while it stays on screen. A frame whose cues have not changed only
+blends them in, and allocates nothing.</li>
+<li><code>SubtitleBurnIn</code> is the same as a video filter (<code>IVideoFilter</code>), and <code>AsEffect</code> as an effect for a <code>VideoEdit</code>.</li>
+</ul>
+<h2 id="what-it-draws">What it draws</h2>
+<p>ASS and SSA styles: the font, size, bold, italic, underline and strikeout, the colors with their alpha, the outline and shadow
+(<code>BorderStyle</code> 1) or the opaque box (<code>BorderStyle</code> 3), <code>ScaleX</code> and <code>ScaleY</code>, spacing, the nine alignments and the margins,
+all scaled from the script's <code>PlayResX</code> and <code>PlayResY</code> to the frame. Spans inside a cue change bold, italic, underline,
+strikeout, color, font and size, and <code>\N</code> breaks lines. Lines wrap at the margins as libass wraps them for the script's
+<code>WrapStyle</code> (an ASS script at spaces only, SRT at every Unicode line break opportunity, as FFmpeg has libass do), and the
+layout follows libass's: a font size is the height of the font's line, there is no kerning, a missing <code>ScaledBorderAndShadow</code>
+means the outline is not scaled, and a family with no bold or italic face gets libass's synthetic bold and slant.</p>
+<p>SRT cues get the look FFmpeg gives them: Arial 16 at a 384×288 script, a thin black outline, at the bottom. WebVTT cues get the
+W3C default look: white sans-serif text 5% of the frame's height, on a box of 80% black, centered at the bottom.</p>
+<p>Not drawn yet: ASS override tags beyond the span styles (<code>\pos</code>, <code>\move</code>, <code>\fad</code>, <code>\t</code>, karaoke, clips, blur, rotation,
+drawings), WebVTT cue settings, regions and <code>::cue</code> CSS, collision stacking of cues shown together, and fonts attached to the
+file. Each is reported once through <code>MediaContext.Warnings</code> as <code>subtitle-not-drawn</code>.</p>
+<h2 id="fonts">Fonts</h2>
+<p><code>SubtitleRenderOptions</code> says where fonts come from: <code>Fonts</code> (a <code>FontCollection</code> the app made), then <code>FontFolders</code>, then the
+system's fonts unless <code>UseSystemFonts</code> is off. A family no source has is replaced by the default one with a
+<code>subtitle-font-missing</code> warning. <code>Fallback</code> adds families for characters the style's font lacks; <code>ForceStyle</code> changes every
+style, as FFmpeg's <code>force_style</code> does, and <code>AuthoredSize</code> is the size the subtitles were made for when the file does not say.</p>
+<pre><code class="lang-csharp">// Fonts come from the folders first, then the system's. A font a style names that none has is replaced by the default one,
+// with a warning; ForceStyle changes every style, as FFmpeg's force_style does.
+SubtitleRenderOptions options = new()
+{
+    FontFolders = [fonts],
+    UseSystemFonts = false,
+    ForceStyle = style =&gt; style with { FontName = &quot;Noto Sans&quot;, FontSize = 20 },
+};
+MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), options, context);
+</code></pre><h2 id="frames">Frames</h2>
+<pre><code class="lang-csharp">// Burn subtitles into a file's frames: each frame is drawn into in its own matrix, range and bit depth.
+using VideoReader reader = VideoReader.Open(&quot;movie.webm&quot;);
+using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), new SubtitleRenderOptions { FontFolders = [fonts] });
+VideoWriterOptions options = new() { Codec = VideoCodecs.Ffv1, FrameRate = reader.Track.FrameRate ?? new Rational(25, 1) };
+using (VideoWriter writer = VideoWriter.Create(&quot;subtitled.mkv&quot;, options))
+{
+    foreach (YuvVideoFrame frame in reader.ReadFrames())
+    {
+        using (frame)
+        {
+            renderer.Draw(frame);
+            writer.WriteFrame(frame);
+            written++;
+        }
+    }
+}
+</code></pre>
+<p>On an RGBA raster, at a time on the subtitles' clock:</p>
+<pre><code class="lang-csharp">// Draw onto an RGBA raster at a time on the subtitles' clock: a preview, a thumbnail, a frame an app made itself.
+SubtitleDocument subtitles = SubtitleDocument.Parse(&quot;&quot;&quot;
+    [Script Info]
+    PlayResX: 640
+    PlayResY: 360
+
+    [V4+ Styles]
+    Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+    Style: Sign,Noto Sans,28,&amp;H0000FFFF,&amp;H000000FF,&amp;H00000000,&amp;H80000000,0,0,0,0,100,100,0,0,1,2,1,8,20,20,20,1
+
+    [Events]
+    Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+    Dialogue: 0,0:00:00.00,0:00:05.00,Sign,,0,0,0,,THE {\i1}NORTH{\i0} GATE\NOpen at dawn
+    &quot;&quot;&quot;);
+using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts] });
+using Raster&lt;Rgba8&gt; still = Raster.Load&lt;Rgba8&gt;(&quot;duck.png&quot;);
+renderer.Draw(still, MediaTime.FromSeconds(1));
+still.Save(&quot;sign.png&quot;);
+</code></pre><h2 id="edits-and-filters">Edits and filters</h2>
+<pre><code class="lang-csharp">// Subtitles over a whole edit: the effect draws each frame at its time on the edit's clock.
+using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), new SubtitleRenderOptions { FontFolders = [fonts] });
+VideoEdit edit = new(new EditCanvas(320, 180, new Rational(25, 1)));
+edit.Track.Add(Clip.Open(&quot;movie.webm&quot;));
+edit.Effects.Add(EditEffect.Of(renderer.AsEffect()));
+edit.Render(&quot;subtitled.mkv&quot;);
+</code></pre><pre><code class="lang-csharp">// As a video filter, the burn-in leaves the frames sent to it alone and hands out subtitled copies.
+using VideoReader reader = VideoReader.Open(&quot;movie.webm&quot;);
+using SubtitleBurnIn burnIn = new(SubtitleDocument.Load(&quot;movie.srt&quot;), new SubtitleRenderOptions { FontFolders = [fonts] });
+foreach (YuvVideoFrame frame in reader.ReadFrames())
+{
+    using (frame)
+    {
+        burnIn.Send(frame);
+    }
+
+    while (burnIn.TryReceive(out YuvVideoFrame? subtitled))
+    {
+        using (subtitled)
+        {
+            written++; // encode, show or analyse the subtitled frame
+        }
+    }
+}
+</code></pre><h2 id="matching-ffmpeg">Matching FFmpeg</h2>
+<p>The layout is checked against <code>ffmpeg -vf subtitles</code> (libass) on a corpus of 60 SRT, WebVTT and ASS files at 720p and 1080p:
+the line breaks and the subtitles' boxes, and the pixels inside them. Give the renderer the same font files FFmpeg finds, or
+the text differs where the fonts do.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/subtitle-burn-in.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
