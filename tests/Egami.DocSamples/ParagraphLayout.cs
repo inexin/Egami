@@ -318,6 +318,28 @@ public class ParagraphLayout
     }
 
     [Fact]
+    public void LineGrid()
+    {
+        FontFamily family = Noto();
+        #region line-grid
+        // Lines on an 18-point grid, as a word processor's document grid places them: each line box is rounded up to whole
+        // rows, its text centred in them; the underline leaves out the spaces at the line's end.
+        TextStyle body = new()
+        {
+            FontFamilies = [family],
+            Size = 12,
+            Decoration = new TextDecoration { SkipTrailingSpaces = true },
+        };
+        ParagraphStyle style = new() { DefaultStyle = body, LineHeightStep = 18 };
+        RichText text = new("A heading line   \nand body text on the grid", [new StyleSpan(0, 14, body with { Size = 24 })]);
+        TextLayout layout = Paragraph.Create(text, style).Layout(400);
+        #endregion
+
+        Assert.Equal(36, layout.Lines[0].Height, 3);
+        Assert.Equal(18, layout.Lines[1].Height, 3);
+    }
+
+    [Fact]
     public void JustifiedLineBreaks()
     {
         FontFamily family = Noto();

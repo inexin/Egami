@@ -3,6 +3,15 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Egami.Fonts 1.6.0 (unreleased)
+
+- `ParagraphStyle.LineHeightStep` rounds every line box up to a whole multiple of the step, the extra split half above and
+  half below, as on a word processor's document grid (the idea of CSS Rhythmic Sizing's `line-height-step`). It applies
+  after the `Strut` and before `MaxHeight` and `TrimEdges`.
+- `TextDecoration.SkipTrailingSpaces` leaves the spaces at the end of a line undecorated, at a wrap or before a forced
+  break, as word processors do; no-break spaces and tabs stay decorated. Off by default, so lines are decorated as in
+  Chromium.
+
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
 A preview of the next release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic,
