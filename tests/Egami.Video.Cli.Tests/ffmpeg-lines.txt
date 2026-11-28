@@ -25,6 +25,14 @@
 => remux in.mkv -o out.mp4 | ffmpeg -i in.mkv -c copy -movflags +faststart out.mp4
 !! -movflags isml | ffmpeg -i in.mkv -c copy -movflags isml+frag_keyframe out.mp4
 !! -movflags frag_keyframe | ffmpeg -i in.mkv -c copy -movflags frag_keyframe out.mkv
+=> remux in.mp4 -o out.mov | ffmpeg -i in.mp4 -c copy out.mov
+=> remux in.mp4 -o out.mov --format mov | ffmpeg -i in.mp4 -c copy -f mov out.mov
+=> remux in.mp4 -o out.mov --format mp4 | ffmpeg -i in.mp4 -c copy -f mp4 out.mov
+=> remux in.mp4 -o out.mov --format mov --timecode 01:00:00:00 | ffmpeg -i in.mp4 -c copy -f mov -timecode 01:00:00:00 out.mov
+=> remux in.mp4 -o out.mov --timecode "01:00:00;00" | ffmpeg -i in.mp4 -map 0 -c copy -timecode 01:00:00;00 out.mov
+=> metadata in.mov -o out.mov --set title=Harbour --timecode 10:00:00:00 | ffmpeg -i in.mov -c copy -metadata title=Harbour -timecode 10:00:00:00 out.mov
+=> remux in.mov -o out.mov --fragment=keyframe | ffmpeg -i in.mov -c copy -movflags frag_keyframe+empty_moov out.mov
+!! -timecode | ffmpeg -ss 5 -i in.mp4 -c copy -timecode 01:00:00:00 out.mov
 => remux in.mkv -o out.mkv --progress progress.txt | ffmpeg -nostats -i in.mkv -c copy -progress progress.txt out.mkv
 => remux in.mkv -o out.mkv | ffmpeg -loglevel error -i in.mkv -c copy out.mkv
 => remux in.mkv -o out.mkv | ffmpeg -v quiet -stats -i in.mkv -c copy out.mkv

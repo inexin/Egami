@@ -32,6 +32,29 @@ public sealed class MovFormat : ContainerFormat
     /// </summary>
     public bool MoovAtEnd { get; init; }
 
+    /// <summary>
+    /// Gets the start timecode of the timecode (tmcd) track writers add, as SMPTE text: "HH:MM:SS:FF", such as "01:00:00:00",
+    /// or with ";" (or ".") before the frames, such as "01:00:00;00", for drop-frame timecode at 29.97 or 59.94 frames a
+    /// second. The track counts at the first video track's frame rate and runs as long as it; the video track refers to it, so
+    /// players and editing applications show it. It takes the place of timecode tracks among the tracks given, which keep their
+    /// track number and get this timecode. <see langword="null"/> (the default) adds none and writes timecode tracks read from
+    /// QuickTime or MP4 back with their own timecode. <see cref="MediaInfo.Timecode"/> reads it back.
+    /// </summary>
+    /// <exception cref="ArgumentException">The text is not a timecode in that form, or has hours above 23, or minutes or seconds above 59.</exception>
+    public string? StartTimecode
+    {
+        get;
+        init
+        {
+            if (value is not null)
+            {
+                _ = MovTimecode.Parse(value, nameof(StartTimecode));
+            }
+
+            field = value;
+        }
+    }
+
     /// <inheritdoc/>
     public override bool CanMux => true;
 
@@ -60,7 +83,12 @@ public sealed class MovFormat : ContainerFormat
     /// <returns>The muxer.</returns>
     /// <exception cref="NotSupportedException">
     /// QuickTime cannot hold one of the tracks (AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis and the rest: the message names MP4 or
-    /// Matroska instead), or <see cref="MoovAtEnd"/> is set and the stream cannot seek.
+    /// Matroska instead), or <see cref="MoovAtEnd"/> is set and the stream cannot seek, or <see cref="StartTimecode"/> is set
+    /// and there is no video track with a known <see cref="VideoTrackInfo.FrameRate"/> to count it at.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <see cref="StartTimecode"/> does not exist at the video's frame rate: a frame past the last of a second, drop frame at a
+    /// rate other than 29.97 or 59.94, or a frame number drop-frame timecode skips.
     /// </exception>
     public override IMuxer CreateMuxer(Stream stream, IReadOnlyList<TrackInfo> tracks, MediaMetadata metadata, MediaContext context, bool leaveOpen)
     {
@@ -68,6 +96,6 @@ public sealed class MovFormat : ContainerFormat
         ArgumentNullException.ThrowIfNull(tracks);
         ArgumentNullException.ThrowIfNull(metadata);
         ArgumentNullException.ThrowIfNull(context);
-        return new Mp4Muxer(stream, tracks, metadata, context, leaveOpen, MoovAtEnd, quickTime: true);
+        return new Mp4Muxer(stream, tracks, metadata, context, leaveOpen, MoovAtEnd, quickTime: true, StartTimecode);
     }
 }

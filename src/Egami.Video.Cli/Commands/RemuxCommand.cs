@@ -15,9 +15,11 @@ internal static class RemuxCommand
     {
         MediaOptions options = new();
         Option<string?> fragment = Fragments.CreateOption();
+        Option<string?> timecode = Timecodes.CreateOption();
         Command command = new("remux", "Copy tracks into another container without decoding: change AVI to Matroska, pick tracks, keep tags, chapters and attachments.");
         options.AddTo(command);
         command.Options.Add(fragment);
+        command.Options.Add(timecode);
         command.SetAction(result =>
         {
             BatchOptions batch = options.Batch(session, result);
@@ -26,9 +28,10 @@ internal static class RemuxCommand
             TrackSelection selection = options.Tracks(result);
             string? format = result.GetValue(options.Format);
             Mp4FragmentOptions? fragments = Fragments.Parse(result, fragment);
+            string? start = result.GetValue(timecode);
             return Batch.Run(session, inputs, batch, input =>
             {
-                MediaTarget target = Fragments.Apply(MediaIO.Resolve(session, input, output, format, "mkv"), fragments);
+                MediaTarget target = Timecodes.Apply(Fragments.Apply(MediaIO.Resolve(session, input, output, format, "mkv"), fragments), start);
                 Run(session, input, target, selection, inputs.Count);
                 return [target.Path];
             });
@@ -62,7 +65,7 @@ internal static class RemuxCommand
         MediaIO.Write(session, target.Path, output =>
         {
             using Stream source = MediaIO.OpenStream(session, input);
-            MediaContext context = target.Container is Mp4Format { Fragments: not null } ? session.Context.WithContainer(target.Container) : session.Context;
+            MediaContext context = Timecodes.ContextFor(session, target);
             MediaFile.Remux(source, output, target.Container.Name, t => keep.Contains(t.Number), context, leaveOpen: true, progress, session.Cancellation);
         });
     }

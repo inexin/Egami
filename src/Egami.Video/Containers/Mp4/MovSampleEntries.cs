@@ -84,7 +84,8 @@ internal static class MovSampleEntries
 
     /// <summary>
     /// Writes minf's media header, then the data handler (dhlr) and a data reference to this file (alis, self-contained), in
-    /// QuickTime's order. Tracks that are neither video nor sound get a base media header (gmhd), with QuickTime's text box for text.
+    /// QuickTime's order. Tracks that are neither video nor sound get a base media header (gmhd), with QuickTime's text box for
+    /// text and the timecode media information for timecode.
     /// </summary>
     public static void MediaHeaderAndData(BoxWriter w, string handler)
     {
@@ -118,6 +119,10 @@ internal static class MovSampleEntries
                     w.Start("text");
                     Mp4Muxer.Matrix(w, ImageOrientation.Normal, 0, 0);
                     w.End();
+                }
+                else if (handler == "tmcd")
+                {
+                    MovTimecode.WriteMediaInformation(w);
                 }
 
                 w.End();

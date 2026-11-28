@@ -117,6 +117,7 @@ Options:
   --in-place                     Allow outputs to replace their inputs.
   --fail-fast                    Stop at the first file that fails.
   --fragment <length>            Write fragmented MP4, for streaming and browsers' Media Source Extensions: fragments start at the first video keyframe after this long (2s without a value), or at every one with --fragment=keyframe. Give a length as --fragment=4s.
+  --timecode <HH:MM:SS:FF>       QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
 ```
 
 ## trim
@@ -316,6 +317,7 @@ Options:
   --set <KEY=value>              Set a file tag, such as TITLE=Holiday; repeat it for more.
   --remove <KEY>                 Remove a file tag; repeat it for more.
   --chapter <start[-end]=title>  Add a chapter, such as 1:30-2:45=Intro or 90=Part two; repeat it for more.
+  --timecode <HH:MM:SS:FF>       QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
 ```
 
 ## subs
@@ -525,7 +527,7 @@ Arguments:
 
 Options:
   -o, --output <path>                   The clip to write, or - for standard output (with --format).
-  -f, --format <container>              The container by name or extension (mkv, avi, mp4, y4m), when -o's extension does not say; always for -o -.
+  -f, --format <container>              The container by name or extension (mkv, avi, mp4, mov, y4m), when -o's extension does not say; always for -o -.
   --rate <fps>                          Frames per second, such as 25, 29.97 or 30000/1001; 25 for images, and a video's own rate for a video.
   -c, --codec <codec>                   The video codec: mjpeg (the default), vp8 or vp9 (for webm, mkv and ivf), av1 (also for mp4 and obu), ffv1 (lossless, for mkv and avi), or raw (uncompressed, the default for y4m).
   --quality <0-100>                     Quality from 0 to 100: 75 by default for Motion JPEG, 60 for VP8, VP9 and AV1.
@@ -536,6 +538,7 @@ Options:
   -t, --duration <time>                 For an SVG input: how long to draw its animation, in seconds or [HH:]MM:SS[.mmm]; by default one loop, or up to the end of its last animation, at most 10 seconds.
   --audio <file>                        Add the first audio track of this file, copied without decoding (or filtered and encoded again with the audio filter options), up to the end of the video.
   --fragment <length>                   Write fragmented MP4, for streaming and browsers' Media Source Extensions: fragments start at the first video keyframe after this long (2s without a value), or at every one with --fragment=keyframe. Give a length as --fragment=4s.
+  --timecode <HH:MM:SS:FF>              QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
   --gain <dB>                           Change the level by this many decibels, such as -3 or 6.
   --fade-in <time>                      Fade the sound in over this long from its start, such as 2 or 500ms.
   --fade-out <time>                     Fade the sound out over this long to its end.

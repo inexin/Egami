@@ -575,6 +575,53 @@ public class Video
     }
 
     [Fact]
+    public void QuickTimeTimecodeAndKeys()
+    {
+        using SampleFiles files = new();
+
+        #region video-mov-timecode
+        // A timecode track from 01:00:00:00, counted at the video's frame rate ("01:00:00;00" for drop frame at 29.97).
+        MediaContext timecode = MediaContext.Default.WithContainer(new MovFormat { StartTimecode = "01:00:00:00" });
+        MediaFile.Remux("camera.avi", "camera-tc.mov", context: timecode);
+        Console.WriteLine(MediaFile.Probe("camera-tc.mov").Timecode); // 01:00:00:00
+
+        // Tags with one of Apple's keys (TITLE, DATE, LOCATION, MAKE, MODEL, ENCODER, ...) are QuickTime meta keys too, such as
+        // com.apple.quicktime.make; a tag named with an Apple key is written as that key.
+        using (IDemuxer demuxer = MediaFile.OpenDemuxer("camera.avi"))
+        {
+            MediaMetadata metadata = demuxer.Info.Metadata with
+            {
+                Tags = new Dictionary<string, string>
+                {
+                    ["TITLE"] = "Harbour",
+                    ["MAKE"] = "Egami",
+                    ["LOCATION"] = "+59.9070+010.7530/",
+                    ["com.apple.quicktime.rating.user"] = "5",
+                },
+            };
+            using IMuxer muxer = MediaFile.CreateMuxer("harbour.mov", demuxer.Tracks, timecode, metadata);
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    muxer.WritePacket(packet);
+                }
+            }
+
+            muxer.Finish();
+        }
+
+        Console.WriteLine(MediaFile.Probe("harbour.mov").Tags["MAKE"]); // Egami
+        #endregion
+
+        Assert.Equal("01:00:00:00", MediaFile.Probe("camera-tc.mov").Timecode);
+        MediaInfo harbour = MediaFile.Probe("harbour.mov");
+        Assert.Equal("01:00:00:00", harbour.Timecode);
+        Assert.Equal("Harbour", harbour.Tags["TITLE"]);
+        Assert.Equal("5", harbour.Tags["com.apple.quicktime.rating.user"]);
+    }
+
+    [Fact]
     public void Mp4Fragments()
     {
         using SampleFiles files = new();

@@ -57,7 +57,26 @@ internal static class Mp4Metadata
         ["com.apple.quicktime.model"] = "MODEL",
         ["com.apple.quicktime.copyright"] = "COPYRIGHT",
         ["com.apple.quicktime.genre"] = "GENRE",
+        ["com.apple.quicktime.director"] = "DIRECTOR",
+        ["com.apple.quicktime.producer"] = "PRODUCER",
+        ["com.apple.quicktime.publisher"] = "PUBLISHER",
+        ["com.apple.quicktime.keywords"] = "KEYWORDS",
     };
+
+    /// <summary>The Matroska tag names that have a QuickTime meta key, and the key, for the QuickTime writer; in any case, as FFmpeg's lowercase names.</summary>
+    private static readonly Dictionary<string, string> AppleKeyNames = KeyNames.ToDictionary(p => p.Value, p => p.Key, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The prefix of Apple's QuickTime meta keys; tags named with one are written as that key.</summary>
+    public const string AppleKeyPrefix = "com.apple.quicktime.";
+
+    /// <summary>
+    /// Gets the QuickTime meta key (mdta) a tag is written as: Apple's key for the tags that have one (TITLE as
+    /// com.apple.quicktime.title, DATE as com.apple.quicktime.creationdate and so on), a tag named with an Apple key as that
+    /// key, or <see langword="null"/>.
+    /// </summary>
+    public static string? AppleKeyOf(string tag) => tag.StartsWith(AppleKeyPrefix, StringComparison.Ordinal) && tag.Length > AppleKeyPrefix.Length
+        ? tag
+        : AppleKeyNames.GetValueOrDefault(tag);
 
     /// <summary>Gets the Matroska tag name an ilst item type maps to, for the muxer's reverse mapping.</summary>
     public static IReadOnlyDictionary<uint, string> ItemTags => TagNames;
