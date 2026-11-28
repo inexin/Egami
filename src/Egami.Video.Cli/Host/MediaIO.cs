@@ -61,7 +61,8 @@ internal static class MediaIO
         {
             "matroska" or "mkv" or "mka" or "mks" => MatroskaFormat.Instance,
             "yuv4mpegpipe" or "yuv4mpeg" or "yuv4mpeg2" => Y4mFormat.Instance,
-            "mov" or "m4v" or "m4a" or "mp4" or "quicktime" => Mp4Format.Instance,
+            "mov" or "qt" or "quicktime" => MovFormat.Instance,
+            "m4v" or "m4a" or "mp4" => Mp4Format.Instance,
             "w64" => WavFormat.Wave64,
             "obu" => Av1ObuFormat.Instance,
             "oga" or "opus" or "ogv" => OggFormat.Instance,
@@ -83,7 +84,7 @@ internal static class MediaIO
         if (template.IsStdout)
         {
             return container is null
-                ? throw new UsageException("-o - writes to standard output: give --format too, such as --format mkv (mkv, webm, ivf, y4m, wav, flac, ogg or mp4).")
+                ? throw new UsageException("-o - writes to standard output: give --format too, such as --format mkv (mkv, webm, ivf, y4m, wav, flac, ogg, mp4 or mov).")
                 : new MediaTarget("-", container);
         }
 

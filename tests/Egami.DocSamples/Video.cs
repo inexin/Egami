@@ -529,6 +529,99 @@ public class Video
     }
 
     [Fact]
+    public void QuickTime()
+    {
+        using SampleFiles files = new();
+        using Raster<Rgb8> duck = Raster.Load<Rgb8>("duck.png");
+
+        #region video-mov
+        // A .mov output is a QuickTime movie: H.264, HEVC, Motion JPEG, AAC, ALAC, PCM and uncompressed video, with QuickTime's
+        // own sound and video descriptions. Tracks read from a .mov in any other codec, such as a timecode, go back unchanged.
+        MediaFile.Remux("camera.avi", "camera.mov");
+        MediaFile.Remux("phone.mov", "phone-copy.mov");
+
+        // moov after the media, straight to the file; ISO MP4 when named so.
+        MediaContext moovLast = MediaContext.Default.WithContainer(new MovFormat { MoovAtEnd = true });
+        MediaFile.Remux("camera.avi", "camera-end.mov", context: moovLast);
+        using (Stream source = File.OpenRead("camera.avi"))
+        using (Stream mp4 = File.Create("camera.mp4"))
+        {
+            MediaFile.Remux(source, mp4, "MP4", leaveOpen: true);
+        }
+
+        // Uncompressed 8-bit 4:2:2 for editing applications, stored as 2vuy (10-bit 4:2:2 frames as v210).
+        VideoWriterOptions options = new() { Codec = RawVideoCodec.Instance, ChromaFormat = ChromaFormat.Yuv422, FrameRate = new Rational(25, 1) };
+        using (VideoWriter writer = VideoWriter.Create("duck.mov", options))
+        {
+            writer.WriteFrame(duck);
+        }
+
+        // A codec QuickTime cannot hold is refused, and the message names the format to use instead.
+        try
+        {
+            MediaFile.Remux("movie.webm", "movie.mov");
+        }
+        catch (NotSupportedException e)
+        {
+            Console.WriteLine(e.Message);
+        }
+        #endregion
+
+        Assert.Equal("QuickTime", MediaFile.Probe("camera.mov").FormatName);
+        Assert.Equal("QuickTime", MediaFile.Probe("camera-end.mov").FormatName);
+        Assert.Equal("MP4", MediaFile.Probe("camera.mp4").FormatName);
+        Assert.Equal(Egami.Metadata.ImageOrientation.Rotate270, MediaFile.Probe("phone-copy.mov").VideoTrack!.Orientation);
+        Assert.False(File.Exists("movie.mov"));
+    }
+
+    [Fact]
+    public void QuickTimeTimecodeAndKeys()
+    {
+        using SampleFiles files = new();
+
+        #region video-mov-timecode
+        // A timecode track from 01:00:00:00, counted at the video's frame rate ("01:00:00;00" for drop frame at 29.97).
+        MediaContext timecode = MediaContext.Default.WithContainer(new MovFormat { StartTimecode = "01:00:00:00" });
+        MediaFile.Remux("camera.avi", "camera-tc.mov", context: timecode);
+        Console.WriteLine(MediaFile.Probe("camera-tc.mov").Timecode); // 01:00:00:00
+
+        // Tags with one of Apple's keys (TITLE, DATE, LOCATION, MAKE, MODEL, ENCODER, ...) are QuickTime meta keys too, such as
+        // com.apple.quicktime.make; a tag named with an Apple key is written as that key.
+        using (IDemuxer demuxer = MediaFile.OpenDemuxer("camera.avi"))
+        {
+            MediaMetadata metadata = demuxer.Info.Metadata with
+            {
+                Tags = new Dictionary<string, string>
+                {
+                    ["TITLE"] = "Harbour",
+                    ["MAKE"] = "Egami",
+                    ["LOCATION"] = "+59.9070+010.7530/",
+                    ["com.apple.quicktime.rating.user"] = "5",
+                },
+            };
+            using IMuxer muxer = MediaFile.CreateMuxer("harbour.mov", demuxer.Tracks, timecode, metadata);
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    muxer.WritePacket(packet);
+                }
+            }
+
+            muxer.Finish();
+        }
+
+        Console.WriteLine(MediaFile.Probe("harbour.mov").Tags["MAKE"]); // Egami
+        #endregion
+
+        Assert.Equal("01:00:00:00", MediaFile.Probe("camera-tc.mov").Timecode);
+        MediaInfo harbour = MediaFile.Probe("harbour.mov");
+        Assert.Equal("01:00:00:00", harbour.Timecode);
+        Assert.Equal("Harbour", harbour.Tags["TITLE"]);
+        Assert.Equal("5", harbour.Tags["com.apple.quicktime.rating.user"]);
+    }
+
+    [Fact]
     public void Mp4Fragments()
     {
         using SampleFiles files = new();

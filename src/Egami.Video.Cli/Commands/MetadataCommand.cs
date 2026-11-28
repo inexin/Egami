@@ -23,6 +23,7 @@ internal static class MetadataCommand
         Option<bool> clear = new("--clear") { Description = "Drop the tags, chapters, track names, languages and attachments that --load's JSON leaves out (all of them without --load)." };
         Option<string[]> set = new("--set") { Description = "Set a file tag, such as TITLE=Holiday; repeat it for more.", HelpName = "KEY=value" };
         Option<string[]> remove = new("--remove") { Description = "Remove a file tag; repeat it for more.", HelpName = "KEY" };
+        Option<string?> timecode = Timecodes.CreateOption();
         Option<string[]> chapter = new("--chapter") { Description = "Add a chapter, such as 1:30-2:45=Intro or 90=Part two; repeat it for more.", HelpName = "start[-end]=title" };
         Command command = new("metadata", "Write tags, chapters, track names and languages and attachment names as JSON, or copy a file with them changed from such a JSON or with --set, --remove and --chapter.");
         options.AddTo(command);
@@ -31,9 +32,10 @@ internal static class MetadataCommand
         command.Options.Add(set);
         command.Options.Add(remove);
         command.Options.Add(chapter);
+        command.Options.Add(timecode);
         command.SetAction(result =>
         {
-            MetadataEdit edit = new() { Clear = result.GetValue(clear) };
+            MetadataEdit edit = new() { Clear = result.GetValue(clear), Timecode = result.GetValue(timecode) };
             if (result.GetValue(load) is { } path)
             {
                 edit.LoadedPath = path;
@@ -152,7 +154,7 @@ internal static class MetadataCommand
         string? format = result.GetValue(options.Format);
         return Batch.Run(session, inputs, batch, input =>
         {
-            MediaTarget target = MediaIO.Resolve(session, input, output, format, "mkv");
+            MediaTarget target = Timecodes.Apply(MediaIO.Resolve(session, input, output, format, "mkv"), edit.Timecode);
             using IDemuxer demuxer = MediaIO.OpenDemuxer(session, input);
             MediaInfo info = demuxer.Info;
             IReadOnlyList<TrackInfo> kept = selection.Select(demuxer.Tracks, input.Display);

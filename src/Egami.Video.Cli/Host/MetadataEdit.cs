@@ -28,7 +28,10 @@ internal sealed class MetadataEdit
     public List<ChapterInfo> Chapters { get; } = [];
 
     /// <summary>Gets a value indicating whether there is anything to change.</summary>
-    public bool Any => Loaded is not null || Clear || Set.Count > 0 || Remove.Count > 0 || Chapters.Count > 0;
+    public bool Any => Loaded is not null || Clear || Set.Count > 0 || Remove.Count > 0 || Chapters.Count > 0 || Timecode is not null;
+
+    /// <summary>Gets or sets <c>--timecode</c>: the start timecode of the copy's QuickTime timecode track.</summary>
+    public string? Timecode { get; set; }
 
     /// <summary>Reads <c>--load</c>'s file, checking it is a metadata JSON of schema 1.</summary>
     public static JsonDocument Load(string path)

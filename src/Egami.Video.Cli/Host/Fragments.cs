@@ -61,8 +61,9 @@ internal static class Fragments
             return target;
         }
 
-        return target.Container is Mp4Format mp4
-            ? target with { Container = new Mp4Format { Fragments = fragments, IgnoreEditLists = mp4.IgnoreEditLists } }
+        // QuickTime has no fragmented layout: a .mov output with --fragment is fragmented MP4, as ffmpeg's frag_keyframe makes.
+        return target.Container is Mp4Format or MovFormat
+            ? target with { Container = new Mp4Format { Fragments = fragments, IgnoreEditLists = (target.Container as Mp4Format)?.IgnoreEditLists ?? false } }
             : throw new UsageException($"--fragment writes fragmented MP4; the output is {target.Container.Name}. Write .mp4, .m4v or .mov.");
     }
 }

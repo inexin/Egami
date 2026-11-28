@@ -10,7 +10,10 @@ namespace Egami.Video.Containers.Mp4;
 /// interleaved by time. By default moov goes before mdat: on a stream that can seek and read, the media is written in place and
 /// moved forward at the end; otherwise it waits in a temporary file. With moov at the end, the media goes straight to the
 /// output. Edit lists keep start offsets and codec delays; tags, cover art and chapters (Nero chpl and a QuickTime chapter
-/// track) are written.
+/// track) are written. With <c>quickTime</c> set (<see cref="MovFormat"/>) the file is a QuickTime movie instead: the qt brand,
+/// a wide atom before mdat, QuickTime's handlers and sample descriptions (<see cref="MovSampleEntries"/>), a timecode track
+/// the first video track refers to (<see cref="MovFormat.StartTimecode"/>, or one read from the source), and tags as QuickTime
+/// meta keys (mdta) as well.
 /// </summary>
 internal sealed class Mp4Muxer : IMuxer
 {
@@ -22,6 +25,7 @@ internal sealed class Mp4Muxer : IMuxer
     private readonly bool _leaveOpen;
     private readonly bool _moovAtEnd;
     private readonly bool _inPlace;
+    private readonly bool _quickTime;
     private readonly MediaMetadata _metadata;
     private readonly Action<MediaWarning>? _warnings;
     private readonly List<TrackWriter> _tracks = [];
@@ -29,10 +33,12 @@ internal sealed class Mp4Muxer : IMuxer
     private readonly Stream _media;
     private readonly byte[] _ftyp;
     private readonly long _mediaStart;
+    private readonly TrackWriter? _timecodeVideo;
+    private readonly uint _timecodeFrame;
     private long _mediaLength;
     private bool _finished;
 
-    public Mp4Muxer(Stream stream, IReadOnlyList<TrackInfo> tracks, MediaMetadata metadata, MediaContext context, bool leaveOpen, bool moovAtEnd)
+    public Mp4Muxer(Stream stream, IReadOnlyList<TrackInfo> tracks, MediaMetadata metadata, MediaContext context, bool leaveOpen, bool moovAtEnd, bool quickTime = false, string? timecode = null)
     {
         if (!stream.CanWrite)
         {
@@ -49,9 +55,23 @@ internal sealed class Mp4Muxer : IMuxer
             throw new NotSupportedException("Writing moov after the media needs a stream that can seek, to set mdat's size; write moov first instead.");
         }
 
+        // A start timecode: the tmcd sample description and frame number, counted at the first video track's frame rate.
+        VideoTrackInfo? timecodeVideo = null;
+        byte[]? timecodeEntry = null;
+        if (timecode is not null && quickTime)
+        {
+            MovTimecode start = MovTimecode.Parse(timecode, nameof(MovFormat.StartTimecode));
+            timecodeVideo = tracks.OfType<VideoTrackInfo>().FirstOrDefault()
+                ?? throw new NotSupportedException("A timecode track counts the frames of a video track, and there is none.");
+            Rational rate = timecodeVideo.FrameRate is { Numerator: > 0, Denominator: > 0 } r ? r
+                : throw new NotSupportedException($"Track {timecodeVideo.Number}'s frame rate is unknown, and a timecode track counts its frames at it.");
+            _timecodeFrame = start.FrameNumber(rate, nameof(MovFormat.StartTimecode));
+            timecodeEntry = start.SampleEntry(rate, TimescaleOf(timecodeVideo));
+        }
+
         foreach (TrackInfo track in tracks)
         {
-            if (Mp4SampleEntries.Unsupported(track) is { } reason)
+            if ((quickTime ? MovSampleEntries.Unsupported(track) : Mp4SampleEntries.Unsupported(track)) is { } reason)
             {
                 throw new NotSupportedException(reason + ".");
             }
@@ -61,18 +81,31 @@ internal sealed class Mp4Muxer : IMuxer
                 throw new ArgumentException($"Track number {track.Number} appears twice.", nameof(tracks));
             }
 
-            TrackWriter writer = new(track, _tracks.Count + 1);
+            // A timecode track given with a start timecode set keeps its place and gets the new timecode.
+            bool restamp = timecodeEntry is not null && Mp4SampleEntries.HandlerOf(track) == "tmcd";
+            TrackWriter writer = new(restamp ? TimecodeTrack(track, timecodeEntry!) : track, _tracks.Count + 1, quickTime) { IsTimecode = restamp };
             _tracks.Add(writer);
             _byInput[track.Number] = writer;
         }
 
         Tracks = [.. _tracks.Select(t => t.Output)];
+        if (timecodeVideo is not null)
+        {
+            _timecodeVideo = _byInput[timecodeVideo.Number];
+            if (!_tracks.Any(t => t.IsTimecode))
+            {
+                TrackInfo added = TimecodeTrack(new TrackInfo { Number = 0, Kind = TrackKind.Other, CodecId = CodecIds.QuickTimeOther, TimeBase = new Rational(1, 1), IsDefault = false }, timecodeEntry!);
+                _tracks.Add(new TrackWriter(added, _tracks.Count + 1, quickTime) { IsTimecode = true });
+            }
+        }
+
         _stream = stream;
         _leaveOpen = leaveOpen;
         _moovAtEnd = moovAtEnd;
+        _quickTime = quickTime;
         _metadata = metadata;
         _warnings = context.Warnings;
-        _ftyp = Ftyp(tracks);
+        _ftyp = quickTime ? MovSampleEntries.Ftyp() : Ftyp(tracks);
         _inPlace = moovAtEnd || (stream.CanSeek && stream.CanRead);
         if (_inPlace)
         {
@@ -88,7 +121,7 @@ internal sealed class Mp4Muxer : IMuxer
 
         if (metadata.Attachments.Any(a => !IsCover(a)) || metadata.Chapters.Any(c => c.Language is not null))
         {
-            _warnings?.Invoke(new MediaWarning("metadata-dropped", "MP4 holds cover art but no other attachments, and no chapter languages; they are left out."));
+            _warnings?.Invoke(new MediaWarning("metadata-dropped", (quickTime ? "QuickTime" : "MP4") + " holds cover art but no other attachments, and no chapter languages; they are left out."));
         }
     }
 
@@ -107,6 +140,12 @@ internal sealed class Mp4Muxer : IMuxer
             throw new ArgumentException($"Track {packet.TrackNumber} was not given to the muxer.", nameof(packet));
         }
 
+        if (track.IsTimecode)
+        {
+            // The source's timecode samples: the start timecode takes their place.
+            return;
+        }
+
         if (track.Add(packet, _warnings))
         {
             Flush(track);
@@ -121,6 +160,11 @@ internal sealed class Mp4Muxer : IMuxer
         }
 
         _finished = true;
+        if (_timecodeVideo is not null)
+        {
+            AddTimecodeSamples(_timecodeVideo);
+        }
+
         foreach (TrackWriter track in _tracks.Where(t => t.PendingCount > 0).OrderBy(t => t.PendingStart))
         {
             Flush(track);
@@ -134,7 +178,7 @@ internal sealed class Mp4Muxer : IMuxer
         {
             byte[] moov = Moov(_mediaStart, chapters);
             _stream.Position = headerAt;
-            _stream.Write(MdatHeader(mdatSize));
+            _stream.Write(MdatHeader(mdatSize, _quickTime));
             _stream.Position = _mediaStart + _mediaLength;
             _stream.Write(moov);
         }
@@ -161,13 +205,13 @@ internal sealed class Mp4Muxer : IMuxer
                 ShiftForward(headerAt, mdatSize, moov.Length);
                 _stream.Position = headerAt;
                 _stream.Write(moov);
-                _stream.Write(MdatHeader(mdatSize));
+                _stream.Write(MdatHeader(mdatSize, _quickTime));
             }
             else
             {
                 _stream.Write(_ftyp);
                 _stream.Write(moov);
-                _stream.Write(MdatHeader(mdatSize));
+                _stream.Write(MdatHeader(mdatSize, _quickTime));
                 _media.Position = 0;
                 _media.CopyTo(_stream);
             }
@@ -196,6 +240,29 @@ internal sealed class Mp4Muxer : IMuxer
         }
     }
 
+    /// <summary>A timecode track with the start timecode's sample description, in its time scale.</summary>
+    private static TrackInfo TimecodeTrack(TrackInfo track, byte[] entry)
+    {
+        uint timescale = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(24));
+        return track with { CodecId = CodecIds.QuickTimeOther, CodecPrivate = entry, TimeBase = new Rational(1, Math.Max(1, timescale)), Duration = null, CodecDelay = null };
+    }
+
+    /// <summary>Adds each timecode track's one sample: the start frame number, lasting from the video's first shown frame to its end.</summary>
+    private void AddTimecodeSamples(TrackWriter video)
+    {
+        (long start, long end) = video.Shown();
+        start = Math.Max(0, start);
+        byte[] frame = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(frame, _timecodeFrame);
+        foreach (TrackWriter track in _tracks.Where(t => t.IsTimecode))
+        {
+            long at = (long)((Int128)start * track.Timescale / video.Timescale);
+            long length = Math.Max(1, (long)(((Int128)Math.Max(0, end - start) * track.Timescale + video.Timescale - 1) / video.Timescale));
+            using EncodedPacket packet = new(0, frame, new MediaTime(at, track.TimeBase)) { Duration = new MediaTime(length, track.TimeBase), IsKeyframe = true };
+            track.Add(packet, null);
+        }
+    }
+
     internal static bool IsCover(AttachmentInfo a) => a.IsCoverArt && a.MediaType is "image/jpeg" or "image/png";
 
     private void Flush(TrackWriter track)
@@ -221,14 +288,14 @@ internal sealed class Mp4Muxer : IMuxer
         }
     }
 
-    private static byte[] MdatHeader(long size)
+    private static byte[] MdatHeader(long size, bool quickTime)
     {
         BoxWriter w = new();
         if (size - 8 <= uint.MaxValue)
         {
-            // An 8-byte free box fills the reserve, then a 32-bit mdat header.
+            // An 8-byte free box (QuickTime's wide, which is there to become a 64-bit size) fills the reserve, then a 32-bit mdat header.
             w.U32(8);
-            w.Type("free");
+            w.Type(quickTime ? "wide" : "free");
             w.U32((uint)(size - 8));
             w.Type("mdat");
         }
@@ -307,13 +374,22 @@ internal sealed class Mp4Muxer : IMuxer
         w.Zeros(24);
         w.U32((uint)(_tracks.Count + (chapters is null ? 1 : 2)));
         w.End();
+        // In a QuickTime movie the first video track refers to the first timecode track, so players show its timecode.
+        TrackWriter? timecode = _quickTime ? _tracks.FirstOrDefault(t => Mp4SampleEntries.HandlerOf(t.Input) == "tmcd") : null;
+        TrackWriter? timed = timecode is null ? null : _timecodeVideo ?? _tracks.FirstOrDefault(t => t.Input.Kind == TrackKind.Video);
         foreach (TrackWriter track in _tracks)
         {
-            track.WriteTrak(w, mediaData, MovieTimescale, chapters is not null && track == _tracks[0] ? chapters.Id : null);
+            track.WriteTrak(w, mediaData, MovieTimescale, chapters is not null && track == _tracks[0] ? chapters.Id : null, track == timed ? timecode!.Id : null);
         }
 
-        chapters?.WriteTrak(w, mediaData, MovieTimescale, movieDuration);
-        Udta(w, _metadata, _tracks.Select(t => t.GaplessTag()).FirstOrDefault(t => t is not null));
+        chapters?.WriteTrak(w, mediaData, MovieTimescale, movieDuration, _quickTime);
+        if (_quickTime)
+        {
+            MovKeys(w, _metadata);
+        }
+
+        Udta(w, _metadata, _tracks.Select(t => t.GaplessTag()).FirstOrDefault(t => t is not null), _quickTime);
+
         w.End();
         return w.ToArray();
     }
@@ -321,16 +397,24 @@ internal sealed class Mp4Muxer : IMuxer
     /// <summary>
     /// Writes moov's udta: Nero chapters (chpl), and the tags and cover art as iTunes items. A source's iTunSMPB tag is left out,
     /// as it describes the source's packets; <paramref name="gapless"/> is the one for this file's AAC track, if it has priming.
+    /// A QuickTime movie (<paramref name="quickTime"/>) also has the ©-named tags as QuickTime user data text, which QuickTime's
+    /// own readers show.
     /// </summary>
-    internal static void Udta(BoxWriter w, MediaMetadata metadata, string? gapless = null)
+    internal static void Udta(BoxWriter w, MediaMetadata metadata, string? gapless = null, bool quickTime = false)
     {
         const uint Freeform = 0x2D2D2D2D; // "----"
         List<(uint Type, string? Name, string Value)> items = [];
-        Dictionary<string, uint> reverse = Mp4Metadata.ItemTags.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
+        Dictionary<string, uint> reverse = Mp4Metadata.ItemTags.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.OrdinalIgnoreCase);
         foreach ((string name, string value) in metadata.Tags)
         {
             if (name is "MAJOR_BRAND" or Mp4Gapless.TagName)
             {
+                continue;
+            }
+
+            if (quickTime && !reverse.ContainsKey(name) && Mp4Metadata.AppleKeyOf(name) is not null)
+            {
+                // A tag only QuickTime's meta keys name (MAKE, MODEL, com.apple.quicktime.*): written there, by MovKeys.
                 continue;
             }
 
@@ -366,6 +450,25 @@ internal sealed class Mp4Muxer : IMuxer
             }
 
             w.End();
+        }
+
+        if (quickTime)
+        {
+            // QuickTime File Format, User Data Text: a 16-bit length, a language (packed ISO 639-2 "und", so the text is
+            // UTF-8), then the text. The encoder tag is QuickTime's ©swr.
+            foreach ((uint type, string? name, string value) in items)
+            {
+                if (name is null && type >> 24 == 0xA9)
+                {
+                    byte[] text = Encoding.UTF8.GetBytes(value);
+                    int length = Utf8Prefix(text, ushort.MaxValue);
+                    w.Start(type == 0xA9746F6F ? 0xA9737772 : type); // ©too, ©swr
+                    w.U16(length);
+                    w.U16(0x55C4);
+                    w.Bytes(text.AsSpan(0, length));
+                    w.End();
+                }
+            }
         }
 
         if (items.Count > 0 || covers.Count > 0)
@@ -418,6 +521,61 @@ internal sealed class Mp4Muxer : IMuxer
             w.End();
         }
 
+        w.End();
+    }
+
+    /// <summary>
+    /// Writes moov's QuickTime metadata (QuickTime File Format, Metadata): a meta atom with an mdta handler, the keys, and an
+    /// item list whose items are numbered by key, each with one UTF-8 data atom. It holds the tags that have one of Apple's
+    /// keys (TITLE as com.apple.quicktime.title, DATE as creationdate, LOCATION as location.ISO6709, ENCODER as software, MAKE,
+    /// MODEL and the like) and tags named with an Apple key.
+    /// </summary>
+    internal static void MovKeys(BoxWriter w, MediaMetadata metadata)
+    {
+        List<(string Key, string Value)> entries = [];
+        foreach ((string name, string value) in metadata.Tags)
+        {
+            if (Mp4Metadata.AppleKeyOf(name) is { } key && !entries.Exists(e => e.Key == key))
+            {
+                entries.Add((key, value));
+            }
+        }
+
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        w.Start("meta");
+        w.StartFull("hdlr", 0, 0);
+        w.U32(0);
+        w.Type("mdta");
+        w.Zeros(12);
+        w.U8(0); // empty name
+        w.End();
+        w.StartFull("keys", 0, 0);
+        w.U32((uint)entries.Count);
+        foreach ((string key, _) in entries)
+        {
+            w.Start("mdta");
+            w.Bytes(Encoding.UTF8.GetBytes(key));
+            w.End();
+        }
+
+        w.End();
+        w.Start("ilst");
+        for (int i = 0; i < entries.Count; i++)
+        {
+            w.Start((uint)(i + 1));
+            w.Start("data");
+            w.U32(1); // UTF-8
+            w.U32(0); // the default locale
+            w.Bytes(Encoding.UTF8.GetBytes(entries[i].Value));
+            w.End();
+            w.End();
+        }
+
+        w.End();
         w.End();
     }
 
@@ -479,13 +637,24 @@ internal sealed class Mp4Muxer : IMuxer
         private readonly List<int> _compositions = [];
         private readonly List<uint> _sync = [];
         private readonly List<bool> _discard = [];
+        private readonly bool _quickTime;
+        private readonly MovRawVideo? _raw;
+        private readonly byte[]? _rawFrame;
         private long? _lastDuration;
         private bool _hasCompositions;
 
-        public TrackWriter(TrackInfo input, int id)
+        public TrackWriter(TrackInfo input, int id, bool quickTime)
         {
             Input = input;
             Id = id;
+            _quickTime = quickTime;
+            if (quickTime && input is VideoTrackInfo video && MovRawVideo.For(video) is { } raw)
+            {
+                // QuickTime's uncompressed layouts: packets in another layout are repacked as they come.
+                _raw = raw;
+                _rawFrame = raw.IsCopy ? null : new byte[raw.FrameSize];
+            }
+
             Output = input with { Number = id };
             Timescale = TimescaleOf(input);
             TimeBase = new Rational(1, Timescale);
@@ -496,6 +665,9 @@ internal sealed class Mp4Muxer : IMuxer
         public TrackInfo Output { get; }
 
         public int Id { get; }
+
+        /// <summary>Gets whether this is a timecode track the muxer writes itself, from the start timecode.</summary>
+        public bool IsTimecode { get; init; }
 
         public uint Timescale { get; }
 
@@ -534,9 +706,16 @@ internal sealed class Mp4Muxer : IMuxer
                 Input = audio with { CodecPrivate = config };
             }
 
+            ReadOnlySpan<byte> bytes = packet.Data.Span;
+            if (_rawFrame is not null)
+            {
+                _raw!.Convert(bytes, _rawFrame);
+                bytes = _rawFrame;
+            }
+
             long composition = Math.Clamp(pts - dts, int.MinValue, int.MaxValue);
             _hasCompositions |= composition != 0;
-            _sizes.Add(packet.Data.Length);
+            _sizes.Add(bytes.Length);
             _decodeTimes.Add(dts);
             _compositions.Add((int)composition);
             if (packet.IsKeyframe)
@@ -553,7 +732,7 @@ internal sealed class Mp4Muxer : IMuxer
                 PendingStart = dts;
             }
 
-            Pending.Write(packet.Data.Span);
+            Pending.Write(bytes);
             PendingCount++;
             return dts - PendingStart >= Timescale / 2 || Pending.Length >= ChunkBytes;
         }
@@ -570,7 +749,7 @@ internal sealed class Mp4Muxer : IMuxer
         private long MediaDuration => _decodeTimes.Count == 0 ? 0 : _decodeTimes[^1] - _decodeTimes[0] + Duration(_decodeTimes.Count - 1);
 
         /// <summary>Gets the presented span: from the first packet shown to the end of the last, in the track's timescale.</summary>
-        private (long Start, long End) Shown()
+        public (long Start, long End) Shown()
         {
             long start = long.MaxValue, end = long.MinValue;
             for (int i = 0; i < _decodeTimes.Count; i++)
@@ -620,7 +799,7 @@ internal sealed class Mp4Muxer : IMuxer
             return (long)((Int128)(delay + Math.Max(0, end - Math.Max(start, 0))) * movieTimescale / Timescale);
         }
 
-        public void WriteTrak(BoxWriter w, long mediaData, uint movieTimescale, int? chapterTrack)
+        public void WriteTrak(BoxWriter w, long mediaData, uint movieTimescale, int? chapterTrack, int? timecodeTrack = null)
         {
             (long shownStart, long shownEnd) = Shown();
             long delay = Math.Max(0, shownStart);
@@ -643,12 +822,23 @@ internal sealed class Mp4Muxer : IMuxer
             w.U32(video is null ? 0 : (uint)Math.Clamp(Math.Round(video.Width * aspect * 65536), 0, uint.MaxValue));
             w.U32(video is null ? 0 : (uint)video.Height << 16);
             w.End();
-            if (chapterTrack is { } chap)
+            if (chapterTrack is not null || timecodeTrack is not null)
             {
                 w.Start("tref");
-                w.Start("chap");
-                w.U32((uint)chap);
-                w.End();
+                if (chapterTrack is { } chap)
+                {
+                    w.Start("chap");
+                    w.U32((uint)chap);
+                    w.End();
+                }
+
+                if (timecodeTrack is { } tmcd)
+                {
+                    w.Start("tmcd");
+                    w.U32((uint)tmcd);
+                    w.End();
+                }
+
                 w.End();
             }
 
@@ -682,14 +872,29 @@ internal sealed class Mp4Muxer : IMuxer
             w.U16(PackLanguage(Input.Language));
             w.U16(0);
             w.End();
-            string handler = TrackHandler(w, Input);
+            string handler = _quickTime ? MovSampleEntries.TrackHandler(w, Input) : TrackHandler(w, Input);
             w.Start("minf");
-            MediaHeader(w, handler);
-            Dinf(w);
+            if (_quickTime)
+            {
+                MovSampleEntries.MediaHeaderAndData(w, handler);
+            }
+            else
+            {
+                MediaHeader(w, handler);
+                Dinf(w);
+            }
+
             w.Start("stbl");
             w.StartFull("stsd", 0, 0);
             w.U32(1);
-            Mp4SampleEntries.Write(w, Input);
+            if (_quickTime)
+            {
+                MovSampleEntries.Write(w, Input);
+            }
+            else
+            {
+                Mp4SampleEntries.Write(w, Input);
+            }
             w.End();
             WriteTables(w, mediaData);
             w.End();
@@ -835,7 +1040,7 @@ internal sealed class Mp4Muxer : IMuxer
 
         public List<(int Size, long Duration, long Start)> Samples { get; } = [];
 
-        public void WriteTrak(BoxWriter w, long mediaData, uint movieTimescale, long movieDuration)
+        public void WriteTrak(BoxWriter w, long mediaData, uint movieTimescale, long movieDuration, bool quickTime)
         {
             long first = Samples.Count > 0 ? Samples[0].Start : 0;
             long duration = Samples.Sum(s => s.Duration);
@@ -876,11 +1081,21 @@ internal sealed class Mp4Muxer : IMuxer
             w.U16(PackLanguage(null));
             w.U16(0);
             w.End();
-            Hdlr(w, "text", "ChapterHandler");
-            w.Start("minf");
-            w.StartFull("nmhd", 0, 0);
-            w.End();
-            Dinf(w);
+            if (quickTime)
+            {
+                MovSampleEntries.Hdlr(w, "mhlr", "text", "Chapter Text Media Handler");
+                w.Start("minf");
+                MovSampleEntries.MediaHeaderAndData(w, "text");
+            }
+            else
+            {
+                Hdlr(w, "text", "ChapterHandler");
+                w.Start("minf");
+                w.StartFull("nmhd", 0, 0);
+                w.End();
+                Dinf(w);
+            }
+
             w.Start("stbl");
             w.StartFull("stsd", 0, 0);
             w.U32(1);

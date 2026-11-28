@@ -143,6 +143,21 @@ egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
 ```
 
+## QuickTime
+
+A .mov output (or `--format mov`) is a QuickTime movie, as cameras and editing applications write them; `--format mp4` writes
+ISO MP4 whatever the extension. `--timecode` on `remux`, `encode` and `metadata` adds a timecode track that starts at a SMPTE
+timecode and counts at the video's frame rate: `01:00:00:00`, or `01:00:00;00` (`;` before the frames, quoted in the shell)
+for drop-frame timecode at 29.97 or 59.94 frames a second. It replaces a .mov input's timecode, which is kept otherwise. Tags
+such as TITLE, DATE, LOCATION, MAKE and MODEL are written as QuickTime meta keys too (com.apple.quicktime.make and the like),
+and `--set com.apple.quicktime.rating.user=5` writes that key. QuickTime has no fragmented layout, so `--fragment` to a .mov
+writes fragmented MP4.
+
+```sh
+egami-video remux in.avi -o camera.mov --timecode 01:00:00:00
+egami-video metadata camera.mov -o tagged.mov --set TITLE=Harbour --set MAKE=Egami --timecode 10:00:00:00
+```
+
 ## Subtitles
 
 `subs` works on text subtitles: SRT, WebVTT and ASS (SSA is read and written as ASS). `subs convert` writes another format, named
