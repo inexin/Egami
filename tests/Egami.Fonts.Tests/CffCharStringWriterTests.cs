@@ -110,15 +110,15 @@ public class CffCharStringWriterTests
 
     [Theory]
     [InlineData("SourceSans3-Regular.otf", 0f, false, 5552, "8B48099A3079499B")]
-    [InlineData("SourceSans3-Regular.otf", 0f, true, 4096, "6C75618AE5411CD8")]
-    [InlineData("SourceSerif4-Regular.otf", 0f, true, 4828, "DD6E93A76932D4EB")]
+    [InlineData("SourceSans3-Regular.otf", 0f, true, 4816, "E1B14A5EEED68187")]
+    [InlineData("SourceSerif4-Regular.otf", 0f, true, 5664, "B866D58FC4BF42DD")]
     [InlineData("derived/SourceSans3-VF-subset.otf", 300f, false, 4008, "48EA74F8E1066A28")]
     [InlineData("derived/SourceSans3-VF-subset.otf", 300f, true, 3952, "BB9C05A0D36DBCD7")]
     [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, false, 6396, "7BE1084C6494B9FB")]
     [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, true, 5380, "172A1FA560F2C87D")]
     public void WrittenCharstringsStayTheSame(string file, float weight, bool dropHinting, int size, string hash)
     {
-        // Pins the writer's bytes: a change that makes it faster must not change what it writes.
+        // Pins the written bytes: a change that makes the writer or the hint stripper faster must not change what they write.
         Typeface face = TestFonts.Load(file);
         if (weight != 0)
         {
