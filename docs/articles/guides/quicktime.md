@@ -33,7 +33,9 @@ Matroska, whichever holds the codec. So does uncompressed video in another layou
   file itself (alis). Tracks that are neither video nor sound have a base media header (gmhd).
 - Video descriptions carry colr (nclc; nclx for full range, which nclc cannot say), pasp, fiel for interlaced, Motion JPEG
   and uncompressed tracks, clap for 2vuy and v210, and the HDR boxes. Sound descriptions are version 0, 1 or 2 as QuickTime
-  wants for the codec, with the channel layout (chan) when it is known.
+  wants for the codec, with the channel layout (chan) when it is known. PCM is stored as QuickTime and FFmpeg store it, a
+  sample a frame (the bytes of one instant on every channel, one tick of the sample rate) in chunks of about half a second;
+  a PCM track with gaps between its packets keeps a sample a packet, which readers read too.
 - Edit lists, the display matrix for `VideoTrackInfo.Orientation`, tags and cover art as iTunes items, and chapters as Nero
   chpl and a QuickTime chapter text track, as in MP4. Tags with a QuickTime name (title as ©nam, artist, comment, date and
   the like) are also written as QuickTime user data text, in UTF-8, and tags with one of Apple's keys as QuickTime meta keys

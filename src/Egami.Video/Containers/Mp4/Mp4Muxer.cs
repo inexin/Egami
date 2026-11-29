@@ -640,6 +640,7 @@ internal sealed class Mp4Muxer : IMuxer
         private readonly bool _quickTime;
         private readonly MovRawVideo? _raw;
         private readonly byte[]? _rawFrame;
+        private readonly int _pcmFrame;
         private long? _lastDuration;
         private bool _hasCompositions;
 
@@ -657,6 +658,14 @@ internal sealed class Mp4Muxer : IMuxer
 
             Output = input with { Number = id };
             Timescale = TimescaleOf(input);
+            if (quickTime && input is AudioTrackInfo { CodecId: CodecIds.PcmLittleEndian or CodecIds.PcmBigEndian or CodecIds.PcmFloat } pcm
+                && pcm.SampleRate > 0 && Timescale == pcm.SampleRate)
+            {
+                // QuickTime's sound media stores PCM one sample a frame (all channels of one instant), MovSampleEntries'
+                // bytes per frame; the tables say so when the packets allow it (FramesOf).
+                int bits = pcm.BitsPerSample > 0 ? pcm.BitsPerSample : pcm.CodecId == CodecIds.PcmFloat ? 32 : 16;
+                _pcmFrame = bits / 8 * Math.Max(1, pcm.Channels);
+            }
             TimeBase = new Rational(1, Timescale);
         }
 
@@ -743,8 +752,10 @@ internal sealed class Mp4Muxer : IMuxer
             PendingCount = 0;
         }
 
+        // The last packet lasts its duration; PCM without one lasts its frames, else as long as the one before it.
         private long Duration(int i) => i + 1 < _decodeTimes.Count ? _decodeTimes[i + 1] - _decodeTimes[i]
-            : _lastDuration ?? (_decodeTimes.Count > 1 ? _decodeTimes[^1] - _decodeTimes[^2] : 1);
+            : _lastDuration ?? (_pcmFrame > 0 && _sizes[i] > 0 && _sizes[i] % _pcmFrame == 0 ? _sizes[i] / _pcmFrame
+                : _decodeTimes.Count > 1 ? _decodeTimes[^1] - _decodeTimes[^2] : 1);
 
         private long MediaDuration => _decodeTimes.Count == 0 ? 0 : _decodeTimes[^1] - _decodeTimes[0] + Duration(_decodeTimes.Count - 1);
 
@@ -915,8 +926,41 @@ internal sealed class Mp4Muxer : IMuxer
         /// <summary>Converts ticks to the movie timescale, rounding up so an edit never ends before the last sample it shows.</summary>
         private uint Movie(long ticks, uint movieTimescale) => (uint)Math.Min((long)(((Int128)ticks * movieTimescale + Timescale - 1) / Timescale), uint.MaxValue);
 
+        /// <summary>
+        /// Gets the PCM frames of the track when it is written in QuickTime's layout, a sample a frame (QuickTime File Format,
+        /// Sound Sample Descriptions: uncompressed sound has one frame a sample): every packet whole frames, each starting
+        /// where the one before ends, all sync and shown when decoded. Else 0, and the track keeps a sample a packet, which
+        /// QuickTime's readers read too.
+        /// </summary>
+        private long FramesOf()
+        {
+            if (_pcmFrame <= 0 || _hasCompositions || _sync.Count != _sizes.Count || _sizes.Count == 0)
+            {
+                return 0;
+            }
+
+            long total = 0;
+            for (int i = 0; i < _sizes.Count; i++)
+            {
+                int frames = _sizes[i] / _pcmFrame;
+                total += frames;
+                if (frames == 0 || _sizes[i] % _pcmFrame != 0 || Duration(i) != frames)
+                {
+                    return 0;
+                }
+            }
+
+            return total <= uint.MaxValue ? total : 0;
+        }
+
         private void WriteTables(BoxWriter w, long mediaData)
         {
+            if (FramesOf() is > 0 and long frames)
+            {
+                WriteFrameTables(w, mediaData, frames);
+                return;
+            }
+
             // stts: runs of equal durations.
             List<(long Count, long Delta)> times = [];
             for (int i = 0; i < _decodeTimes.Count; i++)
@@ -1012,6 +1056,54 @@ internal sealed class Mp4Muxer : IMuxer
             }
 
             w.End();
+            WriteChunkOffsets(w, mediaData);
+        }
+
+        /// <summary>Writes PCM a sample a frame: each lasts one tick of the sample rate, has the frame's size, and is a sync sample.</summary>
+        private void WriteFrameTables(BoxWriter w, long mediaData, long total)
+        {
+            w.StartFull("stts", 0, 0);
+            w.U32(1);
+            w.U32((uint)total);
+            w.U32(1);
+            w.End();
+
+            // stsc: runs of chunks with the same number of frames.
+            List<(int FirstChunk, long Samples)> chunkRuns = [];
+            int packet = 0;
+            for (int i = 0; i < Chunks.Count; i++)
+            {
+                long samples = 0;
+                for (int end = packet + Chunks[i].Samples; packet < end; packet++)
+                {
+                    samples += _sizes[packet] / _pcmFrame;
+                }
+
+                if (chunkRuns.Count == 0 || chunkRuns[^1].Samples != samples)
+                {
+                    chunkRuns.Add((i + 1, samples));
+                }
+            }
+
+            w.StartFull("stsc", 0, 0);
+            w.U32((uint)chunkRuns.Count);
+            foreach ((int first, long samples) in chunkRuns)
+            {
+                w.U32((uint)first);
+                w.U32((uint)samples);
+                w.U32(1);
+            }
+
+            w.End();
+            w.StartFull("stsz", 0, 0);
+            w.U32((uint)_pcmFrame);
+            w.U32((uint)total);
+            w.End();
+            WriteChunkOffsets(w, mediaData);
+        }
+
+        private void WriteChunkOffsets(BoxWriter w, long mediaData)
+        {
             bool wide = Chunks.Count > 0 && mediaData + Chunks[^1].Offset > uint.MaxValue;
             w.StartFull(wide ? "co64" : "stco", 0, 0);
             w.U32((uint)Chunks.Count);

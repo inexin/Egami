@@ -635,6 +635,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   (an mdta meta atom in moov), as are tags named with an Apple key; MAKE, MODEL and those named with a key are no longer
   iTunes freeform items too. The MP4 and QuickTime writers take tag names in any case, so FFmpeg's title and comment are
   ©nam and ©cmt.
+- QuickTime PCM is written a sample a frame in chunks of about half a second, as QuickTime and FFmpeg write it, instead of a
+  sample a packet; the bytes and times are unchanged, and the reader reads both layouts. A PCM track with gaps between its
+  packets keeps a sample a packet.
 - The MP4 reader reads the QuickTime meta keys com.apple.quicktime.director, producer, publisher and keywords as DIRECTOR,
   PRODUCER, PUBLISHER and KEYWORDS.
 - The MP4 reader reads AAC and MP3 whose esds sits in a QuickTime wave atom (as QuickTime and FFmpeg write .mov files) as AAC
