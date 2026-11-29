@@ -258,7 +258,14 @@ public sealed class FontCommandTests : IDisposable
         Assert.True(variable.IsVariable);
         Assert.Equal(["wght", "wdth"], variable.VariationAxes.Select(a => a.Tag.ToString()));
 
-        Expect(ExitCodes.Usage, _tool.Run("font", "subset", "NotoSans-VF-subset.ttf", "--text", "Hello", "--keep-variations", "--variation", "wght=700", "-o", "x.ttf"));
+        ToolRun pinned = _tool.Run("font", "subset", "NotoSans-VF-subset.ttf", "--text", "Hello", "--keep-variations", "--variation", "wght=700", "-o", "pinned.ttf");
+        Expect(0, pinned);
+        Assert.Contains("variable: wdth 62.5-100, pinned at wght=700", pinned.Text, StringComparison.Ordinal);
+        Assert.Equal(["wdth"], Typeface.FromFile(_tool.PathOf("pinned.ttf")).VariationAxes.Select(a => a.Tag.ToString()));
+        ToolRun all = _tool.Run("font", "subset", "NotoSans-VF-subset.ttf", "--text", "Hello", "--keep-variations", "--variation", "wght=700,wdth=80", "-o", "all.ttf");
+        Expect(0, all);
+        Assert.Contains("static at wght=700 wdth=80", all.Text, StringComparison.Ordinal);
+        Assert.False(Typeface.FromFile(_tool.PathOf("all.ttf")).IsVariable);
         Font("derived/SourceSans3-VF-subset.otf");
         ToolRun cff2 = _tool.Run("font", "subset", "SourceSans3-VF-subset.otf", "--text", "Hello", "--keep-variations", "-o", "cff2.woff2");
         Expect(0, cff2);

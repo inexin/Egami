@@ -144,20 +144,23 @@ public sealed class VariableSubsetTests
     }
 
     [Fact]
-    public void TheFacesPositionIsIgnoredAndDefaultsMayBeRestated()
+    public void TheFacesPositionIsIgnoredAndOtherAxesChangeNothing()
     {
         Typeface face = TestFonts.Load("derived/NotoSans-VF-subset.ttf");
         byte[] expected = Subset(face, new SubsetOptions { KeepVariations = true }).Data.ToArray();
         Assert.Equal(expected, Subset(face.WithVariations(FontVariation.Weight(700)), new SubsetOptions { KeepVariations = true }).Data.ToArray());
-        float weight = face.VariationAxes.Single(a => a.Tag == new FontTag("wght")).Default;
-        Assert.Equal(expected, Subset(face, new SubsetOptions { KeepVariations = true, Variations = [FontVariation.Weight(weight)] }).Data.ToArray());
+        Assert.Equal(expected, Subset(face, new SubsetOptions { KeepVariations = true, Variations = [new FontVariation(new FontTag("XXXX"), 3)] }).Data.ToArray());
     }
 
     [Fact]
-    public void PinningAnAxisIsNotSupportedYet()
+    public void AnAxisPinnedAtItsDefaultGoes()
     {
         Typeface face = TestFonts.Load("derived/NotoSans-VF-subset.ttf");
-        Assert.Throws<ArgumentException>(() => Subset(face, new SubsetOptions { KeepVariations = true, Variations = [FontVariation.Weight(700)] }));
+        VariationAxis weight = face.VariationAxes.Single(a => a.Tag == new FontTag("wght"));
+        Typeface written = Subset(face, new SubsetOptions { KeepVariations = true, Variations = [FontVariation.Weight(weight.Default)] }).ToTypeface();
+        Assert.True(written.IsVariable);
+        Assert.DoesNotContain(written.VariationAxes, a => a.Tag == weight.Tag);
+        Assert.Equal(face.VariationAxes.Count - 1, written.VariationAxes.Count);
     }
 
     [Fact]

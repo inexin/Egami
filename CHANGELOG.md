@@ -38,12 +38,23 @@ Variable subsets.
   gvar with the kept glyphs' variation data, HVAR, VVAR and MVAR with their variation stores cut to the rows the subset uses,
   and with `LayoutClosure` GDEF's store cut the same way, the device tables renumbered and the feature variations kept. The
   kept glyphs draw, measure and shape as the full face's at every position; Noto Sans and Noto Serif subsets for a Latin page
-  are within 0.2 % of pyftsubset's. `egami font subset --keep-variations` follows. Pinning axes in a variable subset is not
-  supported yet.
+  are within 0.2 % of pyftsubset's. `egami font subset --keep-variations` follows.
 - CFF2 faces too: the subset is CFF2 with the kept charstrings as they are (blends and `vsindex` included), their subroutines
   renumbered, FDSelect and the font dicts cut, the Private DICTs and the variation store kept, and `DropHinting` strips CFF2
   hints. It needs sfnt output; `SubsetFormat.BareCff` throws `ArgumentException`. Source Sans 3 and Source Serif 4 subsets for
   a Latin page are within 3.5 % of pyftsubset's.
+- `SubsetOptions.Variations` with `KeepVariations` pins the axes it names and keeps the others variable, a partial instance:
+  the new default is the face at the pins, rounded as a static instance rounds it, and gvar (tuples that become one region
+  summed, their points chosen again for the new outlines), cvar, HVAR, VVAR, MVAR, GDEF's store and the device tables, and a
+  CFF2 face's blends (its charstrings then call no subroutines) keep the variation over the axes left, scaled at the pins.
+  fvar drops the pinned axes and the named instances off the pins, avar (version 2 too, where the mapping allows) and STAT
+  drop them as fontTools' instancer does, and the feature variations drop the records whose conditions fail at the pins and
+  fold the one that always holds into the features. Pinning every axis gives the static instance; an axis pinned at its
+  default goes too. The kept glyphs draw and measure as the full face at the pins within 1.5 units at every position of the
+  axes left (CFF2 within 1 unit, where fontTools' instancer is off by up to 6.4), and the subsets of the Noto Sans, Noto
+  Serif and Source Serif 4 test fonts for a Latin page come out 0.7 % smaller than fontTools' instancer followed by
+  pyftsubset. `egami font subset --keep-variations --variation wght=700` follows. The `ArgumentException` for pins is gone;
+  an avar version 2 mapping that a variable font cannot hold at the pins throws `NotSupportedException`.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 

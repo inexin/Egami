@@ -1060,15 +1060,15 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
                 w.U16(U16(d, a + 4));
                 w.U16(U16(d, a + 6));
                 break;
-            case 3 when bake is not null:
+            case 3 when bake is { Partial: false }:
                 w.U16(1);
                 w.U16(U16(d, a + 2) + bake.Delta(d, Off16(d, a, a + 6)));
                 w.U16(U16(d, a + 4) + bake.Delta(d, Off16(d, a, a + 8)));
                 break;
             case 3:
                 w.U16(3);
-                w.U16(U16(d, a + 2));
-                w.U16(U16(d, a + 4));
+                w.U16(U16(d, a + 2) + (bake?.Fold(d, Off16(d, a, a + 6)) ?? 0));
+                w.U16(U16(d, a + 4) + (bake?.Fold(d, Off16(d, a, a + 8)) ?? 0));
                 w.Offset16(LayoutCommon.Device(graph, d, Off16(d, a, a + 6)));
                 w.Offset16(LayoutCommon.Device(graph, d, Off16(d, a, a + 8)));
                 break;
@@ -1131,7 +1131,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     private void WriteValue(OtWriter w, int format, int baseOffset, int at)
     {
         ReadOnlySpan<byte> d = D;
-        if (bake is not null)
+        if (bake is { Partial: false })
         {
             // Each device's delta goes into its value: XPlaDevice into XPlacement, and so on.
             Span<int> values = stackalloc int[4];
@@ -1165,6 +1165,21 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             return;
         }
 
+        // With pinned axes, each device's delta at the new default goes into its value too, and the device stays.
+        Span<int> folds = stackalloc int[4];
+        if (bake is { Partial: true })
+        {
+            int device = at + (2 * System.Numerics.BitOperations.PopCount((uint)format & 0x0F));
+            for (int bit = 4; bit < 8; bit++)
+            {
+                if ((format & (1 << bit)) != 0)
+                {
+                    folds[bit - 4] = bake.Fold(d, Off16(d, baseOffset, device));
+                    device += 2;
+                }
+            }
+        }
+
         for (int bit = 0; bit < 8; bit++)
         {
             if ((format & (1 << bit)) == 0)
@@ -1174,7 +1189,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
 
             if (bit < 4)
             {
-                w.U16(U16(d, at));
+                w.U16(U16(d, at) + folds[bit]);
             }
             else
             {
@@ -1186,7 +1201,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     }
 
     /// <summary>A value format as written: with a bake, each device bit becomes its value's bit.</summary>
-    private int Baked(int format) => bake is null ? format : (format | (format >> 4)) & 0x0F;
+    private int Baked(int format) => bake is not { Partial: false } ? format : (format | (format >> 4)) & 0x0F;
 
     private static int ValueLength(int format) => System.Numerics.BitOperations.PopCount((uint)format & 0xFF);
 

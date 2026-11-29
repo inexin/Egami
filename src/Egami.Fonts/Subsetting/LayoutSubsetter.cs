@@ -20,12 +20,12 @@ internal static class LayoutSubsetter
     {
         var glyphs = new GlyphRemap(map);
         bool keep = options.KeepVariations && face.IsVariable;
-        VariationBake? bake = keep ? null : VariationBake.For(face);
+        VariationBake? bake = options.Pins is { } pins ? VariationBake.ForPins(pins) : keep ? null : VariationBake.For(face);
         HashSet<uint> filter = [.. (options.LayoutFeatures ?? OpenTypeLayout.DefaultClosureFeatures).Select(t => t.Value)];
         bool hasGdef = Read(face, Tags.Gdef, d => LayoutSanitizer.SanitizeGdef(d), out ReadOnlyMemory<byte> gdef, out long gdefOffset);
 
         // A variable subset cuts GDEF's variation store to the rows the kept device tables name, so GDEF goes last.
-        StoreCut? devices = keep && hasGdef ? GdefWriter.Store(gdef, gdefOffset) : null;
+        StoreCut? devices = keep && hasGdef ? GdefWriter.Store(gdef, gdefOffset, options.Pins) : null;
         foreach ((FontTag tag, bool gpos) in (ReadOnlySpan<(FontTag, bool)>)[(Tags.Gsub, false), (Tags.Gpos, true)])
         {
             if (Read(face, tag, d => LayoutSanitizer.SanitizeLayout(d, gpos), out ReadOnlyMemory<byte> data, out long offset))
@@ -97,7 +97,8 @@ internal sealed class LayoutTableWriter
         _table = new LayoutTable(data, gpos);
 
         // A static subset of a variable face takes the feature variations that hold at its position into its features.
-        _variations = bake is null ? -1 : _table.FindFeatureVariations(bake.Coords);
+        // With pinned axes, the first record that always holds there does, and the ones after it never apply.
+        _variations = bake is null ? -1 : bake.Pins is { } pins ? AlwaysHolds(pins) : _table.FindFeatureVariations(bake.Coords);
         _features = GsubClosure.CollectFeatures(_table, filter);
         foreach (int feature in _features)
         {
@@ -106,6 +107,11 @@ internal sealed class LayoutTableWriter
     }
 
     private ReadOnlySpan<byte> D => _data.Span;
+
+    // A static subset's bake: its deltas go into the values, and the feature variations into the features.
+    private bool Static => _bake is { Partial: false };
+
+    private AxisPins? Pins => _bake?.Pins;
 
     /// <summary>The table, or null when it cannot be packed with every offset in range.</summary>
     public static byte[]? Write(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake = null, bool extension = false, StoreCut? devices = null)
@@ -132,7 +138,7 @@ internal sealed class LayoutTableWriter
             roots.UnionWith(_table.GetFeatureLookups(feature, _variations));
         }
 
-        if (_bake is null)
+        if (!Static)
         {
             _table.CollectFeatureVariationLookups(_features, roots);
         }
@@ -214,7 +220,7 @@ internal sealed class LayoutTableWriter
                 continue;
             }
 
-            if (_bake is null)
+            if (!Static)
             {
                 SortedSet<int> alternates = [];
                 _table.CollectFeatureVariationLookups(new HashSet<int> { index }, alternates);
@@ -249,7 +255,7 @@ internal sealed class LayoutTableWriter
     private int PairPos2Run(SubtableWriter subtables, LayoutLookup lookup, int i)
     {
         const int MaxMatrix = 0x8000;
-        if (!_gpos || _bake is null || lookup.SubtableTypes[i] != 2)
+        if (!_gpos || !Static || lookup.SubtableTypes[i] != 2)
         {
             return 1;
         }
@@ -362,7 +368,7 @@ internal sealed class LayoutTableWriter
         int scriptList = Off16(d, 0, 4);
         int featureList = Off16(d, 0, 6);
         int featureVariations = U16(d, 2) >= 1 ? Off32(d, 0, 10) : 0;
-        OtObject? variations = _bake is null && featureVariations != 0 && U16(d, featureVariations) == 1 ? FeatureVariations(graph, featureVariations) : null;
+        OtObject? variations = !Static && featureVariations != 0 && U16(d, featureVariations) == 1 ? FeatureVariations(graph, featureVariations) : null;
 
         OtWriter header = OtGraph.Writer();
         header.U16(1);
@@ -557,19 +563,50 @@ internal sealed class LayoutTableWriter
 
     /// <summary>
     /// The feature variations with each substitution's kept features and their kept lookups. Every record stays, as the first
-    /// whose conditions hold wins, except one whose conditions can never hold.
+    /// whose conditions hold wins, except one whose conditions can never hold. With pinned axes, a record whose condition on a
+    /// pinned axis fails at its pin goes, the conditions that hold there go from the others, the axes left are renumbered, and the
+    /// first record that always holds goes into the features themselves (<see cref="_variations"/>), with the records after it; a
+    /// record before it then substitutes the face's own features for the ones it took over. Null when no record is left.
     /// </summary>
-    private OtObject FeatureVariations(OtGraph graph, int fv)
+    private OtObject? FeatureVariations(OtGraph graph, int fv)
     {
         ReadOnlySpan<byte> d = D;
         uint count = U32(d, fv + 4);
+        AxisPins? pins = Pins;
+        List<int>? folded = pins is not null && _variations >= 0 ? SubstitutedFeatures(Off32(d, fv, fv + 8 + (_variations * 8) + 4)) : null;
         List<(OtObject? Conditions, OtObject? Substitution)> records = [];
         for (int i = 0; i < count && i < 65536; i++)
         {
+            if (pins is not null && i == _variations)
+            {
+                break;
+            }
+
             int record = fv + 8 + (i * 8);
             int set = Off32(d, fv, record);
             OtObject? conditions = null;
-            if (set != 0)
+            if (pins is not null)
+            {
+                if (Conditions(fv, record, pins) is not List<int> left)
+                {
+                    continue;
+                }
+
+                OtWriter cw = OtGraph.Writer();
+                cw.U16(left.Count);
+                foreach (int condition in left)
+                {
+                    OtWriter c = OtGraph.Writer();
+                    c.U16(1);
+                    c.U16(pins.NewIndex[U16(d, condition + 2)]);
+                    c.U16(U16(d, condition + 4));
+                    c.U16(U16(d, condition + 6));
+                    cw.Offset32(graph.Add(c));
+                }
+
+                conditions = graph.Add(cw);
+            }
+            else if (set != 0)
             {
                 int n = U16(d, set);
                 OtWriter cw = OtGraph.Writer();
@@ -590,7 +627,12 @@ internal sealed class LayoutTableWriter
                 conditions = graph.Add(cw);
             }
 
-            records.Add((conditions, Substitution(graph, Off32(d, fv, record + 4))));
+            records.Add((conditions, Substitution(graph, Off32(d, fv, record + 4), folded)));
+        }
+
+        if (pins is not null && records.Count == 0)
+        {
+            return null;
         }
 
         OtWriter w = OtGraph.Writer();
@@ -606,23 +648,124 @@ internal sealed class LayoutTableWriter
         return graph.Add(w);
     }
 
-    private OtObject? Substitution(OtGraph graph, int table)
+    /// <summary>
+    /// A record's conditions with pinned axes: null when one on a pinned axis fails at its pin (or the subset cannot read one), and
+    /// otherwise the ones on the axes left, none when it always holds. A condition on an axis past fvar's reads coordinate 0.
+    /// </summary>
+    private List<int>? Conditions(int fv, int record, AxisPins pins)
     {
         ReadOnlySpan<byte> d = D;
+        int set = Off32(d, fv, record);
+        List<int> left = [];
+        int n = set == 0 ? 0 : U16(d, set);
+        for (int j = 0; j < n; j++)
+        {
+            int condition = Off32(d, set, set + 2 + (j * 4));
+            if (condition == 0 || U16(d, condition) != 1)
+            {
+                return null;
+            }
+
+            int axis = U16(d, condition + 2);
+            if (axis < pins.AxisCount && !pins.Pinned[axis])
+            {
+                left.Add(condition);
+                continue;
+            }
+
+            int pin = axis < pins.AxisCount ? pins.Pin(axis) : 0;
+            if (pin < S16(d, condition + 4) || pin > S16(d, condition + 6))
+            {
+                return null;
+            }
+        }
+
+        return left;
+    }
+
+    /// <summary>The first feature variation record that always holds at the pins, or -1.</summary>
+    private int AlwaysHolds(AxisPins pins)
+    {
+        ReadOnlySpan<byte> d = D;
+        int fv = U16(d, 2) >= 1 ? Off32(d, 0, 10) : 0;
+        if (fv == 0 || U16(d, fv) != 1)
+        {
+            return -1;
+        }
+
+        uint count = U32(d, fv + 4);
+        for (int i = 0; i < count && i < 65536; i++)
+        {
+            if (Conditions(fv, fv + 8 + (i * 8), pins) is { Count: 0 })
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The features a feature table substitution replaces, by their old indexes.</summary>
+    private List<int> SubstitutedFeatures(int table)
+    {
+        ReadOnlySpan<byte> d = D;
+        List<int> features = [];
         if (table == 0 || U16(d, table) != 1)
+        {
+            return features;
+        }
+
+        int count = U16(d, table + 4);
+        for (int i = 0; i < count; i++)
+        {
+            features.Add(U16(d, table + 6 + (i * 6)));
+        }
+
+        return features;
+    }
+
+    /// <summary>
+    /// A feature table substitution with its kept features; and the face's own feature for each of <paramref name="restore"/> it
+    /// does not substitute, as those features take a folded record's lookups now.
+    /// </summary>
+    private OtObject? Substitution(OtGraph graph, int table, List<int>? restore)
+    {
+        ReadOnlySpan<byte> d = D;
+        bool valid = table != 0 && U16(d, table) == 1;
+        if (!valid && (restore is null || restore.Count == 0))
         {
             return null;
         }
 
-        int count = U16(d, table + 4);
+        int count = valid ? U16(d, table + 4) : 0;
         List<(int Feature, OtObject Alternate)> kept = [];
+        HashSet<int>? substituted = restore is { Count: > 0 } ? [] : null;
         for (int i = 0; i < count; i++)
         {
             int record = table + 6 + (i * 6);
-            if (_featureMap.TryGetValue(U16(d, record), out int now))
+            int old = U16(d, record);
+            substituted?.Add(old);
+            if (_featureMap.TryGetValue(old, out int now))
             {
-                kept.Add((now, Feature(graph, Off32(d, table, record + 2), _table.GetFeatureTag(U16(d, record)))));
+                kept.Add((now, Feature(graph, Off32(d, table, record + 2), _table.GetFeatureTag(old))));
             }
+        }
+
+        int list = Off16(d, 0, 6);
+        if (restore is not null)
+        {
+            foreach (int old in restore)
+            {
+                if (!substituted!.Contains(old) && _featureMap.TryGetValue(old, out int now))
+                {
+                    kept.Add((now, Feature(graph, Off16(d, list, list + 2 + (old * 6) + 4), _table.GetFeatureTag(old))));
+                }
+            }
+        }
+
+        if (restore is { Count: > 0 })
+        {
+            kept.Sort((a, b) => a.Feature.CompareTo(b.Feature));
         }
 
         OtWriter w = OtGraph.Writer();
@@ -643,11 +786,11 @@ internal sealed class LayoutTableWriter
 internal static class GdefWriter
 {
     /// <summary>GDEF's variation store (GDEF 1.3) to cut, or null when it has none.</summary>
-    public static StoreCut? Store(ReadOnlyMemory<byte> data, long fileOffset)
+    public static StoreCut? Store(ReadOnlyMemory<byte> data, long fileOffset, AxisPins? pins = null)
     {
         ReadOnlySpan<byte> d = data.Span;
         int store = U16(d, 2) >= 3 ? Off32(d, 0, 14) : 0;
-        return store == 0 ? null : StoreCut.Read(data, store, fileOffset);
+        return store == 0 ? null : StoreCut.Read(data, store, fileOffset, pins);
     }
 
     /// <summary>
@@ -667,7 +810,7 @@ internal static class GdefWriter
         int varStore = minor >= 3 ? Off32(d, 0, 14) : 0;
 
         // A static subset of a variable face has its deltas baked in, so no variation store.
-        if (bake is not null)
+        if (bake is { Partial: false })
         {
             minor = Math.Min(minor, 2);
         }
@@ -752,7 +895,7 @@ internal static class GdefWriter
             {
                 int caret = Off16(d, ligGlyph, ligGlyph + 2 + (i * 2));
                 OtObject? written = null;
-                if (caret != 0 && U16(d, caret) == 3 && bake is not null)
+                if (caret != 0 && U16(d, caret) == 3 && bake is { Partial: false })
                 {
                     OtWriter cw = OtGraph.Writer();
                     cw.U16(1);
@@ -763,7 +906,7 @@ internal static class GdefWriter
                 {
                     OtWriter cw = OtGraph.Writer();
                     cw.U16(3);
-                    cw.U16(U16(d, caret + 2));
+                    cw.U16(U16(d, caret + 2) + (bake?.Fold(d, Off16(d, caret, caret + 4)) ?? 0));
                     cw.Offset16(LayoutCommon.Device(graph, d, Off16(d, caret, caret + 4)));
                     written = graph.Add(cw);
                 }

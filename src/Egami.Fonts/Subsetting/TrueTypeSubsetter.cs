@@ -34,7 +34,7 @@ internal static class TrueTypeSubsetter
         (ushort[] oldIds, Dictionary<ushort, ushort> map) = FontSubsetter.Number(kept, options.RetainGlyphIds);
 
         // glyf and loca; at a variation position each glyph is written varied, with its rounded metrics.
-        Variations.VariationInstance? instance = face.Instance;
+        Variations.VariationInstance? instance = options.Pins is { } pins ? pins.Instance : face.Instance;
         int[]? advances = instance is null ? null : new int[oldIds.Length];
         int[]? bearings = instance is null ? null : new int[oldIds.Length];
         var glyphs = new ByteWriter();
@@ -104,7 +104,7 @@ internal static class TrueTypeSubsetter
             [Tags.Loca.Value] = loca.ToArray(),
             [Tags.Head.Value] = SfntWriter.Head(face, shortLoca ? 0 : 1),
             [Tags.Maxp.Value] = SfntWriter.Maxp(face, oldIds.Length, trueType: true, options.DropHinting),
-            [Tags.Post.Value] = instance is null ? SfntWriter.Post(face) : Instancer.Post(face, instance),
+            [Tags.Post.Value] = instance is null ? SfntWriter.Post(face) : Instancer.Post(face, instance, options.Pins),
             [Tags.Name.Value] = SfntWriter.Name(face, options.FontNamePrefix),
         };
         (byte[] hmtx, byte[] hhea) = SfntWriter.Metrics(face, oldIds, map, options.RetainGlyphIds, advances, bearings);
@@ -121,7 +121,7 @@ internal static class TrueTypeSubsetter
             SfntWriter.CopyTable(face, tag, tables);
         }
 
-        if (instance is not null && Instancer.Os2(face, instance) is byte[] os2)
+        if (instance is not null && Instancer.Os2(face, instance, options.Pins) is byte[] os2)
         {
             tables[Tags.OS2.Value] = os2;
         }
@@ -138,7 +138,7 @@ internal static class TrueTypeSubsetter
         if (options.KeepVariations && face.IsVariable)
         {
             VariationSubsetter.Write(face, oldIds, map, options, tables);
-            tables[Tags.Name.Value] = SfntWriter.Name(face, options.FontNamePrefix, VariationSubsetter.NameIds(face));
+            tables[Tags.Name.Value] = SfntWriter.Name(face, options.FontNamePrefix, VariationSubsetter.NameIds(tables));
         }
 
         byte[] font = SfntWriter.Write(SfntDirectory.TrueTypeVersion, tables);

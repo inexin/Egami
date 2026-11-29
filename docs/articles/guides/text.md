@@ -379,8 +379,26 @@ pyftsubset's, and those of Source Sans 3 and Source Serif 4 within 3.5 %.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-variable)]
 
-The subset is written from the face's default position, whatever position the face passed in is at. `SubsetOptions.Variations`
-cannot pin or limit axes in it yet (it throws `ArgumentException` unless every value is its axis's default).
+The subset is written from the face's default position, whatever position the face passed in is at.
+
+With `SubsetOptions.Variations` set too, the subset pins the axes it names and keeps the others variable: a partial instance,
+for a page that varies the width of a font but always sets it bold, say. The new default is the face at the pins, its outlines,
+advances and layout values rounded as a static instance rounds them, and every variation table keeps only the variation over
+the axes left, scaled at the pins: gvar's tuples (those that differed only on pinned axes summed into one, and their points
+chosen again for the new outlines), cvar, HVAR, VVAR, MVAR, GDEF's store and the device tables that index it, and a CFF2 face's
+blends, whose charstrings then call no subroutines. fvar and STAT lose the pinned axes, the named instances off the pins and
+the axis values that do not name them; avar keeps the maps of the axes left; and the feature variations lose the records whose
+conditions fail at the pins, while the first that always holds there goes into the features themselves. An axis pinned at its
+default goes too, and pinning every axis gives the same font as the static instance. An avar version 2 mapping that moves an
+axis left at the pins, or a pinned axis along those left, cannot be held by a variable font, and throws
+`NotSupportedException`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-pinned)]
+
+The kept glyphs draw and measure as the full face at the pins within 1.5 units at every position of the axes left (CFF2 within
+1 unit), and fontTools' instancer pins Egami's variable subsets to the same axes, named instances and STAT values. For a Latin
+page the pinned subsets of the Noto Sans, Noto Serif and Source Serif 4 test fonts come out 0.7 % smaller than fontTools'
+instancer followed by pyftsubset.
 
 ## Web fonts
 

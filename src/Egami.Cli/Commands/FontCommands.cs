@@ -159,7 +159,7 @@ internal static class FontCommands
         Option<bool> noLayout = new("--no-layout") { Description = "Keep only the glyphs the characters map to, without GSUB, GPOS, GDEF and MATH: the smallest file, shaped without ligatures, kerning or contextual forms." };
         Option<bool> retainGids = new("--retain-gids") { Description = "Keep every glyph's id, with empty glyphs in the gaps, for a tool that refers to glyphs by id; by default the kept glyphs are renumbered from 0." };
         Option<string?> variation = new("--variation") { Description = "Where a variable font is instanced, such as wght=700,wdth=90; the subset is a static font, by default at the font's default position.", HelpName = "axis=value,..." };
-        Option<bool> keepVariations = new("--keep-variations") { Description = "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it (not with --variation yet)." };
+        Option<bool> keepVariations = new("--keep-variations") { Description = "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it; with --variation, the axes it names are pinned and the others kept." };
         Option<bool> noHinting = new("--no-hinting") { Description = "Leave out hinting: TrueType's fpgm, prep, cvt and glyph instructions, and CFF's stems, hint masks and blue zones." };
         Option<string?> namePrefix = new("--name-prefix") { Description = "Put this before the PostScript and CFF font names, such as ABCDEF+.", HelpName = "prefix" };
         Option<int> face = new("--face") { Description = "Which font of a collection to subset, from 0.", HelpName = "index" };
@@ -190,11 +190,6 @@ internal static class FontCommands
 
             List<FontVariation>? variations = ParseVariations(result.GetValue(variation));
             bool keep = result.GetValue(keepVariations);
-            if (keep && variations is not null)
-            {
-                throw new UsageException("--variation pins axes, which --keep-variations cannot do yet; use one or the other.");
-            }
-
             int faceIndex = result.GetValue(face);
             if (faceIndex < 0)
             {
@@ -238,16 +233,22 @@ internal static class FontCommands
                 // The character map holds the asked characters, not every one a kept glyph has (such as a ligature's).
                 SubsetOptions these = subsetOptions with { Characters = characters };
                 string instance = string.Empty;
-                if (typeface.IsVariable && keep)
+                string Value(VariationAxis a) =>
+                    (variations?.LastOrDefault(v => v.Axis == a.Tag) is { Axis.Value: not 0 } v ? v.Value : a.Default).ToString("0.###", CultureInfo.InvariantCulture);
+                VariationAxis[] left = [.. typeface.VariationAxes.Where(a => variations?.Any(v => v.Axis == a.Tag) != true)];
+                if (typeface.IsVariable && keep && left.Length > 0)
                 {
-                    instance = $", variable: {string.Join(", ", typeface.VariationAxes.Select(a => $"{a.Tag} {a.Min:0.###}-{a.Max:0.###}"))}";
+                    these = these with { Variations = Checked(typeface, variations) };
+                    instance = $", variable: {string.Join(", ", left.Select(a => $"{a.Tag} {a.Min:0.###}-{a.Max:0.###}"))}";
+                    if (left.Length < typeface.VariationAxes.Count)
+                    {
+                        instance += $", pinned at {string.Join(" ", typeface.VariationAxes.Except(left).Select(a => $"{a.Tag}={Value(a)}"))}";
+                    }
                 }
                 else if (typeface.IsVariable)
                 {
                     these = these with { Variations = Checked(typeface, variations) };
-                    IEnumerable<string> position = typeface.VariationAxes.Select(a =>
-                        $"{a.Tag}={(variations?.LastOrDefault(v => v.Axis == a.Tag) is { Axis.Value: not 0 } v ? v.Value : a.Default).ToString("0.###", CultureInfo.InvariantCulture)}");
-                    instance = $", static at {string.Join(" ", position)}";
+                    instance = $", static at {string.Join(" ", typeface.VariationAxes.Select(a => $"{a.Tag}={Value(a)}"))}";
                     if (variations is null)
                     {
                         session.Warn($"{input.File.Display} is a variable font; the subset drops its axes ({string.Join(", ", typeface.VariationAxes.Select(a => $"{a.Tag} {a.Min:0.###}-{a.Max:0.###}"))}) and is a static font at the default position; --variation picks another, --keep-variations keeps them.");

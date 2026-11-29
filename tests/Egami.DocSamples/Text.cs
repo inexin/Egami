@@ -608,6 +608,26 @@ public class Text
     }
 
     [Fact]
+    public void SubsetPinned()
+    {
+        Typeface face = Typeface.FromFile(VariableFile);
+
+        #region subset-pinned
+        // A web font subset that is always bold but varies in width: wght pinned at 700, the other axes kept.
+        string text = "Headline";
+        IReadOnlyList<ushort> glyphs = FontSubsetter.GlyphsFor(face, text.EnumerateRunes().Select(r => r.Value));
+        FontSubset subset = FontSubsetter.Subset(face, glyphs,
+            new SubsetOptions { KeepVariations = true, LayoutClosure = true, Variations = [FontVariation.Weight(700)] });
+        Typeface variable = subset.ToTypeface();
+        Typeface narrow = variable.WithVariations(new FontVariation(new FontTag("wdth"), 75));
+        #endregion
+
+        Assert.DoesNotContain(variable.VariationAxes, a => a.Tag == new FontTag("wght"));
+        Assert.Equal(face.VariationAxes.Count - 1, variable.VariationAxes.Count);
+        Assert.NotEqual(variable.GetAdvance(variable.GetGlyph('H')), narrow.GetAdvance(narrow.GetGlyph('H')));
+    }
+
+    [Fact]
     public void SubsetText()
     {
         Typeface face = Typeface.FromFile(FontFile);

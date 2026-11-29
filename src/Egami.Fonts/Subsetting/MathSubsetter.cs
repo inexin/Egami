@@ -77,14 +77,14 @@ internal sealed class MathSubsetter
     {
         ReadOnlySpan<byte> d = D;
         int device = Off16(d, parent, at + 2);
-        if (_bake is not null)
+        if (_bake is { Partial: false })
         {
             w.U16(S16(d, at) + _bake.Delta(d, device));
             w.Offset16(null);
             return;
         }
 
-        w.U16(U16(d, at));
+        w.U16(U16(d, at) + (_bake?.Fold(d, device) ?? 0));
         w.Offset16(LayoutCommon.Device(_graph, d, device));
     }
 

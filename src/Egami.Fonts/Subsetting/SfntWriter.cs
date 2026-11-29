@@ -634,7 +634,9 @@ internal static class SfntWriter
         if (options.LayoutClosure)
         {
             LayoutSubsetter.Write(face, map, options, tables);
-            MetricsSubsetter.Write(face, map, options.RetainGlyphIds, tables, varied: face.IsVariable && !options.KeepVariations);
+
+            // With pinned axes, the vertical metrics are those of the new default position, which VVAR varies from.
+            MetricsSubsetter.Write(options.Pins?.Base ?? face, map, options.RetainGlyphIds, tables, varied: options.Pins is not null || (face.IsVariable && !options.KeepVariations));
         }
 
         foreach (FontTag tag in options.KeepTables)

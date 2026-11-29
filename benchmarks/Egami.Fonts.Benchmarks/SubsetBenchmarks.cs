@@ -65,6 +65,14 @@ public class SubsetBenchmarks
     [Benchmark]
     public int TrueTypeVariable() => FontSubsetter.Subset(_notoVariable, _notoVariableGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, KeepVariations = true }).Data.Length;
 
+    /// <summary>The same face's subset with weight pinned at 700 and width kept, a partial instance.</summary>
+    [Benchmark]
+    public int TrueTypePinned() => FontSubsetter.Subset(_notoVariable, _notoVariableGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, KeepVariations = true, Variations = [FontVariation.Weight(700)] }).Data.Length;
+
+    /// <summary>The CFF2 face's subset with weight pinned at 700 and optical size kept.</summary>
+    [Benchmark]
+    public int Cff2Pinned() => FontSubsetter.Subset(_serif, _serifGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, KeepVariations = true, Variations = [FontVariation.Weight(700)] }).Data.Length;
+
     private static string Root()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
