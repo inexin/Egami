@@ -386,7 +386,7 @@ string srt = subtitles.ToText(SubtitleFormat.Srt);</code></pre>
 
   <h3 id="Egami_Video_Subtitles_SubtitleSpan_IsDrawing" data-uid="Egami.Video.Subtitles.SubtitleSpan.IsDrawing">
   IsDrawing
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L66"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Egami.Video.Subtitles.SubtitleSpan.html#Egami_Video_Subtitles_SubtitleSpan_Text">Text</a> holds ASS drawing commands (after <code>\p1</code>) rather than text. SRT and WebVTT drop such
@@ -483,7 +483,7 @@ spans.</p>
 
   <h3 id="Egami_Video_Subtitles_SubtitleSpan_OtherTags" data-uid="Egami.Video.Subtitles.SubtitleSpan.OtherTags">
   OtherTags
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the ASS override tags before this span that no other field holds, as written (for example <code>\blur2\fad(100,100)</code>),
@@ -612,11 +612,12 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Egami_Video_Subtitles_SubtitleSpan_Timestamp" data-uid="Egami.Video.Subtitles.SubtitleSpan.Timestamp">
   Timestamp
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L53"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L54"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets when this span starts being spoken, for karaoke (a WebVTT timestamp tag, an ASS <code>\k</code> run), or
-<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. The time is on the same clock as the cue's start and end.</p>
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. The time is on the same clock as the cue's start and end. An ASS event that also has <code>\kf</code>,
+<code>\K</code> or <code>\ko</code> keeps its <code>\k</code> tags in <a class="xref" href="Egami.Video.Subtitles.SubtitleSpan.html#Egami_Video_Subtitles_SubtitleSpan_OtherTags">OtherTags</a> instead.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -713,7 +714,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Egami_Video_Subtitles_SubtitleSpan_Equals_Egami_Video_Subtitles_SubtitleSpan_" data-uid="Egami.Video.Subtitles.SubtitleSpan.Equals(Egami.Video.Subtitles.SubtitleSpan)">
   Equals(SubtitleSpan?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L71"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the span has the same text and look as <code class="paramref">other</code>, comparing <a class="xref" href="Egami.Video.Subtitles.SubtitleSpan.html#Egami_Video_Subtitles_SubtitleSpan_Classes">Classes</a> by content.</p>
@@ -752,7 +753,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
 
   <h3 id="Egami_Video_Subtitles_SubtitleSpan_GetHashCode" data-uid="Egami.Video.Subtitles.SubtitleSpan.GetHashCode">
   GetHashCode()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L77"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/SubtitleSpan.cs/#L78"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Serves as the default hash function.</p>

@@ -108,9 +108,47 @@ layout follows libass's: a font size is the height of the font's line, there is 
 means the outline is not scaled, and a family with no bold or italic face gets libass's synthetic bold and slant.</p>
 <p>SRT cues get the look FFmpeg gives them: Arial 16 at a 384×288 script, a thin black outline, at the bottom. WebVTT cues get the
 W3C default look: white sans-serif text 5% of the frame's height, on a box of 80% black, centered at the bottom.</p>
-<p>Not drawn yet: the other ASS override tags (<code>\t</code>, karaoke, <code>\org</code>, clips, blur, rotation, drawings), vertical WebVTT
-cues and ruby. Each is reported once through <code>MediaContext.Warnings</code> as <code>subtitle-not-drawn</code>.</p>
-<h2 id="placement">Placement</h2>
+<p>Not drawn yet: vertical WebVTT cues, ruby and override tags libass does not know either. Each is reported once through
+<code>MediaContext.Warnings</code> as <code>subtitle-not-drawn</code>.</p>
+<h2 id="full-ass">Full ASS</h2>
+<p>The override tags are drawn as libass draws them, span by span, each span starting from the look the one before it left:</p>
+<ul>
+<li>Looks: <code>\fs</code> and <code>\fs+</code>/<code>\fs-</code>, <code>\fscx</code>, <code>\fscy</code> and <code>\fsc</code>, <code>\fsp</code>, <code>\b</code> with a weight, <code>\c</code> and <code>\1c</code> to <code>\4c</code>, <code>\alpha</code>
+and <code>\1a</code> to <code>\4a</code>, <code>\bord</code>, <code>\xbord</code>, <code>\ybord</code>, <code>\shad</code>, <code>\xshad</code>, <code>\yshad</code>, <code>\blur</code> (a Gaussian) and <code>\be</code> (passes of
+libass's edge blur), and <code>\r</code> back to the event's style or <code>\rName</code> to another.</li>
+<li>Turns and shears: <code>\frz</code> (or <code>\fr</code>), <code>\frx</code> and <code>\fry</code> in 3D, seen in perspective, about the alignment's point or
+<code>\org(x,y)</code>; <code>\fax</code> and <code>\fay</code> shear the text first.</li>
+<li><code>\t([t1,t2,][accel,]tags)</code> moves the tags it holds from where they are to its values over its time (the whole event when it
+has none), with <code>accel</code> as the curve's power.</li>
+<li>Karaoke: <code>\k</code> and <code>\K</code>/<code>\kf</code> color a syllable from the secondary color to the primary when it is sung (<code>\kf</code> sweeps
+across it), and <code>\ko</code> shows its outline only then.</li>
+<li><code>\clip(x1,y1,x2,y2)</code> and <code>\clip([scale,]drawing)</code> keep what is inside a rectangle or a shape, <code>\iclip</code> what is outside.</li>
+<li><code>\p</code> draws ASS drawings (<code>m</code>, <code>n</code>, <code>l</code>, <code>b</code>, <code>s</code>, <code>p</code>, <code>c</code>) in the text, scaled by <code>\p</code>'s level and moved down by <code>\pbo</code>.</li>
+<li><code>\q</code> sets the event's wrap style.</li>
+</ul>
+<p>A cue whose tags change over time (<code>\t</code>, karaoke) is drawn again when its look changes; while it does not, its drawing is kept
+and a frame allocates nothing.</p>
+<pre><code class="lang-csharp">// Full ASS: a sign turned in 3D and blurred, a karaoke line sweeping from its secondary color, a drawing cut by a clip.
+SubtitleDocument subtitles = SubtitleDocument.Parse(&quot;&quot;&quot;
+    [Script Info]
+    ScriptType: v4.00+
+    PlayResX: 1280
+    PlayResY: 720
+
+    [V4+ Styles]
+    Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+    Style: Default,DejaVu Sans,48,&amp;H00FFFFFF,&amp;H000000FF,&amp;H00000000,&amp;H80000000,0,0,0,0,100,100,0,0,1,2,1,2,30,30,30,1
+
+    [Events]
+    Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+    Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\an5\pos(640,150)\fry30\frz-8\blur1.5\t(0,1000,\fscx130)}NORTH GATE
+    Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\kf60}Sing {\kf60}a{\kf80}long {\ko100}with {\k100}me
+    Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\an7\pos(40,300)\clip(40,300,140,350)\c&amp;H00FFFF&amp;\p1}m 0 0 l 100 0 100 100 0 100
+    &quot;&quot;&quot;);
+using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts], UseSystemFonts = false });
+using Raster&lt;Rgba8&gt; still = Raster.Create(1280, 720, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, MediaTime.FromSeconds(1.2));
+</code></pre><h2 id="placement">Placement</h2>
 <p>ASS cues are placed as libass places them:</p>
 <ul>
 <li><code>\pos(x,y)</code> puts the alignment's point of the text at a point of the script; <code>\move(x1,y1,x2,y2[,t1,t2])</code> moves it there
@@ -245,7 +283,8 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
 }
 </code></pre><h2 id="matching-ffmpeg">Matching FFmpeg</h2>
 <p>The layout is checked against <code>ffmpeg -vf subtitles</code> (libass) on a corpus of 60 SRT, WebVTT and ASS files at 720p and 1080p:
-the line breaks and the subtitles' boxes, and the pixels inside them. Give the renderer the same font files FFmpeg finds, or
+the line breaks and the subtitles' boxes, and the pixels inside them. Two more sets of 12 ASS files check placement and the
+full override tags the same way. Give the renderer the same font files FFmpeg finds, or
 the text differs where the fonts do.</p>
 
 </article>
