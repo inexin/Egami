@@ -6,8 +6,9 @@ namespace Egami.Fonts.Cff;
 /// <summary>Which subroutines a set of charstrings calls, by font dict for the local ones.</summary>
 internal sealed class SubrUsage
 {
-    public SubrUsage(int fontDicts)
+    public SubrUsage(int fontDicts, bool countCalls = false)
     {
+        Calls = countCalls ? [] : null;
         Local = new HashSet<int>[fontDicts];
         for (int i = 0; i < fontDicts; i++)
         {
@@ -27,6 +28,12 @@ internal sealed class SubrUsage
 
     /// <summary>Gets each charstring's subroutine call sites: where the literal operand of a callsubr or callgsubr lies.</summary>
     public Dictionary<CharStringId, SortedDictionary<int, CallSite>> Sites { get; } = [];
+
+    /// <summary>
+    /// Gets how many times the drawn glyphs call each subroutine, counting every call a subroutine makes each time it runs, or null
+    /// when not counted.
+    /// </summary>
+    public Dictionary<CharStringId, int>? Calls { get; }
 
     /// <summary>Gets or sets whether some call takes its operand from arithmetic, so subroutines cannot be renumbered.</summary>
     public bool Unrewritable { get; set; }
@@ -81,7 +88,8 @@ internal sealed class CharStringInterpreter
     private bool _widthOnly;
     private int _fontDict;
     private int _glyph;
-    private readonly Random _random = new(0);
+    // The random operator's state, started again for each glyph so a glyph draws the same whatever was drawn before it.
+    private uint _random;
 
     public CharStringInterpreter(CffFont font)
     {
@@ -108,6 +116,7 @@ internal sealed class CharStringInterpreter
         _widthOnly = false;
         _seacDepth = 0;
         _offsetX = _offsetY = 0;
+        _random = RandomStart;
         Run(glyph);
         sink?.Finish();
         return _width;
@@ -122,8 +131,22 @@ internal sealed class CharStringInterpreter
         _widthOnly = true;
         _seacDepth = 0;
         _offsetX = _offsetY = 0;
+        _random = RandomStart;
         Run(glyph);
         return _width;
+    }
+
+    private const uint RandomStart = 0x2545F491;
+
+    // A xorshift step: in [0, 1).
+    private double NextRandom()
+    {
+        uint x = _random;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        _random = x;
+        return x / 4294967296.0;
     }
 
     private void Run(int glyph)
@@ -423,6 +446,11 @@ internal sealed class CharStringInterpreter
                         }
 
                         var callee = new CharStringId(global ? CharStringKind.Global : CharStringKind.Local, global ? 0 : _fontDict, index);
+                        if (_usage?.Calls is not null)
+                        {
+                            _usage.Calls[callee] = _usage.Calls.GetValueOrDefault(callee) + 1;
+                        }
+
                         Execute(subrs.Value[index], depth + 1, callee);
                         break;
                     }
@@ -525,7 +553,7 @@ internal sealed class CharStringInterpreter
                     }
 
                 case 1223: // random
-                    Push((_random.NextDouble() * 0.999) + 0.001);
+                    Push((NextRandom() * 0.999) + 0.001);
                     break;
                 case 1224: // mul
                     Check(2);

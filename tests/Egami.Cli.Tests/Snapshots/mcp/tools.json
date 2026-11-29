@@ -2372,7 +2372,7 @@
           },
           "no_hinting": {
             "type": "boolean",
-            "description": "Leave out TrueType hinting (fpgm, prep, cvt and glyph instructions); CFF hints stay."
+            "description": "Leave out hinting: TrueType's fpgm, prep, cvt and glyph instructions, and CFF's stems, hint masks and blue zones."
           },
           "name_prefix": {
             "type": "string",
