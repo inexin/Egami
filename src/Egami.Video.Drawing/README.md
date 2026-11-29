@@ -13,9 +13,11 @@ Egami.Video.Drawing burns subtitles into video for Egami.Video, in managed code,
 - `SubtitleBurnIn` is the same as a video filter, and `AsEffect()` as an effect for a `VideoEdit`.
 - Fonts attached to a Matroska file, an app's `FontCollection`, font folders and the system; `SubtitleRenderer.FromTrack`
   reads a file's subtitle track with its fonts. Missing fonts are reported through `MediaContext.Warnings`.
+- Full ASS override tags as libass draws them: `\t` animation, `\k`, `\kf` and `\ko` karaoke, `\clip` and `\iclip`
+  (rectangles and drawings), `\frx`, `\fry`, `\frz` and `\org`, `\fax` and `\fay`, `\blur` and `\be`, `\p` drawings, `\q`,
+  `\r` and per-span colors, alphas, borders, shadows and scales.
 
-Preview: `\t`, karaoke, `\org`, clips, blur, rotation, drawings and vertical WebVTT cues are not drawn yet, and are reported
-as warnings.
+Preview: vertical WebVTT cues and ruby are not drawn yet, and are reported as warnings.
 
 Egami is MIT-licensed, fully managed C# for .NET 10: no native binaries, no P/Invoke and no third-party dependencies, trimming
 and Native AOT clean. Documentation: [inexin.github.io/Egami](https://inexin.github.io/Egami/). Source and changelog:

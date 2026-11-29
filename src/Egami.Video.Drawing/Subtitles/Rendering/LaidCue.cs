@@ -58,6 +58,27 @@ internal sealed class LaidCue(SubtitleStyle style, List<(Path Path, Rgba8 Color)
     /// <summary>libass's rectangle for collision stacking.</summary>
     public CueRect Collision { get; init; }
 
+    /// <summary>The groups of an event with full ASS (per-glyph colors, blur, karaoke, 3D transforms), drawn instead of <see cref="Fills"/>.</summary>
+    public List<CueGroup>? Groups { get; init; }
+
+    /// <summary>BorderStyle 3's box color, for an event with full ASS.</summary>
+    public Rgba8 BoxColor { get; init; }
+
+    /// <summary>BorderStyle 3's box shadow color, for an event with full ASS.</summary>
+    public Rgba8 BoxShadowColor { get; init; }
+
+    /// <summary>BorderStyle 3's box shadow offset, for an event with full ASS.</summary>
+    public Vector2 BoxShadow { get; init; }
+
+    /// <summary>The event's rectangle <c>\clip</c> or <c>\iclip</c> in frame pixels.</summary>
+    public RectF? ClipRect { get; init; }
+
+    /// <summary>The event's vector <c>\clip</c> or <c>\iclip</c> in frame pixels.</summary>
+    public Path? ClipPath { get; init; }
+
+    /// <summary>Whether the clip keeps what is outside it (<c>\iclip</c>).</summary>
+    public bool ClipInverse { get; init; }
+
     /// <summary>The first line's height: the step WebVTT moves cues by.</summary>
     public float Step => LineBoxes.Count > 0 ? LineBoxes[0].Height : 0;
 }

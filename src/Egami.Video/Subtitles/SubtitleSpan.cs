@@ -48,7 +48,8 @@ public sealed record SubtitleSpan(string Text)
 
     /// <summary>
     /// Gets when this span starts being spoken, for karaoke (a WebVTT timestamp tag, an ASS <c>\k</c> run), or
-    /// <see langword="null"/>. The time is on the same clock as the cue's start and end.
+    /// <see langword="null"/>. The time is on the same clock as the cue's start and end. An ASS event that also has <c>\kf</c>,
+    /// <c>\K</c> or <c>\ko</c> keeps its <c>\k</c> tags in <see cref="OtherTags"/> instead.
     /// </summary>
     public MediaTime? Timestamp { get; init; }
 

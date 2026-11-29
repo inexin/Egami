@@ -15,6 +15,31 @@ internal static class AssTags
     /// <summary>The longest karaoke a cue can count, in centiseconds: up to the latest time a file may give.</summary>
     private const long KaraokeLimit = SubtitleText.MaxHours * 360_000;
 
+    /// <summary>Whether a text has a <c>\kf</c>, <c>\K</c> or <c>\ko</c> karaoke tag besides plain <c>\k</c> ones.</summary>
+    private static bool MixedKaraoke(string text)
+    {
+        bool plain = false, other = false;
+        for (int i = text.IndexOf('\\'); i >= 0 && i + 2 < text.Length; i = text.IndexOf('\\', i + 1))
+        {
+            char a = text[i + 1], b = text[i + 2];
+            if (a == 'k' && char.IsAsciiDigit(b))
+            {
+                plain = true;
+            }
+            else if ((a == 'K' && char.IsAsciiDigit(b)) || (a == 'k' && b is 'f' or 'o' && i + 3 < text.Length && char.IsAsciiDigit(text[i + 3])))
+            {
+                other = true;
+            }
+
+            if (plain && other)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Reads an event's text into spans. <paramref name="lookOf"/> gives a style's bold, italic, underline and strikeout as a
     /// span (the event's own style for <see langword="null"/>): spans start from it, and <c>\r</c> goes back to it, so a span's
@@ -30,6 +55,10 @@ internal static class AssTags
         StringBuilder? other = null;
         MediaTime? timestamp = null;
         long karaoke = 0;
+
+        // A plain k becomes a span's timestamp, which keeps when a syllable starts but not how long the last one lasts; with kf,
+        // K or ko after it in the cue that length times them, so a cue that mixes the kinds keeps every karaoke tag as written.
+        bool timestamps = !MixedKaraoke(text);
         bool drawing = false;
 
         void Flush()
@@ -68,7 +97,7 @@ internal static class AssTags
                     string tag = block[(at + 1)..end].ToString();
                     if (!Apply(tag, lookOf, ref look, ref alignment, ref position, ref drawing))
                     {
-                        if (tag.Length > 1 && tag[0] == 'k' && long.TryParse(tag.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out long centiseconds))
+                        if (timestamps && tag.Length > 1 && tag[0] == 'k' && long.TryParse(tag.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out long centiseconds))
                         {
                             timestamp = start + new MediaTime(karaoke, SubtitleText.Centiseconds);
                             karaoke = Math.Min(karaoke + Math.Min(centiseconds, KaraokeLimit), KaraokeLimit);

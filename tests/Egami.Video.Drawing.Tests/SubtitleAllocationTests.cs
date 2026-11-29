@@ -112,6 +112,38 @@ public class SubtitleAllocationTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void UnchangedFullAssCuesAllocateNothing()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+
+        // Full ASS that does not change: turned, blurred, clipped, a drawing, karaoke sung and a transform that has ended.
+        // Their tags are evaluated every frame, but the drawing is kept while the evaluated look stays the same.
+        SubtitleDocument document = SubtitleRendererTests.Ass("""
+            Dialogue: 0,0:00:01.00,0:00:09.00,Default,,0,0,0,,{\frz20\fry30\blur2\clip(0,0,1500,1080)}Turned {\3c&HFF&\be1}and blurred
+            Dialogue: 0,0:00:01.00,0:00:09.00,Default,,0,0,0,,{\an7\pos(100,100)\p1}m 0 0 l 100 0 100 100 0 100{\p0} {\iclip(m 0 0 l 300 0 0 300)}icon
+            Dialogue: 0,0:00:01.00,0:00:09.00,Default,,0,0,0,,{\an8\k50}Sung {\kf50}and {\t(0,1000,\fscx150\1c&HFF00&)}grown{\rDefault} and reset
+            """);
+        using var renderer = new SubtitleRenderer(document, SubtitleRendererTests.Options);
+        using YuvRaster raster = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        var frames = new YuvVideoFrame[50];
+        for (int i = 0; i < frames.Length; i++)
+        {
+            frames[i] = new YuvVideoFrame(raster, MediaTime.FromSeconds(3 + (i * 0.04)));
+        }
+
+        renderer.Draw(frames[0]);
+        renderer.Draw(frames[1]);
+        Assert.Equal(0, Fewest(() =>
+        {
+            for (int i = 2; i < frames.Length; i++)
+            {
+                renderer.Draw(frames[i]);
+            }
+        }));
+    }
+
     /// <summary>
     /// The fewest bytes the test thread allocates in three runs of <paramref name="action"/>: the runtime itself can allocate
     /// on the thread now and then (tiering up a method the runs call), which the renderer does not.

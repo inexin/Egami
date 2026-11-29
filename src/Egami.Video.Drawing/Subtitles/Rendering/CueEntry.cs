@@ -27,6 +27,24 @@ internal sealed class CueEntry(SubtitleCue cue, int order, long start, long end)
     /// <summary>The WebVTT region the cue shows in, or <see langword="null"/>.</summary>
     public SubtitleRegion? Region { get; init; }
 
+    /// <summary>The cue's full ASS tags, or <see langword="null"/> when its spans say everything.</summary>
+    public AssOverrides? Overrides { get; private set; }
+
+    /// <summary>Finds a style by name for <c>\r</c> (<see langword="null"/>: the cue's own).</summary>
+    public Func<string?, SubtitleStyle>? StyleOf { get; private set; }
+
+    /// <summary>The spans' looks and the event's tags the layout was made with, and the ones evaluated for this frame.</summary>
+    public AssLook[]? Looks { get; private set; }
+
+    public AssEvent? Event { get; private set; }
+
+    public AssLook[]? Next { get; private set; }
+
+    public AssEvent? NextEvent { get; private set; }
+
+    /// <summary>Whether <see cref="Looks"/> holds the tags evaluated at some time.</summary>
+    public bool Evaluated { get; set; }
+
     public long Seen { get; set; }
 
     /// <summary>Whether <see cref="Laid"/> is the cue's layout for the current frame size.</summary>
@@ -68,6 +86,44 @@ internal sealed class CueEntry(SubtitleCue cue, int order, long start, long end)
     /// <summary>Whether collision stacking moves the cue: not when it has a position of its own.</summary>
     public bool Collides => Cue.Position is null && Move is null;
 
+    /// <summary>Gives the cue its full ASS tags, with room for its looks evaluated frame by frame.</summary>
+    public void Advanced(AssOverrides overrides, Func<string?, SubtitleStyle> styleOf)
+    {
+        Overrides = overrides;
+        StyleOf = styleOf;
+        Looks = new AssLook[overrides.Count];
+        Next = new AssLook[overrides.Count];
+        for (int i = 0; i < overrides.Count; i++)
+        {
+            Looks[i] = new AssLook();
+            Next[i] = new AssLook();
+        }
+
+        Event = new AssEvent();
+        NextEvent = new AssEvent();
+    }
+
+    /// <summary>Whether the looks evaluated for this frame are the ones the layout was made with.</summary>
+    public bool LooksSame()
+    {
+        for (int i = 0; i < Looks!.Length; i++)
+        {
+            if (!Looks[i].Same(Next![i]))
+            {
+                return false;
+            }
+        }
+
+        return Event!.Same(NextEvent!);
+    }
+
+    /// <summary>Makes the looks evaluated for this frame the ones to lay out with.</summary>
+    public void SwapLooks()
+    {
+        (Looks, Next) = (Next, Looks);
+        (Event, NextEvent) = (NextEvent, Event);
+    }
+
     /// <summary>Drops the layout and drawing of a cue that stopped showing; libass keeps its collision place.</summary>
     public void Release()
     {
@@ -85,5 +141,6 @@ internal sealed class CueEntry(SubtitleCue cue, int order, long start, long end)
         Release();
         Fixed = null;
         Shift = 0;
+        Evaluated = false;
     }
 }

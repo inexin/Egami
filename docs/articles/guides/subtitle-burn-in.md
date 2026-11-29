@@ -24,8 +24,30 @@ means the outline is not scaled, and a family with no bold or italic face gets l
 SRT cues get the look FFmpeg gives them: Arial 16 at a 384×288 script, a thin black outline, at the bottom. WebVTT cues get the
 W3C default look: white sans-serif text 5% of the frame's height, on a box of 80% black, centered at the bottom.
 
-Not drawn yet: the other ASS override tags (`\t`, karaoke, `\org`, clips, blur, rotation, drawings), vertical WebVTT
-cues and ruby. Each is reported once through `MediaContext.Warnings` as `subtitle-not-drawn`.
+Not drawn yet: vertical WebVTT cues, ruby and override tags libass does not know either. Each is reported once through
+`MediaContext.Warnings` as `subtitle-not-drawn`.
+
+## Full ASS
+
+The override tags are drawn as libass draws them, span by span, each span starting from the look the one before it left:
+
+- Looks: `\fs` and `\fs+`/`\fs-`, `\fscx`, `\fscy` and `\fsc`, `\fsp`, `\b` with a weight, `\c` and `\1c` to `\4c`, `\alpha`
+  and `\1a` to `\4a`, `\bord`, `\xbord`, `\ybord`, `\shad`, `\xshad`, `\yshad`, `\blur` (a Gaussian) and `\be` (passes of
+  libass's edge blur), and `\r` back to the event's style or `\rName` to another.
+- Turns and shears: `\frz` (or `\fr`), `\frx` and `\fry` in 3D, seen in perspective, about the alignment's point or
+  `\org(x,y)`; `\fax` and `\fay` shear the text first.
+- `\t([t1,t2,][accel,]tags)` moves the tags it holds from where they are to its values over its time (the whole event when it
+  has none), with `accel` as the curve's power.
+- Karaoke: `\k` and `\K`/`\kf` color a syllable from the secondary color to the primary when it is sung (`\kf` sweeps
+  across it), and `\ko` shows its outline only then.
+- `\clip(x1,y1,x2,y2)` and `\clip([scale,]drawing)` keep what is inside a rectangle or a shape, `\iclip` what is outside.
+- `\p` draws ASS drawings (`m`, `n`, `l`, `b`, `s`, `p`, `c`) in the text, scaled by `\p`'s level and moved down by `\pbo`.
+- `\q` sets the event's wrap style.
+
+A cue whose tags change over time (`\t`, karaoke) is drawn again when its look changes; while it does not, its drawing is kept
+and a frame allocates nothing.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-full-ass)]
 
 ## Placement
 
@@ -81,5 +103,6 @@ On an RGBA raster, at a time on the subtitles' clock:
 ## Matching FFmpeg
 
 The layout is checked against `ffmpeg -vf subtitles` (libass) on a corpus of 60 SRT, WebVTT and ASS files at 720p and 1080p:
-the line breaks and the subtitles' boxes, and the pixels inside them. Give the renderer the same font files FFmpeg finds, or
+the line breaks and the subtitles' boxes, and the pixels inside them. Two more sets of 12 ASS files check placement and the
+full override tags the same way. Give the renderer the same font files FFmpeg finds, or
 the text differs where the fonts do.

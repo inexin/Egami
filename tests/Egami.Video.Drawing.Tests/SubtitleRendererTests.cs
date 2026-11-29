@@ -250,9 +250,10 @@ public class SubtitleRendererTests
     public void ReportsFeaturesItDoesNotDrawYet()
     {
         var warnings = new List<MediaWarning>();
-        SubtitleDocument document = Ass("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\pos(100,100)\\blur2}Placed");
+        SubtitleDocument document = Ass("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\pos(100,100)\\blur2\\zz}Placed");
         using var renderer = new SubtitleRenderer(document, Options, MediaContext.Default with { Warnings = warnings.Add });
-        Assert.Contains(warnings, w => w.Code == "subtitle-not-drawn" && w.Message.Contains("\\blur", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.Code == "subtitle-not-drawn" && w.Message.Contains("\\zz", StringComparison.Ordinal));
+        Assert.DoesNotContain(warnings, w => w.Message.Contains("\\blur", StringComparison.Ordinal));
         Assert.DoesNotContain(warnings, w => w.Message.Contains("\\pos", StringComparison.Ordinal));
     }
 
