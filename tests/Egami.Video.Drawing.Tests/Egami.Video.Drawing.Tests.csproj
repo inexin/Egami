@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Egami.Video.Drawing\Egami.Video.Drawing.csproj" />
+    <ProjectReference Include="..\..\src\Egami.Fonts.Substitutes\Egami.Fonts.Substitutes.csproj" />
   </ItemGroup>
 
 </Project>

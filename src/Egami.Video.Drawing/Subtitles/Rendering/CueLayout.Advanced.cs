@@ -403,7 +403,8 @@ internal sealed partial class CueLayout
             LineBoxes = input.LineBoxes,
             Collision = collision,
             Groups = groups,
-            BoxColor = first.C3,
+            // At Outline 0 libass draws the shadow box alone.
+            BoxColor = first.BorderX > 0 || first.BorderY > 0 ? first.C3 : default,
             BoxShadowColor = first.C4,
             BoxShadow = new Vector2((float)(first.ShadowX * borderScaleX), (float)(first.ShadowY * borderScaleY)),
             ClipRect = clipRect,

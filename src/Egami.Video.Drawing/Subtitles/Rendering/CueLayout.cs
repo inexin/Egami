@@ -17,7 +17,8 @@ namespace Egami.Video.Subtitles.Rendering;
 /// The script-wide settings layout needs: the script resolution positions and sizes are in, whether borders and shadows scale
 /// with it, the wrap style, and for WebVTT the CSS look (sizes are em sizes, boxes hug each line).
 /// </summary>
-internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool ScaledBorderAndShadow, int WrapStyle, Size? LayoutRes, bool Css, bool UnicodeWrap = true)
+internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool ScaledBorderAndShadow, int WrapStyle, Size? LayoutRes, bool Css, bool UnicodeWrap = true,
+    (YuvMatrix Matrix, YuvRange Range)? Colors = null)
 {
     /// <summary>Reads the settings of a document: ASS's [Script Info], and the built-in ones of SRT and WebVTT.</summary>
     public static ScriptSettings Of(SubtitleDocument document, Size? authored)
@@ -46,8 +47,23 @@ internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool Sca
         int wrap = (int)Number(document, "WrapStyle");
         // FFmpeg's subtitles filter has libass wrap an ASS script at spaces only, as VSFilter does, and converted subtitles (SRT,
         // WebVTT) at every UAX #14 opportunity.
-        return new ScriptSettings(x, y, scaled is not null && scaled.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase), wrap is >= 0 and <= 3 ? wrap : 0, layout, false, UnicodeWrap: false);
+        return new ScriptSettings(x, y, scaled is not null && scaled.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase), wrap is >= 0 and <= 3 ? wrap : 0, layout, false, UnicodeWrap: false,
+            ColorsOf(Text(document, "YCbCr Matrix")));
     }
+
+    /// <summary>
+    /// The YCbCr an ASS script's colors are given in (its <c>YCbCr Matrix</c>), as FFmpeg's subtitles filter takes it: TV.709 and
+    /// PC.709 in BT.709, at limited and full range; TV.601 and PC.601 in BT.601; None in the video's own; any other value, and no
+    /// line at all, in limited-range BT.601 (measured on FFmpeg 8.1, whatever the video is tagged).
+    /// </summary>
+    private static (YuvMatrix, YuvRange)? ColorsOf(string? matrix) => matrix?.Trim().ToUpperInvariant() switch
+    {
+        "NONE" => null,
+        "TV.709" => (YuvMatrix.Bt709, YuvRange.Limited),
+        "PC.709" => (YuvMatrix.Bt709, YuvRange.Full),
+        "PC.601" => (YuvMatrix.Bt601, YuvRange.Full),
+        _ => (YuvMatrix.Bt601, YuvRange.Limited),
+    };
 
     private static string? Text(SubtitleDocument document, string key)
     {
@@ -443,6 +459,7 @@ internal sealed partial class CueLayout
             Block = new RectF(minX, top, maxX - minX, total),
             LineBoxes = lineBoxes,
             Collision = collision,
+            BoxOutlined = style.Outline > 0 || _script.Css,
         };
     }
 
@@ -483,7 +500,8 @@ internal sealed partial class CueLayout
                 Stroke? pen = border > 0 ? new Stroke(2 * border) { Join = LineJoin.Round, Cap = LineCap.Round } : null;
                 if (laid.IsBox)
                 {
-                    // BorderStyle 3: an opaque box in the outline color around each line, its shadow in the back color.
+                    // BorderStyle 3: an opaque box in the outline color around each line, its shadow in the back color. At Outline 0
+                    // libass draws the shadow box alone (measured on FFmpeg 8.1); WebVTT's box has no outline and is always drawn.
                     if (shadow != 0 && style.BackColor.A > 0)
                     {
                         Layer(canvas, style.BackColor, c =>
@@ -493,7 +511,7 @@ internal sealed partial class CueLayout
                         });
                     }
 
-                    if (style.OutlineColor.A > 0)
+                    if (laid.BoxOutlined && style.OutlineColor.A > 0)
                     {
                         Layer(canvas, style.OutlineColor, c => c.FillPath(boxPath, Opaque(style.OutlineColor)));
                     }

@@ -231,6 +231,13 @@ public sealed class SubtitleRenderer : IDisposable
 
         Prepare(raster.Width, raster.Height, _context.Egami, time);
         var key = new YuvFormatKey(raster.Color.Matrix, raster.Color.Range, raster.BitDepth, raster.ChromaFormat, Transfer(frame.Color), frame.Color?.Primaries == 9);
+        if (_script.Colors is (YuvMatrix matrix, YuvRange range) && key.Transfer == HdrTransfer.Sdr && !key.Bt2020Primaries
+            && key.Matrix is YuvMatrix.Bt601 or YuvMatrix.Bt709)
+        {
+            // An ASS script's colors go in as its YCbCr Matrix says, on SD and HD video, as FFmpeg's subtitles filter has them.
+            key = key with { Matrix = matrix, Range = range };
+        }
+
         foreach (CueEntry entry in _active)
         {
             entry.Image?.BlendInto(raster, key, entry.Opacity);
