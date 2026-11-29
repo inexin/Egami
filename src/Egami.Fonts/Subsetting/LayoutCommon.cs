@@ -386,6 +386,17 @@ internal static class LayoutCommon
         }
 
         int format = U16(d, t + 4);
+        if (format == 0x8000 && graph.Devices is StoreCut cut && t + 6 <= d.Length)
+        {
+            // A variation index into GDEF's store, which the subset cuts: the row's new index.
+            uint index = cut.Add(((uint)U16(d, t) << 16) | U16(d, t + 2));
+            OtWriter w = OtGraph.Writer();
+            w.U16((int)(index >> 16));
+            w.U16((int)(index & 0xFFFF));
+            w.U16(0x8000);
+            return graph.Add(w);
+        }
+
         int size = 6;
         if (format is >= 1 and <= 3)
         {

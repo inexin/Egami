@@ -135,6 +135,12 @@ internal static class TrueTypeSubsetter
             tables.Remove(Tags.Prep.Value);
         }
 
+        if (options.KeepVariations && face.IsVariable)
+        {
+            VariationSubsetter.Write(face, oldIds, map, options, tables);
+            tables[Tags.Name.Value] = SfntWriter.Name(face, options.FontNamePrefix, VariationSubsetter.NameIds(face));
+        }
+
         byte[] font = SfntWriter.Write(SfntDirectory.TrueTypeVersion, tables);
         return new FontSubset(font, SubsetFormat.TrueType, oldIds, map);
     }

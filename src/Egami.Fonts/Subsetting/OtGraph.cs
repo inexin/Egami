@@ -88,6 +88,9 @@ internal sealed class OtGraph
     /// <summary>Gets or sets the group new objects are put in.</summary>
     public int Group { get; set; }
 
+    /// <summary>Gets the cut GDEF variation store that variation index tables written into this graph are renumbered to, or null.</summary>
+    public StoreCut? Devices { get; init; }
+
     public static OtWriter Writer() => new();
 
     /// <summary>The object the writer holds, or an identical one added before in the current scope.</summary>

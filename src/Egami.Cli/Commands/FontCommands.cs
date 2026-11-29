@@ -158,7 +158,8 @@ internal static class FontCommands
         Option<string[]> unicodes = new("--unicodes") { Description = "Code points to keep in CSS unicode-range syntax, such as U+0020-007E,U+00E5,U+4??.", HelpName = "ranges", AllowMultipleArgumentsPerToken = false };
         Option<bool> noLayout = new("--no-layout") { Description = "Keep only the glyphs the characters map to, without GSUB, GPOS, GDEF and MATH: the smallest file, shaped without ligatures, kerning or contextual forms." };
         Option<bool> retainGids = new("--retain-gids") { Description = "Keep every glyph's id, with empty glyphs in the gaps, for a tool that refers to glyphs by id; by default the kept glyphs are renumbered from 0." };
-        Option<string?> variation = new("--variation") { Description = "Where a variable font is instanced, such as wght=700,wdth=90; the subset is always a static font, by default at the font's default position.", HelpName = "axis=value,..." };
+        Option<string?> variation = new("--variation") { Description = "Where a variable font is instanced, such as wght=700,wdth=90; the subset is a static font, by default at the font's default position.", HelpName = "axis=value,..." };
+        Option<bool> keepVariations = new("--keep-variations") { Description = "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it (TrueType variable fonts; not with --variation yet)." };
         Option<bool> noHinting = new("--no-hinting") { Description = "Leave out hinting: TrueType's fpgm, prep, cvt and glyph instructions, and CFF's stems, hint masks and blue zones." };
         Option<string?> namePrefix = new("--name-prefix") { Description = "Put this before the PostScript and CFF font names, such as ABCDEF+.", HelpName = "prefix" };
         Option<int> face = new("--face") { Description = "Which font of a collection to subset, from 0.", HelpName = "index" };
@@ -169,7 +170,7 @@ internal static class FontCommands
             + "the layout tables can substitute and those tables cut down to the kept glyphs, renumbered from 0, so it shapes the text as the "
             + "full font does; prints the glyphs kept, the characters the font lacks and the sizes.");
         command.Arguments.Add(inputs);
-        foreach (Option option in (Option[])[output, format, text, textFile, unicodes, noLayout, retainGids, variation, noHinting, namePrefix, face])
+        foreach (Option option in (Option[])[output, format, text, textFile, unicodes, noLayout, retainGids, variation, keepVariations, noHinting, namePrefix, face])
         {
             command.Options.Add(option);
         }
@@ -188,6 +189,12 @@ internal static class FontCommands
             }
 
             List<FontVariation>? variations = ParseVariations(result.GetValue(variation));
+            bool keep = result.GetValue(keepVariations);
+            if (keep && variations is not null)
+            {
+                throw new UsageException("--variation pins axes, which --keep-variations cannot do yet; use one or the other.");
+            }
+
             int faceIndex = result.GetValue(face);
             if (faceIndex < 0)
             {
@@ -200,6 +207,7 @@ internal static class FontCommands
                 LayoutClosure = layout,
                 RetainGlyphIds = result.GetValue(retainGids),
                 DropHinting = result.GetValue(noHinting),
+                KeepVariations = keep,
                 FontNamePrefix = result.GetValue(namePrefix),
             };
             string[] reports = new string[files.Count];
@@ -230,7 +238,16 @@ internal static class FontCommands
                 // The character map holds the asked characters, not every one a kept glyph has (such as a ligature's).
                 SubsetOptions these = subsetOptions with { Characters = characters };
                 string instance = string.Empty;
-                if (typeface.IsVariable)
+                if (typeface.IsVariable && keep)
+                {
+                    if (typeface.Outlines != FontOutlines.TrueType)
+                    {
+                        throw new UnsupportedFormatException($"{input.File.Display} is a CFF2 variable font; --keep-variations supports TrueType variable fonts only so far.");
+                    }
+
+                    instance = $", variable: {string.Join(", ", typeface.VariationAxes.Select(a => $"{a.Tag} {a.Min:0.###}-{a.Max:0.###}"))}";
+                }
+                else if (typeface.IsVariable)
                 {
                     these = these with { Variations = Checked(typeface, variations) };
                     IEnumerable<string> position = typeface.VariationAxes.Select(a =>
@@ -238,12 +255,12 @@ internal static class FontCommands
                     instance = $", static at {string.Join(" ", position)}";
                     if (variations is null)
                     {
-                        session.Warn($"{input.File.Display} is a variable font; the subset drops its axes ({string.Join(", ", typeface.VariationAxes.Select(a => $"{a.Tag} {a.Min:0.###}-{a.Max:0.###}"))}) and is a static font at the default position; --variation picks another.");
+                        session.Warn($"{input.File.Display} is a variable font; the subset drops its axes ({string.Join(", ", typeface.VariationAxes.Select(a => $"{a.Tag} {a.Min:0.###}-{a.Max:0.###}"))}) and is a static font at the default position; --variation picks another, --keep-variations keeps them.");
                     }
                 }
-                else if (variations is not null)
+                else if (variations is not null || keep)
                 {
-                    session.Warn($"{input.File.Display} is not a variable font; --variation is ignored.");
+                    session.Warn($"{input.File.Display} is not a variable font; {(keep ? "--keep-variations" : "--variation")} is ignored.");
                 }
 
                 if (typeface.Embedding.HasFlag(FontEmbedding.NoSubsetting))

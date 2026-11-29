@@ -19,18 +19,18 @@ internal static class LayoutSubsetter
     public static void Write(Typeface face, Dictionary<ushort, ushort> map, SubsetOptions options, SortedDictionary<uint, byte[]> tables)
     {
         var glyphs = new GlyphRemap(map);
-        VariationBake? bake = VariationBake.For(face);
+        bool keep = options.KeepVariations && face.IsVariable;
+        VariationBake? bake = keep ? null : VariationBake.For(face);
         HashSet<uint> filter = [.. (options.LayoutFeatures ?? OpenTypeLayout.DefaultClosureFeatures).Select(t => t.Value)];
-        if (Read(face, Tags.Gdef, d => LayoutSanitizer.SanitizeGdef(d), out ReadOnlyMemory<byte> gdef, out long gdefOffset))
-        {
-            tables[Tags.Gdef.Value] = GdefWriter.Write(gdef, glyphs, bake) ?? throw FontErrors.Corrupt(gdefOffset, "The GDEF table is too large to write.");
-        }
+        bool hasGdef = Read(face, Tags.Gdef, d => LayoutSanitizer.SanitizeGdef(d), out ReadOnlyMemory<byte> gdef, out long gdefOffset);
 
+        // A variable subset cuts GDEF's variation store to the rows the kept device tables name, so GDEF goes last.
+        StoreCut? devices = keep && hasGdef ? GdefWriter.Store(gdef, gdefOffset) : null;
         foreach ((FontTag tag, bool gpos) in (ReadOnlySpan<(FontTag, bool)>)[(Tags.Gsub, false), (Tags.Gpos, true)])
         {
             if (Read(face, tag, d => LayoutSanitizer.SanitizeLayout(d, gpos), out ReadOnlyMemory<byte> data, out long offset))
             {
-                tables[tag.Value] = LayoutTableWriter.Write(data, gpos, glyphs, filter, bake, options.ExtensionLookups)
+                tables[tag.Value] = LayoutTableWriter.Write(data, gpos, glyphs, filter, bake, options.ExtensionLookups, devices)
                     ?? throw FontErrors.Corrupt(offset, $"The {tag} table is too large to write.");
             }
         }
@@ -38,7 +38,12 @@ internal static class LayoutSubsetter
         // MATH, cut down and renumbered too; one the face cannot read is left out, as the face has no math data either.
         if (face.Math is not null && face.TryGetTable(Tags.Math, out ReadOnlyMemory<byte> math))
         {
-            tables[Tags.Math.Value] = MathSubsetter.Write(math, glyphs, bake) ?? throw FontErrors.Corrupt(face.TableOffset(Tags.Math), "The MATH table is too large to write.");
+            tables[Tags.Math.Value] = MathSubsetter.Write(math, glyphs, bake, devices) ?? throw FontErrors.Corrupt(face.TableOffset(Tags.Math), "The MATH table is too large to write.");
+        }
+
+        if (hasGdef)
+        {
+            tables[Tags.Gdef.Value] = GdefWriter.Write(gdef, glyphs, bake, devices) ?? throw FontErrors.Corrupt(gdefOffset, "The GDEF table is too large to write.");
         }
     }
 
@@ -78,12 +83,14 @@ internal sealed class LayoutTableWriter
     private readonly Dictionary<int, int> _lookupMap = [];
     private readonly VariationBake? _bake;
     private readonly int _variations = -1;
+    private readonly StoreCut? _devices;
 
     private static readonly uint s_dflt = new FontTag("dflt").Value;
 
-    private LayoutTableWriter(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake)
+    private LayoutTableWriter(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake, StoreCut? devices)
     {
         _data = data;
+        _devices = devices;
         _gpos = gpos;
         _glyphs = glyphs;
         _bake = bake;
@@ -101,9 +108,9 @@ internal sealed class LayoutTableWriter
     private ReadOnlySpan<byte> D => _data.Span;
 
     /// <summary>The table, or null when it cannot be packed with every offset in range.</summary>
-    public static byte[]? Write(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake = null, bool extension = false)
+    public static byte[]? Write(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake = null, bool extension = false, StoreCut? devices = null)
     {
-        var writer = new LayoutTableWriter(data, gpos, glyphs, filter, bake);
+        var writer = new LayoutTableWriter(data, gpos, glyphs, filter, bake, devices);
         writer.KeepLookups();
         writer.PruneFeatures();
 
@@ -274,7 +281,7 @@ internal sealed class LayoutTableWriter
 
     private OtObject Build(bool extension)
     {
-        var graph = new OtGraph();
+        var graph = new OtGraph { Devices = _devices };
         var subtables = new SubtableWriter(_data, graph, _glyphs, MapLookup, _gpos, _bake);
         int extensionType = _gpos ? 9 : 7;
         int group = 1;
@@ -635,10 +642,22 @@ internal sealed class LayoutTableWriter
 /// <summary>Writes a GDEF table cut down to the kept glyphs: glyph and mark attachment classes, attach points, ligature carets and mark glyph sets.</summary>
 internal static class GdefWriter
 {
-    public static byte[]? Write(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake = null)
+    /// <summary>GDEF's variation store (GDEF 1.3) to cut, or null when it has none.</summary>
+    public static StoreCut? Store(ReadOnlyMemory<byte> data, long fileOffset)
     {
         ReadOnlySpan<byte> d = data.Span;
-        var graph = new OtGraph();
+        int store = U16(d, 2) >= 3 ? Off32(d, 0, 14) : 0;
+        return store == 0 ? null : StoreCut.Read(data, store, fileOffset);
+    }
+
+    /// <summary>
+    /// The table; with <paramref name="devices"/>, its variation store is that cut store, written after every table whose device
+    /// tables add rows to it.
+    /// </summary>
+    public static byte[]? Write(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake = null, StoreCut? devices = null)
+    {
+        ReadOnlySpan<byte> d = data.Span;
+        var graph = new OtGraph { Devices = devices };
         int minor = U16(d, 2);
         int glyphClassDef = Off16(d, 0, 4);
         int attachList = Off16(d, 0, 6);
@@ -653,13 +672,24 @@ internal static class GdefWriter
             minor = Math.Min(minor, 2);
         }
 
+        OtObject? glyphClasses = glyphClassDef == 0 ? null : LayoutCommon.WriteClassDef(graph, d, glyphClassDef, glyphs, null);
+        OtObject? attachments = AttachList(graph, d, attachList, glyphs);
+        OtObject? carets = LigCaretList(graph, d, ligCaretList, glyphs, bake);
+        OtObject? markClasses = markAttachClassDef == 0 ? null : LayoutCommon.WriteClassDef(graph, d, markAttachClassDef, glyphs, null);
+
+        // A cut store no kept device table names is left out.
+        if (devices is { IsEmpty: true })
+        {
+            minor = Math.Min(minor, 2);
+        }
+
         OtWriter w = OtGraph.Writer();
         w.U16(1);
         w.U16(Math.Min(minor, 3));
-        w.Offset16(glyphClassDef == 0 ? null : LayoutCommon.WriteClassDef(graph, d, glyphClassDef, glyphs, null));
-        w.Offset16(AttachList(graph, d, attachList, glyphs));
-        w.Offset16(LigCaretList(graph, d, ligCaretList, glyphs, bake));
-        w.Offset16(markAttachClassDef == 0 ? null : LayoutCommon.WriteClassDef(graph, d, markAttachClassDef, glyphs, null));
+        w.Offset16(glyphClasses);
+        w.Offset16(attachments);
+        w.Offset16(carets);
+        w.Offset16(markClasses);
         if (minor >= 2)
         {
             w.Offset16(MarkGlyphSets(graph, d, markGlyphSets, glyphs));
@@ -667,7 +697,7 @@ internal static class GdefWriter
 
         if (minor >= 3)
         {
-            w.Offset32(VariationStore(graph, d, varStore));
+            w.Offset32(devices is null ? VariationStore(graph, d, varStore) : StoreBlob(graph, devices.Write()));
         }
 
         OtObject root = graph.Add(w);
@@ -774,6 +804,13 @@ internal static class GdefWriter
     }
 
     /// <summary>The item variation store, copied: it holds no glyph ids, and GPOS device tables name its entries.</summary>
+    private static OtObject StoreBlob(OtGraph graph, byte[] store)
+    {
+        OtWriter w = OtGraph.Writer();
+        w.Bytes(store);
+        return graph.Add(w);
+    }
+
     private static OtObject? VariationStore(OtGraph graph, ReadOnlySpan<byte> d, int store)
     {
         if (store == 0)

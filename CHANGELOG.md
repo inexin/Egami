@@ -28,6 +28,15 @@ Smaller font subsets (CFF2 instances and unhinted CFF).
 - Fixed: a CFF glyph using the random operator drew differently depending on which glyphs were drawn before it; the
   operator's sequence now starts again for each glyph.
 
+Variable subsets.
+
+- `SubsetOptions.KeepVariations` keeps a variable TrueType face's axes in its subset: fvar, avar, STAT and cvar as they are,
+  gvar with the kept glyphs' variation data, HVAR, VVAR and MVAR with their variation stores cut to the rows the subset uses,
+  and with `LayoutClosure` GDEF's store cut the same way, the device tables renumbered and the feature variations kept. The
+  kept glyphs draw, measure and shape as the full face's at every position; Noto Sans and Noto Serif subsets for a Latin page
+  are within 0.2 % of pyftsubset's. `egami font subset --keep-variations` follows. Pinning axes in a variable subset and CFF2
+  faces are not supported yet.
+
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
 A preview of the next release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic,

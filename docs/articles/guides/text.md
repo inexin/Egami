@@ -339,8 +339,8 @@ glyphs; its other formats only with `RetainGlyphIds`), and the vertical metrics 
 tables are cut down in the same way without renumbering. A layout table the shaper would leave out as damaged makes `Subset` throw
 `CorruptDataException`. GSUB and GPOS lookups that no longer fit 16-bit offsets are written as extension lookups.
 
-A variable face's subset is a static font at the face's position (or `SubsetOptions.Variations`), and its layout tables are
-too: each GPOS value and anchor, each GDEF caret and each MATH value takes its variation delta, rounded, and loses its variation
+Unless it keeps its axes (see [Variable subsets](#variable-subsets)), a variable face's subset is a static font at the face's
+position (or `SubsetOptions.Variations`), and its layout tables are too: each GPOS value and anchor, each GDEF caret and each MATH value takes its variation delta, rounded, and loses its variation
 device table; the feature variations that hold at the position replace the features they substitute; GDEF drops its variation store;
 and the PairPos class subtables of a lookup, split in the variable font for their device tables' offsets, are written as one
 where their first glyphs don't overlap. Vertical advances and origins are written varied as well, so the subset shapes as the face did at that position.
@@ -357,6 +357,26 @@ on a hinted font are a good share of each glyph, and a CFF or CFF2 font's stems,
 outlines unchanged. Renderers draw such a subset unhinted, as most screens draw web fonts anyway.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-unhinted)]
+
+### Variable subsets
+
+`SubsetOptions.KeepVariations` keeps a variable TrueType face's axes, for a web page that varies the font: the subset is a
+variable font with every axis of the full face. fvar, avar (version 2 too) and STAT are copied as they are, and cvar with the cvt;
+gvar keeps each kept glyph's variation data in the new glyph order; HVAR, VVAR and MVAR keep only the rows of their variation
+stores that the kept glyphs and values use, with the regions those rows need and each row as narrow as its deltas allow, and
+HVAR's advance map rewritten for the new glyph ids, or left out when the implicit one is smaller. With `LayoutClosure`, GDEF's
+variation store is cut the same way and the GPOS and GDEF device tables that index it are renumbered, and the feature variations
+stay, with the lookups their substitutes name. The name table keeps the axis and instance names fvar and STAT refer to.
+
+At every position the kept glyphs draw, measure and shape as the full face's do, and fontTools' instancer makes the same static
+fonts of it as Egami does. For a Latin page the subsets of the Noto Sans and Noto Serif variable test fonts are within 0.2 % of
+pyftsubset's.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-variable)]
+
+The subset is written from the face's default position, whatever position the face passed in is at. `SubsetOptions.Variations`
+cannot pin or limit axes in it yet (it throws `ArgumentException` unless every value is its axis's default), and a CFF2 face
+throws `NotSupportedException`.
 
 ## Web fonts
 

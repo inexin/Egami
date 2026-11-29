@@ -589,6 +589,25 @@ public class Text
     }
 
     [Fact]
+    public void SubsetVariable()
+    {
+        Typeface face = Typeface.FromFile(VariableFile);
+
+        #region subset-variable
+        // A web font subset that stays variable: every axis, with the kept glyphs' variation data and the layout tables cut down.
+        string text = "Headline";
+        IReadOnlyList<ushort> glyphs = FontSubsetter.GlyphsFor(face, text.EnumerateRunes().Select(r => r.Value));
+        FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions { KeepVariations = true, LayoutClosure = true });
+        Typeface variable = subset.ToTypeface();
+        Typeface bold = variable.WithVariations(FontVariation.Weight(700));
+        #endregion
+
+        Assert.True(variable.IsVariable);
+        Assert.Equal(face.VariationAxes.Count, variable.VariationAxes.Count);
+        Assert.NotEqual(variable.GetAdvance(variable.GetGlyph('H')), bold.GetAdvance(bold.GetGlyph('H')));
+    }
+
+    [Fact]
     public void SubsetText()
     {
         Typeface face = Typeface.FromFile(FontFile);

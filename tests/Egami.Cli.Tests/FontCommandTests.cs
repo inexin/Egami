@@ -247,6 +247,27 @@ public sealed class FontCommandTests : IDisposable
     }
 
     [Fact]
+    public void KeepVariationsWritesAVariableSubset()
+    {
+        Font("derived/NotoSans-VF-subset.ttf");
+        ToolRun kept = _tool.Run("font", "subset", "NotoSans-VF-subset.ttf", "--text", "Hello", "--keep-variations", "-o", "variable.woff2");
+        Expect(0, kept);
+        Assert.DoesNotContain("drops its axes", kept.Error, StringComparison.Ordinal);
+        Assert.Contains("variable: wght 100-900, wdth 62.5-100", kept.Text, StringComparison.Ordinal);
+        Typeface variable = Typeface.FromFile(_tool.PathOf("variable.woff2"));
+        Assert.True(variable.IsVariable);
+        Assert.Equal(["wght", "wdth"], variable.VariationAxes.Select(a => a.Tag.ToString()));
+
+        Expect(ExitCodes.Usage, _tool.Run("font", "subset", "NotoSans-VF-subset.ttf", "--text", "Hello", "--keep-variations", "--variation", "wght=700", "-o", "x.ttf"));
+        Font("derived/SourceSans3-VF-subset.otf");
+        Assert.NotEqual(0, _tool.Run("font", "subset", "SourceSans3-VF-subset.otf", "--text", "Hello", "--keep-variations", "-o", "x.otf").Code);
+        Font("NotoSans-Regular.ttf");
+        ToolRun ignored = _tool.Run("font", "subset", "NotoSans-Regular.ttf", "--text", "Hello", "--keep-variations", "-o", "y.ttf");
+        Expect(0, ignored);
+        Assert.Contains("not a variable font; --keep-variations is ignored", ignored.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SubsetOptionsForHintingNamesFacesAndFormats()
     {
         Font("NotoSans-Regular.ttf");

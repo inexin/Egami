@@ -175,8 +175,11 @@ internal static class SfntWriter
         return w.ToArray();
     }
 
-    /// <summary>A minimal name table: IDs 1 to 6 for the Windows platform in US English, the prefix on the PostScript name.</summary>
-    public static byte[] Name(Typeface face, string? prefix)
+    /// <summary>
+    /// A minimal name table: IDs 1 to 6 for the Windows platform in US English, the prefix on the PostScript name, and the
+    /// <paramref name="more"/> ids (above 6, ascending) the face has English names for, such as the axis names fvar refers to.
+    /// </summary>
+    public static byte[] Name(Typeface face, string? prefix, IEnumerable<int>? more = null)
     {
         string family = face.Name.GetEnglish(1) ?? face.FamilyName;
         string subfamily = face.Instance is null ? face.Name.GetEnglish(2) ?? face.SubfamilyName : face.SubfamilyName;
@@ -199,6 +202,14 @@ internal static class SfntWriter
             }
 
             records.Add((id, Encoding.BigEndianUnicode.GetBytes(values[id])));
+        }
+
+        foreach (int id in more ?? [])
+        {
+            if (face.Name.GetEnglish(id) is string text)
+            {
+                records.Add((id, Encoding.BigEndianUnicode.GetBytes(text)));
+            }
         }
 
         var w = new ByteWriter();
@@ -623,12 +634,12 @@ internal static class SfntWriter
         if (options.LayoutClosure)
         {
             LayoutSubsetter.Write(face, map, options, tables);
-            MetricsSubsetter.Write(face, map, options.RetainGlyphIds, tables);
+            MetricsSubsetter.Write(face, map, options.RetainGlyphIds, tables, varied: face.IsVariable && !options.KeepVariations);
         }
 
         foreach (FontTag tag in options.KeepTables)
         {
-            if (!tables.ContainsKey(tag.Value) && !(face.IsVariable && Instancer.VariationTables.Contains(tag)))
+            if (!tables.ContainsKey(tag.Value) && !(face.IsVariable && !options.KeepVariations && Instancer.VariationTables.Contains(tag)))
             {
                 CopyTable(face, tag, tables);
             }

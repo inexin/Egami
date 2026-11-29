@@ -17,21 +17,22 @@ internal sealed class MathSubsetter
     private readonly ReadOnlyMemory<byte> _data;
     private readonly GlyphRemap _glyphs;
     private readonly VariationBake? _bake;
-    private readonly OtGraph _graph = new();
+    private readonly OtGraph _graph;
 
-    private MathSubsetter(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake)
+    private MathSubsetter(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake, StoreCut? devices)
     {
         _data = data;
         _glyphs = glyphs;
         _bake = bake;
+        _graph = new OtGraph { Devices = devices };
     }
 
     private ReadOnlySpan<byte> D => _data.Span;
 
     /// <summary>The table, or null when its offsets cannot all fit.</summary>
-    public static byte[]? Write(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake)
+    public static byte[]? Write(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake, StoreCut? devices = null)
     {
-        var writer = new MathSubsetter(data, glyphs, bake);
+        var writer = new MathSubsetter(data, glyphs, bake, devices);
         OtObject root = writer.Header();
         return OtGraph.Pack(root, breadthFirst: true) ?? OtGraph.Pack(root, breadthFirst: false);
     }
