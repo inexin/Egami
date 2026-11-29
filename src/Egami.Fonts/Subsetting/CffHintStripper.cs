@@ -26,7 +26,14 @@ internal sealed class CffHintStripper
     private readonly int[] _glyphAt;
     private readonly int[] _globalAt;
     private readonly Dictionary<int, int[]> _localAt = [];
-    private readonly (int At, int Length, double Value)[] _slots = new (int, int, double)[CharStringInterpreter.MaxStack];
+    private readonly (int At, int Length, double Value)[] _slots;
+    // For CFF2, the byte ranges a blend's results stand for: its operands, wherever they were pushed, and the blend itself. A slot
+    // with no parts is its own bytes.
+    private readonly (int Start, int Count)[]? _partsOf;
+    private readonly List<(int At, int Length)>? _parts;
+    private readonly Func<int, int>? _regions;
+    private readonly Func<int, int>? _vsIndexOf;
+    private int _vsindex;
     private int _used;
     private int _sp;
     private int _stems;
@@ -37,8 +44,16 @@ internal sealed class CffHintStripper
     private bool _ended;
     private bool _failed;
 
-    private CffHintStripper(List<byte[]> glyphs, List<byte[]> global, Dictionary<int, List<byte[]>> locals)
+    private CffHintStripper(List<byte[]> glyphs, List<byte[]> global, Dictionary<int, List<byte[]>> locals, Func<int, int>? regions, Func<int, int>? vsIndexOf)
     {
+        _regions = regions;
+        _vsIndexOf = vsIndexOf;
+        _slots = new (int, int, double)[regions is null ? CharStringInterpreter.MaxStack : CharStringInterpreter.MaxStackCff2];
+        if (regions is not null)
+        {
+            _partsOf = new (int, int)[_slots.Length];
+            _parts = [];
+        }
         _glyphs = glyphs;
         _global = global;
         _locals = locals;
@@ -69,11 +84,13 @@ internal sealed class CffHintStripper
     /// Strips the hints from <paramref name="glyphs"/> and the subroutines they call, in place, and returns true; returns false
     /// with nothing changed when they cannot be stripped byte by byte. <paramref name="fontDictOf"/> gives a glyph's font dict,
     /// the key of its local subroutines in <paramref name="locals"/>, and <paramref name="kept"/> whether a glyph slot holds a kept
-    /// glyph.
+    /// glyph. For CFF2 charstrings, which have no widths and blend their operands, <paramref name="regions"/> gives the region
+    /// count of each vsindex and <paramref name="vsIndexOf"/> a font dict's default vsindex.
     /// </summary>
-    public static bool Strip(List<byte[]> glyphs, List<byte[]> global, Dictionary<int, List<byte[]>> locals, Func<int, int> fontDictOf, Func<int, bool> kept)
+    public static bool Strip(List<byte[]> glyphs, List<byte[]> global, Dictionary<int, List<byte[]>> locals, Func<int, int> fontDictOf, Func<int, bool> kept,
+        Func<int, int>? regions = null, Func<int, int>? vsIndexOf = null)
     {
-        var stripper = new CffHintStripper(glyphs, global, locals);
+        var stripper = new CffHintStripper(glyphs, global, locals, regions, vsIndexOf);
         bool stripped = true;
         for (int g = 0; g < glyphs.Count && stripped; g++)
         {
@@ -142,10 +159,15 @@ internal sealed class CffHintStripper
     {
         _sp = 0;
         _stems = 0;
-        _widthRead = false;
-        _strippedWidthRead = false;
+
+        // CFF2 charstrings have no width.
+        bool cff2 = _regions is not null;
+        _widthRead = cff2;
+        _strippedWidthRead = cff2;
+        _vsindex = _vsIndexOf?.Invoke(_fontDict) ?? 0;
         _widthCarried = false;
         _ended = false;
+        _parts?.Clear();
         Run(_glyphs[glyph], Origin(_glyphAt, glyph, _glyphs[glyph]), 0);
 
         // A width left from the stems for no operator to take would be read by none.
@@ -192,6 +214,11 @@ internal sealed class CffHintStripper
                     <= 254 => (-(b0 - 251) * 256) - code[i + 1] - 108,
                     _ => ((code[i + 1] << 24) | (code[i + 2] << 16) | (code[i + 3] << 8) | code[i + 4]) / 65536.0,
                 };
+                if (_partsOf is not null)
+                {
+                    _partsOf[_sp] = default;
+                }
+
                 _slots[_sp++] = (origin + i, length, value);
                 i += length;
                 continue;
@@ -237,6 +264,62 @@ internal sealed class CffHintStripper
                         break;
                     }
 
+                case 15 when _regions is not null: // vsindex
+                    if (_sp != 1 || _slots[0].Value != Math.Floor(_slots[0].Value))
+                    {
+                        _failed = true;
+                        return;
+                    }
+
+                    _vsindex = (int)_slots[0].Value;
+                    KeepAll();
+                    break;
+                case 16 when _regions is not null: // blend
+                    {
+                        // n values, n deltas per region and n: the n results go to the next operator, which takes them all, with
+                        // the bytes of every operand (some perhaps pushed in a subroutine) and the blend's own; the first result
+                        // carries those bytes as its parts, the others none.
+                        int n = _sp > 0 ? (int)_slots[_sp - 1].Value : 0;
+                        long total = ((long)n * (_regions(_vsindex) + 1)) + 1;
+                        if (n <= 0 || n != _slots[_sp - 1].Value || total > _sp)
+                        {
+                            _failed = true;
+                            return;
+                        }
+
+                        int first = _sp - (int)total;
+                        int partsStart = _parts!.Count;
+                        for (int k = first; k < _sp; k++)
+                        {
+                            (int partStart, int partCount) = _partsOf![k];
+                            if (partCount == 0)
+                            {
+                                _parts.Add((_slots[k].At, _slots[k].Length));
+                            }
+                            else
+                            {
+                                for (int q = partStart; q < partStart + partCount; q++)
+                                {
+                                    _parts.Add(_parts[q]);
+                                }
+                            }
+                        }
+
+                        _parts.Add((origin + start, i - start));
+                        for (int k = 0; k < n; k++)
+                        {
+                            _slots[first + k] = (origin + start, 0, double.NaN);
+                            _partsOf![first + k] = k == 0 ? (partsStart, _parts.Count - partsStart) : default;
+                        }
+
+                        _sp = first + n;
+                        break;
+                    }
+
+                case 14 when _regions is not null:
+                    // endchar is reserved in CFF2.
+                    _failed = true;
+                    return;
                 case 21: // rmoveto
                 case 22: // hmoveto
                 case 4: // vmoveto
@@ -323,7 +406,7 @@ internal sealed class CffHintStripper
 
         for (int e = from; e < _sp; e++)
         {
-            MarkRange(_slots[e].At, _slots[e].Length, Drop);
+            MarkSlot(e, Drop);
         }
 
         _stems += _sp / 2;
@@ -364,10 +447,42 @@ internal sealed class CffHintStripper
     {
         for (int e = 0; e < _sp; e++)
         {
-            Mark(_slots[e].At, Keep);
+            MarkSlot(e, Keep);
         }
 
         _sp = 0;
+    }
+
+    // A slot's bytes dropped, or its first byte (each part's, for a blend's result) marked kept.
+    private void MarkSlot(int e, byte mark)
+    {
+        (int start, int count) = _partsOf?[e] ?? default;
+        if (count == 0)
+        {
+            if (mark == Keep)
+            {
+                Mark(_slots[e].At, Keep);
+            }
+            else
+            {
+                MarkRange(_slots[e].At, _slots[e].Length, mark);
+            }
+
+            return;
+        }
+
+        for (int q = start; q < start + count; q++)
+        {
+            (int at, int length) = _parts![q];
+            if (mark == Keep)
+            {
+                Mark(at, Keep);
+            }
+            else
+            {
+                MarkRange(at, length, mark);
+            }
+        }
     }
 
     private void Mark(int at, byte mark)

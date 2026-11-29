@@ -7,7 +7,7 @@ namespace Egami.Fonts.Subsetting;
 /// Subsets CFF outlines: seac closure, charstrings for the kept glyphs, subroutines the kept glyphs call renumbered with the
 /// spec's bias (or kept in place when a call's operand is computed), and the font written name-keyed or CID-keyed.
 /// </summary>
-internal static class CffSubsetter
+internal static partial class CffSubsetter
 {
     // Top DICT entries the subset replaces or drops.
     private static readonly HashSet<int> s_topReplaced =
@@ -23,7 +23,7 @@ internal static class CffSubsetter
         CffFont cff = face.Cff!;
         if (cff.IsCff2)
         {
-            return SubsetCff2(face, wanted, options, format);
+            return options.KeepVariations && face.IsVariable ? SubsetCff2Variable(face, wanted, options, format) : SubsetCff2(face, wanted, options, format);
         }
 
         var usage = new SubrUsage(cff.Privates.Length);

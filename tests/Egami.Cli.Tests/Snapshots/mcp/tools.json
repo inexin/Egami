@@ -2372,7 +2372,7 @@
           },
           "keep_variations": {
             "type": "boolean",
-            "description": "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it (TrueType variable fonts; not with --variation yet)."
+            "description": "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it (not with --variation yet)."
           },
           "no_hinting": {
             "type": "boolean",

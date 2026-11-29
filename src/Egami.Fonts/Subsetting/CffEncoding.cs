@@ -8,14 +8,14 @@ namespace Egami.Fonts.Subsetting;
 internal static class CffEncoding
 {
     /// <summary>Writes a DICT. Operators listed in <paramref name="fixedWidth"/> get 5-byte integer operands, so offsets can be filled in later without changing the size.</summary>
-    public static byte[] Dict(IEnumerable<(int Op, double[] Operands)> entries, ISet<int>? fixedWidth = null)
+    public static byte[] Dict(IEnumerable<(int Op, double[] Operands)> entries, ISet<int>? fixedWidth = null, bool cff2 = false)
     {
         var w = new ByteWriter();
         foreach ((int op, double[] operands) in entries)
         {
-            // Only CFF is written: operators it reserves, such as CFF2's vsindex, blend, vstore and maxstack (22 to 25) that a
-            // damaged CFF2 font may carry in the wrong DICT, are left out.
-            if (op is >= 22 and <= 27)
+            // In CFF the operators it reserves, such as CFF2's vsindex, blend, vstore and maxstack (22 to 25) that a damaged CFF2
+            // font may carry in the wrong DICT, are left out; a CFF2 DICT keeps them.
+            if (!cff2 && op is >= 22 and <= 27)
             {
                 continue;
             }
@@ -132,13 +132,21 @@ internal static class CffEncoding
         }
     }
 
-    /// <summary>Writes an INDEX of items.</summary>
-    public static byte[] Index(IReadOnlyList<byte[]> items)
+    /// <summary>Writes an INDEX of items; a CFF2 INDEX has a 32-bit count.</summary>
+    public static byte[] Index(IReadOnlyList<byte[]> items, bool cff2 = false)
     {
         var w = new ByteWriter();
         if (items.Count == 0)
         {
-            w.U16(0);
+            if (cff2)
+            {
+                w.U32(0);
+            }
+            else
+            {
+                w.U16(0);
+            }
+
             return w.ToArray();
         }
 
@@ -149,7 +157,15 @@ internal static class CffEncoding
         }
 
         int offSize = total <= 0xFF ? 1 : total <= 0xFFFF ? 2 : total <= 0xFFFFFF ? 3 : 4;
-        w.U16(items.Count);
+        if (cff2)
+        {
+            w.U32((uint)items.Count);
+        }
+        else
+        {
+            w.U16(items.Count);
+        }
+
         w.U8(offSize);
         uint offset = 1;
         WriteOffset(w, offset, offSize);

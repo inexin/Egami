@@ -2587,8 +2587,8 @@ static void SubsetFont(Stream stream)
 
     int hash = data.Length > 0 ? data[^1] : 0;
 
-    // Some keep a variable TrueType face's axes, whatever position the face is at (roadmap 2.7.10).
-    bool keep = face.IsVariable && face.Outlines == Egami.Fonts.FontOutlines.TrueType && (hash & 32) != 0;
+    // Some keep a variable face's axes, TrueType or CFF2, whatever position the face is at (roadmap 2.7.10).
+    bool keep = face.IsVariable && (hash & 32) != 0;
     Egami.Fonts.Typeface root = face;
     bool varied = face.IsVariable && (hash & 8) != 0;
     if (varied)
