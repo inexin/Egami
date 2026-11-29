@@ -344,7 +344,7 @@ internal sealed class AssOverrides
             {
                 hasReset = true;
                 reset = ops[last].Text;
-                ops.RemoveRange(0, last + 1);
+                BeforeReset(ops, last);
             }
 
             if (span.Timestamp is not null)
@@ -379,6 +379,30 @@ internal sealed class AssOverrides
         }
 
         return new AssOverrides(spans, durationMs, animated, advanced);
+    }
+
+    /// <summary>
+    /// What a block keeps from before its last <c>\r</c>: <c>\r</c> resets the look, so the look's tags go, but the event's own
+    /// (clips, <c>\org</c>, <c>\q</c>) and karaoke stay where they were, as libass applies them; a <c>\t</c> keeps only the clip
+    /// it animates.
+    /// </summary>
+    private static void BeforeReset(List<AssOp> ops, int last)
+    {
+        int kept = 0;
+        for (int i = 0; i < last; i++)
+        {
+            AssOp op = ops[i];
+            if (op.Tag is AssTag.Clip or AssTag.Origin or AssTag.Wrap or AssTag.Karaoke)
+            {
+                ops[kept++] = op;
+            }
+            else if (op.Tag == AssTag.Transform && op.Inner!.Exists(o => o.Tag == AssTag.Clip))
+            {
+                ops[kept++] = new AssOp(AssTag.Transform) { T1 = op.T1, T2 = op.T2, Accel = op.Accel, Inner = op.Inner.FindAll(o => o.Tag == AssTag.Clip) };
+            }
+        }
+
+        ops.RemoveRange(kept, last + 1 - kept);
     }
 
     /// <summary>
@@ -685,8 +709,12 @@ internal sealed class AssOverrides
         _ => style.PrimaryColor,
     };
 
-    /// <summary>Reads a span's other tags into operations; tags it does not know go to <paramref name="unknown"/>.</summary>
-    internal static List<AssOp> Parse(string tags, SortedSet<string>? unknown)
+    /// <summary>
+    /// Reads a span's other tags into operations; tags it does not know go to <paramref name="unknown"/>. Inside a <c>\t</c>
+    /// (<paramref name="nested"/>) a further <c>\t</c> is skipped, as it would not animate anything: read, a line of nested
+    /// ones would recurse once per level.
+    /// </summary>
+    internal static List<AssOp> Parse(string tags, SortedSet<string>? unknown, bool nested = false)
     {
         var ops = new List<AssOp>();
         int at = tags.IndexOf('\\');
@@ -694,7 +722,7 @@ internal sealed class AssOverrides
         {
             int end = TagEnd(tags, at + 1);
             ReadOnlySpan<char> tag = tags.AsSpan(at + 1, end - at - 1).Trim();
-            if (Read(tag, unknown) is AssOp op)
+            if (Read(tag, unknown, nested) is AssOp op)
             {
                 ops.Add(op);
             }
@@ -706,7 +734,7 @@ internal sealed class AssOverrides
     }
 
     /// <summary>Reads one tag, or returns <see langword="null"/> for one read elsewhere or not known.</summary>
-    private static AssOp? Read(ReadOnlySpan<char> tag, SortedSet<string>? unknown)
+    private static AssOp? Read(ReadOnlySpan<char> tag, SortedSet<string>? unknown, bool nested)
     {
         if (tag.IsEmpty)
         {
@@ -848,7 +876,7 @@ internal sealed class AssOverrides
 
         if (tag[0] == 't' && tag.Length > 1 && tag[1] == '(')
         {
-            return TransformOf(tag[1..], unknown);
+            return nested ? null : TransformOf(tag[1..], unknown);
         }
 
         if (tag[0] == 'r' && !tag.StartsWith("rnd"))
@@ -1107,7 +1135,7 @@ internal sealed class AssOverrides
             _ => ((long)numbers[0], (long)numbers[1], numbers[2]),
         };
 
-        return new AssOp(AssTag.Transform) { T1 = t1, T2 = t2, Accel = accel > 0 ? accel : 1, Inner = Parse(body[slash..].ToString(), unknown) };
+        return new AssOp(AssTag.Transform) { T1 = t1, T2 = t2, Accel = accel > 0 ? accel : 1, Inner = Parse(body[slash..].ToString(), unknown, nested: true) };
     }
 
     /// <summary>A tag's name: an optional digit and the letters after it.</summary>

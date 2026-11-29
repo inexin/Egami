@@ -647,6 +647,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   writes their sample descriptions and samples back byte for byte. `RawVideoCodec` decodes and encodes the "raw " layout.
 - A Motion JPEG track read from QuickTime as mjpa (or dmb1, AVDJ) keeps that type when written to a QuickTime movie; other
   Motion JPEG tracks are written as jpeg.
+- An ASS event that mixes plain `\k` karaoke with `\kf`, `\K` or `\ko` keeps every karaoke tag as written in
+  `SubtitleSpan.OtherTags`, with no `Timestamp`: a timestamp keeps when a syllable starts but not how long the last plain one
+  lasts, which times the tags after it. It also saves back as written. Events with plain `\k` alone still read as timestamps.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
@@ -666,6 +669,8 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
   karaoke, rectangle and vector `\clip` and `\iclip`, `\frx`, `\fry` and `\frz` turns in perspective about the alignment's
   point or `\org`, `\fax` and `\fay`, `\blur` and `\be`, `\p` drawings with `\pbo`, `\q`, `\r`, and per-span sizes, scales,
   spacing, weights, colors, alphas, borders and shadows. Animated cues are drawn again only when their look changes.
+- `\r` resets only the look: a clip, `\org`, `\q` and karaoke before it in the block still hold, as in libass. A `\t`
+  inside a `\t` is skipped (a line of nested ones overflowed the stack while loading).
 - Synthetic bold is grown one glyph at a time and kept per face, so a long bold line lays out in well under a second, not
   several.
 - Placement: ASS `\pos`, `\move` and `\fad`/`\fade`, and collision stacking of cues shown together, as libass does them.

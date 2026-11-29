@@ -181,6 +181,8 @@ internal static class Seeds
             Dialogue: 2,0:00:00.00,0:00:03.00,Sign,,0,0,0,,{\pos(20,20)\p1\pbo4}m 0 0 l 40 0 40 20 s 60 30 50 50 30 40 p 20 50 c n 5 5 b 10 0 20 10 15 15{\p0} drawn
             Dialogue: 3,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\q2\fade(255,0,128,0,300,900,1500)\fsp4\fscy140\c&H00FFFF&\1a&H60&}Wrap style two keeps\Nthis long line on one row no matter what
             Dialogue: 3,0:00:00.50,0:00:02.50,Default,,0,0,0,,{\move(10,250,300,250)\t(\clip(m 0 0 l 384 0 384 288 0 288))\frz-20\p2}m 0 0 l 80 0 80 80{\p0}
+            Dialogue: 4,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\pos(100,150)\clip(0,0,200,288)\org(50,50)\q2\kf50\t(\clip(0,0,384,288))\frz9\rSign}Kept{\k30\kf40\r}by reset
+            Dialogue: 4,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\t(\t(\t(\t(\t(\t(\fs40))))))\t(0,500,\t(\bord2))}Nested
             """.ReplaceLineEndings("\n"));
     }
 

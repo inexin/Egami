@@ -136,6 +136,20 @@ public class SubtitleFormatTests
     }
 
     [Fact]
+    public void AssKaraokeOfMixedKindsStaysAsWritten()
+    {
+        // Plain \k alone becomes timestamps; with \kf, \K or \ko in the cue, the last \k's length would be lost, so every tag stays.
+        const string Head = "[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+        SubtitleDocument plain = SubtitleDocument.Parse(Head + "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\k50}Ka{\\k100}ra\n");
+        Assert.Equal([At(0), At(500)], plain.Cues[0].Spans.Select(s => s.Timestamp!.Value));
+        string mixed = Head + "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\k50}Ka{\\kf100}ra{\\K100}o\n";
+        SubtitleDocument document = SubtitleDocument.Parse(mixed);
+        Assert.All(document.Cues[0].Spans, s => Assert.Null(s.Timestamp));
+        Assert.Equal(["\\k50", "\\kf100", "\\K100"], document.Cues[0].Spans.Select(s => s.OtherTags));
+        Assert.Contains("{\\k50}Ka{\\kf100}ra{\\K100}o", document.ToText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WebVttWritesCanonicalForm()
     {
         SubtitleDocument document = new(SubtitleFormat.WebVtt) { HeaderText = "Title" };

@@ -135,6 +135,47 @@ public class SubtitleAssTests
     }
 
     [Fact]
+    public void KaraokeAfterAPlainKStartsWhenItEnds()
+    {
+        // \k50 lasts 500 ms, so the \kf100 after it sweeps from 500 to 1500 ms, as libass times it, not after the event's end.
+        string text = "{\\an7\\pos(100,100)\\k50}AA{\\kf100}WWWWWWWW";
+        (int L, int T, int R, int B) box = Ink(Draw(text, 1));
+        using Raster<Rgba8> before = Draw(text, 0.3);
+        using Raster<Rgba8> half = Draw(text, 1);
+        int sung = box.L + ((box.R - box.L) * 2 / 5);
+        Assert.True(Column(before, sung, box.T, box.B).G < 50);
+        Assert.True(Column(half, sung, box.T, box.B).G > 200);
+        Assert.True(Column(half, box.R - 20, box.T, box.B).G < 50);
+    }
+
+    [Fact]
+    public void ResetsKeepTheEventsTagsBeforeThem()
+    {
+        // \r resets the look only: a clip, \org, \q and karaoke before it in the block still hold.
+        (int L, int T, int R, int B) clipped = Ink(Draw("{\\an7\\pos(100,100)\\clip(0,0,300,1080)\\frz10\\r}Clipped text that is long", 0.5));
+        Assert.True(clipped.R <= 300, $"{clipped}");
+        (int L, int T, int R, int B) flat = Ink(Draw("{\\an7\\pos(100,100)\\clip(0,0,300,1080)\\frz10\\r}Clipped", 0.5));
+        Assert.True(flat.B - flat.T < 70, $"{flat}");
+        string sweep = "{\\an7\\pos(100,100)\\kf200\\r}WWWWWWWW";
+        (int L, int T, int R, int B) box = Ink(Draw(sweep, 1));
+        using Raster<Rgba8> half = Draw(sweep, 1);
+        Assert.True(Column(half, box.L + 20, box.T, box.B).G > 200);
+        Assert.True(Column(half, box.R - 20, box.T, box.B).G < 50);
+    }
+
+    [Fact]
+    public void NestedTransformsLoadQuickly()
+    {
+        // A \t inside a \t animates nothing and is skipped, not read level by level, which overflowed the stack.
+        const int Levels = 100_000;
+        string text = "{" + string.Concat(Enumerable.Repeat("\\t(", Levels)) + "\\fs80" + new string(')', Levels) + "}Nested";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        (int L, int T, int R, int B) ink = Ink(Draw(text, 0.5));
+        Assert.True(ink.R > ink.L);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"{watch.Elapsed}");
+    }
+
+    [Fact]
     public void ResetsReturnToTheStyle()
     {
         using Raster<Rgba8> raster = Draw("{\\an7\\pos(100,100)\\1c&HFF0000&\\fscx200}Blue{\\r}White", 0.5);
