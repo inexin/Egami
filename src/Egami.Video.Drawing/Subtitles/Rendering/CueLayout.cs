@@ -803,7 +803,9 @@ internal sealed partial class CueLayout
             Size = Math.Min(em, 4096),
             FontStyle = fontStyle,
             Color = look?.C1 ?? span.Color ?? style.PrimaryColor,
-            Decoration = lines == TextDecorationLines.None ? null : new TextDecoration { Lines = lines },
+            // libass draws underlines straight through descenders; WebVTT keeps CSS's skip-ink auto, as browsers draw it.
+            Decoration = lines == TextDecorationLines.None ? null
+                : new TextDecoration { Lines = lines, SkipInk = _script.Css ? TextDecorationSkipInk.Auto : TextDecorationSkipInk.None },
             LetterSpacing = spacing == 0 ? null : (float)(spacing * spacingScale), // libass spaces letters in script x units
             Language = span.Language,
             Features = _script.Css ? null : AssFeatures,

@@ -704,6 +704,8 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 - An ASS script's colors go into SD and HD frames as its `YCbCr Matrix` line says (TV.601 or PC.601, TV.709 or PC.709, `None`
   for the frame's own; BT.601 when there is none), as FFmpeg's subtitles filter has them. Before, they always took the
   frame's matrix.
+- ASS and SRT underlines run straight through descenders (g, j, p, q, y), as FFmpeg's subtitles filter draws them; before,
+  they left gaps around the ink. WebVTT keeps CSS's skip-ink.
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
