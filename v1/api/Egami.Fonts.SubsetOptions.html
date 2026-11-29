@@ -174,7 +174,7 @@ bool restricted = face.Embedding.HasFlag(FontEmbedding.Restricted);</code></pre>
 
   <h3 id="Egami_Fonts_SubsetOptions_Characters" data-uid="Egami.Fonts.SubsetOptions.Characters">
   Characters
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the characters the subset is for, as passed to <a class="xref" href="Egami.Fonts.FontSubsetter.html#Egami_Fonts_FontSubsetter_GlyphsFor_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_Int32__">GlyphsFor(Typeface, IEnumerable&lt;int&gt;)</a>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the
@@ -250,7 +250,7 @@ FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, tex
 
   <h3 id="Egami_Fonts_SubsetOptions_DropHinting" data-uid="Egami.Fonts.SubsetOptions.DropHinting">
   DropHinting
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L120"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L121"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether hinting is left out, so the subset is smaller and renderers rasterize it unhinted. Defaults to false. For
@@ -415,11 +415,61 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
 
 
+  <a id="Egami_Fonts_SubsetOptions_KeepVariations_" data-uid="Egami.Fonts.SubsetOptions.KeepVariations*"></a>
+
+  <h3 id="Egami_Fonts_SubsetOptions_KeepVariations" data-uid="Egami.Fonts.SubsetOptions.KeepVariations">
+  KeepVariations
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L139"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether a variable TrueType face's subset stays variable, with every axis of the full face: fvar, avar, STAT and
+(with the cvt) cvar as the face has them; gvar with each kept glyph's variation data; HVAR, VVAR and MVAR with their
+variation stores cut to the rows the kept glyphs use; and, with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a>, GDEF's variation store cut the
+same way, the GPOS and GDEF device tables that index it renumbered, and the feature variations kept. Defaults to false, so
+a variable face's subset is a static font at its position. The subset is written from the face's default position, whatever
+position the face passed in is at; a static face's subset is the same either way.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool KeepVariations { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Fonts_SubsetOptions_KeepVariations_examples">Examples</h4>
+  <pre><code class="lang-csharp">// A web font subset that stays variable: every axis, with the kept glyphs' variation data and the layout tables cut down.
+string text = "Headline";
+IReadOnlyList&lt;ushort&gt; glyphs = FontSubsetter.GlyphsFor(face, text.EnumerateRunes().Select(r =&gt; r.Value));
+FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions { KeepVariations = true, LayoutClosure = true });
+Typeface variable = subset.ToTypeface();
+Typeface bold = variable.WithVariations(FontVariation.Weight(700));</code></pre>
+
+
+  <h4 class="section" id="Egami_Fonts_SubsetOptions_KeepVariations_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p><a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_Variations">Variations</a> cannot be set with it, unless every value is its axis's default: pinning or limiting axes in a
+variable subset is not supported yet. CFF2 faces are not supported yet either: <a class="xref" href="Egami.Fonts.FontSubsetter.html#Egami_Fonts_FontSubsetter_Subset_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_UInt16__Egami_Fonts_SubsetOptions_">Subset(Typeface, IEnumerable&lt;ushort&gt;, SubsetOptions?)</a> throws
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a> for them.</p>
+</div>
+
+
+
+
   <a id="Egami_Fonts_SubsetOptions_LayoutClosure_" data-uid="Egami.Fonts.SubsetOptions.LayoutClosure*"></a>
 
   <h3 id="Egami_Fonts_SubsetOptions_LayoutClosure" data-uid="Egami.Fonts.SubsetOptions.LayoutClosure">
   LayoutClosure
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the subset can be shaped again as the full face would be: the kept glyphs gain every glyph GSUB can substitute
@@ -476,7 +526,7 @@ features, and vertical advances and origins are those of the position.
 
   <h3 id="Egami_Fonts_SubsetOptions_LayoutFeatures" data-uid="Egami.Fonts.SubsetOptions.LayoutFeatures">
   LayoutFeatures
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L96"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the layout features a <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a> subset keeps, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for
@@ -552,13 +602,14 @@ Defaults to false.</p>
 
   <h3 id="Egami_Fonts_SubsetOptions_Variations" data-uid="Egami.Fonts.SubsetOptions.Variations">
   Variations
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the position a variable face's subset is written at, applied over the face's own position, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>
-(the default) for the face's position. A variable face's subset is always a static font: glyf with gvar's deltas applied and
-rounded, hmtx from the varied metrics, OS/2 and post with MVAR's values, CFF2 written as CFF with blends resolved, and the
-variation tables left out, so PDF viewers draw the position rather than the default instance.</p>
+(the default) for the face's position. Unless <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations">KeepVariations</a> is set, a variable face's subset is a static
+font: glyf with gvar's deltas applied and rounded, hmtx from the varied metrics, OS/2 and post with MVAR's values, CFF2
+written as CFF with blends resolved, and the variation tables left out, so PDF viewers draw the position rather than the
+default instance.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

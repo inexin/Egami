@@ -37275,6 +37275,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.SubsetOptions.KeepTables
   nameWithType: SubsetOptions.KeepTables
+- uid: Egami.Fonts.SubsetOptions.KeepVariations
+  name: KeepVariations
+  href: api/Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations
+  commentId: P:Egami.Fonts.SubsetOptions.KeepVariations
+  fullName: Egami.Fonts.SubsetOptions.KeepVariations
+  nameWithType: SubsetOptions.KeepVariations
+- uid: Egami.Fonts.SubsetOptions.KeepVariations*
+  name: KeepVariations
+  href: api/Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations_
+  commentId: Overload:Egami.Fonts.SubsetOptions.KeepVariations
+  isSpec: "True"
+  fullName: Egami.Fonts.SubsetOptions.KeepVariations
+  nameWithType: SubsetOptions.KeepVariations
 - uid: Egami.Fonts.SubsetOptions.LayoutClosure
   name: LayoutClosure
   href: api/Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure
