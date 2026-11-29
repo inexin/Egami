@@ -61,6 +61,9 @@ internal sealed class LaidCue(SubtitleStyle style, List<(Path Path, Rgba8 Color)
     /// <summary>The groups of an event with full ASS (per-glyph colors, blur, karaoke, 3D transforms), drawn instead of <see cref="Fills"/>.</summary>
     public List<CueGroup>? Groups { get; init; }
 
+    /// <summary>Whether BorderStyle 3's box is drawn in the outline color: not at Outline 0, where libass draws its shadow alone.</summary>
+    public bool BoxOutlined { get; init; } = true;
+
     /// <summary>BorderStyle 3's box color, for an event with full ASS.</summary>
     public Rgba8 BoxColor { get; init; }
 

@@ -366,8 +366,8 @@ public class SubtitleStyleTests
     [InlineData(ChromaFormat.Yuv444, 12)]
     public void RedTextGetsRedChromaInEveryLayout(ChromaFormat chroma, int bitDepth)
     {
-        // BT.709 limited red: Y 63, Cb 102, Cr 240 at 8 bits.
-        SubtitleDocument document = Cue("RED", Style(primary: "&H000000FF", size: 96));
+        // BT.709 limited red: Y 63, Cb 102, Cr 240 at 8 bits (the script's colors in BT.709, as its YCbCr Matrix says).
+        SubtitleDocument document = Ass("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,RED", Style(primary: "&H000000FF", size: 96), "YCbCr Matrix: TV.709");
         using var renderer = new SubtitleRenderer(document, Options);
         using YuvVideoFrame frame = Frame(chroma, bitDepth, 2);
         renderer.Draw(frame);

@@ -126,6 +126,23 @@ the picture. freezeframes stops, since it replaces frames where V9's freeze adds
 `egami-video freeze` hold a frame), and loudnorm in an edit stops too (alone in `-af` it normalizes, above). `deshake`, `vidstabdetect` (to `-f null`, writing its `result`
 file as Egami.Video's camera motion) and `vidstabtransform` (its `input` and `smoothing`) become `egami-video stabilize`.
 
+## Subtitle burn-in
+
+`-vf subtitles=file` and `-vf ass=file` become `egami-video subs burn`, which draws the cues into the frames with
+Egami.Video.Drawing and encodes them again, copying the sound and the subtitle tracks. subtitles takes `filename` (`f`),
+`original_size`, `fontsdir`, `charenc`, `stream_index` (`si`), `force_style`, `alpha=0` and `wrap_unicode`, by name or in
+ffmpeg's order; ass takes `filename`, `original_size`, `fontsdir`, `alpha=0` and `shaping`. Text is always shaped in full and
+broken by the Unicode rules, so `shaping=simple` and `wrap_unicode=0` only bring a warning. Quote a value with commas or colons
+as ffmpeg wants it: `force_style='FontSize=24,Outline=1'`, `'C\:/subs/film.srt'`.
+
+```sh
+egami-video ffmpeg -i in.mkv -vf subtitles=in.srt burned.mkv
+egami-video ffmpeg -i in.mkv -vf "subtitles=in.srt:force_style='FontSize=24,PrimaryColour=&H0000FFFF'" -c:v ffv1 yellow.mkv
+```
+
+With yadif or bwdif in front it deinterlaces first. With other filters (scale, fade, overlay …), or in `-filter_complex`, the
+line is an edit (below) with the subtitles effect, drawn on the edit's frames after the filters before it.
+
 ## Deinterlacing
 
 `-vf yadif` and `-vf bwdif` become `--deinterlace adaptive`, Egami.Video's motion-adaptive deinterlacer. Their options map as
@@ -147,7 +164,7 @@ ffmpeg mode takes `-i`, `-f`, `-y`, `-n`, `-ss`, `-to`, `-t`, `-itsoffset`, `-fr
 `-qscale:v`, `-g`, `-level 3`, `-coder`, `-context`, `-slices`, `-slicecrc` (the last five with `-c:v ffv1`), `-ar`, `-b:a`, `-ab`, `-ac`, `-sample_fmt`, `-metadata`, `-map_metadata`, `-map_chapters`, `-vf`, `-filter:v`, `-lavfi` and
 `-filter_complex` (psnr, ssim, showwavespic, showspectrumpic and the editing filters), `-af` and `-filter:a` (detection, audio and editing filters), `-loop 1` before an image, `-segment_time`, `-segment_times`, `-movflags` (faststart, frag_keyframe, empty_moov and default_base_moof), `-frag_duration` (with frag_keyframe), `-update`, `-progress`, `-stats`, `-nostats`,
 `-stats_period`, `-hide_banner`, `-loglevel`, `-v` and `-nostdin`, with `pipe:` and `%d` patterns. The filters are scale, crop,
-pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile, yadif and bwdif, and with `-f null` the detection filters above; the
+pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile, yadif, bwdif, subtitles and ass, and with `-f null` the detection filters above; the
 `-f lavfi` sources are testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc. Codecs: `copy`, `mjpeg`, `ffv1` and `rawvideo` for video, `flac`,
 `alac`, `libopus` (or `opus`), `aac`, `libfdk_aac` and the `pcm_` codecs for audio.
 

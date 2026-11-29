@@ -457,7 +457,8 @@ internal static class EditCommands
             try
             {
                 // Clip paths in the file are relative to the file's folder.
-                edit = VideoEdit.FromJson(File.ReadAllText(path), Effect, Path.GetDirectoryName(path));
+                string? folder = Path.GetDirectoryName(path);
+                edit = VideoEdit.FromJson(File.ReadAllText(path), text => Effect(text, folder, session), folder);
             }
             catch (FormatException error)
             {
@@ -477,8 +478,19 @@ internal static class EditCommands
     }
 
     /// <summary>Turns an effect's name, egami run step text such as <c>blur 8 + sharpen</c>, into an effect that runs the steps.</summary>
-    internal static EditEffect Effect(string text)
+    internal static EditEffect Effect(string text) => Effect(text, null, null);
+
+    /// <summary>
+    /// Turns an effect's name into an effect: <c>subtitles file [options]</c> burns subtitles in (paths relative to
+    /// <paramref name="folder"/>), anything else is egami run step text.
+    /// </summary>
+    internal static EditEffect Effect(string text, string? folder, VideoSession? session)
     {
+        if (SubsBurnCommand.IsEffect(text))
+        {
+            return SubsBurnCommand.Effect(text, folder, session);
+        }
+
         RunCommand.Parsed parsed = RunCommand.Parse(text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         if (parsed.Inputs.Count > 0 || parsed.Steps.Count == 0)
         {

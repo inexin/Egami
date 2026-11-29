@@ -127,6 +127,22 @@ public class SubtitleRendererTests
         Assert.InRange(top, 280, bottom);
     }
 
+    [Theory]
+    [InlineData("", 98)]
+    [InlineData("YCbCr Matrix: TV.601", 98)]
+    [InlineData("YCbCr Matrix: TV.709", 73)]
+    [InlineData("YCbCr Matrix: None", 73)]
+    public void TakesAssColorsInTheScriptsYCbCrMatrix(string info, int luma)
+    {
+        // A BT.709 frame; FFmpeg 8.1's subtitles filter writes the box of &HFF00DF at these luma samples.
+        SubtitleDocument document = Ass("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello world",
+            "Default,DejaVu Sans,48,&H00FF00DF,&H000000FF,&H00FF00DF,&H00000000,0,0,0,0,100,100,0,0,3,4,0,2,20,20,40,1", info);
+        using var renderer = new SubtitleRenderer(document, Options);
+        using YuvVideoFrame frame = Frame(ChromaFormat.Yuv420, 8, 2);
+        renderer.Draw(frame);
+        Assert.Equal(luma, MaxLuma(frame.Raster));
+    }
+
     [Fact]
     public void LeavesFramesWithoutCuesAlone()
     {
@@ -217,6 +233,50 @@ public class SubtitleRendererTests
         }
 
         Assert.True(red > 2000, $"{red} red box pixels");
+    }
+
+    [Theory]
+    [InlineData("Boxed")]
+    [InlineData("{\\blur1}Boxed")]
+    public void BorderStyleThreeAtOutlineZeroDrawsTheShadowBoxAlone(string text)
+    {
+        // FFmpeg 8.1's subtitles filter draws no box in the outline color at Outline 0, and the shadow box in the back color.
+        SubtitleDocument document = Ass($"Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{text}",
+            "Default,DejaVu Sans,48,&H00FFFFFF,&H000000FF,&H000000FF,&H00FF0000,0,0,0,0,100,100,0,0,3,0,5,2,20,20,40,1");
+        using var renderer = new SubtitleRenderer(document, Options);
+        using Raster<Rgba8> raster = Raster.Create(1920, 1080, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(raster, MediaTime.FromSeconds(2));
+        int red = 0, blue = 0;
+        for (int y = 0; y < raster.Height; y++)
+        {
+            foreach (Rgba8 p in raster.Row(y))
+            {
+                red += p.R > 128 && p.G < 64 && p.B < 64 ? 1 : 0;
+                blue += p.B > 128 && p.R < 64 && p.G < 64 ? 1 : 0;
+            }
+        }
+
+        Assert.Equal(0, red);
+        Assert.True(blue > 2000, $"{blue} blue box pixels");
+    }
+
+    [Theory]
+    [InlineData("Arial", "Liberation Sans")]
+    [InlineData("Times New Roman", "Liberation Serif")]
+    [InlineData("Courier New", "Liberation Mono")]
+    [InlineData("No Such Font", "Liberation Sans")]
+    public void SubstituteFontsStandInAtTheSameWidths(string font, string drawn)
+    {
+        var warnings = new List<MediaWarning>();
+        var context = MediaContext.Default with { Warnings = warnings.Add };
+        SubtitleDocument document = Ass("Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Stand-in",
+            $"Default,{font},48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,20,20,40,1");
+        using var renderer = new SubtitleRenderer(document, new SubtitleRenderOptions { UseSystemFonts = false, Fallback = Egami.Fonts.Substitutes.SubstituteFonts.Collection }, context);
+        using Raster<Rgba8> raster = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(raster, MediaTime.FromSeconds(2));
+        MediaWarning warning = Assert.Single(warnings, w => w.Code == "subtitle-font-missing");
+        Assert.Contains($"\"{drawn}\" is used instead", warning.Message, StringComparison.Ordinal);
+        Assert.True(Lines(raster).Count == 1);
     }
 
     [Fact]

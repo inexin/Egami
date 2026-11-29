@@ -19,6 +19,7 @@ Namespaces: `Egami.Video.Subtitles.Rendering` (`SubtitleRenderer`, `SubtitleRend
 - `SubtitleRenderer.FromTrack(path, track, options, context)`: a file's subtitle track, with the fonts attached to it.
 - `new SubtitleBurnIn(...)`: the same as an `IVideoFilter`; it copies the frames sent to it.
 - `renderer.AsEffect()` with `EditEffect.Of`: burn subtitles into a `VideoEdit`.
+- From a shell: `egami-video subs burn in.mkv subs.srt out.mkv` (Egami.Video.Cli), and `-vf subtitles=` in its ffmpeg mode.
 
 ## Samples
 
@@ -42,6 +43,10 @@ As a filter:
 
 {{sample SubtitleBurnIn.cs#burnin-filter}}
 
+Egami.Fonts.Substitutes for Arial, Times New Roman and the other common fonts on a server without them:
+
+{{sample SubtitleBurnIn.cs#burnin-fallback}}
+
 A Matroska file's track and its attached fonts:
 
 {{sample SubtitleBurnIn.cs#burnin-track}}
@@ -56,14 +61,16 @@ Full ASS (turns, blur, `\t`, karaoke, a clipped drawing):
 
 ## Common mistakes
 
-- Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts`, and watch
-  `MediaContext.Warnings` for `subtitle-font-missing`.
+- Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts` (or Egami.Fonts.Substitutes
+  as `Fallback`), and watch `MediaContext.Warnings` for `subtitle-font-missing`.
 - Making a renderer per frame. Cues are drawn once and kept; a new renderer draws them again each time.
 - Sharing one renderer between threads. Use one per thread, or lock (the edit effect locks for you).
 - Expecting vertical WebVTT cues or ruby to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
 - Expecting an animated cue (`\t`, karaoke) to cost nothing per frame: it is drawn again whenever its look changes.
 - Loading a Matroska track with `SubtitleDocument` and then a renderer: the attached fonts are lost. Use `FromTrack`.
 - Disposing the frame `Draw` drew into before writing it. `Draw` changes the frame in place.
+- Expecting ASS colors in the frame's matrix. A script without a `YCbCr Matrix` line has them in BT.601, as FFmpeg does; write
+  `YCbCr Matrix: TV.709`, or `None` for the frame's own.
 
 ## More
 

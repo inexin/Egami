@@ -22,6 +22,7 @@
     <None Include="../video/corpus/**/*" LinkBase="corpus" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ffmpeg-lines.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="ffmpeg-edit-lines.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fonts/DejaVuSans.ttf" Link="fonts/DejaVuSans.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

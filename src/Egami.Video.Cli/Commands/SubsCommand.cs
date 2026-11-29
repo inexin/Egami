@@ -17,12 +17,13 @@ internal static class SubsCommand
 {
     public static Command Create(VideoSession session)
     {
-        Command command = new("subs", "Convert SRT, WebVTT and ASS files, shift and sync their timing, and copy subtitle tracks out of and into media files.");
+        Command command = new("subs", "Convert SRT, WebVTT and ASS files, shift and sync their timing, copy subtitle tracks out of and into media files, and burn them into the picture.");
         command.Subcommands.Add(Convert(session));
         command.Subcommands.Add(Shift(session));
         command.Subcommands.Add(Sync(session));
         command.Subcommands.Add(Extract(session));
         command.Subcommands.Add(Embed(session));
+        command.Subcommands.Add(SubsBurnCommand.Create(session));
         return command;
     }
 

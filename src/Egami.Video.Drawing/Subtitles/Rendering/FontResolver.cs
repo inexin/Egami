@@ -113,7 +113,9 @@ internal sealed class FontResolver
         FontFamily? family = Find(name);
         if (family is null)
         {
-            family = _fallback is not null && _fallback.TryGetFamily(name, out FontFamily substitute) ? substitute : Default();
+            family = _fallback is not null && (_fallback.TryGetFamily(name, out FontFamily substitute) || (MetricMatch(name) is { } match && _fallback.TryGetFamily(match, out substitute)))
+                ? substitute
+                : Default();
             _context.Warnings?.Invoke(new MediaWarning("subtitle-font-missing", family is null
                 ? $"The font \"{name}\" was not found, and there are no fonts to draw with instead: its text is left out."
                 : $"The font \"{name}\" was not found; \"{family.Name}\" is used instead."));
@@ -158,7 +160,7 @@ internal sealed class FontResolver
         _defaultResolved = true;
         if (_fallback is not null && _fallback.Families.Count > 0)
         {
-            return _default = _fallback.TryGetFamily("Arial", out FontFamily arial) ? arial : _fallback.Families[0];
+            return _default = _fallback.TryGetFamily("Arial", out FontFamily arial) || _fallback.TryGetFamily("Liberation Sans", out arial) ? arial : _fallback.Families[0];
         }
 
         _default = Find("sans-serif");
@@ -171,6 +173,22 @@ internal sealed class FontResolver
         }
 
         return _default;
+    }
+
+    /// <summary>
+    /// The open family drawn at the widths of a common font a script names, as Egami.Fonts.Substitutes has them: Liberation
+    /// Sans for Arial and Helvetica, Liberation Serif for Times New Roman, Liberation Mono for Courier New, Carlito for Calibri
+    /// and Caladea for Cambria; <see langword="null"/> for other names.
+    /// </summary>
+    private static string? MetricMatch(string name)
+    {
+        string key = new([.. name.Where(char.IsLetter).Select(char.ToLowerInvariant)]);
+        return key.StartsWith("arial", StringComparison.Ordinal) || key.StartsWith("helvetica", StringComparison.Ordinal) ? "Liberation Sans"
+            : key.StartsWith("times", StringComparison.Ordinal) ? "Liberation Serif"
+            : key.StartsWith("courier", StringComparison.Ordinal) ? "Liberation Mono"
+            : key.StartsWith("calibri", StringComparison.Ordinal) ? "Carlito"
+            : key.StartsWith("cambria", StringComparison.Ordinal) ? "Caladea"
+            : null;
     }
 
     private static GenericFamily? Generic(string name) => name.ToLowerInvariant() switch

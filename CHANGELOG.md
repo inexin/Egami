@@ -696,9 +696,28 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
   sheets through Egami.Css, as W3C WebVTT gives them.
 - Fonts attached to a Matroska file are used before the others, and `SubtitleRenderer.FromTrack` reads a file's subtitle track
   with them.
+- With Egami.Fonts.Substitutes as `Fallback`, a missing Arial or Helvetica is drawn in Liberation Sans, Times New Roman in
+  Liberation Serif, Courier New in Liberation Mono, Calibri in Carlito and Cambria in Caladea, at the same widths; any other
+  missing font in Liberation Sans. Before, every missing font took the collection's first family.
+- BorderStyle 3 at Outline 0 draws its shadow box alone, as FFmpeg's subtitles filter does; before, the box in the outline
+  color was drawn too.
+- An ASS script's colors go into SD and HD frames as its `YCbCr Matrix` line says (TV.601 or PC.601, TV.709 or PC.709, `None`
+  for the frame's own; BT.601 when there is none), as FFmpeg's subtitles filter has them. Before, they always took the
+  frame's matrix.
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the
+  video again, copying the sound and the subtitle tracks: a subtitle file, or a media file's text subtitle track
+  (`--subtitle-track`, the video's own when no file is named) with its attached fonts. It takes `--fonts-dir`,
+  `--force-style` (ASS style fields, as ffmpeg's force_style), `--original-size`, `--no-system-fonts`, `--encoding`, and
+  the encoder and deinterlace options of `run`. Egami.Fonts.Substitutes stands in for missing common fonts unless
+  `--no-substitutes`.
+- ffmpeg mode takes `-vf subtitles=` and `-vf ass=` with filename, original_size, fontsdir, charenc, stream_index (si),
+  force_style, alpha=0, wrap_unicode and shaping, as `subs burn`; with other filters, or in `-filter_complex`, they are an
+  edit with the subtitles effect.
+- Edit files take the effect `subtitles file [options]`, which draws subtitles over what it is on, its paths read from the
+  edit file's folder.
 - A .mov output, and `--format mov` (or qt, quicktime), is a QuickTime movie (`MovFormat`) instead of MP4; `--format mp4`
   still writes MP4 whatever the extension. In ffmpeg mode, `-f mov` writes QuickTime and `-f mp4` MP4. `--fragment` to a
   .mov still writes fragmented MP4, as QuickTime has no fragmented layout.
