@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
+using Egami.Colors;
 using Egami.Pixels;
 
 namespace Egami.Video.Codecs.Ffv1;
@@ -85,7 +86,7 @@ internal sealed class Ffv1VideoEncoder : IVideoEncoder
             {
                 Start(layout);
                 _color = planes.Color;
-                Track = Track with { FieldOrder = frame.FieldOrder };
+                Track = Track with { FieldOrder = frame.FieldOrder, Color = ColorOf(frame, planes, layout) };
             }
             else if (layout != _layout)
             {
@@ -140,6 +141,32 @@ internal sealed class Ffv1VideoEncoder : IVideoEncoder
         return deep
             ? YuvRaster.FromRaster(pixels, ChromaFormat.Yuv444, 16, color, pixels.Layout.HasAlpha)
             : YuvRaster.FromRaster(pixels, ChromaFormat.Yuv444, color, pixels.Layout.HasAlpha);
+    }
+
+    /// <summary>
+    /// The track's color: FFV1 carries none (RFC 9043), so the container must say it, or a full-range source (such as Motion
+    /// JPEG's JFIF planes) would be read back as limited range. YCbCr is coded as it is, so its color is the frame's, else the
+    /// planes'. RGB keeps the frame's tag only when it says RGB (matrix 0), and none otherwise, as before.
+    /// </summary>
+    private static ColorCodePoints? ColorOf(VideoFrame frame, YuvRaster planes, Layout layout)
+    {
+        if (layout.Rgb)
+        {
+            return frame.Color is { MatrixCoefficients: 0 } rgb ? rgb : null;
+        }
+
+        if (frame.Color is { } color)
+        {
+            return color;
+        }
+
+        int matrix = planes.Color.Matrix switch
+        {
+            YuvMatrix.Bt709 => 1,
+            YuvMatrix.Bt2020Ncl => 9,
+            _ => 6,
+        };
+        return new ColorCodePoints(2, 2, (byte)matrix, planes.Color.Range == YuvRange.Full);
     }
 
     private Layout LayoutOf(YuvRaster planes)

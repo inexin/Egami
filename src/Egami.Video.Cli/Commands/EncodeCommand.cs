@@ -192,17 +192,16 @@ internal static class EncodeCommand
                     MediaTime time = settings.Rate is null && source.KeepsTimes ? frame.Timestamp : new MediaTime(index, frameRate.Reciprocal());
                     try
                     {
-                        if (frame.FieldOrder != FieldOrder.Progressive)
+                        if (frame is YuvVideoFrame yuv)
                         {
-                            // An interlaced frame keeps its field order, which the track and the encoder state. The wrapper borrows
-                            // the frame's planes or pixels, so it is not disposed.
-                            writer.WriteFrame(frame is YuvVideoFrame interlaced
-                                ? new YuvVideoFrame(interlaced.Raster, time) { FieldOrder = frame.FieldOrder }
-                                : new VideoFrame<Rgba8>(((VideoFrame<Rgba8>)frame).Raster, time) { FieldOrder = frame.FieldOrder });
+                            // Decoded planes keep their field order and color code points, which the track and the encoder state
+                            // (a full-range Motion JPEG source stays full range). The wrapper borrows the planes, so it is not disposed.
+                            writer.WriteFrame(new YuvVideoFrame(yuv.Raster, time, null, yuv.Color) { FieldOrder = frame.FieldOrder, Hdr = yuv.Hdr });
                         }
-                        else if (frame is YuvVideoFrame yuv)
+                        else if (frame.FieldOrder != FieldOrder.Progressive)
                         {
-                            writer.WriteFrame(yuv.Raster, time);
+                            // An interlaced frame keeps its field order. The wrapper borrows the frame's pixels, so it is not disposed.
+                            writer.WriteFrame(new VideoFrame<Rgba8>(((VideoFrame<Rgba8>)frame).Raster, time) { FieldOrder = frame.FieldOrder });
                         }
                         else
                         {

@@ -14,7 +14,8 @@ namespace Egami.Video.Codecs;
 /// </summary>
 /// <remarks>
 /// FFV1 carries no color information, so the frame's color comes from the container (<see cref="VideoTrackInfo.Color"/>), or is
-/// BT.601 limited range when it says nothing. Broken data follows <see cref="VideoDecoderOptions.Errors"/> and is reported through
+/// BT.601 limited range when it says nothing; the encoder states its frames' color in the track for the container to write
+/// (Matroska does, AVI cannot). Broken data follows <see cref="VideoDecoderOptions.Errors"/> and is reported through
 /// the Egami context's diagnostics as <c>Ffv1.SliceCrc</c> (a slice's CRC does not match), <c>Ffv1.ConfigCrc</c> (the
 /// configuration record's CRC does not match), <c>Ffv1.CorruptFrame</c> (a slice or frame cannot be read) or
 /// <c>Ffv1.MissingReference</c> (a non-keyframe with no keyframe before it). In <see cref="DecodeErrorMode.Conceal"/> mode a

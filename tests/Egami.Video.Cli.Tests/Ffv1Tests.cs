@@ -22,6 +22,19 @@ public sealed class Ffv1Tests
     }
 
     [Fact]
+    public void EncodeKeepsAFullRangeSourceFullRange()
+    {
+        // A Motion JPEG source is full range (JFIF); FFV1 carries no range, so the Matroska track must say it.
+        using Tool tool = new();
+        EncodeTests.MakeImages(tool, "in", 2, 64, 48);
+        ToolRun jpeg = tool.Run("encode", "in/*.png", "--codec", "mjpeg", "-o", "source.avi");
+        Assert.True(jpeg.Code == 0, jpeg.Error);
+        ToolRun run = tool.Run("encode", "source.avi", "--codec", "ffv1", "-o", "clip.mkv");
+        Assert.True(run.Code == 0, run.Error);
+        Assert.True(EncodeTests.Video(tool.PathOf("clip.mkv")).Color?.FullRange);
+    }
+
+    [Fact]
     public void EncodeTakesTheExpertOptions()
     {
         using Tool tool = new();
