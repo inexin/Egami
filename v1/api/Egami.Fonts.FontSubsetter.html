@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Fonts_FontSubsetter" data-uid="Egami.Fonts.FontSubsetter" class="text-break">
-Class FontSubsetter  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L190"><i class="bi bi-code-slash"></i></a>
+Class FontSubsetter  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L205"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -176,7 +176,7 @@ whether a face may be subsetted and embedded.</p>
 
   <h3 id="Egami_Fonts_FontSubsetter_GlyphsFor_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_Int32__" data-uid="Egami.Fonts.FontSubsetter.GlyphsFor(Egami.Fonts.Typeface,System.Collections.Generic.IEnumerable{System.Int32})">
   GlyphsFor(Typeface, IEnumerable&lt;int&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L209"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L224"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the glyphs that draw characters as the shaper does: the glyph of each one the face maps; for one the face lacks, the
@@ -233,7 +233,7 @@ FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Retai
 
   <h3 id="Egami_Fonts_FontSubsetter_Subset_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_UInt16__Egami_Fonts_SubsetOptions_" data-uid="Egami.Fonts.FontSubsetter.Subset(Egami.Fonts.Typeface,System.Collections.Generic.IEnumerable{System.UInt16},Egami.Fonts.SubsetOptions)">
   Subset(Typeface, IEnumerable&lt;ushort&gt;, SubsetOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L452"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L470"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a subset of a face.</p>
@@ -292,8 +292,11 @@ bool restricted = face.Embedding.HasFlag(FontEmbedding.Restricted);</code></pre>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p>The format needs outlines of the other kind, such as CFF output from a TrueType face; <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a>
-is set with bare CFF output; or <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations">KeepVariations</a> is set with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_Variations">Variations</a>
-away from the defaults, or with bare CFF output.</p>
+is set with bare CFF output; or <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations">KeepVariations</a> is set with bare CFF output and leaves an axis variable.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p><a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations">KeepVariations</a> pins some axes of a face whose avar version 2 table moves an axis left at the pins,
+or a pinned axis along the axes left.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>A kept glyph's data cannot be read; or, with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a>, a GDEF, GSUB or GPOS table is damaged.</p>
@@ -306,7 +309,7 @@ away from the defaults, or with bare CFF output.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L190" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L205" class="edit-link">Edit this page</a>
         </div>
 
 

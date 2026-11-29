@@ -358,7 +358,7 @@ glyphs, which are renumbered from 0, so the text shapes as with the full font (l
 <code>--no-layout</code> keeps only the mapped glyphs, without those tables, for the smallest file. <code>--retain-gids</code> keeps every glyph's
 id, with empty glyphs in the gaps, for a tool that refers to glyphs by id. A variable font becomes a static font at its
 default position, or at <code>--variation wght=700,wdth=90</code>; <code>--keep-variations</code> keeps a variable font's axes, so the
-subset is a variable font. <code>--no-hinting</code> leaves out TrueType and CFF hinting, <code>--name-prefix</code> prefixes
+subset is a variable font, and with <code>--variation</code> pins the axes it names and keeps the others. <code>--no-hinting</code> leaves out TrueType and CFF hinting, <code>--name-prefix</code> prefixes
 the PostScript name and <code>--face</code> picks a font of a collection. It prints one line per font: the glyphs kept of the total,
 the asked characters the font lacks (characters in <code>--unicodes</code> ranges keep whatever the font has) and the sizes, and warns
 when the subset leaves out color or bitmap tables, or (with <code>--no-layout</code>) vertical, kern or MATH tables.</li>
