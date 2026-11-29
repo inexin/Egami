@@ -164,6 +164,18 @@ public class SubtitleAssTests
     }
 
     [Fact]
+    public void DrawingsBetweenItalicAndUprightTextAndHugeScalesDraw()
+    {
+        // A drawing in italic text before upright text (a fuzz crash), and scales of 1e26 %, drawn as 100 times and quickly (a fuzz hang).
+        (int L, int T, int R, int B) mixed = Ink(Draw("{\\an7\\pos(100,100)\\i1}Slanted {\\p1}m 0 0 l 50 0 50 50{\\p0}{\\i0} upright", 0.5));
+        Assert.True(mixed.R > mixed.L);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        (int L, int T, int R, int B) huge = Ink(Draw("{\\an7\\pos(10,10)\\fscx1e26\\fscy1e26}Huge", 0.5));
+        Assert.True(huge.R > huge.L);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"{watch.Elapsed}");
+    }
+
+    [Fact]
     public void NestedTransformsLoadQuickly()
     {
         // A \t inside a \t animates nothing and is skipped, not read level by level, which overflowed the stack.

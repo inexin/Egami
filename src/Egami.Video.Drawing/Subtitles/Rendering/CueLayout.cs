@@ -107,7 +107,7 @@ internal sealed partial class CueLayout
         double fontScale = _script.Css ? 1 : scaleY;
         double stretch = _script.LayoutRes is Size authored && authored.Width > 0 && authored.Height > 0
             ? ((double)width / authored.Width) / ((double)height / authored.Height) : 1;
-        double styleScaleX = style.ScaleX, styleScaleY = style.ScaleY;
+        double styleScaleX = AssOverrides.Scale(style.ScaleX), styleScaleY = AssOverrides.Scale(style.ScaleY);
         if (looks is not null && FirstLook(spans, looks) is AssLook firstLook)
         {
             // The cue's scale is its first span's; spans scaled otherwise are scaled relative to it.
@@ -220,7 +220,7 @@ internal sealed partial class CueLayout
 
         if (!_script.Css)
         {
-            runs = ItalicOverhangs(all, runs, paragraph);
+            runs = ItalicOverhangs(all, runs, paragraph, holders);
         }
 
         // Lines: each hard break (\N) starts a segment, and each segment wraps to the margins.
@@ -977,7 +977,7 @@ internal sealed partial class CueLayout
     /// glyphs (spaces) to the last glyph with ink and raises that glyph's advance to its ink's right edge when the ink reaches
     /// further, before the letter spacing; an italic "f" before an upright space gets the room its overhang takes.
     /// </summary>
-    private static List<(int Start, int Length, TextStyle Style)> ItalicOverhangs(string text, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph)
+    private static List<(int Start, int Length, TextStyle Style)> ItalicOverhangs(string text, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph, Placeholder[] holders)
     {
         static bool Italic(TextStyle style) => style.FontStyle is { Slant: not FontSlant.Upright };
 
@@ -1003,7 +1003,7 @@ internal sealed partial class CueLayout
         var reach = new float[text.Length];
         var inked = new bool[text.Length];
         List<StyleSpan> spans = runs.ConvertAll(r => new StyleSpan(r.Start, r.Length, r.Style));
-        TextLayout layout = Paragraph.Create(new RichText(text, spans), paragraph).Layout(float.PositiveInfinity);
+        TextLayout layout = Paragraph.Create(new RichText(text, spans, holders), paragraph).Layout(float.PositiveInfinity);
         foreach (TextLine line in layout.Lines)
         {
             foreach (LayoutRun run in line.Runs)

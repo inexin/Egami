@@ -127,8 +127,8 @@ internal sealed class AssLook
         Italic = style.Italic;
         Underline = style.Underline;
         Strikeout = style.Strikeout;
-        ScaleX = style.ScaleX;
-        ScaleY = style.ScaleY;
+        ScaleX = AssOverrides.Scale(style.ScaleX);
+        ScaleY = AssOverrides.Scale(style.ScaleY);
         Spacing = style.Spacing;
         RotateX = 0;
         RotateY = 0;
@@ -504,14 +504,14 @@ internal sealed class AssOverrides
                 look.FontSize = Math.Max(1, look.FontSize * (1 + (v / 10)));
                 break;
             case AssTag.ScaleX:
-                look.ScaleX = Mix(look.ScaleX, Math.Max(0, v), k);
+                look.ScaleX = Mix(look.ScaleX, Scale(v), k);
                 break;
             case AssTag.ScaleY:
-                look.ScaleY = Mix(look.ScaleY, Math.Max(0, v), k);
+                look.ScaleY = Mix(look.ScaleY, Scale(v), k);
                 break;
             case AssTag.ScaleReset:
-                look.ScaleX = Mix(look.ScaleX, style.ScaleX, k);
-                look.ScaleY = Mix(look.ScaleY, style.ScaleY, k);
+                look.ScaleX = Mix(look.ScaleX, Scale(style.ScaleX), k);
+                look.ScaleY = Mix(look.ScaleY, Scale(style.ScaleY), k);
                 break;
             case AssTag.Spacing:
                 look.Spacing = Mix(look.Spacing, v, k);
@@ -683,6 +683,12 @@ internal sealed class AssOverrides
         AssTag.Clip => true,
         _ => false,
     };
+
+    /// <summary>
+    /// A scale in percent as drawn: 0 to 10000 (100 times). Larger ones only make glyphs far bigger than any frame, whose outlines
+    /// take minutes to flatten; NaN is 0.
+    /// </summary>
+    internal static double Scale(double percent) => percent > 0 ? Math.Min(percent, 10_000) : 0;
 
     private static byte MixByte(byte from, byte to, double k) => k >= 1 ? to : (byte)Math.Clamp((int)(((1 - k) * from) + (k * to)), 0, 255);
 

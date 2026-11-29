@@ -671,6 +671,7 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
   spacing, weights, colors, alphas, borders and shadows. Animated cues are drawn again only when their look changes.
 - `\r` resets only the look: a clip, `\org`, `\q` and karaoke before it in the block still hold, as in libass. A `\t`
   inside a `\t` is skipped (a line of nested ones overflowed the stack while loading).
+- Scales (`ScaleX`, `ScaleY`, `\fscx`, `\fscy`) are drawn up to 10000 %: larger ones took minutes to flatten.
 - Synthetic bold is grown one glyph at a time and kept per face, so a long bold line lays out in well under a second, not
   several.
 - Placement: ASS `\pos`, `\move` and `\fad`/`\fade`, and collision stacking of cues shown together, as libass does them.
