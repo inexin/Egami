@@ -419,15 +419,17 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepVariations" data-uid="Egami.Fonts.SubsetOptions.KeepVariations">
   KeepVariations
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L139"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets whether a variable TrueType face's subset stays variable, with every axis of the full face: fvar, avar, STAT and
-(with the cvt) cvar as the face has them; gvar with each kept glyph's variation data; HVAR, VVAR and MVAR with their
-variation stores cut to the rows the kept glyphs use; and, with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a>, GDEF's variation store cut the
-same way, the GPOS and GDEF device tables that index it renumbered, and the feature variations kept. Defaults to false, so
-a variable face's subset is a static font at its position. The subset is written from the face's default position, whatever
-position the face passed in is at; a static face's subset is the same either way.</p>
+  <div class="markdown level1 summary"><p>Gets whether a variable face's subset stays variable, with every axis of the full face: fvar, avar, STAT and (with the
+cvt) cvar as the face has them; for TrueType, gvar with each kept glyph's variation data; for CFF2, a CFF2 table with the
+kept charstrings, their blends and vsindex unchanged, the subroutines they call, the font dicts they use and the variation
+store; HVAR, VVAR and MVAR with their variation stores cut to the rows the kept glyphs use; and, with
+<a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a>, GDEF's variation store cut the same way, the GPOS and GDEF device tables that index it
+renumbered, and the feature variations kept. Defaults to false, so a variable face's subset is a static font at its
+position. The subset is written from the face's default position, whatever position the face passed in is at; a static
+face's subset is the same either way. Needs sfnt output.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -458,8 +460,9 @@ Typeface bold = variable.WithVariations(FontVariation.Weight(700));</code></pre>
 
   <h4 class="section" id="Egami_Fonts_SubsetOptions_KeepVariations_remarks">Remarks</h4>
   <div class="markdown level1 remarks"><p><a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_Variations">Variations</a> cannot be set with it, unless every value is its axis's default: pinning or limiting axes in a
-variable subset is not supported yet. CFF2 faces are not supported yet either: <a class="xref" href="Egami.Fonts.FontSubsetter.html#Egami_Fonts_FontSubsetter_Subset_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_UInt16__Egami_Fonts_SubsetOptions_">Subset(Typeface, IEnumerable&lt;ushort&gt;, SubsetOptions?)</a> throws
-<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a> for them.</p>
+variable subset is not supported yet. With <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_DropHinting">DropHinting</a>, a CFF2 subset's stems and hint masks come out of its
+charstrings byte by byte; where that cannot be done (a subroutine whose hints some calls would drop and others keep), the
+charstrings and Private DICTs keep their hints.</p>
 </div>
 
 

@@ -646,16 +646,20 @@ ushort[] glyphs = [.. &quot;Hello&quot;.Select(c =&gt; face.GetGlyph(c))];
 FontSubset hinted = FontSubsetter.Subset(face, glyphs);
 FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { DropHinting = true });
 </code></pre><h3 id="variable-subsets">Variable subsets</h3>
-<p><code>SubsetOptions.KeepVariations</code> keeps a variable TrueType face's axes, for a web page that varies the font: the subset is a
-variable font with every axis of the full face. fvar, avar (version 2 too) and STAT are copied as they are, and cvar with the cvt;
+<p><code>SubsetOptions.KeepVariations</code> keeps a variable face's axes, for a web page that varies the font: the subset is a variable font
+with every axis of the full face. fvar, avar (version 2 too) and STAT are copied as they are, and cvar with the cvt;
 gvar keeps each kept glyph's variation data in the new glyph order; HVAR, VVAR and MVAR keep only the rows of their variation
 stores that the kept glyphs and values use, with the regions those rows need and each row as narrow as its deltas allow, and
 HVAR's advance map rewritten for the new glyph ids, or left out when the implicit one is smaller. With <code>LayoutClosure</code>, GDEF's
 variation store is cut the same way and the GPOS and GDEF device tables that index it are renumbered, and the feature variations
 stay, with the lookups their substitutes name. The name table keeps the axis and instance names fvar and STAT refer to.</p>
+<p>A CFF2 face's subset is CFF2 too: the kept charstrings as they are, blends and <code>vsindex</code> included, the subroutines they call
+renumbered, FDSelect and the font dicts cut to the ones the kept glyphs use, each Private DICT kept with its blends, and the
+variation store copied; <code>DropHinting</code> strips the hints from the charstrings and Private DICTs. It needs sfnt output (OTF, WOFF or
+WOFF2): bare CFF has no place for the variation tables, so <code>SubsetFormat.BareCff</code> throws <code>ArgumentException</code>.</p>
 <p>At every position the kept glyphs draw, measure and shape as the full face's do, and fontTools' instancer makes the same static
 fonts of it as Egami does. For a Latin page the subsets of the Noto Sans and Noto Serif variable test fonts are within 0.2 % of
-pyftsubset's.</p>
+pyftsubset's, and those of Source Sans 3 and Source Serif 4 within 3.5 %.</p>
 <pre><code class="lang-csharp">// A web font subset that stays variable: every axis, with the kept glyphs' variation data and the layout tables cut down.
 string text = &quot;Headline&quot;;
 IReadOnlyList&lt;ushort&gt; glyphs = FontSubsetter.GlyphsFor(face, text.EnumerateRunes().Select(r =&gt; r.Value));
@@ -664,8 +668,7 @@ Typeface variable = subset.ToTypeface();
 Typeface bold = variable.WithVariations(FontVariation.Weight(700));
 </code></pre>
 <p>The subset is written from the face's default position, whatever position the face passed in is at. <code>SubsetOptions.Variations</code>
-cannot pin or limit axes in it yet (it throws <code>ArgumentException</code> unless every value is its axis's default), and a CFF2 face
-throws <code>NotSupportedException</code>.</p>
+cannot pin or limit axes in it yet (it throws <code>ArgumentException</code> unless every value is its axis's default).</p>
 <h2 id="web-fonts">Web fonts</h2>
 <p><code>WebFontWriter.Write</code> writes a face, a subset or font data as a web font: WOFF2 by default, WOFF 1.0 or EOT with
 <code>WebFontOptions.Format</code>. Both keep every table, so the file reads back as the font it came from; WOFF2 stores glyf and loca in its
