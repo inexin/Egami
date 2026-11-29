@@ -264,7 +264,8 @@ public static class FontSubsetter
             return true;
         }
 
-        foreach (int c in characters)
+        // An array is walked as a span, without an enumerator.
+        foreach (int c in characters is int[] array ? array : [.. characters])
         {
             if (c is 0x200C or 0x200D or 0x034F or 0x25CC ||
                 UnicodeData.GetGeneralCategory(c) is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark or System.Globalization.UnicodeCategory.EnclosingMark ||

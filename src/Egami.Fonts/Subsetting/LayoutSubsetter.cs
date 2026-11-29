@@ -1,7 +1,6 @@
 // After HarfBuzz's hb-subset-plan-layout.cc and the subset methods of hb-ot-layout-common.hh, hb-ot-layout-gsubgpos.hh and
 // OT/Layout/GDEF/GDEF.hh (MIT; see THIRD-PARTY-NOTICES.md), with fontTools' subset
 // module as a second reference.
-using System.Text;
 
 using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
@@ -267,66 +266,105 @@ internal sealed class LayoutTableWriter
             return;
         }
 
+        // Compared in place, so nothing is allocated unless two features are alike.
         int list = Off16(d, 0, 6);
-        var first = new Dictionary<string, int>(StringComparer.Ordinal);
-        var written = new List<int>(_features.Count);
-        var representative = new Dictionary<int, int>(_features.Count);
-        var key = new StringBuilder();
+        bool any = false;
         foreach (int index in _features)
         {
-            int feature = Off16(d, list, list + 2 + (index * 6) + 4);
-            if (_variations >= 0 && _table.FindFeatureSubstitute(_variations, index) is int substitute and not 0)
+            if (Representative(list, index) != index)
             {
-                feature = substitute;
-            }
-
-            uint tag = _table.GetFeatureTag(index);
-            if (feature != 0 && ParamsSize(Off16(d, feature, feature), tag) != 0)
-            {
-                representative[index] = index;
-                written.Add(index);
-                continue;
-            }
-
-            key.Clear().Append(tag);
-            int count = feature == 0 ? 0 : U16(d, feature + 2);
-            for (int i = 0; i < count; i++)
-            {
-                // The lookups the feature is written with: those the subset drops are left out.
-                if (MapLookup(U16(d, feature + 4 + (i * 2))) is int kept and >= 0)
-                {
-                    key.Append(',').Append(kept);
-                }
-            }
-
-            if (first.TryGetValue(key.ToString(), out int same))
-            {
-                representative[index] = same;
-            }
-            else
-            {
-                first[key.ToString()] = index;
-                representative[index] = index;
-                written.Add(index);
+                any = true;
+                break;
             }
         }
 
-        if (written.Count == _features.Count)
+        if (!any)
         {
             return;
         }
 
-        _written = written;
-        var now = new Dictionary<int, int>(written.Count);
-        foreach (int index in written)
-        {
-            now[index] = now.Count;
-        }
-
+        var written = new List<int>(_features.Count);
+        var now = new Dictionary<int, int>(_features.Count);
         foreach (int index in _features)
         {
-            _featureMap[index] = now[representative[index]];
+            int same = Representative(list, index);
+            if (same == index)
+            {
+                now[index] = written.Count;
+                written.Add(index);
+            }
+
+            _featureMap[index] = now[same];
         }
+
+        _written = written;
+    }
+
+    // The first feature written alike to the one at index (itself when none is): the same tag, no parameters and the same kept
+    // lookups in order.
+    private int Representative(int list, int index)
+    {
+        foreach (int other in _features)
+        {
+            if (other == index)
+            {
+                return index;
+            }
+
+            if (Alike(list, other, index))
+            {
+                return other;
+            }
+        }
+
+        return index;
+    }
+
+    private bool Alike(int list, int a, int b)
+    {
+        if (_table.GetFeatureTag(a) != _table.GetFeatureTag(b))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> d = D;
+        int fa = FeatureAt(list, a), fb = FeatureAt(list, b);
+        uint tag = _table.GetFeatureTag(a);
+        if ((fa != 0 && ParamsSize(Off16(d, fa, fa), tag) != 0) || (fb != 0 && ParamsSize(Off16(d, fb, fb), tag) != 0))
+        {
+            return false;
+        }
+
+        // The lookups each is written with: those the subset drops are left out.
+        int ca = fa == 0 ? 0 : U16(d, fa + 2), cb = fb == 0 ? 0 : U16(d, fb + 2);
+        int i = 0, j = 0;
+        while (true)
+        {
+            int la = -1, lb = -1;
+            while (i < ca && (la = MapLookup(U16(d, fa + 4 + (i++ * 2)))) < 0)
+            {
+            }
+
+            while (j < cb && (lb = MapLookup(U16(d, fb + 4 + (j++ * 2)))) < 0)
+            {
+            }
+
+            if (la != lb)
+            {
+                return false;
+            }
+
+            if (la < 0)
+            {
+                return true;
+            }
+        }
+    }
+
+    private int FeatureAt(int list, int index)
+    {
+        int feature = Off16(D, list, list + 2 + (index * 6) + 4);
+        return _variations >= 0 && _table.FindFeatureSubstitute(_variations, index) is int substitute and not 0 ? substitute : feature;
     }
 
     private int MapLookup(int old) => _lookupMap.TryGetValue(old, out int now) ? now : -1;

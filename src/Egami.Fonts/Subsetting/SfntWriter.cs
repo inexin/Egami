@@ -509,7 +509,8 @@ internal static class SfntWriter
     /// </summary>
     public static (byte[] Hmtx, byte[] Hhea) Metrics(Typeface face, ushort[] oldIds, Dictionary<ushort, ushort> map, bool retain, int[]? advances = null, int[]? bearings = null)
     {
-        int[] advance = new int[oldIds.Length], lsb = new int[oldIds.Length];
+        int[] pooled = System.Buffers.ArrayPool<int>.Shared.Rent(oldIds.Length * 2);
+        Span<int> advance = pooled.AsSpan(0, oldIds.Length), lsb = pooled.AsSpan(oldIds.Length, oldIds.Length);
         int advanceMax = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
@@ -531,6 +532,8 @@ internal static class SfntWriter
 
             w.U16(lsb[i]);
         }
+
+        System.Buffers.ArrayPool<int>.Shared.Return(pooled);
 
         Tables.HheaTable? h = face.Hhea;
         FontExtents e = face.Extents;

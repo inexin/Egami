@@ -393,7 +393,8 @@ internal static class MetricsSubsetter
         Func<int, int?> yMax = StaticYMax(tables);
         if (vertical.HasVmtx && face.TryGetTable(s_vhea, out ReadOnlyMemory<byte> vhea) && vhea.Length >= 36)
         {
-            int[] advances = new int[glyphCount], bearings = new int[glyphCount];
+            int[] pooled = System.Buffers.ArrayPool<int>.Shared.Rent(glyphCount * 2);
+            Span<int> advances = pooled.AsSpan(0, glyphCount), bearings = pooled.AsSpan(glyphCount, glyphCount);
             int advanceMax = 0;
             for (int now = 0; now < glyphCount; now++)
             {
@@ -432,6 +433,8 @@ internal static class MetricsSubsetter
 
                 vmtx.U16(bearings[now]);
             }
+
+            System.Buffers.ArrayPool<int>.Shared.Return(pooled);
 
             byte[] header = vhea[..36].ToArray();
             header[10] = (byte)(advanceMax >> 8);
