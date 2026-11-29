@@ -4,7 +4,10 @@ using Egami.Fonts;
 
 namespace Egami.Fonts.Benchmarks;
 
-/// <summary>Subsets of the committed CFF test fonts for a line of text: a CFF2 instance, and a CFF font with and without hints.</summary>
+/// <summary>
+/// Subsets of the committed test fonts for a line of text: a CFF2 instance, a CFF font with and without hints, and a TrueType
+/// font, a TrueType variable font's instance and its variable subset, each with its layout tables.
+/// </summary>
 [MemoryDiagnoser]
 public class SubsetBenchmarks
 {
@@ -15,6 +18,10 @@ public class SubsetBenchmarks
     private int[] _characters = [];
     private ushort[] _serifGlyphs = [];
     private ushort[] _sourceGlyphs = [];
+    private Typeface _noto = null!;
+    private Typeface _notoVariable = null!;
+    private ushort[] _notoGlyphs = [];
+    private ushort[] _notoVariableGlyphs = [];
 
     [GlobalSetup]
     public void Setup()
@@ -25,6 +32,10 @@ public class SubsetBenchmarks
         _characters = [.. Text.Distinct().Select(c => (int)c)];
         _serifGlyphs = [.. _characters.Select(c => _serifAt800.GetGlyph(c))];
         _sourceGlyphs = [.. _characters.Select(c => _source.GetGlyph(c))];
+        _noto = Typeface.FromFile(Path.Combine(fonts, "NotoSans-Regular.ttf"));
+        _notoVariable = Typeface.FromFile(Path.Combine(fonts, "derived", "NotoSans-VF-subset.ttf"));
+        _notoGlyphs = [.. _characters.Select(c => _noto.GetGlyph(c))];
+        _notoVariableGlyphs = [.. _characters.Select(c => _notoVariable.GetGlyph(c))];
     }
 
     /// <summary>A CFF2 face's static instance, with its layout tables.</summary>
@@ -36,6 +47,17 @@ public class SubsetBenchmarks
 
     [Benchmark]
     public int CffWithoutHints() => FontSubsetter.Subset(_source, _sourceGlyphs, new SubsetOptions { DropHinting = true }).Data.Length;
+
+    [Benchmark]
+    public int TrueType() => FontSubsetter.Subset(_noto, _notoGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true }).Data.Length;
+
+    /// <summary>A TrueType variable face's static instance at weight 700.</summary>
+    [Benchmark]
+    public int TrueTypeInstance() => FontSubsetter.Subset(_notoVariable, _notoVariableGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, Variations = [FontVariation.Weight(700)] }).Data.Length;
+
+    /// <summary>The same face's subset with its axes kept.</summary>
+    [Benchmark]
+    public int TrueTypeVariable() => FontSubsetter.Subset(_notoVariable, _notoVariableGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, KeepVariations = true }).Data.Length;
 
     private static string Root()
     {

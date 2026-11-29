@@ -16,14 +16,14 @@ internal static class MetricsSubsetter
     private static readonly FontTag s_vmtx = new("vmtx");
     private static readonly FontTag s_vorg = new("VORG");
 
-    public static void Write(Typeface face, Dictionary<ushort, ushort> map, bool retain, SortedDictionary<uint, byte[]> tables)
+    public static void Write(Typeface face, Dictionary<ushort, ushort> map, bool retain, SortedDictionary<uint, byte[]> tables, bool varied)
     {
         if (face.TryGetTable(Tags.Kern, out ReadOnlyMemory<byte> kern) && Kern(kern.Span, map, retain) is byte[] written)
         {
             tables[Tags.Kern.Value] = written;
         }
 
-        Vertical(face, map, retain, tables);
+        Vertical(face, map, retain, tables, varied);
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ internal static class MetricsSubsetter
     /// vhea and vmtx with a long metric for every glyph, and VORG with the kept glyphs' origins, as the shaper reads them; at a
     /// variation position with the varied advances and origins, rounded.
     /// </summary>
-    private static void Vertical(Typeface face, Dictionary<ushort, ushort> map, bool retain, SortedDictionary<uint, byte[]> tables)
+    private static void Vertical(Typeface face, Dictionary<ushort, ushort> map, bool retain, SortedDictionary<uint, byte[]> tables, bool varied)
     {
         VerticalTables vertical = VerticalTables.For(face);
         if (!vertical.HasVmtx && !vertical.HasVorg)
@@ -200,7 +200,6 @@ internal static class MetricsSubsetter
             oldOf[now] = old;
         }
 
-        bool varied = face.IsVariable;
         ShapeFont? font = varied ? new ShapeFont(face) : null;
         Func<int, int?> yMax = StaticYMax(tables);
         if (vertical.HasVmtx && face.TryGetTable(s_vhea, out ReadOnlyMemory<byte> vhea) && vhea.Length >= 36)

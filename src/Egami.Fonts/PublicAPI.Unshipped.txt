@@ -1,84 +1,31 @@
 #nullable enable
-Egami.Fonts.WebFontFormat
-Egami.Fonts.WebFontFormat.Woff = 0 -> Egami.Fonts.WebFontFormat
-Egami.Fonts.WebFontFormat.Woff2 = 1 -> Egami.Fonts.WebFontFormat
-Egami.Fonts.WebFontOptions
-Egami.Fonts.WebFontOptions.Context.get -> Egami.EgamiContext?
-Egami.Fonts.WebFontOptions.Context.init -> void
-Egami.Fonts.WebFontOptions.Format.get -> Egami.Fonts.WebFontFormat
-Egami.Fonts.WebFontOptions.Format.init -> void
-Egami.Fonts.WebFontOptions.Metadata.get -> string?
-Egami.Fonts.WebFontOptions.Metadata.init -> void
-Egami.Fonts.WebFontOptions.PrivateData.get -> System.ReadOnlyMemory<byte>?
-Egami.Fonts.WebFontOptions.PrivateData.init -> void
-Egami.Fonts.WebFontOptions.TransformGlyf.get -> bool
-Egami.Fonts.WebFontOptions.TransformGlyf.init -> void
-Egami.Fonts.WebFontOptions.TransformHmtx.get -> bool
-Egami.Fonts.WebFontOptions.TransformHmtx.init -> void
-Egami.Fonts.WebFontOptions.WebFontOptions() -> void
-Egami.Fonts.WebFontWriter
-static Egami.Fonts.WebFontOptions.Default.get -> Egami.Fonts.WebFontOptions!
-static Egami.Fonts.WebFontWriter.Write(Egami.Fonts.FontSubset! subset, Egami.Fonts.WebFontOptions? options = null) -> byte[]!
-static Egami.Fonts.WebFontWriter.Write(Egami.Fonts.Typeface! face, Egami.Fonts.WebFontOptions? options = null) -> byte[]!
-static Egami.Fonts.WebFontWriter.Write(Egami.Fonts.Typeface! face, System.IO.Stream! stream, Egami.Fonts.WebFontOptions? options = null) -> void
-static Egami.Fonts.WebFontWriter.Write(System.ReadOnlyMemory<byte> data, Egami.Fonts.WebFontOptions? options = null) -> byte[]!
-Egami.Fonts.WebFontOptions.<Clone>$() -> Egami.Fonts.WebFontOptions!
-Egami.Fonts.WebFontOptions.Equals(Egami.Fonts.WebFontOptions? other) -> bool
-override Egami.Fonts.WebFontOptions.Equals(object? obj) -> bool
-override Egami.Fonts.WebFontOptions.GetHashCode() -> int
-override Egami.Fonts.WebFontOptions.ToString() -> string!
-static Egami.Fonts.WebFontOptions.operator !=(Egami.Fonts.WebFontOptions? left, Egami.Fonts.WebFontOptions? right) -> bool
-static Egami.Fonts.WebFontOptions.operator ==(Egami.Fonts.WebFontOptions? left, Egami.Fonts.WebFontOptions? right) -> bool
-Egami.Fonts.Layout.ParagraphStyle.SpaceShrink.get -> float
-Egami.Fonts.Layout.ParagraphStyle.SpaceShrink.init -> void
-Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks.get -> bool
-Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks.init -> void
-Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces.get -> bool
-Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces.init -> void
 Egami.Fonts.FontFileKind.Eot = 6 -> Egami.Fonts.FontFileKind
-Egami.Fonts.WebFontFormat.Eot = 2 -> Egami.Fonts.WebFontFormat
-Egami.Fonts.WebFontOptions.RootString.get -> string?
-Egami.Fonts.WebFontOptions.RootString.init -> void
-Egami.Fonts.WebFontOptions.XorFontData.get -> bool
-Egami.Fonts.WebFontOptions.XorFontData.init -> void
-Egami.Fonts.SubsetOptions.Characters.get -> System.Collections.Generic.IReadOnlyCollection<int>?
-Egami.Fonts.SubsetOptions.Characters.init -> void
-Egami.Fonts.SubsetOptions.DropHinting.get -> bool
-Egami.Fonts.SubsetOptions.DropHinting.init -> void
-Egami.Fonts.WebFontReader
-static Egami.Fonts.WebFontReader.ToSfnt(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null) -> byte[]!
-static Egami.Fonts.FontSubsetter.GlyphsFor(Egami.Fonts.Typeface! face, System.Collections.Generic.IEnumerable<int>! codePoints) -> System.Collections.Generic.IReadOnlyList<ushort>!
-Egami.Fonts.Layout.WordDictionaries
-Egami.Fonts.Layout.WordDictionaries.Add(Egami.Fonts.Unicode.Script script, Egami.Fonts.Layout.WordDictionary! dictionary) -> void
-Egami.Fonts.Layout.WordDictionaries.IsReadOnly.get -> bool
-Egami.Fonts.Layout.WordDictionaries.Scripts.get -> System.Collections.Generic.IReadOnlyCollection<Egami.Fonts.Unicode.Script>!
-Egami.Fonts.Layout.WordDictionaries.TryGet(Egami.Fonts.Unicode.Script script, out Egami.Fonts.Layout.WordDictionary? dictionary) -> bool
-Egami.Fonts.Layout.WordDictionaries.WordDictionaries() -> void
-Egami.Fonts.Layout.WordDictionaries.WordDictionaries(Egami.Fonts.Layout.WordDictionaries! source) -> void
-Egami.Fonts.Layout.WordDictionary
-Egami.Fonts.Layout.WordDictionary.Contains(System.ReadOnlySpan<char> word) -> bool
-Egami.Fonts.Layout.WordDictionary.Count.get -> int
-Egami.Fonts.Layout.WordDictionary.Save(System.IO.Stream! stream) -> void
-Egami.Fonts.Layout.WordDictionary.WithWords(System.Collections.Generic.IEnumerable<string!>! words) -> Egami.Fonts.Layout.WordDictionary!
-static Egami.Fonts.Layout.WordDictionaries.BuiltIn.get -> Egami.Fonts.Layout.WordDictionaries!
-static Egami.Fonts.Layout.WordDictionaries.None.get -> Egami.Fonts.Layout.WordDictionaries!
-static Egami.Fonts.Layout.WordDictionary.FromWords(System.Collections.Generic.IEnumerable<string!>! words) -> Egami.Fonts.Layout.WordDictionary!
-static Egami.Fonts.Layout.WordDictionary.Load(System.IO.Stream! stream) -> Egami.Fonts.Layout.WordDictionary!
+Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.Circle = 2 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.Custom = 6 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.Dot = 1 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.DoubleCircle = 3 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.None = 0 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.Sesame = 5 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisMark.Triangle = 4 -> Egami.Fonts.Layout.EmphasisMark
+Egami.Fonts.Layout.EmphasisPosition
+Egami.Fonts.Layout.EmphasisPosition.Over = 0 -> Egami.Fonts.Layout.EmphasisPosition
+Egami.Fonts.Layout.EmphasisPosition.Under = 1 -> Egami.Fonts.Layout.EmphasisPosition
+Egami.Fonts.Layout.LayoutRun.Annotation.get -> int
+Egami.Fonts.Layout.LayoutRunKind.Emphasis = 5 -> Egami.Fonts.Layout.LayoutRunKind
+Egami.Fonts.Layout.LayoutRunKind.Ruby = 4 -> Egami.Fonts.Layout.LayoutRunKind
 Egami.Fonts.Layout.LineBreakOptions.Dictionaries.get -> Egami.Fonts.Layout.WordDictionaries?
 Egami.Fonts.Layout.LineBreakOptions.Dictionaries.init -> void
-static Egami.Fonts.Unicode.TextSegmenter.Words(System.ReadOnlySpan<char> text, Egami.Fonts.Layout.WordDictionaries? dictionaries) -> Egami.Fonts.Unicode.DictionaryWordEnumerator
-Egami.Fonts.Unicode.DictionaryWordEnumerator
-Egami.Fonts.Unicode.DictionaryWordEnumerator.Current.get -> Egami.Fonts.Unicode.TextSegment
-Egami.Fonts.Unicode.DictionaryWordEnumerator.DictionaryWordEnumerator() -> void
-Egami.Fonts.Unicode.DictionaryWordEnumerator.GetEnumerator() -> Egami.Fonts.Unicode.DictionaryWordEnumerator
-Egami.Fonts.Unicode.DictionaryWordEnumerator.MoveNext() -> bool
-Egami.Fonts.Unicode.DictionaryWordEnumerator.Dispose() -> void
-Egami.Fonts.SubsetOptions.LayoutFeatures.get -> System.Collections.Generic.IReadOnlyList<Egami.Fonts.FontTag>?
-Egami.Fonts.SubsetOptions.LayoutFeatures.init -> void
-Egami.Fonts.Layout.LayoutRun.Annotation.get -> int
-Egami.Fonts.Layout.LayoutRunKind.Ruby = 4 -> Egami.Fonts.Layout.LayoutRunKind
+Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks.get -> bool
+Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks.init -> void
+Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.get -> float?
+Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.init -> void
 Egami.Fonts.Layout.ParagraphStyle.Ruby.get -> Egami.Fonts.Layout.RubyOptions!
 Egami.Fonts.Layout.ParagraphStyle.Ruby.init -> void
+Egami.Fonts.Layout.ParagraphStyle.SpaceShrink.get -> float
+Egami.Fonts.Layout.ParagraphStyle.SpaceShrink.init -> void
+Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces.get -> bool
+Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces.init -> void
 Egami.Fonts.Layout.RichText.RichText(string! text, System.Collections.Generic.IEnumerable<Egami.Fonts.Layout.StyleSpan>? spans, System.Collections.Generic.IEnumerable<Egami.Fonts.Layout.Placeholder>? placeholders, System.Collections.Generic.IEnumerable<Egami.Fonts.Layout.RubyAnnotation!>? ruby) -> void
 Egami.Fonts.Layout.RichText.Ruby.get -> System.Collections.Generic.IReadOnlyList<Egami.Fonts.Layout.RubyAnnotation!>!
 Egami.Fonts.Layout.RichTextBuilder.AddRuby(Egami.Fonts.Layout.RubyAnnotation! annotation) -> Egami.Fonts.Layout.RichTextBuilder!
@@ -130,31 +77,6 @@ Egami.Fonts.Layout.RubyPosition
 Egami.Fonts.Layout.RubyPosition.InterCharacter = 2 -> Egami.Fonts.Layout.RubyPosition
 Egami.Fonts.Layout.RubyPosition.Over = 0 -> Egami.Fonts.Layout.RubyPosition
 Egami.Fonts.Layout.RubyPosition.Under = 1 -> Egami.Fonts.Layout.RubyPosition
-Egami.Fonts.Layout.TextLayout.GetRubyBounds(int annotationIndex) -> Egami.Fonts.TextBounds
-Egami.Fonts.Layout.TextLine.AnnotationRuns.get -> System.Collections.Generic.IReadOnlyList<Egami.Fonts.Layout.LayoutRun!>!
-override Egami.Fonts.Layout.RubyAnnotation.Equals(object? obj) -> bool
-override Egami.Fonts.Layout.RubyAnnotation.GetHashCode() -> int
-override Egami.Fonts.Layout.RubyAnnotation.ToString() -> string!
-override Egami.Fonts.Layout.RubyOptions.Equals(object? obj) -> bool
-override Egami.Fonts.Layout.RubyOptions.GetHashCode() -> int
-override Egami.Fonts.Layout.RubyOptions.ToString() -> string!
-static Egami.Fonts.Layout.RubyAnnotation.operator !=(Egami.Fonts.Layout.RubyAnnotation? left, Egami.Fonts.Layout.RubyAnnotation? right) -> bool
-static Egami.Fonts.Layout.RubyAnnotation.operator ==(Egami.Fonts.Layout.RubyAnnotation? left, Egami.Fonts.Layout.RubyAnnotation? right) -> bool
-static Egami.Fonts.Layout.RubyOptions.Default.get -> Egami.Fonts.Layout.RubyOptions!
-static Egami.Fonts.Layout.RubyOptions.operator !=(Egami.Fonts.Layout.RubyOptions? left, Egami.Fonts.Layout.RubyOptions? right) -> bool
-static Egami.Fonts.Layout.RubyOptions.operator ==(Egami.Fonts.Layout.RubyOptions? left, Egami.Fonts.Layout.RubyOptions? right) -> bool
-Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.Circle = 2 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.Custom = 6 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.Dot = 1 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.DoubleCircle = 3 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.None = 0 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.Sesame = 5 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisMark.Triangle = 4 -> Egami.Fonts.Layout.EmphasisMark
-Egami.Fonts.Layout.EmphasisPosition
-Egami.Fonts.Layout.EmphasisPosition.Over = 0 -> Egami.Fonts.Layout.EmphasisPosition
-Egami.Fonts.Layout.EmphasisPosition.Under = 1 -> Egami.Fonts.Layout.EmphasisPosition
-Egami.Fonts.Layout.LayoutRunKind.Emphasis = 5 -> Egami.Fonts.Layout.LayoutRunKind
 Egami.Fonts.Layout.TextCombine
 Egami.Fonts.Layout.TextCombine.Equals(Egami.Fonts.Layout.TextCombine other) -> bool
 Egami.Fonts.Layout.TextCombine.Kind.get -> Egami.Fonts.Layout.TextCombineKind
@@ -164,6 +86,8 @@ Egami.Fonts.Layout.TextCombineKind
 Egami.Fonts.Layout.TextCombineKind.All = 1 -> Egami.Fonts.Layout.TextCombineKind
 Egami.Fonts.Layout.TextCombineKind.Digits = 2 -> Egami.Fonts.Layout.TextCombineKind
 Egami.Fonts.Layout.TextCombineKind.None = 0 -> Egami.Fonts.Layout.TextCombineKind
+Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces.get -> bool
+Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces.init -> void
 Egami.Fonts.Layout.TextEmphasis
 Egami.Fonts.Layout.TextEmphasis.<Clone>$() -> Egami.Fonts.Layout.TextEmphasis!
 Egami.Fonts.Layout.TextEmphasis.Color.get -> Egami.Pixels.Rgba8?
@@ -180,14 +104,83 @@ Egami.Fonts.Layout.TextEmphasis.Paint.init -> void
 Egami.Fonts.Layout.TextEmphasis.Position.get -> Egami.Fonts.Layout.EmphasisPosition
 Egami.Fonts.Layout.TextEmphasis.Position.init -> void
 Egami.Fonts.Layout.TextEmphasis.TextEmphasis() -> void
+Egami.Fonts.Layout.TextLayout.GetRubyBounds(int annotationIndex) -> Egami.Fonts.TextBounds
+Egami.Fonts.Layout.TextLine.AnnotationRuns.get -> System.Collections.Generic.IReadOnlyList<Egami.Fonts.Layout.LayoutRun!>!
 Egami.Fonts.Layout.TextStyle.CombineUpright.get -> Egami.Fonts.Layout.TextCombine?
 Egami.Fonts.Layout.TextStyle.CombineUpright.init -> void
 Egami.Fonts.Layout.TextStyle.Emphasis.get -> Egami.Fonts.Layout.TextEmphasis?
 Egami.Fonts.Layout.TextStyle.Emphasis.init -> void
+Egami.Fonts.Layout.WordDictionaries
+Egami.Fonts.Layout.WordDictionaries.Add(Egami.Fonts.Unicode.Script script, Egami.Fonts.Layout.WordDictionary! dictionary) -> void
+Egami.Fonts.Layout.WordDictionaries.IsReadOnly.get -> bool
+Egami.Fonts.Layout.WordDictionaries.Scripts.get -> System.Collections.Generic.IReadOnlyCollection<Egami.Fonts.Unicode.Script>!
+Egami.Fonts.Layout.WordDictionaries.TryGet(Egami.Fonts.Unicode.Script script, out Egami.Fonts.Layout.WordDictionary? dictionary) -> bool
+Egami.Fonts.Layout.WordDictionaries.WordDictionaries() -> void
+Egami.Fonts.Layout.WordDictionaries.WordDictionaries(Egami.Fonts.Layout.WordDictionaries! source) -> void
+Egami.Fonts.Layout.WordDictionary
+Egami.Fonts.Layout.WordDictionary.Contains(System.ReadOnlySpan<char> word) -> bool
+Egami.Fonts.Layout.WordDictionary.Count.get -> int
+Egami.Fonts.Layout.WordDictionary.Save(System.IO.Stream! stream) -> void
+Egami.Fonts.Layout.WordDictionary.WithWords(System.Collections.Generic.IEnumerable<string!>! words) -> Egami.Fonts.Layout.WordDictionary!
+Egami.Fonts.SubsetOptions.Characters.get -> System.Collections.Generic.IReadOnlyCollection<int>?
+Egami.Fonts.SubsetOptions.Characters.init -> void
+Egami.Fonts.SubsetOptions.DropHinting.get -> bool
+Egami.Fonts.SubsetOptions.DropHinting.init -> void
+Egami.Fonts.SubsetOptions.KeepVariations.get -> bool
+Egami.Fonts.SubsetOptions.KeepVariations.init -> void
+Egami.Fonts.SubsetOptions.LayoutFeatures.get -> System.Collections.Generic.IReadOnlyList<Egami.Fonts.FontTag>?
+Egami.Fonts.SubsetOptions.LayoutFeatures.init -> void
+Egami.Fonts.Unicode.DictionaryWordEnumerator
+Egami.Fonts.Unicode.DictionaryWordEnumerator.Current.get -> Egami.Fonts.Unicode.TextSegment
+Egami.Fonts.Unicode.DictionaryWordEnumerator.DictionaryWordEnumerator() -> void
+Egami.Fonts.Unicode.DictionaryWordEnumerator.Dispose() -> void
+Egami.Fonts.Unicode.DictionaryWordEnumerator.GetEnumerator() -> Egami.Fonts.Unicode.DictionaryWordEnumerator
+Egami.Fonts.Unicode.DictionaryWordEnumerator.MoveNext() -> bool
+Egami.Fonts.WebFontFormat
+Egami.Fonts.WebFontFormat.Eot = 2 -> Egami.Fonts.WebFontFormat
+Egami.Fonts.WebFontFormat.Woff = 0 -> Egami.Fonts.WebFontFormat
+Egami.Fonts.WebFontFormat.Woff2 = 1 -> Egami.Fonts.WebFontFormat
+Egami.Fonts.WebFontOptions
+Egami.Fonts.WebFontOptions.<Clone>$() -> Egami.Fonts.WebFontOptions!
+Egami.Fonts.WebFontOptions.Context.get -> Egami.EgamiContext?
+Egami.Fonts.WebFontOptions.Context.init -> void
+Egami.Fonts.WebFontOptions.Equals(Egami.Fonts.WebFontOptions? other) -> bool
+Egami.Fonts.WebFontOptions.Format.get -> Egami.Fonts.WebFontFormat
+Egami.Fonts.WebFontOptions.Format.init -> void
+Egami.Fonts.WebFontOptions.Metadata.get -> string?
+Egami.Fonts.WebFontOptions.Metadata.init -> void
+Egami.Fonts.WebFontOptions.PrivateData.get -> System.ReadOnlyMemory<byte>?
+Egami.Fonts.WebFontOptions.PrivateData.init -> void
+Egami.Fonts.WebFontOptions.RootString.get -> string?
+Egami.Fonts.WebFontOptions.RootString.init -> void
+Egami.Fonts.WebFontOptions.TransformGlyf.get -> bool
+Egami.Fonts.WebFontOptions.TransformGlyf.init -> void
+Egami.Fonts.WebFontOptions.TransformHmtx.get -> bool
+Egami.Fonts.WebFontOptions.TransformHmtx.init -> void
+Egami.Fonts.WebFontOptions.WebFontOptions() -> void
+Egami.Fonts.WebFontOptions.XorFontData.get -> bool
+Egami.Fonts.WebFontOptions.XorFontData.init -> void
+Egami.Fonts.WebFontReader
+Egami.Fonts.WebFontWriter
+override Egami.Fonts.Layout.RubyAnnotation.Equals(object? obj) -> bool
+override Egami.Fonts.Layout.RubyAnnotation.GetHashCode() -> int
+override Egami.Fonts.Layout.RubyAnnotation.ToString() -> string!
+override Egami.Fonts.Layout.RubyOptions.Equals(object? obj) -> bool
+override Egami.Fonts.Layout.RubyOptions.GetHashCode() -> int
+override Egami.Fonts.Layout.RubyOptions.ToString() -> string!
 override Egami.Fonts.Layout.TextCombine.GetHashCode() -> int
 override Egami.Fonts.Layout.TextEmphasis.Equals(object? obj) -> bool
 override Egami.Fonts.Layout.TextEmphasis.GetHashCode() -> int
 override Egami.Fonts.Layout.TextEmphasis.ToString() -> string!
+override Egami.Fonts.WebFontOptions.Equals(object? obj) -> bool
+override Egami.Fonts.WebFontOptions.GetHashCode() -> int
+override Egami.Fonts.WebFontOptions.ToString() -> string!
+static Egami.Fonts.FontSubsetter.GlyphsFor(Egami.Fonts.Typeface! face, System.Collections.Generic.IEnumerable<int>! codePoints) -> System.Collections.Generic.IReadOnlyList<ushort>!
+static Egami.Fonts.Layout.RubyAnnotation.operator !=(Egami.Fonts.Layout.RubyAnnotation? left, Egami.Fonts.Layout.RubyAnnotation? right) -> bool
+static Egami.Fonts.Layout.RubyAnnotation.operator ==(Egami.Fonts.Layout.RubyAnnotation? left, Egami.Fonts.Layout.RubyAnnotation? right) -> bool
+static Egami.Fonts.Layout.RubyOptions.Default.get -> Egami.Fonts.Layout.RubyOptions!
+static Egami.Fonts.Layout.RubyOptions.operator !=(Egami.Fonts.Layout.RubyOptions? left, Egami.Fonts.Layout.RubyOptions? right) -> bool
+static Egami.Fonts.Layout.RubyOptions.operator ==(Egami.Fonts.Layout.RubyOptions? left, Egami.Fonts.Layout.RubyOptions? right) -> bool
 static Egami.Fonts.Layout.TextCombine.All.get -> Egami.Fonts.Layout.TextCombine
 static Egami.Fonts.Layout.TextCombine.Digits(int maxDigits) -> Egami.Fonts.Layout.TextCombine
 static Egami.Fonts.Layout.TextCombine.None.get -> Egami.Fonts.Layout.TextCombine
@@ -195,9 +188,18 @@ static Egami.Fonts.Layout.TextCombine.operator !=(Egami.Fonts.Layout.TextCombine
 static Egami.Fonts.Layout.TextCombine.operator ==(Egami.Fonts.Layout.TextCombine left, Egami.Fonts.Layout.TextCombine right) -> bool
 static Egami.Fonts.Layout.TextEmphasis.operator !=(Egami.Fonts.Layout.TextEmphasis? left, Egami.Fonts.Layout.TextEmphasis? right) -> bool
 static Egami.Fonts.Layout.TextEmphasis.operator ==(Egami.Fonts.Layout.TextEmphasis? left, Egami.Fonts.Layout.TextEmphasis? right) -> bool
+static Egami.Fonts.Layout.WordDictionaries.BuiltIn.get -> Egami.Fonts.Layout.WordDictionaries!
+static Egami.Fonts.Layout.WordDictionaries.None.get -> Egami.Fonts.Layout.WordDictionaries!
+static Egami.Fonts.Layout.WordDictionary.FromWords(System.Collections.Generic.IEnumerable<string!>! words) -> Egami.Fonts.Layout.WordDictionary!
+static Egami.Fonts.Layout.WordDictionary.Load(System.IO.Stream! stream) -> Egami.Fonts.Layout.WordDictionary!
+static Egami.Fonts.Unicode.TextSegmenter.Words(System.ReadOnlySpan<char> text, Egami.Fonts.Layout.WordDictionaries? dictionaries) -> Egami.Fonts.Unicode.DictionaryWordEnumerator
+static Egami.Fonts.WebFontOptions.Default.get -> Egami.Fonts.WebFontOptions!
+static Egami.Fonts.WebFontOptions.operator !=(Egami.Fonts.WebFontOptions? left, Egami.Fonts.WebFontOptions? right) -> bool
+static Egami.Fonts.WebFontOptions.operator ==(Egami.Fonts.WebFontOptions? left, Egami.Fonts.WebFontOptions? right) -> bool
+static Egami.Fonts.WebFontReader.ToSfnt(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null) -> byte[]!
+static Egami.Fonts.WebFontWriter.Write(Egami.Fonts.FontSubset! subset, Egami.Fonts.WebFontOptions? options = null) -> byte[]!
+static Egami.Fonts.WebFontWriter.Write(Egami.Fonts.Typeface! face, Egami.Fonts.WebFontOptions? options = null) -> byte[]!
+static Egami.Fonts.WebFontWriter.Write(Egami.Fonts.Typeface! face, System.IO.Stream! stream, Egami.Fonts.WebFontOptions? options = null) -> void
+static Egami.Fonts.WebFontWriter.Write(System.ReadOnlyMemory<byte> data, Egami.Fonts.WebFontOptions? options = null) -> byte[]!
 ~override Egami.Fonts.Layout.TextCombine.Equals(object obj) -> bool
 ~override Egami.Fonts.Layout.TextCombine.ToString() -> string
-Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.get -> float?
-Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.init -> void
-Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces.get -> bool
-Egami.Fonts.Layout.TextDecoration.SkipTrailingSpaces.init -> void

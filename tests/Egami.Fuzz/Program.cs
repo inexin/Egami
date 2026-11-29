@@ -2586,6 +2586,10 @@ static void SubsetFont(Stream stream)
     }
 
     int hash = data.Length > 0 ? data[^1] : 0;
+
+    // Some keep a variable TrueType face's axes, whatever position the face is at (roadmap 2.7.10).
+    bool keep = face.IsVariable && face.Outlines == Egami.Fonts.FontOutlines.TrueType && (hash & 32) != 0;
+    Egami.Fonts.Typeface root = face;
     bool varied = face.IsVariable && (hash & 8) != 0;
     if (varied)
     {
@@ -2597,7 +2601,7 @@ static void SubsetFont(Stream stream)
     // Every other input also writes the layout tables cut down to the kept glyphs (roadmap 2.7.9).
     bool layout = (hash & 4) != 0 && !face.IsBareCff;
     // And some drop the hints, CFF ones rewritten charstring by charstring (roadmap 2.7.10).
-    var options = new Egami.Fonts.SubsetOptions { RetainGlyphIds = (hash & 1) != 0, KeepCmap = (hash & 2) != 0, FontNamePrefix = "FUZZED+", LayoutClosure = layout, DropHinting = (hash & 16) != 0 };
+    var options = new Egami.Fonts.SubsetOptions { RetainGlyphIds = (hash & 1) != 0, KeepCmap = (hash & 2) != 0, FontNamePrefix = "FUZZED+", LayoutClosure = layout, DropHinting = (hash & 16) != 0, KeepVariations = keep };
     Egami.Fonts.FontSubset subset;
     try
     {
@@ -2610,6 +2614,19 @@ static void SubsetFont(Stream stream)
     }
 
     Egami.Fonts.Typeface again = subset.ToTypeface();
+    if (keep)
+    {
+        // A variable subset is written from the default position, so it draws as the face there; at the face's position it draws.
+        face = root;
+        varied = false;
+        Egami.Fonts.Typeface moved = again.WithVariations([.. again.VariationAxes.Select(a => new Egami.Fonts.FontVariation(a.Tag, a.Min + ((a.Max - a.Min) * (hash >> 4) / 15f)))]);
+        foreach (ushort now in subset.GlyphMap.Values)
+        {
+            _ = moved.GetGlyphOutline(now, new RecordingSink());
+            _ = moved.GetAdvance(now);
+        }
+    }
+
     foreach ((ushort old, ushort now) in subset.GlyphMap)
     {
         var a = new RecordingSink();

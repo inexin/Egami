@@ -52,9 +52,10 @@ public sealed record SubsetOptions
 
     /// <summary>
     /// Gets the position a variable face's subset is written at, applied over the face's own position, or <see langword="null"/>
-    /// (the default) for the face's position. A variable face's subset is always a static font: glyf with gvar's deltas applied and
-    /// rounded, hmtx from the varied metrics, OS/2 and post with MVAR's values, CFF2 written as CFF with blends resolved, and the
-    /// variation tables left out, so PDF viewers draw the position rather than the default instance.
+    /// (the default) for the face's position. Unless <see cref="KeepVariations"/> is set, a variable face's subset is a static
+    /// font: glyf with gvar's deltas applied and rounded, hmtx from the varied metrics, OS/2 and post with MVAR's values, CFF2
+    /// written as CFF with blends resolved, and the variation tables left out, so PDF viewers draw the position rather than the
+    /// default instance.
     /// </summary>
     public IReadOnlyList<FontVariation>? Variations { get; init; }
 
@@ -118,6 +119,24 @@ public sealed record SubsetOptions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-unhinted"/>
     /// </example>
     public bool DropHinting { get; init; }
+
+    /// <summary>
+    /// Gets whether a variable TrueType face's subset stays variable, with every axis of the full face: fvar, avar, STAT and
+    /// (with the cvt) cvar as the face has them; gvar with each kept glyph's variation data; HVAR, VVAR and MVAR with their
+    /// variation stores cut to the rows the kept glyphs use; and, with <see cref="LayoutClosure"/>, GDEF's variation store cut the
+    /// same way, the GPOS and GDEF device tables that index it renumbered, and the feature variations kept. Defaults to false, so
+    /// a variable face's subset is a static font at its position. The subset is written from the face's default position, whatever
+    /// position the face passed in is at; a static face's subset is the same either way.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Variations"/> cannot be set with it, unless every value is its axis's default: pinning or limiting axes in a
+    /// variable subset is not supported yet. CFF2 faces are not supported yet either: <see cref="FontSubsetter.Subset"/> throws
+    /// <see cref="NotSupportedException"/> for them.
+    /// </remarks>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-variable"/>
+    /// </example>
+    public bool KeepVariations { get; init; }
 }
 
 /// <summary>A font holding only some glyphs of another, from <see cref="FontSubsetter"/>.</summary>
@@ -417,9 +436,11 @@ public static class FontSubsetter
     /// <returns>The subset with its glyph map.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A glyph id is past the face's glyph count.</exception>
     /// <exception cref="ArgumentException">
-    /// The format needs outlines of the other kind, such as CFF output from a TrueType face; or <see cref="SubsetOptions.LayoutClosure"/>
-    /// is set with bare CFF output.
+    /// The format needs outlines of the other kind, such as CFF output from a TrueType face; <see cref="SubsetOptions.LayoutClosure"/>
+    /// is set with bare CFF output; or <see cref="SubsetOptions.KeepVariations"/> is set with <see cref="SubsetOptions.Variations"/>
+    /// away from the defaults.
     /// </exception>
+    /// <exception cref="NotSupportedException"><see cref="SubsetOptions.KeepVariations"/> is set for a variable CFF2 face.</exception>
     /// <exception cref="CorruptDataException">
     /// A kept glyph's data cannot be read; or, with <see cref="SubsetOptions.LayoutClosure"/>, a GDEF, GSUB or GPOS table is damaged.
     /// </exception>
@@ -431,7 +452,20 @@ public static class FontSubsetter
         ArgumentNullException.ThrowIfNull(face);
         ArgumentNullException.ThrowIfNull(glyphs);
         options ??= SubsetOptions.Default;
-        if (options.Variations is { } variations && face.IsVariable)
+        if (options.KeepVariations && face.IsVariable)
+        {
+            face = face.Root;
+            if (options.Variations is { } pinned && !ReferenceEquals(face.WithVariations([.. pinned]), face))
+            {
+                throw new ArgumentException("KeepVariations keeps every axis whole; pinning axes with Variations is not supported with it yet.", nameof(options));
+            }
+
+            if (face.Outlines != FontOutlines.TrueType)
+            {
+                throw new NotSupportedException("KeepVariations supports TrueType (glyf and gvar) faces; CFF2 faces are not supported yet.");
+            }
+        }
+        else if (options.Variations is { } variations && face.IsVariable)
         {
             face = face.WithVariations([.. variations]);
         }

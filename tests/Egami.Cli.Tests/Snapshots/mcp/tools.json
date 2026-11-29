@@ -2368,7 +2368,11 @@
           },
           "variation": {
             "type": "string",
-            "description": "Where a variable font is instanced, such as wght=700,wdth=90; the subset is always a static font, by default at the font's default position."
+            "description": "Where a variable font is instanced, such as wght=700,wdth=90; the subset is a static font, by default at the font's default position."
+          },
+          "keep_variations": {
+            "type": "boolean",
+            "description": "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it (TrueType variable fonts; not with --variation yet)."
           },
           "no_hinting": {
             "type": "boolean",
