@@ -38,7 +38,7 @@ With the `egami` tool installed too, `egami video info clip.mkv` runs `egami-vid
 | `extract` | One track, attachments or cover art to their own files | `-map 0:a:0 -c copy`, `-dump_attachment` |
 | `embed` | Add tracks, attachments and cover art; set languages and names | `-i a -i b -map 0 -map 1` |
 | `metadata` | Write tags and chapters as JSON, or change them | `-f ffmetadata`, `-metadata` |
-| `subs` | Convert, shift and sync SRT, WebVTT and ASS files; subtitle tracks to and from text files | `ffmpeg -i in.srt out.vtt`, `-itsoffset`, `-c:s mov_text` |
+| `subs` | Convert, shift and sync SRT, WebVTT and ASS files; subtitle tracks to and from text files; burn them into the picture | `ffmpeg -i in.srt out.vtt`, `-itsoffset`, `-c:s mov_text`, `-vf subtitles` |
 | `frames` | Frames as images; Motion JPEG frames as JPEG without decoding | `ffmpeg -i in out-%04d.png` |
 | `encode` | Images, an image sequence, an animated SVG or Y4M into a clip | `ffmpeg -framerate 30 -i %04d.png` |
 | `run` | egami's steps on every frame, then encode | `-vf scale,crop,pad,transpose` |
@@ -185,6 +185,24 @@ egami-video subs embed in.webm --add in.srt=eng -o subtitled.mkv
 egami-video subs extract subtitled.mkv -o subs/{name}.{format}
 egami-video info in.srt
 ```
+
+`subs burn` draws subtitles into the picture, as ffmpeg's `subtitles` and `ass` filters do, and encodes the video again (in its
+own codec when Egami.Video encodes it, else Motion JPEG, or the one `--codec` names), copying the sound and the subtitle tracks
+(`-sn` leaves them out). The subtitles are a file, or a text subtitle track of a media file (`--subtitle-track` counts them from
+0, as ffmpeg's `si`), the video's own when no file is named; fonts attached to a Matroska file are used first. Fonts are found
+by family name in `--fonts-dir` folders, then the system's; Egami.Fonts.Substitutes stands in for Arial, Times New Roman,
+Courier New, Calibri and Cambria at the same widths where they are missing (`--no-substitutes` leaves it out).
+`--force-style` changes the styles as ffmpeg's `force_style` does, and `--original-size` is the size the subtitles were written
+for. [Burning in subtitles](../guides/subtitle-burn-in.md) says what is drawn and how.
+
+```sh
+egami-video subs burn in.mkv in.srt burned.mkv
+egami-video subs burn subtitled.mkv -o burned-track.mkv --no-subtitles
+egami-video subs burn in.webm in.srt -o big.mkv --force-style FontSize=28,Outline=1 --codec ffv1
+```
+
+In an edit file, the effect `subtitles file` draws subtitles over the edit, with the same options
+(`"subtitles \"film subs.ass\" --fonts-dir fonts"`); its paths are read from the edit file's folder.
 
 Subtitle files are inputs to the other commands too: `info` lists one as a file with one subtitle track, and `embed --add
 movie.srt` adds it like a track of another file. `trim`, `concat` and `timestamps` move the subtitle tracks of what they cut.

@@ -739,7 +739,7 @@ internal static class RunVideoCommand
     /// unchanged, or with the audio filtered and encoded again when run has audio filters. Standard input is read only once, by
     /// the decoder, so only its video is written.
     /// </summary>
-    private sealed class OtherPackets : IDisposable
+    internal sealed class OtherPackets : IDisposable
     {
         private readonly HashSet<int> _numbers;
         private readonly Dictionary<int, AudioCommand.AudioRecoder> _recoders;

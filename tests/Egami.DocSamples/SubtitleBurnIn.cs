@@ -1,3 +1,4 @@
+using Egami.Fonts.Substitutes;
 using Egami.Pixels;
 using Egami.Video;
 using Egami.Video.Codecs;
@@ -39,6 +40,27 @@ public class SubtitleBurnInSamples
         using Raster<Rgba8> frame = Raster.Create(320, 180, new Rgba8(0, 0, 0, 255));
         renderer.Draw(frame, MediaTime.FromSeconds(1));
         Assert.Empty(warnings);
+        Assert.Contains(Enumerable.Range(0, frame.Height), y => frame.Row(y).ToArray().Any(p => p.R > 200));
+    }
+
+    [Fact]
+    public void Fallback()
+    {
+        using SampleFiles files = new();
+        File.WriteAllText("movie.srt", Srt);
+        var warnings = new List<MediaWarning>();
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+
+        #region burnin-fallback
+        // SRT cues ask for Arial, as FFmpeg's default style does. On a server without it, Egami.Fonts.Substitutes draws them
+        // in Liberation Sans, which has Arial's widths, so the lines break where they break on Windows; a warning says so.
+        SubtitleRenderOptions options = new() { UseSystemFonts = false, Fallback = SubstituteFonts.Collection };
+        using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), options, context);
+        #endregion
+
+        using Raster<Rgba8> frame = Raster.Create(320, 180, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(frame, MediaTime.FromSeconds(1));
+        Assert.Contains(warnings, w => w.Message.Contains("\"Liberation Sans\" is used instead", StringComparison.Ordinal));
         Assert.Contains(Enumerable.Range(0, frame.Height), y => frame.Row(y).ToArray().Any(p => p.R > 200));
     }
 

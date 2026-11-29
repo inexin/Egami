@@ -31,6 +31,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Egami.Video\Egami.Video.csproj" />
     <ProjectReference Include="..\Egami.Video.Hardware\Egami.Video.Hardware.csproj" />
+    <ProjectReference Include="..\Egami.Video.Drawing\Egami.Video.Drawing.csproj" />
     <ProjectReference Include="..\Egami\Egami.csproj" />
     <ProjectReference Include="..\Egami.Drawing\Egami.Drawing.csproj" />
     <ProjectReference Include="..\Egami.Fonts\Egami.Fonts.csproj" />

@@ -20,7 +20,7 @@ internal static class FfmpegEdit
 {
     /// <summary>The filters this maps, for the help text and the refusals.</summary>
     public const string FilterList =
-        "fade, setpts (a constant factor), reverse, loop, tpad (clone), fps, scale, xfade, concat, overlay, hstack, vstack, xstack (grid), zoompan, chromakey, colorkey, despill, hflip and vflip (with enable), deshake, vidstabdetect and vidstabtransform; audio afade, acrossfade, amix, atempo, volume, areverse and aloop";
+        "fade, setpts (a constant factor), reverse, loop, tpad (clone), fps, scale, xfade, concat, overlay, hstack, vstack, xstack (grid), zoompan, chromakey, colorkey, despill, hflip and vflip (with enable), subtitles and ass, deshake, vidstabdetect and vidstabtransform; audio afade, acrossfade, amix, atempo, volume, areverse and aloop";
 
     /// <summary>The word in the native command that stands for the edit file.</summary>
     public const string EditFile = "{edit}";
@@ -46,6 +46,19 @@ internal static class FfmpegEdit
             {
                 return false;
             }
+        }
+
+        // Subtitles with other filters than a deinterlace one, or in a complex graph, are an edit with the subtitles effect;
+        // with none, or yadif or bwdif, egami-video subs burn draws them.
+        if (line.ComplexFilter is { } complex && ParseGraph(complex, "w").Any(f => f.Name is "subtitles" or "ass"))
+        {
+            return true;
+        }
+
+        if (line.VideoFilter is { } video && ParseGraph(video, "w") is var chain && chain.Any(f => f.Name is "subtitles" or "ass")
+            && chain.Any(f => f.Name is not ("subtitles" or "ass" or "yadif" or "bwdif")))
+        {
+            return true;
         }
 
         foreach (string? graph in new[] { line.VideoFilter, line.AudioFilter, line.ComplexFilter })
@@ -1043,6 +1056,14 @@ internal static class FfmpegEdit
                         }
 
                         value.Effects.Add(effect);
+                        return value;
+                    }
+
+                case "subtitles" or "ass":
+                    {
+                        // The edit file names the effect; egami-video edit draws it at each frame's time from the start of the edit.
+                        Value value = Single(filter, inputs);
+                        value.Effects.Add(SubsBurnCommand.Named(FfmpegBurnIn.EffectText(filter.Name, filter.Args, session)));
                         return value;
                     }
 

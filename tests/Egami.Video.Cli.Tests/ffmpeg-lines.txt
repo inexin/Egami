@@ -200,3 +200,21 @@
 => info in.mkv --format ffprobe | ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 in.mkv
 => info in.mkv --format ffprobe --frames --track v | ffprobe -show_frames -select_streams v -of json in.mkv
 !! -count_frames | ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames in.mkv
+=> subs burn in.mkv subs.srt -o out.mkv | ffmpeg -i in.mkv -vf subtitles=subs.srt out.mkv
+=> subs burn in.mp4 subs.ass -o out.mkv --fonts-dir fonts | ffmpeg -i in.mp4 -vf ass=subs.ass:fontsdir=fonts out.mkv
+=> subs burn in.mkv in.mkv -o out.mkv --subtitle-track 1 | ffmpeg -i in.mkv -vf subtitles=in.mkv:si=1 out.mkv
+=> subs burn in.mkv in.mkv -o out.mkv --subtitle-track 0 | ffmpeg -i in.mkv -vf subtitles=filename=in.mkv:stream_index=0 out.mkv
+=> subs burn in.mkv subs.srt -o out.mkv --force-style FontName=Arial,FontSize=24,Outline=1 | ffmpeg -i in.mkv -vf "subtitles=subs.srt:force_style='FontName=Arial,FontSize=24,Outline=1'" out.mkv
+=> subs burn in.mkv subs.srt -o out.mkv --original-size 1280x720 --encoding windows-1250 | ffmpeg -i in.mkv -vf subtitles=f=subs.srt:original_size=1280x720:charenc=windows-1250 out.mkv
+=> subs burn in.mkv subs.srt -o out.mkv --original-size 640x360 --fonts-dir fonts | ffmpeg -i in.mkv -vf subtitles=subs.srt:640x360:fonts out.mkv
+=> subs burn in.mkv "my subs.srt" -o out.webm --codec vp9 | ffmpeg -i in.mkv -vf "subtitles='my subs.srt'" -c:v libvpx-vp9 out.webm
+=> subs burn in.mkv C:/subs/a.srt -o out.mkv | ffmpeg -i in.mkv -vf "subtitles='C\:/subs/a.srt'" out.mkv
+=> subs burn in.mkv subs.srt -o out.mkv --codec ffv1 --keyframe-interval 1 | ffmpeg -i in.mkv -vf subtitles=subs.srt -c:v ffv1 -g 1 out.mkv
+=> subs burn in.mkv subs.srt -o out.mkv --codec mjpeg --quality 95 --no-subtitles | ffmpeg -i in.mkv -vf subtitles=subs.srt -c:v mjpeg -q:v 3 -sn out.mkv
+=> subs burn in.mkv subs.srt -o out.mkv --deinterlace adaptive | ffmpeg -i in.mkv -vf yadif,subtitles=subs.srt -c:a copy out.mkv
+=> subs burn in.mkv subs.ass -o out.mkv | ffmpeg -i in.mkv -vf ass=subs.ass:shaping=complex out.mkv
+!! -vf subtitles with a cut | ffmpeg -ss 10 -i in.mkv -vf subtitles=subs.srt out.mkv
+!! subtitles alpha=1 | ffmpeg -i in.mkv -vf subtitles=subs.srt:alpha=1 out.mkv
+!! subtitles option shaping | ffmpeg -i in.mkv -vf subtitles=subs.srt:shaping=simple out.mkv
+!! -c:a aac with -vf subtitles | ffmpeg -i in.mkv -vf subtitles=subs.srt -c:a aac out.mp4
+!! -vf subtitles with -r | ffmpeg -i in.mkv -vf subtitles=subs.srt -r 30 out.mkv

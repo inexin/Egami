@@ -16,7 +16,7 @@ internal static class FfmpegEncoderOptions
         }
 
         string first = line.EncoderOptions.Keys.First();
-        if (commands is not [[("encode" or "run"), ..] job])
+        if (commands is not [[("encode" or "run" or "subs"), ..] job] || (job[0] == "subs" && job[1] != "burn"))
         {
             throw FfmpegMode.Unsupported(first, why: "egami-video takes encoder options when it encodes video: images or Y4M into a clip, or -vf with -c:v");
         }

@@ -118,6 +118,12 @@ internal static class FfmpegTranslator
             return [Generate(line, outputWords, common)];
         }
 
+        // Subtitle burn-in: -vf subtitles=subs.srt or ass=subs.ass, with a deinterlace filter at most.
+        if (FfmpegBurnIn.Wants(line))
+        {
+            return [FfmpegBurnIn.Translate(line, session, input, outputWords, common)];
+        }
+
         // Pictures of the sound: -lavfi showwavespic or showspectrumpic to one picture.
         if (line.ComplexFilter is { } picture && SplitChain(picture) is [var only] && only.Split('=')[0].Trim() is "showwavespic" or "showspectrumpic")
         {
@@ -455,7 +461,7 @@ internal static class FfmpegTranslator
     /// check), parity the field order (auto takes the frames' and the track's) and deint the frames (all or interlaced). bwdif's
     /// own refinements, a cubic spatial guess and blending where fields differ, are not implemented.
     /// </summary>
-    private static List<string> TakeDeinterlace(FfmpegLine line, VideoSession session)
+    internal static List<string> TakeDeinterlace(FfmpegLine line, VideoSession session)
     {
         List<string> words = [];
         if (line.VideoFilter is not { } chain)
