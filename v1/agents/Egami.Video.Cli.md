@@ -17,7 +17,8 @@ Egami.Video.Cli`). `egami-video ffmpeg` and `egami-video ffprobe` take a subset 
   `slideshow`, `stabilize`, `edit`.
 - Write video: `encode` (images, an image sequence, an animated SVG or a video) and `run` (egami's steps on every frame) write
   Motion JPEG, VP8, VP9, AV1, FFV1 or uncompressed video. There is no H.264 or HEVC encoder: those are copied, never written.
-- `subs convert|shift|sync|extract|embed`: SRT, WebVTT and ASS files and subtitle tracks.
+- `subs convert|shift|sync|extract|embed`: SRT, WebVTT and ASS files and subtitle tracks. `subs burn video subs out` draws
+  them into the picture and encodes the video again (`--fonts-dir`, `--force-style`, `--subtitle-track`), as `-vf subtitles`.
 - `formats` lists the containers and codecs; `hwprobe` the GPU video engines; `verify` checks FFV1 files.
 - `mcp` serves the commands to an AI assistant (see below).
 
@@ -62,6 +63,7 @@ egami-video audio in.mkv -o sound.flac
 egami-video extract in.webm --track a -o sound.ogg
 egami-video encode in.webm --codec av1 -o small.mp4
 egami-video run in.avi resize 80x + sharpen 0.5 -o small.mkv
+egami-video subs burn in.mkv in.srt burned.mkv
 ```
 
 ## The MCP server

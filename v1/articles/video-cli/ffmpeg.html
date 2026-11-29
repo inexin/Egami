@@ -264,6 +264,18 @@ atempo, reverse without areverse and loop without aloop, unless the sound is dro
 the picture. freezeframes stops, since it replaces frames where V9's freeze adds time (<code>tpad=stop_mode=clone</code> or
 <code>egami-video freeze</code> hold a frame), and loudnorm in an edit stops too (alone in <code>-af</code> it normalizes, above). <code>deshake</code>, <code>vidstabdetect</code> (to <code>-f null</code>, writing its <code>result</code>
 file as Egami.Video's camera motion) and <code>vidstabtransform</code> (its <code>input</code> and <code>smoothing</code>) become <code>egami-video stabilize</code>.</p>
+<h2 id="subtitle-burn-in">Subtitle burn-in</h2>
+<p><code>-vf subtitles=file</code> and <code>-vf ass=file</code> become <code>egami-video subs burn</code>, which draws the cues into the frames with
+Egami.Video.Drawing and encodes them again, copying the sound and the subtitle tracks. subtitles takes <code>filename</code> (<code>f</code>),
+<code>original_size</code>, <code>fontsdir</code>, <code>charenc</code>, <code>stream_index</code> (<code>si</code>), <code>force_style</code>, <code>alpha=0</code> and <code>wrap_unicode</code>, by name or in
+ffmpeg's order; ass takes <code>filename</code>, <code>original_size</code>, <code>fontsdir</code>, <code>alpha=0</code> and <code>shaping</code>. Text is always shaped in full and
+broken by the Unicode rules, so <code>shaping=simple</code> and <code>wrap_unicode=0</code> only bring a warning. Quote a value with commas or colons
+as ffmpeg wants it: <code>force_style='FontSize=24,Outline=1'</code>, <code>'C\:/subs/film.srt'</code>.</p>
+<pre><code class="lang-sh">egami-video ffmpeg -i in.mkv -vf subtitles=in.srt burned.mkv
+egami-video ffmpeg -i in.mkv -vf &quot;subtitles=in.srt:force_style='FontSize=24,PrimaryColour=&amp;H0000FFFF'&quot; -c:v ffv1 yellow.mkv
+</code></pre>
+<p>With yadif or bwdif in front it deinterlaces first. With other filters (scale, fade, overlay …), or in <code>-filter_complex</code>, the
+line is an edit (below) with the subtitles effect, drawn on the edit's frames after the filters before it.</p>
 <h2 id="deinterlacing">Deinterlacing</h2>
 <p><code>-vf yadif</code> and <code>-vf bwdif</code> become <code>--deinterlace adaptive</code>, Egami.Video's motion-adaptive deinterlacer. Their options map as
 follows: <code>mode</code> send_frame gives <code>--deinterlace-rate frame</code> and send_field <code>--deinterlace-rate field</code> (the <code>_nospatial</code>
@@ -280,7 +292,7 @@ and deinterlaces as yadif does.</p>
 <code>-qscale:v</code>, <code>-g</code>, <code>-level 3</code>, <code>-coder</code>, <code>-context</code>, <code>-slices</code>, <code>-slicecrc</code> (the last five with <code>-c:v ffv1</code>), <code>-ar</code>, <code>-b:a</code>, <code>-ab</code>, <code>-ac</code>, <code>-sample_fmt</code>, <code>-metadata</code>, <code>-map_metadata</code>, <code>-map_chapters</code>, <code>-vf</code>, <code>-filter:v</code>, <code>-lavfi</code> and
 <code>-filter_complex</code> (psnr, ssim, showwavespic, showspectrumpic and the editing filters), <code>-af</code> and <code>-filter:a</code> (detection, audio and editing filters), <code>-loop 1</code> before an image, <code>-segment_time</code>, <code>-segment_times</code>, <code>-movflags</code> (faststart, frag_keyframe, empty_moov and default_base_moof), <code>-frag_duration</code> (with frag_keyframe), <code>-update</code>, <code>-progress</code>, <code>-stats</code>, <code>-nostats</code>,
 <code>-stats_period</code>, <code>-hide_banner</code>, <code>-loglevel</code>, <code>-v</code> and <code>-nostdin</code>, with <code>pipe:</code> and <code>%d</code> patterns. The filters are scale, crop,
-pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile, yadif and bwdif, and with <code>-f null</code> the detection filters above; the
+pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile, yadif, bwdif, subtitles and ass, and with <code>-f null</code> the detection filters above; the
 <code>-f lavfi</code> sources are testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc. Codecs: <code>copy</code>, <code>mjpeg</code>, <code>ffv1</code> and <code>rawvideo</code> for video, <code>flac</code>,
 <code>alac</code>, <code>libopus</code> (or <code>opus</code>), <code>aac</code>, <code>libfdk_aac</code> and the <code>pcm_</code> codecs for audio.</p>
 <p>ffprobe mode takes <code>-i</code>, <code>-show_streams</code>, <code>-show_format</code>, <code>-show_packets</code>, <code>-show_frames</code>, <code>-show_chapters</code>, <code>-select_streams</code>,

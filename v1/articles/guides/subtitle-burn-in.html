@@ -90,14 +90,18 @@
 <p>Egami.Video.Drawing draws subtitles into video frames: the cues of a <code>SubtitleDocument</code> (SRT, WebVTT, ASS or SSA, see
 <a href="subtitles.html">Subtitles</a>) become pixels of the picture, as FFmpeg's <code>subtitles</code> filter burns them in. It is fully managed:
 the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
-Egami.Drawing. The package is in preview with Egami.Video 1.4; this page grows with it.</p>
+Egami.Drawing. The package is in preview with Egami.Video, at its version; <code>egami-video subs burn</code> does the same from a shell.</p>
 <ul>
 <li><code>SubtitleRenderer</code> draws into a <code>YuvVideoFrame</code>'s planes, in the frame's own matrix, range and bit depth (8 to 16 bits,
-4:2:0, 4:2:2 and 4:4:4), or onto a <code>Raster&lt;Rgba8&gt;</code>. PQ and HLG frames get white at 203 cd/m², as BT.2408 says.</li>
+4:2:0, 4:2:2 and 4:4:4), or onto a <code>Raster&lt;Rgba8&gt;</code>. PQ and HLG frames get white at 203 cd/m², as BT.2408 says. On SD and
+HD frames an ASS script's colors go in as its <code>YCbCr Matrix</code> line says (BT.601 when it has none, <code>None</code> for the frame's own),
+as FFmpeg's subtitles filter has them.</li>
 <li>Each cue is drawn once, when it first shows, and kept while it stays on screen. A frame whose cues have not changed only
 blends them in, and allocates nothing.</li>
 <li><code>SubtitleBurnIn</code> is the same as a video filter (<code>IVideoFilter</code>), and <code>AsEffect</code> as an effect for a <code>VideoEdit</code>.</li>
 </ul>
+<pre><code class="lang-sh">dotnet add package Egami.Video.Drawing
+</code></pre>
 <h2 id="what-it-draws">What it draws</h2>
 <p>ASS and SSA styles: the font, size, bold, italic, underline and strikeout, the colors with their alpha, the outline and shadow
 (<code>BorderStyle</code> 1) or the opaque box (<code>BorderStyle</code> 3), <code>ScaleX</code> and <code>ScaleY</code>, spacing, the nine alignments and the margins,
@@ -212,6 +216,15 @@ SubtitleRenderOptions options = new()
 MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
 using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), options, context);
 </code></pre>
+<p>Egami.Fonts.Substitutes is a separate package of open fonts with the widths of the ones scripts name most: Liberation Sans for
+Arial and Helvetica, Liberation Serif for Times New Roman, Liberation Mono for Courier New, Carlito for Calibri and Caladea for
+Cambria. Given as <code>Fallback</code>, it stands in for those fonts where they are not installed, so a Linux server breaks the lines of
+a script written for Arial where Windows breaks them; the warning names the font drawn instead.</p>
+<pre><code class="lang-csharp">// SRT cues ask for Arial, as FFmpeg's default style does. On a server without it, Egami.Fonts.Substitutes draws them
+// in Liberation Sans, which has Arial's widths, so the lines break where they break on Windows; a warning says so.
+SubtitleRenderOptions options = new() { UseSystemFonts = false, Fallback = SubstituteFonts.Collection };
+using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), options, context);
+</code></pre>
 <p>Fonts attached to a Matroska file come first, as libass takes them. <code>SubtitleRenderer.FromTrack</code> reads a file's subtitle track
 with them:</p>
 <pre><code class="lang-csharp">// The first subtitle track of a Matroska file, with the fonts attached to the file: they come before the folders' and
@@ -281,11 +294,71 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
         }
     }
 }
-</code></pre><h2 id="matching-ffmpeg">Matching FFmpeg</h2>
+</code></pre><h2 id="from-the-command-line">From the command line</h2>
+<p><code>egami-video subs burn</code> decodes a video, draws the subtitles into its frames and encodes it again, copying the sound and the
+subtitle tracks; <code>egami-video ffmpeg</code> takes FFmpeg's <code>-vf subtitles=</code> and <code>-vf ass=</code> lines and runs the same command. The CLI
+turns Egami.Fonts.Substitutes on (<code>--no-substitutes</code> leaves it out).</p>
+<pre><code class="lang-sh">egami-video subs burn film.mkv film.srt burned.mkv --fonts-dir fonts
+egami-video subs burn film.mkv -o burned.mkv --subtitle-track 1
+egami-video ffmpeg -i film.mkv -vf &quot;subtitles=film.ass:fontsdir=fonts:force_style='FontSize=24'&quot; burned.mkv
+</code></pre>
+<p>In an edit file, the effect <code>subtitles film.srt</code> draws them over the edit; it takes the command's options after the file.
+<a href="../video-cli/index.html">Video CLI</a> has the details.</p>
+<h2 id="coming-from-ffmpeg">Coming from FFmpeg</h2>
+<table>
+<thead>
+<tr>
+<th>FFmpeg</th>
+<th>Egami.Video.Drawing</th>
+<th>egami-video</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>subtitles=film.srt</code>, <code>ass=film.ass</code></td>
+<td><code>new SubtitleRenderer(SubtitleDocument.Load(&quot;film.srt&quot;))</code></td>
+<td><code>subs burn in.mkv film.srt out.mkv</code></td>
+</tr>
+<tr>
+<td><code>subtitles=in.mkv:si=1</code></td>
+<td><code>SubtitleRenderer.FromTrack(&quot;in.mkv&quot;, track: 1)</code></td>
+<td><code>subs burn in.mkv -o out.mkv --subtitle-track 1</code></td>
+</tr>
+<tr>
+<td><code>fontsdir=fonts</code></td>
+<td><code>FontFolders = [&quot;fonts&quot;]</code></td>
+<td><code>--fonts-dir fonts</code></td>
+</tr>
+<tr>
+<td><code>force_style='FontSize=24'</code></td>
+<td><code>ForceStyle = s =&gt; s with { FontSize = 24 }</code></td>
+<td><code>--force-style FontSize=24</code></td>
+</tr>
+<tr>
+<td><code>original_size=1280x720</code></td>
+<td><code>AuthoredSize = new Size(1280, 720)</code></td>
+<td><code>--original-size 1280x720</code></td>
+</tr>
+<tr>
+<td><code>charenc=windows-1250</code></td>
+<td><code>SubtitleReaderOptions.Encoding</code></td>
+<td><code>--encoding windows-1250</code></td>
+</tr>
+<tr>
+<td><code>-vf scale=1280:-2,subtitles=…</code></td>
+<td><code>VideoEdit</code> with <code>EditEffect.Of(renderer.AsEffect())</code></td>
+<td>an edit with the <code>subtitles</code> effect</td>
+</tr>
+</tbody>
+</table>
+<p><code>alpha=1</code> (drawing into a picture with transparency) is not taken: video frames carry no alpha. libass's <code>shaping=simple</code> and
+<code>wrap_unicode=0</code> have no counterpart; text is always shaped in full and broken by the Unicode rules.</p>
+<h2 id="matching-ffmpeg">Matching FFmpeg</h2>
 <p>The layout is checked against <code>ffmpeg -vf subtitles</code> (libass) on a corpus of 60 SRT, WebVTT and ASS files at 720p and 1080p:
 the line breaks and the subtitles' boxes, and the pixels inside them. Two more sets of 12 ASS files check placement and the
 full override tags the same way. Give the renderer the same font files FFmpeg finds, or
-the text differs where the fonts do.</p>
+the text differs where the fonts do. The same gates time the burn-in of a 1080p frame against FFmpeg's (it must be no slower),
+count its allocations while the cues stay on screen (none) and fuzz the renderer with SRT, WebVTT and ASS input; <code>egami-video subs burn</code> is checked against <code>ffmpeg -vf subtitles</code> end to end.</p>
 
 </article>
 

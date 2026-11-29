@@ -35,6 +35,7 @@ and no `Configuration`.
 - `SubtitleRenderer.FromTrack(path, track, options, context)`: a file's subtitle track, with the fonts attached to it.
 - `new SubtitleBurnIn(...)`: the same as an `IVideoFilter`; it copies the frames sent to it.
 - `renderer.AsEffect()` with `EditEffect.Of`: burn subtitles into a `VideoEdit`.
+- From a shell: `egami-video subs burn in.mkv subs.srt out.mkv` (Egami.Video.Cli), and `-vf subtitles=` in its ffmpeg mode.
 
 ## Samples
 
@@ -131,6 +132,15 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
 }
 ```
 
+Egami.Fonts.Substitutes for Arial, Times New Roman and the other common fonts on a server without them:
+
+```csharp
+// SRT cues ask for Arial, as FFmpeg's default style does. On a server without it, Egami.Fonts.Substitutes draws them
+// in Liberation Sans, which has Arial's widths, so the lines break where they break on Windows; a warning says so.
+SubtitleRenderOptions options = new() { UseSystemFonts = false, Fallback = SubstituteFonts.Collection };
+using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), options, context);
+```
+
 A Matroska file's track and its attached fonts:
 
 ```csharp
@@ -201,14 +211,16 @@ renderer.Draw(still, MediaTime.FromSeconds(1.2));
 
 ## Common mistakes
 
-- Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts`, and watch
-  `MediaContext.Warnings` for `subtitle-font-missing`.
+- Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts` (or Egami.Fonts.Substitutes
+  as `Fallback`), and watch `MediaContext.Warnings` for `subtitle-font-missing`.
 - Making a renderer per frame. Cues are drawn once and kept; a new renderer draws them again each time.
 - Sharing one renderer between threads. Use one per thread, or lock (the edit effect locks for you).
 - Expecting vertical WebVTT cues or ruby to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
 - Expecting an animated cue (`\t`, karaoke) to cost nothing per frame: it is drawn again whenever its look changes.
 - Loading a Matroska track with `SubtitleDocument` and then a renderer: the attached fonts are lost. Use `FromTrack`.
 - Disposing the frame `Draw` drew into before writing it. `Draw` changes the frame in place.
+- Expecting ASS colors in the frame's matrix. A script without a `YCbCr Matrix` line has them in BT.601, as FFmpeg does; write
+  `YCbCr Matrix: TV.709`, or `None` for the frame's own.
 
 ## More
 

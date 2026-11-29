@@ -116,7 +116,7 @@ Commands:
   extract &lt;inputs&gt;              Copy a track into its own file without decoding (VP8, VP9 and AV1 to IVF, PCM to WAV, FLAC to FLAC, Opus and Vorbis to Ogg, the rest to Matroska), or write attachments and cover art as files.
   embed &lt;inputs&gt;                Add tracks from other files, attachments and cover art to a file without decoding, and set track languages, names and defaults. Track numbers count the output's tracks from 1.
   metadata &lt;inputs&gt;             Write tags, chapters, track names and languages and attachment names as JSON, or copy a file with them changed from such a JSON or with --set, --remove and --chapter.
-  subs                          Convert SRT, WebVTT and ASS files, shift and sync their timing, and copy subtitle tracks out of and into media files.
+  subs                          Convert SRT, WebVTT and ASS files, shift and sync their timing, copy subtitle tracks out of and into media files, and burn them into the picture.
   frames &lt;inputs&gt;               Write video frames as images: every frame, one every few seconds, at given times, keyframes or a few evenly spaced.
   encode &lt;inputs&gt;               Make a clip from images, an image sequence or a Y4M stream, with Motion JPEG, VP8 or uncompressed video, and audio from another file.
   run &lt;inputs-and-steps&gt;        Run egami's steps over every frame of a video, separated by +, and encode it again: 'egami-video run in.mkv crop 0 60 1920 960 + resize 1280x + save out.mkv'. 'egami-video run --list' lists the steps; audio and subtitles are copied, and frames keep their times.
@@ -146,7 +146,7 @@ Commands:
   edit &lt;file&gt;                   Render an edit file: clips on a track with transitions, layers over it and effects with time windows. Every other editing command writes one with --save-edit.
   formats                       List the containers and codecs egami-video reads and writes, like ffmpeg -formats and -codecs.
   hwprobe                       List the GPUs whose video engines Egami.Video.Hardware can use, with the codecs, profiles and limits of each.
-  ffmpeg &lt;arguments&gt;            Run an ffmpeg command line with egami-video: 'egami-video ffmpeg -i in.avi -c copy out.mkv'. --explain prints the native command instead. Takes -i, -f, -y, -n, -ss, -to, -t, -itsoffset, -framerate, -map, -c, -codec, -c:v, -c:a, -c:s, -vcodec, -acodec, -scodec, -an, -vn, -sn, -dn, -r, -s, -frames:v, -vframes, -q:v, -qscale:v, -ar, -ac, -sample_fmt, -metadata, -map_metadata, -map_chapters, -vf, -filter:v, -af, -filter:a, -lavfi, -filter_complex (psnr, ssim, showwavespic, showspectrumpic, and the editing filters), -loop 1 on an image, -segment_time, -segment_times, -update, -progress, -stats, -nostats, -stats_period, -hide_banner, -loglevel, -v, -nostdin, %d patterns and pipe:; filters scale, crop, pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile; to -f null the detection filters blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats and ebur128; the audio filters volume, afade, atempo, adelay, apad, atrim, asetpts, highpass, lowpass, bandpass, bandreject, allpass, equalizer, bass, lowshelf, treble, highshelf, acompressor, agate, alimiter, loudnorm, silenceremove in -af; the editing filters fade, setpts (a constant factor), reverse, loop, tpad (clone), fps, scale, xfade, concat, overlay, hstack, vstack, xstack (grid), zoompan, chromakey, colorkey, despill, hflip and vflip (with enable), deshake, vidstabdetect and vidstabtransform; audio afade, acrossfade, amix, atempo, volume, areverse and aloop, with enable='between(t,a,b)', rendered as one edit; -f lavfi sources testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc; anything else stops with exit code 2.
+  ffmpeg &lt;arguments&gt;            Run an ffmpeg command line with egami-video: 'egami-video ffmpeg -i in.avi -c copy out.mkv'. --explain prints the native command instead. Takes -i, -f, -y, -n, -ss, -to, -t, -itsoffset, -framerate, -map, -c, -codec, -c:v, -c:a, -c:s, -vcodec, -acodec, -scodec, -an, -vn, -sn, -dn, -r, -s, -frames:v, -vframes, -q:v, -qscale:v, -ar, -ac, -sample_fmt, -metadata, -map_metadata, -map_chapters, -vf, -filter:v, -af, -filter:a, -lavfi, -filter_complex (psnr, ssim, showwavespic, showspectrumpic, and the editing filters), -loop 1 on an image, -segment_time, -segment_times, -update, -progress, -stats, -nostats, -stats_period, -hide_banner, -loglevel, -v, -nostdin, %d patterns and pipe:; filters scale, crop, pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile; subtitles and ass (burn-in, with filename, original_size, fontsdir, charenc, stream_index and force_style); to -f null the detection filters blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats and ebur128; the audio filters volume, afade, atempo, adelay, apad, atrim, asetpts, highpass, lowpass, bandpass, bandreject, allpass, equalizer, bass, lowshelf, treble, highshelf, acompressor, agate, alimiter, loudnorm, silenceremove in -af; the editing filters fade, setpts (a constant factor), reverse, loop, tpad (clone), fps, scale, xfade, concat, overlay, hstack, vstack, xstack (grid), zoompan, chromakey, colorkey, despill, hflip and vflip (with enable), subtitles and ass, deshake, vidstabdetect and vidstabtransform; audio afade, acrossfade, amix, atempo, volume, areverse and aloop, with enable='between(t,a,b)', rendered as one edit; -f lavfi sources testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc; anything else stops with exit code 2.
   ffprobe &lt;arguments&gt;           Run an ffprobe command line with egami-video: 'egami-video ffprobe -of json -show_streams in.mkv'. --explain prints the native command instead. Takes -i, -show_streams, -show_format, -show_packets, -show_frames, -show_chapters, -select_streams, -show_entries, -of, -print_format, -output_format (json, csv, compact, default, flat, xml), -v, -loglevel, -hide_banner, -pretty; anything else stops with exit code 2.
   mcp                           Serve egami-video's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked.
 </code></pre>
@@ -379,7 +379,7 @@ Options:
 </code></pre>
 <h2 id="subs">subs</h2>
 <pre><code class="lang-text">Description:
-  Convert SRT, WebVTT and ASS files, shift and sync their timing, and copy subtitle tracks out of and into media files.
+  Convert SRT, WebVTT and ASS files, shift and sync their timing, copy subtitle tracks out of and into media files, and burn them into the picture.
 
 Usage:
   egami-video subs [command] [options]
@@ -392,6 +392,7 @@ Commands:
   sync &lt;inputs&gt;     Retime subtitles by sync points: one moves every cue by the same amount, two also fix a speed difference.
   extract &lt;inputs&gt;  Write a media file's text subtitle tracks as SRT, WebVTT or ASS files: each in its own format, or the one --format names.
   embed &lt;inputs&gt;    Add subtitle files to a media file as tracks, copying its other tracks without decoding. SRT, WebVTT and ASS stay as they are in Matroska; WebM takes WebVTT and MP4 mov_text or WebVTT, converted as needed.
+  burn &lt;files&gt;      Draw subtitles into a video's picture and encode it again, as ffmpeg's subtitles and ass filters do; audio and subtitle tracks are copied.
 </code></pre>
 <h3 id="subs-convert">subs convert</h3>
 <pre><code class="lang-text">Description:
@@ -517,6 +518,41 @@ Options:
   --replace                           Leave out the input's own subtitle tracks.
   --encoding &lt;name&gt;                   Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
   --strict                            Fail on a malformed file instead of repairing it with a warning.
+</code></pre>
+<h3 id="subs-burn">subs burn</h3>
+<pre><code class="lang-text">Description:
+  Draw subtitles into a video's picture and encode it again, as ffmpeg's subtitles and ass filters do; audio and subtitle tracks are copied.
+
+Usage:
+  egami-video subs burn &lt;files&gt;... [options]
+
+Arguments:
+  &lt;files&gt;  The video; then the subtitles: an SRT, WebVTT, ASS or SSA file, or a media file with a text subtitle track (the video's own when left out); then the output, if -o does not name it.
+
+Options:
+  -o, --output &lt;path&gt;                   The video to write, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, mov, avi, y4m), when the output's extension does not say.
+  --subtitle-track &lt;index&gt;              Which text subtitle track of a media file to draw, from 0 in file order, as ffmpeg's si counts them; 0 by default.
+  --fonts-dir &lt;folder&gt;                  A folder of font files to find the subtitles' fonts in by family name, before the system's fonts, as ffmpeg's fontsdir; repeat it for more.
+  --force-style &lt;field=value,...&gt;       Change every style as ffmpeg's force_style does: ASS style fields such as FontName=Arial,FontSize=24,PrimaryColour=&amp;H0000FFFF,Outline=1; Style.Field changes one style.
+  --original-size &lt;WxH&gt;                 The frame size the subtitles were written for, when the file does not say, as ffmpeg's original_size; letters keep their proportions on frames of another shape.
+  --no-system-fonts                     Draw only with the fonts of --fonts-dir and those attached to the file, not the system's.
+  --no-substitutes                      Leave out Egami.Fonts.Substitutes, which draws files written for Arial, Times New Roman and other common fonts at the same widths where those are not installed.
+  -c, --codec &lt;codec&gt;                   The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1 or raw. The input's codec when Egami.Video can encode it, else mjpeg.
+  --quality &lt;1-100&gt;                     The encoder's quality from 1 to 100.
+  --keyframe-interval &lt;frames&gt;          The most frames from one keyframe to the next; FFV1 makes every frame a keyframe unless this is given.
+  --slices &lt;count&gt;                      FFV1: slices a frame is cut into, coded in parallel, 1 to 1024; picked from the frame size by default.
+  --no-slice-crc                        FFV1: leave out the slice CRCs that let verify check the file.
+  --coder &lt;range|range-default|golomb&gt;  FFV1: range (the default, smallest), range-default (the default state table) or golomb (faster, 8 bits at most).
+  --context &lt;small|large&gt;               FFV1: the context model, small or large; picked from --effort by default.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --encoding &lt;name&gt;                     Read a subtitle file without a byte order mark that is not UTF-8 in this code page, such as windows-1250, as ffmpeg's charenc.
+  --strict                              Fail on a malformed subtitle file instead of repairing it with a warning.
+  -an, --no-audio                       Leave out the audio tracks.
+  -sn, --no-subtitles                   Leave out the subtitle tracks, which are copied as they are by default.
 </code></pre>
 <h2 id="frames">frames</h2>
 <pre><code class="lang-text">Description:
@@ -1365,7 +1401,7 @@ Options:
 </code></pre>
 <h2 id="ffmpeg">ffmpeg</h2>
 <pre><code class="lang-text">Description:
-  Run an ffmpeg command line with egami-video: 'egami-video ffmpeg -i in.avi -c copy out.mkv'. --explain prints the native command instead. Takes -i, -f, -y, -n, -ss, -to, -t, -itsoffset, -framerate, -map, -c, -codec, -c:v, -c:a, -c:s, -vcodec, -acodec, -scodec, -an, -vn, -sn, -dn, -r, -s, -frames:v, -vframes, -q:v, -qscale:v, -ar, -ac, -sample_fmt, -metadata, -map_metadata, -map_chapters, -vf, -filter:v, -af, -filter:a, -lavfi, -filter_complex (psnr, ssim, showwavespic, showspectrumpic, and the editing filters), -loop 1 on an image, -segment_time, -segment_times, -update, -progress, -stats, -nostats, -stats_period, -hide_banner, -loglevel, -v, -nostdin, %d patterns and pipe:; filters scale, crop, pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile; to -f null the detection filters blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats and ebur128; the audio filters volume, afade, atempo, adelay, apad, atrim, asetpts, highpass, lowpass, bandpass, bandreject, allpass, equalizer, bass, lowshelf, treble, highshelf, acompressor, agate, alimiter, loudnorm, silenceremove in -af; the editing filters fade, setpts (a constant factor), reverse, loop, tpad (clone), fps, scale, xfade, concat, overlay, hstack, vstack, xstack (grid), zoompan, chromakey, colorkey, despill, hflip and vflip (with enable), deshake, vidstabdetect and vidstabtransform; audio afade, acrossfade, amix, atempo, volume, areverse and aloop, with enable='between(t,a,b)', rendered as one edit; -f lavfi sources testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc; anything else stops with exit code 2.
+  Run an ffmpeg command line with egami-video: 'egami-video ffmpeg -i in.avi -c copy out.mkv'. --explain prints the native command instead. Takes -i, -f, -y, -n, -ss, -to, -t, -itsoffset, -framerate, -map, -c, -codec, -c:v, -c:a, -c:s, -vcodec, -acodec, -scodec, -an, -vn, -sn, -dn, -r, -s, -frames:v, -vframes, -q:v, -qscale:v, -ar, -ac, -sample_fmt, -metadata, -map_metadata, -map_chapters, -vf, -filter:v, -af, -filter:a, -lavfi, -filter_complex (psnr, ssim, showwavespic, showspectrumpic, and the editing filters), -loop 1 on an image, -segment_time, -segment_times, -update, -progress, -stats, -nostats, -stats_period, -hide_banner, -loglevel, -v, -nostdin, %d patterns and pipe:; filters scale, crop, pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile; subtitles and ass (burn-in, with filename, original_size, fontsdir, charenc, stream_index and force_style); to -f null the detection filters blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats and ebur128; the audio filters volume, afade, atempo, adelay, apad, atrim, asetpts, highpass, lowpass, bandpass, bandreject, allpass, equalizer, bass, lowshelf, treble, highshelf, acompressor, agate, alimiter, loudnorm, silenceremove in -af; the editing filters fade, setpts (a constant factor), reverse, loop, tpad (clone), fps, scale, xfade, concat, overlay, hstack, vstack, xstack (grid), zoompan, chromakey, colorkey, despill, hflip and vflip (with enable), subtitles and ass, deshake, vidstabdetect and vidstabtransform; audio afade, acrossfade, amix, atempo, volume, areverse and aloop, with enable='between(t,a,b)', rendered as one edit; -f lavfi sources testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc; anything else stops with exit code 2.
 
 Usage:
   egami-video ffmpeg [&lt;arguments&gt;...] [options] [[--] &lt;additional arguments&gt;...]]

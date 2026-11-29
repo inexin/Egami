@@ -161,8 +161,8 @@ egami-video audio in.mkv -o sound.flac
 </tr>
 <tr>
 <td><code>subs</code></td>
-<td>Convert, shift and sync SRT, WebVTT and ASS files; subtitle tracks to and from text files</td>
-<td><code>ffmpeg -i in.srt out.vtt</code>, <code>-itsoffset</code>, <code>-c:s mov_text</code></td>
+<td>Convert, shift and sync SRT, WebVTT and ASS files; subtitle tracks to and from text files; burn them into the picture</td>
+<td><code>ffmpeg -i in.srt out.vtt</code>, <code>-itsoffset</code>, <code>-c:s mov_text</code>, <code>-vf subtitles</code></td>
 </tr>
 <tr>
 <td><code>frames</code></td>
@@ -418,6 +418,20 @@ egami-video subs embed in.webm --add in.srt=eng -o subtitled.mkv
 egami-video subs extract subtitled.mkv -o subs/{name}.{format}
 egami-video info in.srt
 </code></pre>
+<p><code>subs burn</code> draws subtitles into the picture, as ffmpeg's <code>subtitles</code> and <code>ass</code> filters do, and encodes the video again (in its
+own codec when Egami.Video encodes it, else Motion JPEG, or the one <code>--codec</code> names), copying the sound and the subtitle tracks
+(<code>-sn</code> leaves them out). The subtitles are a file, or a text subtitle track of a media file (<code>--subtitle-track</code> counts them from
+0, as ffmpeg's <code>si</code>), the video's own when no file is named; fonts attached to a Matroska file are used first. Fonts are found
+by family name in <code>--fonts-dir</code> folders, then the system's; Egami.Fonts.Substitutes stands in for Arial, Times New Roman,
+Courier New, Calibri and Cambria at the same widths where they are missing (<code>--no-substitutes</code> leaves it out).
+<code>--force-style</code> changes the styles as ffmpeg's <code>force_style</code> does, and <code>--original-size</code> is the size the subtitles were written
+for. <a href="../guides/subtitle-burn-in.html">Burning in subtitles</a> says what is drawn and how.</p>
+<pre><code class="lang-sh">egami-video subs burn in.mkv in.srt burned.mkv
+egami-video subs burn subtitled.mkv -o burned-track.mkv --no-subtitles
+egami-video subs burn in.webm in.srt -o big.mkv --force-style FontSize=28,Outline=1 --codec ffv1
+</code></pre>
+<p>In an edit file, the effect <code>subtitles file</code> draws subtitles over the edit, with the same options
+(<code>&quot;subtitles \&quot;film subs.ass\&quot; --fonts-dir fonts&quot;</code>); its paths are read from the edit file's folder.</p>
 <p>Subtitle files are inputs to the other commands too: <code>info</code> lists one as a file with one subtitle track, and <code>embed --add movie.srt</code> adds it like a track of another file. <code>trim</code>, <code>concat</code> and <code>timestamps</code> move the subtitle tracks of what they cut.</p>
 <h2 id="frames-and-pictures">Frames and pictures</h2>
 <p><code>frames</code> writes decoded frames in any format egami writes; <code>{frame}</code> in the output is the frame's number in the video. Motion
