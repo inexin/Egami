@@ -5,7 +5,7 @@ using Egami.Fonts;
 namespace Egami.Fonts.Benchmarks;
 
 /// <summary>
-/// Subsets of the committed test fonts for a line of text: a CFF2 instance, a CFF font with and without hints, and a TrueType
+/// Subsets of the committed test fonts for a line of text: a CFF2 instance and variable subset, a CFF font with and without hints, and a TrueType
 /// font, a TrueType variable font's instance and its variable subset, each with its layout tables.
 /// </summary>
 [MemoryDiagnoser]
@@ -14,6 +14,7 @@ public class SubsetBenchmarks
     private const string Text = "The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow! 0123456789";
 
     private Typeface _serifAt800 = null!;
+    private Typeface _serif = null!;
     private Typeface _source = null!;
     private int[] _characters = [];
     private ushort[] _serifGlyphs = [];
@@ -27,7 +28,8 @@ public class SubsetBenchmarks
     public void Setup()
     {
         string fonts = Path.Combine(Root(), "tests", "fonts");
-        _serifAt800 = Typeface.FromFile(Path.Combine(fonts, "derived", "SourceSerif4-VF-subset.otf")).WithVariations(FontVariation.Weight(800));
+        _serif = Typeface.FromFile(Path.Combine(fonts, "derived", "SourceSerif4-VF-subset.otf"));
+        _serifAt800 = _serif.WithVariations(FontVariation.Weight(800));
         _source = Typeface.FromFile(Path.Combine(fonts, "SourceSans3-Regular.otf"));
         _characters = [.. Text.Distinct().Select(c => (int)c)];
         _serifGlyphs = [.. _characters.Select(c => _serifAt800.GetGlyph(c))];
@@ -41,6 +43,10 @@ public class SubsetBenchmarks
     /// <summary>A CFF2 face's static instance, with its layout tables.</summary>
     [Benchmark]
     public int Cff2Instance() => FontSubsetter.Subset(_serifAt800, _serifGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true }).Data.Length;
+
+    /// <summary>The same face's subset with its axes kept.</summary>
+    [Benchmark]
+    public int Cff2Variable() => FontSubsetter.Subset(_serif, _serifGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, KeepVariations = true }).Data.Length;
 
     [Benchmark]
     public int Cff() => FontSubsetter.Subset(_source, _sourceGlyphs).Data.Length;

@@ -20,6 +20,10 @@ public sealed class VariableSubsetTests
         "derived/NotoSerif-VF-subset.ttf",
         "derived/NotoSans-avar2.ttf",
         "harfbuzz/in-house/fonts/NotoSans-VF.abc.ttf",
+        "derived/SourceSans3-VF-subset.otf",
+        "derived/SourceSerif4-VF-subset.otf",
+        "../images/fuzz/cff2-seeds/sans-vf.otf",
+        "harfbuzz/in-house/fonts/NotoSansCJK-VF.abc.otf",
     ];
 
     [Theory]
@@ -63,7 +67,7 @@ public sealed class VariableSubsetTests
                 Assert.Equal(fullInstance.Post.UnderlinePosition, cutInstance.Post.UnderlinePosition);
             }
 
-            Write($"{Path.GetFileNameWithoutExtension(file)}-keepvar{(retain ? "-retain" : "")}.ttf", subset);
+            Write($"{Path.GetFileNameWithoutExtension(file)}-keepvar{(retain ? "-retain" : "")}{Extension(face)}", subset);
         }
     }
 
@@ -92,7 +96,8 @@ public sealed class VariableSubsetTests
         Typeface face = TestFonts.Load(file);
         string name = Path.GetFileNameWithoutExtension(file);
         FontSubset variable = Subset(face, new SubsetOptions { KeepVariations = true });
-        Write($"{name}-keepvar-plain.ttf", variable);
+        string plain = $"{name}-keepvar-plain{Extension(face)}";
+        Write(plain, variable);
         var lines = new List<string>();
         int n = 0;
         foreach (FontVariation[] position in Positions(face))
@@ -100,9 +105,9 @@ public sealed class VariableSubsetTests
             // The variable subset's own glyph ids, so fontTools instancing it lines up glyph for glyph.
             Typeface written = variable.ToTypeface();
             FontSubset instance = FontSubsetter.Subset(written, Enumerable.Range(0, written.GlyphCount).Select(g => (ushort)g), new SubsetOptions { RetainGlyphIds = true, Variations = position });
-            string instanceName = $"{name}-keepvar-at{n++}.ttf";
+            string instanceName = $"{name}-keepvar-at{n++}{Extension(written)}";
             Write(instanceName, instance);
-            lines.Add($"{name}-keepvar-plain.ttf\t{instanceName}\t{string.Join(",", position.Select(v => $"{v.Axis}={v.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}"))}");
+            lines.Add($"{plain}\t{instanceName}\t{string.Join(",", position.Select(v => $"{v.Axis}={v.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}"))}\ttests/fonts/{file}");
         }
 
         string dir = Path.Combine(TestFonts.Root, ".cache", "variable-subsets");
@@ -156,10 +161,46 @@ public sealed class VariableSubsetTests
     }
 
     [Fact]
-    public void Cff2IsNotSupportedYet()
+    public void AVariableCff2SubsetIsCff2AndNeedsSfntOutput()
     {
         Typeface face = TestFonts.Load("derived/SourceSans3-VF-subset.otf");
-        Assert.Throws<NotSupportedException>(() => Subset(face, new SubsetOptions { KeepVariations = true }));
+        Typeface written = Subset(face, new SubsetOptions { KeepVariations = true }).ToTypeface();
+        Assert.True(written.IsVariable);
+        Assert.True(written.TryGetTable(new FontTag("CFF2"), out _));
+        Assert.False(written.TryGetTable(new FontTag("CFF "), out _));
+        Assert.Throws<ArgumentException>(() => Subset(face, new SubsetOptions { KeepVariations = true, Format = SubsetFormat.BareCff }));
+    }
+
+    [Theory]
+    [InlineData("derived/SourceSans3-VF-subset.otf")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf")]
+    [InlineData("../images/fuzz/cff2-seeds/sans-vf.otf")]
+    [InlineData("harfbuzz/in-house/fonts/NotoSansCJK-VF.abc.otf")]
+    public void DroppedHintsLeaveCff2OutlinesAndBlendsAlone(string file)
+    {
+        Typeface face = TestFonts.Load(file);
+        FontSubset hinted = Subset(face, new SubsetOptions { KeepVariations = true });
+        FontSubset subset = Subset(face, new SubsetOptions { KeepVariations = true, DropHinting = true });
+        Assert.True(subset.Data.Length < hinted.Data.Length, $"{subset.Data.Length} of {hinted.Data.Length} bytes.");
+        Typeface written = subset.ToTypeface();
+        foreach (FontVariation[] position in Positions(face))
+        {
+            Typeface full = face.WithVariations(position), cut = written.WithVariations(position);
+            foreach ((ushort old, ushort now) in subset.GlyphMap)
+            {
+                var expected = new TextSink();
+                var actual = new TextSink();
+                full.GetGlyphOutline(old, expected);
+                cut.GetGlyphOutline(now, actual);
+                Assert.True(expected.Verbs.SequenceEqual(actual.Verbs), $"{file} glyph {old}: verbs differ");
+                for (int k = 0; k < expected.Ops.Count; k++)
+                {
+                    Assert.True(expected.Ops[k].SequenceEqual(actual.Ops[k]), $"{file} glyph {old} at {string.Join(", ", position)}: verb {k} differs");
+                }
+
+                Assert.Equal(full.GetAdvance(old), cut.GetAdvance(now));
+            }
+        }
     }
 
     /// <summary>
@@ -203,6 +244,8 @@ public sealed class VariableSubsetTests
         TextShaper.ShapeRun(Latin, 0, Latin.Length, new Font(face, face.UnitsPerEm) { OpticalSizing = OpticalSizing.None }, new RunProperties(), buffer);
         return buffer;
     }
+
+    private static string Extension(Typeface face) => face.Outlines == FontOutlines.TrueType ? ".ttf" : ".otf";
 
     private static void Write(string name, FontSubset subset)
     {

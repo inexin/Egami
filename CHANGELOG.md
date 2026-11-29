@@ -27,15 +27,23 @@ Smaller font subsets (CFF2 instances and unhinted CFF).
   don't overlap and the matrix stays within 16-bit offsets, as fontTools does.
 - Fixed: a CFF glyph using the random operator drew differently depending on which glyphs were drawn before it; the
   operator's sequence now starts again for each glyph.
+- Fixed: a CFF2 face's static subset at the default position (or of a CFF2 face with no axes) rounded fractional operands
+  to whole units though no blend moved them; it now keeps every value, and rounds only at another position. And a glyph
+  drawn again (a charstring the rewriter does not model) lost a line of no length that ended its contour where it began,
+  since readers drop a contour's closing line; it now gets a closing line of its own.
 
 Variable subsets.
 
-- `SubsetOptions.KeepVariations` keeps a variable TrueType face's axes in its subset: fvar, avar, STAT and cvar as they are,
+- `SubsetOptions.KeepVariations` keeps a variable face's axes in its subset: fvar, avar, STAT and cvar as they are,
   gvar with the kept glyphs' variation data, HVAR, VVAR and MVAR with their variation stores cut to the rows the subset uses,
   and with `LayoutClosure` GDEF's store cut the same way, the device tables renumbered and the feature variations kept. The
   kept glyphs draw, measure and shape as the full face's at every position; Noto Sans and Noto Serif subsets for a Latin page
-  are within 0.2 % of pyftsubset's. `egami font subset --keep-variations` follows. Pinning axes in a variable subset and CFF2
-  faces are not supported yet.
+  are within 0.2 % of pyftsubset's. `egami font subset --keep-variations` follows. Pinning axes in a variable subset is not
+  supported yet.
+- CFF2 faces too: the subset is CFF2 with the kept charstrings as they are (blends and `vsindex` included), their subroutines
+  renumbered, FDSelect and the font dicts cut, the Private DICTs and the variation store kept, and `DropHinting` strips CFF2
+  hints. It needs sfnt output; `SubsetFormat.BareCff` throws `ArgumentException`. Source Sans 3 and Source Serif 4 subsets for
+  a Latin page are within 3.5 % of pyftsubset's.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 

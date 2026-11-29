@@ -32,6 +32,9 @@ internal sealed class ItemVariationStore
 
     public int RegionCount => _regionCount;
 
+    /// <summary>Gets the bytes from the store's start to the end of the last of its parts (header, region list and data sets).</summary>
+    public long Extent { get; private init; }
+
     /// <summary>Gets the number of regions item variation data <paramref name="outer"/> uses (CFF2's blend operand count).</summary>
     public int RegionCountOf(int outer) => (uint)outer < (uint)_sets.Length ? _sets[outer].RegionIndices.Length : 0;
 
@@ -63,6 +66,7 @@ internal sealed class ItemVariationStore
             throw FontErrors.Corrupt(fileOffset + offset + regionListOffset, "An ItemVariationStore's region list is larger than its table.");
         }
 
+        long extent = Math.Max(r.Position, regionListOffset + 4 + ((long)regionCount * axisCount * 6));
         float[] coords = new float[regionCount * axisCount * 3];
         for (int i = 0; i < coords.Length; i++)
         {
@@ -107,9 +111,10 @@ internal sealed class ItemVariationStore
             }
 
             sets[s] = new DataSet(at + d.Position, itemCount, words, longWords, indices);
+            extent = Math.Max(extent, setOffsets[s] + d.Position + ((long)rowSize * itemCount));
         }
 
-        return new ItemVariationStore(table, axisCount, coords, regionCount, sets);
+        return new ItemVariationStore(table, axisCount, coords, regionCount, sets) { Extent = extent };
     }
 
     /// <summary>

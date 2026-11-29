@@ -8,14 +8,14 @@ namespace Egami.Fonts.Subsetting;
 internal static class CffEncoding
 {
     /// <summary>Writes a DICT. Operators listed in <paramref name="fixedWidth"/> get 5-byte integer operands, so offsets can be filled in later without changing the size.</summary>
-    public static byte[] Dict(IEnumerable<(int Op, double[] Operands)> entries, ISet<int>? fixedWidth = null)
+    public static byte[] Dict(IEnumerable<(int Op, double[] Operands)> entries, ISet<int>? fixedWidth = null, bool cff2 = false)
     {
         var w = new ByteWriter();
         foreach ((int op, double[] operands) in entries)
         {
-            // Only CFF is written: operators it reserves, such as CFF2's vsindex, blend, vstore and maxstack (22 to 25) that a
-            // damaged CFF2 font may carry in the wrong DICT, are left out.
-            if (op is >= 22 and <= 27)
+            // In CFF the operators it reserves, such as CFF2's vsindex, blend, vstore and maxstack (22 to 25) that a damaged CFF2
+            // font may carry in the wrong DICT, are left out; a CFF2 DICT keeps them.
+            if (!cff2 && op is >= 22 and <= 27)
             {
                 continue;
             }
@@ -132,13 +132,21 @@ internal static class CffEncoding
         }
     }
 
-    /// <summary>Writes an INDEX of items.</summary>
-    public static byte[] Index(IReadOnlyList<byte[]> items)
+    /// <summary>Writes an INDEX of items; a CFF2 INDEX has a 32-bit count.</summary>
+    public static byte[] Index(IReadOnlyList<byte[]> items, bool cff2 = false)
     {
         var w = new ByteWriter();
         if (items.Count == 0)
         {
-            w.U16(0);
+            if (cff2)
+            {
+                w.U32(0);
+            }
+            else
+            {
+                w.U16(0);
+            }
+
             return w.ToArray();
         }
 
@@ -149,7 +157,15 @@ internal static class CffEncoding
         }
 
         int offSize = total <= 0xFF ? 1 : total <= 0xFFFF ? 2 : total <= 0xFFFFFF ? 3 : 4;
-        w.U16(items.Count);
+        if (cff2)
+        {
+            w.U32((uint)items.Count);
+        }
+        else
+        {
+            w.U16(items.Count);
+        }
+
         w.U8(offSize);
         uint offset = 1;
         WriteOffset(w, offset, offSize);
@@ -212,7 +228,8 @@ internal static class CffEncoding
     {
         var w = new ByteWriter();
         bool widthWritten = width is null;
-        double x = 0, y = 0;
+        double x = 0, y = 0, startX = 0, startY = 0;
+        bool lastLine = false;
         ReadOnlySpan<float> c = outline.Coordinates;
         int k = 0;
         foreach (OutlineVerb verb in outline.Verbs)
@@ -230,6 +247,8 @@ internal static class CffEncoding
                     CharStringNumber(w, c[k + 1] - y);
                     w.U8(21);
                     (x, y) = (c[k], c[k + 1]);
+                    (startX, startY) = (x, y);
+                    lastLine = false;
                     k += 2;
                     break;
                 case OutlineVerb.Line:
@@ -237,7 +256,21 @@ internal static class CffEncoding
                     CharStringNumber(w, c[k + 1] - y);
                     w.U8(5);
                     (x, y) = (c[k], c[k + 1]);
+                    lastLine = true;
                     k += 2;
+                    break;
+                case OutlineVerb.Close:
+                    if (lastLine && x == startX && y == startY)
+                    {
+                        // A reader drops a contour's last line when it only returns to the start, as the recorder did with the
+                        // closing line: this one ends there too (a line of no length before it), so a closing line of no length
+                        // goes after it, for the reader to drop instead.
+                        CharStringNumber(w, 0);
+                        CharStringNumber(w, 0);
+                        w.U8(5);
+                    }
+
+                    lastLine = false;
                     break;
                 case OutlineVerb.Cubic:
                     CharStringNumber(w, c[k] - x);
@@ -248,6 +281,7 @@ internal static class CffEncoding
                     CharStringNumber(w, c[k + 5] - c[k + 3]);
                     w.U8(8);
                     (x, y) = (c[k + 4], c[k + 5]);
+                    lastLine = false;
                     k += 6;
                     break;
                 case OutlineVerb.Quad:
@@ -263,6 +297,7 @@ internal static class CffEncoding
                     CharStringNumber(w, ey - c2y);
                     w.U8(8);
                     (x, y) = (ex, ey);
+                    lastLine = false;
                     k += 4;
                     break;
             }

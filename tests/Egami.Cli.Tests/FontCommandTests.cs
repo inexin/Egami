@@ -260,7 +260,11 @@ public sealed class FontCommandTests : IDisposable
 
         Expect(ExitCodes.Usage, _tool.Run("font", "subset", "NotoSans-VF-subset.ttf", "--text", "Hello", "--keep-variations", "--variation", "wght=700", "-o", "x.ttf"));
         Font("derived/SourceSans3-VF-subset.otf");
-        Assert.NotEqual(0, _tool.Run("font", "subset", "SourceSans3-VF-subset.otf", "--text", "Hello", "--keep-variations", "-o", "x.otf").Code);
+        ToolRun cff2 = _tool.Run("font", "subset", "SourceSans3-VF-subset.otf", "--text", "Hello", "--keep-variations", "-o", "cff2.woff2");
+        Expect(0, cff2);
+        Typeface cff2Variable = Typeface.FromFile(_tool.PathOf("cff2.woff2"));
+        Assert.True(cff2Variable.IsVariable);
+        Assert.Equal(FontOutlines.Cff, cff2Variable.Outlines);
         Font("NotoSans-Regular.ttf");
         ToolRun ignored = _tool.Run("font", "subset", "NotoSans-Regular.ttf", "--text", "Hello", "--keep-variations", "-o", "y.ttf");
         Expect(0, ignored);

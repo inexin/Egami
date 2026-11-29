@@ -121,17 +121,20 @@ public sealed record SubsetOptions
     public bool DropHinting { get; init; }
 
     /// <summary>
-    /// Gets whether a variable TrueType face's subset stays variable, with every axis of the full face: fvar, avar, STAT and
-    /// (with the cvt) cvar as the face has them; gvar with each kept glyph's variation data; HVAR, VVAR and MVAR with their
-    /// variation stores cut to the rows the kept glyphs use; and, with <see cref="LayoutClosure"/>, GDEF's variation store cut the
-    /// same way, the GPOS and GDEF device tables that index it renumbered, and the feature variations kept. Defaults to false, so
-    /// a variable face's subset is a static font at its position. The subset is written from the face's default position, whatever
-    /// position the face passed in is at; a static face's subset is the same either way.
+    /// Gets whether a variable face's subset stays variable, with every axis of the full face: fvar, avar, STAT and (with the
+    /// cvt) cvar as the face has them; for TrueType, gvar with each kept glyph's variation data; for CFF2, a CFF2 table with the
+    /// kept charstrings, their blends and vsindex unchanged, the subroutines they call, the font dicts they use and the variation
+    /// store; HVAR, VVAR and MVAR with their variation stores cut to the rows the kept glyphs use; and, with
+    /// <see cref="LayoutClosure"/>, GDEF's variation store cut the same way, the GPOS and GDEF device tables that index it
+    /// renumbered, and the feature variations kept. Defaults to false, so a variable face's subset is a static font at its
+    /// position. The subset is written from the face's default position, whatever position the face passed in is at; a static
+    /// face's subset is the same either way. Needs sfnt output.
     /// </summary>
     /// <remarks>
     /// <see cref="Variations"/> cannot be set with it, unless every value is its axis's default: pinning or limiting axes in a
-    /// variable subset is not supported yet. CFF2 faces are not supported yet either: <see cref="FontSubsetter.Subset"/> throws
-    /// <see cref="NotSupportedException"/> for them.
+    /// variable subset is not supported yet. With <see cref="DropHinting"/>, a CFF2 subset's stems and hint masks come out of its
+    /// charstrings byte by byte; where that cannot be done (a subroutine whose hints some calls would drop and others keep), the
+    /// charstrings and Private DICTs keep their hints.
     /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-variable"/>
@@ -438,9 +441,8 @@ public static class FontSubsetter
     /// <exception cref="ArgumentException">
     /// The format needs outlines of the other kind, such as CFF output from a TrueType face; <see cref="SubsetOptions.LayoutClosure"/>
     /// is set with bare CFF output; or <see cref="SubsetOptions.KeepVariations"/> is set with <see cref="SubsetOptions.Variations"/>
-    /// away from the defaults.
+    /// away from the defaults, or with bare CFF output.
     /// </exception>
-    /// <exception cref="NotSupportedException"><see cref="SubsetOptions.KeepVariations"/> is set for a variable CFF2 face.</exception>
     /// <exception cref="CorruptDataException">
     /// A kept glyph's data cannot be read; or, with <see cref="SubsetOptions.LayoutClosure"/>, a GDEF, GSUB or GPOS table is damaged.
     /// </exception>
@@ -458,11 +460,6 @@ public static class FontSubsetter
             if (options.Variations is { } pinned && !ReferenceEquals(face.WithVariations([.. pinned]), face))
             {
                 throw new ArgumentException("KeepVariations keeps every axis whole; pinning axes with Variations is not supported with it yet.", nameof(options));
-            }
-
-            if (face.Outlines != FontOutlines.TrueType)
-            {
-                throw new NotSupportedException("KeepVariations supports TrueType (glyf and gvar) faces; CFF2 faces are not supported yet.");
             }
         }
         else if (options.Variations is { } variations && face.IsVariable)
@@ -489,6 +486,11 @@ public static class FontSubsetter
         if (face.IsBareCff && format == SubsetFormat.OpenTypeCff)
         {
             throw new ArgumentException("A bare CFF face has no sfnt tables to write OpenType output from; use BareCff.", nameof(options));
+        }
+
+        if (options.KeepVariations && face.IsVariable && format == SubsetFormat.BareCff)
+        {
+            throw new ArgumentException("KeepVariations needs sfnt output to hold the variation tables; bare CFF has none.", nameof(options));
         }
 
         if (options.LayoutClosure && format == SubsetFormat.BareCff)
