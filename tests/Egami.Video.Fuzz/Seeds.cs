@@ -83,7 +83,8 @@ internal static class Seeds
 
     /// <summary>
     /// Burn-in seeds: an ASS script with \pos, \move, \fad, \fade, layers and cues that collide; a WebVTT file with cue
-    /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together.
+    /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together; a full-ASS script
+    /// with \t, karaoke, clips, 3D turns, shears, blurs, drawings, wrap styles and resets.
     /// </summary>
     public static void WriteBurnIn(string directory)
     {
@@ -157,6 +158,29 @@ internal static class Seeds
             3
             00:00:01,000 --> 00:00:02,500
             {\an8}At the top
+            """.ReplaceLineEndings("\n"));
+        File.WriteAllText(Path.Combine(burnin, "full.ass"), """
+            [Script Info]
+            ScriptType: v4.00+
+            PlayResX: 384
+            PlayResY: 288
+            WrapStyle: 1
+
+            [V4+ Styles]
+            Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+            Style: Default,Noto Sans,20,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+            Style: Sign,DejaVu Sans,16,&H0000FFFF,&H00FF0000,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,1,2,7,20,20,20,1
+
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 0,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\t(0,1500,\fs30\1c&H00FF00&\frz30)\t(\bord5)}Animated {\t(500,2000,0.5,\fscx150\alpha&H80&)}grows
+            Dialogue: 0,0:00:00.00,0:00:03.00,Sign,,0,0,0,,{\k40}Ka{\kf60}ra{\ko50}o{\K30}ke {\k-5}done
+            Dialogue: 1,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\pos(192,100)\clip(50,60,300,140)}Clipped {\iclip(2,m 0 0 l 100 0 100 50 0 50)}twice
+            Dialogue: 1,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\an5\pos(192,200)\org(100,200)\frx40\fry-30\frz15\fax0.3\fay-0.1}Turned and sheared
+            Dialogue: 2,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\blur3\be2\bord3\shad2\3c&H0000FF&\4a&H40&}Soft {\r}reset {\rSign}to sign
+            Dialogue: 2,0:00:00.00,0:00:03.00,Sign,,0,0,0,,{\pos(20,20)\p1\pbo4}m 0 0 l 40 0 40 20 s 60 30 50 50 30 40 p 20 50 c n 5 5 b 10 0 20 10 15 15{\p0} drawn
+            Dialogue: 3,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\q2\fade(255,0,128,0,300,900,1500)\fsp4\fscy140\c&H00FFFF&\1a&H60&}Wrap style two keeps\Nthis long line on one row no matter what
+            Dialogue: 3,0:00:00.50,0:00:02.50,Default,,0,0,0,,{\move(10,250,300,250)\t(\clip(m 0 0 l 384 0 384 288 0 288))\frz-20\p2}m 0 0 l 80 0 80 80{\p0}
             """.ReplaceLineEndings("\n"));
     }
 

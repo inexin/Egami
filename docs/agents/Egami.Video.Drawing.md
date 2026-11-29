@@ -4,8 +4,8 @@
 Egami.Video.Drawing burns subtitles into video: it draws the cues of an Egami.Video `SubtitleDocument` (SRT, WebVTT, ASS, SSA)
 into `YuvVideoFrame` planes in the frame's own matrix and bit depth, HDR included, or onto a `Raster<Rgba8>`, laid out with
 Egami.Fonts as libass lays them out, with ASS `\pos`, `\move`, `\fad` and collision stacking, and WebVTT cue settings,
-regions and `::cue` CSS. It is in preview: `\t`, karaoke, clips, rotation and drawings come later, and are reported as warnings
-meanwhile.
+regions and `::cue` CSS. Full ASS override tags are drawn as libass draws them: `\t`, karaoke, clips, 3D turns and `\org`,
+shears, blur and drawings. It is in preview: vertical WebVTT cues and ruby come later, and are reported as warnings meanwhile.
 
 Namespaces: `Egami.Video.Subtitles.Rendering` (`SubtitleRenderer`, `SubtitleRenderOptions`, `SubtitleBurnIn`), with
 `Egami.Video`, `Egami.Video.Subtitles` and `Egami.Pixels`.
@@ -174,13 +174,39 @@ using Raster<Rgba8> still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
 renderer.Draw(still, MediaTime.FromSeconds(2));
 ```
 
+Full ASS (turns, blur, `\t`, karaoke, a clipped drawing):
+
+```csharp
+// Full ASS: a sign turned in 3D and blurred, a karaoke line sweeping from its secondary color, a drawing cut by a clip.
+SubtitleDocument subtitles = SubtitleDocument.Parse("""
+    [Script Info]
+    ScriptType: v4.00+
+    PlayResX: 1280
+    PlayResY: 720
+
+    [V4+ Styles]
+    Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+    Style: Default,DejaVu Sans,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,30,30,30,1
+
+    [Events]
+    Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+    Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\an5\pos(640,150)\fry30\frz-8\blur1.5\t(0,1000,\fscx130)}NORTH GATE
+    Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\kf60}Sing {\kf60}a{\kf80}long {\ko100}with {\k100}me
+    Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\an7\pos(40,300)\clip(40,300,140,350)\c&H00FFFF&\p1}m 0 0 l 100 0 100 100 0 100
+    """);
+using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts], UseSystemFonts = false });
+using Raster<Rgba8> still = Raster.Create(1280, 720, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, MediaTime.FromSeconds(1.2));
+```
+
 ## Common mistakes
 
 - Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts`, and watch
   `MediaContext.Warnings` for `subtitle-font-missing`.
 - Making a renderer per frame. Cues are drawn once and kept; a new renderer draws them again each time.
 - Sharing one renderer between threads. Use one per thread, or lock (the edit effect locks for you).
-- Expecting `\t`, karaoke, `\clip` or `\org` to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
+- Expecting vertical WebVTT cues or ruby to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
+- Expecting an animated cue (`\t`, karaoke) to cost nothing per frame: it is drawn again whenever its look changes.
 - Loading a Matroska track with `SubtitleDocument` and then a renderer: the attached fonts are lost. Use `FromTrack`.
 - Disposing the frame `Draw` drew into before writing it. `Draw` changes the frame in place.
 

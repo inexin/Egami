@@ -115,6 +115,11 @@ public sealed class SubtitleRenderer : IDisposable
             {
                 overrides = null;
             }
+            else if (overrides is not null)
+            {
+                overrides.Script = [0, 0, _script.PlayResX, _script.PlayResY];
+            }
+
             SubtitleRegion? region = null;
             if (webVtt && cue.WebVtt?.Region is string id)
             {

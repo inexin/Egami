@@ -59,8 +59,11 @@ internal sealed partial class CueLayout
     private const double PerspectiveDistance = 312.5;
 
     /// <summary>The drawings of a cue's text, by the index of their object replacement character.</summary>
-    private sealed class Content(Placeholder[] holders, List<int> indices)
+    private sealed class Content(Placeholder[] holders, List<int> indices, float[]? tall = null)
     {
+        /// <summary>How much taller than laid out the character at an index is drawn: its span's vertical scale against its horizontal one.</summary>
+        public float TallAt(int index) => tall is not null && index >= 0 && index < tall.Length ? tall[index] : 1;
+
         /// <summary>The placeholders of the characters in [start, end), or <see langword="null"/> for none.</summary>
         public List<Placeholder>? Slice(int start, int end)
         {
@@ -106,12 +109,12 @@ internal sealed partial class CueLayout
     {
         double unit = 1.0 / (1 << (Math.Max(1, look.Drawing) - 1));
         float kx = (float)(unit * scaleX * look.ScaleX / 100), ky = (float)(unit * scaleY * look.ScaleY / 100);
-        if (AssDrawing.Parse(commands, kx, ky) is not Path path || path.IsEmpty)
+        if (AssDrawing.Parse(commands, kx, ky, out RectF bounds) is not Path path || path.IsEmpty)
         {
             return null;
         }
 
-        RectF bounds = path.Bounds; // libass sizes a drawing by its control points
+        // libass sizes a drawing by the points its commands name.
         if (!(bounds.Width >= 0) || !(bounds.Height >= 0))
         {
             return null;
@@ -253,9 +256,11 @@ internal sealed partial class CueLayout
                         int cluster = clusters.Length > g ? clusters[g] : 0;
                         int charIndex = Math.Clamp(line.Start + cluster, 0, input.SpanAt.Count - 1);
                         AssLook look = input.Looks[input.SpanAt[charIndex]];
-                        Path path = glyphs.Transforms.IsEmpty
-                            ? GlyphRun.Create(font, glyphs.Glyphs.Slice(g, 1), positions.Slice(g, 1)).ToPath(at + shift)
-                            : GlyphRun.Create(glyphs.Font, glyphs.Glyphs.Slice(g, 1), positions.Slice(g, 1)).ToPath(at);
+                        Path path = !glyphs.Transforms.IsEmpty
+                            ? GlyphRun.Create(glyphs.Font, glyphs.Glyphs.Slice(g, 1), positions.Slice(g, 1)).ToPath(at)
+                            : shift != Vector2.Zero
+                            ? BoldGlyph(font, glyphs.Glyphs[g]).Transform(Matrix3x2.CreateTranslation(at + shift + positions[g]))
+                            : GlyphRun.Create(font, glyphs.Glyphs.Slice(g, 1), positions.Slice(g, 1)).ToPath(at);
                         if (path.IsEmpty)
                         {
                             continue;
@@ -518,6 +523,7 @@ internal sealed partial class CueLayout
         Raster<Rgba8> raster = Raster.Create<Rgba8>(w, h, egami);
         Raster<Rgba8> mask = Raster.Create<Rgba8>(w, h, egami);
         var coverage = new float[w * h];
+        float[]? fill = null;
         try
         {
             Vector2 move = new(offset.X - x0, offset.Y - y0);
@@ -558,6 +564,20 @@ internal sealed partial class CueLayout
                 }
 
                 Cover(mask, coverage, group.Outline, move, group.Blur, group.EdgeBlur);
+
+                // Under a see-through fill libass takes the glyph out of its border, so the border does not show through.
+                if (group.C1.A < 255)
+                {
+                    fill ??= new float[w * h];
+                    (coverage, fill) = (fill, coverage);
+                    Cover(mask, coverage, group.Fill, move, 0, 0);
+                    (coverage, fill) = (fill, coverage);
+                    for (int i = 0; i < coverage.Length; i++)
+                    {
+                        coverage[i] = coverage[i] > fill[i] ? coverage[i] - (fill[i] / 2) : 0;
+                    }
+                }
+
                 Composite(raster, coverage, group.C3, group.C3, float.PositiveInfinity);
             }
 

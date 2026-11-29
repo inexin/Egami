@@ -209,6 +209,9 @@ internal sealed class AssEvent
     /// <summary>The wrap style of <c>\q</c>, or <see langword="null"/> for the script's.</summary>
     public int? Wrap;
 
+    /// <summary>The style a <c>\r</c> last went to, whose margins the event takes, or <see langword="null"/>.</summary>
+    public SubtitleStyle? Style;
+
     /// <summary>A clip rectangle's array kept from an earlier evaluation, so evaluating again every frame allocates nothing.</summary>
     private double[]? _spare;
 
@@ -229,11 +232,12 @@ internal sealed class AssEvent
         ClipInverse = false;
         Origin = null;
         Wrap = null;
+        Style = null;
     }
 
     public bool Same(AssEvent o)
     {
-        if (ClipDrawing != o.ClipDrawing || ClipScale != o.ClipScale || ClipInverse != o.ClipInverse || Origin != o.Origin || Wrap != o.Wrap)
+        if (ClipDrawing != o.ClipDrawing || ClipScale != o.ClipScale || ClipInverse != o.ClipInverse || Origin != o.Origin || Wrap != o.Wrap || !ReferenceEquals(Style, o.Style))
         {
             return false;
         }
@@ -271,6 +275,7 @@ internal sealed class AssEvent
         ClipInverse = o.ClipInverse;
         Origin = o.Origin;
         Wrap = o.Wrap;
+        Style = o.Style;
     }
 }
 
@@ -286,6 +291,9 @@ internal sealed class AssOverrides
 
     private readonly SpanOps[] _spans;
     private readonly long _duration;
+
+    /// <summary>The script's size: a <c>\t</c> moves a rectangle clip from the whole script when the event had none.</summary>
+    public double[] Script { get; set; } = [0, 0, 384, 288];
 
     private sealed record SpanOps(string? ResetStyle, bool HasReset, List<AssOp> Ops, char Karaoke, long KaraokeStart, long KaraokeEnd, int Syllable);
 
@@ -453,6 +461,9 @@ internal sealed class AssOverrides
 
             previous = span;
         }
+
+        // libass takes the margins from the style a \r last went to.
+        ev.Style = ReferenceEquals(current, base0) ? null : current;
     }
 
     /// <summary>Applies one tag at a strength (1: fully; less inside <c>\t</c>).</summary>
@@ -523,20 +534,20 @@ internal sealed class AssOverrides
                 look.EdgeBlur = Mix(look.EdgeBlur, Math.Max(0, v), k);
                 break;
             case AssTag.Color:
-            {
-                Rgba8 to = op.Values.Length == 3 ? new Rgba8((byte)op.Values[0], (byte)op.Values[1], (byte)op.Values[2], 255) : DefaultColor(style, op.Index);
-                ref Rgba8 c = ref ColorRef(look, op.Index);
-                c = new Rgba8(MixByte(c.R, to.R, k), MixByte(c.G, to.G, k), MixByte(c.B, to.B, k), c.A);
-                break;
-            }
+                {
+                    Rgba8 to = op.Values.Length == 3 ? new Rgba8((byte)op.Values[0], (byte)op.Values[1], (byte)op.Values[2], 255) : DefaultColor(style, op.Index);
+                    ref Rgba8 c = ref ColorRef(look, op.Index);
+                    c = new Rgba8(MixByte(c.R, to.R, k), MixByte(c.G, to.G, k), MixByte(c.B, to.B, k), c.A);
+                    break;
+                }
 
             case AssTag.Alpha:
-            {
-                ref Rgba8 c = ref ColorRef(look, op.Index);
-                byte to = op.Values.Length == 0 ? DefaultColor(style, op.Index).A : (byte)(255 - (int)v);
-                c = new Rgba8(c.R, c.G, c.B, MixByte(c.A, to, k));
-                break;
-            }
+                {
+                    ref Rgba8 c = ref ColorRef(look, op.Index);
+                    byte to = op.Values.Length == 0 ? DefaultColor(style, op.Index).A : (byte)(255 - (int)v);
+                    c = new Rgba8(c.R, c.G, c.B, MixByte(c.A, to, k));
+                    break;
+                }
 
             case AssTag.AllAlpha:
                 for (int i = 1; i <= 4; i++)
@@ -565,19 +576,20 @@ internal sealed class AssOverrides
                         ev.ClipInverse = op.Inverse;
                     }
                 }
-                else if (ev.ClipRect is { } rect && k < 1)
+                else
                 {
-                    for (int i = 0; i < 4; i++)
+                    // A \t moves a rectangle from the one before it, or from the whole script when there was none.
+                    if (ev.ClipRect is null)
                     {
-                        rect[i] = Mix(rect[i], op.Values[i], k);
+                        ev.ClipRect = ev.NewRect();
+                        Script.AsSpan().CopyTo(ev.ClipRect);
                     }
 
-                    ev.ClipInverse = op.Inverse;
-                }
-                else if (k >= 1 || ev.ClipRect is null)
-                {
-                    ev.ClipRect ??= ev.NewRect();
-                    op.Values.AsSpan().CopyTo(ev.ClipRect);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        ev.ClipRect[i] = Mix(ev.ClipRect[i], op.Values[i], k);
+                    }
+
                     ev.ClipDrawing = null;
                     ev.ClipInverse = op.Inverse;
                 }
@@ -613,29 +625,29 @@ internal sealed class AssOverrides
 
                 break;
             case AssTag.Transform:
-            {
-                long t1 = op.T1, t2 = op.T2;
-                if (t1 == 0 && t2 == 0)
                 {
-                    t2 = _duration;
-                }
-
-                double power = now < t1 ? 0 : now >= t2 || t2 <= t1 ? 1 : Math.Pow((double)(now - t1) / (t2 - t1), op.Accel);
-                if (!double.IsFinite(power))
-                {
-                    power = now >= t2 ? 1 : 0;
-                }
-
-                foreach (AssOp inner in op.Inner!)
-                {
-                    if (Animatable(inner.Tag))
+                    long t1 = op.T1, t2 = op.T2;
+                    if (t1 == 0 && t2 == 0)
                     {
-                        Set(look, ev, inner, style, power, ref originSet, now);
+                        t2 = _duration;
                     }
-                }
 
-                break;
-            }
+                    double power = now < t1 ? 0 : now >= t2 || t2 <= t1 ? 1 : Math.Pow((double)(now - t1) / (t2 - t1), op.Accel);
+                    if (!double.IsFinite(power))
+                    {
+                        power = now >= t2 ? 1 : 0;
+                    }
+
+                    foreach (AssOp inner in op.Inner!)
+                    {
+                        if (Animatable(inner.Tag))
+                        {
+                            Set(look, ev, inner, style, power, ref originSet, now);
+                        }
+                    }
+
+                    break;
+                }
         }
     }
 

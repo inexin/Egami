@@ -62,6 +62,36 @@ public class SubtitleAssTests
     }
 
     [Fact]
+    public void LongSyntheticBoldLinesLayOutQuickly()
+    {
+        // DejaVu Sans has no bold face here, so \b1 emboldens: per glyph, once per face, not as one outline boolean per line,
+        // which took seconds for a few dozen glyphs (a fuzz hang).
+        string words = string.Concat(Enumerable.Repeat("Bold docs go here ", 20));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        (int L, int T, int R, int B) bold = Ink(Draw("{\\an7\\pos(10,100)\\fs20\\q2\\b1}" + words, 0.5));
+        (int L, int T, int R, int B) grown = Ink(Draw("{\\an7\\pos(10,100)\\q2\\b1\\t(\\fs40)}" + words, 0.5));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"{watch.Elapsed}");
+        Assert.True(grown.B - grown.T > bold.B - bold.T);
+        Assert.True(Coverage(Draw("{\\an7\\pos(10,100)\\fs20\\q2\\b1}" + words, 0.5)) > 1.1 * Coverage(Draw("{\\an7\\pos(10,100)\\fs20\\q2}" + words, 0.5)));
+    }
+
+    /// <summary>The sum of the red channel over a raster, which grows with how much is inked.</summary>
+    private static long Coverage(Raster<Rgba8> raster)
+    {
+        long sum = 0;
+        for (int y = 0; y < raster.Height; y++)
+        {
+            foreach (Rgba8 pixel in raster.Row(y))
+            {
+                sum += pixel.R;
+            }
+        }
+
+        raster.Dispose();
+        return sum;
+    }
+
+    [Fact]
     public void BlurSpreadsTheInk()
     {
         (int L, int T, int R, int B) sharp = Ink(Draw("{\\pos(100,100)\\p1}m 0 0 l 400 0 400 400 0 400", 0.5));

@@ -21,28 +21,34 @@ internal static class AssDrawing
     private const float Limit = 1 << 20;
 
     /// <summary>Reads a drawing with coordinates multiplied by <paramref name="kx"/> and <paramref name="ky"/>, or <see langword="null"/> if it draws nothing.</summary>
-    public static Path? Parse(string text, float kx, float ky)
+    public static Path? Parse(string text, float kx, float ky) => Parse(text, kx, ky, out _);
+
+    /// <summary>
+    /// Reads a drawing, and the box of every point its commands name (a B-spline's control points and a lone <c>m</c> included),
+    /// which libass sizes a drawing by.
+    /// </summary>
+    public static Path? Parse(string text, float kx, float ky, out RectF box)
     {
         var points = new List<Vector2>();
         var builder = new PathBuilder();
-        bool open = false;
+        var state = new State();
         char command = '\0';
         var spline = new List<Vector2>();
-        Vector2 current = Vector2.Zero;
+        Vector2 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
         int i = 0, count = 0;
         while (i < text.Length && count < MaxPoints)
         {
             char c = text[i];
             if (c is 'm' or 'n' or 'l' or 'b' or 's' or 'p' or 'c')
             {
-                FlushSpline(builder, spline, ref current, close: c == 'c');
-                command = c;
-                i++;
-                if (c == 'c')
+                // p extends the B-spline before it; every other command ends it (c closing it).
+                if (c != 'p')
                 {
-                    command = '\0';
+                    FlushSpline(builder, spline, ref state, close: c == 'c');
                 }
 
+                command = c == 'c' ? '\0' : c;
+                i++;
                 continue;
             }
 
@@ -61,31 +67,39 @@ internal static class AssDrawing
 
             var point = new Vector2(Math.Clamp(x, -Limit, Limit) * kx, Math.Clamp(y, -Limit, Limit) * ky);
             count++;
+            if (command != '\0')
+            {
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
             switch (command)
             {
                 case 'm':
                 case 'n':
-                    if (open)
+                    if (state.Open)
                     {
                         builder.Close();
                     }
 
-                    builder.MoveTo(point);
-                    open = true;
-                    current = point;
+                    state.Open = false;
+                    state.Drawn = false;
+                    state.Current = point;
                     break;
                 case 'l':
-                    Begin(builder, ref open, current);
+                    Begin(builder, ref state);
                     builder.LineTo(point);
-                    current = point;
+                    state.Drawn = true;
+                    state.Current = point;
                     break;
                 case 'b':
                     points.Add(point);
                     if (points.Count == 3)
                     {
-                        Begin(builder, ref open, current);
+                        Begin(builder, ref state);
                         builder.CubicTo(points[0], points[1], points[2]);
-                        current = points[2];
+                        state.Drawn = true;
+                        state.Current = points[2];
                         points.Clear();
                     }
 
@@ -94,8 +108,7 @@ internal static class AssDrawing
                 case 'p':
                     if (spline.Count == 0)
                     {
-                        Begin(builder, ref open, current);
-                        spline.Add(current);
+                        spline.Add(state.Current);
                     }
 
                     spline.Add(point);
@@ -105,38 +118,45 @@ internal static class AssDrawing
             }
         }
 
-        FlushSpline(builder, spline, ref current, close: false);
-        if (open)
+        FlushSpline(builder, spline, ref state, close: false);
+        if (state.Open)
         {
             builder.Close();
         }
 
+        box = max.X >= min.X ? new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y) : default;
         Path path = builder.ToPath();
         return path.IsEmpty ? null : path;
     }
 
-    private static void Begin(PathBuilder builder, ref bool open, Vector2 current)
+    /// <summary>Starts the contour at the pen when nothing has started it yet.</summary>
+    private static void Begin(PathBuilder builder, ref State state)
     {
-        if (!open)
+        if (!state.Open)
         {
-            builder.MoveTo(current);
-            open = true;
+            builder.MoveTo(state.Current);
+            state.Open = true;
         }
     }
 
-    /// <summary>Draws a uniform cubic B-spline through its control points as Béziers; closed, it wraps around to its first three.</summary>
-    private static void FlushSpline(PathBuilder builder, List<Vector2> spline, ref Vector2 current, bool close)
+    /// <summary>
+    /// Draws a uniform cubic B-spline through its control points as Béziers; closed, it wraps around to its first three. A spline
+    /// that starts a contour starts it where the curve starts, not at the pen, as libass draws it.
+    /// </summary>
+    private static void FlushSpline(PathBuilder builder, List<Vector2> spline, ref State state, bool close)
     {
         if (spline.Count < 4)
         {
             if (spline.Count > 1)
             {
+                Begin(builder, ref state);
                 for (int k = 1; k < spline.Count; k++)
                 {
                     builder.LineTo(spline[k]);
                 }
 
-                current = spline[^1];
+                state.Drawn = true;
+                state.Current = spline[^1];
             }
 
             spline.Clear();
@@ -153,16 +173,30 @@ internal static class AssDrawing
         for (int k = 0; k + 3 < spline.Count; k++)
         {
             Vector2 p0 = spline[k], p1 = spline[k + 1], p2 = spline[k + 2], p3 = spline[k + 3];
-            Vector2 start = (p0 + (4 * p1) + p2) / 6;
             if (k == 0)
             {
-                builder.LineTo(start);
+                Vector2 start = (p0 + (4 * p1) + p2) / 6;
+                if (state.Drawn)
+                {
+                    builder.LineTo(start);
+                }
+                else
+                {
+                    if (state.Open)
+                    {
+                        builder.Close();
+                    }
+
+                    builder.MoveTo(start);
+                    state.Open = true;
+                }
             }
 
             builder.CubicTo(((2 * p1) + p2) / 3, (p1 + (2 * p2)) / 3, (p1 + (4 * p2) + p3) / 6);
-            current = (p1 + (4 * p2) + p3) / 6;
+            state.Current = (p1 + (4 * p2) + p3) / 6;
         }
 
+        state.Drawn = true;
         spline.Clear();
     }
 
@@ -196,5 +230,13 @@ internal static class AssDrawing
         }
 
         return true;
+    }
+
+    /// <summary>Where the pen is, and whether its contour has started and drawn anything.</summary>
+    private struct State
+    {
+        public Vector2 Current;
+        public bool Open;
+        public bool Drawn;
     }
 }

@@ -661,8 +661,13 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 - Each cue is drawn once and kept while it shows: frames whose cues have not changed allocate nothing.
 - `SubtitleBurnIn` (an `IVideoFilter`) and `SubtitleRenderer.AsEffect` (for `EditEffect.Of`).
 - `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts`, `Fallback`, `ForceStyle` and `AuthoredSize`. Missing fonts
-  and features not drawn yet (`\t`, karaoke, `\org`, clips, blur, rotation, drawings, vertical WebVTT cues, ruby) are
-  reported through `MediaContext.Warnings`.
+  and features not drawn yet (vertical WebVTT cues, ruby) are reported through `MediaContext.Warnings`.
+- Full ASS override tags, as libass draws them: `\t` animation (with times and acceleration), `\k`, `\K`/`\kf` and `\ko`
+  karaoke, rectangle and vector `\clip` and `\iclip`, `\frx`, `\fry` and `\frz` turns in perspective about the alignment's
+  point or `\org`, `\fax` and `\fay`, `\blur` and `\be`, `\p` drawings with `\pbo`, `\q`, `\r`, and per-span sizes, scales,
+  spacing, weights, colors, alphas, borders and shadows. Animated cues are drawn again only when their look changes.
+- Synthetic bold is grown one glyph at a time and kept per face, so a long bold line lays out in well under a second, not
+  several.
 - Placement: ASS `\pos`, `\move` and `\fad`/`\fade`, and collision stacking of cues shown together, as libass does them.
   WebVTT cue settings (`line`, `position`, `size`, `align`) with the overlap rule, regions with `scroll:up`, and `::cue` style
   sheets through Egami.Css, as W3C WebVTT gives them.

@@ -3,8 +3,8 @@
 Egami.Video.Drawing burns subtitles into video: it draws the cues of an Egami.Video `SubtitleDocument` (SRT, WebVTT, ASS, SSA)
 into `YuvVideoFrame` planes in the frame's own matrix and bit depth, HDR included, or onto a `Raster<Rgba8>`, laid out with
 Egami.Fonts as libass lays them out, with ASS `\pos`, `\move`, `\fad` and collision stacking, and WebVTT cue settings,
-regions and `::cue` CSS. It is in preview: `\t`, karaoke, clips, rotation and drawings come later, and are reported as warnings
-meanwhile.
+regions and `::cue` CSS. Full ASS override tags are drawn as libass draws them: `\t`, karaoke, clips, 3D turns and `\org`,
+shears, blur and drawings. It is in preview: vertical WebVTT cues and ruby come later, and are reported as warnings meanwhile.
 
 Namespaces: `Egami.Video.Subtitles.Rendering` (`SubtitleRenderer`, `SubtitleRenderOptions`, `SubtitleBurnIn`), with
 `Egami.Video`, `Egami.Video.Subtitles` and `Egami.Pixels`.
@@ -50,13 +50,18 @@ WebVTT placement, regions and CSS:
 
 {{sample SubtitleBurnIn.cs#burnin-placement}}
 
+Full ASS (turns, blur, `\t`, karaoke, a clipped drawing):
+
+{{sample SubtitleBurnIn.cs#burnin-full-ass}}
+
 ## Common mistakes
 
 - Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts`, and watch
   `MediaContext.Warnings` for `subtitle-font-missing`.
 - Making a renderer per frame. Cues are drawn once and kept; a new renderer draws them again each time.
 - Sharing one renderer between threads. Use one per thread, or lock (the edit effect locks for you).
-- Expecting `\t`, karaoke, `\clip` or `\org` to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
+- Expecting vertical WebVTT cues or ruby to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
+- Expecting an animated cue (`\t`, karaoke) to cost nothing per frame: it is drawn again whenever its look changes.
 - Loading a Matroska track with `SubtitleDocument` and then a renderer: the attached fonts are lost. Use `FromTrack`.
 - Disposing the frame `Draw` drew into before writing it. `Draw` changes the frame in place.
 

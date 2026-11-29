@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 using Egami.Drawing;
@@ -185,12 +187,25 @@ internal sealed partial class CueLayout
             holders[i] = new Placeholder(drawnBox.Width / sx, drawnBox.Height / sy, PlaceholderAlignment.Baseline, (float)((drawnBox.Height - lowered) / sy));
         }
 
-        var content = new Content(holders, drawings.ConvertAll(d => d.Index));
+        // A span scaled otherwise than the first is laid out at its width's size: its height, and its line's, is stretched back.
+        float[]? tall = null;
+        if (looks is not null)
+        {
+            tall = new float[spanAt.Count];
+            for (int i = 0; i < tall.Length; i++)
+            {
+                AssLook look = looks[spanAt[i]];
+                double t = look.ScaleX > 0 && styleScaleY > 0 ? (look.ScaleY / styleScaleY) / (look.ScaleX / styleScaleX) : 1;
+                tall[i] = double.IsFinite(t) && t > 0 ? (float)t : 1;
+            }
+        }
+
+        var content = new Content(holders, drawings.ConvertAll(d => d.Index), tall);
         int wrapStyle = ev?.Wrap ?? _script.WrapStyle;
 
-        int marginLeft = cue.MarginLeft != 0 ? cue.MarginLeft : style.MarginLeft;
-        int marginRight = cue.MarginRight != 0 ? cue.MarginRight : style.MarginRight;
-        int marginVertical = cue.MarginVertical != 0 ? cue.MarginVertical : style.MarginVertical;
+        int marginLeft = cue.MarginLeft != 0 ? cue.MarginLeft : (ev?.Style ?? style).MarginLeft;
+        int marginRight = cue.MarginRight != 0 ? cue.MarginRight : (ev?.Style ?? style).MarginRight;
+        int marginVertical = cue.MarginVertical != 0 ? cue.MarginVertical : (ev?.Style ?? style).MarginVertical;
         float left = (float)(marginLeft * scaleX), right = (float)(width - (marginRight * scaleX));
         if (frame.BoxWidth is float boxWidth)
         {
@@ -574,7 +589,11 @@ internal sealed partial class CueLayout
         return (new Font(font.Typeface, font.Size) { Synthesis = font.Synthesis & ~FontSynthesis.Bold, Embolden = half }, new Vector2(half, -half));
     }
 
-    /// <summary>A glyph run's outline as libass draws it, synthetic bold included (synthetic italic's slant is left to the caller).</summary>
+    /// <summary>
+    /// A glyph run's outline as libass draws it, synthetic bold included (synthetic italic's slant is left to the caller). Bold
+    /// glyphs are emboldened one at a time, as FreeType does, and overlap under the nonzero rule: emboldening the whole run as one
+    /// outline costs a boolean over every glyph at once, seconds for a long bold line.
+    /// </summary>
     private static Path LibassPath(GlyphRun glyphs, Vector2 origin)
     {
         (Font font, Vector2 shift) = LibassBold(glyphs.Font);
@@ -583,7 +602,61 @@ internal sealed partial class CueLayout
             return glyphs.ToPath(origin);
         }
 
-        return GlyphRun.Create(font, glyphs.Glyphs, glyphs.Positions, glyphs.Text, glyphs.Clusters).ToPath(origin + shift);
+        var builder = new PathBuilder();
+        var outlines = new Dictionary<ushort, Path>();
+        ReadOnlySpan<ushort> ids = glyphs.Glyphs;
+        ReadOnlySpan<Vector2> positions = glyphs.Positions;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (!outlines.TryGetValue(ids[i], out Path? outline))
+            {
+                outline = BoldGlyph(font, ids[i]);
+                outlines.Add(ids[i], outline);
+            }
+
+            if (!outline.IsEmpty)
+            {
+                builder.AddPath(outline, Matrix3x2.CreateTranslation(origin + shift + positions[i]));
+            }
+        }
+
+        return builder.ToPath();
+    }
+
+    /// <summary>The size bold outlines are emboldened at once per glyph and scaled from; larger sizes are emboldened as drawn.</summary>
+    private const float BoldReference = 256;
+
+    /// <summary>Emboldened glyph outlines at <see cref="BoldReference"/>, per face, keyed by glyph and whether it is slanted.</summary>
+    private static readonly ConditionalWeakTable<Typeface, ConcurrentDictionary<int, Path>> s_boldGlyphs = new();
+
+    /// <summary>
+    /// A glyph's outline in a font from <see cref="LibassBold"/>, origin at (0, 0), y down. Its embolden strength grows with the
+    /// size, so the outline is the one at <see cref="BoldReference"/> scaled: an outset costs a path boolean, which an animated
+    /// <c>\fs</c> or <c>\fscx</c> would otherwise run for every glyph on every frame.
+    /// </summary>
+    private static Path BoldGlyph(Font font, ushort glyph)
+    {
+        if (!(font.Size > 0 && font.Size <= BoldReference))
+        {
+            return font.GetGlyphPath(glyph);
+        }
+
+        Typeface face = font.EffectiveTypeface;
+        bool italic = (font.Synthesis & FontSynthesis.Italic) != 0;
+        ConcurrentDictionary<int, Path> outlines = s_boldGlyphs.GetValue(face, static _ => new ConcurrentDictionary<int, Path>());
+        int key = glyph | (italic ? 1 << 16 : 0);
+        if (!outlines.TryGetValue(key, out Path? outline))
+        {
+            var reference = new Font(face, BoldReference)
+            {
+                Synthesis = italic ? FontSynthesis.Italic : FontSynthesis.None,
+                Embolden = BoldReference / 128,
+                OpticalSizing = OpticalSizing.None,
+            };
+            outline = outlines.GetOrAdd(key, reference.GetGlyphPath(glyph));
+        }
+
+        return outline.IsEmpty ? outline : outline.Transform(Matrix3x2.CreateScale(font.Size / BoldReference));
     }
 
     /// <summary>A glyph's ink, y up, as libass draws it: with libass's synthetic bold and italic slant.</summary>
@@ -1142,8 +1215,9 @@ internal sealed partial class CueLayout
                 if (run.Glyphs is GlyphRun glyphs && glyphs.Count > 0)
                 {
                     (float a, float d) = Metrics(glyphs.Font);
-                    ascent = Math.Max(ascent, a);
-                    descent = Math.Max(descent, d);
+                    float tall = content?.TallAt(start + run.Start) ?? 1;
+                    ascent = Math.Max(ascent, a * tall);
+                    descent = Math.Max(descent, d * tall);
                 }
                 else if (run.Kind == LayoutRunKind.Placeholder && holders is not null)
                 {

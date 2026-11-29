@@ -241,4 +241,38 @@ public class SubtitleBurnInSamples
         Assert.Contains(Enumerable.Range(0, 60), y => still.Row(y).ToArray().Any(p => p.R > 200 && p.G > 200 && p.B < 80));
         Assert.Contains(Enumerable.Range(180, 180), y => still.Row(y).ToArray().Any(p => p.R < 80 && p.G > 200 && p.B > 200));
     }
+
+    [Fact]
+    public void FullAss()
+    {
+        string fonts = Fonts;
+
+        #region burnin-full-ass
+        // Full ASS: a sign turned in 3D and blurred, a karaoke line sweeping from its secondary color, a drawing cut by a clip.
+        SubtitleDocument subtitles = SubtitleDocument.Parse("""
+            [Script Info]
+            ScriptType: v4.00+
+            PlayResX: 1280
+            PlayResY: 720
+
+            [V4+ Styles]
+            Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+            Style: Default,DejaVu Sans,48,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,30,30,30,1
+
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\an5\pos(640,150)\fry30\frz-8\blur1.5\t(0,1000,\fscx130)}NORTH GATE
+            Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\kf60}Sing {\kf60}a{\kf80}long {\ko100}with {\k100}me
+            Dialogue: 0,0:00:00.00,0:00:04.00,Default,,0,0,0,,{\an7\pos(40,300)\clip(40,300,140,350)\c&H00FFFF&\p1}m 0 0 l 100 0 100 100 0 100
+            """);
+        using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts], UseSystemFonts = false });
+        using Raster<Rgba8> still = Raster.Create(1280, 720, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(still, MediaTime.FromSeconds(1.2));
+        #endregion
+
+        Assert.Contains(Enumerable.Range(100, 100), y => still.Row(y).ToArray().Any(p => p.R > 200 && p.G > 200));
+        Assert.Contains(Enumerable.Range(600, 120), y => still.Row(y).ToArray().Any(p => p.R > 200 && p.G < 60 && p.B < 60));
+        Assert.Equal(new Rgba8(255, 255, 0, 255), still.Row(320)[60]);
+        Assert.Equal(new Rgba8(0, 0, 0, 255), still.Row(380)[60]);
+    }
 }
