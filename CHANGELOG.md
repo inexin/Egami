@@ -36,8 +36,8 @@ Smaller layout subsets.
 
 - A `LayoutClosure` subset writes features that end up alike (the same tag and kept lookups, no parameters) once, and the
   language systems that listed them point at it, as pyftsubset does: Source Sans 3 kept a feature record per language system
-  (78 in GSUB). PairPos format 2 subtables keep only the first classes of their kept first glyphs, the first of them as
-  class 0, so a matrix loses its unused rows.
+  (78 in GSUB). PairPos format 2 subtables keep only the first classes of their kept first glyphs, and in a static subset
+  the first of them becomes class 0, so a matrix loses its unused rows.
 - The legacy `kern` table goes beside a GPOS that the shaper reads instead in every case: kern in every language system of
   every script, a DFLT, dflt or latn script for the rest, hebr for Hebrew characters, horizontal subtables only, and GPOS
   pairs for `Typeface.GetKerning`, as pyftsubset and hb-subset drop it beside GPOS (`KeepTables` with kern keeps it). Kept,

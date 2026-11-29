@@ -666,7 +666,8 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         int class1Count = U16(d, t + 12);
         int class2Count = U16(d, t + 14);
         // Only the kept first glyphs' classes are rows; class 0 stays only while one of them has it (or none is in range), else the
-        // first kept class becomes 0, as pyftsubset numbers them.
+        // first kept class becomes 0, as pyftsubset numbers them. Not where the device tables keep their variations: there the
+        // rows of variation indexes compress better as they were.
         List<int> present = new(covered.Count);
         bool zero = false;
         foreach ((int old, _) in covered)
@@ -676,7 +677,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             present.Add(c);
         }
 
-        var classes1 = new ClassRemap(present, class1Count, keepZero: zero || !present.Exists(c => c < class1Count));
+        var classes1 = new ClassRemap(present, class1Count, keepZero: zero || !present.Exists(c => c < class1Count) || graph.Devices is not null);
         var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), class2Count);
         if (class1Count == 0 || class2Count == 0)
         {
