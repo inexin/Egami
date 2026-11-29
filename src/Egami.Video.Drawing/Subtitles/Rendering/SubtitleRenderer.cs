@@ -57,6 +57,7 @@ public sealed class SubtitleRenderer : IDisposable
     private readonly ScriptSettings _script;
     private readonly MediaContext _context;
     private readonly Dictionary<string, SubtitleStyle> _styles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SubtitleStyle?> _named = new(StringComparer.Ordinal);
     private readonly SubtitleStyle _defaultStyle;
     private readonly List<SubtitleStyle> _documentStyles;
     private readonly WebVttStyles? _css;
@@ -108,14 +109,27 @@ public sealed class SubtitleRenderer : IDisposable
             }
 
             Unsupported(cue, unsupported);
-            (AssMove? move, AssFade? fade) = webVtt ? (null, null) : AssEffects.Read(cue, unknownTags);
+            (AssMove? move, AssFade? fade) = webVtt ? (null, null) : AssEffects.Read(cue, null);
+            AssOverrides? overrides = webVtt ? null : AssOverrides.Read(cue, Milliseconds(end - start), unknownTags);
+            if (overrides is { IsAdvanced: false })
+            {
+                overrides = null;
+            }
             SubtitleRegion? region = null;
             if (webVtt && cue.WebVtt?.Region is string id)
             {
                 region = document.Regions.Find(r => r.Id == id);
             }
 
-            entries.Add(new CueEntry(cue, i, start, end) { Move = cue.Position is null ? move : null, Fade = fade, Region = region });
+            var entry = new CueEntry(cue, i, start, end) { Move = cue.Position is null ? move : null, Fade = fade, Region = region };
+            if (overrides is not null)
+            {
+                // The cue's own style, found once: the tags are evaluated every frame an animated cue shows.
+                SubtitleStyle own = StyleOf(cue);
+                entry.Advanced(overrides, name => name is null ? own : StyleNamed(name) ?? own);
+            }
+
+            entries.Add(entry);
         }
 
         entries.Sort(static (a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.Order.CompareTo(b.Order));
@@ -310,6 +324,19 @@ public sealed class SubtitleRenderer : IDisposable
 
         foreach (CueEntry entry in _active)
         {
+            // Full ASS: the tags at this time; an animated cue is laid out again when its look changed.
+            if (entry.Overrides is AssOverrides overrides && (!entry.Evaluated || overrides.IsAnimated))
+            {
+                overrides.Apply(entry.Cue, entry.StyleOf!, Milliseconds(time - entry.Start), entry.Next!, entry.NextEvent!);
+                if (!entry.Evaluated || !entry.LooksSame())
+                {
+                    entry.SwapLooks();
+                    entry.IsLaid = false;
+                }
+
+                entry.Evaluated = true;
+            }
+
             if (!entry.IsLaid)
             {
                 Lay(entry, width, height);
@@ -378,7 +405,7 @@ public sealed class SubtitleRenderer : IDisposable
             }
         }
 
-        entry.Laid = _layout.Lay(cue, spans, style, width, height, frame);
+        entry.Laid = _layout.Lay(cue, spans, style, width, height, frame, entry.Looks, entry.Event);
         entry.Row = ((int)(cue.Alignment ?? style.Alignment) - 1) / 3;
         entry.IsLaid = true;
         entry.Rendered = false;
@@ -570,6 +597,28 @@ public sealed class SubtitleRenderer : IDisposable
         return forced;
     }
 
+    /// <summary>The style a <c>\r</c> names, with <see cref="SubtitleRenderOptions.ForceStyle"/> applied, or <see langword="null"/> if there is none.</summary>
+    private SubtitleStyle? StyleNamed(string name)
+    {
+        if (_named.TryGetValue(name, out SubtitleStyle? known))
+        {
+            return known;
+        }
+
+        SubtitleStyle? forced = null;
+        foreach (SubtitleStyle style in _documentStyles)
+        {
+            if (style.Name == name)
+            {
+                forced = Force(style);
+                break;
+            }
+        }
+
+        _named[name] = forced;
+        return forced;
+    }
+
     private SubtitleStyle Force(SubtitleStyle style) => Options.ForceStyle is { } force ? force(style) ?? style : style;
 
     /// <summary>The look of a format without styles: FFmpeg's for SRT, the W3C default for WebVTT, ASS's defaults otherwise.</summary>
@@ -643,11 +692,6 @@ public sealed class SubtitleRenderer : IDisposable
 
         foreach (SubtitleSpan span in cue.Spans)
         {
-            if (span.IsDrawing)
-            {
-                found.Add("ASS drawings (\\p)");
-            }
-
             if (span.Ruby is not null)
             {
                 found.Add("WebVTT ruby");

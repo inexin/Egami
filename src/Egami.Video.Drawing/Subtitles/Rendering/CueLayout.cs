@@ -69,7 +69,7 @@ internal sealed record ScriptSettings(double PlayResX, double PlayResY, bool Sca
 /// balancing of wrap styles 0 and 3), each line shaped by Egami.Fonts, placed by its alignment and margins, then drawn as
 /// shadow, outline (or box) and fill.
 /// </summary>
-internal sealed class CueLayout
+internal sealed partial class CueLayout
 {
     private readonly FontResolver _fonts;
     private readonly ScriptSettings _script;
@@ -88,8 +88,8 @@ internal sealed class CueLayout
         _script = script;
     }
 
-    /// <summary>One shaped line: its layout, width, ascent and descent before ScaleX and ScaleY.</summary>
-    private sealed record Line(TextLayout? Layout, float Width, float Ascent, float Descent, float LastAdvance = 0);
+    /// <summary>One shaped line: its layout, width, ascent and descent before ScaleX and ScaleY, and where it starts in the cue's text.</summary>
+    private sealed record Line(TextLayout? Layout, float Width, float Ascent, float Descent, float LastAdvance = 0, int Start = 0);
 
     /// <summary>Lays a cue out and draws it where the layout puts it, or returns <see langword="null"/> when nothing shows.</summary>
     public CueImage? Draw(SubtitleCue cue, SubtitleStyle style, int width, int height, EgamiContext egami) =>
@@ -99,43 +99,94 @@ internal sealed class CueLayout
     /// Lays a cue out for a frame of a size: its lines broken and shaped and placed by the alignment and margins, or by the
     /// frame's anchor or box, and turned into the shapes to draw. Returns <see langword="null"/> when nothing shows.
     /// </summary>
-    public LaidCue? Lay(SubtitleCue cue, IReadOnlyList<SubtitleSpan> spans, SubtitleStyle style, int width, int height, in CueFrame frame)
+    public LaidCue? Lay(SubtitleCue cue, IReadOnlyList<SubtitleSpan> spans, SubtitleStyle style, int width, int height, in CueFrame frame, AssLook[]? looks = null, AssEvent? ev = null)
     {
         double scaleX = width / _script.PlayResX, scaleY = height / _script.PlayResY;
         double fontScale = _script.Css ? 1 : scaleY;
         double stretch = _script.LayoutRes is Size authored && authored.Width > 0 && authored.Height > 0
             ? ((double)width / authored.Width) / ((double)height / authored.Height) : 1;
-        float sx = (float)(style.ScaleX / 100 * stretch), sy = (float)(style.ScaleY / 100);
+        double styleScaleX = style.ScaleX, styleScaleY = style.ScaleY;
+        if (looks is not null && FirstLook(spans, looks) is AssLook firstLook)
+        {
+            // The cue's scale is its first span's; spans scaled otherwise are scaled relative to it.
+            styleScaleX = firstLook.ScaleX;
+            styleScaleY = firstLook.ScaleY;
+        }
+
+        float sx = (float)(styleScaleX / 100 * stretch), sy = (float)(styleScaleY / 100);
         if (sx <= 0 || sy <= 0 || !float.IsFinite(sx) || !float.IsFinite(sy))
         {
             return null;
         }
 
-        // The text and its style runs; ASS drawings (\p) are left for the full ASS renderer.
+        // The text and its style runs; with full ASS, drawings (\p) are placeholders as wide and tall as the drawing.
         var text = new StringBuilder();
         var runs = new List<(int Start, int Length, TextStyle Style)>();
-        foreach (SubtitleSpan span in spans)
+        var spanAt = new List<int>();
+        var drawings = new List<(int Index, Path Path, RectF Box, int Span)>();
+        for (int s = 0; s < spans.Count; s++)
         {
-            if (span.IsDrawing || span.Text.Length == 0)
+            SubtitleSpan span = spans[s];
+            AssLook? look = looks?[s];
+            if (span.Text.Length == 0 || (span.IsDrawing && look is null))
             {
                 continue;
             }
 
-            TextStyle? textStyle = StyleOf(span, style, fontScale, _script.Css ? 1 : scaleX, height);
+            if (span.IsDrawing)
+            {
+                if (DrawingOf(span.Text, look!, scaleX * stretch, scaleY) is not (Path drawn, RectF drawnBox))
+                {
+                    continue;
+                }
+
+                TextStyle? holder = StyleOf(span, style, fontScale, _script.Css ? 1 : scaleX, height, look);
+                if (holder is null)
+                {
+                    continue;
+                }
+
+                drawings.Add((text.Length, drawn, drawnBox, s));
+                runs.Add((text.Length, 1, holder));
+                text.Append('￼');
+                spanAt.Add(s);
+                continue;
+            }
+
+            // A span scaled otherwise than the first: its width by the font size, its height stretched when drawn (Advanced).
+            double relative = look is null || styleScaleX <= 0 ? 1 : look.ScaleX / styleScaleX;
+            TextStyle? textStyle = StyleOf(span, style, fontScale * relative, _script.Css ? 1 : scaleX, height, look);
             if (textStyle is null)
             {
                 continue;
             }
 
             runs.Add((text.Length, span.Text.Length, textStyle));
-            text.Append(span.Text);
+            text.Append(span.Text.Replace('￼', ' '));
+            for (int i = 0; i < span.Text.Length; i++)
+            {
+                spanAt.Add(s);
+            }
         }
 
         string all = text.ToString();
-        if (all.Trim().Length == 0 || runs.Count == 0)
+        if ((all.Trim().Length == 0 && drawings.Count == 0) || runs.Count == 0)
         {
             return null;
         }
+
+        var holders = new Placeholder[drawings.Count];
+        for (int i = 0; i < drawings.Count; i++)
+        {
+            // A drawing stands on the baseline, moved down by \pbo: its ascent is its height less that.
+            RectF drawnBox = drawings[i].Box;
+            AssLook look = looks![drawings[i].Span];
+            double lowered = look.DrawingBaseline * scaleY * look.ScaleY / 100;
+            holders[i] = new Placeholder(drawnBox.Width / sx, drawnBox.Height / sy, PlaceholderAlignment.Baseline, (float)((drawnBox.Height - lowered) / sy));
+        }
+
+        var content = new Content(holders, drawings.ConvertAll(d => d.Index));
+        int wrapStyle = ev?.Wrap ?? _script.WrapStyle;
 
         int marginLeft = cue.MarginLeft != 0 ? cue.MarginLeft : style.MarginLeft;
         int marginRight = cue.MarginRight != 0 ? cue.MarginRight : style.MarginRight;
@@ -168,9 +219,9 @@ internal sealed class CueLayout
                 end = all.Length;
             }
 
-            foreach ((int a, int b) in Wrap(all, segmentStart, end, runs, paragraph, maxWidth / sx))
+            foreach ((int a, int b) in Wrap(all, segmentStart, end, runs, paragraph, maxWidth / sx, wrapStyle, content))
             {
-                lines.Add(Shape(all, a, b, runs, paragraph));
+                lines.Add(Shape(all, a, b, runs, paragraph, content));
             }
 
             segmentStart = end + 1;
@@ -288,6 +339,12 @@ internal sealed class CueLayout
             any = true;
         }
 
+        if (looks is not null)
+        {
+            return Advanced(new AdvancedInput(cue, style, looks, ev, spanAt, drawings, placed, lineBoxes, bounds, sx, sy, box, border, borderX, shadow, shadowX,
+                new RectF(minX, top, maxX - minX, total), collisionBorderX, collisionBorderY, row, column, scaleX, scaleY, (float)stretch, width, height));
+        }
+
         // The shapes, in frame pixels: each line's glyphs and decorations with their colors, its outline and its box.
         Matrix3x2 Place(Vector2 origin) => Matrix3x2.CreateScale(sx, sy) * Matrix3x2.CreateTranslation(origin);
         var fills = new List<(Path Path, Rgba8 Color)>();
@@ -387,6 +444,11 @@ internal sealed class CueLayout
             y0 = Math.Max(y0, (int)Math.Round(c.Y));
             x1 = Math.Min(x1, (int)Math.Round(c.Right));
             y1 = Math.Min(y1, (int)Math.Round(c.Bottom));
+        }
+
+        if (laid.Groups is not null)
+        {
+            return RenderAdvanced(laid, offset, clip, width, height, egami);
         }
 
         if (x1 <= x0 || y1 <= y0)
@@ -613,16 +675,17 @@ internal sealed class CueLayout
     }
 
     /// <summary>The Egami.Fonts style of a span: its family, the size in frame pixels, weight, slant, color and decorations.</summary>
-    private TextStyle? StyleOf(SubtitleSpan span, SubtitleStyle style, double fontScale, double spacingScale, int height)
+    private TextStyle? StyleOf(SubtitleSpan span, SubtitleStyle style, double fontScale, double spacingScale, int height, AssLook? look = null)
     {
-        FontFamily? family = _fonts.Resolve(span.Font ?? style.FontName);
+        FontFamily? family = _fonts.Resolve(look?.Font ?? span.Font ?? style.FontName);
         if (family is null)
         {
             return null;
         }
 
-        var fontStyle = new FontStyle(span.Bold ? 700 : 400, 5, span.Italic ? FontSlant.Italic : FontSlant.Upright);
-        double size = span.FontSize ?? style.FontSize;
+        bool italic = look?.Italic ?? span.Italic;
+        var fontStyle = new FontStyle(look is not null ? Math.Clamp(look.Weight, 1, 1000) : span.Bold ? 700 : 400, 5, italic ? FontSlant.Italic : FontSlant.Upright);
+        double size = look?.FontSize ?? span.FontSize ?? style.FontSize;
         float em;
         if (_script.Css)
         {
@@ -640,16 +703,17 @@ internal sealed class CueLayout
             return null;
         }
 
-        TextDecorationLines lines = (span.Underline ? TextDecorationLines.Underline : TextDecorationLines.None)
-            | (span.Strikeout ? TextDecorationLines.LineThrough : TextDecorationLines.None);
+        TextDecorationLines lines = ((look?.Underline ?? span.Underline) ? TextDecorationLines.Underline : TextDecorationLines.None)
+            | ((look?.Strikeout ?? span.Strikeout) ? TextDecorationLines.LineThrough : TextDecorationLines.None);
+        double spacing = look?.Spacing ?? style.Spacing;
         return new TextStyle
         {
             FontFamilies = [family],
             Size = Math.Min(em, 4096),
             FontStyle = fontStyle,
-            Color = span.Color ?? style.PrimaryColor,
+            Color = look?.C1 ?? span.Color ?? style.PrimaryColor,
             Decoration = lines == TextDecorationLines.None ? null : new TextDecoration { Lines = lines },
-            LetterSpacing = style.Spacing == 0 ? null : (float)(style.Spacing * spacingScale), // libass spaces letters in script x units
+            LetterSpacing = spacing == 0 ? null : (float)(spacing * spacingScale), // libass spaces letters in script x units
             Language = span.Language,
             Features = _script.Css ? null : AssFeatures,
         };
@@ -678,17 +742,17 @@ internal sealed class CueLayout
     /// Breaks a segment of the text into lines no wider than <paramref name="maxWidth"/> at UAX #14 break opportunities: fills
     /// each line in turn, then for wrap styles 0 and 3 moves the last word of a line down while that evens out the pair.
     /// </summary>
-    private List<(int Start, int End)> Wrap(string text, int start, int end, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph, float maxWidth)
+    private List<(int Start, int End)> Wrap(string text, int start, int end, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph, float maxWidth, int wrapStyle, Content content)
     {
         var result = new List<(int, int)>();
-        if (end - start == 0 || _script.WrapStyle == 2)
+        if (end - start == 0 || wrapStyle == 2)
         {
             result.Add((start, end));
             return result;
         }
 
         string segment = text[start..end];
-        (float[] advances, float[] leftBearings, float[] rightBearings) = Advances(segment, Slice(runs, start, end), paragraph);
+        (float[] advances, float[] leftBearings, float[] rightBearings) = Advances(segment, Slice(runs, start, end), paragraph, content.Slice(start, end));
         var prefix = new float[advances.Length + 1];
         for (int i = 0; i < advances.Length; i++)
         {
@@ -768,7 +832,7 @@ internal sealed class CueLayout
             k = best + 1;
         }
 
-        if (_script.WrapStyle is 0 or 3 && ends.Count > 1)
+        if (wrapStyle is 0 or 3 && ends.Count > 1)
         {
             // Balance as libass does, for wrap styles 0 and 3 alike: while it brings two lines' widths closer, move the upper line's
             // last word down. The word starts after the last space before the line's end or, after a hyphen or another break that
@@ -954,16 +1018,23 @@ internal sealed class CueLayout
         return result;
     }
 
-    private static (float[] Advances, float[] LeftBearings, float[] RightBearings) Advances(string text, List<StyleSpan> spans, ParagraphStyle paragraph)
+    private static (float[] Advances, float[] LeftBearings, float[] RightBearings) Advances(string text, List<StyleSpan> spans, ParagraphStyle paragraph, List<Placeholder>? holders = null)
     {
         var advances = new float[text.Length];
         var leftBearings = new float[text.Length];
         var rightBearings = new float[text.Length];
-        TextLayout layout = Paragraph.Create(new RichText(text, spans), paragraph).Layout(float.PositiveInfinity);
+        TextLayout layout = Paragraph.Create(new RichText(text, spans, holders), paragraph).Layout(float.PositiveInfinity);
         foreach (TextLine line in layout.Lines)
         {
             foreach (LayoutRun run in line.Runs)
             {
+                if (run.Kind == LayoutRunKind.Placeholder && holders is not null && (uint)run.Start < (uint)advances.Length)
+                {
+                    // A drawing: its box is its ink.
+                    advances[run.Start] = holders[run.Placeholder].Width;
+                    continue;
+                }
+
                 if (run.Glyphs is not GlyphRun glyphs || glyphs.Count == 0)
                 {
                     continue;
@@ -1038,7 +1109,7 @@ internal sealed class CueLayout
     }
 
     /// <summary>Shapes one line, without the spaces at its ends, and measures its width and the tallest font's ascent and descent.</summary>
-    private static Line Shape(string text, int start, int end, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph)
+    private static Line Shape(string text, int start, int end, List<(int Start, int Length, TextStyle Style)> runs, ParagraphStyle paragraph, Content? content = null)
     {
         while (end > start && IsSpace(text[end - 1]))
         {
@@ -1056,26 +1127,36 @@ internal sealed class CueLayout
             // An empty line (\N\N) is as tall as the font at its place.
             TextStyle style = spans.Count > 0 ? spans[0].Style : paragraph.DefaultStyle;
             (float a, float d) = Metrics(style);
-            return new Line(null, 0, a, d);
+            return new Line(null, 0, a, d, 0, start);
         }
 
-        TextLayout layout = Paragraph.Create(new RichText(text[start..end], spans), paragraph).Layout(float.PositiveInfinity);
+        List<Placeholder>? holders = content?.Slice(start, end);
+        TextLayout layout = Paragraph.Create(new RichText(text[start..end], spans, holders), paragraph).Layout(float.PositiveInfinity);
         float ascent = 0, descent = 0, width = 0;
+        bool drawn = false;
         foreach (TextLine line in layout.Lines)
         {
             width = Math.Max(width, line.Width);
             foreach (LayoutRun run in line.Runs)
             {
-                if (run.Glyphs is GlyphRun glyphs)
+                if (run.Glyphs is GlyphRun glyphs && glyphs.Count > 0)
                 {
                     (float a, float d) = Metrics(glyphs.Font);
                     ascent = Math.Max(ascent, a);
                     descent = Math.Max(descent, d);
                 }
+                else if (run.Kind == LayoutRunKind.Placeholder && holders is not null)
+                {
+                    // A drawing stands on the baseline, as tall as it is, less what \pbo moves it down.
+                    Placeholder holder = holders[run.Placeholder];
+                    ascent = Math.Max(ascent, holder.BaselineOffset);
+                    descent = Math.Max(descent, holder.Height - holder.BaselineOffset);
+                    drawn = true;
+                }
             }
         }
 
-        if (ascent == 0 && descent == 0)
+        if (ascent == 0 && descent == 0 && !drawn)
         {
             (ascent, descent) = Metrics(spans[0].Style);
         }
@@ -1092,7 +1173,7 @@ internal sealed class CueLayout
             }
         }
 
-        return new Line(layout, width, ascent, descent, lastAdvance);
+        return new Line(layout, width, ascent, descent, lastAdvance, start);
     }
 
     private static (float Ascent, float Descent) Metrics(TextStyle style)
