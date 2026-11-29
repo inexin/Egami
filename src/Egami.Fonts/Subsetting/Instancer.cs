@@ -255,8 +255,11 @@ internal static class Instancer
         return (w.ToArray(), x[m] + dx[m], x[m + 1] + dx[m + 1]);
     }
 
-    /// <summary>OS/2 at a position: MVAR's values, and usWeightClass and usWidthClass from wght and wdth, as fontTools sets them.</summary>
-    public static byte[]? Os2(Typeface face, VariationInstance instance)
+    /// <summary>
+    /// OS/2 at a position: MVAR's values, and usWeightClass and usWidthClass from wght and wdth, as fontTools sets them (with
+    /// <paramref name="pins"/>, only from a pinned axis).
+    /// </summary>
+    public static byte[]? Os2(Typeface face, VariationInstance instance, AxisPins? pins = null)
     {
         if (!face.TryGetTable(Tags.OS2, out ReadOnlyMemory<byte> original) || original.Length < 78)
         {
@@ -298,12 +301,12 @@ internal static class Instancer
         }
 
         VariationSpace space = instance.Data.Space;
-        if (space.AxisIndex(FontVariation.WeightAxis) is int w and >= 0)
+        if (space.AxisIndex(FontVariation.WeightAxis) is int w and >= 0 && (pins is null || pins.Pinned[w]))
         {
             BinaryPrimitives.WriteUInt16BigEndian(os2.AsSpan(4), (ushort)Math.Clamp(Round(instance.User[w]), 1, 1000));
         }
 
-        if (space.AxisIndex(FontVariation.WidthAxis) is int d and >= 0)
+        if (space.AxisIndex(FontVariation.WidthAxis) is int d and >= 0 && (pins is null || pins.Pinned[d]))
         {
             BinaryPrimitives.WriteUInt16BigEndian(os2.AsSpan(6), (ushort)Matching.StyleMatcher.WidthClassOf(instance.User[d]));
         }
@@ -311,13 +314,13 @@ internal static class Instancer
         return os2;
     }
 
-    /// <summary>post's underline from MVAR and its italic angle from slnt.</summary>
-    public static byte[] Post(Typeface face, VariationInstance instance)
+    /// <summary>post's underline from MVAR and its italic angle from slnt (with <paramref name="pins"/>, only a pinned slnt).</summary>
+    public static byte[] Post(Typeface face, VariationInstance instance, AxisPins? pins = null)
     {
         byte[] post = SfntWriter.Post(face);
         BinaryPrimitives.WriteInt16BigEndian(post.AsSpan(8), (short)Round(face.Post.UnderlinePosition + instance.Mvar("undo")));
         BinaryPrimitives.WriteInt16BigEndian(post.AsSpan(10), (short)Round(face.Post.UnderlineThickness + instance.Mvar("unds")));
-        if (instance.Data.Space.AxisIndex(FontVariation.SlantAxis) is int s and >= 0)
+        if (instance.Data.Space.AxisIndex(FontVariation.SlantAxis) is int s and >= 0 && (pins is null || pins.Pinned[s]))
         {
             BinaryPrimitives.WriteInt32BigEndian(post.AsSpan(4), (int)Math.Round(instance.User[s] * 65536.0));
         }

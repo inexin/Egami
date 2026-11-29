@@ -22,15 +22,35 @@ internal static partial class CffSubsetter
         }
 
         (ushort[] oldIds, Dictionary<ushort, ushort> map) = FontSubsetter.Number(wanted, options.RetainGlyphIds);
-        byte[] cff2 = WriteCff2(cff, oldIds, map, usage, options);
+        AxisPins? pins = options.Pins;
+        Cff2Pinner? pinner = pins is null ? null : new Cff2Pinner(cff, pins, options.DropHinting);
+        byte[] cff2 = WriteCff2(cff, oldIds, map, usage, options, pinner);
         var tables = new SortedDictionary<uint, byte[]>
         {
             [Tags.Cff2.Value] = cff2,
             [Tags.Head.Value] = SfntWriter.Head(face, 0),
             [Tags.Maxp.Value] = SfntWriter.Maxp(face, oldIds.Length, trueType: false),
-            [Tags.Post.Value] = SfntWriter.Post(face),
+            [Tags.Post.Value] = pins?.Instance is { } instance ? Instancer.Post(face, instance, pins) : SfntWriter.Post(face),
         };
-        (byte[] hmtx, byte[] hhea) = SfntWriter.Metrics(face, oldIds, map, options.RetainGlyphIds);
+
+        // With pins, the new default's metrics: the face's at the pins, rounded as the static instance rounds them.
+        int[]? advances = null, bearings = null;
+        if (pins is not null)
+        {
+            (advances, bearings) = (new int[oldIds.Length], new int[oldIds.Length]);
+            for (int i = 0; i < oldIds.Length; i++)
+            {
+                ushort old = oldIds[i];
+                if (!options.RetainGlyphIds || map.ContainsKey(old))
+                {
+                    advances[i] = Instancer.Round(pins.Base.GetAdvance(old));
+                    GlyphExtents box = pins.Base.GetGlyphExtents(old);
+                    bearings[i] = box.IsEmpty ? 0 : (int)MathF.Floor(box.XMin);
+                }
+            }
+        }
+
+        (byte[] hmtx, byte[] hhea) = SfntWriter.Metrics(face, oldIds, map, options.RetainGlyphIds, advances, bearings);
         tables[Tags.Hmtx.Value] = hmtx;
         tables[Tags.Hhea.Value] = hhea;
         if (options.KeepCmap)
@@ -39,13 +59,18 @@ internal static partial class CffSubsetter
         }
 
         SfntWriter.CopyTable(face, Tags.OS2, tables);
+        if (pins?.Instance is { } at && Instancer.Os2(face, at, pins) is byte[] os2)
+        {
+            tables[Tags.OS2.Value] = os2;
+        }
+
         SfntWriter.KeepTables(face, map, options, tables);
         VariationSubsetter.Write(face, oldIds, map, options, tables);
-        tables[Tags.Name.Value] = SfntWriter.Name(face, options.FontNamePrefix, VariationSubsetter.NameIds(face));
+        tables[Tags.Name.Value] = SfntWriter.Name(face, options.FontNamePrefix, VariationSubsetter.NameIds(tables));
         return new FontSubset(SfntWriter.Write(SfntDirectory.OpenTypeVersion, tables), format, oldIds, map);
     }
 
-    private static byte[] WriteCff2(CffFont cff, ushort[] oldIds, Dictionary<ushort, ushort> map, SubrUsage usage, SubsetOptions options)
+    private static byte[] WriteCff2(CffFont cff, ushort[] oldIds, Dictionary<ushort, ushort> map, SubrUsage usage, SubsetOptions options, Cff2Pinner? pinner)
     {
         ReadOnlySpan<byte> data = cff.Data.Span;
         int glyphCount = oldIds.Length;
@@ -86,27 +111,38 @@ internal static partial class CffSubsetter
 
             ushort old = oldIds[g];
             int fd = cff.FontDictOf(old);
+            if (pinner is not null)
+            {
+                charStrings.Add(pinner.CharString(old));
+                continue;
+            }
+
             charStrings.Add(Rewrite(cff.CharStrings[old], new CharStringId(CharStringKind.Glyph, fd, old), usage, globalMap, localMaps[fd], cff, fd, renumber));
         }
 
-        List<byte[]> globalSubrs = Subrs(cff.GlobalSubrs, globalMap, i => new CharStringId(CharStringKind.Global, 0, i), usage, globalMap, localMaps[fds[0]], cff, -1, renumber);
+        // Partly instanced charstrings have their subroutines inlined.
+        List<byte[]> globalSubrs = pinner is not null ? [] : Subrs(cff.GlobalSubrs, globalMap, i => new CharStringId(CharStringKind.Global, 0, i), usage, globalMap, localMaps[fds[0]], cff, -1, renumber);
         var localSubrs = new Dictionary<int, List<byte[]>>();
         foreach (int fd in fds)
         {
             CffIndex? local = cff.Privates[fd].LocalSubrs;
-            localSubrs[fd] = local is null ? [] : Subrs(local.Value, localMaps[fd], i => new CharStringId(CharStringKind.Local, fd, i), usage, globalMap, localMaps[fd], cff, fd, renumber);
+            localSubrs[fd] = local is null || pinner is not null ? [] : Subrs(local.Value, localMaps[fd], i => new CharStringId(CharStringKind.Local, fd, i), usage, globalMap, localMaps[fd], cff, fd, renumber);
         }
 
         // Where the hints cannot come out byte by byte, the charstrings and Private DICTs keep them; nothing else draws a CFF2
         // charstring anew.
-        bool stripped = options.DropHinting && CffHintStripper.Strip(charStrings, globalSubrs, localSubrs, g => cff.FontDictOf(oldIds[g]), Kept,
-            vsindex => cff.VariationStore?.RegionCountOf(vsindex) ?? 0, fd => cff.Privates[fd].VsIndex);
+        bool stripped = options.DropHinting && (pinner is not null || CffHintStripper.Strip(charStrings, globalSubrs, localSubrs, g => cff.FontDictOf(oldIds[g]), Kept,
+            vsindex => cff.VariationStore?.RegionCountOf(vsindex) ?? 0, fd => cff.Privates[fd].VsIndex));
 
         // The VariationStore as it is, after its 16-bit length, which is written again from the store's own extent: a reader reads
         // the store from its offsets, so a length field that understates it must not cut it short.
         int storeAt = cff.Top.GetInt(CffFont.OpVariationStore, 0);
         byte[] store = [];
-        if (cff.VariationStore is { } variationStore && storeAt > 0)
+        if (pinner is not null)
+        {
+            store = pinner.Store();
+        }
+        else if (cff.VariationStore is { } variationStore && storeAt > 0)
         {
             int extent = (int)Math.Min(variationStore.Extent, data.Length - storeAt - 2);
             var sw = new ByteWriter(2 + extent);
@@ -121,7 +157,11 @@ internal static partial class CffSubsetter
         {
             PrivateData priv = cff.Privates[fd];
             var w = new ByteWriter();
-            if (priv.PrivateOffset >= 0)
+            if (pinner is not null)
+            {
+                w.Bytes(pinner.Private(fd));
+            }
+            else if (priv.PrivateOffset >= 0)
             {
                 ReadOnlySpan<byte> dict = data.Slice(priv.PrivateOffset, priv.PrivateSize);
                 foreach ((int op, int start, int end) in DictEntries(dict))

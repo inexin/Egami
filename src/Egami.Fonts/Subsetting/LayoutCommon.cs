@@ -131,8 +131,23 @@ internal sealed class VariationBake
     /// <summary>Gets the normalized coordinates in 2.14 units, one per axis; empty at the default instance.</summary>
     public int[] Coords { get; }
 
+    /// <summary>
+    /// Gets whether the subset stays variable with pinned axes: each delta goes into its value, which is the default of a position
+    /// the axes left vary from, and the device tables and feature variations stay.
+    /// </summary>
+    public bool Partial => Pins is not null;
+
+    /// <summary>Gets the pins of a partial bake, or null.</summary>
+    public AxisPins? Pins { get; private init; }
+
     /// <summary>The bake for a variable face's static subset, or null for a static face.</summary>
     public static VariationBake? For(Typeface face) => face.IsVariable ? new VariationBake(face) : null;
+
+    /// <summary>The bake for a variable subset with pinned axes: the deltas at the new default position.</summary>
+    public static VariationBake ForPins(AxisPins pins) => new(pins.Base) { Pins = pins };
+
+    /// <summary>The delta a partial bake folds into a value, 0 for none or a full bake (whose callers drop the device).</summary>
+    public int Fold(ReadOnlySpan<byte> d, int device) => Partial ? Delta(d, device) : 0;
 
     /// <summary>The rounded delta of the device table at <paramref name="device"/>: 0 for none, or for a hinting device.</summary>
     public int Delta(ReadOnlySpan<byte> d, int device) =>
@@ -390,6 +405,12 @@ internal static class LayoutCommon
         {
             // A variation index into GDEF's store, which the subset cuts: the row's new index.
             uint index = cut.Add(((uint)U16(d, t) << 16) | U16(d, t + 2));
+            if (index == Variations.ItemVariationStore.NoVariation && cut.Pinned)
+            {
+                // A row the pins leave varying nothing: no device.
+                return null;
+            }
+
             OtWriter w = OtGraph.Writer();
             w.U16((int)(index >> 16));
             w.U16((int)(index & 0xFFFF));

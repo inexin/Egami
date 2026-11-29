@@ -2602,6 +2602,15 @@ static void SubsetFont(Stream stream)
     bool layout = (hash & 4) != 0 && !face.IsBareCff;
     // And some drop the hints, CFF ones rewritten charstring by charstring (roadmap 2.7.10).
     var options = new Egami.Fonts.SubsetOptions { RetainGlyphIds = (hash & 1) != 0, KeepCmap = (hash & 2) != 0, FontNamePrefix = "FUZZED+", LayoutClosure = layout, DropHinting = (hash & 16) != 0, KeepVariations = keep };
+
+    // Some of those pin the first axis and keep the others, a partial instance (2.7.10 PR 4).
+    bool pinned = keep && (hash & 64) != 0;
+    if (pinned)
+    {
+        Egami.Fonts.VariationAxis first = root.VariationAxes[0];
+        options = options with { Variations = [new Egami.Fonts.FontVariation(first.Tag, first.Min + ((first.Max - first.Min) * (hash >> 4) / 15f))] };
+    }
+
     Egami.Fonts.FontSubset subset;
     try
     {
@@ -2612,13 +2621,20 @@ static void SubsetFont(Stream stream)
         // A kept glyph that cannot be read.
         return;
     }
+    catch (NotSupportedException) when (pinned)
+    {
+        // Documented: avar version 2 that moves an axis left at the pins, or a pinned axis along those left.
+        return;
+    }
 
     Egami.Fonts.Typeface again = subset.ToTypeface();
     if (keep)
     {
         // A variable subset is written from the default position, so it draws as the face there; at the face's position it draws.
         face = root;
-        varied = false;
+
+        // Pinned axes leave the outlines rounded at the pins, so only their reading is checked.
+        varied = pinned;
         Egami.Fonts.Typeface moved = again.WithVariations([.. again.VariationAxes.Select(a => new Egami.Fonts.FontVariation(a.Tag, a.Min + ((a.Max - a.Min) * (hash >> 4) / 15f)))]);
         foreach (ushort now in subset.GlyphMap.Values)
         {

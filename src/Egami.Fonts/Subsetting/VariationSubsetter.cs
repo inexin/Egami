@@ -9,7 +9,7 @@ namespace Egami.Fonts.Subsetting;
 /// face has them, gvar with each kept glyph's variation data in the new order, and HVAR, VVAR and MVAR with their item variation
 /// stores cut to the rows the subset uses (OpenType 1.9.1, "OpenType font variations").
 /// </summary>
-internal static class VariationSubsetter
+internal static partial class VariationSubsetter
 {
     private static readonly FontTag s_vvar = new("VVAR");
     private static readonly FontTag s_vmtx = new("vmtx");
@@ -17,6 +17,12 @@ internal static class VariationSubsetter
     /// <summary>Adds the variation tables to <paramref name="tables"/>; <paramref name="oldIds"/> are the old ids by new id.</summary>
     public static void Write(Typeface face, ushort[] oldIds, Dictionary<ushort, ushort> map, SubsetOptions options, SortedDictionary<uint, byte[]> tables)
     {
+        if (options.Pins is AxisPins pins)
+        {
+            WritePinned(face, pins, oldIds, map, options, tables);
+            return;
+        }
+
         foreach (FontTag tag in (ReadOnlySpan<FontTag>)[Tags.Fvar, Tags.Avar, Tags.Stat])
         {
             SfntWriter.CopyTable(face, tag, tables);
@@ -45,14 +51,14 @@ internal static class VariationSubsetter
             tables[s_vvar.Value] = MetricsVariations(vvar, 4, oldIds, Kept, face.TableOffset(s_vvar));
         }
 
-        if (face.TryGetTable(Tags.Mvar, out ReadOnlyMemory<byte> mvar))
+        if (face.TryGetTable(Tags.Mvar, out ReadOnlyMemory<byte> mvar) && Mvar(mvar, face.TableOffset(Tags.Mvar)) is byte[] metrics)
         {
-            tables[Tags.Mvar.Value] = Mvar(mvar, face.TableOffset(Tags.Mvar));
+            tables[Tags.Mvar.Value] = metrics;
         }
     }
 
-    /// <summary>The name ids fvar and STAT refer to, past the six the subset's name table always holds.</summary>
-    public static SortedSet<int> NameIds(Typeface face)
+    /// <summary>The name ids the subset's fvar and STAT refer to, past the six the subset's name table always holds.</summary>
+    public static SortedSet<int> NameIds(SortedDictionary<uint, byte[]> tables)
     {
         SortedSet<int> ids = [];
         void Add(int id)
@@ -63,9 +69,9 @@ internal static class VariationSubsetter
             }
         }
 
-        if (face.TryGetTable(Tags.Fvar, out ReadOnlyMemory<byte> fvarTable) && fvarTable.Length >= 16)
+        if (tables.TryGetValue(Tags.Fvar.Value, out byte[]? fvarTable) && fvarTable.Length >= 16)
         {
-            ReadOnlySpan<byte> f = fvarTable.Span;
+            ReadOnlySpan<byte> f = fvarTable;
             int axesAt = BigEndian.UInt16(f, 4), axisCount = BigEndian.UInt16(f, 8), axisSize = BigEndian.UInt16(f, 10);
             int instanceCount = BigEndian.UInt16(f, 12), instanceSize = BigEndian.UInt16(f, 14);
             for (int i = 0; i < axisCount && axesAt + ((i + 1) * axisSize) <= f.Length && axisSize >= 20; i++)
@@ -85,9 +91,9 @@ internal static class VariationSubsetter
             }
         }
 
-        if (face.TryGetTable(Tags.Stat, out ReadOnlyMemory<byte> statTable) && statTable.Length >= 18)
+        if (tables.TryGetValue(Tags.Stat.Value, out byte[]? statTable) && statTable.Length >= 18)
         {
-            ReadOnlySpan<byte> s = statTable.Span;
+            ReadOnlySpan<byte> s = statTable;
             int minor = BigEndian.UInt16(s, 2), axisSize = BigEndian.UInt16(s, 4), axisCount = BigEndian.UInt16(s, 6);
             long axesAt = BigEndian.UInt32(s, 8);
             int valueCount = BigEndian.UInt16(s, 12);
@@ -215,7 +221,7 @@ internal static class VariationSubsetter
     /// origin) for the new glyph ids: the store cut to the rows the kept glyphs use, with a new advance map or, when smaller, the
     /// implicit one (the glyph id as the row of the first set).
     /// </summary>
-    private static byte[] MetricsVariations(ReadOnlyMemory<byte> table, int mapCount, ushort[] oldIds, Func<int, bool> kept, long fileOffset)
+    private static byte[] MetricsVariations(ReadOnlyMemory<byte> table, int mapCount, ushort[] oldIds, Func<int, bool> kept, long fileOffset, AxisPins? pins = null)
     {
         ReadOnlySpan<byte> d = table.Span;
         int header = 8 + (mapCount * 4);
@@ -279,7 +285,7 @@ internal static class VariationSubsetter
             return w.ToArray();
         }
 
-        byte[] mapped = Build(StoreCut.Read(table, storeAt, fileOffset), implicitAdvances: false);
+        byte[] mapped = Build(StoreCut.Read(table, storeAt, fileOffset, pins), implicitAdvances: false);
 
         // The implicit advance map needs every kept glyph's advance row in one set, in glyph order.
         int outer = -1;
@@ -299,12 +305,15 @@ internal static class VariationSubsetter
             return mapped;
         }
 
-        byte[] implicitMap = Build(StoreCut.Read(table, storeAt, fileOffset), implicitAdvances: true);
+        byte[] implicitMap = Build(StoreCut.Read(table, storeAt, fileOffset, pins), implicitAdvances: true);
         return implicitMap.Length < mapped.Length ? implicitMap : mapped;
     }
 
-    /// <summary>MVAR with its store cut to the rows its value records name.</summary>
-    private static byte[] Mvar(ReadOnlyMemory<byte> table, long fileOffset)
+    /// <summary>
+    /// MVAR with its store cut to the rows its value records name; with pins, partly instanced, without the records whose rows no
+    /// longer vary (null when none is left).
+    /// </summary>
+    private static byte[]? Mvar(ReadOnlyMemory<byte> table, long fileOffset, AxisPins? pins = null)
     {
         ReadOnlySpan<byte> d = table.Span;
         if (d.Length < 12 || BigEndian.UInt16(d, 0) != 1)
@@ -318,14 +327,25 @@ internal static class VariationSubsetter
             return d.ToArray();
         }
 
-        StoreCut cut = StoreCut.Read(table, storeAt, fileOffset);
+        StoreCut cut = StoreCut.Read(table, storeAt, fileOffset, pins);
         var records = new (uint Tag, uint Index)[count];
+        int kept = 0;
         for (int i = 0; i < count; i++)
         {
             int at = 12 + (i * recordSize);
             uint packed = ((uint)BigEndian.UInt16(d, at + 4) << 16) | BigEndian.UInt16(d, at + 6);
-            records[i] = (BigEndian.UInt32(d, at), cut.Add(packed));
+            if (pins is null || cut.Varies(packed))
+            {
+                records[kept++] = (BigEndian.UInt32(d, at), cut.Add(packed));
+            }
         }
+
+        if (kept == 0)
+        {
+            return null;
+        }
+
+        count = kept;
 
         byte[] store = cut.Write();
         var w = new ByteWriter(12 + (count * 8) + store.Length);
@@ -335,7 +355,7 @@ internal static class VariationSubsetter
         w.U16(8);
         w.U16(count);
         w.U16(12 + (count * 8));
-        foreach ((uint tag, uint index) in records)
+        foreach ((uint tag, uint index) in records.AsSpan(0, count))
         {
             w.U32(tag);
             w.U16((int)(index >> 16));
@@ -410,20 +430,76 @@ internal sealed class StoreCut
     private readonly List<NewSet> _new = [];
     private readonly Dictionary<int, int> _shared = [];
 
-    private StoreCut(ReadOnlyMemory<byte> table, int axisCount, int regionsAt, int regionCount, OldSet[] sets)
+    // With pins: the regions left, in one object so that a store cut without pins is no larger.
+    private readonly Pinning? _pin;
+
+    private StoreCut(ReadOnlyMemory<byte> table, int axisCount, int regionsAt, int regionCount, OldSet[] sets, AxisPins? pins, bool mapped)
     {
         _table = table;
         _axisCount = axisCount;
         _regionsAt = regionsAt;
         _regionCount = regionCount;
         _sets = sets;
+        if (pins is null)
+        {
+            return;
+        }
+
+        if (axisCount != pins.AxisCount)
+        {
+            throw FontErrors.Corrupt(regionsAt, $"An ItemVariationStore has {axisCount} axes; fvar has {pins.AxisCount}.");
+        }
+
+        Pinning pin = _pin = new Pinning(pins, new float[regionCount], new int[regionCount], []);
+        ReadOnlySpan<byte> d = table.Span;
+        Span<short> start = stackalloc short[axisCount], peak = stackalloc short[axisCount], end = stackalloc short[axisCount];
+        var known = new Dictionary<string, int>();
+        for (int r = 0; r < regionCount; r++)
+        {
+            int at = regionsAt + 4 + (r * axisCount * 6);
+            for (int a = 0; a < axisCount; a++)
+            {
+                start[a] = BigEndian.Int16(d, at + (a * 6));
+                peak[a] = BigEndian.Int16(d, at + (a * 6) + 2);
+                end[a] = BigEndian.Int16(d, at + (a * 6) + 4);
+            }
+
+            pin.Scalars[r] = pins.Scalar(start, peak, end, mapped);
+            pin.Region[r] = -1;
+            if (pin.Scalars[r] == 0 || !pins.Varies(start, peak, end))
+            {
+                continue;
+            }
+
+            short[] region = new short[pins.Remaining * 3];
+            for (int a = 0; a < axisCount; a++)
+            {
+                if (pins.NewIndex[a] is int n and >= 0)
+                {
+                    (region[n * 3], region[(n * 3) + 1], region[(n * 3) + 2]) = (start[a], peak[a], end[a]);
+                }
+            }
+
+            string key = string.Join(',', region);
+            if (!known.TryGetValue(key, out int index))
+            {
+                index = known[key] = pin.Regions.Count;
+                pin.Regions.Add(region);
+            }
+
+            pin.Region[r] = index;
+        }
     }
 
     /// <summary>Gets whether no row was added.</summary>
     public bool IsEmpty => _new.Count == 0;
 
-    /// <summary>Reads the store at <paramref name="offset"/> of <paramref name="table"/>.</summary>
-    public static StoreCut Read(ReadOnlyMemory<byte> table, int offset, long fileOffset)
+    /// <summary>
+    /// Reads the store at <paramref name="offset"/> of <paramref name="table"/>; with <paramref name="pins"/>, the rows it writes are
+    /// partly instanced at them (their parts that fold into the defaults left out), at <see cref="AxisPins.Mapped"/> for
+    /// <paramref name="mapped"/> (avar version 2's store).
+    /// </summary>
+    public static StoreCut Read(ReadOnlyMemory<byte> table, int offset, long fileOffset, AxisPins? pins = null, bool mapped = false)
     {
         ReadOnlySpan<byte> d = table.Span;
         if (offset <= 0 || offset + 8L > d.Length || BigEndian.UInt16(d, offset) != 1)
@@ -482,17 +558,21 @@ internal sealed class StoreCut
             sets[s] = new OldSet((int)at + 6 + (indexCount * 2), items, words, longWords, regions);
         }
 
-        return new StoreCut(table, axisCount, regionsAt, regionCount, sets);
+        return new StoreCut(table, axisCount, regionsAt, regionCount, sets, pins, mapped);
     }
+
+    /// <summary>Gets whether the store is cut with pinned axes.</summary>
+    public bool Pinned => _pin is not null;
 
     /// <summary>
     /// The new packed index of the row at old packed index <paramref name="packed"/>, the same for every call with it; no variation
-    /// (or a row the store does not have, which varies nothing) stays <see cref="ItemVariationStore.NoVariation"/>.
+    /// (or a row the store does not have, which varies nothing, or with pins one that varies nothing along the axes left) stays
+    /// <see cref="ItemVariationStore.NoVariation"/>.
     /// </summary>
     public uint Add(uint packed)
     {
         int outer = (int)(packed >> 16), inner = (int)(packed & 0xFFFF);
-        if (packed == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items)
+        if (packed == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items || (_pin is not null && !Varies(packed)))
         {
             return ItemVariationStore.NoVariation;
         }
@@ -534,6 +614,11 @@ internal sealed class StoreCut
 
     private uint Shared(int outer, int inner)
     {
+        if (_pin is not null)
+        {
+            return SharedByRegions(outer, inner);
+        }
+
         if (!_shared.TryGetValue(outer, out int set))
         {
             set = _new.Count;
@@ -557,31 +642,288 @@ internal sealed class StoreCut
         return ((uint)set << 16) | (uint)row;
     }
 
+    // With pins, rows go to a set by the regions left they vary in, whichever old sets they come from, so that the pins' sets merge.
+    private uint SharedByRegions(int outer, int inner)
+    {
+        (int[] regions, int[][] rows) = Rows(outer, [outer == ZeroSet ? -1 : inner]);
+        int[] varying = [.. Enumerable.Range(0, regions.Length).Where(c => rows[0][c] != 0).Select(c => regions[c]).Order()];
+        string key = string.Join(",", varying);
+        Dictionary<string, int> byRegions = _pin!.SharedByRegions ??= [];
+        if (!byRegions.TryGetValue(key, out int set))
+        {
+            set = _new.Count;
+            byRegions[key] = set;
+            _new.Add(new MergedSet([], [], [], varying));
+        }
+
+        NewSet s = _new[set];
+        int packed = (outer << 16) | (inner & 0xFFFF);
+        if (!s.Index!.TryGetValue(packed, out int row))
+        {
+            row = s.Rows.Count;
+            if (row > 0xFFFF)
+            {
+                throw new InvalidOperationException("A cut item variation data set has more than 65,536 rows.");
+            }
+
+            s.Index[packed] = row;
+            s.Rows.Add(outer == ZeroSet ? -1 : inner);
+            ((MergedSet)s).Outers.Add(outer);
+        }
+
+        return ((uint)set << 16) | (uint)row;
+    }
+
+    /// <summary>
+    /// Whether the row at old packed index <paramref name="packed"/> varies anything as written: with pins, along the axes left.
+    /// </summary>
+    public bool Varies(uint packed)
+    {
+        int outer = (int)(packed >> 16), inner = (int)(packed & 0xFFFF);
+        if (packed == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items)
+        {
+            return false;
+        }
+
+        (_, int[][] rows) = Rows(outer, [inner]);
+        return Array.Exists(rows[0], v => v != 0);
+    }
+
+    /// <summary>Whether the row at old packed index <paramref name="packed"/> has a delta, before rounding, in a region that varies along the axes left.</summary>
+    public bool VariesAlongAxesLeft(uint packed)
+    {
+        int outer = (int)(packed >> 16), inner = (int)(packed & 0xFFFF);
+        if (_pin is null || packed == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items)
+        {
+            return false;
+        }
+
+        OldSet old = _sets[outer];
+        int[] row = new int[old.Regions.Length];
+        ReadRow(_table.Span, old, inner, row);
+        for (int c = 0; c < row.Length; c++)
+        {
+            if (row[c] != 0 && _pin!.Region[old.Regions[c]] >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// For CFF2's blends with pins: each of old set <paramref name="outer"/>'s columns' new column (-1 where its region drops or
+    /// folds into the default) and scalar, and the new set's width.
+    /// </summary>
+    public (int[] Columns, float[] Scalars, int Width) Blend(int outer)
+    {
+        int[] oldRegions = (uint)outer < (uint)_sets.Length ? _sets[outer].Regions : [];
+        var regions = new List<int>();
+        int[] column = new int[oldRegions.Length];
+        float[] scalars = new float[oldRegions.Length];
+        for (int c = 0; c < oldRegions.Length; c++)
+        {
+            int region = _pin!.Region[oldRegions[c]];
+            scalars[c] = _pin!.Scalars[oldRegions[c]];
+            column[c] = region < 0 ? -1 : regions.IndexOf(region);
+            if (region >= 0 && column[c] < 0)
+            {
+                column[c] = regions.Count;
+                regions.Add(region);
+            }
+        }
+
+        return (column, scalars, regions.Count);
+    }
+
+    /// <summary>
+    /// For CFF2 with pins: the store with every old set in its place, each with the regions over the axes left that
+    /// <see cref="Blend"/> gives it, in its order, and no rows.
+    /// </summary>
+    public byte[] WriteBlendRegions()
+    {
+        var setRegions = new List<int>[_sets.Length];
+        var used = new bool[_pin!.Regions.Count];
+        for (int s = 0; s < _sets.Length; s++)
+        {
+            setRegions[s] = [];
+            foreach (int r in _sets[s].Regions)
+            {
+                int region = _pin!.Region[r];
+                if (region >= 0 && !setRegions[s].Contains(region))
+                {
+                    setRegions[s].Add(region);
+                    used[region] = true;
+                }
+            }
+        }
+
+        var regionMap = new int[used.Length];
+        int regions = 0;
+        for (int r = 0; r < used.Length; r++)
+        {
+            regionMap[r] = used[r] ? regions++ : -1;
+        }
+
+        var w = new ByteWriter();
+        w.U16(1);
+        w.U32((uint)(8 + (4 * _sets.Length)));
+        w.U16(_sets.Length);
+        for (int s = 0; s < _sets.Length; s++)
+        {
+            w.U32(0);
+        }
+
+        w.U16(_pin!.Pins.Remaining);
+        w.U16(regions);
+        for (int r = 0; r < used.Length; r++)
+        {
+            if (used[r])
+            {
+                foreach (short v in _pin!.Regions[r])
+                {
+                    w.U16(v);
+                }
+            }
+        }
+
+        for (int s = 0; s < _sets.Length; s++)
+        {
+            w.PatchU32(8 + (s * 4), (uint)w.Length);
+            w.U16(0);
+            w.U16(0);
+            w.U16(setRegions[s].Count);
+            foreach (int region in setRegions[s])
+            {
+                w.U16(regionMap[region]);
+            }
+        }
+
+        return w.ToArray();
+    }
+
+    /// <summary>
+    /// The rows <paramref name="inners"/> (-1 for zeros) of old set <paramref name="outer"/> (or none), by region: the old set's
+    /// regions, or with pins the regions over the axes left that its regions become, each delta the sum of the old ones scaled by
+    /// their scalars, rounded.
+    /// </summary>
+    private (int[] Regions, int[][] Rows) Rows(int outer, List<int> inners)
+    {
+        ReadOnlySpan<byte> d = _table.Span;
+        OldSet old = outer == ZeroSet ? default : _sets[outer];
+        int[] oldRegions = old.Regions ?? [];
+        int width = oldRegions.Length;
+        if (_pin is null)
+        {
+            var plain = new int[inners.Count][];
+            for (int r = 0; r < inners.Count; r++)
+            {
+                plain[r] = new int[width];
+                if (inners[r] >= 0)
+                {
+                    ReadRow(d, old, inners[r], plain[r]);
+                }
+            }
+
+            return (oldRegions, plain);
+        }
+
+        // Each old column's new column: where its region over the axes left first appears.
+        var regions = new List<int>();
+        int[] column = new int[width];
+        for (int c = 0; c < width; c++)
+        {
+            int region = _pin!.Region[oldRegions[c]];
+            column[c] = region < 0 ? -1 : regions.IndexOf(region);
+            if (region >= 0 && column[c] < 0)
+            {
+                column[c] = regions.Count;
+                regions.Add(region);
+            }
+        }
+
+        int[] raw = new int[width];
+        double[] sums = new double[regions.Count];
+        var rows = new int[inners.Count][];
+        for (int r = 0; r < inners.Count; r++)
+        {
+            rows[r] = new int[regions.Count];
+            if (inners[r] < 0)
+            {
+                continue;
+            }
+
+            ReadRow(d, old, inners[r], raw);
+            Array.Clear(sums);
+            for (int c = 0; c < width; c++)
+            {
+                if (column[c] >= 0)
+                {
+                    sums[column[c]] += (double)_pin!.Scalars[oldRegions[c]] * raw[c];
+                }
+            }
+
+            for (int c = 0; c < sums.Length; c++)
+            {
+                rows[r][c] = (int)Math.Floor(sums[c] + 0.5);
+            }
+        }
+
+        return ([.. regions], rows);
+    }
+
+    /// <summary>A set of rows from several old sets, by its regions left: each row's deltas moved to those regions' columns.</summary>
+    private (int[] Regions, int[][] Rows) MergedRows(MergedSet set)
+    {
+        int[] regions = set.Regions;
+        var rows = new int[set.Rows.Count][];
+        for (int r = 0; r < rows.Length; r++)
+        {
+            rows[r] = new int[regions.Length];
+            if (set.Rows[r] < 0)
+            {
+                continue;
+            }
+
+            (int[] own, int[][] values) = Rows(set.Outers[r], [set.Rows[r]]);
+            for (int c = 0; c < own.Length; c++)
+            {
+                if (values[0][c] != 0)
+                {
+                    rows[r][Array.IndexOf(regions, own[c])] = values[0][c];
+                }
+            }
+        }
+
+        return (regions, rows);
+    }
+
     /// <summary>Writes the store: format 1, the regions the rows use, then each set with its columns narrowed.</summary>
     public byte[] Write()
     {
         ReadOnlySpan<byte> d = _table.Span;
 
-        // Each new set's deltas by its old set's columns, and the columns any row needs.
+        // Each new set's deltas by region, and the columns any row needs.
+        int regionSpace = _pin is null ? _regionCount : _pin.Regions.Count;
         var deltas = new int[_new.Count][][];
-        var used = new bool[_regionCount];
+        // Without pins each set's regions are its old set's, so only pins need them kept.
+        int[][]? regionsBySet = _pin is null ? null : new int[_new.Count][];
+        var used = new bool[regionSpace];
         var columns = new List<int>[_new.Count];
         for (int s = 0; s < _new.Count; s++)
         {
             NewSet set = _new[s];
-            OldSet old = set.OldOuter == ZeroSet ? default : _sets[set.OldOuter];
-            int width = old.Regions?.Length ?? 0;
-            deltas[s] = new int[set.Rows.Count][];
-            var any = new bool[width];
-            for (int r = 0; r < set.Rows.Count; r++)
+            (int[] regionsOfSet, deltas[s]) = set is MergedSet merged ? MergedRows(merged) : Rows(set.OldOuter, set.Rows);
+            if (regionsBySet is not null)
             {
-                int[] row = new int[width];
-                if (set.Rows[r] >= 0)
-                {
-                    ReadRow(d, old, set.Rows[r], row);
-                }
+                regionsBySet[s] = regionsOfSet;
+            }
 
-                deltas[s][r] = row;
+            int width = regionsOfSet.Length;
+            var any = new bool[width];
+            foreach (int[] row in deltas[s])
+            {
                 for (int c = 0; c < width; c++)
                 {
                     any[c] |= row[c] != 0;
@@ -594,14 +936,14 @@ internal sealed class StoreCut
                 if (any[c])
                 {
                     columns[s].Add(c);
-                    used[old.Regions![c]] = true;
+                    used[regionsOfSet[c]] = true;
                 }
             }
         }
 
-        var regionMap = new int[_regionCount];
+        var regionMap = new int[regionSpace];
         int regions = 0;
-        for (int r = 0; r < _regionCount; r++)
+        for (int r = 0; r < regionSpace; r++)
         {
             regionMap[r] = used[r] ? regions++ : -1;
         }
@@ -616,20 +958,32 @@ internal sealed class StoreCut
             w.U32(0);
         }
 
-        w.U16(_axisCount);
+        w.U16(_pin?.Pins.Remaining ?? _axisCount);
         w.U16(regions);
-        for (int r = 0; r < _regionCount; r++)
+        for (int r = 0; r < regionSpace; r++)
         {
-            if (used[r])
+            if (!used[r])
+            {
+                continue;
+            }
+
+            if (_pin is null)
             {
                 w.Bytes(d.Slice(_regionsAt + 4 + (r * _axisCount * 6), _axisCount * 6));
+            }
+            else
+            {
+                foreach (short v in _pin!.Regions[r])
+                {
+                    w.U16(v);
+                }
             }
         }
 
         for (int s = 0; s < _new.Count; s++)
         {
             w.PatchU32(8 + (s * 4), (uint)w.Length);
-            int[] regionsOf = _new[s].OldOuter == ZeroSet ? [] : _sets[_new[s].OldOuter].Regions;
+            int[] regionsOf = regionsBySet?[s] ?? (_new[s].OldOuter == ZeroSet ? [] : _sets[_new[s].OldOuter].Regions);
 
             // Columns by size: 32-bit ones, then 16-bit, then 8-bit; a set with a 32-bit column has 16-bit ones at least.
             List<int> cols = columns[s];
@@ -710,5 +1064,24 @@ internal sealed class StoreCut
 
     private readonly record struct OldSet(int RowsAt, int Items, int Words, bool LongWords, int[] Regions);
 
-    private sealed record NewSet(int OldOuter, List<int> Rows, Dictionary<int, int>? Index);
+    // A new set: rows of one old set.
+    private record NewSet(int OldOuter, List<int> Rows, Dictionary<int, int>? Index);
+
+    // With pins, rows of any old sets (Outers) whose deltas fall in the same regions left.
+    private sealed record MergedSet(List<int> Rows, Dictionary<int, int> Index, List<int> Outers, int[] Regions) : NewSet(ZeroSet, Rows, Index);
+
+    // Each old region's scalar over the pinned axes and its region over the axes left (-1 when it drops or folds into the defaults),
+    // those regions (three F2Dot14 values per axis left), and the new sets by the regions their rows vary in.
+    private sealed class Pinning(AxisPins pins, float[] scalars, int[] region, List<short[]> regions)
+    {
+        public AxisPins Pins { get; } = pins;
+
+        public float[] Scalars { get; } = scalars;
+
+        public int[] Region { get; } = region;
+
+        public List<short[]> Regions { get; } = regions;
+
+        public Dictionary<string, int>? SharedByRegions { get; set; }
+    }
 }

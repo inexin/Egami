@@ -55,7 +55,7 @@ public sealed record SubsetOptions
     /// (the default) for the face's position. Unless <see cref="KeepVariations"/> is set, a variable face's subset is a static
     /// font: glyf with gvar's deltas applied and rounded, hmtx from the varied metrics, OS/2 and post with MVAR's values, CFF2
     /// written as CFF with blends resolved, and the variation tables left out, so PDF viewers draw the position rather than the
-    /// default instance.
+    /// default instance. With <see cref="KeepVariations"/>, it pins the axes it names instead, and the others stay variable.
     /// </summary>
     public IReadOnlyList<FontVariation>? Variations { get; init; }
 
@@ -121,9 +121,9 @@ public sealed record SubsetOptions
     public bool DropHinting { get; init; }
 
     /// <summary>
-    /// Gets whether a variable face's subset stays variable, with every axis of the full face: fvar, avar, STAT and (with the
-    /// cvt) cvar as the face has them; for TrueType, gvar with each kept glyph's variation data; for CFF2, a CFF2 table with the
-    /// kept charstrings, their blends and vsindex unchanged, the subroutines they call, the font dicts they use and the variation
+    /// Gets whether a variable face's subset stays variable, with every axis of the full face that <see cref="Variations"/> does not
+    /// pin: fvar, avar, STAT and (with the cvt) cvar as the face has them; for TrueType, gvar with each kept glyph's variation
+    /// data; for CFF2, a CFF2 table with the kept charstrings, their blends and vsindex unchanged, the subroutines they call, the font dicts they use and the variation
     /// store; HVAR, VVAR and MVAR with their variation stores cut to the rows the kept glyphs use; and, with
     /// <see cref="LayoutClosure"/>, GDEF's variation store cut the same way, the GPOS and GDEF device tables that index it
     /// renumbered, and the feature variations kept. Defaults to false, so a variable face's subset is a static font at its
@@ -131,15 +131,30 @@ public sealed record SubsetOptions
     /// face's subset is the same either way. Needs sfnt output.
     /// </summary>
     /// <remarks>
-    /// <see cref="Variations"/> cannot be set with it, unless every value is its axis's default: pinning or limiting axes in a
-    /// variable subset is not supported yet. With <see cref="DropHinting"/>, a CFF2 subset's stems and hint masks come out of its
-    /// charstrings byte by byte; where that cannot be done (a subroutine whose hints some calls would drop and others keep), the
-    /// charstrings and Private DICTs keep their hints.
+    /// <para>
+    /// With <see cref="Variations"/>, the axes it names are pinned at its values and the others stay variable, as a partial instance:
+    /// the new default is the face at the pins, with outlines, advances and layout values rounded there as a static instance rounds
+    /// them; gvar, cvar, HVAR, VVAR, MVAR, GDEF's variation store and CFF2's blends keep only the variation over the axes left,
+    /// scaled at the pins; fvar loses the pinned axes and the named instances off the pins, avar and STAT lose the pinned axes, and
+    /// the feature variations lose the records whose conditions fail at the pins, a record that always holds there replacing its
+    /// features. A CFF2 subset's charstrings then call no subroutines. An axis pinned at its default goes too, its variation left
+    /// out, and a value for an axis the face does not have changes nothing; pinning every axis gives the static instance, as without
+    /// <see cref="KeepVariations"/>.
+    /// A face whose avar version 2 table moves an axis left at the pins, or a pinned axis along those left, cannot be pinned.
+    /// </para>
+    /// <para>
+    /// With <see cref="DropHinting"/>, a CFF2 subset's stems and hint masks come out of its charstrings byte by byte; where that
+    /// cannot be done (a subroutine whose hints some calls would drop and others keep), the charstrings and Private DICTs keep their
+    /// hints.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-variable"/>
     /// </example>
     public bool KeepVariations { get; init; }
+
+    /// <summary>Gets the axes a <see cref="KeepVariations"/> subset pins, which the subsetter sets from <see cref="Variations"/>.</summary>
+    internal Subsetting.AxisPins? Pins { get; init; }
 }
 
 /// <summary>A font holding only some glyphs of another, from <see cref="FontSubsetter"/>.</summary>
@@ -440,8 +455,11 @@ public static class FontSubsetter
     /// <exception cref="ArgumentOutOfRangeException">A glyph id is past the face's glyph count.</exception>
     /// <exception cref="ArgumentException">
     /// The format needs outlines of the other kind, such as CFF output from a TrueType face; <see cref="SubsetOptions.LayoutClosure"/>
-    /// is set with bare CFF output; or <see cref="SubsetOptions.KeepVariations"/> is set with <see cref="SubsetOptions.Variations"/>
-    /// away from the defaults, or with bare CFF output.
+    /// is set with bare CFF output; or <see cref="SubsetOptions.KeepVariations"/> is set with bare CFF output and leaves an axis variable.
+    /// </exception>
+    /// <exception cref="NotSupportedException">
+    /// <see cref="SubsetOptions.KeepVariations"/> pins some axes of a face whose avar version 2 table moves an axis left at the pins,
+    /// or a pinned axis along the axes left.
     /// </exception>
     /// <exception cref="CorruptDataException">
     /// A kept glyph's data cannot be read; or, with <see cref="SubsetOptions.LayoutClosure"/>, a GDEF, GSUB or GPOS table is damaged.
@@ -457,9 +475,10 @@ public static class FontSubsetter
         if (options.KeepVariations && face.IsVariable)
         {
             face = face.Root;
-            if (options.Variations is { } pinned && !ReferenceEquals(face.WithVariations([.. pinned]), face))
+            if (Subsetting.AxisPins.For(face, options.Variations) is { } pins)
             {
-                throw new ArgumentException("KeepVariations keeps every axis whole; pinning axes with Variations is not supported with it yet.", nameof(options));
+                // Every axis pinned is a static instance at the pins; otherwise the axes left stay variable.
+                (face, options) = pins.Remaining == 0 ? (pins.Base, options with { KeepVariations = false }) : (face, options with { Pins = pins });
             }
         }
         else if (options.Variations is { } variations && face.IsVariable)

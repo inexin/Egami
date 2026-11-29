@@ -179,11 +179,20 @@ internal sealed class VariationSpace
     /// Normalizes a position: user values clamp to each axis and map to -1..1 through the default, then through avar's segment maps,
     /// then avar version 2's deltas; each result is rounded to F2Dot14, as OpenType 1.9.1 defines. Axes not given stay at default.
     /// </summary>
-    public float[] Normalize(ReadOnlySpan<float> user)
+    public float[] Normalize(ReadOnlySpan<float> user) => Normalize(user, out _);
+
+    /// <summary>Gets whether avar version 2 varies the normalized coordinates.</summary>
+    public bool HasAvar2 => _avarStore is not null;
+
+    /// <summary>
+    /// As <see cref="Normalize(ReadOnlySpan{float})"/>, with <paramref name="mapped"/> the coordinates after avar version 1's
+    /// segment maps, before rounding: where avar version 2's store is evaluated.
+    /// </summary>
+    public float[] Normalize(ReadOnlySpan<float> user, out float[] mapped)
     {
         int n = Axes.Length;
         var coords = new float[n];
-        var mapped = new float[n];
+        mapped = new float[n];
         for (int i = 0; i < n; i++)
         {
             FvarAxis a = Axes[i];
