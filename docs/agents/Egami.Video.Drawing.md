@@ -3,8 +3,9 @@
 
 Egami.Video.Drawing burns subtitles into video: it draws the cues of an Egami.Video `SubtitleDocument` (SRT, WebVTT, ASS, SSA)
 into `YuvVideoFrame` planes in the frame's own matrix and bit depth, HDR included, or onto a `Raster<Rgba8>`, laid out with
-Egami.Fonts as libass lays them out. It is in preview: positioning tags, WebVTT cue settings and the rest of the ASS tags come
-later, and are reported as warnings meanwhile.
+Egami.Fonts as libass lays them out, with ASS `\pos`, `\move`, `\fad` and collision stacking, and WebVTT cue settings,
+regions and `::cue` CSS. It is in preview: `\t`, karaoke, clips, rotation and drawings come later, and are reported as warnings
+meanwhile.
 
 Namespaces: `Egami.Video.Subtitles.Rendering` (`SubtitleRenderer`, `SubtitleRenderOptions`, `SubtitleBurnIn`), with
 `Egami.Video`, `Egami.Video.Subtitles` and `Egami.Pixels`.
@@ -31,6 +32,7 @@ and no `Configuration`.
 - `new SubtitleRenderer(document, options, context)`: draws with `Draw(YuvVideoFrame)` (at the frame's time) or
   `Draw(Raster<Rgba8>, MediaTime)`. Dispose it. Not thread safe.
 - `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts` (true), `Fallback`, `ForceStyle`, `AuthoredSize`.
+- `SubtitleRenderer.FromTrack(path, track, options, context)`: a file's subtitle track, with the fonts attached to it.
 - `new SubtitleBurnIn(...)`: the same as an `IVideoFilter`; it copies the frames sent to it.
 - `renderer.AsEffect()` with `EditEffect.Of`: burn subtitles into a `VideoEdit`.
 
@@ -129,14 +131,57 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
 }
 ```
 
+A Matroska file's track and its attached fonts:
+
+```csharp
+// The first subtitle track of a Matroska file, with the fonts attached to the file: they come before the folders' and
+// the system's, as libass takes them.
+using SubtitleRenderer renderer = SubtitleRenderer.FromTrack("movie.mkv", track: 0, new SubtitleRenderOptions { UseSystemFonts = false }, context);
+using Raster<Rgba8> still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, MediaTime.FromSeconds(1));
+```
+
+WebVTT placement, regions and CSS:
+
+```csharp
+// WebVTT cue settings, a region that scrolls up and ::cue CSS; ASS \pos, \move and \fad work the same way.
+SubtitleDocument subtitles = SubtitleDocument.Parse("""
+    WEBVTT
+
+    REGION
+    id:talk
+    width:40%
+    lines:3
+    regionanchor:0%,100%
+    viewportanchor:10%,90%
+    scroll:up
+
+    STYLE
+    ::cue(.sign) { color: yellow; font-weight: bold }
+    ::cue(v[voice="Ann"]) { color: cyan }
+
+    00:00.000 --> 00:04.000 line:10% position:50% align:center
+    <c.sign>THE NORTH GATE</c>
+
+    00:00.000 --> 00:04.000 region:talk
+    <v Ann>Where were you?
+
+    00:01.000 --> 00:04.000 region:talk
+    <v Bo>Out.
+    """);
+using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts], UseSystemFonts = false });
+using Raster<Rgba8> still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, MediaTime.FromSeconds(2));
+```
+
 ## Common mistakes
 
 - Relying on system fonts on a server. Containers often have none: pass `FontFolders` or `Fonts`, and watch
   `MediaContext.Warnings` for `subtitle-font-missing`.
 - Making a renderer per frame. Cues are drawn once and kept; a new renderer draws them again each time.
 - Sharing one renderer between threads. Use one per thread, or lock (the edit effect locks for you).
-- Expecting `\pos`, `\move`, `\fad`, karaoke or WebVTT positions to apply. They are not drawn yet; each warns once as
-  `subtitle-not-drawn`.
+- Expecting `\t`, karaoke, `\clip` or `\org` to apply. They are not drawn yet; each warns once as `subtitle-not-drawn`.
+- Loading a Matroska track with `SubtitleDocument` and then a renderer: the attached fonts are lost. Use `FromTrack`.
 - Disposing the frame `Draw` drew into before writing it. `Draw` changes the frame in place.
 
 ## More

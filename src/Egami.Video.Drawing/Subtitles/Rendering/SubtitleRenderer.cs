@@ -1,5 +1,9 @@
+using System.Numerics;
+
 using Egami.Colors;
+using Egami.Drawing;
 using Egami.Pixels;
+using Egami.Video.Containers;
 using Egami.Video.Editing;
 
 namespace Egami.Video.Subtitles.Rendering;
@@ -16,13 +20,22 @@ namespace Egami.Video.Subtitles.Rendering;
 /// the opaque box of <c>BorderStyle</c> 3, <c>ScaleX</c>, <c>ScaleY</c>, spacing, the nine alignments and the margins),
 /// scaled from <c>PlayResX</c> and <c>PlayResY</c> to the frame; span styles inside a cue (bold, italic, underline, strikeout,
 /// color, font and size); and hard line breaks. Lines wrap at the margins as libass wraps them for the script's
-/// <c>WrapStyle</c>. SRT cues get the look FFmpeg gives them (Arial 16 at a 384×288 script, a thin black outline); WebVTT cues
-/// get the W3C default look: white text, 5% of the frame's height, on a box of 80% black, centered at the bottom.
+/// <c>WrapStyle</c>. <c>\pos</c> and <c>\move</c> place a cue by its alignment's point, <c>\fad</c> and <c>\fade</c> fade it,
+/// and cues shown together on one layer stack out of each other's way as libass stacks them. Fonts attached to the file (an
+/// ASS <c>[Fonts]</c> section, or a Matroska file's attachments through <see cref="FromTrack"/>) are found before the
+/// font folders and the system's fonts.
 /// </para>
 /// <para>
-/// Not drawn yet: ASS override tags beyond the span styles (<c>\pos</c>, <c>\move</c>, <c>\fad</c>, <c>\t</c>, karaoke,
-/// clips, blur, rotation, drawings), WebVTT cue settings, regions and <c>::cue</c> CSS, collision stacking of cues shown
-/// together, and fonts attached to the file. They are reported once each through <see cref="MediaContext.Warnings"/>.
+/// SRT cues get the look FFmpeg gives them (Arial 16 at a 384×288 script, a thin black outline). WebVTT cues get the W3C
+/// default look (white text, 5% of the frame's height, on a box of 80% black) and are placed as W3C WebVTT places them: the
+/// <c>line</c>, <c>position</c>, <c>size</c> and <c>align</c> cue settings, cues moved out of each other's way, and regions
+/// with <c>scroll:up</c>. The file's <c>::cue</c> style sheets and the default color classes set colors, the box's
+/// background, fonts, sizes, weights, slants, decorations, opacity and visibility.
+/// </para>
+/// <para>
+/// Not drawn yet: ASS override tags beyond these (<c>\t</c>, karaoke, clips, blur, rotation, drawings), vertical WebVTT cues
+/// (drawn across), ruby, and the <c>::cue</c> properties <c>text-shadow</c>, <c>outline</c> and <c>line-height</c>. They are
+/// reported once each through <see cref="MediaContext.Warnings"/>.
 /// </para>
 /// <para>The cues are read when the renderer is made; later changes to the document are not seen. A renderer is not thread safe.</para>
 /// </remarks>
@@ -31,16 +44,29 @@ namespace Egami.Video.Subtitles.Rendering;
 /// </example>
 public sealed class SubtitleRenderer : IDisposable
 {
-    private readonly Entry[] _entries;
+    /// <summary>The media types of attachments FFmpeg's <c>subtitles</c> filter hands to libass as fonts.</summary>
+    private static readonly string[] FontTypes =
+    [
+        "font/ttf", "font/otf", "font/sfnt", "font/woff", "font/woff2", "font/collection", "application/font-sfnt", "application/font-woff",
+        "application/x-font-ttf", "application/x-font", "application/x-truetype-font", "application/x-font-otf", "application/vnd.ms-opentype",
+    ];
+
+    private readonly CueEntry[] _entries;
     private readonly long _longest;
     private readonly CueLayout _layout;
+    private readonly ScriptSettings _script;
     private readonly MediaContext _context;
     private readonly Dictionary<string, SubtitleStyle> _styles = new(StringComparer.Ordinal);
     private readonly SubtitleStyle _defaultStyle;
     private readonly List<SubtitleStyle> _documentStyles;
-    private List<Entry> _active = [];
-    private List<Entry> _previous = [];
+    private readonly WebVttStyles? _css;
+    private readonly List<CueRect> _used = [];
+    private readonly List<RectF> _output = [];
+    private readonly List<CueEntry> _cueOrder = [];
+    private List<CueEntry> _active = [];
+    private List<CueEntry> _previous = [];
     private long _frame;
+    private int _width, _height;
     private bool _disposed;
 
     /// <summary>Creates a renderer for a document's cues.</summary>
@@ -57,13 +83,21 @@ public sealed class SubtitleRenderer : IDisposable
         Document = document;
         Options = options ?? new SubtitleRenderOptions();
         _context = context ?? MediaContext.Default;
-        var fonts = new FontResolver(Options, _context);
-        _layout = new CueLayout(fonts, ScriptSettings.Of(document, Options.AuthoredSize));
+        var fonts = new FontResolver(Options, _context, document.Attachments);
+        _script = ScriptSettings.Of(document, Options.AuthoredSize);
+        _layout = new CueLayout(fonts, _script);
         _documentStyles = [.. document.Styles];
         _defaultStyle = Force(DefaultStyle(document.Format));
+        bool webVtt = document.Format == SubtitleFormat.WebVtt;
 
-        var entries = new List<Entry>();
         var unsupported = new HashSet<string>(StringComparer.Ordinal);
+        var unknownTags = new SortedSet<string>(StringComparer.Ordinal);
+        if (webVtt)
+        {
+            _css = WebVttStyles.Of(document, unsupported);
+        }
+
+        var entries = new List<CueEntry>();
         for (int i = 0; i < document.Cues.Count; i++)
         {
             SubtitleCue cue = document.Cues[i];
@@ -74,17 +108,29 @@ public sealed class SubtitleRenderer : IDisposable
             }
 
             Unsupported(cue, unsupported);
-            entries.Add(new Entry(cue, i, start, end));
+            (AssMove? move, AssFade? fade) = webVtt ? (null, null) : AssEffects.Read(cue, unknownTags);
+            SubtitleRegion? region = null;
+            if (webVtt && cue.WebVtt?.Region is string id)
+            {
+                region = document.Regions.Find(r => r.Id == id);
+            }
+
+            entries.Add(new CueEntry(cue, i, start, end) { Move = cue.Position is null ? move : null, Fade = fade, Region = region });
         }
 
         entries.Sort(static (a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.Order.CompareTo(b.Order));
         _entries = [.. entries];
-        foreach (Entry entry in _entries)
+        foreach (CueEntry entry in _entries)
         {
             _longest = Math.Max(_longest, entry.End - entry.Start);
         }
 
-        foreach (string feature in unsupported)
+        if (unknownTags.Count > 0)
+        {
+            unsupported.Add($"the ASS override tags {string.Join(", ", unknownTags.Select(t => "\\" + t))}");
+        }
+
+        foreach (string feature in unsupported.Order(StringComparer.Ordinal))
         {
             _context.Warnings?.Invoke(new MediaWarning("subtitle-not-drawn", $"Subtitles use {feature}, which the renderer does not draw yet."));
         }
@@ -95,6 +141,56 @@ public sealed class SubtitleRenderer : IDisposable
 
     /// <summary>Gets the options the renderer was made with.</summary>
     public SubtitleRenderOptions Options { get; }
+
+    /// <summary>
+    /// Creates a renderer for a text subtitle track of a media file, with the fonts the file has attached, as FFmpeg's
+    /// <c>subtitles=file:si=track</c> does.
+    /// </summary>
+    /// <param name="path">The file: Matroska, WebM, MP4 or another container with text subtitle tracks.</param>
+    /// <param name="track">Which of the file's subtitle tracks, from 0, in container order.</param>
+    /// <param name="options">Where fonts come from and how styles change, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context to read with and where warnings go, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <returns>The renderer. Its <see cref="Document"/> holds the track's cues, with the attached fonts in its attachments.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The file has no subtitle track <paramref name="track"/>.</exception>
+    /// <exception cref="NotSupportedException">The track holds picture subtitles, not text.</exception>
+    /// <exception cref="UnsupportedFormatException">No registered container matches the file.</exception>
+    /// <exception cref="CorruptDataException">The file's headers break the format's rules.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/SubtitleBurnIn.cs" region="burnin-track"/>
+    /// </example>
+    public static SubtitleRenderer FromTrack(string path, int track = 0, SubtitleRenderOptions? options = null, MediaContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentOutOfRangeException.ThrowIfNegative(track);
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(path, context);
+        TrackInfo? chosen = null;
+        int count = 0;
+        foreach (TrackInfo info in demuxer.Tracks)
+        {
+            if (info.Kind == TrackKind.Subtitle && count++ == track)
+            {
+                chosen = info;
+                break;
+            }
+        }
+
+        if (chosen is null)
+        {
+            throw new ArgumentOutOfRangeException(nameof(track), track, $"The file has {count} subtitle track{(count == 1 ? "" : "s")}.");
+        }
+
+        SubtitleDocument document = SubtitleDocument.ReadTrack(demuxer, chosen, null, context);
+        foreach (AttachmentInfo attachment in demuxer.Info.Attachments)
+        {
+            if (IsFont(attachment))
+            {
+                document.Attachments.Add(new SubtitleAttachment(attachment.Name, attachment.Data));
+            }
+        }
+
+        return new SubtitleRenderer(document, options, context);
+    }
 
     /// <summary>Draws the cues showing at a frame's time into its planes.</summary>
     /// <param name="frame">The frame, changed in place: 8 to 16 bits, any chroma layout; HDR frames (PQ and HLG) get white at 203 cd/m².</param>
@@ -108,15 +204,17 @@ public sealed class SubtitleRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(frame);
         ObjectDisposedException.ThrowIf(_disposed, this);
         YuvRaster raster = frame.Raster;
-        if (!Select(Nanoseconds(frame.Timestamp)))
+        long time = Nanoseconds(frame.Timestamp);
+        if (!Select(time))
         {
             return;
         }
 
+        Prepare(raster.Width, raster.Height, _context.Egami, time);
         var key = new YuvFormatKey(raster.Color.Matrix, raster.Color.Range, raster.BitDepth, raster.ChromaFormat, Transfer(frame.Color), frame.Color?.Primaries == 9);
-        foreach (Entry entry in _active)
+        foreach (CueEntry entry in _active)
         {
-            Image(entry, raster.Width, raster.Height, _context.Egami)?.BlendInto(raster, key);
+            entry.Image?.BlendInto(raster, key, entry.Opacity);
         }
     }
 
@@ -132,14 +230,16 @@ public sealed class SubtitleRenderer : IDisposable
     {
         ArgumentNullException.ThrowIfNull(raster);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!Select(Nanoseconds(time)))
+        long at = Nanoseconds(time);
+        if (!Select(at))
         {
             return;
         }
 
-        foreach (Entry entry in _active)
+        Prepare(raster.Width, raster.Height, raster.Context, at);
+        foreach (CueEntry entry in _active)
         {
-            Image(entry, raster.Width, raster.Height, raster.Context)?.BlendInto(raster);
+            entry.Image?.BlendInto(raster, entry.Opacity);
         }
     }
 
@@ -154,7 +254,7 @@ public sealed class SubtitleRenderer : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        foreach (Entry entry in _entries)
+        foreach (CueEntry entry in _entries)
         {
             entry.Release();
         }
@@ -174,7 +274,7 @@ public sealed class SubtitleRenderer : IDisposable
         int lo = Lower(time - _longest), hi = Lower(time + 1);
         for (int i = lo; i < hi; i++)
         {
-            Entry entry = _entries[i];
+            CueEntry entry = _entries[i];
             if (entry.End > time)
             {
                 entry.Seen = _frame;
@@ -182,7 +282,7 @@ public sealed class SubtitleRenderer : IDisposable
             }
         }
 
-        foreach (Entry entry in _previous)
+        foreach (CueEntry entry in _previous)
         {
             if (entry.Seen != _frame)
             {
@@ -193,8 +293,232 @@ public sealed class SubtitleRenderer : IDisposable
         return _active.Count > 0;
     }
 
+    /// <summary>Lays out, places and draws the cues showing, for a frame of a size at a time; unchanged cues keep their drawing.</summary>
+    private void Prepare(int width, int height, EgamiContext egami, long time)
+    {
+        if (width != _width || height != _height)
+        {
+            // libass forgets where collisions put cues when the frame size changes.
+            foreach (CueEntry entry in _entries)
+            {
+                entry.Reset();
+            }
+
+            _width = width;
+            _height = height;
+        }
+
+        foreach (CueEntry entry in _active)
+        {
+            if (!entry.IsLaid)
+            {
+                Lay(entry, width, height);
+            }
+        }
+
+        if (_css is not null)
+        {
+            // Text track cue order: by start time, the one ending later first, then file order.
+            _cueOrder.Clear();
+            _cueOrder.AddRange(_active);
+            Sort(_cueOrder);
+            WebVttPlacement.Place(_cueOrder, time, width, height, _output);
+        }
+        else
+        {
+            double scaleX = width / _script.PlayResX, scaleY = height / _script.PlayResY;
+            foreach (CueEntry entry in _active)
+            {
+                // A moving cue is laid out at its first position and moved from there.
+                entry.Offset = entry.Move is AssMove move
+                    ? move.At(Milliseconds(time - entry.Start), Milliseconds(entry.End - entry.Start), scaleX, scaleY) - move.Start(scaleX, scaleY)
+                    : Vector2.Zero;
+            }
+
+            Collide();
+        }
+
+        foreach (CueEntry entry in _active)
+        {
+            entry.Opacity = entry.Fade is AssFade fade ? fade.OpacityAt(Milliseconds(time - entry.Start), Milliseconds(entry.End - entry.Start)) : 255;
+            Vector2 offset = entry.Offset + new Vector2(0, entry.Shift);
+            if (!entry.Rendered || entry.RenderedOffset != offset || !Nullable.Equals(entry.RenderedClip, entry.Clip))
+            {
+                entry.Image = entry.Laid is LaidCue laid && !entry.Hidden ? CueLayout.Render(laid, offset, entry.Clip, width, height, egami) : null;
+                entry.Rendered = true;
+                entry.RenderedOffset = offset;
+                entry.RenderedClip = entry.Clip;
+            }
+        }
+    }
+
+    /// <summary>Lays a cue out for a frame size: by its \pos or \move, its WebVTT box or region, or its alignment and margins.</summary>
+    private void Lay(CueEntry entry, int width, int height)
+    {
+        SubtitleCue cue = entry.Cue;
+        SubtitleStyle style = StyleOf(cue);
+        IReadOnlyList<SubtitleSpan> spans = cue.Spans;
+        CueFrame frame = default;
+        if (_css is not null)
+        {
+            (List<SubtitleSpan> styled, style) = _css.Apply(cue, style, height);
+            spans = styled;
+            frame = WebVttPlacement.FrameOf(cue, entry.Region, width, height);
+        }
+        else
+        {
+            double scaleX = width / _script.PlayResX, scaleY = height / _script.PlayResY;
+            if (entry.Move is AssMove move)
+            {
+                frame = new CueFrame(Anchor: move.Start(scaleX, scaleY));
+            }
+            else if (cue.Position is SubtitlePosition position)
+            {
+                frame = new CueFrame(Anchor: new Vector2((float)(position.X * scaleX), (float)(position.Y * scaleY)));
+            }
+        }
+
+        entry.Laid = _layout.Lay(cue, spans, style, width, height, frame);
+        entry.Row = ((int)(cue.Alignment ?? style.Alignment) - 1) / 3;
+        entry.IsLaid = true;
+        entry.Rendered = false;
+        entry.Placed = false;
+        entry.Clip = null;
+    }
+
+    /// <summary>
+    /// Stacks the cues shown together on each layer as libass does: a cue keeps the place it got when it first showed while
+    /// that place stays free; a new one moves up (bottom-aligned) or down (the others) past the cues in its way.
+    /// </summary>
+    private void Collide()
+    {
+        int i = 0;
+        while (i < _active.Count)
+        {
+            int layer = _active[i].Cue.Layer, j = i;
+            while (j < _active.Count && _active[j].Cue.Layer == layer)
+            {
+                j++;
+            }
+
+            Collide(i, j);
+            i = j;
+        }
+    }
+
+    private void Collide(int from, int to)
+    {
+        _used.Clear();
+        for (int i = from; i < to; i++)
+        {
+            CueEntry entry = _active[i];
+            entry.Shift = 0;
+            if (!Stacks(entry, out CueRect natural) || entry.Fixed is not CueRect place)
+            {
+                continue;
+            }
+
+            bool still = place.Height == natural.Height;
+            foreach (CueRect used in _used)
+            {
+                still &= !Overlap(place, used);
+            }
+
+            if (!still)
+            {
+                entry.Fixed = null;
+                continue;
+            }
+
+            _used.Add(place);
+            entry.Shift = place.Top - natural.Top;
+        }
+
+        SortByTop(_used);
+        for (int i = from; i < to; i++)
+        {
+            CueEntry entry = _active[i];
+            if (!Stacks(entry, out CueRect natural) || entry.Fixed is not null)
+            {
+                continue;
+            }
+
+            int shift = Fit(natural, entry.Row == 0 ? -1 : 1);
+            entry.Shift = shift;
+            entry.Fixed = natural with { Top = natural.Top + shift };
+        }
+    }
+
+    /// <summary>Whether a cue takes part in collision stacking, and its rectangle where its alignment and margins put it.</summary>
+    private static bool Stacks(CueEntry entry, out CueRect natural)
+    {
+        natural = default;
+        if (!entry.Collides || entry.Laid is not LaidCue laid)
+        {
+            return false;
+        }
+
+        natural = laid.Collision;
+        return natural.Width > 0 && natural.Height > 0;
+    }
+
+    /// <summary>libass's fit: the shift that moves a rectangle past every fixed one in its way, in the given direction; it then joins them.</summary>
+    private int Fit(CueRect s, int direction)
+    {
+        int shift = 0;
+        if (direction == 1)
+        {
+            for (int i = 0; i < _used.Count; i++)
+            {
+                CueRect f = _used[i];
+                if (s.Bottom + shift <= f.Top || s.Top + shift >= f.Bottom || s.Right <= f.Left || s.Left >= f.Right)
+                {
+                    continue;
+                }
+
+                shift = f.Bottom - s.Top;
+            }
+        }
+        else
+        {
+            for (int i = _used.Count - 1; i >= 0; i--)
+            {
+                CueRect f = _used[i];
+                if (s.Bottom + shift <= f.Top || s.Top + shift >= f.Bottom || s.Right <= f.Left || s.Left >= f.Right)
+                {
+                    continue;
+                }
+
+                shift = f.Top - s.Bottom;
+            }
+        }
+
+        _used.Add(s with { Top = s.Top + shift });
+        SortByTop(_used);
+        return shift;
+    }
+
+    private static bool Overlap(CueRect a, CueRect b) => !(a.Right <= b.Left || a.Left >= b.Right || a.Bottom <= b.Top || a.Top >= b.Bottom);
+
+    /// <summary>Sorts rectangles by their top in place, without allocating.</summary>
+    private static void SortByTop(List<CueRect> rects)
+    {
+        for (int i = 1; i < rects.Count; i++)
+        {
+            CueRect r = rects[i];
+            int j = i - 1;
+            while (j >= 0 && rects[j].Top > r.Top)
+            {
+                rects[j + 1] = rects[j];
+                j--;
+            }
+
+            rects[j + 1] = r;
+        }
+    }
+
     /// <summary>Adds a cue in drawing order: by layer, then file order.</summary>
-    private void Insert(Entry entry)
+    private void Insert(CueEntry entry)
     {
         int at = _active.Count;
         while (at > 0 && (_active[at - 1].Cue.Layer > entry.Cue.Layer || (_active[at - 1].Cue.Layer == entry.Cue.Layer && _active[at - 1].Order > entry.Order)))
@@ -223,19 +547,6 @@ public sealed class SubtitleRenderer : IDisposable
         }
 
         return lo;
-    }
-
-    private CueImage? Image(Entry entry, int width, int height, EgamiContext egami)
-    {
-        if (!entry.Drawn || entry.Width != width || entry.Height != height)
-        {
-            entry.Image = _layout.Draw(entry.Cue, StyleOf(entry.Cue), width, height, egami);
-            entry.Width = width;
-            entry.Height = height;
-            entry.Drawn = true;
-        }
-
-        return entry.Image;
     }
 
     /// <summary>The cue's style with <see cref="SubtitleRenderOptions.ForceStyle"/> applied: named, else Default, else the format's own.</summary>
@@ -280,6 +591,18 @@ public sealed class SubtitleRenderer : IDisposable
         _ => new SubtitleStyle("Default"),
     };
 
+    /// <summary>Whether a container attachment is a font: by its media type, as FFmpeg picks them, or its file name.</summary>
+    private static bool IsFont(AttachmentInfo attachment)
+    {
+        if (Array.IndexOf(FontTypes, attachment.MediaType.ToLowerInvariant()) >= 0)
+        {
+            return true;
+        }
+
+        string extension = System.IO.Path.GetExtension(attachment.Name).ToLowerInvariant();
+        return extension is ".ttf" or ".otf" or ".ttc" or ".otc" or ".woff" or ".woff2";
+    }
+
     private static HdrTransfer Transfer(ColorCodePoints? color) => color?.TransferCharacteristics switch
     {
         16 => HdrTransfer.Pq,
@@ -287,19 +610,35 @@ public sealed class SubtitleRenderer : IDisposable
         _ => HdrTransfer.Sdr,
     };
 
-    private static long Nanoseconds(MediaTime time) => time.Rescale(Rational.Nanosecond).Ticks;
+    /// <summary>
+    /// A time in nanoseconds, held within about 73 years either way so that times far outside any video (a damaged file's)
+    /// neither overflow nor make the differences between them overflow.
+    /// </summary>
+    private static long Nanoseconds(MediaTime time)
+    {
+        const long Limit = 1L << 61;
+        long ticks;
+        try
+        {
+            ticks = time.Rescale(Rational.Nanosecond).Ticks;
+        }
+        catch (OverflowException)
+        {
+            ticks = time.Ticks < 0 ? -Limit : Limit;
+        }
+
+        return Math.Clamp(ticks, -Limit, Limit);
+    }
+
+    /// <summary>Whole milliseconds, the clock libass times tags on.</summary>
+    private static long Milliseconds(long nanoseconds) => nanoseconds >= 0 ? nanoseconds / 1_000_000 : ((nanoseconds + 1) / 1_000_000) - 1;
 
     /// <summary>Notes the features a cue uses that the renderer does not draw.</summary>
     private static void Unsupported(SubtitleCue cue, HashSet<string> found)
     {
-        if (cue.Position is not null)
+        if (cue.WebVtt is { Vertical: not WebVttVertical.Horizontal })
         {
-            found.Add("ASS positions (\\pos)");
-        }
-
-        if (cue.WebVtt is not null)
-        {
-            found.Add("WebVTT cue settings");
+            found.Add("vertical WebVTT cues");
         }
 
         foreach (SubtitleSpan span in cue.Spans)
@@ -309,11 +648,6 @@ public sealed class SubtitleRenderer : IDisposable
                 found.Add("ASS drawings (\\p)");
             }
 
-            if (span.OtherTags is not null)
-            {
-                found.Add("ASS override tags beyond the span styles");
-            }
-
             if (span.Ruby is not null)
             {
                 found.Add("WebVTT ruby");
@@ -321,31 +655,23 @@ public sealed class SubtitleRenderer : IDisposable
         }
     }
 
-    /// <summary>A cue, its place in the file and on the clock, and its drawing while it shows.</summary>
-    private sealed class Entry(SubtitleCue cue, int order, long start, long end)
+    /// <summary>Sorts cues in WebVTT's text track cue order, in place and without allocating: by start time, then the cue ending later, then file order.</summary>
+    private static void Sort(List<CueEntry> cues)
     {
-        public SubtitleCue Cue { get; } = cue;
+        static bool Before(CueEntry x, CueEntry y) =>
+            x.Start != y.Start ? x.Start < y.Start : x.End != y.End ? x.End > y.End : x.Order < y.Order;
 
-        public int Order { get; } = order;
-
-        public long Start { get; } = start;
-
-        public long End { get; } = end;
-
-        public long Seen { get; set; }
-
-        public bool Drawn { get; set; }
-
-        public int Width { get; set; }
-
-        public int Height { get; set; }
-
-        public CueImage? Image { get; set; }
-
-        public void Release()
+        for (int i = 1; i < cues.Count; i++)
         {
-            Image = null;
-            Drawn = false;
+            CueEntry entry = cues[i];
+            int j = i - 1;
+            while (j >= 0 && Before(entry, cues[j]))
+            {
+                cues[j + 1] = cues[j];
+                j--;
+            }
+
+            cues[j + 1] = entry;
         }
     }
 

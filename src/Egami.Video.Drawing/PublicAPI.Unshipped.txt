@@ -38,3 +38,4 @@ override Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.GetHashCode() -> 
 override Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ToString() -> string!
 static Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.operator !=(Egami.Video.Subtitles.Rendering.SubtitleRenderOptions? left, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions? right) -> bool
 static Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.operator ==(Egami.Video.Subtitles.Rendering.SubtitleRenderOptions? left, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions? right) -> bool
+static Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack(string! path, int track = 0, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions? options = null, Egami.Video.MediaContext? context = null) -> Egami.Video.Subtitles.Rendering.SubtitleRenderer!

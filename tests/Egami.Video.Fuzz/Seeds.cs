@@ -81,6 +81,85 @@ internal static class Seeds
         }
     }
 
+    /// <summary>
+    /// Burn-in seeds: an ASS script with \pos, \move, \fad, \fade, layers and cues that collide; a WebVTT file with cue
+    /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together.
+    /// </summary>
+    public static void WriteBurnIn(string directory)
+    {
+        string burnin = Directory.CreateDirectory(Path.Combine(directory, "burnin")).FullName;
+        File.WriteAllText(Path.Combine(burnin, "placement.ass"), """
+            [Script Info]
+            ScriptType: v4.00+
+            PlayResX: 384
+            PlayResY: 288
+            WrapStyle: 0
+
+            [V4+ Styles]
+            Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+            Style: Default,Noto Sans,20,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+            Style: Top,DejaVu Sans,18,&H0000FFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,3,1,0,8,10,10,10,1
+
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 0,0:00:00.00,0:00:03.00,Default,,0,0,0,,First line at the bottom
+            Dialogue: 0,0:00:00.50,0:00:03.00,Default,,0,0,0,,Second line{\i1} stacks above{\i0}
+            Dialogue: 0,0:00:00.00,0:00:02.00,Top,,0,0,0,,A sign at the top
+            Dialogue: 0,0:00:00.20,0:00:02.00,Top,,0,0,0,,Another under it
+            Dialogue: 1,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\pos(192,144)\an5}Positioned
+            Dialogue: 1,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\move(10,20,300,250,200,2500)\an7}Moving
+            Dialogue: 2,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\move(300,40,40,40)\fad(400,600)}Fading across
+            Dialogue: 2,0:00:01.00,0:00:02.50,Top,,0,0,0,,{\fade(255,0,128,0,300,900,1500)\t(\bord4)\blur1}Full fade
+            """.ReplaceLineEndings("\n"));
+        File.WriteAllText(Path.Combine(burnin, "settings.vtt"), """
+            WEBVTT
+
+            REGION
+            id:chat width:60% lines:2 regionanchor:0%,100% viewportanchor:10%,90% scroll:up
+
+            STYLE
+            ::cue { color: lime; background-color: rgba(0, 0, 64, 0.5); font-size: 120% }
+            ::cue(.loud) { font-weight: bold; text-decoration: underline }
+            ::cue(v[voice="Ann"]) { color: #ff8800; font-style: italic }
+            ::cue(#intro) { opacity: 0.5 }
+
+            intro
+            00:00:00.000 --> 00:00:03.000 line:0 align:start
+            Top left, <c.loud>loud</c>
+
+            00:00:00.000 --> 00:00:03.000
+            <v Ann>Bottom, centered</v>
+
+            00:00:00.200 --> 00:00:03.000
+            Overlaps the last, so it moves up
+
+            00:00:00.000 --> 00:00:03.000 line:50% line-align:center position:20% size:30% align:right
+            <c.yellow.bg_blue>Half way</c> down, wrapped in a narrow box
+
+            00:00:00.000 --> 00:00:03.000 region:chat
+            One
+
+            00:00:01.000 --> 00:00:03.000 region:chat
+            Two scrolls in
+
+            00:00:01.100 --> 00:00:03.000 region:chat
+            Three pushes One out
+            """.ReplaceLineEndings("\n"));
+        File.WriteAllText(Path.Combine(burnin, "together.srt"), """
+            1
+            00:00:00,000 --> 00:00:03,000
+            Shown first
+
+            2
+            00:00:00,500 --> 00:00:02,000
+            <font color="#00ff00">Shown with it</font>
+
+            3
+            00:00:01,000 --> 00:00:02,500
+            {\an8}At the top
+            """.ReplaceLineEndings("\n"));
+    }
+
     /// <summary>VP9 seeds cut from the corpus (tests/video/corpus/vp9): the first packets of a few clips, in files and as raw packets.</summary>
     public static void WriteVp9(string directory)
     {
@@ -249,6 +328,7 @@ internal static class Seeds
         WriteMp3(directory);
         WriteAc3(directory);
         WriteSubtitles(directory);
+        WriteBurnIn(directory);
         WriteTrim(directory);
         WriteFfv1(directory);
         WriteAudioFilters(directory);

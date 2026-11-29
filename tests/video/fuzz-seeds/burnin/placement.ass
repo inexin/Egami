@@ -1,0 +1,21 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Noto Sans,20,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1
+Style: Top,DejaVu Sans,18,&H0000FFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,3,1,0,8,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.00,Default,,0,0,0,,First line at the bottom
+Dialogue: 0,0:00:00.50,0:00:03.00,Default,,0,0,0,,Second line{\i1} stacks above{\i0}
+Dialogue: 0,0:00:00.00,0:00:02.00,Top,,0,0,0,,A sign at the top
+Dialogue: 0,0:00:00.20,0:00:02.00,Top,,0,0,0,,Another under it
+Dialogue: 1,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\pos(192,144)\an5}Positioned
+Dialogue: 1,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\move(10,20,300,250,200,2500)\an7}Moving
+Dialogue: 2,0:00:00.00,0:00:03.00,Default,,0,0,0,,{\move(300,40,40,40)\fad(400,600)}Fading across
+Dialogue: 2,0:00:01.00,0:00:02.50,Top,,0,0,0,,{\fade(255,0,128,0,300,900,1500)\t(\bord4)\blur1}Full fade
