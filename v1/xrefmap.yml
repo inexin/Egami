@@ -141287,6 +141287,22 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Draw
   nameWithType: SubtitleRenderer.Draw
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack(System.String,System.Int32,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)
+  name: FromTrack(string, int, SubtitleRenderOptions?, MediaContext?)
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_FromTrack_System_String_System_Int32_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack(System.String,System.Int32,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)
+  name.vb: FromTrack(String, Integer, SubtitleRenderOptions, MediaContext)
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack(string, int, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions?, Egami.Video.MediaContext?)
+  fullName.vb: Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack(String, Integer, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions, Egami.Video.MediaContext)
+  nameWithType: SubtitleRenderer.FromTrack(string, int, SubtitleRenderOptions?, MediaContext?)
+  nameWithType.vb: SubtitleRenderer.FromTrack(String, Integer, SubtitleRenderOptions, MediaContext)
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack*
+  name: FromTrack
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_FromTrack_
+  commentId: Overload:Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack
+  nameWithType: SubtitleRenderer.FromTrack
 - uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Options
   name: Options
   href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_Options

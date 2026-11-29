@@ -108,10 +108,57 @@ layout follows libass's: a font size is the height of the font's line, there is 
 means the outline is not scaled, and a family with no bold or italic face gets libass's synthetic bold and slant.</p>
 <p>SRT cues get the look FFmpeg gives them: Arial 16 at a 384×288 script, a thin black outline, at the bottom. WebVTT cues get the
 W3C default look: white sans-serif text 5% of the frame's height, on a box of 80% black, centered at the bottom.</p>
-<p>Not drawn yet: ASS override tags beyond the span styles (<code>\pos</code>, <code>\move</code>, <code>\fad</code>, <code>\t</code>, karaoke, clips, blur, rotation,
-drawings), WebVTT cue settings, regions and <code>::cue</code> CSS, collision stacking of cues shown together, and fonts attached to the
-file. Each is reported once through <code>MediaContext.Warnings</code> as <code>subtitle-not-drawn</code>.</p>
-<h2 id="fonts">Fonts</h2>
+<p>Not drawn yet: the other ASS override tags (<code>\t</code>, karaoke, <code>\org</code>, clips, blur, rotation, drawings), vertical WebVTT
+cues and ruby. Each is reported once through <code>MediaContext.Warnings</code> as <code>subtitle-not-drawn</code>.</p>
+<h2 id="placement">Placement</h2>
+<p>ASS cues are placed as libass places them:</p>
+<ul>
+<li><code>\pos(x,y)</code> puts the alignment's point of the text at a point of the script; <code>\move(x1,y1,x2,y2[,t1,t2])</code> moves it there
+over the cue's time, or between <code>t1</code> and <code>t2</code> milliseconds into it. The first <code>\pos</code> or <code>\move</code> of a cue counts.</li>
+<li><code>\fad(in,out)</code> fades the cue in and out over those milliseconds, and <code>\fade(a1,a2,a3,t1,t2,t3,t4)</code> goes through three
+transparencies.</li>
+<li>Cues shown together that would overlap are stacked, as libass stacks them: a cue keeps its place while it shows, and a new
+one moves up from a bottom alignment or down from the others, layer by layer. Positioned cues are not moved.</li>
+</ul>
+<p>WebVTT cues are placed as W3C WebVTT says:</p>
+<ul>
+<li>The cue settings <code>line</code>, <code>position</code>, <code>size</code> and <code>align</code>; with <code>line</code> a number (or none), a cue that overlaps another moves a
+line at a time, and one that fits nowhere is not shown.</li>
+<li>Regions: their width, lines and anchors, and <code>scroll:up</code>, which slides the lines up as a new one comes in.</li>
+<li><code>::cue</code> style sheets, through Egami.Css: <code>color</code>, <code>background-color</code>, <code>opacity</code>, <code>visibility</code>, <code>font-family</code>, <code>font-size</code>,
+<code>font-weight</code>, <code>font-style</code> and <code>text-decoration-line</code>, on <code>::cue</code>, <code>::cue(#id)</code> and selectors of the cue's <code>c</code>, <code>v</code>,
+<code>lang</code>, <code>b</code>, <code>i</code> and <code>u</code> elements and their classes. The default color classes (<code>.yellow</code>, <code>.bg_blue</code> and the others) work
+too. Properties the renderer does not draw are reported once.</li>
+</ul>
+<pre><code class="lang-csharp">// WebVTT cue settings, a region that scrolls up and ::cue CSS; ASS \pos, \move and \fad work the same way.
+SubtitleDocument subtitles = SubtitleDocument.Parse(&quot;&quot;&quot;
+    WEBVTT
+
+    REGION
+    id:talk
+    width:40%
+    lines:3
+    regionanchor:0%,100%
+    viewportanchor:10%,90%
+    scroll:up
+
+    STYLE
+    ::cue(.sign) { color: yellow; font-weight: bold }
+    ::cue(v[voice=&quot;Ann&quot;]) { color: cyan }
+
+    00:00.000 --&gt; 00:04.000 line:10% position:50% align:center
+    &lt;c.sign&gt;THE NORTH GATE&lt;/c&gt;
+
+    00:00.000 --&gt; 00:04.000 region:talk
+    &lt;v Ann&gt;Where were you?
+
+    00:01.000 --&gt; 00:04.000 region:talk
+    &lt;v Bo&gt;Out.
+    &quot;&quot;&quot;);
+using SubtitleRenderer renderer = new(subtitles, new SubtitleRenderOptions { FontFolders = [fonts], UseSystemFonts = false });
+using Raster&lt;Rgba8&gt; still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, MediaTime.FromSeconds(2));
+</code></pre><h2 id="fonts">Fonts</h2>
 <p><code>SubtitleRenderOptions</code> says where fonts come from: <code>Fonts</code> (a <code>FontCollection</code> the app made), then <code>FontFolders</code>, then the
 system's fonts unless <code>UseSystemFonts</code> is off. A family no source has is replaced by the default one with a
 <code>subtitle-font-missing</code> warning. <code>Fallback</code> adds families for characters the style's font lacks; <code>ForceStyle</code> changes every
@@ -126,6 +173,14 @@ SubtitleRenderOptions options = new()
 };
 MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
 using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), options, context);
+</code></pre>
+<p>Fonts attached to a Matroska file come first, as libass takes them. <code>SubtitleRenderer.FromTrack</code> reads a file's subtitle track
+with them:</p>
+<pre><code class="lang-csharp">// The first subtitle track of a Matroska file, with the fonts attached to the file: they come before the folders' and
+// the system's, as libass takes them.
+using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(&quot;movie.mkv&quot;, track: 0, new SubtitleRenderOptions { UseSystemFonts = false }, context);
+using Raster&lt;Rgba8&gt; still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, MediaTime.FromSeconds(1));
 </code></pre><h2 id="frames">Frames</h2>
 <pre><code class="lang-csharp">// Burn subtitles into a file's frames: each frame is drawn into in its own matrix, range and bit depth.
 using VideoReader reader = VideoReader.Open(&quot;movie.webm&quot;);
