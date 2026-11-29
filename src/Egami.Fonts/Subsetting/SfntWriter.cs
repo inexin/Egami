@@ -503,22 +503,33 @@ internal static class SfntWriter
     }
 
     /// <summary>
-    /// hmtx for the new glyphs, with every glyph's advance written, and the matching hhea; an instance passes its rounded
-    /// <paramref name="advances"/> and <paramref name="bearings"/> by new glyph id.
+    /// hmtx for the new glyphs and the matching hhea; an instance passes its rounded <paramref name="advances"/> and
+    /// <paramref name="bearings"/> by new glyph id. The glyphs at the end that share the last advance keep only their bearings,
+    /// as numberOfHMetrics allows.
     /// </summary>
     public static (byte[] Hmtx, byte[] Hhea) Metrics(Typeface face, ushort[] oldIds, Dictionary<ushort, ushort> map, bool retain, int[]? advances = null, int[]? bearings = null)
     {
-        var w = new ByteWriter(oldIds.Length * 4);
+        int[] advance = new int[oldIds.Length], lsb = new int[oldIds.Length];
         int advanceMax = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
             ushort old = oldIds[i];
             bool kept = !retain || map.ContainsKey(old);
-            int advance = !kept ? 0 : advances is not null ? advances[i] : (int)Math.Round(face.GetAdvance(old));
-            int lsb = !kept ? 0 : bearings is not null ? bearings[i] : (int)Math.Round(face.GetLeftSideBearing(old));
-            w.U16(advance);
-            w.U16(lsb);
-            advanceMax = Math.Max(advanceMax, advance);
+            advance[i] = !kept ? 0 : advances is not null ? advances[i] : (int)Math.Round(face.GetAdvance(old));
+            lsb[i] = !kept ? 0 : bearings is not null ? bearings[i] : (int)Math.Round(face.GetLeftSideBearing(old));
+            advanceMax = Math.Max(advanceMax, advance[i]);
+        }
+
+        int metrics = LongMetrics(advance);
+        var w = new ByteWriter((metrics * 2) + (oldIds.Length * 2));
+        for (int i = 0; i < oldIds.Length; i++)
+        {
+            if (i < metrics)
+            {
+                w.U16(advance[i]);
+            }
+
+            w.U16(lsb[i]);
         }
 
         Tables.HheaTable? h = face.Hhea;
@@ -538,8 +549,23 @@ internal static class SfntWriter
         hhea.U32(0);
         hhea.U32(0);
         hhea.U16(0);
-        hhea.U16(oldIds.Length);
+        hhea.U16(metrics);
         return (w.ToArray(), hhea.ToArray());
+    }
+
+    /// <summary>
+    /// How many glyphs get their own advance: the rest share the last one's (numberOfHMetrics, numOfLongVerMetrics). One glyph
+    /// alone keeps its own, as the 2 bytes it saves go to padding and break the even run of metrics, so WOFF2 compresses worse.
+    /// </summary>
+    public static int LongMetrics(ReadOnlySpan<int> advances)
+    {
+        int n = advances.Length;
+        while (n > 1 && advances[n - 1] == advances[n - 2])
+        {
+            n--;
+        }
+
+        return n >= advances.Length - 1 ? advances.Length : n;
     }
 
     /// <summary>The face's head table with its loca format changed; the checksum adjustment is set when the font is written.</summary>
@@ -636,7 +662,7 @@ internal static class SfntWriter
             LayoutSubsetter.Write(face, map, options, tables);
 
             // With pinned axes, the vertical metrics are those of the new default position, which VVAR varies from.
-            MetricsSubsetter.Write(options.Pins?.Base ?? face, map, options.RetainGlyphIds, tables, varied: options.Pins is not null || (face.IsVariable && !options.KeepVariations));
+            MetricsSubsetter.Write(options.Pins?.Base ?? face, map, options, tables, varied: options.Pins is not null || (face.IsVariable && !options.KeepVariations));
         }
 
         foreach (FontTag tag in options.KeepTables)

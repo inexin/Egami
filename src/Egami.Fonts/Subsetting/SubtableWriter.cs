@@ -665,7 +665,18 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         int classDef2 = Off16(d, t, t + 10);
         int class1Count = U16(d, t + 12);
         int class2Count = U16(d, t + 14);
-        var classes1 = new ClassRemap(LayoutCommon.Classes(d, classDef1, glyphs), class1Count);
+        // Only the kept first glyphs' classes are rows; class 0 stays only while one of them has it (or none is in range), else the
+        // first kept class becomes 0, as pyftsubset numbers them.
+        List<int> present = new(covered.Count);
+        bool zero = false;
+        foreach ((int old, _) in covered)
+        {
+            int c = classDef1 == 0 ? 0 : ClassOf(d, classDef1, (uint)old);
+            zero |= c == 0;
+            present.Add(c);
+        }
+
+        var classes1 = new ClassRemap(present, class1Count, keepZero: zero || !present.Exists(c => c < class1Count));
         var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), class2Count);
         if (class1Count == 0 || class2Count == 0)
         {
@@ -791,7 +802,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
 
     /// <summary>
     /// PairPos format 2 subtables that <see cref="CanMergePairPos2"/> allows, written as one: the first glyphs of each with
-    /// their own rows of the matrix, after the rows of those before (a subtable's class 0 listed with its new class).
+    /// their own rows of the matrix, after the rows of those before; the first row is class 0, so its glyphs leave the class table.
     /// </summary>
     public OtObject? PairPosFormat2Merged(IReadOnlyList<int> ts)
     {
@@ -816,7 +827,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             }
 
             int classDef1 = Off16(d, t, t + 8);
-            int[] rowClasses = RowClasses(t, rows.Count == 0);
+            int[] rowClasses = PairPos2(t).Rows;
             int first = rows.Count;
             foreach ((int old, _) in glyphsCovered)
             {
@@ -873,14 +884,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     }
 
     /// <summary>The rows a PairPos format 2 subtable adds to a merged matrix.</summary>
-    public int PairPos2Rows(int t, bool first) => RowClasses(t, first).Length;
-
-    // The first classes of a subtable's kept first glyphs, in order: those of a merged matrix's first subtable from class 0.
-    private int[] RowClasses(int t, bool first)
-    {
-        int[] rows = PairPos2(t).Rows;
-        return first && (rows.Length == 0 || rows[0] != 0) ? [0, .. rows] : rows;
-    }
+    public int PairPos2Rows(int t) => PairPos2(t).Rows.Length;
 
     private OtObject? CursivePos(int t)
     {

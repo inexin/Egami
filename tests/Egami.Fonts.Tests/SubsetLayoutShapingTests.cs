@@ -364,6 +364,188 @@ public sealed class SubsetLayoutShapingTests
         AssertSame(Shape(face, "office"), Shape(subset.ToTypeface(), "office"), subset);
     }
 
+    [Theory]
+    [MemberData(nameof(Texts))]
+    public void TheSubsetForItsCharactersShapesAsTheFullFace(string file, string text, bool retain)
+    {
+        // With the characters given, the subset drops the kern table beside a GPOS that kerns every script and the dotted
+        // circle where none of them can need it.
+        Typeface face = TestFonts.Load(file);
+        int[] characters = [.. text.EnumerateRunes().Select(r => r.Value)];
+        AssertShapesAlike(face, text, new SubsetOptions { LayoutClosure = true, RetainGlyphIds = retain, Characters = characters });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LegacyKernFormat2IsCutAndRenumbered(bool retain)
+    {
+        byte[] data = TestFonts.Bytes("derived/NotoSans-kern.ttf");
+        Typeface plain = Typeface.FromMemory(data);
+        ushort G(char c) => plain.GetGlyph(c);
+
+        // Rows: A; T and V; K (not kept). Columns from 1: V; o and a; A; period; x (not kept).
+        (ushort Glyph, int Row)[] left = [(G('A'), 0), (G('T'), 1), (G('V'), 1), (G('K'), 2)];
+        (ushort Glyph, int Column)[] right = [(G('V'), 1), (G('o'), 2), (G('a'), 2), (G('A'), 3), (G('.'), 4), (G('x'), 5)];
+        byte[] kern = Format2Kern(left, right, rows: 3, columns: 6, (r, c) => (short)(-((r + 1) * 10) - (c * 7)));
+        Typeface face = Typeface.FromMemory(WithTable(data, "kern", kern));
+        const string text = "AVATAR To Va V. Ta";
+        Assert.NotEqual(Shape(plain, text).Positions.ToArray(), Shape(face, text).Positions.ToArray());
+
+        FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true, RetainGlyphIds = retain });
+        Typeface written = subset.ToTypeface();
+        Assert.True(written.TryGetTable(new FontTag("kern"), out ReadOnlyMemory<byte> cut));
+        Assert.Equal(2, cut.Span[8]);
+        // With retained ids the subtable stays as it is.
+        Assert.True(retain ? cut.Length == kern.Length : cut.Length < kern.Length, $"kern: {cut.Length} of {kern.Length} bytes.");
+        AssertSame(Shape(face, text), Shape(written, text), subset);
+    }
+
+    [Fact]
+    public void LegacyKernGoesBesideAGposThatKernsEveryScript()
+    {
+        Typeface face = TestFonts.Load("DejaVuSans.ttf");
+        Assert.True(face.TryGetTable(new FontTag("kern"), out _));
+        const string text = "AVATAR To. Wave";
+        int[] characters = [.. text.Select(c => (int)c)];
+        FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters });
+        Assert.False(subset.ToTypeface().TryGetTable(new FontTag("kern"), out _));
+        AssertSame(Shape(face, text), Shape(subset.ToTypeface(), text), subset);
+
+        // Asked for by name, it stays.
+        FontSubset kept = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters, KeepTables = [new FontTag("kern")] });
+        Assert.True(kept.ToTypeface().TryGetTable(new FontTag("kern"), out _));
+    }
+
+    [Theory]
+    [InlineData("NotoSans-Regular.ttf", "office fjord", false)]
+    [InlineData("NotoSans-Regular.ttf", "q̃", true)]
+    [InlineData("shaping/NotoSansThai-Regular.ttf", "ปู่", true)]
+    [InlineData("shaping/NotoSansDevanagari-Regular.ttf", "नम", true)]
+    public void TheDottedCircleStaysOnlyWhereTheCharactersCanNeedIt(string file, string text, bool kept)
+    {
+        Typeface face = TestFonts.Load(file);
+        Assert.True(face.TryGetGlyph(0x25CC, out ushort dottedCircle));
+        int[] characters = [.. text.EnumerateRunes().Select(r => r.Value)];
+        FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters });
+        Assert.Equal(kept, subset.GlyphMap.ContainsKey(dottedCircle));
+        Assert.True(Subset(face, text, new SubsetOptions { LayoutClosure = true }).GlyphMap.ContainsKey(dottedCircle));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TrailingAdvancesAreShared(bool retain)
+    {
+        Typeface face = TestFonts.Load("derived/NotoSansCJK-layout-subset.otf");
+        string text = Text(face, 0x3000, 30);
+        FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true, RetainGlyphIds = retain });
+        Typeface written = subset.ToTypeface();
+        Assert.True(written.TryGetTable(new FontTag("hhea"), out ReadOnlyMemory<byte> hhea));
+        Assert.True(written.TryGetTable(new FontTag("vhea"), out ReadOnlyMemory<byte> vhea));
+        Assert.True(BinaryPrimitives.ReadUInt16BigEndian(hhea.Span[34..]) < written.GlyphCount);
+        Assert.True(BinaryPrimitives.ReadUInt16BigEndian(vhea.Span[34..]) < written.GlyphCount);
+        foreach ((ushort old, ushort now) in subset.GlyphMap)
+        {
+            Assert.Equal(Math.Round(face.GetAdvance(old)), written.GetAdvance(now));
+            Assert.Equal(Math.Round(face.GetLeftSideBearing(old)), written.GetLeftSideBearing(now));
+        }
+
+        AssertSame(Shape(face, text, direction: TextDirection.TopToBottom), Shape(written, text, direction: TextDirection.TopToBottom), subset);
+    }
+
+    [Fact]
+    public void FeaturesTheSubsetWritesAlikeAreWrittenOnce()
+    {
+        Typeface face = TestFonts.Load("SourceSans3-Regular.otf");
+        const string text = "office fjord Typography 0123 TeX";
+        FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true });
+        Typeface written = subset.ToTypeface();
+        foreach (string tag in (string[])["GSUB", "GPOS"])
+        {
+            Assert.True(face.TryGetTable(new FontTag(tag), out ReadOnlyMemory<byte> full));
+            Assert.True(written.TryGetTable(new FontTag(tag), out ReadOnlyMemory<byte> cut));
+            var before = new LayoutTable(full, tag == "GPOS");
+            var after = new LayoutTable(cut, tag == "GPOS");
+            Assert.True(after.FeatureCount * 4 < before.FeatureCount, $"{tag}: {after.FeatureCount} of {before.FeatureCount} features.");
+            var seen = new HashSet<string>();
+            for (int i = 0; i < after.FeatureCount; i++)
+            {
+                Assert.True(seen.Add($"{after.GetFeatureTag(i)}:{string.Join(",", after.GetFeatureLookups(i, -1))}"), $"{tag} feature {i} is written twice.");
+            }
+        }
+
+        AssertSame(Shape(face, text), Shape(written, text), subset);
+    }
+
+    // A kern table version 0 with one horizontal format 2 subtable: class values are byte offsets (rows from the array, columns
+    // from 2), value(row, column) at array + row * rowWidth + column * 2.
+    private static byte[] Format2Kern((ushort Glyph, int Row)[] left, (ushort Glyph, int Column)[] right, int rows, int columns, Func<int, int, short> value)
+    {
+        static byte[] ClassTable((ushort Glyph, int Value)[] classes)
+        {
+            int first = classes.Min(c => c.Glyph), last = classes.Max(c => c.Glyph);
+            byte[] t = new byte[4 + ((last - first + 1) * 2)];
+            BinaryPrimitives.WriteUInt16BigEndian(t, (ushort)first);
+            BinaryPrimitives.WriteUInt16BigEndian(t.AsSpan(2), (ushort)(last - first + 1));
+            foreach ((ushort glyph, int v) in classes)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(t.AsSpan(4 + ((glyph - first) * 2)), (ushort)v);
+            }
+
+            return t;
+        }
+
+        int rowWidth = columns * 2;
+        byte[] rightTable = ClassTable([.. right.Select(r => (r.Glyph, r.Column * 2))]);
+        int leftAt = 6 + 8;
+        int leftSize = 4 + ((left.Max(l => l.Glyph) - left.Min(l => l.Glyph) + 1) * 2);
+        int rightAt = leftAt + leftSize, arrayAt = rightAt + rightTable.Length;
+        byte[] leftTable = ClassTable([.. left.Select(l => (l.Glyph, arrayAt + (l.Row * rowWidth)))]);
+        int length = arrayAt + (rows * rowWidth);
+        byte[] t = new byte[4 + length];
+        BinaryPrimitives.WriteUInt16BigEndian(t.AsSpan(2), 1);
+        Span<byte> s = t.AsSpan(4);
+        BinaryPrimitives.WriteUInt16BigEndian(s[2..], (ushort)length);
+        s[4] = 2;
+        s[5] = 1;
+        BinaryPrimitives.WriteUInt16BigEndian(s[6..], (ushort)rowWidth);
+        BinaryPrimitives.WriteUInt16BigEndian(s[8..], (ushort)leftAt);
+        BinaryPrimitives.WriteUInt16BigEndian(s[10..], (ushort)rightAt);
+        BinaryPrimitives.WriteUInt16BigEndian(s[12..], (ushort)arrayAt);
+        leftTable.CopyTo(s[leftAt..]);
+        rightTable.CopyTo(s[rightAt..]);
+        for (int r = 0; r < rows; r++)
+        {
+            for (int c = 1; c < columns; c++)
+            {
+                BinaryPrimitives.WriteInt16BigEndian(s[(arrayAt + (r * rowWidth) + (c * 2))..], value(r, c));
+            }
+        }
+
+        return t;
+    }
+
+    // Replaces one table of an sfnt, appending the new bytes at the end.
+    private static byte[] WithTable(byte[] font, string tag, byte[] table)
+    {
+        int count = (font[4] << 8) | font[5];
+        int start = font.Length + ((4 - (font.Length % 4)) % 4);
+        byte[] result = [.. font, .. new byte[start - font.Length], .. table];
+        for (int i = 0; i < count; i++)
+        {
+            int record = 12 + (16 * i);
+            if (System.Text.Encoding.ASCII.GetString(font, record, 4) == tag)
+            {
+                BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(record + 8), start);
+                BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(record + 12), table.Length);
+                return result;
+            }
+        }
+
+        throw new InvalidOperationException($"The font has no {tag} table.");
+    }
+
     private static void AssertShapesAlike(Typeface face, string text, SubsetOptions options)
     {
         FontSubset subset = Subset(face, text, options);
