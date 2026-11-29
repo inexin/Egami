@@ -390,7 +390,10 @@ internal static class Instancer
             }
         }
 
-        var writer = new CharStringWriter(cff, scalars, round: true, options.DropHinting, allowSeac: false);
+        // Rounded to whole units only where the position moves points: at the default (or in a face with no variations to apply)
+        // every blend resolves to its default operand, and the charstrings keep their values exactly, fractions included.
+        bool moved = scalars is not null && Array.Exists(scalars, s => s != 0);
+        var writer = new CharStringWriter(cff, scalars, round: moved, options.DropHinting, allowSeac: false);
         writer.Write(oldIds, map, WidthOperand, Fallback);
 
         var strings = new List<byte[]> { "Adobe"u8.ToArray(), "Identity"u8.ToArray() };

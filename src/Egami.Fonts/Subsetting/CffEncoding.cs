@@ -228,7 +228,8 @@ internal static class CffEncoding
     {
         var w = new ByteWriter();
         bool widthWritten = width is null;
-        double x = 0, y = 0;
+        double x = 0, y = 0, startX = 0, startY = 0;
+        bool lastLine = false;
         ReadOnlySpan<float> c = outline.Coordinates;
         int k = 0;
         foreach (OutlineVerb verb in outline.Verbs)
@@ -246,6 +247,8 @@ internal static class CffEncoding
                     CharStringNumber(w, c[k + 1] - y);
                     w.U8(21);
                     (x, y) = (c[k], c[k + 1]);
+                    (startX, startY) = (x, y);
+                    lastLine = false;
                     k += 2;
                     break;
                 case OutlineVerb.Line:
@@ -253,7 +256,21 @@ internal static class CffEncoding
                     CharStringNumber(w, c[k + 1] - y);
                     w.U8(5);
                     (x, y) = (c[k], c[k + 1]);
+                    lastLine = true;
                     k += 2;
+                    break;
+                case OutlineVerb.Close:
+                    if (lastLine && x == startX && y == startY)
+                    {
+                        // A reader drops a contour's last line when it only returns to the start, as the recorder did with the
+                        // closing line: this one ends there too (a line of no length before it), so a closing line of no length
+                        // goes after it, for the reader to drop instead.
+                        CharStringNumber(w, 0);
+                        CharStringNumber(w, 0);
+                        w.U8(5);
+                    }
+
+                    lastLine = false;
                     break;
                 case OutlineVerb.Cubic:
                     CharStringNumber(w, c[k] - x);
@@ -264,6 +281,7 @@ internal static class CffEncoding
                     CharStringNumber(w, c[k + 5] - c[k + 3]);
                     w.U8(8);
                     (x, y) = (c[k + 4], c[k + 5]);
+                    lastLine = false;
                     k += 6;
                     break;
                 case OutlineVerb.Quad:
@@ -279,6 +297,7 @@ internal static class CffEncoding
                     CharStringNumber(w, ey - c2y);
                     w.U8(8);
                     (x, y) = (ex, ey);
+                    lastLine = false;
                     k += 4;
                     break;
             }

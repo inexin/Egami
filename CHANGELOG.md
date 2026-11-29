@@ -27,6 +27,10 @@ Smaller font subsets (CFF2 instances and unhinted CFF).
   don't overlap and the matrix stays within 16-bit offsets, as fontTools does.
 - Fixed: a CFF glyph using the random operator drew differently depending on which glyphs were drawn before it; the
   operator's sequence now starts again for each glyph.
+- Fixed: a CFF2 face's static subset at the default position (or of a CFF2 face with no axes) rounded fractional operands
+  to whole units though no blend moved them; it now keeps every value, and rounds only at another position. And a glyph
+  drawn again (a charstring the rewriter does not model) lost a line of no length that ended its contour where it began,
+  since readers drop a contour's closing line; it now gets a closing line of its own.
 
 Variable subsets.
 

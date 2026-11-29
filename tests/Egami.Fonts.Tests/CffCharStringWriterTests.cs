@@ -164,6 +164,39 @@ public class CffCharStringWriterTests
         }
     }
 
+    /// <summary>
+    /// Fuzz findings in CFF2 faces at their default position (or whose fvar is damaged, so they are static): fractional operands
+    /// (43, and 44 without hints), which the static instance kept rounding to whole units though no blend moved them; a contour
+    /// whose last line of no length returns to its start (45, and 46 without hints), which the redrawn charstring lost as the
+    /// reader drops a closing line; and a VariationStore whose 16-bit length understates it (47, KeepVariations), which the
+    /// variable subset cut short. Every subset draws its glyphs exactly as the face does.
+    /// </summary>
+    [Theory]
+    [InlineData("subset-43.bin", false, false)]
+    [InlineData("subset-44.bin", true, false)]
+    [InlineData("subset-45.bin", false, false)]
+    [InlineData("subset-46.bin", true, false)]
+    [InlineData("subset-47.bin", true, true)]
+    public void Cff2SubsetsAtTheDefaultDrawExactly(string file, bool dropHinting, bool keepVariations)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(TestFonts.Root, "tests", "images", "fuzz", "font-regressions", file));
+        Typeface face = Typeface.FromMemory(data);
+        Assert.True(face.IsVariable || !keepVariations);
+        ushort[] glyphs = [.. Enumerable.Range(0, Math.Min(face.GlyphCount, 40)).Where(g => ((g + data[^1]) % 3) != 0).Select(g => (ushort)g)];
+        FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions { DropHinting = dropHinting, KeepVariations = keepVariations });
+        Typeface written = subset.ToTypeface();
+        foreach ((ushort old, ushort now) in subset.GlyphMap)
+        {
+            var expected = new TextSink();
+            var actual = new TextSink();
+            if (face.GetGlyphOutline(old, expected))
+            {
+                Assert.True(written.GetGlyphOutline(now, actual));
+                AssertSameOutline(expected, actual, 0, $"{file} glyph {old}");
+            }
+        }
+    }
+
     internal static void AssertSameOutline(TextSink expected, TextSink actual, double tolerance, string where)
     {
         Assert.True(expected.Verbs.SequenceEqual(actual.Verbs), $"{where}: verbs {new string([.. actual.Verbs])}, expected {new string([.. expected.Verbs])}");
