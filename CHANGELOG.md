@@ -678,6 +678,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - An ASS event that mixes plain `\k` karaoke with `\kf`, `\K` or `\ko` keeps every karaoke tag as written in
   `SubtitleSpan.OtherTags`, with no `Timestamp`: a timestamp keeps when a syllable starts but not how long the last plain one
   lasts, which times the tags after it. It also saves back as written. Events with plain `\k` alone still read as timestamps.
+- Fixed: an FFV1 track written from full-range video (Motion JPEG's JFIF planes, yuvj in FFmpeg) lost its range, so players
+  and the FFV1 decoder read it back as limited range. FFV1 carries no color (RFC 9043), so the encoder now states the frames'
+  color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
+  AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
@@ -718,6 +722,8 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the
+  planes; a full-range source encoded to FFV1 came out untagged. They now reach the encoder.
 - `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the
   video again, copying the sound and the subtitle tracks: a subtitle file, or a media file's text subtitle track
   (`--subtitle-track`, the video's own when no file is named) with its attached fonts. It takes `--fonts-dir`,

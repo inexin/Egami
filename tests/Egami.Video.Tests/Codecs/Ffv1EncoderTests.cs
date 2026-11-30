@@ -1,3 +1,4 @@
+using Egami.Colors;
 using Egami.Pixels;
 using Egami.Video.Codecs;
 using Egami.Video.Containers;
@@ -201,6 +202,75 @@ public class Ffv1EncoderTests
         Assert.Equal(order, reader.Track.FieldOrder);
         using YuvVideoFrame back = reader.ReadFrame()!;
         Assert.Equal(order, back.FieldOrder);
+    }
+
+    [Fact]
+    public void FullRangePlanesKeepTheirRangeInMatroska()
+    {
+        // FFV1 carries no range, so a full-range source (JFIF planes) came back untagged and players read it as limited range.
+        using YuvRaster planes = YuvRaster.Create(32, 16, ChromaFormat.Yuv420, YuvColor.Jpeg);
+        MemoryStream output = new();
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { Codec = VideoCodecs.Ffv1 }, leaveOpen: true))
+        {
+            writer.WriteFrame(planes);
+            Assert.True(writer.Track!.Color?.FullRange);
+            writer.Finish();
+        }
+
+        using VideoReader reader = VideoReader.Open(new MemoryStream(output.ToArray()));
+        Assert.True(reader.Track.Color?.FullRange);
+        using YuvVideoFrame back = reader.ReadFrame()!;
+        Assert.Equal(YuvRange.Full, back.Raster.Color.Range);
+        Assert.Equal(YuvMatrix.Bt601, back.Raster.Color.Matrix);
+    }
+
+    [Fact]
+    public void AFramesCodePointsBecomeTheTracks()
+    {
+        using YuvRaster planes = YuvRaster.Create(32, 16, ChromaFormat.Yuv420, YuvColor.Jpeg);
+        using YuvVideoFrame frame = new(planes, MediaTime.Zero, color: new ColorCodePoints(2, 2, 5, true));
+        MemoryStream output = new();
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { Codec = VideoCodecs.Ffv1 }, leaveOpen: true))
+        {
+            writer.WriteFrame(frame);
+            writer.Finish();
+        }
+
+        using VideoReader reader = VideoReader.Open(new MemoryStream(output.ToArray()));
+        Assert.Equal(new ColorCodePoints(2, 2, 5, true), reader.Track.Color);
+    }
+
+    [Fact]
+    public void AMotionJpegSourceStaysFullRangeWhenTranscoded()
+    {
+        using YuvRaster planes = YuvRaster.Create(32, 16, ChromaFormat.Yuv420, YuvColor.Jpeg);
+        MemoryStream jpeg = new();
+        using (VideoWriter writer = VideoWriter.Create(jpeg, "mkv", new VideoWriterOptions { Codec = VideoCodecs.MotionJpeg }, leaveOpen: true))
+        {
+            writer.WriteFrame(planes);
+            writer.WriteFrame(planes);
+            writer.Finish();
+        }
+
+        MemoryStream output = new();
+        using (VideoReader source = VideoReader.Open(new MemoryStream(jpeg.ToArray())))
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { Codec = VideoCodecs.Ffv1 }, leaveOpen: true))
+        {
+            while (source.ReadFrame() is { } frame)
+            {
+                using (frame)
+                {
+                    writer.WriteFrame(frame);
+                }
+            }
+
+            writer.Finish();
+        }
+
+        using VideoReader reader = VideoReader.Open(new MemoryStream(output.ToArray()));
+        Assert.True(reader.Track.Color?.FullRange);
+        using YuvVideoFrame back = reader.ReadFrame()!;
+        Assert.Equal(YuvRange.Full, back.Raster.Color.Range);
     }
 
     [Theory]
