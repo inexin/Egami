@@ -1,7 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
+
+using Egami.Simd;
 
 namespace Egami.Heic.Hevc;
 
@@ -124,19 +127,33 @@ internal static class HevcTransform
     /// <remarks>
     /// Each stage adds coefficient times matrix row to a whole output row at once. The sums fit 32 bits: the coefficients and
     /// the first stage's outputs are 16-bit (extended precision is not decoded), the matrix entries at most 90, and there are at
-    /// most 32 terms. With AVX2 the terms go two at a time: a pair of 16-bit inputs times the interleaved matrix rows of
-    /// <see cref="Pairs"/> in one multiply-add.
+    /// most 32 terms. With vectors the terms go two at a time: a pair of 16-bit inputs times the interleaved matrix rows of
+    /// <see cref="Pairs"/> in one multiply-add, 8 columns at a time with AVX2 and 4 with 128-bit vectors.
     /// </remarks>
     internal static void Inverse(int[] coefficients, int[] residual, short[] scratch, int log2, int bitDepth, bool dst, int lastRow, int lastColumn)
     {
-        int n = 1 << log2;
-        int bdShift = 20 - bitDepth;
-        if (!Avx2.IsSupported)
+        if (HevcInter.UseVectors && HevcInter.Wide)
+        {
+            InverseVectors(coefficients, residual, scratch, log2, bitDepth, dst, lastRow, lastColumn, true);
+        }
+        else if (HevcInter.UseVectors && Simd128.IsSupported)
+        {
+            InverseVectors(coefficients, residual, scratch, log2, bitDepth, dst, lastRow, lastColumn, false);
+        }
+        else
         {
             InverseScalar(coefficients, residual, log2, bitDepth, dst, lastRow, lastColumn);
-            return;
         }
+    }
 
+    /// <summary>
+    /// <see cref="Inverse"/> with vectors: AVX2 where <paramref name="wide"/> is set, else 128-bit (SSE4.1 or Arm64 AdvSimd).
+    /// </summary>
+    internal static void InverseVectors(int[] coefficients, int[] residual, short[] scratch, int log2, int bitDepth, bool dst, int lastRow, int lastColumn,
+        bool wide)
+    {
+        int n = 1 << log2;
+        int bdShift = 20 - bitDepth;
         short[] pairs = dst ? DstPairs : Pairs[log2];
         if (n == 4)
         {
@@ -163,7 +180,7 @@ internal static class HevcTransform
                 }
             }
 
-            Stage(inputs[..count], rows, pairs, n, ref Unsafe.Add(ref s0, x * n), 7);
+            Stage(inputs[..count], rows, pairs, n, ref Unsafe.Add(ref s0, x * n), 7, wide);
         }
 
         // A last column of even index leaves the odd scratch row after it unwritten; the second stage reads it as a pair's half.
@@ -187,7 +204,7 @@ internal static class HevcTransform
                 }
             }
 
-            Stage(inputs[..count], rows, pairs, n, ref Unsafe.Add(ref r0, y * n), bdShift);
+            Stage(inputs[..count], rows, pairs, n, ref Unsafe.Add(ref r0, y * n), bdShift, wide);
         }
     }
 
@@ -199,29 +216,40 @@ internal static class HevcTransform
     {
         ref int c0 = ref MemoryMarshal.GetArrayDataReference(coefficients);
         ref short m0 = ref MemoryMarshal.GetArrayDataReference(pairs);
-        Vector128<short> rows02 = Sse2.PackSignedSaturate(Vector128.LoadUnsafe(ref c0), Vector128.LoadUnsafe(ref c0, 8));
-        Vector128<short> rows13 = Sse2.PackSignedSaturate(Vector128.LoadUnsafe(ref c0, 4), Vector128.LoadUnsafe(ref c0, 12));
-        Vector128<short> p01 = Sse2.UnpackLow(rows02, rows13), p23 = Sse2.UnpackHigh(rows02, rows13);
+        Vector128<short> rows02 = Simd128.PackSignedSaturate(Vector128.LoadUnsafe(ref c0), Vector128.LoadUnsafe(ref c0, 8));
+        Vector128<short> rows13 = Simd128.PackSignedSaturate(Vector128.LoadUnsafe(ref c0, 4), Vector128.LoadUnsafe(ref c0, 12));
+        Vector128<short> p01 = Simd128.ZipLow(rows02, rows13), p23 = Simd128.ZipHigh(rows02, rows13);
         Vector128<int> m01 = Vector128.LoadUnsafe(ref m0).AsInt32(), m23 = Vector128.LoadUnsafe(ref m0, 8).AsInt32();
         Vector128<int> round = Vector128.Create(64);
-        Vector128<int> g0 = (Sse2.MultiplyAddAdjacent(p01, Sse2.Shuffle(m01, 0x00).AsInt16()) + Sse2.MultiplyAddAdjacent(p23, Sse2.Shuffle(m23, 0x00).AsInt16()) + round) >> 7;
-        Vector128<int> g1 = (Sse2.MultiplyAddAdjacent(p01, Sse2.Shuffle(m01, 0x55).AsInt16()) + Sse2.MultiplyAddAdjacent(p23, Sse2.Shuffle(m23, 0x55).AsInt16()) + round) >> 7;
-        Vector128<int> g2 = (Sse2.MultiplyAddAdjacent(p01, Sse2.Shuffle(m01, 0xAA).AsInt16()) + Sse2.MultiplyAddAdjacent(p23, Sse2.Shuffle(m23, 0xAA).AsInt16()) + round) >> 7;
-        Vector128<int> g3 = (Sse2.MultiplyAddAdjacent(p01, Sse2.Shuffle(m01, 0xFF).AsInt16()) + Sse2.MultiplyAddAdjacent(p23, Sse2.Shuffle(m23, 0xFF).AsInt16()) + round) >> 7;
+        Vector128<int> g0 = (Simd128.MultiplyAddAdjacent(p01, Lane(m01, 0)) + Simd128.MultiplyAddAdjacent(p23, Lane(m23, 0)) + round) >> 7;
+        Vector128<int> g1 = (Simd128.MultiplyAddAdjacent(p01, Lane(m01, 1)) + Simd128.MultiplyAddAdjacent(p23, Lane(m23, 1)) + round) >> 7;
+        Vector128<int> g2 = (Simd128.MultiplyAddAdjacent(p01, Lane(m01, 2)) + Simd128.MultiplyAddAdjacent(p23, Lane(m23, 2)) + round) >> 7;
+        Vector128<int> g3 = (Simd128.MultiplyAddAdjacent(p01, Lane(m01, 3)) + Simd128.MultiplyAddAdjacent(p23, Lane(m23, 3)) + round) >> 7;
 
         // Intermediate rows 0 and 1, and 2 and 3, clipped to 16 bits: as ints, pairs of samples (0, 1) and (2, 3) of each row.
-        Vector128<int> g01 = Sse2.PackSignedSaturate(g0, g1).AsInt32(), g23 = Sse2.PackSignedSaturate(g2, g3).AsInt32();
+        Vector128<int> g01 = Simd128.PackSignedSaturate(g0, g1).AsInt32(), g23 = Simd128.PackSignedSaturate(g2, g3).AsInt32();
         Vector128<short> pm01 = m01.AsInt16(), pm23 = m23.AsInt16();
         Vector128<int> add = Vector128.Create(1 << (bdShift - 1));
         ref int r0 = ref MemoryMarshal.GetArrayDataReference(residual);
-        ((Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g01, 0x00).AsInt16(), pm01) + Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g01, 0x55).AsInt16(), pm23) + add) >> bdShift).StoreUnsafe(ref r0);
-        ((Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g01, 0xAA).AsInt16(), pm01) + Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g01, 0xFF).AsInt16(), pm23) + add) >> bdShift).StoreUnsafe(ref r0, 4);
-        ((Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g23, 0x00).AsInt16(), pm01) + Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g23, 0x55).AsInt16(), pm23) + add) >> bdShift).StoreUnsafe(ref r0, 8);
-        ((Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g23, 0xAA).AsInt16(), pm01) + Sse2.MultiplyAddAdjacent(Sse2.Shuffle(g23, 0xFF).AsInt16(), pm23) + add) >> bdShift).StoreUnsafe(ref r0, 12);
+        ((Simd128.MultiplyAddAdjacent(Lane(g01, 0), pm01) + Simd128.MultiplyAddAdjacent(Lane(g01, 1), pm23) + add) >> bdShift).StoreUnsafe(ref r0);
+        ((Simd128.MultiplyAddAdjacent(Lane(g01, 2), pm01) + Simd128.MultiplyAddAdjacent(Lane(g01, 3), pm23) + add) >> bdShift).StoreUnsafe(ref r0, 4);
+        ((Simd128.MultiplyAddAdjacent(Lane(g23, 0), pm01) + Simd128.MultiplyAddAdjacent(Lane(g23, 1), pm23) + add) >> bdShift).StoreUnsafe(ref r0, 8);
+        ((Simd128.MultiplyAddAdjacent(Lane(g23, 2), pm01) + Simd128.MultiplyAddAdjacent(Lane(g23, 3), pm23) + add) >> bdShift).StoreUnsafe(ref r0, 12);
     }
 
+    /// <summary>Lane <paramref name="lane"/> of the 32-bit lanes in all four, as 16-bit lanes (<c>pshufd</c>, <c>dup</c>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> Lane(Vector128<int> v, [ConstantExpected(Max = 3)] byte lane) =>
+        (!Sse2.IsSupported ? Vector128.Shuffle(v, Vector128.Create((int)lane)) : lane switch
+        {
+            0 => Sse2.Shuffle(v, 0x00),
+            1 => Sse2.Shuffle(v, 0x55),
+            2 => Sse2.Shuffle(v, 0xAA),
+            _ => Sse2.Shuffle(v, 0xFF),
+        }).AsInt16();
+
     /// <summary>One output row of a transform stage: the sum of each input pair times its interleaved matrix rows, rounded and shifted.</summary>
-    private static void Stage(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, short[] pairs, int n, ref short destination, int shift)
+    private static void Stage(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, short[] pairs, int n, ref short destination, int shift, bool wide)
     {
         ref short m0 = ref MemoryMarshal.GetArrayDataReference(pairs);
         if (n == 4)
@@ -229,10 +257,16 @@ internal static class HevcTransform
             Vector128<int> sum = Vector128.Create(1 << (shift - 1));
             for (int i = 0; i < inputs.Length; i++)
             {
-                sum += Sse2.MultiplyAddAdjacent(Vector128.Create(inputs[i]).AsInt16(), Vector128.LoadUnsafe(ref m0, (nuint)(rows[i] * 8)));
+                sum += Simd128.MultiplyAddAdjacent(Vector128.Create(inputs[i]).AsInt16(), Vector128.LoadUnsafe(ref m0, (nuint)(rows[i] * 8)));
             }
 
-            Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref destination), Sse2.PackSignedSaturate(sum >> shift, sum >> shift).AsUInt64().ToScalar());
+            Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref destination), Simd128.PackSignedSaturate(sum >> shift, sum >> shift).AsUInt64().ToScalar());
+            return;
+        }
+
+        if (!wide)
+        {
+            Stage128(inputs, rows, ref m0, n, ref destination, shift);
             return;
         }
 
@@ -249,8 +283,8 @@ internal static class HevcTransform
         }
     }
 
-    /// <summary>As <see cref="Stage(ReadOnlySpan{int}, ReadOnlySpan{int}, short[], int, ref short, int)"/>, into 32-bit residuals without clipping.</summary>
-    private static void Stage(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, short[] pairs, int n, ref int destination, int shift)
+    /// <summary>As <see cref="Stage(ReadOnlySpan{int}, ReadOnlySpan{int}, short[], int, ref short, int, bool)"/>, into 32-bit residuals without clipping.</summary>
+    private static void Stage(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, short[] pairs, int n, ref int destination, int shift, bool wide)
     {
         ref short m0 = ref MemoryMarshal.GetArrayDataReference(pairs);
         if (n == 4)
@@ -258,10 +292,16 @@ internal static class HevcTransform
             Vector128<int> sum = Vector128.Create(1 << (shift - 1));
             for (int i = 0; i < inputs.Length; i++)
             {
-                sum += Sse2.MultiplyAddAdjacent(Vector128.Create(inputs[i]).AsInt16(), Vector128.LoadUnsafe(ref m0, (nuint)(rows[i] * 8)));
+                sum += Simd128.MultiplyAddAdjacent(Vector128.Create(inputs[i]).AsInt16(), Vector128.LoadUnsafe(ref m0, (nuint)(rows[i] * 8)));
             }
 
             (sum >> shift).StoreUnsafe(ref destination);
+            return;
+        }
+
+        if (!wide)
+        {
+            Stage128(inputs, rows, ref m0, n, ref destination, shift);
             return;
         }
 
@@ -274,6 +314,43 @@ internal static class HevcTransform
             }
 
             (sum >> shift).StoreUnsafe(ref destination, (nuint)c);
+        }
+    }
+
+    /// <summary>A stage's output row, n 8 or more, with 128-bit vectors: 8 columns at a time, in two sums of four.</summary>
+    private static void Stage128(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, ref short m0, int n, ref short destination, int shift)
+    {
+        for (int c = 0; c < n; c += 8)
+        {
+            Vector128<int> lo = Vector128.Create(1 << (shift - 1)), hi = lo;
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                Vector128<short> input = Vector128.Create(inputs[i]).AsInt16();
+                ref short m = ref Unsafe.Add(ref m0, (rows[i] * 2 * n) + (2 * c));
+                lo += Simd128.MultiplyAddAdjacent(input, Vector128.LoadUnsafe(ref m));
+                hi += Simd128.MultiplyAddAdjacent(input, Vector128.LoadUnsafe(ref m, 8));
+            }
+
+            Simd128.PackSignedSaturate(lo >> shift, hi >> shift).StoreUnsafe(ref destination, (nuint)c);
+        }
+    }
+
+    /// <summary>As <see cref="Stage128(ReadOnlySpan{int}, ReadOnlySpan{int}, ref short, int, ref short, int)"/>, into 32-bit residuals.</summary>
+    private static void Stage128(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, ref short m0, int n, ref int destination, int shift)
+    {
+        for (int c = 0; c < n; c += 8)
+        {
+            Vector128<int> lo = Vector128.Create(1 << (shift - 1)), hi = lo;
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                Vector128<short> input = Vector128.Create(inputs[i]).AsInt16();
+                ref short m = ref Unsafe.Add(ref m0, (rows[i] * 2 * n) + (2 * c));
+                lo += Simd128.MultiplyAddAdjacent(input, Vector128.LoadUnsafe(ref m));
+                hi += Simd128.MultiplyAddAdjacent(input, Vector128.LoadUnsafe(ref m, 8));
+            }
+
+            (lo >> shift).StoreUnsafe(ref destination, (nuint)c);
+            (hi >> shift).StoreUnsafe(ref destination, (nuint)c + 4);
         }
     }
 
@@ -311,7 +388,7 @@ internal static class HevcTransform
         return pairs;
     }
 
-    private static void InverseScalar(int[] coefficients, int[] residual, int log2, int bitDepth, bool dst, int lastRow, int lastColumn)
+    internal static void InverseScalar(int[] coefficients, int[] residual, int log2, int bitDepth, bool dst, int lastRow, int lastColumn)
     {
         int n = 1 << log2;
         int[] matrix = dst ? DstMatrix : Matrices[log2];

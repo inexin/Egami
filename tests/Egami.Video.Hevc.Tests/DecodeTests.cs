@@ -37,8 +37,8 @@ public sealed class DecodeTests
     [MemberData(nameof(Clips))]
     public void ScalarFormsMatchFfmpeg(string clip)
     {
-        // The inter prediction, SAO and deblocking without AVX2. The tests of this class run one at a time; other classes that
-        // decode meanwhile only take the scalar code as well.
+        // The inter prediction, transforms, SAO and deblocking without vectors. The tests of this class run one at a time; other
+        // classes that decode meanwhile only take the scalar code as well.
         heic::Egami.Heic.Hevc.HevcInter.UseVectors = false;
         try
         {
@@ -46,7 +46,24 @@ public sealed class DecodeTests
         }
         finally
         {
-            heic::Egami.Heic.Hevc.HevcInter.UseVectors = System.Runtime.Intrinsics.X86.Avx2.IsSupported;
+            heic::Egami.Heic.Hevc.HevcInter.UseVectors = heic::Egami.Heic.Hevc.HevcInter.VectorsSupported;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void Vector128FormsMatchFfmpeg(string clip)
+    {
+        // The same with 128-bit vectors, as on Arm64, on a machine with AVX2.
+        Assert.SkipUnless(heic::Egami.Heic.Hevc.HevcInter.VectorsSupported, "SIMD is not available.");
+        heic::Egami.Heic.Hevc.HevcInter.UseAvx2 = false;
+        try
+        {
+            RawStreamMatchesFfmpeg(clip);
+        }
+        finally
+        {
+            heic::Egami.Heic.Hevc.HevcInter.UseAvx2 = System.Runtime.Intrinsics.X86.Avx2.IsSupported;
         }
     }
 

@@ -76,6 +76,13 @@ Variable subsets.
   pyftsubset. `egami font subset --keep-variations --variation wght=700` follows. The `ArgumentException` for pins is gone;
   an avar version 2 mapping that a variable font cannot hold at the pins throws `NotSupportedException`.
 
+## Egami.Heic 1.6.0 (unreleased)
+
+- The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),
+  deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
+  AVX2. Pictures are unchanged. With AVX2 turned off, a 12-megapixel HEIC photo decodes about 20 % faster and HEVC video
+  (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
+
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
 A preview of the next release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic,
@@ -620,6 +627,9 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
 
 An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
+- **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
+  prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
+  there, with the same pictures.
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,

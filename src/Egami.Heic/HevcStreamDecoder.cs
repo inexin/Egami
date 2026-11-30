@@ -68,6 +68,15 @@ public sealed class HevcStreamDecoder : IDisposable
                 Vector256.Narrow(Vector256.LoadUnsafe(ref s, (nuint)x), Vector256.LoadUnsafe(ref s, (nuint)x + 16)).StoreUnsafe(ref d, (nuint)x);
             }
         }
+        else if (Vector128.IsHardwareAccelerated)
+        {
+            ref ushort s = ref MemoryMarshal.GetReference(source);
+            ref byte d = ref MemoryMarshal.GetReference(destination);
+            for (; x <= source.Length - 16; x += 16)
+            {
+                Vector128.Narrow(Vector128.LoadUnsafe(ref s, (nuint)x), Vector128.LoadUnsafe(ref s, (nuint)x + 8)).StoreUnsafe(ref d, (nuint)x);
+            }
+        }
 
         for (; x < source.Length; x++)
         {
