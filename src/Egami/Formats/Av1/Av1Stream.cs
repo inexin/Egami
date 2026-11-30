@@ -207,7 +207,7 @@ internal sealed class Av1Stream
 
     private static int AddTileGroup(Av1Frame frame, List<(int Tile, int Offset, int Size)> tiles, byte[] data, int start, int length)
     {
-        List<(int Tile, int Offset, int Size)> group = frame.TileGroupTiles(data, start, length);
+        List<(int Tile, int Offset, int Size)> group = frame.TileGroupTiles(data, start, length, tiles.Count);
         tiles.AddRange(group);
         return group.Count;
     }

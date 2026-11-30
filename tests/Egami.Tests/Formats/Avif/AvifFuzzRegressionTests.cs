@@ -15,6 +15,8 @@ public class AvifFuzzRegressionTests
 
     public static TheoryData<string> AvifFiles() => [.. Directory.GetFiles(Path.Combine(Folder, "avif")).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
 
+    public static TheoryData<string> Av1StreamFiles() => [.. Directory.GetFiles(Path.Combine(Folder, "av1stream")).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
+
     public static TheoryData<string> Av1Files() => [.. Directory.GetFiles(Path.Combine(Folder, "av1")).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
 
     [Theory]
@@ -67,6 +69,35 @@ public class AvifFuzzRegressionTests
             }
             catch (EgamiException)
             {
+            }
+        }
+    }
+
+    /// <summary>
+    /// The av1stream target's inputs, laid out as it reads them (an options byte, then temporal units behind two-byte lengths):
+    /// each unit decodes or throws an <see cref="EgamiException"/>. tile-group-gap-* hold tile groups that skip tiles, which
+    /// left blocks unset for the loop filter to trip on (found 2026-11-30).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Av1StreamFiles))]
+    public void Av1StreamInputsDecodeOrFailCleanly(string file)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(Folder, "av1stream", file));
+        foreach (int parallelism in (int[])[1, 4])
+        {
+            using Av1StreamDecoder decoder = new(new Av1DecoderOptions { ApplyFilmGrain = (data[0] & 1) != 0 }, EgamiContext.Default with { MaxParallelism = parallelism });
+            for (int at = 1; at + 2 <= data.Length;)
+            {
+                int length = Math.Min(data[at] | (data[at + 1] << 8), data.Length - at - 2);
+                byte[] unit = data.AsSpan(at + 2, length).ToArray();
+                at += 2 + length;
+                try
+                {
+                    decoder.Send(unit);
+                }
+                catch (EgamiException)
+                {
+                }
             }
         }
     }

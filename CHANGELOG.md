@@ -76,6 +76,11 @@ Variable subsets.
   pyftsubset. `egami font subset --keep-variations --variation wght=700` follows. The `ArgumentException` for pins is gone;
   an avar version 2 mapping that a variable font cannot hold at the pins throws `NotSupportedException`.
 
+## Egami 1.6.0 (unreleased)
+
+- The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
+  a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+
 ## Egami.Heic 1.6.0 (unreleased)
 
 - The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),
