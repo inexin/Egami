@@ -174,7 +174,7 @@ bool restricted = face.Embedding.HasFlag(FontEmbedding.Restricted);</code></pre>
 
   <h3 id="Egami_Fonts_SubsetOptions_Characters" data-uid="Egami.Fonts.SubsetOptions.Characters">
   Characters
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L107"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L109"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the characters the subset is for, as passed to <a class="xref" href="Egami.Fonts.FontSubsetter.html#Egami_Fonts_FontSubsetter_GlyphsFor_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_Int32__">GlyphsFor(Typeface, IEnumerable&lt;int&gt;)</a>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the
@@ -250,7 +250,7 @@ FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, tex
 
   <h3 id="Egami_Fonts_SubsetOptions_DropHinting" data-uid="Egami.Fonts.SubsetOptions.DropHinting">
   DropHinting
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether hinting is left out, so the subset is smaller and renderers rasterize it unhinted. Defaults to false. For
@@ -383,6 +383,48 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
 
 
+  <a id="Egami_Fonts_SubsetOptions_KeepDottedCircle_" data-uid="Egami.Fonts.SubsetOptions.KeepDottedCircle*"></a>
+
+  <h3 id="Egami_Fonts_SubsetOptions_KeepDottedCircle" data-uid="Egami.Fonts.SubsetOptions.KeepDottedCircle">
+  KeepDottedCircle
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L135"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether a <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a> subset always keeps the face's dotted circle (U+25CC). Defaults to false: it is
+kept when <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_Characters">Characters</a> is unset or holds a character of a script whose shaper makes broken clusters (Indic,
+Khmer, Myanmar and the Universal Shaping Engine's scripts), where ordinary text can need it, and otherwise left out, as
+pyftsubset and hb-subset leave it out. Without it, a run that starts with a mark (Thai, or Latin with a combining mark)
+shapes as the bare mark, where the full face puts it on a dotted circle.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool KeepDottedCircle { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Fonts_SubsetOptions_KeepDottedCircle_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Text that may start a run with a combining mark: keep the dotted circle the shaper puts the mark on.
+int[] characters = [.. "q̃ á".EnumerateRunes().Select(r =&gt; r.Value)];
+FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, characters),
+    new SubsetOptions { LayoutClosure = true, Characters = characters, KeepDottedCircle = true });</code></pre>
+
+
+
+
+
+
   <a id="Egami_Fonts_SubsetOptions_KeepTables_" data-uid="Egami.Fonts.SubsetOptions.KeepTables*"></a>
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepTables" data-uid="Egami.Fonts.SubsetOptions.KeepTables">
@@ -419,7 +461,7 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepVariations" data-uid="Egami.Fonts.SubsetOptions.KeepVariations">
   KeepVariations
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L154"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L168"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a variable face's subset stays variable, with every axis of the full face that <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_Variations">Variations</a> does not
@@ -484,12 +526,13 @@ hints.
 
   <h3 id="Egami_Fonts_SubsetOptions_LayoutClosure" data-uid="Egami.Fonts.SubsetOptions.LayoutClosure">
   LayoutClosure
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L86"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L88"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the subset can be shaped again as the full face would be: the kept glyphs gain every glyph GSUB can substitute
-for them (<a class="xref" href="Egami.Fonts.Shaping.OpenTypeLayout.html#Egami_Fonts_Shaping_OpenTypeLayout_GetClosure_System_Collections_Generic_IEnumerable_System_UInt16__System_Collections_Generic_IEnumerable_Egami_Fonts_FontTag__">GetClosure(IEnumerable&lt;ushort&gt;, IEnumerable&lt;FontTag&gt;?)</a> with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutFeatures">LayoutFeatures</a>), the dotted circle (U+25CC) the shaper
-puts before a mark that starts a run, and the larger variants and assembly parts MATH gives them; and GDEF, GSUB and GPOS are
+for them (<a class="xref" href="Egami.Fonts.Shaping.OpenTypeLayout.html#Egami_Fonts_Shaping_OpenTypeLayout_GetClosure_System_Collections_Generic_IEnumerable_System_UInt16__System_Collections_Generic_IEnumerable_Egami_Fonts_FontTag__">GetClosure(IEnumerable&lt;ushort&gt;, IEnumerable&lt;FontTag&gt;?)</a> with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutFeatures">LayoutFeatures</a>), the dotted circle (U+25CC) a syllabic
+script's shaper puts into a broken cluster (see <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepDottedCircle">KeepDottedCircle</a>), and the larger variants and assembly parts
+MATH gives them; and GDEF, GSUB and GPOS are
 written cut down to the kept glyphs. They keep every script and language system, the features of
 <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutFeatures">LayoutFeatures</a>, the lookups those features (and their contextual rules) name that still apply to a kept glyph,
 and in each lookup only the entries for kept glyphs, with glyph ids, classes and lookup indexes renumbered. Defaults to
@@ -523,9 +566,10 @@ GlyphRun shaped = new Font(subset.ToTypeface(), 12).Shape("office");</code></pre
 
   <h4 class="section" id="Egami_Fonts_SubsetOptions_LayoutClosure_remarks">Remarks</h4>
   <div class="markdown level1 remarks"><p>
-MATH is cut down to the kept glyphs and renumbered the same way, the legacy kern table keeps the format 0 pairs of kept
-glyphs (its other formats only with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_RetainGlyphIds">RetainGlyphIds</a>), and vhea, vmtx and VORG keep the kept glyphs' vertical
-metrics. With <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_RetainGlyphIds">RetainGlyphIds</a> the tables are cut down without renumbering.
+MATH is cut down to the kept glyphs and renumbered the same way, the legacy kern table keeps the format 0 pairs and the
+format 2 classes of kept glyphs (its other formats only with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_RetainGlyphIds">RetainGlyphIds</a>), or goes when the subset's GPOS
+kerns every script instead, and vhea, vmtx and VORG keep the kept glyphs' vertical metrics. With
+<a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_RetainGlyphIds">RetainGlyphIds</a> the tables are cut down without renumbering.
 </p>
 <p>
 A variable face's subset is static, so its layout is baked in at the position written: GPOS values and anchors, GDEF caret
@@ -541,7 +585,7 @@ features, and vertical advances and origins are those of the position.
 
   <h3 id="Egami_Fonts_SubsetOptions_LayoutFeatures" data-uid="Egami.Fonts.SubsetOptions.LayoutFeatures">
   LayoutFeatures
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the layout features a <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a> subset keeps, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for

@@ -37262,6 +37262,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.SubsetOptions.KeepCmap
   nameWithType: SubsetOptions.KeepCmap
+- uid: Egami.Fonts.SubsetOptions.KeepDottedCircle
+  name: KeepDottedCircle
+  href: api/Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepDottedCircle
+  commentId: P:Egami.Fonts.SubsetOptions.KeepDottedCircle
+  fullName: Egami.Fonts.SubsetOptions.KeepDottedCircle
+  nameWithType: SubsetOptions.KeepDottedCircle
+- uid: Egami.Fonts.SubsetOptions.KeepDottedCircle*
+  name: KeepDottedCircle
+  href: api/Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepDottedCircle_
+  commentId: Overload:Egami.Fonts.SubsetOptions.KeepDottedCircle
+  isSpec: "True"
+  fullName: Egami.Fonts.SubsetOptions.KeepDottedCircle
+  nameWithType: SubsetOptions.KeepDottedCircle
 - uid: Egami.Fonts.SubsetOptions.KeepTables
   name: KeepTables
   href: api/Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepTables
