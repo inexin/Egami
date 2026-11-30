@@ -71,6 +71,9 @@ internal sealed class KernTable
     /// <summary>Whether any subtable kerns across the line (machine kerning), as HarfBuzz's has_cross_kerning.</summary>
     public bool HasCrossKerning => _subtables.Exists(s => s.CrossStream);
 
+    /// <summary>Whether any subtable the shaper reads kerns vertical text.</summary>
+    public bool HasVertical => _subtables.Exists(s => !s.Horizontal && !s.Variation);
+
     /// <summary>Whether any subtable is a state machine (format 1), as HarfBuzz's has_machine_kerning.</summary>
     public bool HasMachineKerning => _subtables.Exists(s => s.Format == 1);
 

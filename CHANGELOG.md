@@ -32,6 +32,26 @@ Smaller font subsets (CFF2 instances and unhinted CFF).
   drawn again (a charstring the rewriter does not model) lost a line of no length that ended its contour where it began,
   since readers drop a contour's closing line; it now gets a closing line of its own.
 
+Smaller layout subsets.
+
+- A `LayoutClosure` subset writes features that end up alike (the same tag and kept lookups, no parameters) once, and the
+  language systems that listed them point at it, as pyftsubset does: Source Sans 3 kept a feature record per language system
+  (78 in GSUB). PairPos format 2 subtables keep only the first classes of their kept first glyphs, and in a static subset
+  the first of them becomes class 0, so a matrix loses its unused rows.
+- The legacy `kern` table goes beside a GPOS that the shaper reads instead in every case: kern in every language system of
+  every script, a DFLT, dflt or latn script for the rest, hebr for Hebrew characters, horizontal subtables only, and GPOS
+  pairs for `Typeface.GetKerning`, as pyftsubset and hb-subset drop it beside GPOS (`KeepTables` with kern keeps it). Kept,
+  its format 2 subtables are cut to the kept glyphs and renumbered too, rather than left out without `RetainGlyphIds`.
+- hmtx and vmtx share the trailing advance: the glyphs at the end with the last advance keep only their bearings
+  (numberOfHMetrics and numOfLongVerMetrics), unless only one glyph would.
+- The dotted circle (U+25CC) is kept only when `SubsetOptions.Characters` is unset or holds a character of a script whose
+  shaper makes broken clusters (Indic, Khmer, Myanmar and the USE scripts), as pyftsubset and hb-subset leave it out. A run of
+  the subset that starts with a mark (Thai, or Latin with a combining mark) then shapes as the bare mark;
+  `SubsetOptions.KeepDottedCircle` (`egami font subset --keep-dotted-circle`) keeps it always.
+- With these, every static TrueType and CFF subset of the roadmap 2.7.10 gate is within 1.10x pyftsubset's: Source Sans 3
+  for a Latin page is 1.000x (was 1.146x), Noto Sans Thai 1.012x (1.139x), DejaVu Sans 1.054x (1.123x) and a CJK subset
+  1.014x (1.111x).
+
 Variable subsets.
 
 - `SubsetOptions.KeepVariations` keeps a variable face's axes in its subset: fvar, avar, STAT and cvar as they are,

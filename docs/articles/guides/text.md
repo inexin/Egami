@@ -309,16 +309,23 @@ the glyph map.
 
 A PDF needs only the glyphs it draws. A subset that is to be shaped again, such as a web font for a known set of pages, sets
 `SubsetOptions.LayoutClosure`: the kept glyphs gain every glyph GSUB can substitute for them (`OpenTypeLayout.GetClosure`), the
-dotted circle the shaper puts before a mark that starts a run, and the larger variants and assembly parts MATH gives them. GSUB,
-GPOS and GDEF are written cut down to those glyphs, as hb-subset and fontTools write them: every script stays, with the kept
+dotted circle a syllabic script's shaper puts into a broken cluster, and the larger variants and assembly parts MATH gives them.
+GSUB, GPOS and GDEF are written cut down to those glyphs, as hb-subset and fontTools write them: every script stays, with the kept
 features; each feature keeps the lookups that still apply to a kept glyph; each lookup keeps the entries for kept glyphs, with
 glyph ids, glyph classes and lookup indexes renumbered. A feature left with no lookup is left out, unless it has parameters (a
 stylistic set's name, say) or a shaper asks whether it is there (such as `frac`, `vert`, `kern`, `mark` and the Arabic joining
-forms), and so is a language system that is the same as its script's default after the cut. The subset shapes the text as the full face does, with the
+forms), and so is a language system that is the same as its script's default after the cut. Features left alike (the same tag
+and lookups) are written once. The subset shapes the text as the full face does, with the
 new glyph ids, and its layout tables are a fraction of the full face's. Kerning, mark positioning, ligatures and contextual forms
 are all kept.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-layout)]
+
+The dotted circle stays when `SubsetOptions.Characters` is unset or holds an Indic, Khmer, Myanmar or other USE script's
+character; otherwise it is left out, as pyftsubset leaves it out, and a run that starts with a mark shapes as the bare mark.
+`SubsetOptions.KeepDottedCircle` keeps it always.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-dotted-circle)]
 
 The features kept, and followed by the glyph closure, are `OpenTypeLayout.DefaultClosureFeatures` (hb-subset's default list: the
 ones the shapers apply, such as `ccmp`, `liga`, `calt`, `kern`, `mark` and the Arabic and Indic forms). `SubsetOptions.LayoutFeatures`
@@ -334,8 +341,10 @@ then holds them and the characters the shaper draws in their place (those `FontS
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset-characters)]
 
 The layout closure also cuts down and renumbers what else the shaper and a math layout read: MATH (constants, italics corrections,
-accent attachments, math kerning, and the variants and assemblies of kept glyphs), the legacy `kern` table (format 0 pairs of kept
-glyphs; its other formats only with `RetainGlyphIds`), and the vertical metrics in vhea, vmtx and VORG. With `RetainGlyphIds` the
+accent attachments, math kerning, and the variants and assemblies of kept glyphs), the legacy `kern` table (format 0 pairs and
+format 2 classes of kept glyphs; its other formats only with `RetainGlyphIds`; left out where the subset's GPOS kerns every script
+and the shaper never reads it), and the vertical metrics in vhea, vmtx and VORG. hmtx and vmtx share the advance of the glyphs at
+the end that have the same one. With `RetainGlyphIds` the
 tables are cut down in the same way without renumbering. A layout table the shaper would leave out as damaged makes `Subset` throw
 `CorruptDataException`. GSUB and GPOS lookups that no longer fit 16-bit offsets are written as extension lookups.
 

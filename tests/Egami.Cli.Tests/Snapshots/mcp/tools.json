@@ -2378,6 +2378,10 @@
             "type": "boolean",
             "description": "Leave out hinting: TrueType's fpgm, prep, cvt and glyph instructions, and CFF's stems, hint masks and blue zones."
           },
+          "keep_dotted_circle": {
+            "type": "boolean",
+            "description": "Keep the dotted circle (U+25CC) the shaper puts before a mark that starts a run, which is kept by itself only for scripts with broken clusters (Indic, Khmer, Myanmar)."
+          },
           "name_prefix": {
             "type": "string",
             "description": "Put this before the PostScript and CFF font names, such as ABCDEF+."

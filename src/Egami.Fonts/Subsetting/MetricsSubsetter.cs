@@ -1,6 +1,8 @@
 // The kern subsetting follows fontTools' subset module (MIT) and the shaper's reading of the table (after HarfBuzz's hb-kern.hh;
 // see THIRD-PARTY-NOTICES.md); vmtx, vhea and VORG follow the OpenType specification.
+using Egami.Fonts.Layout;
 using Egami.Fonts.Shaping;
+using Egami.Fonts.Unicode;
 
 using static Egami.Fonts.Shaping.OtData;
 
@@ -15,15 +17,86 @@ internal static class MetricsSubsetter
     private static readonly FontTag s_vhea = new("vhea");
     private static readonly FontTag s_vmtx = new("vmtx");
     private static readonly FontTag s_vorg = new("VORG");
+    private static readonly uint s_dflt = ShapeMapBuilder.Tag("DFLT");
+    private static readonly uint s_dfltLower = ShapeMapBuilder.Tag("dflt");
+    private static readonly uint s_latn = ShapeMapBuilder.Tag("latn");
+    private static readonly uint s_hebr = ShapeMapBuilder.Tag("hebr");
+    private static readonly uint s_kern = ShapeMapBuilder.Tag("kern");
 
-    public static void Write(Typeface face, Dictionary<ushort, ushort> map, bool retain, SortedDictionary<uint, byte[]> tables, bool varied)
+    public static void Write(Typeface face, Dictionary<ushort, ushort> map, SubsetOptions options, SortedDictionary<uint, byte[]> tables, bool varied)
     {
-        if (face.TryGetTable(Tags.Kern, out ReadOnlyMemory<byte> kern) && Kern(kern.Span, map, retain) is byte[] written)
+        bool retain = options.RetainGlyphIds;
+        if (face.TryGetTable(Tags.Kern, out ReadOnlyMemory<byte> kern) &&
+            (options.KeepTables.Contains(Tags.Kern) || !GposKernsInstead(tables.GetValueOrDefault(Tags.Gpos.Value), kern, options.Characters)) &&
+            Kern(kern.Span, map, retain) is byte[] written)
         {
             tables[Tags.Kern.Value] = written;
         }
 
         Vertical(face, map, retain, tables, varied);
+    }
+
+    /// <summary>
+    /// Whether the shaper never reads the kern table beside the subset's GPOS: it reads it only for a run whose GPOS script and
+    /// language system have no kern feature, or whose shaper turns GPOS off (Hebrew without a hebr script). So the kern table goes
+    /// when every language system of every script has kern, a run of any script finds a script (DFLT, dflt or latn is there),
+    /// Hebrew text finds hebr, every subtable is horizontal (vertical runs ask for vkrn) and <see cref="Typeface.GetKerning"/> finds
+    /// GPOS pairs too, as pyftsubset and hb-subset drop it beside GPOS.
+    /// </summary>
+    internal static bool GposKernsInstead(byte[]? gpos, ReadOnlyMemory<byte> kern, IReadOnlyCollection<int>? characters)
+    {
+        if (gpos is null || new KernTable(kern).HasVertical)
+        {
+            return false;
+        }
+
+        var table = new LayoutTable(gpos, isGpos: true);
+        if (!table.HasData || (table.FindScript(s_dflt) < 0 && table.FindScript(s_dfltLower) < 0 && table.FindScript(s_latn) < 0))
+        {
+            return false;
+        }
+
+        for (int script = 0; script < table.ScriptCount; script++)
+        {
+            int languages = U16(gpos, table.GetScript(script) + 2);
+            for (int language = -1; language < languages; language++)
+            {
+                if (!HasKern(table, table.GetLangSys(script, language)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        if (table.FindScript(s_hebr) < 0 && (characters is null || characters.Any(c => UnicodeData.GetScript(c).Code == "Hebr")))
+        {
+            return false;
+        }
+
+        return Kerning.Read(gpos, 0, [], 0) is { IsEmpty: false, FromGpos: true };
+    }
+
+    private static bool HasKern(LayoutTable table, int langSys)
+    {
+        if (langSys == 0)
+        {
+            return false;
+        }
+
+        if (table.GetFeatureTag(table.GetRequiredFeature(langSys)) == s_kern)
+        {
+            return true;
+        }
+
+        foreach (int feature in table.GetLangSysFeatures(langSys))
+        {
+            if (table.GetFeatureTag(feature) == s_kern)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -57,6 +130,13 @@ internal static class MetricsSubsetter
                 if (Format0(d, at, headerSize, map, apple) is byte[] pairs)
                 {
                     subtables.Add(pairs);
+                }
+            }
+            else if (format == 2 && !retain)
+            {
+                if (Format2(d, at, headerSize, map, apple) is byte[] classes)
+                {
+                    subtables.Add(classes);
                 }
             }
             else if (retain)
@@ -154,6 +234,115 @@ internal static class MetricsSubsetter
         return w.ToArray();
     }
 
+    /// <summary>
+    /// A format 2 subtable cut to the kept glyphs: the rows and columns their classes name, in the order of the old ones, with class
+    /// tables over the new glyph ids. Each value is the one the shaper reads for the old glyphs (0 for a missing class or an offset
+    /// before the array); null when no kept pair kerns or the offsets would not fit.
+    /// </summary>
+    private static byte[]? Format2(ReadOnlySpan<byte> d, int subtable, int headerSize, Dictionary<ushort, ushort> map, bool apple)
+    {
+        int body = subtable + headerSize;
+        int leftTable = subtable + U16(d, body + 2), rightTable = subtable + U16(d, body + 4), array = subtable + U16(d, body + 6);
+        var leftOf = new SortedDictionary<ushort, int>();
+        var rightOf = new SortedDictionary<ushort, int>();
+        var rows = new SortedSet<int>();
+        var columns = new SortedSet<int>();
+        foreach ((ushort old, ushort now) in map)
+        {
+            if (ClassValue(d, leftTable, old) is int l and not 0)
+            {
+                leftOf[now] = l;
+                rows.Add(l);
+            }
+
+            if (ClassValue(d, rightTable, old) is int r and not 0)
+            {
+                rightOf[now] = r;
+                columns.Add(r);
+            }
+        }
+
+        int[] rowValues = [.. rows], columnValues = [.. columns];
+        short[] values = new short[rowValues.Length * columnValues.Length];
+        bool any = false;
+        for (int i = 0; i < rowValues.Length; i++)
+        {
+            for (int j = 0; j < columnValues.Length; j++)
+            {
+                int at = subtable + rowValues[i] + columnValues[j];
+                short value = at < array ? (short)0 : S16(d, at);
+                values[(i * columnValues.Length) + j] = value;
+                any |= value != 0;
+            }
+        }
+
+        if (!any)
+        {
+            return null;
+        }
+
+        // Row i is at the array plus i rows, less the 2 that column 0's value adds; column j at 2 + 2j, so neither class is 0.
+        int rowWidth = columnValues.Length * 2;
+        int leftAt = headerSize + 8, rightAt = leftAt + ClassTableSize(leftOf), arrayAt = rightAt + ClassTableSize(rightOf);
+        int length = arrayAt + (values.Length * 2);
+        if (arrayAt - 2 + ((rowValues.Length - 1) * rowWidth) > 0xFFFF || (!apple && length > 0xFFFF))
+        {
+            return null;
+        }
+
+        var w = new ByteWriter(length);
+        if (apple)
+        {
+            w.U32((uint)length);
+            w.Bytes(d.Slice(subtable + 4, 4));
+        }
+        else
+        {
+            w.U16(U16(d, subtable));
+            w.U16(length);
+            w.Bytes(d.Slice(subtable + 4, 2));
+        }
+
+        w.U16(rowWidth);
+        w.U16(leftAt);
+        w.U16(rightAt);
+        w.U16(arrayAt);
+        ClassTable(w, leftOf, l => arrayAt - 2 + (Array.IndexOf(rowValues, l) * rowWidth));
+        ClassTable(w, rightOf, r => 2 + (Array.IndexOf(columnValues, r) * 2));
+        foreach (short value in values)
+        {
+            w.U16((ushort)value);
+        }
+
+        return w.ToArray();
+    }
+
+    private static int ClassValue(ReadOnlySpan<byte> d, int table, ushort glyph)
+    {
+        int i = glyph - U16(d, table);
+        return i >= 0 && i < U16(d, table + 2) ? U16(d, table + 4 + (i * 2)) : 0;
+    }
+
+    private static int ClassTableSize(SortedDictionary<ushort, int> classes) => 4 + (classes.Count == 0 ? 0 : (classes.Keys.Last() - classes.Keys.First() + 1) * 2);
+
+    private static void ClassTable(ByteWriter w, SortedDictionary<ushort, int> classes, Func<int, int> value)
+    {
+        if (classes.Count == 0)
+        {
+            w.U16(0);
+            w.U16(0);
+            return;
+        }
+
+        int first = classes.Keys.First(), last = classes.Keys.Last();
+        w.U16(first);
+        w.U16(last - first + 1);
+        for (int glyph = first; glyph <= last; glyph++)
+        {
+            w.U16(classes.TryGetValue((ushort)glyph, out int old) ? value(old) : 0);
+        }
+    }
+
     /// <summary>The record the shaper's binary search finds for a key, or -1.</summary>
     private static int Found(ReadOnlySpan<byte> d, int body, int count, uint key)
     {
@@ -181,7 +370,7 @@ internal static class MetricsSubsetter
     }
 
     /// <summary>
-    /// vhea and vmtx with a long metric for every glyph, and VORG with the kept glyphs' origins, as the shaper reads them; at a
+    /// vhea and vmtx, the trailing glyphs that share the last advance sharing it, and VORG with the kept glyphs' origins, as the shaper reads them; at a
     /// variation position with the varied advances and origins, rounded.
     /// </summary>
     private static void Vertical(Typeface face, Dictionary<ushort, ushort> map, bool retain, SortedDictionary<uint, byte[]> tables, bool varied)
@@ -204,7 +393,8 @@ internal static class MetricsSubsetter
         Func<int, int?> yMax = StaticYMax(tables);
         if (vertical.HasVmtx && face.TryGetTable(s_vhea, out ReadOnlyMemory<byte> vhea) && vhea.Length >= 36)
         {
-            var vmtx = new ByteWriter(glyphCount * 4);
+            int[] pooled = System.Buffers.ArrayPool<int>.Shared.Rent(glyphCount * 2);
+            Span<int> advances = pooled.AsSpan(0, glyphCount), bearings = pooled.AsSpan(glyphCount, glyphCount);
             int advanceMax = 0;
             for (int now = 0; now < glyphCount; now++)
             {
@@ -226,16 +416,31 @@ internal static class MetricsSubsetter
                     }
                 }
 
-                vmtx.U16(advance);
-                vmtx.U16(bearing);
+                advances[now] = advance;
+                bearings[now] = bearing;
                 advanceMax = Math.Max(advanceMax, advance);
             }
+
+            // The glyphs at the end that share the last advance keep only their bearings, as numOfLongVerMetrics allows.
+            int metrics = SfntWriter.LongMetrics(advances);
+            var vmtx = new ByteWriter((metrics * 2) + (glyphCount * 2));
+            for (int now = 0; now < glyphCount; now++)
+            {
+                if (now < metrics)
+                {
+                    vmtx.U16(advances[now]);
+                }
+
+                vmtx.U16(bearings[now]);
+            }
+
+            System.Buffers.ArrayPool<int>.Shared.Return(pooled);
 
             byte[] header = vhea[..36].ToArray();
             header[10] = (byte)(advanceMax >> 8);
             header[11] = (byte)advanceMax;
-            header[34] = (byte)(glyphCount >> 8);
-            header[35] = (byte)glyphCount;
+            header[34] = (byte)(metrics >> 8);
+            header[35] = (byte)metrics;
             tables[s_vhea.Value] = header;
             tables[s_vmtx.Value] = vmtx.ToArray();
         }

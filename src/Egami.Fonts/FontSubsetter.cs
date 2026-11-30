@@ -61,8 +61,9 @@ public sealed record SubsetOptions
 
     /// <summary>
     /// Gets whether the subset can be shaped again as the full face would be: the kept glyphs gain every glyph GSUB can substitute
-    /// for them (<see cref="OpenTypeLayout.GetClosure"/> with <see cref="LayoutFeatures"/>), the dotted circle (U+25CC) the shaper
-    /// puts before a mark that starts a run, and the larger variants and assembly parts MATH gives them; and GDEF, GSUB and GPOS are
+    /// for them (<see cref="OpenTypeLayout.GetClosure"/> with <see cref="LayoutFeatures"/>), the dotted circle (U+25CC) a syllabic
+    /// script's shaper puts into a broken cluster (see <see cref="KeepDottedCircle"/>), and the larger variants and assembly parts
+    /// MATH gives them; and GDEF, GSUB and GPOS are
     /// written cut down to the kept glyphs. They keep every script and language system, the features of
     /// <see cref="LayoutFeatures"/>, the lookups those features (and their contextual rules) name that still apply to a kept glyph,
     /// and in each lookup only the entries for kept glyphs, with glyph ids, classes and lookup indexes renumbered. Defaults to
@@ -70,9 +71,10 @@ public sealed record SubsetOptions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// MATH is cut down to the kept glyphs and renumbered the same way, the legacy kern table keeps the format 0 pairs of kept
-    /// glyphs (its other formats only with <see cref="RetainGlyphIds"/>), and vhea, vmtx and VORG keep the kept glyphs' vertical
-    /// metrics. With <see cref="RetainGlyphIds"/> the tables are cut down without renumbering.
+    /// MATH is cut down to the kept glyphs and renumbered the same way, the legacy kern table keeps the format 0 pairs and the
+    /// format 2 classes of kept glyphs (its other formats only with <see cref="RetainGlyphIds"/>), or goes when the subset's GPOS
+    /// kerns every script instead, and vhea, vmtx and VORG keep the kept glyphs' vertical metrics. With
+    /// <see cref="RetainGlyphIds"/> the tables are cut down without renumbering.
     /// </para>
     /// <para>
     /// A variable face's subset is static, so its layout is baked in at the position written: GPOS values and anchors, GDEF caret
@@ -119,6 +121,18 @@ public sealed record SubsetOptions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-unhinted"/>
     /// </example>
     public bool DropHinting { get; init; }
+
+    /// <summary>
+    /// Gets whether a <see cref="LayoutClosure"/> subset always keeps the face's dotted circle (U+25CC). Defaults to false: it is
+    /// kept when <see cref="Characters"/> is unset or holds a character of a script whose shaper makes broken clusters (Indic,
+    /// Khmer, Myanmar and the Universal Shaping Engine's scripts), where ordinary text can need it, and otherwise left out, as
+    /// pyftsubset and hb-subset leave it out. Without it, a run that starts with a mark (Thai, or Latin with a combining mark)
+    /// shapes as the bare mark, where the full face puts it on a dotted circle.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-dotted-circle"/>
+    /// </example>
+    public bool KeepDottedCircle { get; init; }
 
     /// <summary>
     /// Gets whether a variable face's subset stays variable, with every axis of the full face that <see cref="Variations"/> does not
@@ -252,6 +266,26 @@ public static class FontSubsetter
         }
 
         return [.. glyphs];
+    }
+
+    /// <summary>Whether the shaper may insert a dotted circle for the characters: null, or a script with broken clusters.</summary>
+    private static bool MayNeedDottedCircle(IReadOnlyCollection<int>? characters)
+    {
+        if (characters is null)
+        {
+            return true;
+        }
+
+        // An array is walked as a span, without an enumerator.
+        foreach (int c in characters is int[] array ? array : [.. characters])
+        {
+            if (c == 0x25CC || ShaperSelector.MayInsertDottedCircle(UnicodeData.GetScript(c)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The characters <see cref="GlyphsFor"/> takes the glyphs of: the given ones with the shaper's stand-ins for them.</summary>
@@ -530,8 +564,9 @@ public static class FontSubsetter
 
         if (options.LayoutClosure)
         {
-            // The shaper puts a dotted circle before a mark that starts a run, so the subset keeps it to shape as the face does.
-            if (face.TryGetGlyph(0x25CC, out ushort dottedCircle))
+            // The shaper puts a dotted circle before a mark that starts a run and into a syllabic script's broken cluster, so the
+            // subset keeps it to shape as the face does, unless the characters it is cut for can make neither.
+            if (face.TryGetGlyph(0x25CC, out ushort dottedCircle) && (options.KeepDottedCircle || MayNeedDottedCircle(options.Characters)))
             {
                 wanted.Add(dottedCircle);
             }

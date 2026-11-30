@@ -160,6 +160,7 @@ internal static class FontCommands
         Option<bool> retainGids = new("--retain-gids") { Description = "Keep every glyph's id, with empty glyphs in the gaps, for a tool that refers to glyphs by id; by default the kept glyphs are renumbered from 0." };
         Option<string?> variation = new("--variation") { Description = "Where a variable font is instanced, such as wght=700,wdth=90; the subset is a static font, by default at the font's default position.", HelpName = "axis=value,..." };
         Option<bool> keepVariations = new("--keep-variations") { Description = "Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it; with --variation, the axes it names are pinned and the others kept." };
+        Option<bool> keepDottedCircle = new("--keep-dotted-circle") { Description = "Keep the dotted circle (U+25CC) the shaper puts before a mark that starts a run, which is kept by itself only for scripts with broken clusters (Indic, Khmer, Myanmar)." };
         Option<bool> noHinting = new("--no-hinting") { Description = "Leave out hinting: TrueType's fpgm, prep, cvt and glyph instructions, and CFF's stems, hint masks and blue zones." };
         Option<string?> namePrefix = new("--name-prefix") { Description = "Put this before the PostScript and CFF font names, such as ABCDEF+.", HelpName = "prefix" };
         Option<int> face = new("--face") { Description = "Which font of a collection to subset, from 0.", HelpName = "index" };
@@ -170,7 +171,7 @@ internal static class FontCommands
             + "the layout tables can substitute and those tables cut down to the kept glyphs, renumbered from 0, so it shapes the text as the "
             + "full font does; prints the glyphs kept, the characters the font lacks and the sizes.");
         command.Arguments.Add(inputs);
-        foreach (Option option in (Option[])[output, format, text, textFile, unicodes, noLayout, retainGids, variation, keepVariations, noHinting, namePrefix, face])
+        foreach (Option option in (Option[])[output, format, text, textFile, unicodes, noLayout, retainGids, variation, keepVariations, noHinting, keepDottedCircle, namePrefix, face])
         {
             command.Options.Add(option);
         }
@@ -202,6 +203,7 @@ internal static class FontCommands
                 LayoutClosure = layout,
                 RetainGlyphIds = result.GetValue(retainGids),
                 DropHinting = result.GetValue(noHinting),
+                KeepDottedCircle = result.GetValue(keepDottedCircle),
                 KeepVariations = keep,
                 FontNamePrefix = result.GetValue(namePrefix),
             };

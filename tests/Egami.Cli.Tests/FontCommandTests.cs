@@ -291,6 +291,11 @@ public sealed class FontCommandTests : IDisposable
         Assert.StartsWith("ABCDEF+", bare.PostScriptName, StringComparison.Ordinal);
         Assert.True(new FileInfo(_tool.PathOf("bare.ttf")).Length < new FileInfo(_tool.PathOf("hinted.ttf")).Length);
 
+        // The dotted circle: left out for Latin text with a combining mark, kept with --keep-dotted-circle.
+        Expect(0, _tool.Run("font", "subset", "NotoSans-Regular.ttf", "--text", "q̃", "-o", "marks.ttf"));
+        Expect(0, _tool.Run("font", "subset", "NotoSans-Regular.ttf", "--text", "q̃", "--keep-dotted-circle", "-o", "circle.ttf"));
+        Assert.Equal(Typeface.FromFile(_tool.PathOf("marks.ttf")).GlyphCount + 1, Typeface.FromFile(_tool.PathOf("circle.ttf")).GlyphCount);
+
         Expect(0, _tool.Run("font", "subset", "NotoSans-Regular.ttf", "--text", "Hinting", "-o", "w1.woff"));
         Assert.Equal(FontFileKind.Woff, Probe("w1.woff").Kind);
 

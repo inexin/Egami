@@ -1,6 +1,7 @@
 // After HarfBuzz's hb-subset-plan-layout.cc and the subset methods of hb-ot-layout-common.hh, hb-ot-layout-gsubgpos.hh and
 // OT/Layout/GDEF/GDEF.hh (MIT; see THIRD-PARTY-NOTICES.md), with fontTools' subset
 // module as a second reference.
+
 using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
 
@@ -80,6 +81,9 @@ internal sealed class LayoutTableWriter
     private readonly LayoutTable _table;
     private readonly SortedSet<int> _features;
     private readonly Dictionary<int, int> _featureMap = [];
+
+    // The features the feature list writes, by old index: one of each set of features merged by MergeFeatures, else all.
+    private List<int>? _written;
     private readonly Dictionary<int, int> _lookupMap = [];
     private readonly VariationBake? _bake;
     private readonly int _variations = -1;
@@ -119,6 +123,7 @@ internal sealed class LayoutTableWriter
         var writer = new LayoutTableWriter(data, gpos, glyphs, filter, bake, devices);
         writer.KeepLookups();
         writer.PruneFeatures();
+        writer.MergeFeatures();
 
         // As hb-repacker: first plainly; then with every lookup an extension lookup, each subtable packed on its own.
         return (extension ? null : OtGraph.Pack(writer.Build(extension: false), breadthFirst: true))
@@ -246,6 +251,122 @@ internal sealed class LayoutTableWriter
         }
     }
 
+    /// <summary>
+    /// Merges the features that are the same after the cut (the same tag, the same kept lookups and no parameters), as fontTools'
+    /// subsetter does: fonts often give each language system its own copy of a feature, which keeps every language system
+    /// apart. A shaper finds a feature by its tag in the language system, so the merged ones select the same lookups. Not when
+    /// feature variations are written, whose substitutions name features by index.
+    /// </summary>
+    private void MergeFeatures()
+    {
+        ReadOnlySpan<byte> d = D;
+        int featureVariations = U16(d, 2) >= 1 ? Off32(d, 0, 10) : 0;
+        if (!Static && featureVariations != 0)
+        {
+            return;
+        }
+
+        // Compared in place, so nothing is allocated unless two features are alike.
+        int list = Off16(d, 0, 6);
+        bool any = false;
+        foreach (int index in _features)
+        {
+            if (Representative(list, index) != index)
+            {
+                any = true;
+                break;
+            }
+        }
+
+        if (!any)
+        {
+            return;
+        }
+
+        var written = new List<int>(_features.Count);
+        var now = new Dictionary<int, int>(_features.Count);
+        foreach (int index in _features)
+        {
+            int same = Representative(list, index);
+            if (same == index)
+            {
+                now[index] = written.Count;
+                written.Add(index);
+            }
+
+            _featureMap[index] = now[same];
+        }
+
+        _written = written;
+    }
+
+    // The first feature written alike to the one at index (itself when none is): the same tag, no parameters and the same kept
+    // lookups in order.
+    private int Representative(int list, int index)
+    {
+        foreach (int other in _features)
+        {
+            if (other == index)
+            {
+                return index;
+            }
+
+            if (Alike(list, other, index))
+            {
+                return other;
+            }
+        }
+
+        return index;
+    }
+
+    private bool Alike(int list, int a, int b)
+    {
+        if (_table.GetFeatureTag(a) != _table.GetFeatureTag(b))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> d = D;
+        int fa = FeatureAt(list, a), fb = FeatureAt(list, b);
+        uint tag = _table.GetFeatureTag(a);
+        if ((fa != 0 && ParamsSize(Off16(d, fa, fa), tag) != 0) || (fb != 0 && ParamsSize(Off16(d, fb, fb), tag) != 0))
+        {
+            return false;
+        }
+
+        // The lookups each is written with: those the subset drops are left out.
+        int ca = fa == 0 ? 0 : U16(d, fa + 2), cb = fb == 0 ? 0 : U16(d, fb + 2);
+        int i = 0, j = 0;
+        while (true)
+        {
+            int la = -1, lb = -1;
+            while (i < ca && (la = MapLookup(U16(d, fa + 4 + (i++ * 2)))) < 0)
+            {
+            }
+
+            while (j < cb && (lb = MapLookup(U16(d, fb + 4 + (j++ * 2)))) < 0)
+            {
+            }
+
+            if (la != lb)
+            {
+                return false;
+            }
+
+            if (la < 0)
+            {
+                return true;
+            }
+        }
+    }
+
+    private int FeatureAt(int list, int index)
+    {
+        int feature = Off16(D, list, list + 2 + (index * 6) + 4);
+        return _variations >= 0 && _table.FindFeatureSubstitute(_variations, index) is int substitute and not 0 ? substitute : feature;
+    }
+
     private int MapLookup(int old) => _lookupMap.TryGetValue(old, out int now) ? now : -1;
 
     /// <summary>
@@ -269,10 +390,10 @@ internal sealed class LayoutTableWriter
             int next = lookup.Subtables[i + n];
             if (rows == 0)
             {
-                rows = subtables.PairPos2Rows(first, first: true);
+                rows = subtables.PairPos2Rows(first);
             }
 
-            int more = subtables.PairPos2Rows(next, first: false);
+            int more = subtables.PairPos2Rows(next);
             if (subtables.PairPos2MatrixSize(first, rows + more) > MaxMatrix || !subtables.CanMergePairPos2(first, next, covered))
             {
                 break;
@@ -452,7 +573,8 @@ internal sealed class LayoutTableWriter
         List<int> mapped = [_featureMap.TryGetValue(required, out int requiredNow) ? requiredNow : 0xFFFF];
         for (int i = 0; i < count; i++)
         {
-            if (_featureMap.TryGetValue(U16(d, langSys + 6 + (i * 2)), out int now))
+            // Merged features can meet in one language system: the first stays, as the shaper finds the first.
+            if (_featureMap.TryGetValue(U16(d, langSys + 6 + (i * 2)), out int now) && (_written is null || mapped.IndexOf(now, 1) < 0))
             {
                 mapped.Add(now);
             }
@@ -492,8 +614,9 @@ internal sealed class LayoutTableWriter
     {
         ReadOnlySpan<byte> d = D;
         OtWriter w = OtGraph.Writer();
-        w.U16(_features.Count);
-        foreach (int index in _features)
+        List<int> written = _written ?? [.. _features];
+        w.U16(written.Count);
+        foreach (int index in written)
         {
             int record = list + 2 + (index * 6);
             uint tag = Tag(d, record);
