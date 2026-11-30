@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Heic.Hevc;
 
 /// <summary>
@@ -49,8 +51,23 @@ internal sealed class HevcInter
     private readonly short[] _temp = new short[PredStride * (64 + 7)];
     private readonly ushort[] _edge = new ushort[EdgeStride * (64 + 7)];
 
-    /// <summary>Gets or sets whether the filters use AVX2 (tests turn it off to check the scalar code against it).</summary>
-    internal static bool UseVectors { get; set; } = Avx2.IsSupported;
+    /// <summary>Gets whether the CPU runs the vector forms: AVX2, or 128-bit vectors (SSE4.1 or Arm64 AdvSimd).</summary>
+    internal static bool VectorsSupported => Avx2.IsSupported || Simd128.IsSupported;
+
+    /// <summary>
+    /// Gets or sets whether inter prediction, deblocking, SAO and the inverse transform use vectors (tests turn it off to check
+    /// the scalar code against them).
+    /// </summary>
+    internal static bool UseVectors { get; set; } = VectorsSupported;
+
+    /// <summary>
+    /// Gets or sets whether the vector forms take AVX2's 256-bit steps where the CPU has AVX2; else they run on 128-bit vectors,
+    /// as on Arm64 (tests turn it off to check the 128-bit forms on an AVX2 machine).
+    /// </summary>
+    internal static bool UseAvx2 { get; set; } = Avx2.IsSupported;
+
+    /// <summary>Gets whether to take the AVX2 forms: the CPU has AVX2 and <see cref="UseAvx2"/> is on.</summary>
+    internal static bool Wide => Avx2.IsSupported && UseAvx2;
 
     /// <summary>
     /// Predicts one prediction block (8.5.3.3) at (xPb, yPb), nPbW by nPbH luma samples, from its motion (predFlags with
@@ -136,7 +153,14 @@ internal sealed class HevcInter
             }
             else if (vectors)
             {
-                Default(plane, stride, x0, y0, w, h, predFlags, bitDepth);
+                if (Wide)
+                {
+                    DefaultAvx2(plane, stride, x0, y0, w, h, predFlags, bitDepth);
+                }
+                else
+                {
+                    Default128(plane, stride, x0, y0, w, h, predFlags, bitDepth);
+                }
             }
             else
             {
@@ -145,7 +169,7 @@ internal sealed class HevcInter
         }
     }
 
-    // ---------------------------------------------------------------- AVX2
+    // ---------------------------------------------------------------- AVX2 or 128-bit
 
     /// <summary>
     /// One list without weights at a full-sample position inside the reference picture predicts the samples themselves (shifted
@@ -279,7 +303,7 @@ internal sealed class HevcInter
     }
 
     /// <summary>Full-sample positions: each sample shifted up to 14 bits, less <see cref="Bias"/>.</summary>
-    private static void Copy<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int shift, TWriter writer)
+    private static void CopyAvx2<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int shift, TWriter writer)
         where TWriter : struct, IWriter
     {
         Vector256<short> bias = Vector256.Create((short)Bias);
@@ -308,7 +332,7 @@ internal sealed class HevcInter
     /// down by <paramref name="shift"/>, less <paramref name="bias"/>. Interleaving the loads at x + k and x + k + 1 pairs each
     /// output's taps k and k + 1; the 32-bit sums come out in the order the pack puts back.
     /// </summary>
-    private static void Horizontal8<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+    private static void Horizontal8Avx2<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
         TWriter writer)
         where TWriter : struct, IWriter
     {
@@ -350,7 +374,7 @@ internal sealed class HevcInter
     }
 
     /// <summary>The 8-tap filter down columns: each output sample from the samples of rows y to y + 7, as <see cref="Horizontal8"/>.</summary>
-    private static void Vertical8<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+    private static void Vertical8Avx2<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
         TWriter writer)
         where TWriter : struct, IWriter
     {
@@ -393,7 +417,7 @@ internal sealed class HevcInter
     }
 
     /// <summary>The 4-tap chroma filter along rows, as <see cref="Horizontal8"/>.</summary>
-    private static void Horizontal4<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+    private static void Horizontal4Avx2<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
         TWriter writer)
         where TWriter : struct, IWriter
     {
@@ -427,7 +451,7 @@ internal sealed class HevcInter
     }
 
     /// <summary>The 4-tap chroma filter down columns, as <see cref="Horizontal8"/>.</summary>
-    private static void Vertical4<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+    private static void Vertical4Avx2<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
         TWriter writer)
         where TWriter : struct, IWriter
     {
@@ -462,7 +486,7 @@ internal sealed class HevcInter
     }
 
     /// <summary>The default weighted sample prediction (8.5.3.3.4.2): one list rounded down to the bit depth, or two averaged.</summary>
-    private void Default(ushort[] plane, int stride, int x0, int y0, int w, int h, int predFlags, int bitDepth)
+    private void DefaultAvx2(ushort[] plane, int stride, int x0, int y0, int w, int h, int predFlags, int bitDepth)
     {
         Vector256<short> max = Vector256.Create((short)((1 << bitDepth) - 1));
         ref short out0 = ref Unsafe.As<ushort, short>(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), (y0 * stride) + x0));
@@ -589,6 +613,229 @@ internal sealed class HevcInter
         public void Write(ref short row, int x, Vector128<short> v, int count) =>
             Store(ref Unsafe.Add(ref row, x), Vector128.Min(Vector128.Max(((v + _round.GetLower()) >> _shift) + _bias.GetLower(), Vector128<short>.Zero), _max.GetLower()),
                 count);
+    }
+
+    // ---------------------------------------------------------------- the forms by vector width
+
+    private static void Copy<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int shift, TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        if (Wide)
+        {
+            CopyAvx2(ref src, stride, ref dst, dstStride, w, h, shift, writer);
+        }
+        else
+        {
+            Copy128(ref src, stride, ref dst, dstStride, w, h, shift, writer);
+        }
+    }
+
+    private static void Horizontal8<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+        TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        if (Wide)
+        {
+            Horizontal8Avx2(ref src, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+        else
+        {
+            Filter128(ref src, 1, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+    }
+
+    private static void Vertical8<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+        TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        if (Wide)
+        {
+            Vertical8Avx2(ref src, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+        else
+        {
+            Filter128(ref src, stride, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+    }
+
+    private static void Horizontal4<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+        TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        if (Wide)
+        {
+            Horizontal4Avx2(ref src, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+        else
+        {
+            ChromaFilter128(ref src, 1, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+    }
+
+    private static void Vertical4<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+        TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        if (Wide)
+        {
+            Vertical4Avx2(ref src, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+        else
+        {
+            ChromaFilter128(ref src, stride, stride, ref dst, dstStride, w, h, f, shift, bias, writer);
+        }
+    }
+
+    private static void Weight(short[] a, short[] b, int w0, int w1, int add, int shift, int max, ref short out0, int stride, int w, int h)
+    {
+        if (Wide)
+        {
+            WeightAvx2(a, b, w0, w1, add, shift, max, ref out0, stride, w, h);
+        }
+        else
+        {
+            Weight128(a, b, w0, w1, add, shift, max, ref out0, stride, w, h);
+        }
+    }
+
+    // ---------------------------------------------------------------- 128-bit
+
+    /// <summary>A tap pair as the multiplier of <see cref="Simd128.MultiplyAddAdjacent"/>.</summary>
+    private static Vector128<short> Pair128(int first, int second) => Vector128.Create((first & 0xFFFF) | (second << 16)).AsInt16();
+
+    /// <summary>As <see cref="CopyAvx2"/>, 8 samples at a time.</summary>
+    private static void Copy128<TWriter>(ref short src, int stride, ref short dst, int dstStride, int w, int h, int shift, TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        Vector128<short> bias = Vector128.Create((short)Bias);
+        for (int y = 0; y < h; y++)
+        {
+            ref short s = ref Unsafe.Add(ref src, y * stride);
+            ref short d = ref Unsafe.Add(ref dst, y * dstStride);
+            for (int x = 0; x < w; x += 8)
+            {
+                writer.Write(ref d, x, (Vector128.LoadUnsafe(ref s, (nuint)x) << shift) - bias, w - x);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The 8-tap luma filter 8 samples at a time, along rows (<paramref name="step"/> 1) or down columns (<paramref name="step"/>
+    /// the stride), as <see cref="Horizontal8Avx2"/>: the loads at taps k and k + 1 interleaved, times the tap pair, in one
+    /// multiply-add of 32-bit sums.
+    /// </summary>
+    private static void Filter128<TWriter>(ref short src, int step, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+        TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
+        Vector128<int> b = Vector128.Create(bias);
+        nuint s1 = (nuint)step, s2 = 2 * s1, s3 = 3 * s1, s4 = 4 * s1, s5 = 5 * s1, s6 = 6 * s1, s7 = 7 * s1;
+        for (int y = 0; y < h; y++)
+        {
+            ref short row = ref Unsafe.Add(ref src, y * stride);
+            ref short d = ref Unsafe.Add(ref dst, y * dstStride);
+            for (int x = 0; x < w; x += 8)
+            {
+                ref short s = ref Unsafe.Add(ref row, x);
+                Vector128<short> a0 = Vector128.LoadUnsafe(ref s), a1 = Vector128.LoadUnsafe(ref s, s1);
+                Vector128<short> a2 = Vector128.LoadUnsafe(ref s, s2), a3 = Vector128.LoadUnsafe(ref s, s3);
+                Vector128<short> a4 = Vector128.LoadUnsafe(ref s, s4), a5 = Vector128.LoadUnsafe(ref s, s5);
+                Vector128<short> a6 = Vector128.LoadUnsafe(ref s, s6), a7 = Vector128.LoadUnsafe(ref s, s7);
+                Vector128<int> lo = Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a0, a1), c01) + Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a2, a3), c23)
+                    + Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a4, a5), c45) + Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a6, a7), c67);
+                Vector128<int> hi = Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a0, a1), c01) + Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a2, a3), c23)
+                    + Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a4, a5), c45) + Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a6, a7), c67);
+                writer.Write(ref d, x, Simd128.PackSignedSaturate((lo >> shift) - b, (hi >> shift) - b), w - x);
+            }
+        }
+    }
+
+    /// <summary>The 4-tap chroma filter 8 samples at a time, as <see cref="Filter128"/>.</summary>
+    private static void ChromaFilter128<TWriter>(ref short src, int step, int stride, ref short dst, int dstStride, int w, int h, int[] f, int shift, int bias,
+        TWriter writer)
+        where TWriter : struct, IWriter
+    {
+        Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]);
+        Vector128<int> b = Vector128.Create(bias);
+        nuint s1 = (nuint)step, s2 = 2 * s1, s3 = 3 * s1;
+        for (int y = 0; y < h; y++)
+        {
+            ref short row = ref Unsafe.Add(ref src, y * stride);
+            ref short d = ref Unsafe.Add(ref dst, y * dstStride);
+            for (int x = 0; x < w; x += 8)
+            {
+                ref short s = ref Unsafe.Add(ref row, x);
+                Vector128<short> a0 = Vector128.LoadUnsafe(ref s), a1 = Vector128.LoadUnsafe(ref s, s1);
+                Vector128<short> a2 = Vector128.LoadUnsafe(ref s, s2), a3 = Vector128.LoadUnsafe(ref s, s3);
+                Vector128<int> lo = Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a0, a1), c01) + Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a2, a3), c23);
+                Vector128<int> hi = Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a0, a1), c01) + Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a2, a3), c23);
+                writer.Write(ref d, x, Simd128.PackSignedSaturate((lo >> shift) - b, (hi >> shift) - b), w - x);
+            }
+        }
+    }
+
+    /// <summary>As <see cref="DefaultAvx2"/>, 8 samples at a time.</summary>
+    private void Default128(ushort[] plane, int stride, int x0, int y0, int w, int h, int predFlags, int bitDepth)
+    {
+        Vector128<short> max = Vector128.Create((short)((1 << bitDepth) - 1));
+        ref short out0 = ref Unsafe.As<ushort, short>(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), (y0 * stride) + x0));
+        if (predFlags == 3)
+        {
+            int shift2 = 15 - bitDepth;
+            Vector128<int> offset = Vector128.Create((2 * Bias) + (1 << (shift2 - 1)));
+            Vector128<short> ones = Vector128.Create((short)1);
+            ref short a = ref MemoryMarshal.GetArrayDataReference(_pred[0]);
+            ref short b = ref MemoryMarshal.GetArrayDataReference(_pred[1]);
+            for (int y = 0; y < h; y++)
+            {
+                ref short ra = ref Unsafe.Add(ref a, y * PredStride), rb = ref Unsafe.Add(ref b, y * PredStride);
+                ref short d = ref Unsafe.Add(ref out0, y * stride);
+                for (int x = 0; x < w; x += 8)
+                {
+                    Vector128<short> va = Vector128.LoadUnsafe(ref ra, (nuint)x), vb = Vector128.LoadUnsafe(ref rb, (nuint)x);
+                    Vector128<int> lo = (Simd128.MultiplyAddAdjacent(Simd128.ZipLow(va, vb), ones) + offset) >> shift2;
+                    Vector128<int> hi = (Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(va, vb), ones) + offset) >> shift2;
+                    Store(ref Unsafe.Add(ref d, x), Vector128.Min(Vector128.Max(Simd128.PackSignedSaturate(lo, hi), Vector128<short>.Zero), max), w - x);
+                }
+            }
+
+            return;
+        }
+
+        int shift1 = 14 - bitDepth;
+        Vector128<short> round = Vector128.Create((short)(1 << (shift1 - 1))), bias = Vector128.Create((short)(Bias >> shift1));
+        ref short p = ref MemoryMarshal.GetArrayDataReference(_pred[predFlags == 1 ? 0 : 1]);
+        for (int y = 0; y < h; y++)
+        {
+            ref short rp = ref Unsafe.Add(ref p, y * PredStride);
+            ref short d = ref Unsafe.Add(ref out0, y * stride);
+            for (int x = 0; x < w; x += 8)
+            {
+                Vector128<short> v = ((Vector128.LoadUnsafe(ref rp, (nuint)x) + round) >> shift1) + bias;
+                Store(ref Unsafe.Add(ref d, x), Vector128.Min(Vector128.Max(v, Vector128<short>.Zero), max), w - x);
+            }
+        }
+    }
+
+    /// <summary>As <see cref="WeightAvx2"/>, 8 samples at a time.</summary>
+    private static void Weight128(short[] a, short[] b, int w0, int w1, int add, int shift, int max, ref short out0, int stride, int w, int h)
+    {
+        Vector128<short> weights = Pair128(w0, w1), vmax = Vector128.Create((short)max);
+        Vector128<int> vadd = Vector128.Create(add);
+        ref short a0 = ref MemoryMarshal.GetArrayDataReference(a), b0 = ref MemoryMarshal.GetArrayDataReference(b);
+        for (int y = 0; y < h; y++)
+        {
+            ref short ra = ref Unsafe.Add(ref a0, y * PredStride), rb = ref Unsafe.Add(ref b0, y * PredStride);
+            ref short d = ref Unsafe.Add(ref out0, y * stride);
+            for (int x = 0; x < w; x += 8)
+            {
+                Vector128<short> va = Vector128.LoadUnsafe(ref ra, (nuint)x), vb = Vector128.LoadUnsafe(ref rb, (nuint)x);
+                Vector128<int> lo = (Simd128.MultiplyAddAdjacent(Simd128.ZipLow(va, vb), weights) + vadd) >> shift;
+                Vector128<int> hi = (Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(va, vb), weights) + vadd) >> shift;
+                Store(ref Unsafe.Add(ref d, x), Vector128.Min(Vector128.Max(Simd128.PackSignedSaturate(lo, hi), Vector128<short>.Zero), vmax), w - x);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- scalar
@@ -871,7 +1118,7 @@ internal sealed class HevcInter
     }
 
     /// <summary>Explicit weighting with AVX2: (a w0 + b w1 + add) &gt;&gt; shift, clipped, a multiply-add of the interleaved lists.</summary>
-    private static void Weight(short[] a, short[] b, int w0, int w1, int add, int shift, int max, ref short out0, int stride, int w, int h)
+    private static void WeightAvx2(short[] a, short[] b, int w0, int w1, int add, int shift, int max, ref short out0, int stride, int w, int h)
     {
         Vector256<short> weights = Pair(w0, w1), vmax = Vector256.Create((short)max);
         Vector256<int> vadd = Vector256.Create(add);

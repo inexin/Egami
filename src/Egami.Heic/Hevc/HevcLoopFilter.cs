@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Heic.Hevc;
 
 /// <summary>
@@ -111,7 +113,7 @@ internal static class HevcLoopFilter
     }
 
     /// <summary>
-    /// Deblocking with SSE2 at bit depths to 10: edge segments go in pairs, the two segments of four luma lines that make one
+    /// Deblocking with 128-bit vectors (SSE4.1 or Arm64 AdvSimd) at bit depths to 10: edge segments go in pairs, the two segments of four luma lines that make one
     /// edge of eight lines (two rows of a vertical edge, two columns of a horizontal one), whose decisions and filtering run on
     /// the eight lines at once, a vertical edge transposed. For 4:2:0 the chroma lines of the pair, four of Cb and four of Cr,
     /// filter together the same way.
@@ -274,7 +276,7 @@ internal static class HevcLoopFilter
     {
         Vector128<byte> first = Vector128.Create((byte)0, 1, 0, 1, 0, 1, 0, 1, 8, 9, 8, 9, 8, 9, 8, 9);
         Vector128<byte> last = Vector128.Create((byte)6, 7, 6, 7, 6, 7, 6, 7, 14, 15, 14, 15, 14, 15, 14, 15);
-        return Ssse3.Shuffle(v.AsByte(), first).AsInt16() + Ssse3.Shuffle(v.AsByte(), last).AsInt16();
+        return Simd128.Shuffle(v.AsByte(), first).AsInt16() + Simd128.Shuffle(v.AsByte(), last).AsInt16();
     }
 
     /// <summary>
@@ -459,22 +461,22 @@ internal static class HevcLoopFilter
         Vector128<short> r6, Vector128<short> r7, out Vector128<short> c0, out Vector128<short> c1, out Vector128<short> c2, out Vector128<short> c3,
         out Vector128<short> c4, out Vector128<short> c5, out Vector128<short> c6, out Vector128<short> c7)
     {
-        Vector128<int> a0 = Sse2.UnpackLow(r0, r1).AsInt32(), a1 = Sse2.UnpackHigh(r0, r1).AsInt32();
-        Vector128<int> a2 = Sse2.UnpackLow(r2, r3).AsInt32(), a3 = Sse2.UnpackHigh(r2, r3).AsInt32();
-        Vector128<int> a4 = Sse2.UnpackLow(r4, r5).AsInt32(), a5 = Sse2.UnpackHigh(r4, r5).AsInt32();
-        Vector128<int> a6 = Sse2.UnpackLow(r6, r7).AsInt32(), a7 = Sse2.UnpackHigh(r6, r7).AsInt32();
-        Vector128<long> b0 = Sse2.UnpackLow(a0, a2).AsInt64(), b1 = Sse2.UnpackHigh(a0, a2).AsInt64();
-        Vector128<long> b2 = Sse2.UnpackLow(a1, a3).AsInt64(), b3 = Sse2.UnpackHigh(a1, a3).AsInt64();
-        Vector128<long> b4 = Sse2.UnpackLow(a4, a6).AsInt64(), b5 = Sse2.UnpackHigh(a4, a6).AsInt64();
-        Vector128<long> b6 = Sse2.UnpackLow(a5, a7).AsInt64(), b7 = Sse2.UnpackHigh(a5, a7).AsInt64();
-        c0 = Sse2.UnpackLow(b0, b4).AsInt16();
-        c1 = Sse2.UnpackHigh(b0, b4).AsInt16();
-        c2 = Sse2.UnpackLow(b1, b5).AsInt16();
-        c3 = Sse2.UnpackHigh(b1, b5).AsInt16();
-        c4 = Sse2.UnpackLow(b2, b6).AsInt16();
-        c5 = Sse2.UnpackHigh(b2, b6).AsInt16();
-        c6 = Sse2.UnpackLow(b3, b7).AsInt16();
-        c7 = Sse2.UnpackHigh(b3, b7).AsInt16();
+        Vector128<int> a0 = Simd128.ZipLow(r0, r1).AsInt32(), a1 = Simd128.ZipHigh(r0, r1).AsInt32();
+        Vector128<int> a2 = Simd128.ZipLow(r2, r3).AsInt32(), a3 = Simd128.ZipHigh(r2, r3).AsInt32();
+        Vector128<int> a4 = Simd128.ZipLow(r4, r5).AsInt32(), a5 = Simd128.ZipHigh(r4, r5).AsInt32();
+        Vector128<int> a6 = Simd128.ZipLow(r6, r7).AsInt32(), a7 = Simd128.ZipHigh(r6, r7).AsInt32();
+        Vector128<long> b0 = Simd128.ZipLow(a0, a2).AsInt64(), b1 = Simd128.ZipHigh(a0, a2).AsInt64();
+        Vector128<long> b2 = Simd128.ZipLow(a1, a3).AsInt64(), b3 = Simd128.ZipHigh(a1, a3).AsInt64();
+        Vector128<long> b4 = Simd128.ZipLow(a4, a6).AsInt64(), b5 = Simd128.ZipHigh(a4, a6).AsInt64();
+        Vector128<long> b6 = Simd128.ZipLow(a5, a7).AsInt64(), b7 = Simd128.ZipHigh(a5, a7).AsInt64();
+        c0 = Simd128.ZipLow(b0, b4).AsInt16();
+        c1 = Simd128.ZipHigh(b0, b4).AsInt16();
+        c2 = Simd128.ZipLow(b1, b5).AsInt16();
+        c3 = Simd128.ZipHigh(b1, b5).AsInt16();
+        c4 = Simd128.ZipLow(b2, b6).AsInt16();
+        c5 = Simd128.ZipHigh(b2, b6).AsInt16();
+        c6 = Simd128.ZipLow(b3, b7).AsInt16();
+        c7 = Simd128.ZipHigh(b3, b7).AsInt16();
     }
 
     /// <summary>
@@ -868,7 +870,7 @@ internal static class HevcLoopFilter
     }
 
     /// <summary>
-    /// Band offset (8.7.3.2) with AVX2 for a CTB at least 8 samples wide: the band k = (sample &gt;&gt; (bitDepth - 5)) -
+    /// Band offset (8.7.3.2) with AVX2 or 128-bit vectors for a CTB at least 8 samples wide: the band k = (sample &gt;&gt; (bitDepth - 5)) -
     /// sao_band_position, mod 32, picks offset k when k is below 4. A row whose width is not a multiple of the vector ends with a
     /// vector that overlaps the one before, which only writes the same values again, as every vector reads the deblocked copy.
     /// </summary>
@@ -879,12 +881,13 @@ internal static class HevcLoopFilter
         Vector256<short> pos = Vector256.Create((short)position), mask31 = Vector256.Create((short)31), four = Vector256.Create((short)4);
         Vector256<short> max = Vector256.Create((short)((1 << bitDepth) - 1)), pick = Vector256.Create((short)0x0202), high = Vector256.Create((short)0x0100);
         int shift = bitDepth - 5;
+        bool wide = HevcInter.Wide;
         ref short src = ref Unsafe.As<ushort, short>(ref MemoryMarshal.GetArrayDataReference(deblocked));
         ref short dst = ref Unsafe.As<ushort, short>(ref MemoryMarshal.GetArrayDataReference(plane));
         for (int y = y0; y < y0 + h; y++)
         {
             int row = (y * width) + x0;
-            if (w >= 16)
+            if (wide && w >= 16)
             {
                 for (int x = 0; x < w; x += 16)
                 {
@@ -902,7 +905,7 @@ internal static class HevcLoopFilter
                     int at = row + Math.Min(x, w - 8);
                     Vector128<short> v = Vector128.LoadUnsafe(ref src, (nuint)at);
                     Vector128<short> k = ((v >> shift) - pos.GetLower()) & mask31.GetLower();
-                    Vector128<short> offset = Ssse3.Shuffle(table.GetLower().AsByte(), ((k * pick.GetLower()) + high.GetLower()).AsByte()).AsInt16()
+                    Vector128<short> offset = Simd128.Shuffle(table.GetLower().AsByte(), ((k * pick.GetLower()) + high.GetLower()).AsByte()).AsInt16()
                         & Vector128.LessThan(k, four.GetLower());
                     Vector128.Min(Vector128.Max(v + offset, Vector128<short>.Zero), max.GetLower()).StoreUnsafe(ref dst, (nuint)at);
                 }
@@ -911,7 +914,7 @@ internal static class HevcLoopFilter
     }
 
     /// <summary>
-    /// Edge offset (8.7.3.2) with AVX2 for a CTB at least 8 samples wide. Samples whose neighbours lie outside the picture are
+    /// Edge offset (8.7.3.2) with AVX2 or 128-bit vectors for a CTB at least 8 samples wide. Samples whose neighbours lie outside the picture are
     /// left out; at the edges of the CTB, samples whose neighbour CTB may not be used get their deblocked values back afterwards.
     /// </summary>
     private static void EdgeVectors(HevcPicture picture, ushort[] plane, ushort[] deblocked, int width, int height, int x0, int y0, int w, int h,
@@ -941,10 +944,11 @@ internal static class HevcLoopFilter
             Vector256<short> vmax = Vector256.Create((short)max), pick = Vector256.Create((short)0x0202), two = Vector256.Create((short)0x0504);
             ref short src = ref Unsafe.As<ushort, short>(ref MemoryMarshal.GetArrayDataReference(deblocked));
             ref short dst = ref Unsafe.As<ushort, short>(ref MemoryMarshal.GetArrayDataReference(plane));
+            bool wide = HevcInter.Wide;
             for (int y = ys; y < ye; y++)
             {
                 int row = (y * width) + xs;
-                if (n >= 16)
+                if (wide && n >= 16)
                 {
                     for (int x = 0; x < n; x += 16)
                     {
@@ -964,7 +968,7 @@ internal static class HevcLoopFilter
                         Vector128<short> v = Vector128.LoadUnsafe(ref src, (nuint)at);
                         Vector128<short> a = Vector128.LoadUnsafe(ref src, (nuint)(at + offA)), b = Vector128.LoadUnsafe(ref src, (nuint)(at + offB));
                         Vector128<short> e = Vector128.GreaterThan(a, v) - Vector128.GreaterThan(v, a) + Vector128.GreaterThan(b, v) - Vector128.GreaterThan(v, b);
-                        Vector128<short> offset = Ssse3.Shuffle(table.GetLower().AsByte(), ((e * pick.GetLower()) + two.GetLower()).AsByte()).AsInt16();
+                        Vector128<short> offset = Simd128.Shuffle(table.GetLower().AsByte(), ((e * pick.GetLower()) + two.GetLower()).AsByte()).AsInt16();
                         Vector128.Min(Vector128.Max(v + offset, Vector128<short>.Zero), vmax.GetLower()).StoreUnsafe(ref dst, (nuint)at);
                     }
                 }
