@@ -142,6 +142,26 @@ public class Simd128Tests
     }
 
     [Fact]
+    public void PairsAndByteShifts()
+    {
+        Assert.SkipUnless(Simd128.IsSupported, "128-bit SIMD is not available.");
+        Random random = new(7);
+        for (int trial = 0; trial < 200; trial++)
+        {
+            int[] p = Ints(random), q = Ints(random);
+            Assert.Equal([p[0] + p[1], p[2] + p[3], q[0] + q[1], q[2] + q[3]], Lanes(Simd128.HorizontalAdd(Vector(p), Vector(q))));
+            byte[] a = new byte[16], b = new byte[16];
+            random.NextBytes(a);
+            random.NextBytes(b);
+            byte[] joined = [.. a, .. b];
+            Assert.Equal(joined[2..18], Lanes(Simd128.AlignRight(Vector(b), Vector(a), 2)));
+            Assert.Equal(joined[9..25], Lanes(Simd128.AlignRight(Vector(b), Vector(a), 9)));
+            Assert.Equal([.. a[2..], 0, 0], Lanes(Simd128.ShiftRightBytes(Vector(a), 2)));
+            Assert.Equal([.. a[15..], .. new byte[15]], Lanes(Simd128.ShiftRightBytes(Vector(a), 15)));
+        }
+    }
+
+    [Fact]
     public void SaturatingArithmeticAndAverages()
     {
         Assert.SkipUnless(Simd128.IsSupported, "128-bit SIMD is not available.");
