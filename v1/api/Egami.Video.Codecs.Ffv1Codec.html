@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Codecs_Ffv1Codec" data-uid="Egami.Video.Codecs.Ffv1Codec" class="text-break">
-Class Ffv1Codec  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L30"><i class="bi bi-code-slash"></i></a>
+Class Ffv1Codec  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L31"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -157,7 +157,8 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
 
   <h2 id="Egami_Video_Codecs_Ffv1Codec_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>FFV1 carries no color information, so the frame's color comes from the container (<a class="xref" href="Egami.Video.VideoTrackInfo.html#Egami_Video_VideoTrackInfo_Color">Color</a>), or is
-BT.601 limited range when it says nothing. Broken data follows <a class="xref" href="Egami.Video.Codecs.VideoDecoderOptions.html#Egami_Video_Codecs_VideoDecoderOptions_Errors">Errors</a> and is reported through
+BT.601 limited range when it says nothing; the encoder states its frames' color in the track for the container to write
+(Matroska does, AVI cannot). Broken data follows <a class="xref" href="Egami.Video.Codecs.VideoDecoderOptions.html#Egami_Video_Codecs_VideoDecoderOptions_Errors">Errors</a> and is reported through
 the Egami context's diagnostics as <code>Ffv1.SliceCrc</code> (a slice's CRC does not match), <code>Ffv1.ConfigCrc</code> (the
 configuration record's CRC does not match), <code>Ffv1.CorruptFrame</code> (a slice or frame cannot be read) or
 <code>Ffv1.MissingReference</code> (a non-keyframe with no keyframe before it). In <a class="xref" href="Egami.Video.DecodeErrorMode.html#Egami_Video_DecodeErrorMode_Conceal">Conceal</a> mode a
@@ -173,7 +174,7 @@ damaged slice shows the last good frame there.</p>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_CanEncode" data-uid="Egami.Video.Codecs.Ffv1Codec.CanEncode">
   CanEncode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L47"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Egami.Video.Codecs.VideoCodec.html#Egami_Video_Codecs_VideoCodec_CreateEncoder_Egami_Video_Codecs_VideoEncoderOptions_Egami_Video_MediaContext_">CreateEncoder(VideoEncoderOptions, MediaContext)</a> is supported.</p>
@@ -205,7 +206,7 @@ damaged slice shows the last good frame there.</p>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_CodecId" data-uid="Egami.Video.Codecs.Ffv1Codec.CodecId">
   CodecId
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L44"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the Matroska codec id that encoders write (<a class="xref" href="Egami.Video.CodecIds.html">CodecIds</a>).</p>
@@ -237,7 +238,7 @@ damaged slice shows the last good frame there.</p>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_Instance" data-uid="Egami.Video.Codecs.Ffv1Codec.Instance">
   Instance
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the FFV1 codec.</p>
@@ -269,7 +270,7 @@ damaged slice shows the last good frame there.</p>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_Name" data-uid="Egami.Video.Codecs.Ffv1Codec.Name">
   Name
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L41"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the codec's name, such as &quot;Motion JPEG&quot;.</p>
@@ -305,7 +306,7 @@ damaged slice shows the last good frame there.</p>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_CanDecode_Egami_Video_TrackInfo_" data-uid="Egami.Video.Codecs.Ffv1Codec.CanDecode(Egami.Video.TrackInfo)">
   CanDecode(TrackInfo)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Decodes <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_Ffv1">Ffv1</a> tracks, and Matroska's <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VfwFourCC">VfwFourCC</a> tracks whose BITMAPINFOHEADER names FFV1.</p>
@@ -344,7 +345,7 @@ damaged slice shows the last good frame there.</p>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_CreateDecoder_Egami_Video_VideoTrackInfo_Egami_Video_Codecs_VideoDecoderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Codecs.Ffv1Codec.CreateDecoder(Egami.Video.VideoTrackInfo,Egami.Video.Codecs.VideoDecoderOptions,Egami.Video.MediaContext)">
   CreateDecoder(VideoTrackInfo, VideoDecoderOptions?, MediaContext)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a decoder for a track.</p>
@@ -404,7 +405,7 @@ using IVideoDecoder&lt;Rgba8&gt; rgb = VideoCodecs.CreateDecoder&lt;Rgba8&gt;(tr
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_CreateEncoder_Egami_Video_Codecs_VideoEncoderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Codecs.Ffv1Codec.CreateEncoder(Egami.Video.Codecs.VideoEncoderOptions,Egami.Video.MediaContext)">
   CreateEncoder(VideoEncoderOptions, MediaContext)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L92"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates an FFV1 encoder: version 3, every frame equal to its input after a decode. Frames given as planes keep their
@@ -483,7 +484,7 @@ bool intact = Ffv1Codec.Verify("master.mkv").IsIntact;</code></pre>
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_Verify_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_" data-uid="Egami.Video.Codecs.Ffv1Codec.Verify(System.IO.Stream,Egami.Video.MediaContext,System.Boolean,System.Threading.CancellationToken)">
   Verify(Stream, MediaContext?, bool, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L131"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks an FFV1 stream's fixity without decoding pictures. See <a class="xref" href="Egami.Video.Codecs.Ffv1Codec.html#Egami_Video_Codecs_Ffv1Codec_Verify_System_String_Egami_Video_MediaContext_System_Threading_CancellationToken_">Verify(string, MediaContext?, CancellationToken)</a>.</p>
@@ -546,7 +547,7 @@ foreach (Ffv1VerifyError error in result.Errors)
 
   <h3 id="Egami_Video_Codecs_Ffv1Codec_Verify_System_String_Egami_Video_MediaContext_System_Threading_CancellationToken_" data-uid="Egami.Video.Codecs.Ffv1Codec.Verify(System.String,Egami.Video.MediaContext,System.Threading.CancellationToken)">
   Verify(string, MediaContext?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L113"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L114"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Checks an FFV1 file's fixity without decoding pictures: the configuration record's CRC, and in every frame of the first FFV1
@@ -609,7 +610,7 @@ foreach (Ffv1VerifyError error in result.Errors)
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L30" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/Ffv1Codec.cs/#L31" class="edit-link">Edit this page</a>
         </div>
 
 
