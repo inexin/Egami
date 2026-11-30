@@ -62,10 +62,10 @@ internal static partial class ShaperSelector
     }
 
     /// <summary>Whether a shaper for <paramref name="script"/> may put a dotted circle into a broken cluster: the syllabic shapers
-    /// (Indic, Khmer, Myanmar, USE) and Hangul. Every shaper also puts one before a mark that starts the text.</summary>
+    /// (Indic, Khmer, Myanmar, USE). Every shaper also puts one before a mark that starts the text.</summary>
     public static bool MayInsertDottedCircle(Script script) => script.Code switch
     {
-        "Beng" or "Deva" or "Gujr" or "Guru" or "Knda" or "Mlym" or "Orya" or "Taml" or "Telu" or "Khmr" or "Mymr" or "Qaag" or "Hang" => true,
+        "Beng" or "Deva" or "Gujr" or "Guru" or "Knda" or "Mlym" or "Orya" or "Taml" or "Telu" or "Khmr" or "Mymr" or "Qaag" => true,
         string code => s_useScripts.Contains(code),
     };
 }

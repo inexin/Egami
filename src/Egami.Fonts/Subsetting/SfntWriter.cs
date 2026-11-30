@@ -492,6 +492,13 @@ internal static class SfntWriter
     {
         var map = new SortedDictionary<int, ushort>();
         HashSet<int>? only = options.Characters is { } characters ? FontSubsetter.CharactersFor(face, characters) : null;
+
+        // The shaper inserts the dotted circle only when the face maps U+25CC, so a kept one keeps its character.
+        if (options.LayoutClosure)
+        {
+            only?.Add(0x25CC);
+        }
+
         face.Cmap.Enumerate((cp, glyph) =>
         {
             if (glyph != 0 && (only is null || only.Contains(cp)) && glyphMap.TryGetValue((ushort)glyph, out ushort mapped))

@@ -589,6 +589,21 @@ public class Text
     }
 
     [Fact]
+    public void SubsetDottedCircle()
+    {
+        Typeface face = Typeface.FromFile(FontFile);
+
+        #region subset-dotted-circle
+        // Text that may start a run with a combining mark: keep the dotted circle the shaper puts the mark on.
+        int[] characters = [.. "q̃ á".EnumerateRunes().Select(r => r.Value)];
+        FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, characters),
+            new SubsetOptions { LayoutClosure = true, Characters = characters, KeepDottedCircle = true });
+        #endregion
+
+        Assert.True(subset.GlyphMap.ContainsKey(face.GetGlyph(0x25CC)));
+    }
+
+    [Fact]
     public void SubsetVariable()
     {
         Typeface face = Typeface.FromFile(VariableFile);

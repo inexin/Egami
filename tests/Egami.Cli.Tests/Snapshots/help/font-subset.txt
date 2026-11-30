@@ -18,6 +18,7 @@ Options:
   --variation <axis=value,...>         Where a variable font is instanced, such as wght=700,wdth=90; the subset is a static font, by default at the font's default position.
   --keep-variations                    Keep a variable font's axes: the subset is a variable font with every axis, for pages that vary it; with --variation, the axes it names are pinned and the others kept.
   --no-hinting                         Leave out hinting: TrueType's fpgm, prep, cvt and glyph instructions, and CFF's stems, hint masks and blue zones.
+  --keep-dotted-circle                 Keep the dotted circle (U+25CC) the shaper puts before a mark that starts a run, which is kept by itself only for scripts with broken clusters (Indic, Khmer, Myanmar).
   --name-prefix <prefix>               Put this before the PostScript and CFF font names, such as ABCDEF+.
   --face <index>                       Which font of a collection to subset, from 0.
   -r, --recursive                      Take every font in folders given as inputs, at any depth.

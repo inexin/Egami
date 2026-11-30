@@ -126,6 +126,8 @@ Egami.Fonts.SubsetOptions.Characters.get -> System.Collections.Generic.IReadOnly
 Egami.Fonts.SubsetOptions.Characters.init -> void
 Egami.Fonts.SubsetOptions.DropHinting.get -> bool
 Egami.Fonts.SubsetOptions.DropHinting.init -> void
+Egami.Fonts.SubsetOptions.KeepDottedCircle.get -> bool
+Egami.Fonts.SubsetOptions.KeepDottedCircle.init -> void
 Egami.Fonts.SubsetOptions.KeepVariations.get -> bool
 Egami.Fonts.SubsetOptions.KeepVariations.init -> void
 Egami.Fonts.SubsetOptions.LayoutFeatures.get -> System.Collections.Generic.IReadOnlyList<Egami.Fonts.FontTag>?

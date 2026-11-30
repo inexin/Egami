@@ -419,17 +419,38 @@ public sealed class SubsetLayoutShapingTests
 
     [Theory]
     [InlineData("NotoSans-Regular.ttf", "office fjord", false)]
-    [InlineData("NotoSans-Regular.ttf", "q̃", true)]
-    [InlineData("shaping/NotoSansThai-Regular.ttf", "ปู่", true)]
+    [InlineData("NotoSans-Regular.ttf", "q̃", false)]
+    [InlineData("shaping/NotoSansThai-Regular.ttf", "ปู่", false)]
     [InlineData("shaping/NotoSansDevanagari-Regular.ttf", "नम", true)]
-    public void TheDottedCircleStaysOnlyWhereTheCharactersCanNeedIt(string file, string text, bool kept)
+    [InlineData("shaping/NotoSansKhmer-Regular.ttf", "ក្រ", true)]
+    public void TheDottedCircleStaysForScriptsWithBrokenClusters(string file, string text, bool kept)
     {
         Typeface face = TestFonts.Load(file);
         Assert.True(face.TryGetGlyph(0x25CC, out ushort dottedCircle));
         int[] characters = [.. text.EnumerateRunes().Select(r => r.Value)];
         FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters });
         Assert.Equal(kept, subset.GlyphMap.ContainsKey(dottedCircle));
+
+        // Without characters, and with KeepDottedCircle, it always stays.
         Assert.True(Subset(face, text, new SubsetOptions { LayoutClosure = true }).GlyphMap.ContainsKey(dottedCircle));
+        FontSubset always = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters, KeepDottedCircle = true });
+        Assert.True(always.GlyphMap.ContainsKey(dottedCircle));
+    }
+
+    [Theory]
+    [InlineData("NotoSans-Regular.ttf", "̃q")]
+    [InlineData("shaping/NotoSansThai-Regular.ttf", "่ป")]
+    public void KeepDottedCircleShapesALeadingMarkAsTheFullFace(string file, string text)
+    {
+        Typeface face = TestFonts.Load(file);
+        int[] characters = [.. text.EnumerateRunes().Select(r => r.Value)];
+        FontSubset subset = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters, KeepDottedCircle = true });
+        AssertSame(Shape(face, text), Shape(subset.ToTypeface(), text), subset);
+
+        // Without it the full face's dotted circle has no glyph in the subset.
+        FontSubset bare = Subset(face, text, new SubsetOptions { LayoutClosure = true, Characters = characters });
+        Assert.False(bare.GlyphMap.ContainsKey(face.GetGlyph(0x25CC)));
+        Assert.Contains(face.GetGlyph(0x25CC), Shape(face, text).GlyphIds.ToArray());
     }
 
     [Theory]

@@ -61,9 +61,9 @@ public sealed record SubsetOptions
 
     /// <summary>
     /// Gets whether the subset can be shaped again as the full face would be: the kept glyphs gain every glyph GSUB can substitute
-    /// for them (<see cref="OpenTypeLayout.GetClosure"/> with <see cref="LayoutFeatures"/>), the dotted circle (U+25CC) the shaper
-    /// puts before a mark that starts a run and into a broken cluster (unless <see cref="Characters"/> can make neither), and the
-    /// larger variants and assembly parts MATH gives them; and GDEF, GSUB and GPOS are
+    /// for them (<see cref="OpenTypeLayout.GetClosure"/> with <see cref="LayoutFeatures"/>), the dotted circle (U+25CC) a syllabic
+    /// script's shaper puts into a broken cluster (see <see cref="KeepDottedCircle"/>), and the larger variants and assembly parts
+    /// MATH gives them; and GDEF, GSUB and GPOS are
     /// written cut down to the kept glyphs. They keep every script and language system, the features of
     /// <see cref="LayoutFeatures"/>, the lookups those features (and their contextual rules) name that still apply to a kept glyph,
     /// and in each lookup only the entries for kept glyphs, with glyph ids, classes and lookup indexes renumbered. Defaults to
@@ -121,6 +121,18 @@ public sealed record SubsetOptions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-unhinted"/>
     /// </example>
     public bool DropHinting { get; init; }
+
+    /// <summary>
+    /// Gets whether a <see cref="LayoutClosure"/> subset always keeps the face's dotted circle (U+25CC). Defaults to false: it is
+    /// kept when <see cref="Characters"/> is unset or holds a character of a script whose shaper makes broken clusters (Indic,
+    /// Khmer, Myanmar and the Universal Shaping Engine's scripts), where ordinary text can need it, and otherwise left out, as
+    /// pyftsubset and hb-subset leave it out. Without it, a run that starts with a mark (Thai, or Latin with a combining mark)
+    /// shapes as the bare mark, where the full face puts it on a dotted circle.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="subset-dotted-circle"/>
+    /// </example>
+    public bool KeepDottedCircle { get; init; }
 
     /// <summary>
     /// Gets whether a variable face's subset stays variable, with every axis of the full face that <see cref="Variations"/> does not
@@ -256,7 +268,7 @@ public static class FontSubsetter
         return [.. glyphs];
     }
 
-    /// <summary>The characters <see cref="GlyphsFor"/> takes the glyphs of: the given ones with the shaper's stand-ins for them.</summary>
+    /// <summary>Whether the shaper may insert a dotted circle for the characters: null, or a script with broken clusters.</summary>
     private static bool MayNeedDottedCircle(IReadOnlyCollection<int>? characters)
     {
         if (characters is null)
@@ -267,9 +279,7 @@ public static class FontSubsetter
         // An array is walked as a span, without an enumerator.
         foreach (int c in characters is int[] array ? array : [.. characters])
         {
-            if (c is 0x200C or 0x200D or 0x034F or 0x25CC ||
-                UnicodeData.GetGeneralCategory(c) is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark or System.Globalization.UnicodeCategory.EnclosingMark ||
-                ShaperSelector.MayInsertDottedCircle(UnicodeData.GetScript(c)))
+            if (c == 0x25CC || ShaperSelector.MayInsertDottedCircle(UnicodeData.GetScript(c)))
             {
                 return true;
             }
@@ -278,6 +288,7 @@ public static class FontSubsetter
         return false;
     }
 
+    /// <summary>The characters <see cref="GlyphsFor"/> takes the glyphs of: the given ones with the shaper's stand-ins for them.</summary>
     internal static HashSet<int> CharactersFor(Typeface face, IEnumerable<int> codePoints)
     {
         var codes = new HashSet<int>();
@@ -555,7 +566,7 @@ public static class FontSubsetter
         {
             // The shaper puts a dotted circle before a mark that starts a run and into a syllabic script's broken cluster, so the
             // subset keeps it to shape as the face does, unless the characters it is cut for can make neither.
-            if (face.TryGetGlyph(0x25CC, out ushort dottedCircle) && MayNeedDottedCircle(options.Characters))
+            if (face.TryGetGlyph(0x25CC, out ushort dottedCircle) && (options.KeepDottedCircle || MayNeedDottedCircle(options.Characters)))
             {
                 wanted.Add(dottedCircle);
             }
