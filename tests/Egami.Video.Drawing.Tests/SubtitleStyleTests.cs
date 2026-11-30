@@ -690,6 +690,35 @@ public class SubtitleStyleTests
     }
 
     [Fact]
+    public void UnderlinesRunThroughDescenders()
+    {
+        // FFmpeg 8.1's subtitles filter (libass) draws an underline straight through g, j, p, q and y: no gaps around the ink.
+        using Raster<Rgba8> plain = Render(Cue("gjpqy", Style(font: "Roboto", size: 100, alignment: 7, marginL: 100, marginV: 100)));
+        using Raster<Rgba8> underlined = Render(Cue("gjpqy", Style(font: "Roboto", size: 100, underline: 1, alignment: 7, marginL: 100, marginV: 100)));
+        int line = 0, most = 0;
+        for (int y = 0; y < underlined.Height; y++)
+        {
+            Span<Rgba8> a = plain.Row(y), b = underlined.Row(y);
+            int changed = 0;
+            for (int x = 0; x < b.Length; x++)
+            {
+                changed += b[x].R > 127 && a[x].R <= 127 ? 1 : 0;
+            }
+
+            (line, most) = changed > most ? (y, changed) : (line, most);
+        }
+
+        Span<Rgba8> row = underlined.Row(line);
+        int pieces = 0;
+        for (int x = 1; x < row.Length; x++)
+        {
+            pieces += row[x].R > 127 && row[x - 1].R <= 127 ? 1 : 0;
+        }
+
+        Assert.Equal(1, pieces);
+    }
+
+    [Fact]
     public void LetterSpacingLeavesGapsInUnderlines()
     {
         // libass underlines each glyph's own advance, so the spacing after each glyph stays open.
