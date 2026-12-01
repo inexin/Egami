@@ -477,6 +477,24 @@ public class Barcodes
     }
 
     [Fact]
+    public void RmqrOnNarrowLabel()
+    {
+        #region barcode-rmqr-label
+        // A strip 72 pixels high: a 7-module-high rMQR code at 6 pixels a module, quiet zone included, then read back.
+        Barcode code = Barcode.Rmqr("CABLE 07-A12", new RmqrOptions { Size = RmqrSize.R7x59 });
+        using Raster<Gray8> strip = Raster.Create(400, 72, new Gray8(255));
+        using (RasterCanvas<Gray8> canvas = strip.CreateCanvas())
+        {
+            canvas.DrawBarcode(code, new Vector2(10, 3), moduleSize: 6, Rgba8.Black);
+        }
+
+        BarcodeResult? read = strip.ReadBarcode();
+        #endregion
+        Assert.Equal("CABLE 07-A12", read?.Text);
+        Assert.Equal(BarcodeFormat.Rmqr, read?.Format);
+    }
+
+    [Fact]
     public void SaveAsSvg()
     {
         string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"egami-doc-{Guid.NewGuid():N}.svg");
