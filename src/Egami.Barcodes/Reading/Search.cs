@@ -114,6 +114,11 @@ internal static class Search
             jobs.Add(() => Pdf417Detector.Detect(local, inverted ? image.Inverted() : image, effort, offset));
         }
 
+        if ((formats & BarcodeFormat.MicroPdf417) != 0)
+        {
+            jobs.Add(() => MicroPdf417Detector.Detect(local, inverted ? image.Inverted() : image, effort, offset));
+        }
+
         return jobs;
     }
 

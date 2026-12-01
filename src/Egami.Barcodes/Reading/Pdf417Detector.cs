@@ -9,7 +9,11 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class Pdf417Detector
 {
-    private readonly record struct Hit(int Line, Vector2 Point, float Unit);
+    /// <summary>A pattern found on a scan line: the line's number, the pattern's edge, its module width in pixels and, for MicroPDF417, its row address pattern.</summary>
+    internal readonly record struct Hit(int Line, Vector2 Point, float Unit, int Rap = 0);
+
+    /// <summary>Looks at one scan line: its runs in half-pixel samples, whether the first is dark (0) or light (1), where each starts along the line in pixels, the line's origin and its number.</summary>
+    internal delegate void LineVisitor(ReadOnlySpan<int> runs, int firstDark, List<float> at, Vector2 origin, int line);
 
     public static List<Found> Detect(BitImage bits, LuminanceImage image, int effort, Vector2 offset)
     {
@@ -51,65 +55,21 @@ internal static class Pdf417Detector
     {
         var starts = new List<Hit>();
         var stops = new List<Hit>();
-        var runs = new List<int>();
-        var at = new List<float>();
-        var n = new Vector2(-u.Y, u.X);
-        Vector2[] box = [new(0, 0), new(bits.Width, 0), new(bits.Width, bits.Height), new(0, bits.Height)];
-        float minN = box.Min(p => Vector2.Dot(p, n)), maxN = box.Max(p => Vector2.Dot(p, n));
-        float minU = box.Min(p => Vector2.Dot(p, u)), maxU = box.Max(p => Vector2.Dot(p, u));
-        int line = 0;
-        for (float o = minN + 0.5f; o < maxN; o += spacing, line++)
+        Scan(bits, u, spacing, (span, firstDark, at, origin, line) =>
         {
-            // Runs along the line in half-pixel samples; at[i] is where run i starts, in pixels along the line.
-            runs.Clear();
-            at.Clear();
-            bool? previous = null;
-            for (float t = minU; t < maxU; t += 0.5f)
-            {
-                Vector2 p = (n * o) + (u * t);
-                if ((uint)(int)p.X >= (uint)bits.Width || (uint)(int)p.Y >= (uint)bits.Height || p.X < 0 || p.Y < 0)
-                {
-                    if (previous is not null)
-                    {
-                        break;
-                    }
-
-                    continue;
-                }
-
-                bool dark = bits[(int)p.X, (int)p.Y];
-                if (dark == previous)
-                {
-                    runs[^1]++;
-                }
-                else
-                {
-                    runs.Add(1);
-                    at.Add(t);
-                    previous = dark;
-                }
-            }
-
-            if (runs.Count < 17)
-            {
-                continue;
-            }
-
-            int firstDark = bits.IsDark((int)((n * o) + (u * at[0])).X, (int)((n * o) + (u * at[0])).Y) ? 0 : 1;
-            ReadOnlySpan<int> span = [.. runs];
             for (int s = firstDark; s + 9 <= span.Length; s += 2)
             {
                 if (Pdf417Decoder.IsStart(span.Slice(s, 8)))
                 {
-                    starts.Add(new Hit(line, (n * o) + (u * at[s]), Unit(span.Slice(s, 8), 17)));
+                    starts.Add(new Hit(line, origin + (u * at[s]), Unit(span.Slice(s, 8), 17)));
                 }
                 else if (Pdf417Decoder.IsStop(span.Slice(s, 9)))
                 {
                     float end = s + 9 < at.Count ? at[s + 9] : at[s + 8] + (span[s + 8] * 0.5f);
-                    stops.Add(new Hit(line, (n * o) + (u * end), Unit(span.Slice(s, 9), 18)));
+                    stops.Add(new Hit(line, origin + (u * end), Unit(span.Slice(s, 9), 18)));
                 }
             }
-        }
+        });
 
         var results = new List<Found>();
         if (starts.Count < 3 && stops.Count < 3)
@@ -191,8 +151,60 @@ internal static class Pdf417Detector
         return results;
     }
 
+    /// <summary>Scans the image along parallel lines in one direction, <paramref name="spacing"/> pixels apart, and visits each line of 17 runs or more.</summary>
+    internal static void Scan(BitImage bits, Vector2 u, int spacing, LineVisitor visit)
+    {
+        var runs = new List<int>();
+        var at = new List<float>();
+        var n = new Vector2(-u.Y, u.X);
+        Vector2[] box = [new(0, 0), new(bits.Width, 0), new(bits.Width, bits.Height), new(0, bits.Height)];
+        float minN = box.Min(p => Vector2.Dot(p, n)), maxN = box.Max(p => Vector2.Dot(p, n));
+        float minU = box.Min(p => Vector2.Dot(p, u)), maxU = box.Max(p => Vector2.Dot(p, u));
+        int line = 0;
+        for (float o = minN + 0.5f; o < maxN; o += spacing, line++)
+        {
+            // Runs along the line in half-pixel samples; at[i] is where run i starts, in pixels along the line.
+            runs.Clear();
+            at.Clear();
+            bool? previous = null;
+            for (float t = minU; t < maxU; t += 0.5f)
+            {
+                Vector2 p = (n * o) + (u * t);
+                if ((uint)(int)p.X >= (uint)bits.Width || (uint)(int)p.Y >= (uint)bits.Height || p.X < 0 || p.Y < 0)
+                {
+                    if (previous is not null)
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                bool dark = bits[(int)p.X, (int)p.Y];
+                if (dark == previous)
+                {
+                    runs[^1]++;
+                }
+                else
+                {
+                    runs.Add(1);
+                    at.Add(t);
+                    previous = dark;
+                }
+            }
+
+            if (runs.Count < 17)
+            {
+                continue;
+            }
+
+            int firstDark = bits.IsDark((int)((n * o) + (u * at[0])).X, (int)((n * o) + (u * at[0])).Y) ? 0 : 1;
+            visit([.. runs], firstDark, at, n * o, line);
+        }
+    }
+
     /// <summary>How far a point can go in a direction before it leaves the image.</summary>
-    private static float Reach(BitImage bits, Vector2 from, Vector2 direction)
+    internal static float Reach(BitImage bits, Vector2 from, Vector2 direction)
     {
         float reach = float.MaxValue;
         if (direction.X > 1e-4f)
@@ -232,7 +244,7 @@ internal static class Pdf417Detector
     }
 
     /// <summary>The module width of runs that span a known number of modules, in pixels.</summary>
-    private static float Unit(ReadOnlySpan<int> runs, int modules)
+    internal static float Unit(ReadOnlySpan<int> runs, int modules)
     {
         int total = 0;
         foreach (int r in runs)
@@ -243,8 +255,8 @@ internal static class Pdf417Detector
         return total * 0.5f / modules;
     }
 
-    /// <summary>Groups hits that lie near each other on nearby lines: the hits on one pattern's edge.</summary>
-    private static List<List<Hit>> Group(List<Hit> hits, int spacing)
+    /// <summary>Groups hits that lie near each other on nearby lines, within <paramref name="units"/> modules: the hits on one pattern's edge.</summary>
+    internal static List<List<Hit>> Group(List<Hit> hits, int spacing, float units = 4)
     {
         int[] parent = [.. Enumerable.Range(0, hits.Count)];
         int Find(int x)
@@ -261,7 +273,7 @@ internal static class Pdf417Detector
         // Hits are ordered by line; join each to the hits a few lines on whose points are close.
         for (int i = 0; i < hits.Count; i++)
         {
-            float reach = Math.Max(spacing * 3, hits[i].Unit * 4);
+            float reach = Math.Max(spacing * 3, hits[i].Unit * units);
             for (int j = i + 1; j < hits.Count && hits[j].Line - hits[i].Line <= 4; j++)
             {
                 if (Vector2.Distance(hits[i].Point, hits[j].Point) <= reach)
@@ -373,7 +385,7 @@ internal static class Pdf417Detector
     }
 
     /// <summary>The gray level at a point between pixel centers, interpolated from the four around it.</summary>
-    private static byte Bilinear(LuminanceImage image, float x, float y)
+    internal static byte Bilinear(LuminanceImage image, float x, float y)
     {
         x -= 0.5f;
         y -= 0.5f;
@@ -391,7 +403,7 @@ internal static class Pdf417Detector
     /// (negative: behind it), until it turns light: near the symbol's corners a slanted scan line leaves the symbol before it
     /// crosses the whole pattern, so the hits stop short of the ends. Also returns the module width across the edge.
     /// </summary>
-    private static (Vector2 Top, Vector2 Bottom, float Unit)? Edge(BitImage bits, List<Hit> hits, Vector2 u, int spacing, float bar)
+    internal static (Vector2 Top, Vector2 Bottom, float Unit)? Edge(BitImage bits, List<Hit> hits, Vector2 u, int spacing, float bar)
     {
         List<Vector2> points = [.. hits.Select(h => h.Point)];
         float unit = hits.Select(h => h.Unit).Order().ElementAt(hits.Count / 2);
