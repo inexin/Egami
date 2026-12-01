@@ -153,7 +153,15 @@ internal static class Pdf417Decoder
     }
 
     /// <summary>Rounds 8 run widths to module widths summing to 17 and looks the pattern up; returns the cluster index times 1024 plus the value.</summary>
-    private static int? Codeword(ReadOnlySpan<int> runs)
+    internal static int? Codeword(ReadOnlySpan<int> runs) =>
+        Pattern(runs, 17, 6) is int pattern && s_lookup.Value.TryGetValue(pattern >> 1, out int found) ? found : null;
+
+    /// <summary>
+    /// Rounds run widths (dark first) to module widths of 1 to <paramref name="widest"/> summing to <paramref name="modules"/>,
+    /// moving the module the rounding got most wrong until the sum is right; returns the modules as bits, dark as 1, first
+    /// module highest.
+    /// </summary>
+    internal static int? Pattern(ReadOnlySpan<int> runs, int modules, int widest)
     {
         int total = 0;
         foreach (int r in runs)
@@ -161,29 +169,29 @@ internal static class Pdf417Decoder
             total += r;
         }
 
-        if (total < 17 * 0.8f)
+        if (total < modules * 0.8f)
         {
             return null;
         }
 
-        Span<int> widths = stackalloc int[8];
-        Span<float> error = stackalloc float[8];
+        Span<int> widths = stackalloc int[runs.Length];
+        Span<float> error = stackalloc float[runs.Length];
         int sum = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < runs.Length; i++)
         {
-            float exact = runs[i] * 17f / total;
-            widths[i] = Math.Clamp((int)MathF.Round(exact), 1, 6);
+            float exact = runs[i] * (float)modules / total;
+            widths[i] = Math.Clamp((int)MathF.Round(exact), 1, widest);
             error[i] = exact - widths[i];
             sum += widths[i];
         }
 
-        while (sum != 17)
+        while (sum != modules)
         {
             int pick = -1;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < runs.Length; i++)
             {
-                bool can = sum < 17 ? widths[i] < 6 : widths[i] > 1;
-                if (can && (pick < 0 || (sum < 17 ? error[i] > error[pick] : error[i] < error[pick])))
+                bool can = sum < modules ? widths[i] < widest : widths[i] > 1;
+                if (can && (pick < 0 || (sum < modules ? error[i] > error[pick] : error[i] < error[pick])))
                 {
                     pick = i;
                 }
@@ -194,14 +202,14 @@ internal static class Pdf417Decoder
                 return null;
             }
 
-            int step = sum < 17 ? 1 : -1;
+            int step = sum < modules ? 1 : -1;
             widths[pick] += step;
             error[pick] -= step;
             sum += step;
         }
 
         int pattern = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < runs.Length; i++)
         {
             for (int k = 0; k < widths[i]; k++)
             {
@@ -209,7 +217,7 @@ internal static class Pdf417Decoder
             }
         }
 
-        return s_lookup.Value.TryGetValue(pattern >> 1, out int found) ? found : null;
+        return pattern;
     }
 
     /// <summary>Puts lines together into a symbol and decodes it.</summary>
@@ -375,11 +383,19 @@ internal static class Pdf417Decoder
     private const string Mixed = "0123456789&\r\t,:#-.$/+%*=^";
     private const string Punctuation = ";<>@[\\]_`~!\r\t,:\n-.$/\"|*()?{}'";
 
-    /// <summary>Decodes the data codewords after the length descriptor.</summary>
-    internal static DecodedData? Parse(ReadOnlySpan<int> codewords)
+    /// <summary>
+    /// Decodes the data codewords after the length descriptor; for MicroPDF417 (<paramref name="micro"/>), which has none, all
+    /// the data codewords, starting in byte compaction (ISO/IEC 24728 5.4.3).
+    /// </summary>
+    internal static DecodedData? Parse(ReadOnlySpan<int> codewords, bool micro = false)
     {
         var text = new TextBuilder();
         int mode = TextMode, i = 0, subMode = 0;
+        if (micro && codewords.Length > 0 && codewords[0] < 900)
+        {
+            i = Bytes(codewords, 0, false, text);
+            mode = ByteMode;
+        }
         while (i < codewords.Length)
         {
             int cw = codewords[i];
@@ -449,7 +465,7 @@ internal static class Pdf417Decoder
         }
 
         (string result, IReadOnlyList<Gs1ElementString>? elements) = text.Result();
-        return new DecodedData(BarcodeFormat.Pdf417, result, text.Bytes) { Eci = text.Eci, Gs1 = elements };
+        return new DecodedData(micro ? BarcodeFormat.MicroPdf417 : BarcodeFormat.Pdf417, result, text.Bytes) { Eci = text.Eci, Gs1 = elements };
     }
 
     private static int Bytes(ReadOnlySpan<int> codewords, int i, bool allGroups, TextBuilder text)

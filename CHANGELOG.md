@@ -105,6 +105,12 @@ Variable subsets.
 - `BarcodeResult.Version`, `ErrorLevel` and `SymbolSize` say what kind of 2D symbol was read: the QR, Micro QR or rMQR
   version and level, the PDF417 security level and its data columns and rows, the Aztec layers and share of check
   codewords, and the grid size in modules.
+- `Barcode.MicroPdf417` and `MicroPdf417Options` write MicroPDF417 (ISO/IEC 24728) from text or bytes: all 34 sizes in 1 to 4
+  columns, PDF417's text, numeric and byte compaction and ECI. Without options the size is the one zint picks. The symbols
+  equal zint's. `Barcode.Create` makes it.
+- MicroPDF417 is read, in photos too (turned, in slight perspective, light on dark), with `BarcodeFormat.MicroPdf417`, which
+  `Matrix` and `All` do not include: reads look for it only when asked. `Version` gives its size (1 to 34), `ErrorLevel` the
+  share of check codewords and `SymbolSize` its columns and rows.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 

@@ -201,3 +201,18 @@ static Egami.Barcodes.Barcode.Rmqr(string! text, Egami.Barcodes.RmqrOptions? opt
 static Egami.Barcodes.RmqrOptions.Default.get -> Egami.Barcodes.RmqrOptions!
 static Egami.Barcodes.RmqrOptions.operator !=(Egami.Barcodes.RmqrOptions? left, Egami.Barcodes.RmqrOptions? right) -> bool
 static Egami.Barcodes.RmqrOptions.operator ==(Egami.Barcodes.RmqrOptions? left, Egami.Barcodes.RmqrOptions? right) -> bool
+Egami.Barcodes.BarcodeFormat.MicroPdf417 = 8388608 -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.MicroPdf417Options
+Egami.Barcodes.MicroPdf417Options.<Clone>$() -> Egami.Barcodes.MicroPdf417Options!
+Egami.Barcodes.MicroPdf417Options.Columns.get -> int?
+Egami.Barcodes.MicroPdf417Options.Columns.init -> void
+Egami.Barcodes.MicroPdf417Options.Equals(Egami.Barcodes.MicroPdf417Options? other) -> bool
+Egami.Barcodes.MicroPdf417Options.MicroPdf417Options() -> void
+override Egami.Barcodes.MicroPdf417Options.Equals(object? obj) -> bool
+override Egami.Barcodes.MicroPdf417Options.GetHashCode() -> int
+override Egami.Barcodes.MicroPdf417Options.ToString() -> string!
+static Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan<byte> data, Egami.Barcodes.MicroPdf417Options? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.MicroPdf417(string! text, Egami.Barcodes.MicroPdf417Options? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.MicroPdf417Options.Default.get -> Egami.Barcodes.MicroPdf417Options!
+static Egami.Barcodes.MicroPdf417Options.operator !=(Egami.Barcodes.MicroPdf417Options? left, Egami.Barcodes.MicroPdf417Options? right) -> bool
+static Egami.Barcodes.MicroPdf417Options.operator ==(Egami.Barcodes.MicroPdf417Options? left, Egami.Barcodes.MicroPdf417Options? right) -> bool
