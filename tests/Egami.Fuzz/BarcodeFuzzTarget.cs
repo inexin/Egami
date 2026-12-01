@@ -13,8 +13,9 @@ namespace Egami.Fuzz;
 /// documents, and every symbol it makes must read back, rendered pure, as the text it was given. The reader target takes a
 /// small luminance image (effort, flags, width, then the pixels) and must never throw. The rMQR reader target (round 3, stage
 /// A) takes a version byte, a flags byte and bits that damage a valid symbol of that size, then decodes the grid, reads it
-/// rendered with the search and parses the bits as rMQR data codewords: none may throw. The MaxiCode reader target (round 3,
-/// stage D) does the same for MaxiCode.
+/// rendered with the search and parses the bits as rMQR data codewords: none may throw. The MicroPDF417 reader target (stage B)
+/// does the same with a columns-and-length byte, a flags byte and bits that damage a valid symbol, reading it rendered pure or
+/// with the search, and parses the bytes as data codewords. The MaxiCode reader target (stage D) does the same for MaxiCode.
 /// </summary>
 internal static class BarcodeFuzzTarget
 {
@@ -63,6 +64,9 @@ internal static class BarcodeFuzzTarget
                     break;
                 case "pdf417":
                     barcode = Barcode.Pdf417(text, new Pdf417Options { Compact = (o & 1) != 0, ErrorLevel = (o & 2) != 0 ? (o >> 2) % 9 : null, Columns = (o & 128) != 0 ? 1 + ((o >> 2) % 30) : null });
+                    break;
+                case "micropdf417":
+                    barcode = Barcode.MicroPdf417(text, new MicroPdf417Options { Columns = (o & 4) != 0 ? 1 + (o & 3) : null });
                     break;
                 case "aztec":
                     barcode = (o & 8) != 0
@@ -229,6 +233,42 @@ internal static class BarcodeFuzzTarget
         // The bytes after the flags as data codewords.
         int[] codewords = [.. data.AsSpan(1).ToArray().Select(b => b & 0x3F)];
         _ = MaxiCodeDecoder.Parse(codewords);
+    }
+
+    public static void MicroPdf417Read(byte[] data)
+    {
+        if (data.Length < 2)
+        {
+            return;
+        }
+
+        // Digits in 1 to 4 columns, as many as the first byte's upper bits say (up to what one column holds): they pick the rows.
+        int columns = 1 + (data[0] & 3), flags = data[1];
+        Barcode symbol = Barcode.MicroPdf417(new string('7', 1 + ((data[0] >> 2) % (14 * columns))), new MicroPdf417Options { Columns = columns });
+        int width = symbol.Modules.Width, height = symbol.Modules.Height;
+        bool[] modules = new bool[width * height];
+        for (int i = 0; i < modules.Length; i++)
+        {
+            int bit = 16 + i;
+            bool flip = (bit >> 3) < data.Length && ((data[bit >> 3] >> (bit & 7)) & 1) != 0;
+            modules[i] = symbol.Modules[i % width, i / width] ^ flip;
+        }
+
+        var grid = BarcodeModules.Create(width, height, modules);
+        using (Raster<Gray8> raster = Barcode.FromModules(BarcodeFormat.MicroPdf417, grid).ToRaster(pixelsPerModule: 2 + ((flags >> 2) & 1)))
+        {
+            _ = raster.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.MicroPdf417, PureBarcode = (flags & 8) != 0, TryInverted = (flags & 16) != 0 });
+        }
+
+        // The bytes after the header in pairs as data codewords (0 to 928).
+        int count = Math.Min((data.Length - 2) / 2, 150);
+        int[] codewords = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            codewords[i] = ((data[2 + (2 * i)] << 8) | data[3 + (2 * i)]) % 929;
+        }
+
+        _ = Pdf417Decoder.Parse(codewords, micro: true);
     }
 
     public static void Read(byte[] data)

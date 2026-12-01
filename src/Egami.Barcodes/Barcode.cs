@@ -60,7 +60,7 @@ public sealed partial class Barcode
         {
             BarcodeFormat.Qr => 4,
             BarcodeFormat.MicroQr or BarcodeFormat.Rmqr => 2,
-            BarcodeFormat.DataMatrix or BarcodeFormat.MaxiCode => 1,
+            BarcodeFormat.DataMatrix or BarcodeFormat.MicroPdf417 or BarcodeFormat.MaxiCode => 1,
             BarcodeFormat.Pdf417 => 2,
             BarcodeFormat.Aztec => 0,
             BarcodeFormat.Code128 or BarcodeFormat.Code39 or BarcodeFormat.Itf or BarcodeFormat.Code93 or BarcodeFormat.Codabar => 10,
@@ -74,7 +74,7 @@ public sealed partial class Barcode
             BarcodeFormat.AustraliaPost => 11,
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown barcode format."),
         };
-        bool grid = format is BarcodeFormat.Qr or BarcodeFormat.MicroQr or BarcodeFormat.Rmqr or BarcodeFormat.DataMatrix or BarcodeFormat.Pdf417 or BarcodeFormat.Aztec or BarcodeFormat.MaxiCode || (format & BarcodeFormat.Postal) != 0;
+        bool grid = format is BarcodeFormat.Qr or BarcodeFormat.MicroQr or BarcodeFormat.Rmqr or BarcodeFormat.DataMatrix or BarcodeFormat.Pdf417 or BarcodeFormat.MicroPdf417 or BarcodeFormat.Aztec or BarcodeFormat.MaxiCode || (format & BarcodeFormat.Postal) != 0;
         if (modules.IsHexagonal != (format == BarcodeFormat.MaxiCode))
         {
             throw new ArgumentException(modules.IsHexagonal ? $"{format} has square modules; these are hexagons." : "MaxiCode's modules are hexagons.", nameof(modules));

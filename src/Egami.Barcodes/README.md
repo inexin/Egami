@@ -4,8 +4,8 @@ Egami.Barcodes writes and reads barcodes.
 
 - Writes 1D, 2D and postal (Japan Post, USPS Intelligent Mail, Royal Mail, KIX and Australia Post) barcodes and draws them onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG output, or onto
   rasters.
-- Writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, Aztec Code, MaxiCode and
-  the common linear symbologies.
+- Writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417, Aztec Code,
+  MaxiCode and the common linear symbologies.
 - Reads 1D and 2D barcodes from rasters, in photos too, with the symbol's version, level and size.
 
 See the [barcodes guide](https://inexin.github.io/Egami/v1/articles/guides/barcodes.html), and the

@@ -334,6 +334,9 @@ transcribed through zint's backend library (zint 2.16.0, BSD-3), whose frontends
   `src/Egami.Barcodes/Matrix/RmqrEncoder.cs`.
 - MaxiCode's module sequence and the Code Set and value of each byte (ISO/IEC 16023 Figure 5 and Annex A; zint
   `backend/maxicode.h`), in `src/Egami.Barcodes/Matrix/MaxiCodeTables.cs`.
+- MicroPDF417 sizes, row address patterns, the patterns each size starts with, and the size zint picks for a number of
+  codewords (ISO/IEC 24728 Tables 1, 10, 11 and 12; zint `backend/pdf417_tabs.h` and `backend/pdf417.c`), in
+  `src/Egami.Barcodes/Matrix/MicroPdf417Tables.cs`.
 
 Egami's Data Matrix encodation (`src/Egami.Barcodes/Matrix/DataMatrixEncoder.cs`) is translated from zint's minimal
 encodation in `backend/dmatrix.c` (itself based on Alex Geller's algorithm), with its end-of-data rules, padding, block

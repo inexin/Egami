@@ -107,6 +107,12 @@ public enum BarcodeFormat
     Rmqr = 1 << 22,
 
     /// <summary>
+    /// MicroPDF417 (ISO/IEC 24728), 1 to 4 data columns of PDF417 codewords between row address patterns, without start and
+    /// stop patterns; quiet zone 1 module. Read only when asked for: it is not in <see cref="Matrix"/> or <see cref="All"/>.
+    /// </summary>
+    MicroPdf417 = 1 << 23,
+
+    /// <summary>
     /// MaxiCode (ISO/IEC 16023), 33 rows of hexagons around a bullseye, about 1 inch square; quiet zone 1 module. In
     /// <see cref="Matrix"/>, so read with the default options.
     /// </summary>
