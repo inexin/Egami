@@ -100,6 +100,13 @@ Variable subsets.
   `Dicom.BurnedInAnnotation` warning says when an image may show burned-in text that was not blacked out. `Attributes` and
   `Keep` set or keep attributes by keyword.
 
+## Egami.Cli 1.6.0 (unreleased)
+
+- `egami dicom anonymize` (preview) de-identifies DICOM files with `DicomAnonymizer`: files, globs and folders (with
+  `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
+  the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
+  inputs that would write one file stop the command before it writes. `egami mcp` serves it as the `dicom_anonymize` tool.
+
 ## Egami.Heic 1.6.0 (unreleased)
 
 - The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),

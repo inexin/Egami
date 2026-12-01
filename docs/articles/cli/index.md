@@ -6,7 +6,7 @@ WMF, EMF and [Egami.Formats.Extended](../formats/extended.md)'s PCX, SGI, Sun ra
 KTX, DPX, Cineon, FITS and camera RAW included. It has three layers:
 
 - **Single commands** for everyday jobs: `info`, `convert`, `resize`, `thumbnail`, `crop`, `rotate`, `flip`, `auto-orient`,
-  `compare`, `stats`, `frames`, `metadata`, `color`, `text`, `overlay`, `montage`, `trace`, `font` and `formats`.
+  `compare`, `stats`, `frames`, `metadata`, `color`, `text`, `overlay`, `montage`, `trace`, `font`, `dicom` and `formats`.
 - **`run`**, which chains any number of steps over each image. Every Egami operation is a step, and the same steps can be
   saved as a JSON workflow file.
 - **Batches**: every command takes many files, globs and folders, and works on several at once.
@@ -281,6 +281,31 @@ egami font subset NotoSans-Regular.ttf --text-file "site/**/*.html" -o web/NotoS
 egami font subset NotoSans-Regular.ttf --unicodes U+0020-007E,U+00A0-00FF --no-layout -o latin1.woff2
 egami font subset RobotoFlex.ttf --text "Headline" --variation wght=800 -o headline.woff2
 egami font info NotoSans-Regular.ttf --json
+```
+
+## DICOM anonymization
+
+`dicom anonymize` (in preview, like DICOM itself) de-identifies DICOM files with
+[DicomAnonymizer](../formats/dicom.md#anonymization): the PS3.15 basic profile, with the profile's options as flags. It takes
+files, globs and folders; with `--recursive` a folder gives every `.dcm`, `.dicom` or `.dic` file and every file that starts as
+DICOM does, whatever its name, but not `DICOMDIR`.
+
+- `--key` names a file whose bytes (16 or more) are the key; `--save-key` writes the random key a run drew. The same key maps
+  every UID, the Patient ID pseudonym and the date shift the same way, so files of one study anonymized in several runs stay
+  linked. Without either, every run draws a new key.
+- `--retain safe-private,uids,device-identity,institution-identity,patient-characteristics` keeps what those options keep, and
+  `--dates full` or `--dates modified` keeps dates or shifts them all by whole days.
+- `--region x,y,width,height` (with `@frame` for one frame) blacks out burned-in text and writes the pixels again losslessly.
+  A warning names each file whose pixels may still show burned-in text.
+- `--set PatientID=TRIAL-007` gives an attribute a value after the profile; `--keep StudyDescription` keeps one as it is.
+
+The Clean options (descriptors, structured content, graphics) need code that reads the text, so they are the library's, not
+the command's. Series often name their files alike, so `-o "anon/{dir}/{name}.dcm"` keeps the folders; egami refuses outputs
+that would clash.
+
+```sh
+egami dicom anonymize study/ -r -o "anon/{dir}/{name}.dcm" --save-key study.key --dates modified
+egami dicom anonymize "more/*.dcm" -o anon-more/ --key study.key --dates modified --set PatientID=TRIAL-007
 ```
 
 ## Other tools

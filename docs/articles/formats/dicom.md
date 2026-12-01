@@ -217,6 +217,9 @@ turns the whole dataset into UTF-8 (`ISO_IR 192`). Other warnings: `Dicom.CleanV
 VR), `Dicom.BadDate` (a date to move that is not a full date; it gets the basic action) and `Dicom.NoPixelData`. The
 anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.
 
+The `egami` command runs the anonymizer over files and folders, with the options as flags and the key from a file: see
+[DICOM anonymization](../cli/index.md#dicom-anonymization) for `egami dicom anonymize`.
+
 ## Detection and probing
 
 Registered with `WithDicom()`, DICOM files are found by the DICM prefix at byte 128, and `Raster.Probe` gives the size, the

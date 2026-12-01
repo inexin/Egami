@@ -52,6 +52,7 @@ Commands:
   montage <inputs>                  Lay images out on a contact sheet: a grid of tiles, optionally labeled with their file names.
   trace <inputs>                    Trace images into vector shapes (logos, line art, scans, posters, photos, pixel art) and write them as SVG.
   font                              Convert fonts to WOFF2, WOFF or back to TTF/OTF, subset them to the characters a page uses, and describe them.
+  dicom                             Work on DICOM files (in preview: the command and its options may change in any minor release).
   formats <format>                  List the formats egami reads and writes, or one format's writer settings for --set.
   mcp                               Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked.
 

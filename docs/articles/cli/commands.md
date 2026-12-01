@@ -58,6 +58,7 @@ Commands:
   montage <inputs>                  Lay images out on a contact sheet: a grid of tiles, optionally labeled with their file names.
   trace <inputs>                    Trace images into vector shapes (logos, line art, scans, posters, photos, pixel art) and write them as SVG.
   font                              Convert fonts to WOFF2, WOFF or back to TTF/OTF, subset them to the characters a page uses, and describe them.
+  dicom                             Work on DICOM files (in preview: the command and its options may change in any minor release).
   formats <format>                  List the formats egami reads and writes, or one format's writer settings for --set.
   mcp                               Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked.
 ```
@@ -947,6 +948,52 @@ Options:
   --json                               Write JSON, with every name, table and block, and the coverage as a CSS unicode-range.
   -r, --recursive                      Take every font in folders given as inputs, at any depth.
   -j, --jobs <count>                   How many files to read at once; 0 (the default) for one per processor.
+  --fail-fast                          Stop at the first file that fails.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+```
+
+## dicom
+
+```text
+Description:
+  Work on DICOM files (in preview: the command and its options may change in any minor release).
+
+Usage:
+  egami dicom [command] [options]
+
+Options:
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+
+Commands:
+  anonymize <inputs>  De-identify DICOM files under the PS3.15 Basic Application Level Confidentiality Profile and the options asked for: identifying attributes go or get dummy values, UIDs map to new ones from the key, and the file records what was done. Text in descriptions and burned into pixels is not read: give --region for burned-in text.
+```
+
+### dicom anonymize
+
+```text
+Description:
+  De-identify DICOM files under the PS3.15 Basic Application Level Confidentiality Profile and the options asked for: identifying attributes go or get dummy values, UIDs map to new ones from the key, and the file records what was done. Text in descriptions and burned into pixels is not read: give --region for burned-in text.
+
+Usage:
+  egami dicom anonymize <inputs>... [options]
+
+Arguments:
+  <inputs>  DICOM files, globs (*, ?, **), folders with --recursive (every .dcm, .dicom or .dic file, and every file that starts as DICOM does), or - for standard input.
+
+Options:
+  -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index} (out/{dir}/{name}.dcm keeps a tree's folders), or - for standard output.
+  --key <file>                         A file whose bytes (at least 16) are the key: the same key maps every UID and shifts every date the same way in every run, so a study anonymized in parts stays linked. Keep it secret.
+  --save-key <file>                    Without --key, write the random key this run used to this file, to anonymize more of the same study later.
+  --retain <options>                   Profile options that keep more, comma-separated: safe-private, uids, device-identity, institution-identity, patient-characteristics.
+  --dates <how>                        remove (the default: dates and times go, as the basic profile says), full (keep them), or modified (shift them all by the same whole days, from the key and the patient).
+  --region <x,y,w,h[@frame]>           A rectangle of burned-in text to black out, as x,y,width,height, on every frame or on one frame as x,y,width,height@frame (from 0); the pixels are written again losslessly and Burned In Annotation becomes NO. Repeat for more.
+  --set <Keyword=value>                Give an attribute a value after the profile, by its PS3.6 keyword, such as PatientID=TRIAL-007. Repeat for more.
+  --keep <keywords>                    Keep attributes as they are, by PS3.6 keyword, comma-separated or repeated, such as --keep StudyDescription,BodyPartExamined.
+  -r, --recursive                      Take every DICOM file in folders given as inputs, at any depth.
+  -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                           Allow outputs to replace their inputs.
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
