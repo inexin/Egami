@@ -5,6 +5,13 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 
+- `ParagraphStyle.EllipsisPosition` says where the ellipsis cuts the last line kept by `MaxLines` or `MaxHeight`: at its
+  `End` (the default, unchanged), at its `Start`, in its `Middle`, or before a path's file name (`Path`, as Windows
+  `DT_PATH_ELLIPSIS` cuts). The last three show the end of the text, back to the last hard break at most, and fill the width
+  from both ends; the line is ordered as if the ellipsis stood in the text, so a Latin path in a Hebrew paragraph reads in
+  order. `HiddenRange` stays one range, now in the middle of the text; carets in it sit at the ellipsis, a hit on the
+  ellipsis's trailing half gives its end, and `Canvas.DrawTextLayout` gives the ellipsis the hidden text as its ActualText.
+  `egami montage --ellipsis-at end|start|middle|path` picks where long labels are cut (middle, as before).
 - `ParagraphStyle.LineHeightStep` rounds every line box up to a whole multiple of the step, the extra split half above and
   half below, as on a word processor's document grid (the idea of CSS Rhythmic Sizing's `line-height-step`). It applies
   after the `Strut` and before `MaxHeight` and `TrimEdges`.

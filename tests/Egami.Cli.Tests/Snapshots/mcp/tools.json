@@ -2096,6 +2096,10 @@
             "type": "number",
             "description": "The label size in pixels."
           },
+          "ellipsis_at": {
+            "type": "string",
+            "description": "Where a label too wide for its tile is cut with \"...\": middle (the default), end, start, or path (the part after the last / or \\ stays whole)."
+          },
           "set": {
             "type": "array",
             "items": {

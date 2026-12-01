@@ -304,6 +304,21 @@ the ellipsis ends the line in the paragraph's direction, flagged `Ellipsized`; a
 it, as Chromium's line clamp does. A null `Ellipsis` cuts at the line's end. Ellipses sit where Chromium's `-webkit-line-clamp`
 puts them in Latin, Arabic and Chinese.
 
+`EllipsisPosition` moves the cut. `End`, the default, is the cut above. `Start` puts the ellipsis first and the end of the
+text after it, the mirror of `End`; `Middle` keeps the line's start and the end of the text with the ellipsis between them,
+the tail taking at most half the room and the head the rest; `Path` keeps the text from its last `/` or `\` (the file
+name, with its separator) whole and gives the line's start the rest, as Windows `DT_PATH_ELLIPSIS` does, and cuts as
+`Middle` when the file name alone is too wide. These three cut only the last kept line, ignore where it would have wrapped
+and fill the width from both ends, in whole grapheme clusters, placeholders, ruby bases and tate-chu-yoko units; the tail
+goes back to the last hard break at most and leaves out the text's trailing breaks and spaces. The ellipsis takes the style
+of the last kept character before it (for `Start`, the first after it) and is ordered as if it stood in the text, a neutral
+to the bidi algorithm, so a Latin path in a Hebrew paragraph still reads `C:\Users…\report.pdf`. `HiddenRange` is the one
+range the ellipsis stands for and the cut line's `End` is the end of the text: carets in the hidden range sit at the
+ellipsis, a hit on its leading half gives the range's start and on its trailing half its end, selections skip it, and a
+justified paragraph never stretches the cut line.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#ellipsis-position)]
+
 ### Metrics
 
 A `TextLayout` also answers how big its text is: `MinIntrinsicWidth` (CSS min-content, the widest piece that cannot break;
@@ -362,7 +377,8 @@ shadows, run backgrounds, underlines and overlines, glyphs and placeholders, the
 outside the clip or the optional visible rectangle are skipped, and a `PlaceholderPainter` draws each placeholder in its box.
 `Canvas.DrawText` into a `RectF` lays out and draws in one call, placing the lines by `VerticalAlign`, and
 `TextLayout.ToPath(origin)` gives glyphs and decorations as one `Path`. On a PDF canvas the glyph runs keep their text, and an
-ellipsis or a soft hyphen's hyphen is marked content whose ActualText is the text it stands for.
+ellipsis or a soft hyphen's hyphen is marked content whose ActualText is the text it stands for (for an ellipsis at
+the start or inside the line, exactly the `HiddenRange`).
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#draw)]
 
