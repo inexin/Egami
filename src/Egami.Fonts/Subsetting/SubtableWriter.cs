@@ -666,8 +666,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         int class1Count = U16(d, t + 12);
         int class2Count = U16(d, t + 14);
         // Only the kept first glyphs' classes are rows; class 0 stays only while one of them has it (or none is in range), else the
-        // first kept class becomes 0, as pyftsubset numbers them. Not where the device tables keep their variations: there the
-        // rows of variation indexes compress better as they were.
+        // first kept class becomes 0, as pyftsubset numbers them.
         List<int> present = new(covered.Count);
         bool zero = false;
         foreach ((int old, _) in covered)
@@ -677,7 +676,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             present.Add(c);
         }
 
-        var classes1 = new ClassRemap(present, class1Count, keepZero: zero || !present.Exists(c => c < class1Count) || graph.Devices is not null);
+        var classes1 = new ClassRemap(present, class1Count, keepZero: zero || !present.Exists(c => c < class1Count));
         var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), class2Count);
         if (class1Count == 0 || class2Count == 0)
         {
@@ -788,15 +787,35 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             }
         }
 
-        info = new PairPos2Info(covered, inRange, [.. second], rows[..distinct], classes2.OldClasses());
+        int[] oldClasses2 = classes2.OldClasses();
+        int[] keptRows = rows[..distinct];
+        info = new PairPos2Info(covered, inRange, [.. second], keptRows, oldClasses2, Children(t, keptRows, oldClasses2, covered.Length, second.Count));
         _pairPos2[t] = info;
         return info;
     }
 
+    // About the bytes a PairPos format 2 subtable's kept rows place after its matrix: its coverage and first classes, its second
+    // classes, and (where they stay) a variation index table of 6 bytes for each device offset of its kept cells, as though
+    // none were shared. Device tables of formats 1 to 3 can be larger; LayoutTableWriter packs again without merging when the
+    // offsets do not fit after all.
+    private int Children(int t, int[] rows, int[] oldClasses2, int covered, int seconds)
+    {
+        ReadOnlySpan<byte> d = D;
+        int bytes = (8 * covered) + (6 * seconds) + 8;
+        if (bake is { Partial: false })
+        {
+            return bytes;
+        }
+
+        int devices = System.Numerics.BitOperations.PopCount((uint)U16(d, t + 4) & 0xF0) + System.Numerics.BitOperations.PopCount((uint)U16(d, t + 6) & 0xF0);
+        return (int)Math.Min(int.MaxValue / 2, bytes + (6L * devices * rows.Length * oldClasses2.Length));
+    }
+
     // A PairPos format 2 subtable's kept first glyphs, whether their classes are all within its matrix, its kept second classes,
-    // its kept first glyphs' classes in order, and its own class numbers of the second classes it keeps, in their new order:
-    // subtables merge when their kept classes are the same, numbered alike or not.
-    private sealed record PairPos2Info(int[] Covered, bool InRange, (int Glyph, int Class)[] Second, int[] Rows, int[] OldClasses2)
+    // its kept first glyphs' classes in order, its own class numbers of the second classes it keeps, in their new order
+    // (subtables merge when their kept classes are the same, numbered alike or not), and at most the bytes its rows place
+    // after a merged matrix.
+    private sealed record PairPos2Info(int[] Covered, bool InRange, (int Glyph, int Class)[] Second, int[] Rows, int[] OldClasses2, int Children)
     {
         public int Classes2 => OldClasses2.Length;
     }
@@ -886,6 +905,12 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
 
     /// <summary>The rows a PairPos format 2 subtable adds to a merged matrix.</summary>
     public int PairPos2Rows(int t) => PairPos2(t).Rows.Length;
+
+    /// <summary>
+    /// At most the bytes a PairPos format 2 subtable adds after a merged matrix: coverage, class and device tables, as though
+    /// none were shared.
+    /// </summary>
+    public int PairPos2Children(int t) => PairPos2(t).Children;
 
     private OtObject? CursivePos(int t)
     {

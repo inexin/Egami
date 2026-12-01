@@ -11,11 +11,12 @@ internal readonly record struct OtLink(int At, int Width, OtObject Target);
 /// </summary>
 internal sealed class OtObject
 {
-    public OtObject(byte[] data, OtLink[] links, int group)
+    public OtObject(byte[] data, OtLink[] links, int group, bool variationIndex = false)
     {
         Data = data;
         Links = links;
         Group = group;
+        VariationIndex = variationIndex;
     }
 
     public byte[] Data { get; }
@@ -24,6 +25,12 @@ internal sealed class OtObject
 
     /// <summary>Gets the packing group: lower groups are placed first, each group's objects together.</summary>
     public int Group { get; }
+
+    /// <summary>
+    /// Gets whether the object is a variation index table into a cut store (<see cref="OtGraph.Devices"/>), whose index
+    /// <see cref="StoreCut.Patch"/> renumbers once the store is written.
+    /// </summary>
+    public bool VariationIndex { get; }
 
     internal int Position { get; set; }
 
@@ -94,9 +101,14 @@ internal sealed class OtGraph
     public static OtWriter Writer() => new();
 
     /// <summary>The object the writer holds, or an identical one added before in the current scope.</summary>
-    public OtObject Add(OtWriter writer)
+    public OtObject Add(OtWriter writer) => Pooled(writer, variationIndex: false);
+
+    /// <summary>As <see cref="Add(OtWriter)"/>, for a variation index table into <see cref="Devices"/>.</summary>
+    public OtObject AddVariationIndex(OtWriter writer) => Pooled(writer, variationIndex: true);
+
+    private OtObject Pooled(OtWriter writer, bool variationIndex)
     {
-        var candidate = new OtObject(writer.TakeBytes(), writer.TakeLinks(), Group);
+        var candidate = new OtObject(writer.TakeBytes(), writer.TakeLinks(), Group, variationIndex);
         Dictionary<OtObject, OtObject> pool = _pools.Peek();
         if (pool.TryGetValue(candidate, out OtObject? existing))
         {
@@ -114,10 +126,12 @@ internal sealed class OtGraph
 
     /// <summary>
     /// Lays the objects reachable from <paramref name="root"/> out after it, parents before children, by group and then breadth
-    /// first (or depth first), and fills in the offsets; null when an offset does not fit its field in that order.
+    /// first (or depth first), and fills in the offsets; null when an offset does not fit its field in that order. Where the
+    /// variation index tables went is put in <paramref name="variationIndexes"/>.
     /// </summary>
-    public static byte[]? Pack(OtObject root, bool breadthFirst)
+    public static byte[]? Pack(OtObject root, bool breadthFirst, List<int>? variationIndexes = null)
     {
+        variationIndexes?.Clear();
         List<OtObject> all = [];
         var seen = new HashSet<OtObject>(ReferenceEqualityComparer.Instance);
         Preorder(root, seen, all);
@@ -180,6 +194,11 @@ internal sealed class OtGraph
         foreach (OtObject o in order)
         {
             o.Data.CopyTo(output, o.Position);
+            if (o.VariationIndex)
+            {
+                variationIndexes?.Add(o.Position);
+            }
+
             foreach (OtLink link in o.Links)
             {
                 long delta = link.Target.Position - o.Position;
@@ -246,7 +265,7 @@ internal sealed class OtGraph
                 return true;
             }
 
-            if (x is null || y is null || x.Links.Length != y.Links.Length || !x.Data.AsSpan().SequenceEqual(y.Data))
+            if (x is null || y is null || x.VariationIndex != y.VariationIndex || x.Links.Length != y.Links.Length || !x.Data.AsSpan().SequenceEqual(y.Data))
             {
                 return false;
             }
