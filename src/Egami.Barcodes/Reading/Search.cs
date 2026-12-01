@@ -203,6 +203,9 @@ internal static class Search
             Inverted = inverted,
             Mirrored = data.Mirrored,
             AddOn = data.AddOn,
+            Version = data.Version,
+            ErrorLevel = data.ErrorLevel,
+            SymbolSize = data.SymbolSize,
         };
     }
 

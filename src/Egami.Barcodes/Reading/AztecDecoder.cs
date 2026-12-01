@@ -174,7 +174,7 @@ internal static class AztecDecoder
 
         int value = (words[0] << 4) | words[1];
         string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        return new DecodedData(BarcodeFormat.Aztec, text, [(byte)value]);
+        return new DecodedData(BarcodeFormat.Aztec, text, [(byte)value]) { SymbolSize = new Size(11, 11) };
     }
 
     private static DecodedData? DecodeUpright(BarcodeModules grid)
@@ -263,7 +263,15 @@ internal static class AztecDecoder
             }
         }
 
-        return Parse(stream) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return Parse(stream) is DecodedData parsed
+            ? parsed with
+            {
+                ErrorsCorrected = corrected,
+                Version = layers,
+                ErrorLevel = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(totalWords - dataWords) * 100 / totalWords}%"),
+                SymbolSize = new Size(size, size),
+            }
+            : null;
     }
 
     /// <summary>Reads and corrects the mode message; returns its data words, or null when it does not correct (or, when exact, needs correcting).</summary>

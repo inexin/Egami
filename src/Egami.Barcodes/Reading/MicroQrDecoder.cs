@@ -121,6 +121,8 @@ internal static class MicroQrDecoder
             data[i] = (byte)codewords[i];
         }
 
-        return QrDecoder.Parse(data, version, micro: version, length: capacity) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return QrDecoder.Parse(data, version, micro: version, length: capacity) is DecodedData parsed
+            ? parsed with { ErrorsCorrected = corrected, Version = version, ErrorLevel = version == 1 ? null : QrDecoder.LevelNames[level], SymbolSize = new Size(size, size) }
+            : null;
     }
 }

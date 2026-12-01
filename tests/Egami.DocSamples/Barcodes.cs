@@ -584,6 +584,23 @@ public class Barcodes
     }
 
     [Fact]
+    public void ReadDetails()
+    {
+        using Raster<Gray8> label = Barcode.Qr("ORDER-1180042", new QrOptions { Version = 3, ErrorCorrection = QrErrorCorrection.H }).ToRaster(pixelsPerModule: 4);
+        #region barcode-read-details
+        // What kind of symbol it was: version, error correction level and size in modules, where the symbology has them.
+        BarcodeResult? code = label.ReadBarcode();
+        if (code is { Version: int version, ErrorLevel: string level, SymbolSize: Size size })
+        {
+            Console.WriteLine($"{code.Format} version {version}-{level}, {size.Width} x {size.Height} modules");
+        }
+        #endregion
+        Assert.Equal(3, code?.Version);
+        Assert.Equal("H", code?.ErrorLevel);
+        Assert.Equal(new Size(29, 29), code?.SymbolSize);
+    }
+
+    [Fact]
     public void ReadGs1()
     {
         using Raster<Gray8> label = Barcode.Gs1Code128("(01)09501101530003(17)261231(10)AB12").ToRaster(pixelsPerModule: 3);

@@ -14,6 +14,9 @@ internal static class QrDecoder
 {
     private const string Alphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
+    /// <summary>The names of the levels 0 to 3, as <see cref="BarcodeResult.ErrorLevel"/> gives them.</summary>
+    internal static readonly string[] LevelNames = ["L", "M", "Q", "H"];
+
     /// <summary>Decodes the grid, then its mirror image when the grid itself does not decode.</summary>
     public static DecodedData? Decode(BarcodeModules grid)
     {
@@ -190,7 +193,9 @@ internal static class QrDecoder
             }
         }
 
-        return Parse(data, version) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return Parse(data, version) is DecodedData parsed
+            ? parsed with { ErrorsCorrected = corrected, Version = version, ErrorLevel = LevelNames[level], SymbolSize = new Size(size, size) }
+            : null;
     }
 
     /// <summary>Reads both copies of the format information and returns the level and mask of the nearest valid word (at most 3 bits off).</summary>

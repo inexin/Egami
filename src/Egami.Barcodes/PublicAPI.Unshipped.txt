@@ -144,3 +144,9 @@ static Egami.Barcodes.AustraliaPostOptions.Default.get -> Egami.Barcodes.Austral
 static Egami.Barcodes.AustraliaPostOptions.operator !=(Egami.Barcodes.AustraliaPostOptions? left, Egami.Barcodes.AustraliaPostOptions? right) -> bool
 static Egami.Barcodes.AustraliaPostOptions.operator ==(Egami.Barcodes.AustraliaPostOptions? left, Egami.Barcodes.AustraliaPostOptions? right) -> bool
 static Egami.Barcodes.Barcode.AustraliaPost(string! text, Egami.Barcodes.AustraliaPostOptions? options = null) -> Egami.Barcodes.Barcode!
+Egami.Barcodes.BarcodeResult.ErrorLevel.get -> string?
+Egami.Barcodes.BarcodeResult.ErrorLevel.init -> void
+Egami.Barcodes.BarcodeResult.SymbolSize.get -> Egami.Size?
+Egami.Barcodes.BarcodeResult.SymbolSize.init -> void
+Egami.Barcodes.BarcodeResult.Version.get -> int?
+Egami.Barcodes.BarcodeResult.Version.init -> void
