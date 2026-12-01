@@ -1538,6 +1538,31 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.Barcode.Kix
   nameWithType: Barcode.Kix
+- uid: Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan{System.Byte},Egami.Barcodes.MicroPdf417Options)
+  name: MicroPdf417(ReadOnlySpan<byte>, MicroPdf417Options?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MicroPdf417_System_ReadOnlySpan_System_Byte__Egami_Barcodes_MicroPdf417Options_
+  commentId: M:Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan{System.Byte},Egami.Barcodes.MicroPdf417Options)
+  name.vb: MicroPdf417(ReadOnlySpan(Of Byte), MicroPdf417Options)
+  fullName: Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan<byte>, Egami.Barcodes.MicroPdf417Options?)
+  fullName.vb: Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan(Of Byte), Egami.Barcodes.MicroPdf417Options)
+  nameWithType: Barcode.MicroPdf417(ReadOnlySpan<byte>, MicroPdf417Options?)
+  nameWithType.vb: Barcode.MicroPdf417(ReadOnlySpan(Of Byte), MicroPdf417Options)
+- uid: Egami.Barcodes.Barcode.MicroPdf417(System.String,Egami.Barcodes.MicroPdf417Options)
+  name: MicroPdf417(string, MicroPdf417Options?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MicroPdf417_System_String_Egami_Barcodes_MicroPdf417Options_
+  commentId: M:Egami.Barcodes.Barcode.MicroPdf417(System.String,Egami.Barcodes.MicroPdf417Options)
+  name.vb: MicroPdf417(String, MicroPdf417Options)
+  fullName: Egami.Barcodes.Barcode.MicroPdf417(string, Egami.Barcodes.MicroPdf417Options?)
+  fullName.vb: Egami.Barcodes.Barcode.MicroPdf417(String, Egami.Barcodes.MicroPdf417Options)
+  nameWithType: Barcode.MicroPdf417(string, MicroPdf417Options?)
+  nameWithType.vb: Barcode.MicroPdf417(String, MicroPdf417Options)
+- uid: Egami.Barcodes.Barcode.MicroPdf417*
+  name: MicroPdf417
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MicroPdf417_
+  commentId: Overload:Egami.Barcodes.Barcode.MicroPdf417
+  isSpec: "True"
+  fullName: Egami.Barcodes.Barcode.MicroPdf417
+  nameWithType: Barcode.MicroPdf417
 - uid: Egami.Barcodes.Barcode.MicroQr(System.String,Egami.Barcodes.MicroQrOptions)
   name: MicroQr(string, MicroQrOptions?)
   href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MicroQr_System_String_Egami_Barcodes_MicroQrOptions_
@@ -1931,6 +1956,12 @@ references:
   commentId: F:Egami.Barcodes.BarcodeFormat.Matrix
   fullName: Egami.Barcodes.BarcodeFormat.Matrix
   nameWithType: BarcodeFormat.Matrix
+- uid: Egami.Barcodes.BarcodeFormat.MicroPdf417
+  name: MicroPdf417
+  href: api/Egami.Barcodes.BarcodeFormat.html#Egami_Barcodes_BarcodeFormat_MicroPdf417
+  commentId: F:Egami.Barcodes.BarcodeFormat.MicroPdf417
+  fullName: Egami.Barcodes.BarcodeFormat.MicroPdf417
+  nameWithType: BarcodeFormat.MicroPdf417
 - uid: Egami.Barcodes.BarcodeFormat.MicroQr
   name: MicroQr
   href: api/Egami.Barcodes.BarcodeFormat.html#Egami_Barcodes_BarcodeFormat_MicroQr
@@ -3146,6 +3177,38 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.JapanPostOptions.TruncateAddress
   nameWithType: JapanPostOptions.TruncateAddress
+- uid: Egami.Barcodes.MicroPdf417Options
+  name: MicroPdf417Options
+  href: api/Egami.Barcodes.MicroPdf417Options.html
+  commentId: T:Egami.Barcodes.MicroPdf417Options
+  fullName: Egami.Barcodes.MicroPdf417Options
+  nameWithType: MicroPdf417Options
+- uid: Egami.Barcodes.MicroPdf417Options.Columns
+  name: Columns
+  href: api/Egami.Barcodes.MicroPdf417Options.html#Egami_Barcodes_MicroPdf417Options_Columns
+  commentId: P:Egami.Barcodes.MicroPdf417Options.Columns
+  fullName: Egami.Barcodes.MicroPdf417Options.Columns
+  nameWithType: MicroPdf417Options.Columns
+- uid: Egami.Barcodes.MicroPdf417Options.Columns*
+  name: Columns
+  href: api/Egami.Barcodes.MicroPdf417Options.html#Egami_Barcodes_MicroPdf417Options_Columns_
+  commentId: Overload:Egami.Barcodes.MicroPdf417Options.Columns
+  isSpec: "True"
+  fullName: Egami.Barcodes.MicroPdf417Options.Columns
+  nameWithType: MicroPdf417Options.Columns
+- uid: Egami.Barcodes.MicroPdf417Options.Default
+  name: Default
+  href: api/Egami.Barcodes.MicroPdf417Options.html#Egami_Barcodes_MicroPdf417Options_Default
+  commentId: P:Egami.Barcodes.MicroPdf417Options.Default
+  fullName: Egami.Barcodes.MicroPdf417Options.Default
+  nameWithType: MicroPdf417Options.Default
+- uid: Egami.Barcodes.MicroPdf417Options.Default*
+  name: Default
+  href: api/Egami.Barcodes.MicroPdf417Options.html#Egami_Barcodes_MicroPdf417Options_Default_
+  commentId: Overload:Egami.Barcodes.MicroPdf417Options.Default
+  isSpec: "True"
+  fullName: Egami.Barcodes.MicroPdf417Options.Default
+  nameWithType: MicroPdf417Options.Default
 - uid: Egami.Barcodes.MicroQrOptions
   name: MicroQrOptions
   href: api/Egami.Barcodes.MicroQrOptions.html

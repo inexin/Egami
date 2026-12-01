@@ -87,7 +87,7 @@
         <article data-uid="">
 <h1 id="reading-barcodes">Reading barcodes</h1>
 
-<p>Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
+<p>Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), MicroPDF417, Aztec Code (runes too),
 Code 128 and GS1-128, Code 39, Code 93, Codabar, GS1 DataBar (every form, stacked and Expanded Stacked too), ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E with their add-ons. It reads rendered barcodes,
 scans and photos: turned, in perspective, blurred, noisy, light on dark or mirrored, several in one image.</p>
 <h2 id="reading-an-image">Reading an image</h2>
@@ -101,9 +101,10 @@ foreach (BarcodeResult result in scan.ReadBarcodes())
 }
 </code></pre>
 <p>A 2D result also says what kind of symbol it was. <code>Version</code> is the QR, Micro QR or rMQR version (an rMQR version is its
-<code>RmqrSize</code>, 1 to 32) or the Aztec layer count; <code>ErrorLevel</code> is the QR, Micro QR or rMQR level (<code>&quot;L&quot;</code>, <code>&quot;M&quot;</code>, <code>&quot;Q&quot;</code> or <code>&quot;H&quot;</code>;
-<code>null</code> for M1, which only detects errors), the PDF417 security level (<code>&quot;0&quot;</code> to <code>&quot;8&quot;</code>) or the share of Aztec check codewords
-(such as <code>&quot;23%&quot;</code>); <code>SymbolSize</code> is the grid in modules, or for PDF417 the data columns and rows in codewords. Linear results
+<code>RmqrSize</code>, 1 to 32), the MicroPDF417 size (1 to 34, in the order of ISO/IEC 24728's table) or the Aztec layer count;
+<code>ErrorLevel</code> is the QR, Micro QR or rMQR level (<code>&quot;L&quot;</code>, <code>&quot;M&quot;</code>, <code>&quot;Q&quot;</code> or <code>&quot;H&quot;</code>; <code>null</code> for M1, which only detects errors), the
+PDF417 security level (<code>&quot;0&quot;</code> to <code>&quot;8&quot;</code>) or the share of MicroPDF417 or Aztec check codewords (such as <code>&quot;23%&quot;</code>); <code>SymbolSize</code> is
+the grid in modules, or for PDF417 and MicroPDF417 the data columns and rows in codewords. Linear results
 leave all three <code>null</code>.</p>
 <pre><code class="lang-csharp">// What kind of symbol it was: version, error correction level and size in modules, where the symbology has them.
 BarcodeResult? code = label.ReadBarcode();
@@ -175,6 +176,10 @@ perspective, on a label lighter than its background or not; the clock tracks cou
 <p>PDF417 symbols are found by their start and stop patterns at any rotation and in perspective; a compact symbol, which has
 no stop pattern, is read from its start pattern on, and one cut off before its start pattern from its stop pattern back.
 Rows and columns that cannot be read are filled in by error correction.</p>
+<p>MicroPDF417 symbols are found by their left and right row address patterns, turned up to any angle and in slight
+perspective. Their rows are only two modules tall, so each row is read along the line between where it meets the two edges.
+MicroPDF417 is read only when <code>Formats</code> names <code>BarcodeFormat.MicroPdf417</code>: it is not in <code>Matrix</code> or <code>All</code>, as looking for it
+would slow every default read.</p>
 <p>Aztec Codes are found by their bullseye at any rotation and in perspective, compact, full-range and runes; on larger
 full-range symbols the reference grid places the modules out to the edge.</p>
 <h2 id="many-symbols-inverted-and-mirrored">Many symbols, inverted and mirrored</h2>

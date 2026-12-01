@@ -291,9 +291,9 @@ linear symbol, the ends of the scan line(s) it was read on.</p>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the error correction level as the symbology names it: <code>L</code>, <code>M</code>, <code>Q</code> or <code>H</code> for QR Code and
-Micro QR (<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for M1, which only detects errors), <code>0</code> to <code>8</code> for PDF417, and for Aztec the
-share of the codewords that are check codewords, such as <code>23%</code>; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for symbologies without
-levels.</p>
+Micro QR (<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for M1, which only detects errors), <code>0</code> to <code>8</code> for PDF417, and for
+MicroPDF417 and Aztec the share of the codewords that are check codewords, such as <code>23%</code>; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>
+for symbologies without levels.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -490,11 +490,12 @@ if (code is { Version: int version, ErrorLevel: string level, SymbolSize: Size s
 
   <h3 id="Egami_Barcodes_BarcodeResult_SymbolSize" data-uid="Egami.Barcodes.BarcodeResult.SymbolSize">
   SymbolSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeResult.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeResult.cs/#L85"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the size of a 2D symbol in modules, without its quiet zone (width x height, so columns x rows for Data Matrix's
-rectangles); for PDF417 its data columns and rows, in codewords. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for linear symbols.</p>
+rectangles); for PDF417 and MicroPDF417 its data columns and rows, in codewords. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for linear
+symbols.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -568,9 +569,9 @@ the main digits only; an add-on is in <a class="xref" href="Egami.Barcodes.Barco
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeResult.cs/#L64"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the symbol's version: 1 to 40 for QR Code, 1 to 4 for Micro QR M1 to M4, the layers for Aztec (1 to 4 compact, 1 to
-32 full-range; <a class="xref" href="Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_SymbolSize">SymbolSize</a> tells them apart); <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for symbologies without one, and for
-an Aztec rune.</p>
+  <div class="markdown level1 summary"><p>Gets the symbol's version: 1 to 40 for QR Code, 1 to 4 for Micro QR M1 to M4, 1 to 34 for MicroPDF417's sizes, the
+layers for Aztec (1 to 4 compact, 1 to 32 full-range; <a class="xref" href="Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_SymbolSize">SymbolSize</a> tells them apart); <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>
+for symbologies without one, and for an Aztec rune.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -611,7 +612,7 @@ if (code is { Version: int version, ErrorLevel: string level, SymbolSize: Size s
 
   <h3 id="Egami_Barcodes_BarcodeResult_ToString" data-uid="Egami.Barcodes.BarcodeResult.ToString">
   ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeResult.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeResult.cs/#L88"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a string that represents the current object.</p>

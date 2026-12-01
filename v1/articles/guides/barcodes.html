@@ -89,7 +89,7 @@
 
 <p>Egami.Barcodes writes and reads barcodes. It draws them through Egami.Drawing's canvas, so a barcode stays vector on a PDF page
 or in SVG output, and reads them from rasters. It is fully managed.</p>
-<p>It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
+<p>It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
 Codabar, GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional, Limited, Expanded and Expanded Stacked),
 ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E. It also writes the 4-state postal codes of Japan Post, USPS (Intelligent Mail), Royal Mail
 (RM4SCC), PostNL (KIX) and Australia Post, which it does not read. Each has its own factory on <code>Barcode</code> with typed options; <code>Barcode.Create</code> takes a
@@ -184,6 +184,18 @@ Barcode ticket = Barcode.Pdf417(&quot;PASSENGER DOE/JANE  FLIGHT EG1234  SEAT 12
 // Six data columns and error level 5, or the compact form for a narrow space.
 Barcode wide = Barcode.Pdf417(&quot;PASSENGER DOE/JANE&quot;, new Pdf417Options { Columns = 6, ErrorLevel = 5 });
 Barcode compact = Barcode.Pdf417(&quot;PASSENGER DOE/JANE&quot;, new Pdf417Options { Compact = true });
+</code></pre><h2 id="micropdf417">MicroPDF417</h2>
+<p><code>Barcode.MicroPdf417</code> writes MicroPDF417 (ISO/IEC 24728) from text or bytes, for small items where PDF417 would be too
+large: PDF417's codewords and compaction in 1 to 4 data columns, without start and stop patterns. Row address patterns on
+the left and right (and in the middle of 3 and 4 columns) tell a reader where each row is. There are 34 sizes, 38 to 99
+modules wide, with a fixed number of check codewords each. Without options the size is the one zint picks for the amount of
+data; <code>MicroPdf417Options</code> fixes the columns, and the rows then grow to hold the data. Rows are 2 modules tall. Text outside
+ISO 8859-1 is written as UTF-8 with ECI 26.</p>
+<pre><code class="lang-csharp">// The size zint would pick for the data: here 2 columns.
+Barcode part = Barcode.MicroPdf417(&quot;PART 4711-A&quot;);
+
+// A fixed number of columns, 1 for the narrowest strip; the rows grow to hold the data.
+Barcode narrow = Barcode.MicroPdf417(&quot;PART 4711-A&quot;, new MicroPdf417Options { Columns = 1 });
 </code></pre><h2 id="aztec-code">Aztec Code</h2>
 <p><code>Barcode.Aztec</code> writes Aztec Code from text or bytes, as on rail and airline tickets. The text is written in the Upper,
 Lower, Mixed, Punctuation and Digit modes and Binary Shift, switched for the fewest bits. The symbol is the smallest compact
@@ -433,7 +445,7 @@ font, the text.</p>
 using Raster&lt;Gray8&gt; image = qr.ToRaster(pixelsPerModule: 4);
 </code></pre><h2 id="barcodes-from-modules">Barcodes from modules</h2>
 <p>A <code>Barcode</code> is one symbol: its <code>BarcodeFormat</code>, its <code>Modules</code>, the <code>QuietZone</code> its standard asks for in modules (4 for QR, 2 for
-Micro QR and rMQR, 1 for Data Matrix, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
+Micro QR and rMQR, 1 for Data Matrix and MicroPDF417, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
 for EAN-8, 9 for UPC, 1 for GS1 DataBar and DataBar Expanded and 5 for DataBar Limited; 4 around a Japan Post, Royal Mail or KIX barcode, 6 around an Intelligent Mail barcode and 11 around an Australia Post one) and the <code>HumanReadableText</code> printed under a linear symbol. <code>Barcode.FromModules</code> makes one from
 modules you already have, such as from another encoder.</p>
 <pre><code class="lang-csharp">// Modules from another encoder become a barcode with the quiet zone of their standard: 4 modules for QR.

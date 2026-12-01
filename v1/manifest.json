@@ -767,6 +767,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.MicroPdf417Options.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.MicroPdf417Options.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.MicroPdf417Options",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.MicroPdf417Options.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Barcodes.Barcode.MicroPdf417(System.String%2cEgami.Barcodes.MicroPdf417Options)\" data-throw-if-not-resolved=\"false\"></xref> makes a symbol.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Barcodes.MicroQrOptions.yml",
       "output": {
         ".html": {
