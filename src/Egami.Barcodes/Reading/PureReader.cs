@@ -66,6 +66,11 @@ internal static class PureReader
             }
         }
 
+        if ((formats & BarcodeFormat.MaxiCode) != 0 && !searching && MaxiCodeDetector.Detect(bits, 5, new Vector2(image.Left, image.Top)) is [Found maxiCode, ..])
+        {
+            return maxiCode;
+        }
+
         if ((formats & BarcodeFormat.Pdf417) != 0 && Pdf417(bits, inverted ? image.Inverted() : image, left, top, width, height) is Found pdf)
         {
             return pdf;

@@ -13,12 +13,13 @@ public sealed class BarcodeModules
     private readonly bool[] _dark;
     private readonly int[] _runs;
 
-    private BarcodeModules(int width, int height, bool[] dark, int[] runs)
+    private BarcodeModules(int width, int height, bool[] dark, int[] runs, bool hexagonal = false)
     {
         Width = width;
         Height = height;
         _dark = dark;
         _runs = runs;
+        IsHexagonal = hexagonal;
     }
 
     /// <summary>Gets the width in modules.</summary>
@@ -29,6 +30,12 @@ public sealed class BarcodeModules
 
     /// <summary>Gets a value indicating whether this is a linear symbol, whose columns are all dark or all light.</summary>
     public bool IsLinear => _runs.Length > 0;
+
+    /// <summary>
+    /// Gets a value indicating whether the modules are hexagons, as in MaxiCode: rows are <c>√3/2</c> of a module apart, every
+    /// odd row (from 0) is shifted half a module to the right and has one module fewer, so its last module is not drawn.
+    /// </summary>
+    public bool IsHexagonal { get; }
 
     /// <summary>
     /// Gets the widths of a linear symbol's bars and spaces in modules, in turn from its first bar, or an empty span for a 2D
@@ -67,6 +74,19 @@ public sealed class BarcodeModules
         }
 
         return new BarcodeModules(width, height, modules.ToArray(), []);
+    }
+
+    /// <summary>Makes a grid of hexagons from its modules, row by row from the top; see <see cref="IsHexagonal"/>.</summary>
+    /// <param name="width">The width in modules of an even row.</param>
+    /// <param name="height">The number of rows.</param>
+    /// <param name="modules"><see langword="true"/> for each dark module; <paramref name="width"/> times <paramref name="height"/> values, the last of each odd row unused.</param>
+    /// <returns>The grid, which keeps its own copy of the modules.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The width or height is not positive.</exception>
+    /// <exception cref="ArgumentException">The number of modules is not the width times the height.</exception>
+    public static BarcodeModules CreateHexagonal(int width, int height, ReadOnlySpan<bool> modules)
+    {
+        BarcodeModules grid = Create(width, height, modules);
+        return new BarcodeModules(width, height, grid._dark, [], hexagonal: true);
     }
 
     /// <summary>Makes a linear symbol from the widths of its bars and spaces.</summary>
@@ -119,6 +139,13 @@ public sealed class BarcodeModules
     {
         System.Diagnostics.Debug.Assert(modules.Length == width * height);
         return new BarcodeModules(width, height, modules, []);
+    }
+
+    /// <summary>Makes a grid of hexagons from an array the encoder owns and hands over, without copying it.</summary>
+    internal static BarcodeModules WrapHexagonal(int width, int height, bool[] modules)
+    {
+        System.Diagnostics.Debug.Assert(modules.Length == width * height);
+        return new BarcodeModules(width, height, modules, [], hexagonal: true);
     }
 
     /// <summary>Makes a linear symbol from runs the encoder owns and hands over, without copying them.</summary>

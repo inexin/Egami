@@ -1,6 +1,6 @@
 # Reading barcodes
 
-Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), MicroPDF417, Aztec Code (runes too),
+Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), MicroPDF417, Aztec Code (runes too), MaxiCode,
 Code 128 and GS1-128, Code 39, Code 93, Codabar, GS1 DataBar (every form, stacked and Expanded Stacked too), ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E with their add-ons. It reads rendered barcodes,
 scans and photos: turned, in perspective, blurred, noisy, light on dark or mirrored, several in one image.
 
@@ -90,6 +90,13 @@ would slow every default read.
 
 Aztec Codes are found by their bullseye at any rotation and in perspective, compact, full-range and runes; on larger
 full-range symbols the reference grid places the modules out to the edge.
+
+MaxiCodes are found by their bullseye: the middles of its
+rings, in 24 directions, give the center and the symbol's shape, the orientation modules beside the bullseye the rotation
+(mirrored too), and the hexagons are sampled at their centers. Turned and lightly tilted symbols read; strong perspective
+does not, as MaxiCode has no pattern that tracks it. `Version` is the mode, 2 to 6. In modes 2 and 3 the text starts with
+the postal code, the country and the class of service, each followed by GS (after the `[)>` header when the message has one),
+as other readers return them.
 
 ## Many symbols, inverted and mirrored
 

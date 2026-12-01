@@ -1054,6 +1054,181 @@
   "grid": "b60c137c0c7b0212",
   "text": "15400141288763"
  },
+ "maxi-m2-auto": {
+  "format": "MaxiCode",
+  "grid": "73b02b137ddb35fa",
+  "text": "987654321\u001d124\u001d999\u001dAUTO MODE 2"
+ },
+ "maxi-m2-empty-ish": {
+  "format": "MaxiCode",
+  "grid": "56f5c22753c11e58",
+  "text": "0\u001d000\u001d000\u001dX"
+ },
+ "maxi-m2-short": {
+  "format": "MaxiCode",
+  "grid": "c75ff93e011136b2",
+  "text": "123\u001d276\u001d007\u001dPaket 4711"
+ },
+ "maxi-m2-ups": {
+  "format": "MaxiCode",
+  "grid": "f8068af63bd7b04a",
+  "text": "[)>\u001e01\u001d96152382802\u001d840\u001d001\u001d1Z00004951\u001dUPSN\u001d06X610\u001d159\u001d1234567\u001d1/1\u001d\u001dY\u001d634 ALPHA DR\u001dPITTSBURGH\u001dPA\u001e\u0004"
+ },
+ "maxi-m2-zip5": {
+  "format": "MaxiCode",
+  "grid": "08019b61ca812b05",
+  "text": "123450000\u001d840\u001d003\u001dSHIP TO: 1 MAIN ST"
+ },
+ "maxi-m3-auto": {
+  "format": "MaxiCode",
+  "grid": "1090f4cb1939e52c",
+  "text": "K1A0B1\u001d124\u001d002\u001dAUTO MODE 3"
+ },
+ "maxi-m3-b1050": {
+  "format": "MaxiCode",
+  "grid": "9b22e8ab5cd0bea7",
+  "text": "B1050 \u001d056\u001d999\u001dColis express"
+ },
+ "maxi-m3-lower": {
+  "format": "MaxiCode",
+  "grid": "400c95a9c2489818",
+  "text": "SW1A1A\u001d826\u001d012\u001dLONDON PARCEL 12/34"
+ },
+ "maxi-m3-punct": {
+  "format": "MaxiCode",
+  "grid": "9883bcb59b12be82",
+  "text": "A-1/2 \u001d250\u001d300\u001dPUNCT"
+ },
+ "maxi-m4-c-end": {
+  "format": "MaxiCode",
+  "grid": "ca2ed74e88549efa",
+  "text": "x\u00e0"
+ },
+ "maxi-m4-control": {
+  "format": "MaxiCode",
+  "grid": "9da922f0ac6bcf6d",
+  "text": "LINE1\rLINE2\nTAB\tEND\u001d\u001e"
+ },
+ "maxi-m4-d-end": {
+  "format": "MaxiCode",
+  "grid": "e6bbb46c6df0c333",
+  "text": "x\u00f0"
+ },
+ "maxi-m4-digits": {
+  "format": "MaxiCode",
+  "grid": "fdb60f43ed2f6736",
+  "text": "123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123"
+ },
+ "maxi-m4-digits-text": {
+  "format": "MaxiCode",
+  "grid": "6f816eaae19f8b7c",
+  "text": "ORDER 123456789 QTY 000000042 REF 987654321"
+ },
+ "maxi-m4-e-pad": {
+  "format": "MaxiCode",
+  "grid": "9fc23d992269cbcd",
+  "text": "END\u0001"
+ },
+ "maxi-m4-full": {
+  "format": "MaxiCode",
+  "grid": "a55bc07cca98e7cf",
+  "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNO"
+ },
+ "maxi-m4-high": {
+  "format": "MaxiCode",
+  "grid": "f4af8f3241a214ef",
+  "text": "\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ae\u00af\u00b0"
+ },
+ "maxi-m4-latin1": {
+  "format": "MaxiCode",
+  "grid": "53c22bee5e7778e3",
+  "text": "Caf\u00e9 cr\u00e8me \u00e0 la Fran\u00e7aise, \u00fcber \u00e5ngstr\u00f6m"
+ },
+ "maxi-m4-latin1-upper": {
+  "format": "MaxiCode",
+  "grid": "e68cb388c3c19350",
+  "text": "\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb"
+ },
+ "maxi-m4-lower": {
+  "format": "MaxiCode",
+  "grid": "089ed8c9c85f1e2d",
+  "text": "the quick brown fox jumps over the lazy dog"
+ },
+ "maxi-m4-mixed": {
+  "format": "MaxiCode",
+  "grid": "a64c95026d55b60b",
+  "text": "Mixed Case Text With Numbers 12 and 345"
+ },
+ "maxi-m4-one": {
+  "format": "MaxiCode",
+  "grid": "dc6d0636dc16aa60",
+  "text": "A"
+ },
+ "maxi-m4-punct": {
+  "format": "MaxiCode",
+  "grid": "0fed4993204126f2",
+  "text": "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+ },
+ "maxi-m4-scm": {
+  "format": "MaxiCode",
+  "grid": "fc5a0cc73fae541e",
+  "text": "[)>\u001e01\u001d96TRACKING 1Z999AA10123456784"
+ },
+ "maxi-m4-shift2a": {
+  "format": "MaxiCode",
+  "grid": "8901bcfb2731eb7c",
+  "text": "abcDEfghIJKlmnOP"
+ },
+ "maxi-m4-shift3a": {
+  "format": "MaxiCode",
+  "grid": "d3420102ddd2edc1",
+  "text": "abcdEFGhijklMNOpq"
+ },
+ "maxi-m4-upper": {
+  "format": "MaxiCode",
+  "grid": "421e47d13f3b89e5",
+  "text": "HELLO WORLD MAXICODE"
+ },
+ "maxi-m4-utf8": {
+  "format": "MaxiCode",
+  "grid": "c064c703452a9d03",
+  "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
+ },
+ "maxi-m4-utf8-scm": {
+  "format": "MaxiCode",
+  "grid": "577b6085c62e6f1e",
+  "text": "[)>\u001e01\u001d96\u00e6\u0097\u00a5\u00e6\u009c\u00ac"
+ },
+ "maxi-m5-digits": {
+  "format": "MaxiCode",
+  "grid": "90aada8c600a29f6",
+  "text": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+ },
+ "maxi-m5-full": {
+  "format": "MaxiCode",
+  "grid": "b9ef05783c331c3f",
+  "text": "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx"
+ },
+ "maxi-m5-mixed": {
+  "format": "MaxiCode",
+  "grid": "41b0cde3d1067388",
+  "text": "Serial No. 000123456789, Lot B7"
+ },
+ "maxi-m5-text": {
+  "format": "MaxiCode",
+  "grid": "568d7d97a890da3a",
+  "text": "ENHANCED ERROR CORRECTION"
+ },
+ "maxi-m6-lower": {
+  "format": "MaxiCode",
+  "grid": "83866837d8669735",
+  "text": "set beep off"
+ },
+ "maxi-m6-prog": {
+  "format": "MaxiCode",
+  "grid": "5c702b8a0e53f8ea",
+  "text": "READER PROGRAMMING 01"
+ },
  "microqr-kanji-and-latin": {
   "format": "MicroQRCode",
   "grid": "009ec1ae2ccc5eea",

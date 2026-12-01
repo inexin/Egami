@@ -112,11 +112,17 @@ public enum BarcodeFormat
     /// </summary>
     MicroPdf417 = 1 << 23,
 
+    /// <summary>
+    /// MaxiCode (ISO/IEC 16023), 33 rows of hexagons around a bullseye, about 1 inch square; quiet zone 1 module. In
+    /// <see cref="Matrix"/>, so read with the default options.
+    /// </summary>
+    MaxiCode = 1 << 24,
+
     /// <summary>The linear symbologies.</summary>
     Linear = Code128 | Code39 | Code93 | Codabar | DataBar | DataBarLimited | DataBarExpanded | Itf | Ean13 | Ean8 | UpcA | UpcE,
 
     /// <summary>The 2D symbologies.</summary>
-    Matrix = Qr | MicroQr | DataMatrix | Pdf417 | Aztec | Rmqr,
+    Matrix = Qr | MicroQr | DataMatrix | Pdf417 | Aztec | Rmqr | MaxiCode,
 
     /// <summary>
     /// The 4-state postal symbologies, which Egami writes but does not read; they are not in <see cref="All"/>, so reads with the

@@ -16,7 +16,7 @@ public class ReferenceTests
         [.. Load("cases.json").GetProperty("cases").EnumerateArray()]);
 
     /// <summary>The factories the cases may name; cases for others are not run yet.</summary>
-    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "Rmqr", "RmqrGs1", "DataMatrix", "DataMatrixGs1", "Pdf417", "MicroPdf417", "QrSequence", "Pdf417Sequence", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
+    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "Rmqr", "RmqrGs1", "DataMatrix", "DataMatrixGs1", "Pdf417", "MicroPdf417", "QrSequence", "Pdf417Sequence", "MaxiCode", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
 
     public static TheoryData<string> Cases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && ReadBack(c)).Select(c => c.GetProperty("name").GetString()!)];
@@ -24,6 +24,10 @@ public class ReferenceTests
     /// <summary>The cases zint encodes too; for the others only the read-back is checked.</summary>
     public static TheoryData<string> ZintCases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && c.TryGetProperty("zint", out _)).Select(c => c.GetProperty("name").GetString()!)];
+
+    /// <summary>The names of the cases for one factory.</summary>
+    internal static IEnumerable<string> Names(string call) =>
+        s_cases.Value.Where(c => c.GetProperty("call").GetString() == call).Select(c => c.GetProperty("name").GetString()!);
 
     private static string Folder => System.IO.Path.Combine(TestFiles.Root, "tests", "reference", "barcodes");
 
@@ -245,6 +249,13 @@ public class ReferenceTests
                 ErrorLevel = Number(options, "level"),
             }),
             "MicroPdf417" => Barcode.MicroPdf417(data, new MicroPdf417Options { Columns = Number(options, "columns") }),
+            "MaxiCode" => Barcode.MaxiCode(data, new MaxiCodeOptions
+            {
+                Mode = Number(options, "mode"),
+                PostalCode = Text(options, "postal"),
+                CountryCode = Number(options, "country") ?? 0,
+                ServiceClass = Number(options, "service") ?? 0,
+            }),
             "Aztec" => Barcode.Aztec(data, new AztecOptions
             {
                 Compact = options.ValueKind == JsonValueKind.Object && options.TryGetProperty("compact", out JsonElement compact) ? compact.GetBoolean() : null,

@@ -16,8 +16,10 @@ internal static class Photos
     {
         Path symbol = barcode.ToPath(1);
         int columns = barcode.Modules.Width + (2 * barcode.QuietZone);
-        int rows = barcode.Modules.IsLinear ? barcode.Modules.Height : barcode.Modules.Height + (2 * barcode.QuietZone);
-        Homography homography = Homography.FromQuad(new Rect(0, 0, columns, rows), quad);
+        float rows = barcode.Modules.IsLinear ? barcode.Modules.Height
+            : barcode.Modules.IsHexagonal ? ((barcode.Modules.Height - 1) * 0.8660254f) + 1.1547005f + (2 * barcode.QuietZone)
+            : barcode.Modules.Height + (2 * barcode.QuietZone);
+        Homography homography = Homography.FromQuad([new(0, 0), new(columns, 0), new(columns, rows), new(0, rows)], quad);
         Raster<Gray8> raster = Raster.Create(width, height, new Gray8(background));
         using (RasterCanvas<Gray8> canvas = raster.CreateCanvas())
         {

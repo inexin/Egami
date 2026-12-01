@@ -332,6 +332,8 @@ transcribed through zint's backend library (zint 2.16.0, BSD-3), whose frontends
 - rMQR sizes, codewords, data codewords and error correction blocks per size and level, character count lengths and alignment
   pattern columns (ISO/IEC 23941 Tables 1, 3, 6 and 8 and Annex D; zint `backend/qr.h`), in
   `src/Egami.Barcodes/Matrix/RmqrEncoder.cs`.
+- MaxiCode's module sequence and the Code Set and value of each byte (ISO/IEC 16023 Figure 5 and Annex A; zint
+  `backend/maxicode.h`), in `src/Egami.Barcodes/Matrix/MaxiCodeTables.cs`.
 - MicroPDF417 sizes, row address patterns, the patterns each size starts with, and the size zint picks for a number of
   codewords (ISO/IEC 24728 Tables 1, 10, 11 and 12; zint `backend/pdf417_tabs.h` and `backend/pdf417.c`), in
   `src/Egami.Barcodes/Matrix/MicroPdf417Tables.cs`.
@@ -349,6 +351,10 @@ the version and level it picks, the terminator and padding at the end of the dat
 symbols equal zint's. Its rMQR encoder (`src/Egami.Barcodes/Matrix/RmqrEncoder.cs`) follows zint's rMQR code in the same file
 for the size it picks, the layout of the function patterns and format words, and the placement of the data, for the same
 reason.
+
+Egami's MaxiCode encoder (`src/Egami.Barcodes/Matrix/MaxiCodeEncoder.cs`) is translated from zint's `backend/maxicode.c`:
+the minimal choice of Code Sets (itself from BWIPP), the primary message of modes 2 and 3, the padding and the placement of
+the codewords, so that Egami's symbols equal zint's.
 
 zint's backend is distributed under the BSD 3-clause license:
 

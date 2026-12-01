@@ -30,7 +30,7 @@ internal sealed class BarcodeLayout
         Bearer = barcode.Decoration?.Bearer ?? 0;
         BarcodeModules modules = barcode.Modules;
         Columns = modules.Width + (2 * (QuietZone + Bearer));
-        Rows = modules.IsLinear ? 0 : modules.Height + (2 * QuietZone);
+        Rows = modules.IsLinear ? 0 : (modules.IsHexagonal ? Hexagons.Height(modules.Height) : modules.Height) + (2 * QuietZone);
         if (options.Font is Font font && !string.IsNullOrEmpty(barcode.HumanReadableText))
         {
             Font = font;
@@ -52,8 +52,8 @@ internal sealed class BarcodeLayout
     /// <summary>Gets the width in modules with quiet zones and bearers.</summary>
     public int Columns { get; }
 
-    /// <summary>Gets a 2D symbol's height in modules with its quiet zone.</summary>
-    public int Rows { get; }
+    /// <summary>Gets a 2D symbol's height in modules with its quiet zone; not whole for hexagons.</summary>
+    public float Rows { get; }
 
     public bool HasText { get; }
 
@@ -158,16 +158,71 @@ internal readonly record struct BarcodeGeometry(Vector2 Origin, float ModuleWidt
         return rects;
     }
 
-    /// <summary>Returns the symbol as one path.</summary>
+    /// <summary>Returns the symbol as one path: its rectangles, or its hexagons and any bullseye.</summary>
     public Path ToPath(BarcodeLayout layout)
     {
         var builder = new PathBuilder();
+        if (layout.Barcode.Modules.IsHexagonal)
+        {
+            AddHexagons(layout, builder);
+            return builder.ToPath();
+        }
+
         foreach (RectF rect in Rectangles(layout))
         {
             builder.AddRect(rect);
         }
 
         return builder.ToPath();
+    }
+
+    /// <summary>
+    /// Adds a hexagonal grid's dark hexagons, pointed at top and bottom and one module across the flats, then, for MaxiCode, the
+    /// three dark rings of its bullseye (ISO/IEC 16023 4.2.1.1 and 4.11.4): 9 modules across in all, centred between the middle
+    /// rows, the six circles' diameters stepping evenly out from the light centre, which is as wide as a hexagon is tall.
+    /// </summary>
+    private void AddHexagons(BarcodeLayout layout, PathBuilder builder)
+    {
+        BarcodeModules modules = layout.Barcode.Modules;
+        float w = ModuleWidth, h = ModuleHeight;
+        float x0 = Origin.X + (layout.QuietZone * w), y0 = Origin.Y + (layout.QuietZone * h);
+        float scale = MathF.Max(0, 1 - (layout.Options.BarWidthReduction / w));
+        float halfWidth = 0.5f * w * scale, tip = Hexagons.Tall / 2 * h * scale, shoulder = tip / 2;
+        Span<Vector2> corners = stackalloc Vector2[6];
+        for (int y = 0; y < modules.Height; y++)
+        {
+            ReadOnlySpan<bool> row = modules.Row(y);
+            int odd = y & 1;
+            float cy = y0 + (((y * Hexagons.Pitch) + (Hexagons.Tall / 2)) * h);
+            for (int x = 0; x < row.Length - odd; x++)
+            {
+                if (!row[x])
+                {
+                    continue;
+                }
+
+                float cx = x0 + ((x + 0.5f + (0.5f * odd)) * w);
+                corners[0] = new Vector2(cx, cy - tip);
+                corners[1] = new Vector2(cx + halfWidth, cy - shoulder);
+                corners[2] = new Vector2(cx + halfWidth, cy + shoulder);
+                corners[3] = new Vector2(cx, cy + tip);
+                corners[4] = new Vector2(cx - halfWidth, cy + shoulder);
+                corners[5] = new Vector2(cx - halfWidth, cy - shoulder);
+                builder.AddPolygon(corners);
+            }
+        }
+
+        if (layout.Barcode.Format == BarcodeFormat.MaxiCode)
+        {
+            var center = new Vector2(x0 + (14.5f * w), y0 + (Hexagons.Height(modules.Height) / 2 * h));
+            float step = (9 - Hexagons.Tall) / 5;
+            for (int ring = 1; ring <= 5; ring += 2)
+            {
+                float outer = (Hexagons.Tall + (step * ring)) / 2, inner = (Hexagons.Tall + (step * (ring - 1))) / 2;
+                builder.AddOval(new RectF(center.X - (outer * w), center.Y - (outer * h), 2 * outer * w, 2 * outer * h));
+                builder.AddOval(new RectF(center.X - (inner * w), center.Y - (inner * h), 2 * inner * w, 2 * inner * h), PathDirection.CounterClockwise);
+            }
+        }
     }
 
     /// <summary>Returns each piece of text with the left end of its baseline.</summary>

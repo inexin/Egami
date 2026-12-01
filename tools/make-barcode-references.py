@@ -45,8 +45,11 @@ def zint_line(name, z, option1=None):
     data = z["input"].encode("utf-8" if z.get("mode", 0) in (1, 2) else "latin-1").hex()
     option1 = z.get("option1", 0) if option1 is None else option1
     fields = [name, z["symbology"], option1, z.get("option2", 0), z.get("option3", 0), z.get("mode", 0), z.get("eci", 0), data]
-    # A structured append part: its index (from 1), the count and the ID (QR's parity, Macro PDF417's file ID).
-    fields += z.get("structapp", [])
+    # A structured append part: its index (from 1), the count and the ID; then a MaxiCode primary message (none: count 0).
+    if "structapp" in z or "primary" in z:
+        fields += z.get("structapp", [0, 0, "-"])
+    if "primary" in z:
+        fields.append(z["primary"])
     return "\t".join(map(str, fields)) + "\n"
 
 

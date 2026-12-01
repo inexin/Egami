@@ -48,11 +48,11 @@ public sealed partial class Barcode
 
     /// <summary>Makes a barcode from modules you already have, with the quiet zone of its format's standard.</summary>
     /// <param name="format">The symbology the modules are.</param>
-    /// <param name="modules">The modules: a linear symbol for the linear formats, a 2D grid for the others (a postal barcode is a grid of its bars' rows); GS1 DataBar and DataBar Expanded take either, for their stacked forms.</param>
+    /// <param name="modules">The modules: a linear symbol for the linear formats, a 2D grid for the others (a postal barcode is a grid of its bars' rows, MaxiCode a grid of hexagons); GS1 DataBar and DataBar Expanded take either, for their stacked forms.</param>
     /// <param name="humanReadableText">The text to print under the symbol, or <see langword="null"/>.</param>
     /// <returns>The barcode.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> is not a <see cref="BarcodeFormat"/>.</exception>
-    /// <exception cref="ArgumentException">The modules are linear for a 2D format, or a 2D grid for a linear one.</exception>
+    /// <exception cref="ArgumentException">The modules are linear for a 2D format, a 2D grid for a linear one, or hexagons for any format but MaxiCode (which needs them).</exception>
     public static Barcode FromModules(BarcodeFormat format, BarcodeModules modules, string? humanReadableText = null)
     {
         ArgumentNullException.ThrowIfNull(modules);
@@ -60,7 +60,7 @@ public sealed partial class Barcode
         {
             BarcodeFormat.Qr => 4,
             BarcodeFormat.MicroQr or BarcodeFormat.Rmqr => 2,
-            BarcodeFormat.DataMatrix or BarcodeFormat.MicroPdf417 => 1,
+            BarcodeFormat.DataMatrix or BarcodeFormat.MicroPdf417 or BarcodeFormat.MaxiCode => 1,
             BarcodeFormat.Pdf417 => 2,
             BarcodeFormat.Aztec => 0,
             BarcodeFormat.Code128 or BarcodeFormat.Code39 or BarcodeFormat.Itf or BarcodeFormat.Code93 or BarcodeFormat.Codabar => 10,
@@ -74,7 +74,12 @@ public sealed partial class Barcode
             BarcodeFormat.AustraliaPost => 11,
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown barcode format."),
         };
-        bool grid = format is BarcodeFormat.Qr or BarcodeFormat.MicroQr or BarcodeFormat.Rmqr or BarcodeFormat.DataMatrix or BarcodeFormat.Pdf417 or BarcodeFormat.MicroPdf417 or BarcodeFormat.Aztec || (format & BarcodeFormat.Postal) != 0;
+        bool grid = format is BarcodeFormat.Qr or BarcodeFormat.MicroQr or BarcodeFormat.Rmqr or BarcodeFormat.DataMatrix or BarcodeFormat.Pdf417 or BarcodeFormat.MicroPdf417 or BarcodeFormat.Aztec or BarcodeFormat.MaxiCode || (format & BarcodeFormat.Postal) != 0;
+        if (modules.IsHexagonal != (format == BarcodeFormat.MaxiCode))
+        {
+            throw new ArgumentException(modules.IsHexagonal ? $"{format} has square modules; these are hexagons." : "MaxiCode's modules are hexagons.", nameof(modules));
+        }
+
         if (format is not (BarcodeFormat.DataBar or BarcodeFormat.DataBarExpanded) && modules.IsLinear == grid)
         {
             throw new ArgumentException(modules.IsLinear ? $"{format} is a 2D format; the modules are linear." : $"{format} is a linear format; the modules are a 2D grid.", nameof(modules));
@@ -107,7 +112,8 @@ public sealed partial class Barcode
     }
 
     /// <summary>
-    /// Renders the symbol black on white, each module a square of whole pixels, with the quiet zone around it and, when
+    /// Renders the symbol black on white, each module a square of whole pixels (a hexagon one module across, with antialiased
+    /// edges, for MaxiCode), with the quiet zone around it and, when
     /// <see cref="BarcodeDrawOptions.Font"/> is set, the human-readable text under it. Linear bars are
     /// <see cref="BarcodeModules.Height"/> modules tall.
     /// </summary>
@@ -133,8 +139,14 @@ public sealed partial class Barcode
         Raster<Gray8> raster = Raster.Create((int)width, (int)height, new Gray8(255));
         try
         {
+            if (Modules.IsHexagonal)
+            {
+                using RasterCanvas<Gray8> canvas = raster.CreateCanvas();
+                canvas.FillPath(geometry.ToPath(layout), Rgba8.Black);
+            }
+
             // Every edge is a whole pixel: module sizes are whole, and the geometry rounds the rest.
-            foreach (RectF rect in geometry.Rectangles(layout))
+            foreach (RectF rect in Modules.IsHexagonal ? [] : geometry.Rectangles(layout))
             {
                 int left = Math.Max(0, (int)MathF.Round(rect.X)), right = Math.Min(raster.Width, (int)MathF.Round(rect.X + rect.Width));
                 int top = Math.Max(0, (int)MathF.Round(rect.Y)), bottom = Math.Min(raster.Height, (int)MathF.Round(rect.Y + rect.Height));
