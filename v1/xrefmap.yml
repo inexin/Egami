@@ -1538,6 +1538,31 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.Barcode.Kix
   nameWithType: Barcode.Kix
+- uid: Egami.Barcodes.Barcode.MaxiCode(System.ReadOnlySpan{System.Byte},Egami.Barcodes.MaxiCodeOptions)
+  name: MaxiCode(ReadOnlySpan<byte>, MaxiCodeOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MaxiCode_System_ReadOnlySpan_System_Byte__Egami_Barcodes_MaxiCodeOptions_
+  commentId: M:Egami.Barcodes.Barcode.MaxiCode(System.ReadOnlySpan{System.Byte},Egami.Barcodes.MaxiCodeOptions)
+  name.vb: MaxiCode(ReadOnlySpan(Of Byte), MaxiCodeOptions)
+  fullName: Egami.Barcodes.Barcode.MaxiCode(System.ReadOnlySpan<byte>, Egami.Barcodes.MaxiCodeOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.MaxiCode(System.ReadOnlySpan(Of Byte), Egami.Barcodes.MaxiCodeOptions)
+  nameWithType: Barcode.MaxiCode(ReadOnlySpan<byte>, MaxiCodeOptions?)
+  nameWithType.vb: Barcode.MaxiCode(ReadOnlySpan(Of Byte), MaxiCodeOptions)
+- uid: Egami.Barcodes.Barcode.MaxiCode(System.String,Egami.Barcodes.MaxiCodeOptions)
+  name: MaxiCode(string, MaxiCodeOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MaxiCode_System_String_Egami_Barcodes_MaxiCodeOptions_
+  commentId: M:Egami.Barcodes.Barcode.MaxiCode(System.String,Egami.Barcodes.MaxiCodeOptions)
+  name.vb: MaxiCode(String, MaxiCodeOptions)
+  fullName: Egami.Barcodes.Barcode.MaxiCode(string, Egami.Barcodes.MaxiCodeOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.MaxiCode(String, Egami.Barcodes.MaxiCodeOptions)
+  nameWithType: Barcode.MaxiCode(string, MaxiCodeOptions?)
+  nameWithType.vb: Barcode.MaxiCode(String, MaxiCodeOptions)
+- uid: Egami.Barcodes.Barcode.MaxiCode*
+  name: MaxiCode
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MaxiCode_
+  commentId: Overload:Egami.Barcodes.Barcode.MaxiCode
+  isSpec: "True"
+  fullName: Egami.Barcodes.Barcode.MaxiCode
+  nameWithType: Barcode.MaxiCode
 - uid: Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan{System.Byte},Egami.Barcodes.MicroPdf417Options)
   name: MicroPdf417(ReadOnlySpan<byte>, MicroPdf417Options?)
   href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_MicroPdf417_System_ReadOnlySpan_System_Byte__Egami_Barcodes_MicroPdf417Options_
@@ -2006,6 +2031,12 @@ references:
   commentId: F:Egami.Barcodes.BarcodeFormat.Matrix
   fullName: Egami.Barcodes.BarcodeFormat.Matrix
   nameWithType: BarcodeFormat.Matrix
+- uid: Egami.Barcodes.BarcodeFormat.MaxiCode
+  name: MaxiCode
+  href: api/Egami.Barcodes.BarcodeFormat.html#Egami_Barcodes_BarcodeFormat_MaxiCode
+  commentId: F:Egami.Barcodes.BarcodeFormat.MaxiCode
+  fullName: Egami.Barcodes.BarcodeFormat.MaxiCode
+  nameWithType: BarcodeFormat.MaxiCode
 - uid: Egami.Barcodes.BarcodeFormat.MicroPdf417
   name: MicroPdf417
   href: api/Egami.Barcodes.BarcodeFormat.html#Egami_Barcodes_BarcodeFormat_MicroPdf417
@@ -2088,6 +2119,22 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeModules.Create
   nameWithType: BarcodeModules.Create
+- uid: Egami.Barcodes.BarcodeModules.CreateHexagonal(System.Int32,System.Int32,System.ReadOnlySpan{System.Boolean})
+  name: CreateHexagonal(int, int, ReadOnlySpan<bool>)
+  href: api/Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_CreateHexagonal_System_Int32_System_Int32_System_ReadOnlySpan_System_Boolean__
+  commentId: M:Egami.Barcodes.BarcodeModules.CreateHexagonal(System.Int32,System.Int32,System.ReadOnlySpan{System.Boolean})
+  name.vb: CreateHexagonal(Integer, Integer, ReadOnlySpan(Of Boolean))
+  fullName: Egami.Barcodes.BarcodeModules.CreateHexagonal(int, int, System.ReadOnlySpan<bool>)
+  fullName.vb: Egami.Barcodes.BarcodeModules.CreateHexagonal(Integer, Integer, System.ReadOnlySpan(Of Boolean))
+  nameWithType: BarcodeModules.CreateHexagonal(int, int, ReadOnlySpan<bool>)
+  nameWithType.vb: BarcodeModules.CreateHexagonal(Integer, Integer, ReadOnlySpan(Of Boolean))
+- uid: Egami.Barcodes.BarcodeModules.CreateHexagonal*
+  name: CreateHexagonal
+  href: api/Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_CreateHexagonal_
+  commentId: Overload:Egami.Barcodes.BarcodeModules.CreateHexagonal
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeModules.CreateHexagonal
+  nameWithType: BarcodeModules.CreateHexagonal
 - uid: Egami.Barcodes.BarcodeModules.CreateLinear(System.ReadOnlySpan{System.Int32},System.Int32)
   name: CreateLinear(ReadOnlySpan<int>, int)
   href: api/Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_CreateLinear_System_ReadOnlySpan_System_Int32__System_Int32_
@@ -2117,6 +2164,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeModules.Height
   nameWithType: BarcodeModules.Height
+- uid: Egami.Barcodes.BarcodeModules.IsHexagonal
+  name: IsHexagonal
+  href: api/Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_IsHexagonal
+  commentId: P:Egami.Barcodes.BarcodeModules.IsHexagonal
+  fullName: Egami.Barcodes.BarcodeModules.IsHexagonal
+  nameWithType: BarcodeModules.IsHexagonal
+- uid: Egami.Barcodes.BarcodeModules.IsHexagonal*
+  name: IsHexagonal
+  href: api/Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_IsHexagonal_
+  commentId: Overload:Egami.Barcodes.BarcodeModules.IsHexagonal
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeModules.IsHexagonal
+  nameWithType: BarcodeModules.IsHexagonal
 - uid: Egami.Barcodes.BarcodeModules.IsLinear
   name: IsLinear
   href: api/Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_IsLinear
@@ -3314,6 +3374,77 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.MacroPdf417Options.SegmentCount
   nameWithType: MacroPdf417Options.SegmentCount
+- uid: Egami.Barcodes.MaxiCodeOptions
+  name: MaxiCodeOptions
+  href: api/Egami.Barcodes.MaxiCodeOptions.html
+  commentId: T:Egami.Barcodes.MaxiCodeOptions
+  fullName: Egami.Barcodes.MaxiCodeOptions
+  nameWithType: MaxiCodeOptions
+- uid: Egami.Barcodes.MaxiCodeOptions.CountryCode
+  name: CountryCode
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_CountryCode
+  commentId: P:Egami.Barcodes.MaxiCodeOptions.CountryCode
+  fullName: Egami.Barcodes.MaxiCodeOptions.CountryCode
+  nameWithType: MaxiCodeOptions.CountryCode
+- uid: Egami.Barcodes.MaxiCodeOptions.CountryCode*
+  name: CountryCode
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_CountryCode_
+  commentId: Overload:Egami.Barcodes.MaxiCodeOptions.CountryCode
+  isSpec: "True"
+  fullName: Egami.Barcodes.MaxiCodeOptions.CountryCode
+  nameWithType: MaxiCodeOptions.CountryCode
+- uid: Egami.Barcodes.MaxiCodeOptions.Default
+  name: Default
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_Default
+  commentId: P:Egami.Barcodes.MaxiCodeOptions.Default
+  fullName: Egami.Barcodes.MaxiCodeOptions.Default
+  nameWithType: MaxiCodeOptions.Default
+- uid: Egami.Barcodes.MaxiCodeOptions.Default*
+  name: Default
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_Default_
+  commentId: Overload:Egami.Barcodes.MaxiCodeOptions.Default
+  isSpec: "True"
+  fullName: Egami.Barcodes.MaxiCodeOptions.Default
+  nameWithType: MaxiCodeOptions.Default
+- uid: Egami.Barcodes.MaxiCodeOptions.Mode
+  name: Mode
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_Mode
+  commentId: P:Egami.Barcodes.MaxiCodeOptions.Mode
+  fullName: Egami.Barcodes.MaxiCodeOptions.Mode
+  nameWithType: MaxiCodeOptions.Mode
+- uid: Egami.Barcodes.MaxiCodeOptions.Mode*
+  name: Mode
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_Mode_
+  commentId: Overload:Egami.Barcodes.MaxiCodeOptions.Mode
+  isSpec: "True"
+  fullName: Egami.Barcodes.MaxiCodeOptions.Mode
+  nameWithType: MaxiCodeOptions.Mode
+- uid: Egami.Barcodes.MaxiCodeOptions.PostalCode
+  name: PostalCode
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_PostalCode
+  commentId: P:Egami.Barcodes.MaxiCodeOptions.PostalCode
+  fullName: Egami.Barcodes.MaxiCodeOptions.PostalCode
+  nameWithType: MaxiCodeOptions.PostalCode
+- uid: Egami.Barcodes.MaxiCodeOptions.PostalCode*
+  name: PostalCode
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_PostalCode_
+  commentId: Overload:Egami.Barcodes.MaxiCodeOptions.PostalCode
+  isSpec: "True"
+  fullName: Egami.Barcodes.MaxiCodeOptions.PostalCode
+  nameWithType: MaxiCodeOptions.PostalCode
+- uid: Egami.Barcodes.MaxiCodeOptions.ServiceClass
+  name: ServiceClass
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_ServiceClass
+  commentId: P:Egami.Barcodes.MaxiCodeOptions.ServiceClass
+  fullName: Egami.Barcodes.MaxiCodeOptions.ServiceClass
+  nameWithType: MaxiCodeOptions.ServiceClass
+- uid: Egami.Barcodes.MaxiCodeOptions.ServiceClass*
+  name: ServiceClass
+  href: api/Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_ServiceClass_
+  commentId: Overload:Egami.Barcodes.MaxiCodeOptions.ServiceClass
+  isSpec: "True"
+  fullName: Egami.Barcodes.MaxiCodeOptions.ServiceClass
+  nameWithType: MaxiCodeOptions.ServiceClass
 - uid: Egami.Barcodes.MicroPdf417Options
   name: MicroPdf417Options
   href: api/Egami.Barcodes.MicroPdf417Options.html

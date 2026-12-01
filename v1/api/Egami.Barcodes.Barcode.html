@@ -1371,7 +1371,7 @@ Barcode small = Barcode.UpcE("042100005264");</code></pre>
     <dd><p>The symbology the modules are.</p>
 </dd>
     <dt><code>modules</code> <a class="xref" href="Egami.Barcodes.BarcodeModules.html">BarcodeModules</a></dt>
-    <dd><p>The modules: a linear symbol for the linear formats, a 2D grid for the others (a postal barcode is a grid of its bars' rows); GS1 DataBar and DataBar Expanded take either, for their stacked forms.</p>
+    <dd><p>The modules: a linear symbol for the linear formats, a 2D grid for the others (a postal barcode is a grid of its bars' rows, MaxiCode a grid of hexagons); GS1 DataBar and DataBar Expanded take either, for their stacked forms.</p>
 </dd>
     <dt><code>humanReadableText</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
     <dd><p>The text to print under the symbol, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -1398,7 +1398,7 @@ Barcode small = Barcode.UpcE("042100005264");</code></pre>
     <dd><p><code class="paramref">format</code> is not a <a class="xref" href="Egami.Barcodes.BarcodeFormat.html">BarcodeFormat</a>.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
-    <dd><p>The modules are linear for a 2D format, or a 2D grid for a linear one.</p>
+    <dd><p>The modules are linear for a 2D format, a 2D grid for a linear one, or hexagons for any format but MaxiCode (which needs them).</p>
 </dd>
   </dl>
 
@@ -1813,6 +1813,133 @@ Console.WriteLine(mail.HumanReadableText); // 2500GG30X250</code></pre>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p>The text is empty, longer than 1000 characters, or has a character other than a digit or a letter A to Z.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Barcodes_Barcode_MaxiCode_" data-uid="Egami.Barcodes.Barcode.MaxiCode*"></a>
+
+  <h3 id="Egami_Barcodes_Barcode_MaxiCode_System_ReadOnlySpan_System_Byte__Egami_Barcodes_MaxiCodeOptions_" data-uid="Egami.Barcodes.Barcode.MaxiCode(System.ReadOnlySpan{System.Byte},Egami.Barcodes.MaxiCodeOptions)">
+  MaxiCode(ReadOnlySpan&lt;byte&gt;, MaxiCodeOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.MaxiCode.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Makes a MaxiCode from bytes, written without an ECI.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Barcode MaxiCode(ReadOnlySpan&lt;byte&gt; data, MaxiCodeOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The bytes.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Barcodes.MaxiCodeOptions.html">MaxiCodeOptions</a></dt>
+    <dd><p>The mode and postal data, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Barcodes.Barcode.html">Barcode</a></dt>
+    <dd><p>The barcode.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Barcodes_Barcode_MaxiCode_System_ReadOnlySpan_System_Byte__Egami_Barcodes_MaxiCodeOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A carrier's message in mode 2: the [)&gt; header, then the parcel data; a US ZIP+4, the country (840) and the class of
+// service go in the primary message.
+string message = "[)&gt;\u001E01\u001D961Z00004951\u001DUPSN\u001D06X610\u001D159\u001D1234567\u001D1/1\u001D\u001DY\u001D634 ALPHA DR\u001DPITTSBURGH\u001DPA\u001E\u0004";
+Barcode parcel = Barcode.MaxiCode(message, new MaxiCodeOptions { PostalCode = "152382802", CountryCode = 840, ServiceClass = 1 });
+
+// Mode 4 without postal data; mode 5 for enhanced error correction.
+Barcode note = Barcode.MaxiCode("Handle with care", new MaxiCodeOptions { Mode = 5 });
+
+// About an inch square at 10 pixels a module, then read back.
+using Raster&lt;Gray8&gt; image = parcel.ToRaster(pixelsPerModule: 10);
+BarcodeResult? read = image.ReadBarcode();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The bytes do not fit, or the postal data does not suit the mode.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Barcodes_Barcode_MaxiCode_" data-uid="Egami.Barcodes.Barcode.MaxiCode*"></a>
+
+  <h3 id="Egami_Barcodes_Barcode_MaxiCode_System_String_Egami_Barcodes_MaxiCodeOptions_" data-uid="Egami.Barcodes.Barcode.MaxiCode(System.String,Egami.Barcodes.MaxiCodeOptions)">
+  MaxiCode(string, MaxiCodeOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.MaxiCode.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Makes a MaxiCode (ISO/IEC 16023), the fixed-size symbol of 33 rows of hexagons around a bullseye that UPS prints on
+parcels; it is about 1 inch square at the nominal module size of 0.88 mm (<a class="xref" href="Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_IsHexagonal">IsHexagonal</a> says
+how it is drawn). The text goes in the secondary message, in the Code Sets that give the fewest codewords: text in ISO
+8859-1 is written as it is, other text as UTF-8 with ECI 26 before it. A carrier's message may start with the
+<code>[)&gt;</code> RS <code>01</code> GS <code>96</code> header of ANSI MH10.8.3. Up to 93 characters fit in modes 4 and 6, 84 in modes 2
+and 3 besides the postal code, and 77 in mode 5; runs of digits take less.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Barcode MaxiCode(string text, MaxiCodeOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Barcodes.MaxiCodeOptions.html">MaxiCodeOptions</a></dt>
+    <dd><p>The mode and postal data, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.MaxiCodeOptions.html#Egami_Barcodes_MaxiCodeOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Barcodes.Barcode.html">Barcode</a></dt>
+    <dd><p>The barcode.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Barcodes_Barcode_MaxiCode_System_String_Egami_Barcodes_MaxiCodeOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A carrier's message in mode 2: the [)&gt; header, then the parcel data; a US ZIP+4, the country (840) and the class of
+// service go in the primary message.
+string message = "[)&gt;\u001E01\u001D961Z00004951\u001DUPSN\u001D06X610\u001D159\u001D1234567\u001D1/1\u001D\u001DY\u001D634 ALPHA DR\u001DPITTSBURGH\u001DPA\u001E\u0004";
+Barcode parcel = Barcode.MaxiCode(message, new MaxiCodeOptions { PostalCode = "152382802", CountryCode = 840, ServiceClass = 1 });
+
+// Mode 4 without postal data; mode 5 for enhanced error correction.
+Barcode note = Barcode.MaxiCode("Handle with care", new MaxiCodeOptions { Mode = 5 });
+
+// About an inch square at 10 pixels a module, then read back.
+using Raster&lt;Gray8&gt; image = parcel.ToRaster(pixelsPerModule: 10);
+BarcodeResult? read = image.ReadBarcode();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The text does not fit, or the postal data does not suit the mode.</p>
 </dd>
   </dl>
 
@@ -2788,7 +2915,7 @@ Console.WriteLine(mail.HumanReadableText); // LU178XE2B</code></pre>
 
   <h3 id="Egami_Barcodes_Barcode_ToPath_System_Single_Egami_Barcodes_BarcodeDrawOptions_" data-uid="Egami.Barcodes.Barcode.ToPath(System.Single,Egami.Barcodes.BarcodeDrawOptions)">
   ToPath(float, BarcodeDrawOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.cs/#L103"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the symbol as one path: a rectangle per run of dark modules in a row, all filled with the nonzero rule. The quiet
@@ -2843,10 +2970,11 @@ string svg = path.ToSvg();</code></pre>
 
   <h3 id="Egami_Barcodes_Barcode_ToRaster_System_Int32_Egami_Barcodes_BarcodeDrawOptions_" data-uid="Egami.Barcodes.Barcode.ToRaster(System.Int32,Egami.Barcodes.BarcodeDrawOptions)">
   ToRaster(int, BarcodeDrawOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Renders the symbol black on white, each module a square of whole pixels, with the quiet zone around it and, when
+  <div class="markdown level1 summary"><p>Renders the symbol black on white, each module a square of whole pixels (a hexagon one module across, with antialiased
+edges, for MaxiCode), with the quiet zone around it and, when
 <a class="xref" href="Egami.Barcodes.BarcodeDrawOptions.html#Egami_Barcodes_BarcodeDrawOptions_Font">Font</a> is set, the human-readable text under it. Linear bars are
 <a class="xref" href="Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_Height">Height</a> modules tall.</p>
 </div>

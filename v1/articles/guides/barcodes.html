@@ -89,7 +89,7 @@
 
 <p>Egami.Barcodes writes and reads barcodes. It draws them through Egami.Drawing's canvas, so a barcode stays vector on a PDF page
 or in SVG output, and reads them from rasters. It is fully managed.</p>
-<p>It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
+<p>It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417, Aztec Code and MaxiCode, and the linear Code 128 (with GS1-128), Code 39, Code 93,
 Codabar, GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional, Limited, Expanded and Expanded Stacked),
 ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E. It also writes the 4-state postal codes of Japan Post, USPS (Intelligent Mail), Royal Mail
 (RM4SCC), PostNL (KIX) and Australia Post, which it does not read. Each has its own factory on <code>Barcode</code> with typed options; <code>Barcode.Create</code> takes a
@@ -233,6 +233,28 @@ Barcode compact = Barcode.Aztec(&quot;EG1234&quot;, new AztecOptions { Compact =
 
 // A rune: one value from 0 to 255 in an 11 x 11 core.
 Barcode rune = Barcode.AztecRune(42);
+</code></pre><h2 id="maxicode">MaxiCode</h2>
+<p><code>Barcode.MaxiCode</code> writes MaxiCode (ISO/IEC 16023), the symbol that UPS prints on parcels: 33 rows of 30 hexagonal modules
+around a bullseye, always the same size, about an inch square at its nominal module of 0.88 mm. It holds up to 93 characters
+of text or 138 digits. The text is written in the Code Sets A to E that give the fewest codewords; text in ISO 8859-1 is
+written as it is, anything else as UTF-8 with an ECI.</p>
+<p><code>MaxiCodeOptions.Mode</code> picks the mode. Modes 2 and 3 are the carriers' structured messages: a primary message holds the
+postal code (<code>PostalCode</code>, up to 9 digits in mode 2, up to 6 characters in mode 3), the ISO 3166 country (<code>CountryCode</code>) and
+the class of service (<code>ServiceClass</code>), with stronger error correction than the rest. Mode 4 (the default without a postal
+code) is for any data, mode 5 trades capacity (77 characters) for enhanced error correction, and mode 6 programs a reader.
+Without a mode, a postal code picks 2 or 3. A carrier's message usually starts with the <code>[)&gt;</code> RS <code>01</code> GS header of ANSI
+MH10.8.3 and two digits; it is written as it is.</p>
+<pre><code class="lang-csharp">// A carrier's message in mode 2: the [)&gt; header, then the parcel data; a US ZIP+4, the country (840) and the class of
+// service go in the primary message.
+string message = &quot;[)&gt;\u001E01\u001D961Z00004951\u001DUPSN\u001D06X610\u001D159\u001D1234567\u001D1/1\u001D\u001DY\u001D634 ALPHA DR\u001DPITTSBURGH\u001DPA\u001E\u0004&quot;;
+Barcode parcel = Barcode.MaxiCode(message, new MaxiCodeOptions { PostalCode = &quot;152382802&quot;, CountryCode = 840, ServiceClass = 1 });
+
+// Mode 4 without postal data; mode 5 for enhanced error correction.
+Barcode note = Barcode.MaxiCode(&quot;Handle with care&quot;, new MaxiCodeOptions { Mode = 5 });
+
+// About an inch square at 10 pixels a module, then read back.
+using Raster&lt;Gray8&gt; image = parcel.ToRaster(pixelsPerModule: 10);
+BarcodeResult? read = image.ReadBarcode();
 </code></pre><h2 id="linear-barcodes">Linear barcodes</h2>
 <h3 id="code-128">Code 128</h3>
 <p><code>Barcode.Code128</code> writes any text of characters 0 to 255. It picks the code sets A, B and C, and the changes and shifts
@@ -467,7 +489,7 @@ font, the text.</p>
 using Raster&lt;Gray8&gt; image = qr.ToRaster(pixelsPerModule: 4);
 </code></pre><h2 id="barcodes-from-modules">Barcodes from modules</h2>
 <p>A <code>Barcode</code> is one symbol: its <code>BarcodeFormat</code>, its <code>Modules</code>, the <code>QuietZone</code> its standard asks for in modules (4 for QR, 2 for
-Micro QR and rMQR, 1 for Data Matrix and MicroPDF417, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
+Micro QR and rMQR, 1 for Data Matrix, MicroPDF417 and MaxiCode, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
 for EAN-8, 9 for UPC, 1 for GS1 DataBar and DataBar Expanded and 5 for DataBar Limited; 4 around a Japan Post, Royal Mail or KIX barcode, 6 around an Intelligent Mail barcode and 11 around an Australia Post one) and the <code>HumanReadableText</code> printed under a linear symbol. <code>Barcode.FromModules</code> makes one from
 modules you already have, such as from another encoder.</p>
 <pre><code class="lang-csharp">// Modules from another encoder become a barcode with the quiet zone of their standard: 4 modules for QR.
@@ -476,9 +498,11 @@ Console.WriteLine($&quot;{qr.Format}: {qr.Modules.Width} modules plus {qr.QuietZ
 </code></pre><h2 id="modules">Modules</h2>
 <p>Every symbol is a <code>BarcodeModules</code>: a grid of dark and light modules for a 2D code, or a row of bars and spaces for a linear
 one. <code>Width</code> and <code>Height</code> are in modules, the indexer says whether a module is dark, and a linear symbol also lists its bar and
-space widths in <code>Runs</code>. A grid holds the symbol only, without its quiet zone.</p>
-<p><code>BarcodeModules.Create</code> and <code>BarcodeModules.CreateLinear</code> make one from modules you already have, for example from another
-encoder.</p>
+space widths in <code>Runs</code>. A grid holds the symbol only, without its quiet zone. MaxiCode's grid is hexagonal (<code>IsHexagonal</code>):
+its odd rows sit half a module to the right and rows are 0.866 modules apart, so each module is drawn as a hexagon, with the
+bullseye in the middle.</p>
+<p><code>BarcodeModules.Create</code>, <code>BarcodeModules.CreateLinear</code> and <code>BarcodeModules.CreateHexagonal</code> make one from modules you already
+have, for example from another encoder.</p>
 <pre><code class="lang-csharp">// A 2D grid, row by row from the top; true is a dark module.
 BarcodeModules grid = BarcodeModules.Create(3, 3,
 [

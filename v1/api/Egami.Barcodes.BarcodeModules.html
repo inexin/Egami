@@ -180,7 +180,7 @@ Console.WriteLine($"{bars.Width} modules wide, bars {string.Join(' ', bars.Runs.
 
   <h3 id="Egami_Barcodes_BarcodeModules_Height" data-uid="Egami.Barcodes.BarcodeModules.Height">
   Height
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L28"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L29"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the height in modules; for a linear symbol, the height of its bars.</p>
@@ -208,11 +208,44 @@ Console.WriteLine($"{bars.Width} modules wide, bars {string.Join(' ', bars.Runs.
 
 
 
+  <a id="Egami_Barcodes_BarcodeModules_IsHexagonal_" data-uid="Egami.Barcodes.BarcodeModules.IsHexagonal*"></a>
+
+  <h3 id="Egami_Barcodes_BarcodeModules_IsHexagonal" data-uid="Egami.Barcodes.BarcodeModules.IsHexagonal">
+  IsHexagonal
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L38"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a value indicating whether the modules are hexagons, as in MaxiCode: rows are <code>√3/2</code> of a module apart, every
+odd row (from 0) is shifted half a module to the right and has one module fewer, so its last module is not drawn.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool IsHexagonal { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Barcodes_BarcodeModules_IsLinear_" data-uid="Egami.Barcodes.BarcodeModules.IsLinear*"></a>
 
   <h3 id="Egami_Barcodes_BarcodeModules_IsLinear" data-uid="Egami.Barcodes.BarcodeModules.IsLinear">
   IsLinear
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L32"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether this is a linear symbol, whose columns are all dark or all light.</p>
@@ -244,7 +277,7 @@ Console.WriteLine($"{bars.Width} modules wide, bars {string.Join(' ', bars.Runs.
 
   <h3 id="Egami_Barcodes_BarcodeModules_Item_System_Int32_System_Int32_" data-uid="Egami.Barcodes.BarcodeModules.Item(System.Int32,System.Int32)">
   this[int, int]
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L50"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the module at a column and row is dark.</p>
@@ -291,7 +324,7 @@ Console.WriteLine($"{bars.Width} modules wide, bars {string.Join(' ', bars.Runs.
 
   <h3 id="Egami_Barcodes_BarcodeModules_Runs" data-uid="Egami.Barcodes.BarcodeModules.Runs">
   Runs
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L44"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the widths of a linear symbol's bars and spaces in modules, in turn from its first bar, or an empty span for a 2D
@@ -324,7 +357,7 @@ symbol.</p>
 
   <h3 id="Egami_Barcodes_BarcodeModules_Width" data-uid="Egami.Barcodes.BarcodeModules.Width">
   Width
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L25"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L26"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the width in modules.</p>
@@ -360,7 +393,7 @@ symbol.</p>
 
   <h3 id="Egami_Barcodes_BarcodeModules_Create_System_Int32_System_Int32_System_ReadOnlySpan_System_Boolean__" data-uid="Egami.Barcodes.BarcodeModules.Create(System.Int32,System.Int32,System.ReadOnlySpan{System.Boolean})">
   Create(int, int, ReadOnlySpan&lt;bool&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a 2D grid from its modules, row by row from the top.</p>
@@ -410,11 +443,65 @@ symbol.</p>
 
 
 
+  <a id="Egami_Barcodes_BarcodeModules_CreateHexagonal_" data-uid="Egami.Barcodes.BarcodeModules.CreateHexagonal*"></a>
+
+  <h3 id="Egami_Barcodes_BarcodeModules_CreateHexagonal_System_Int32_System_Int32_System_ReadOnlySpan_System_Boolean__" data-uid="Egami.Barcodes.BarcodeModules.CreateHexagonal(System.Int32,System.Int32,System.ReadOnlySpan{System.Boolean})">
+  CreateHexagonal(int, int, ReadOnlySpan&lt;bool&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L86"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Makes a grid of hexagons from its modules, row by row from the top; see <a class="xref" href="Egami.Barcodes.BarcodeModules.html#Egami_Barcodes_BarcodeModules_IsHexagonal">IsHexagonal</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static BarcodeModules CreateHexagonal(int width, int height, ReadOnlySpan&lt;bool&gt; modules)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>width</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The width in modules of an even row.</p>
+</dd>
+    <dt><code>height</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of rows.</p>
+</dd>
+    <dt><code>modules</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</dt>
+    <dd><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> for each dark module; <code class="paramref">width</code> times <code class="paramref">height</code> values, the last of each odd row unused.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Barcodes.BarcodeModules.html">BarcodeModules</a></dt>
+    <dd><p>The grid, which keeps its own copy of the modules.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The width or height is not positive.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The number of modules is not the width times the height.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Barcodes_BarcodeModules_CreateLinear_" data-uid="Egami.Barcodes.BarcodeModules.CreateLinear*"></a>
 
   <h3 id="Egami_Barcodes_BarcodeModules_CreateLinear_System_ReadOnlySpan_System_Int32__System_Int32_" data-uid="Egami.Barcodes.BarcodeModules.CreateLinear(System.ReadOnlySpan{System.Int32},System.Int32)">
   CreateLinear(ReadOnlySpan&lt;int&gt;, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodeModules.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a linear symbol from the widths of its bars and spaces.</p>

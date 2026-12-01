@@ -781,6 +781,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.MaxiCodeOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.MaxiCodeOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.MaxiCodeOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.MaxiCodeOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Barcodes.Barcode.MaxiCode(System.String%2cEgami.Barcodes.MaxiCodeOptions)\" data-throw-if-not-resolved=\"false\"></xref> makes a symbol: the mode, and for the carrier modes 2 and 3\nthe postal code, country and class of service its primary message holds.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Barcodes.MicroPdf417Options.yml",
       "output": {
         ".html": {
