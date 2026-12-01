@@ -87,7 +87,7 @@
         <article data-uid="">
 <h1 id="reading-barcodes">Reading barcodes</h1>
 
-<p>Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
+<p>Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
 Code 128 and GS1-128, Code 39, Code 93, Codabar, GS1 DataBar (every form, stacked and Expanded Stacked too), ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E with their add-ons. It reads rendered barcodes,
 scans and photos: turned, in perspective, blurred, noisy, light on dark or mirrored, several in one image.</p>
 <h2 id="reading-an-image">Reading an image</h2>
@@ -98,6 +98,18 @@ element strings in <code>Gs1</code>, and how many codewords error correction res
 foreach (BarcodeResult result in scan.ReadBarcodes())
 {
     Console.WriteLine($&quot;{result.Format}: {result.Text} at {result.Corners[0]}&quot;);
+}
+</code></pre>
+<p>A 2D result also says what kind of symbol it was. <code>Version</code> is the QR, Micro QR or rMQR version (an rMQR version is its
+<code>RmqrSize</code>, 1 to 32) or the Aztec layer count; <code>ErrorLevel</code> is the QR, Micro QR or rMQR level (<code>&quot;L&quot;</code>, <code>&quot;M&quot;</code>, <code>&quot;Q&quot;</code> or <code>&quot;H&quot;</code>;
+<code>null</code> for M1, which only detects errors), the PDF417 security level (<code>&quot;0&quot;</code> to <code>&quot;8&quot;</code>) or the share of Aztec check codewords
+(such as <code>&quot;23%&quot;</code>); <code>SymbolSize</code> is the grid in modules, or for PDF417 the data columns and rows in codewords. Linear results
+leave all three <code>null</code>.</p>
+<pre><code class="lang-csharp">// What kind of symbol it was: version, error correction level and size in modules, where the symbology has them.
+BarcodeResult? code = label.ReadBarcode();
+if (code is { Version: int version, ErrorLevel: string level, SymbolSize: Size size })
+{
+    Console.WriteLine($&quot;{code.Format} version {version}-{level}, {size.Width} x {size.Height} modules&quot;);
 }
 </code></pre>
 <p>Text is decoded with the symbol's ECI; without one, as ISO 8859-1, or as UTF-8 or Shift JIS when the bytes clearly are. GS1
@@ -153,6 +165,11 @@ corrects the perspective (each one near the expected place is tried, nearest fir
 patterns along the two sides that leave the finder give the symbol's size and how far it reaches, so they read turned, in
 some perspective and mirrored. A symbol needs most of its quiet zone of 2 modules. M1 symbols are read only when nothing
 needs correcting, as their two check codewords only detect errors.</p>
+<p>Rectangular Micro QR Codes are found by their finder pattern, which looks like a QR finder; the timing pattern that
+leaves it along the top edge tells which corner is which, and the format word beside it gives the symbol's size. The mapping
+is then carried along the strip from one known pattern to the next (the timing every few modules, the alignment patterns at
+the top and bottom, the corner pattern and the sub-finder at the far end), so a long symbol reads turned, in perspective and
+mirrored.</p>
 <p>Data Matrix symbols are found by their L-shaped finder, square and rectangular (DMRE too), at any rotation and in
 perspective, on a label lighter than its background or not; the clock tracks count the modules.</p>
 <p>PDF417 symbols are found by their start and stop patterns at any rotation and in perspective; a compact symbol, which has
@@ -188,7 +205,7 @@ string? batch = code?.Gs1?.FirstOrDefault(e =&gt; e.Ai == &quot;10&quot;)?.Value
 <li>Two pixels or more per module. Linear barcodes read down to about one pixel per narrow bar, as their edges are placed between
 pixels.</li>
 <li>The quiet zone the symbology asks for, or most of it: 10 modules beside Code 128, Code 39, Code 93 and Codabar, 4 around a
-QR code, 2 around a Micro QR code.</li>
+QR code, 2 around a Micro QR or rMQR code.</li>
 <li>Contrast between bars and background; uneven light is fine, as each part of the image gets its own threshold.</li>
 <li>A sharp image. Blur that merges neighbouring modules cannot be undone, although error correction fills in damaged parts of
 2D symbols.</li>

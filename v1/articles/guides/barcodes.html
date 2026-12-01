@@ -89,7 +89,7 @@
 
 <p>Egami.Barcodes writes and reads barcodes. It draws them through Egami.Drawing's canvas, so a barcode stays vector on a PDF page
 or in SVG output, and reads them from rasters. It is fully managed.</p>
-<p>It writes and reads QR Code, Micro QR Code, Data Matrix, PDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
+<p>It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
 Codabar, GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional, Limited, Expanded and Expanded Stacked),
 ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E. It also writes the 4-state postal codes of Japan Post, USPS (Intelligent Mail), Royal Mail
 (RM4SCC), PostNL (KIX) and Australia Post, which it does not read. Each has its own factory on <code>Barcode</code> with typed options; <code>Barcode.Create</code> takes a
@@ -140,6 +140,21 @@ Barcode part = Barcode.MicroQr(&quot;PART-0042&quot;);
 Barcode serial = Barcode.MicroQr(&quot;SN 4711&quot;, new MicroQrOptions { ErrorCorrection = QrErrorCorrection.M, MinVersion = 3 });
 
 using Raster&lt;Gray8&gt; image = part.ToRaster(pixelsPerModule: 6);
+</code></pre><h3 id="rectangular-micro-qr-code">Rectangular Micro QR Code</h3>
+<p><code>Barcode.Rmqr</code> writes a Rectangular Micro QR Code (rMQR, ISO/IEC 23941), a QR Code stretched into a strip for narrow labels,
+cables and the edges of packs: 32 sizes, <code>RmqrSize.R7x43</code> to <code>RmqrSize.R17x139</code>, 7 to 17 modules high and 27 to 139 wide. It
+holds at most 361 digits, 219 alphanumeric characters or 150 bytes (R17x139 at level M). It takes text, bytes or GS1
+element strings, and splits text into segments and picks its character set as <code>Barcode.Qr</code> does, with an ECI for UTF-8.</p>
+<p><code>RmqrOptions</code> sets the level, M (the default) or H, the two that rMQR has, and the size. Without a size, the symbol is the
+one of least area that holds the data at that level. The quiet zone is 2 modules.</p>
+<pre><code class="lang-csharp">// A Rectangular Micro QR Code for a narrow label: the smallest of the 32 sizes that holds the text, at level M.
+Barcode lot = Barcode.Rmqr(&quot;LOT 2026-12-01 A&quot;);
+
+// A fixed size, 7 modules high, at level H; and GS1 element strings with FNC1.
+Barcode strip = Barcode.Rmqr(&quot;4711&quot;, new RmqrOptions { Size = RmqrSize.R7x59, ErrorCorrection = QrErrorCorrection.H });
+Barcode gs1 = Barcode.Rmqr(Gs1.Parse(&quot;(01)09501101530003(10)AB12&quot;));
+
+using Raster&lt;Gray8&gt; image = lot.ToRaster(pixelsPerModule: 4);
 </code></pre><h2 id="data-matrix">Data Matrix</h2>
 <p><code>Barcode.DataMatrix</code> writes Data Matrix ECC 200 from text, bytes or GS1 element strings. The six encodation modes (ASCII,
 C40, Text, X12, EDIFACT and Base 256) are switched for the fewest codewords, and the symbol is the smallest that holds them.
@@ -418,7 +433,7 @@ font, the text.</p>
 using Raster&lt;Gray8&gt; image = qr.ToRaster(pixelsPerModule: 4);
 </code></pre><h2 id="barcodes-from-modules">Barcodes from modules</h2>
 <p>A <code>Barcode</code> is one symbol: its <code>BarcodeFormat</code>, its <code>Modules</code>, the <code>QuietZone</code> its standard asks for in modules (4 for QR, 2 for
-Micro QR, 1 for Data Matrix, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
+Micro QR and rMQR, 1 for Data Matrix, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
 for EAN-8, 9 for UPC, 1 for GS1 DataBar and DataBar Expanded and 5 for DataBar Limited; 4 around a Japan Post, Royal Mail or KIX barcode, 6 around an Intelligent Mail barcode and 11 around an Australia Post one) and the <code>HumanReadableText</code> printed under a linear symbol. <code>Barcode.FromModules</code> makes one from
 modules you already have, such as from another encoder.</p>
 <pre><code class="lang-csharp">// Modules from another encoder become a barcode with the quiet zone of their standard: 4 modules for QR.
@@ -465,6 +480,18 @@ using (RasterCanvas&lt;Rgba8&gt; canvas = label.CreateCanvas())
 }
 </code></pre>
 <p>On a raster, the QR code's modules snap to whole pixels, so its edges stay sharp at any size.</p>
+<h3 id="put-an-rmqr-code-on-a-narrow-label">Put an rMQR code on a narrow label</h3>
+<pre><code class="lang-csharp">// A strip 72 pixels high: a 7-module-high rMQR code at 6 pixels a module, quiet zone included, then read back.
+Barcode code = Barcode.Rmqr(&quot;CABLE 07-A12&quot;, new RmqrOptions { Size = RmqrSize.R7x59 });
+using Raster&lt;Gray8&gt; strip = Raster.Create(400, 72, new Gray8(255));
+using (RasterCanvas&lt;Gray8&gt; canvas = strip.CreateCanvas())
+{
+    canvas.DrawBarcode(code, new Vector2(10, 3), moduleSize: 6, Rgba8.Black);
+}
+
+BarcodeResult? read = strip.ReadBarcode();
+</code></pre>
+<p>A 7-module-high rMQR code fits a strip where a square code would have to shrink until a scanner could not read it.</p>
 <h3 id="save-a-barcode-as-svg">Save a barcode as SVG</h3>
 <pre><code class="lang-csharp">// The symbol as one path, 4 units a module, drawn on Egami.Svg's canvas over a white quiet zone.
 Barcode barcode = Barcode.DataMatrix(&quot;PN 4711-0815&quot;);

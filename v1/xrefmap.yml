@@ -1639,6 +1639,40 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.Barcode.QuietZone
   nameWithType: Barcode.QuietZone
+- uid: Egami.Barcodes.Barcode.Rmqr(System.Collections.Generic.IReadOnlyList{Egami.Barcodes.Gs1ElementString},Egami.Barcodes.RmqrOptions)
+  name: Rmqr(IReadOnlyList<Gs1ElementString>, RmqrOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Rmqr_System_Collections_Generic_IReadOnlyList_Egami_Barcodes_Gs1ElementString__Egami_Barcodes_RmqrOptions_
+  commentId: M:Egami.Barcodes.Barcode.Rmqr(System.Collections.Generic.IReadOnlyList{Egami.Barcodes.Gs1ElementString},Egami.Barcodes.RmqrOptions)
+  name.vb: Rmqr(IReadOnlyList(Of Gs1ElementString), RmqrOptions)
+  fullName: Egami.Barcodes.Barcode.Rmqr(System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Gs1ElementString>, Egami.Barcodes.RmqrOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.Rmqr(System.Collections.Generic.IReadOnlyList(Of Egami.Barcodes.Gs1ElementString), Egami.Barcodes.RmqrOptions)
+  nameWithType: Barcode.Rmqr(IReadOnlyList<Gs1ElementString>, RmqrOptions?)
+  nameWithType.vb: Barcode.Rmqr(IReadOnlyList(Of Gs1ElementString), RmqrOptions)
+- uid: Egami.Barcodes.Barcode.Rmqr(System.ReadOnlySpan{System.Byte},Egami.Barcodes.RmqrOptions)
+  name: Rmqr(ReadOnlySpan<byte>, RmqrOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Rmqr_System_ReadOnlySpan_System_Byte__Egami_Barcodes_RmqrOptions_
+  commentId: M:Egami.Barcodes.Barcode.Rmqr(System.ReadOnlySpan{System.Byte},Egami.Barcodes.RmqrOptions)
+  name.vb: Rmqr(ReadOnlySpan(Of Byte), RmqrOptions)
+  fullName: Egami.Barcodes.Barcode.Rmqr(System.ReadOnlySpan<byte>, Egami.Barcodes.RmqrOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.Rmqr(System.ReadOnlySpan(Of Byte), Egami.Barcodes.RmqrOptions)
+  nameWithType: Barcode.Rmqr(ReadOnlySpan<byte>, RmqrOptions?)
+  nameWithType.vb: Barcode.Rmqr(ReadOnlySpan(Of Byte), RmqrOptions)
+- uid: Egami.Barcodes.Barcode.Rmqr(System.String,Egami.Barcodes.RmqrOptions)
+  name: Rmqr(string, RmqrOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Rmqr_System_String_Egami_Barcodes_RmqrOptions_
+  commentId: M:Egami.Barcodes.Barcode.Rmqr(System.String,Egami.Barcodes.RmqrOptions)
+  name.vb: Rmqr(String, RmqrOptions)
+  fullName: Egami.Barcodes.Barcode.Rmqr(string, Egami.Barcodes.RmqrOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.Rmqr(String, Egami.Barcodes.RmqrOptions)
+  nameWithType: Barcode.Rmqr(string, RmqrOptions?)
+  nameWithType.vb: Barcode.Rmqr(String, RmqrOptions)
+- uid: Egami.Barcodes.Barcode.Rmqr*
+  name: Rmqr
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Rmqr_
+  commentId: Overload:Egami.Barcodes.Barcode.Rmqr
+  isSpec: "True"
+  fullName: Egami.Barcodes.Barcode.Rmqr
+  nameWithType: Barcode.Rmqr
 - uid: Egami.Barcodes.Barcode.RoyalMail(System.String)
   name: RoyalMail(string)
   href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_RoyalMail_System_String_
@@ -1927,6 +1961,12 @@ references:
   commentId: F:Egami.Barcodes.BarcodeFormat.Qr
   fullName: Egami.Barcodes.BarcodeFormat.Qr
   nameWithType: BarcodeFormat.Qr
+- uid: Egami.Barcodes.BarcodeFormat.Rmqr
+  name: Rmqr
+  href: api/Egami.Barcodes.BarcodeFormat.html#Egami_Barcodes_BarcodeFormat_Rmqr
+  commentId: F:Egami.Barcodes.BarcodeFormat.Rmqr
+  fullName: Egami.Barcodes.BarcodeFormat.Rmqr
+  nameWithType: BarcodeFormat.Rmqr
 - uid: Egami.Barcodes.BarcodeFormat.RoyalMail
   name: RoyalMail
   href: api/Egami.Barcodes.BarcodeFormat.html#Egami_Barcodes_BarcodeFormat_RoyalMail
@@ -2265,6 +2305,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeResult.Eci
   nameWithType: BarcodeResult.Eci
+- uid: Egami.Barcodes.BarcodeResult.ErrorLevel
+  name: ErrorLevel
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_ErrorLevel
+  commentId: P:Egami.Barcodes.BarcodeResult.ErrorLevel
+  fullName: Egami.Barcodes.BarcodeResult.ErrorLevel
+  nameWithType: BarcodeResult.ErrorLevel
+- uid: Egami.Barcodes.BarcodeResult.ErrorLevel*
+  name: ErrorLevel
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_ErrorLevel_
+  commentId: Overload:Egami.Barcodes.BarcodeResult.ErrorLevel
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeResult.ErrorLevel
+  nameWithType: BarcodeResult.ErrorLevel
 - uid: Egami.Barcodes.BarcodeResult.ErrorsCorrected
   name: ErrorsCorrected
   href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_ErrorsCorrected
@@ -2330,6 +2383,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeResult.Mirrored
   nameWithType: BarcodeResult.Mirrored
+- uid: Egami.Barcodes.BarcodeResult.SymbolSize
+  name: SymbolSize
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_SymbolSize
+  commentId: P:Egami.Barcodes.BarcodeResult.SymbolSize
+  fullName: Egami.Barcodes.BarcodeResult.SymbolSize
+  nameWithType: BarcodeResult.SymbolSize
+- uid: Egami.Barcodes.BarcodeResult.SymbolSize*
+  name: SymbolSize
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_SymbolSize_
+  commentId: Overload:Egami.Barcodes.BarcodeResult.SymbolSize
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeResult.SymbolSize
+  nameWithType: BarcodeResult.SymbolSize
 - uid: Egami.Barcodes.BarcodeResult.Text
   name: Text
   href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Text
@@ -2356,6 +2422,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeResult.ToString
   nameWithType: BarcodeResult.ToString
+- uid: Egami.Barcodes.BarcodeResult.Version
+  name: Version
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Version
+  commentId: P:Egami.Barcodes.BarcodeResult.Version
+  fullName: Egami.Barcodes.BarcodeResult.Version
+  nameWithType: BarcodeResult.Version
+- uid: Egami.Barcodes.BarcodeResult.Version*
+  name: Version
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Version_
+  commentId: Overload:Egami.Barcodes.BarcodeResult.Version
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeResult.Version
+  nameWithType: BarcodeResult.Version
 - uid: Egami.Barcodes.CanvasBarcodeExtensions
   name: CanvasBarcodeExtensions
   href: api/Egami.Barcodes.CanvasBarcodeExtensions.html
@@ -3271,6 +3350,249 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.QrOptions.Version
   nameWithType: QrOptions.Version
+- uid: Egami.Barcodes.RmqrOptions
+  name: RmqrOptions
+  href: api/Egami.Barcodes.RmqrOptions.html
+  commentId: T:Egami.Barcodes.RmqrOptions
+  fullName: Egami.Barcodes.RmqrOptions
+  nameWithType: RmqrOptions
+- uid: Egami.Barcodes.RmqrOptions.Default
+  name: Default
+  href: api/Egami.Barcodes.RmqrOptions.html#Egami_Barcodes_RmqrOptions_Default
+  commentId: P:Egami.Barcodes.RmqrOptions.Default
+  fullName: Egami.Barcodes.RmqrOptions.Default
+  nameWithType: RmqrOptions.Default
+- uid: Egami.Barcodes.RmqrOptions.Default*
+  name: Default
+  href: api/Egami.Barcodes.RmqrOptions.html#Egami_Barcodes_RmqrOptions_Default_
+  commentId: Overload:Egami.Barcodes.RmqrOptions.Default
+  isSpec: "True"
+  fullName: Egami.Barcodes.RmqrOptions.Default
+  nameWithType: RmqrOptions.Default
+- uid: Egami.Barcodes.RmqrOptions.ErrorCorrection
+  name: ErrorCorrection
+  href: api/Egami.Barcodes.RmqrOptions.html#Egami_Barcodes_RmqrOptions_ErrorCorrection
+  commentId: P:Egami.Barcodes.RmqrOptions.ErrorCorrection
+  fullName: Egami.Barcodes.RmqrOptions.ErrorCorrection
+  nameWithType: RmqrOptions.ErrorCorrection
+- uid: Egami.Barcodes.RmqrOptions.ErrorCorrection*
+  name: ErrorCorrection
+  href: api/Egami.Barcodes.RmqrOptions.html#Egami_Barcodes_RmqrOptions_ErrorCorrection_
+  commentId: Overload:Egami.Barcodes.RmqrOptions.ErrorCorrection
+  isSpec: "True"
+  fullName: Egami.Barcodes.RmqrOptions.ErrorCorrection
+  nameWithType: RmqrOptions.ErrorCorrection
+- uid: Egami.Barcodes.RmqrOptions.Size
+  name: Size
+  href: api/Egami.Barcodes.RmqrOptions.html#Egami_Barcodes_RmqrOptions_Size
+  commentId: P:Egami.Barcodes.RmqrOptions.Size
+  fullName: Egami.Barcodes.RmqrOptions.Size
+  nameWithType: RmqrOptions.Size
+- uid: Egami.Barcodes.RmqrOptions.Size*
+  name: Size
+  href: api/Egami.Barcodes.RmqrOptions.html#Egami_Barcodes_RmqrOptions_Size_
+  commentId: Overload:Egami.Barcodes.RmqrOptions.Size
+  isSpec: "True"
+  fullName: Egami.Barcodes.RmqrOptions.Size
+  nameWithType: RmqrOptions.Size
+- uid: Egami.Barcodes.RmqrSize
+  name: RmqrSize
+  href: api/Egami.Barcodes.RmqrSize.html
+  commentId: T:Egami.Barcodes.RmqrSize
+  fullName: Egami.Barcodes.RmqrSize
+  nameWithType: RmqrSize
+- uid: Egami.Barcodes.RmqrSize.R11x139
+  name: R11x139
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R11x139
+  commentId: F:Egami.Barcodes.RmqrSize.R11x139
+  fullName: Egami.Barcodes.RmqrSize.R11x139
+  nameWithType: RmqrSize.R11x139
+- uid: Egami.Barcodes.RmqrSize.R11x27
+  name: R11x27
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R11x27
+  commentId: F:Egami.Barcodes.RmqrSize.R11x27
+  fullName: Egami.Barcodes.RmqrSize.R11x27
+  nameWithType: RmqrSize.R11x27
+- uid: Egami.Barcodes.RmqrSize.R11x43
+  name: R11x43
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R11x43
+  commentId: F:Egami.Barcodes.RmqrSize.R11x43
+  fullName: Egami.Barcodes.RmqrSize.R11x43
+  nameWithType: RmqrSize.R11x43
+- uid: Egami.Barcodes.RmqrSize.R11x59
+  name: R11x59
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R11x59
+  commentId: F:Egami.Barcodes.RmqrSize.R11x59
+  fullName: Egami.Barcodes.RmqrSize.R11x59
+  nameWithType: RmqrSize.R11x59
+- uid: Egami.Barcodes.RmqrSize.R11x77
+  name: R11x77
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R11x77
+  commentId: F:Egami.Barcodes.RmqrSize.R11x77
+  fullName: Egami.Barcodes.RmqrSize.R11x77
+  nameWithType: RmqrSize.R11x77
+- uid: Egami.Barcodes.RmqrSize.R11x99
+  name: R11x99
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R11x99
+  commentId: F:Egami.Barcodes.RmqrSize.R11x99
+  fullName: Egami.Barcodes.RmqrSize.R11x99
+  nameWithType: RmqrSize.R11x99
+- uid: Egami.Barcodes.RmqrSize.R13x139
+  name: R13x139
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R13x139
+  commentId: F:Egami.Barcodes.RmqrSize.R13x139
+  fullName: Egami.Barcodes.RmqrSize.R13x139
+  nameWithType: RmqrSize.R13x139
+- uid: Egami.Barcodes.RmqrSize.R13x27
+  name: R13x27
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R13x27
+  commentId: F:Egami.Barcodes.RmqrSize.R13x27
+  fullName: Egami.Barcodes.RmqrSize.R13x27
+  nameWithType: RmqrSize.R13x27
+- uid: Egami.Barcodes.RmqrSize.R13x43
+  name: R13x43
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R13x43
+  commentId: F:Egami.Barcodes.RmqrSize.R13x43
+  fullName: Egami.Barcodes.RmqrSize.R13x43
+  nameWithType: RmqrSize.R13x43
+- uid: Egami.Barcodes.RmqrSize.R13x59
+  name: R13x59
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R13x59
+  commentId: F:Egami.Barcodes.RmqrSize.R13x59
+  fullName: Egami.Barcodes.RmqrSize.R13x59
+  nameWithType: RmqrSize.R13x59
+- uid: Egami.Barcodes.RmqrSize.R13x77
+  name: R13x77
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R13x77
+  commentId: F:Egami.Barcodes.RmqrSize.R13x77
+  fullName: Egami.Barcodes.RmqrSize.R13x77
+  nameWithType: RmqrSize.R13x77
+- uid: Egami.Barcodes.RmqrSize.R13x99
+  name: R13x99
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R13x99
+  commentId: F:Egami.Barcodes.RmqrSize.R13x99
+  fullName: Egami.Barcodes.RmqrSize.R13x99
+  nameWithType: RmqrSize.R13x99
+- uid: Egami.Barcodes.RmqrSize.R15x139
+  name: R15x139
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R15x139
+  commentId: F:Egami.Barcodes.RmqrSize.R15x139
+  fullName: Egami.Barcodes.RmqrSize.R15x139
+  nameWithType: RmqrSize.R15x139
+- uid: Egami.Barcodes.RmqrSize.R15x43
+  name: R15x43
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R15x43
+  commentId: F:Egami.Barcodes.RmqrSize.R15x43
+  fullName: Egami.Barcodes.RmqrSize.R15x43
+  nameWithType: RmqrSize.R15x43
+- uid: Egami.Barcodes.RmqrSize.R15x59
+  name: R15x59
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R15x59
+  commentId: F:Egami.Barcodes.RmqrSize.R15x59
+  fullName: Egami.Barcodes.RmqrSize.R15x59
+  nameWithType: RmqrSize.R15x59
+- uid: Egami.Barcodes.RmqrSize.R15x77
+  name: R15x77
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R15x77
+  commentId: F:Egami.Barcodes.RmqrSize.R15x77
+  fullName: Egami.Barcodes.RmqrSize.R15x77
+  nameWithType: RmqrSize.R15x77
+- uid: Egami.Barcodes.RmqrSize.R15x99
+  name: R15x99
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R15x99
+  commentId: F:Egami.Barcodes.RmqrSize.R15x99
+  fullName: Egami.Barcodes.RmqrSize.R15x99
+  nameWithType: RmqrSize.R15x99
+- uid: Egami.Barcodes.RmqrSize.R17x139
+  name: R17x139
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R17x139
+  commentId: F:Egami.Barcodes.RmqrSize.R17x139
+  fullName: Egami.Barcodes.RmqrSize.R17x139
+  nameWithType: RmqrSize.R17x139
+- uid: Egami.Barcodes.RmqrSize.R17x43
+  name: R17x43
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R17x43
+  commentId: F:Egami.Barcodes.RmqrSize.R17x43
+  fullName: Egami.Barcodes.RmqrSize.R17x43
+  nameWithType: RmqrSize.R17x43
+- uid: Egami.Barcodes.RmqrSize.R17x59
+  name: R17x59
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R17x59
+  commentId: F:Egami.Barcodes.RmqrSize.R17x59
+  fullName: Egami.Barcodes.RmqrSize.R17x59
+  nameWithType: RmqrSize.R17x59
+- uid: Egami.Barcodes.RmqrSize.R17x77
+  name: R17x77
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R17x77
+  commentId: F:Egami.Barcodes.RmqrSize.R17x77
+  fullName: Egami.Barcodes.RmqrSize.R17x77
+  nameWithType: RmqrSize.R17x77
+- uid: Egami.Barcodes.RmqrSize.R17x99
+  name: R17x99
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R17x99
+  commentId: F:Egami.Barcodes.RmqrSize.R17x99
+  fullName: Egami.Barcodes.RmqrSize.R17x99
+  nameWithType: RmqrSize.R17x99
+- uid: Egami.Barcodes.RmqrSize.R7x139
+  name: R7x139
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R7x139
+  commentId: F:Egami.Barcodes.RmqrSize.R7x139
+  fullName: Egami.Barcodes.RmqrSize.R7x139
+  nameWithType: RmqrSize.R7x139
+- uid: Egami.Barcodes.RmqrSize.R7x43
+  name: R7x43
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R7x43
+  commentId: F:Egami.Barcodes.RmqrSize.R7x43
+  fullName: Egami.Barcodes.RmqrSize.R7x43
+  nameWithType: RmqrSize.R7x43
+- uid: Egami.Barcodes.RmqrSize.R7x59
+  name: R7x59
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R7x59
+  commentId: F:Egami.Barcodes.RmqrSize.R7x59
+  fullName: Egami.Barcodes.RmqrSize.R7x59
+  nameWithType: RmqrSize.R7x59
+- uid: Egami.Barcodes.RmqrSize.R7x77
+  name: R7x77
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R7x77
+  commentId: F:Egami.Barcodes.RmqrSize.R7x77
+  fullName: Egami.Barcodes.RmqrSize.R7x77
+  nameWithType: RmqrSize.R7x77
+- uid: Egami.Barcodes.RmqrSize.R7x99
+  name: R7x99
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R7x99
+  commentId: F:Egami.Barcodes.RmqrSize.R7x99
+  fullName: Egami.Barcodes.RmqrSize.R7x99
+  nameWithType: RmqrSize.R7x99
+- uid: Egami.Barcodes.RmqrSize.R9x139
+  name: R9x139
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R9x139
+  commentId: F:Egami.Barcodes.RmqrSize.R9x139
+  fullName: Egami.Barcodes.RmqrSize.R9x139
+  nameWithType: RmqrSize.R9x139
+- uid: Egami.Barcodes.RmqrSize.R9x43
+  name: R9x43
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R9x43
+  commentId: F:Egami.Barcodes.RmqrSize.R9x43
+  fullName: Egami.Barcodes.RmqrSize.R9x43
+  nameWithType: RmqrSize.R9x43
+- uid: Egami.Barcodes.RmqrSize.R9x59
+  name: R9x59
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R9x59
+  commentId: F:Egami.Barcodes.RmqrSize.R9x59
+  fullName: Egami.Barcodes.RmqrSize.R9x59
+  nameWithType: RmqrSize.R9x59
+- uid: Egami.Barcodes.RmqrSize.R9x77
+  name: R9x77
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R9x77
+  commentId: F:Egami.Barcodes.RmqrSize.R9x77
+  fullName: Egami.Barcodes.RmqrSize.R9x77
+  nameWithType: RmqrSize.R9x77
+- uid: Egami.Barcodes.RmqrSize.R9x99
+  name: R9x99
+  href: api/Egami.Barcodes.RmqrSize.html#Egami_Barcodes_RmqrSize_R9x99
+  commentId: F:Egami.Barcodes.RmqrSize.R9x99
+  fullName: Egami.Barcodes.RmqrSize.R9x99
+  nameWithType: RmqrSize.R9x99
 - uid: Egami.ChromaDownsampling
   name: ChromaDownsampling
   href: api/Egami.ChromaDownsampling.html

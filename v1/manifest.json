@@ -823,6 +823,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.RmqrOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.RmqrOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.RmqrOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.RmqrOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Barcodes.Barcode.Rmqr(System.String%2cEgami.Barcodes.RmqrOptions)\" data-throw-if-not-resolved=\"false\"></xref> makes a symbol.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.RmqrSize.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.RmqrSize.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.RmqrSize",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.RmqrSize.yml\" sourcestartlinenumber=\"1\">The 32 sizes of a Rectangular Micro QR Code (rMQR, ISO/IEC 23941), named by height and width in modules; the value is the\nversion, as <xref href=\"Egami.Barcodes.BarcodeResult.Version\" data-throw-if-not-resolved=\"false\"></xref> gives it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Barcodes.yml",
       "output": {
         ".html": {
