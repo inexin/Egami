@@ -35,6 +35,7 @@ public sealed partial class Barcode
         BarcodeFormat.DataBarLimited => DataBarLimited(text),
         BarcodeFormat.DataBarExpanded => DataBarExpanded(text),
         BarcodeFormat.MicroQr => MicroQr(text),
+        BarcodeFormat.Rmqr => Rmqr(text),
         BarcodeFormat.JapanPost => JapanPost(text),
         BarcodeFormat.RoyalMail => RoyalMail(text),
         BarcodeFormat.Kix => Kix(text),

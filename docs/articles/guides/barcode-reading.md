@@ -1,6 +1,6 @@
 # Reading barcodes
 
-Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
+Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
 Code 128 and GS1-128, Code 39, Code 93, Codabar, GS1 DataBar (every form, stacked and Expanded Stacked too), ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E with their add-ons. It reads rendered barcodes,
 scans and photos: turned, in perspective, blurred, noisy, light on dark or mirrored, several in one image.
 
@@ -11,6 +11,14 @@ scans and photos: turned, in perspective, blurred, noisy, light on dark or mirro
 element strings in `Gs1`, and how many codewords error correction restored. `ReadBarcode` returns the first one, or `null`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read)]
+
+A 2D result also says what kind of symbol it was. `Version` is the QR, Micro QR or rMQR version (an rMQR version is its
+`RmqrSize`, 1 to 32) or the Aztec layer count; `ErrorLevel` is the QR, Micro QR or rMQR level (`"L"`, `"M"`, `"Q"` or `"H"`;
+`null` for M1, which only detects errors), the PDF417 security level (`"0"` to `"8"`) or the share of Aztec check codewords
+(such as `"23%"`); `SymbolSize` is the grid in modules, or for PDF417 the data columns and rows in codewords. Linear results
+leave all three `null`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-details)]
 
 Text is decoded with the symbol's ECI; without one, as ISO 8859-1, or as UTF-8 or Shift JIS when the bytes clearly are. GS1
 data comes back in its human-readable form, such as `(01)09501101530003(10)AB12`. For EAN and UPC, `Text` holds the main
@@ -61,6 +69,12 @@ patterns along the two sides that leave the finder give the symbol's size and ho
 some perspective and mirrored. A symbol needs most of its quiet zone of 2 modules. M1 symbols are read only when nothing
 needs correcting, as their two check codewords only detect errors.
 
+Rectangular Micro QR Codes are found by their finder pattern, which looks like a QR finder; the timing pattern that
+leaves it along the top edge tells which corner is which, and the format word beside it gives the symbol's size. The mapping
+is then carried along the strip from one known pattern to the next (the timing every few modules, the alignment patterns at
+the top and bottom, the corner pattern and the sub-finder at the far end), so a long symbol reads turned, in perspective and
+mirrored.
+
 Data Matrix symbols are found by their L-shaped finder, square and rectangular (DMRE too), at any rotation and in
 perspective, on a label lighter than its background or not; the clock tracks count the modules.
 
@@ -94,7 +108,7 @@ any character set is applied.
 - Two pixels or more per module. Linear barcodes read down to about one pixel per narrow bar, as their edges are placed between
   pixels.
 - The quiet zone the symbology asks for, or most of it: 10 modules beside Code 128, Code 39, Code 93 and Codabar, 4 around a
-  QR code, 2 around a Micro QR code.
+  QR code, 2 around a Micro QR or rMQR code.
 - Contrast between bars and background; uneven light is fine, as each part of the image gets its own threshold.
 - A sharp image. Blur that merges neighbouring modules cannot be undone, although error correction fills in damaged parts of
   2D symbols.

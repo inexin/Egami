@@ -93,6 +93,19 @@ Variable subsets.
   AVX2. Pictures are unchanged. With AVX2 turned off, a 12-megapixel HEIC photo decodes about 20 % faster and HEVC video
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
 
+## Egami.Barcodes 1.1.0 (unreleased)
+
+- `Barcode.Rmqr`, `RmqrOptions` and `RmqrSize` write Rectangular Micro QR Code (rMQR, ISO/IEC 23941) from text, bytes or
+  GS1 element strings: all 32 sizes from R7x43 to R17x139, levels M and H, numeric, alphanumeric, byte and Kanji segments and
+  ECI. Without a size the symbol is the one of least area that holds the data. The symbols equal zint's. `Barcode.Create`
+  makes it.
+- rMQR is read, in photos too (turned, in perspective, mirrored, light on dark), with `BarcodeFormat.Rmqr`, which
+  `BarcodeFormat.Matrix` and `All` now include, so reads with the default options look for it. A program built against an
+  earlier version that names `Matrix` or `All` keeps the earlier value until it is built again.
+- `BarcodeResult.Version`, `ErrorLevel` and `SymbolSize` say what kind of 2D symbol was read: the QR, Micro QR or rMQR
+  version and level, the PDF417 security level and its data columns and rows, the Aztec layers and share of check
+  codewords, and the grid size in modules.
+
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
 A preview of the next release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic,

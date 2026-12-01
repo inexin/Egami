@@ -1324,6 +1324,401 @@
   "grid": "90b37268e396e511",
   "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
  },
+ "rmqr-auto-alphanumeric": {
+  "format": "RMQRCode",
+  "grid": "3b35f557380f3a20",
+  "text": "RMQR CODE 2026-12-01"
+ },
+ "rmqr-auto-byte": {
+  "format": "RMQRCode",
+  "grid": "6ad584f25a53de8b",
+  "text": "Rectangular Micro QR"
+ },
+ "rmqr-auto-h": {
+  "format": "RMQRCode",
+  "grid": "27f857a84a95db4d",
+  "text": "LABEL 42"
+ },
+ "rmqr-auto-kanji": {
+  "format": "RMQRCode",
+  "grid": "00caa1336a33b33e",
+  "text": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"
+ },
+ "rmqr-auto-kanji-mixed": {
+  "format": "RMQRCode",
+  "grid": "e92ed8ef7019362d",
+  "text": "\u30c6\u30b9\u30c8123ABC"
+ },
+ "rmqr-auto-latin1": {
+  "format": "RMQRCode",
+  "grid": "37c2c584e4618c46",
+  "text": "\u00c6r\u00f8sk\u00f8bing caf\u00e9"
+ },
+ "rmqr-auto-max-bytes": {
+  "format": "RMQRCode",
+  "grid": "8ec57f00e6bfe296",
+  "text": "rectangular micro qr code bytes rectangular micro qr code bytes rectangular micro qr code bytes rectangular micro qr code bytes rectangular micro qr c"
+ },
+ "rmqr-auto-max-digits": {
+  "format": "RMQRCode",
+  "grid": "90b05502adb66a76",
+  "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067931415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653589793238462643383279502884197169399375105820974"
+ },
+ "rmqr-auto-mixed": {
+  "format": "RMQRCode",
+  "grid": "abc43e862d61b538",
+  "text": "ABC1234567890123456def"
+ },
+ "rmqr-auto-numeric": {
+  "format": "RMQRCode",
+  "grid": "5dda8294ee246a29",
+  "text": "0123456789"
+ },
+ "rmqr-auto-one": {
+  "format": "RMQRCode",
+  "grid": "11bd4393d3d500c3",
+  "text": "1"
+ },
+ "rmqr-auto-url": {
+  "format": "RMQRCode",
+  "grid": "af50e551d39f68b8",
+  "text": "https://inexin.github.io/Egami/"
+ },
+ "rmqr-auto-utf8-greek": {
+  "format": "RMQRCode",
+  "grid": "d1cdc539dd88176c",
+  "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
+ },
+ "rmqr-gs1": {
+  "format": "RMQRCode",
+  "grid": "68a52a4e7fc7415a",
+  "text": "(01)09501101530003(17)261231(10)AB12"
+ },
+ "rmqr-gs1-percent": {
+  "format": "RMQRCode",
+  "grid": "afe158e4763f4a35",
+  "text": "(10)A%B(21)XYZ"
+ },
+ "rmqr-r11x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "951e57133f2b8e77",
+  "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117"
+ },
+ "rmqr-r11x139-m": {
+  "format": "RMQRCode",
+  "grid": "85457eb7d7620207",
+  "text": "rmqr r11x139 lorem ipsum dolor sit amet consectetur ad"
+ },
+ "rmqr-r11x27-h-digits": {
+  "format": "RMQRCode",
+  "grid": "d34fb8e29f6d59e4",
+  "text": "314159265"
+ },
+ "rmqr-r11x27-m": {
+  "format": "RMQRCode",
+  "grid": "6dae9ceccbc9ad09",
+  "text": "rmq"
+ },
+ "rmqr-r11x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "8ab4bd9cd105d2fc",
+  "text": "31415926535897932384626"
+ },
+ "rmqr-r11x43-m": {
+  "format": "RMQRCode",
+  "grid": "0a7be5c3ef0b5b1d",
+  "text": "rmqr r11x43"
+ },
+ "rmqr-r11x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "30a4768ae244c05c",
+  "text": "314159265358979323846264338327950"
+ },
+ "rmqr-r11x59-m": {
+  "format": "RMQRCode",
+  "grid": "50ae0e9c9ef6e2ce",
+  "text": "rmqr r11x59 lorem i"
+ },
+ "rmqr-r11x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "e326ad8601f1af32",
+  "text": "3141592653589793238462643383279502884197169399375105"
+ },
+ "rmqr-r11x77-m": {
+  "format": "RMQRCode",
+  "grid": "72b992934c0d5710",
+  "text": "rmqr r11x77 lorem ipsum dol"
+ },
+ "rmqr-r11x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "7196b1d55081e8be",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230"
+ },
+ "rmqr-r11x99-m": {
+  "format": "RMQRCode",
+  "grid": "05830f8106d31cc6",
+  "text": "rmqr r11x99 lorem ipsum dolor sit am"
+ },
+ "rmqr-r13x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "32ef55b1c8fc982b",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653589793238462643"
+ },
+ "rmqr-r13x139-m": {
+  "format": "RMQRCode",
+  "grid": "fc9c7002a8d03fcf",
+  "text": "rmqr r13x139 lorem ipsum dolor sit amet consectetur adipiscing elit s"
+ },
+ "rmqr-r13x27-h-digits": {
+  "format": "RMQRCode",
+  "grid": "f4ab9c428ebe0d60",
+  "text": "31415926535897"
+ },
+ "rmqr-r13x27-m": {
+  "format": "RMQRCode",
+  "grid": "3e5b2aee168c6b3a",
+  "text": "rmqr r1"
+ },
+ "rmqr-r13x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "81c8f463b790dccb",
+  "text": "3141592653589793238462643383"
+ },
+ "rmqr-r13x43-m": {
+  "format": "RMQRCode",
+  "grid": "c977418d705700e3",
+  "text": "rmqr r13x43 lorem"
+ },
+ "rmqr-r13x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "05341312f5b54eb9",
+  "text": "314159265358979323846264338327950288419716939"
+ },
+ "rmqr-r13x59-m": {
+  "format": "RMQRCode",
+  "grid": "153891b6d4c23d84",
+  "text": "rmqr r13x59 lorem ipsum "
+ },
+ "rmqr-r13x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "dc0a007d48eab245",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230"
+ },
+ "rmqr-r13x77-m": {
+  "format": "RMQRCode",
+  "grid": "2a9f8afe8ae4d77f",
+  "text": "rmqr r13x77 lorem ipsum dolor sit "
+ },
+ "rmqr-r13x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "6baa8a52b9830266",
+  "text": "31415926535897932384626433832795028841971693993751058209749445923078164062862089"
+ },
+ "rmqr-r13x99-m": {
+  "format": "RMQRCode",
+  "grid": "64be0c0078540aa7",
+  "text": "rmqr r13x99 lorem ipsum dolor sit amet consecte"
+ },
+ "rmqr-r15x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "0e7b571d3fca105c",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653589793238462643383279502884197169399375105820974944"
+ },
+ "rmqr-r15x139-m": {
+  "format": "RMQRCode",
+  "grid": "4f989823d06b0ec9",
+  "text": "rmqr r15x139 lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod "
+ },
+ "rmqr-r15x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "deb3af3b9683b23b",
+  "text": "314159265358979323846264338327950"
+ },
+ "rmqr-r15x43-m": {
+  "format": "RMQRCode",
+  "grid": "55c3092dd3cb03de",
+  "text": "rmqr r15x43 lorem ip"
+ },
+ "rmqr-r15x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "69f6cc22b9c9267b",
+  "text": "31415926535897932384626433832795028841971693993751058209749"
+ },
+ "rmqr-r15x59-m": {
+  "format": "RMQRCode",
+  "grid": "edae3fd478185b8c",
+  "text": "rmqr r15x59 lorem ipsum dolor "
+ },
+ "rmqr-r15x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "d886326acbab37d6",
+  "text": "31415926535897932384626433832795028841971693993751058209749445923078164"
+ },
+ "rmqr-r15x77-m": {
+  "format": "RMQRCode",
+  "grid": "318e6c32b2641543",
+  "text": "rmqr r15x77 lorem ipsum dolor sit amet cons"
+ },
+ "rmqr-r15x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "692b226c50137329",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653"
+ },
+ "rmqr-r15x99-m": {
+  "format": "RMQRCode",
+  "grid": "26448e8364144250",
+  "text": "rmqr r15x99 lorem ipsum dolor sit amet consectetur adipis"
+ },
+ "rmqr-r17x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "0cba3e6308bd7a73",
+  "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067931415926535897932384626433832795028841971693993751058209749445923078164062862"
+ },
+ "rmqr-r17x139-m": {
+  "format": "RMQRCode",
+  "grid": "1a20a1a3f9959054",
+  "text": "rmqr r17x139 lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididun"
+ },
+ "rmqr-r17x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "b12ce3c3cdf86c4b",
+  "text": "31415926535897932384626433832795028841971693993"
+ },
+ "rmqr-r17x43-m": {
+  "format": "RMQRCode",
+  "grid": "64125d55fef15f27",
+  "text": "rmqr r17x43 lorem ipsum "
+ },
+ "rmqr-r17x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "76beeb74f59460d7",
+  "text": "314159265358979323846264338327950288419716939937510582097494459"
+ },
+ "rmqr-r17x59-m": {
+  "format": "RMQRCode",
+  "grid": "aca8a2af1e49aa25",
+  "text": "rmqr r17x59 lorem ipsum dolor sit am"
+ },
+ "rmqr-r17x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "fcc44c332e893c0f",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803"
+ },
+ "rmqr-r17x77-m": {
+  "format": "RMQRCode",
+  "grid": "dd1762f102ff0611",
+  "text": "rmqr r17x77 lorem ipsum dolor sit amet consectetur"
+ },
+ "rmqr-r17x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "dfcd8cda4b415297",
+  "text": "31415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679314159265358979323846264338327"
+ },
+ "rmqr-r17x99-m": {
+  "format": "RMQRCode",
+  "grid": "943f187634f23d4d",
+  "text": "rmqr r17x99 lorem ipsum dolor sit amet consectetur adipiscing eli"
+ },
+ "rmqr-r7x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "6bca67dab4550e90",
+  "text": "314159265358979323846264338327950288419716939937510582"
+ },
+ "rmqr-r7x139-m": {
+  "format": "RMQRCode",
+  "grid": "4575ca7df192b1eb",
+  "text": "rmqr r7x139 lorem ipsum dolo"
+ },
+ "rmqr-r7x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "9c0c1b8e2c0f2ec8",
+  "text": "31415"
+ },
+ "rmqr-r7x43-m": {
+  "format": "RMQRCode",
+  "grid": "6feedd70bbccd504",
+  "text": "rmq"
+ },
+ "rmqr-r7x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "520b4122f9ade770",
+  "text": "31415926535897"
+ },
+ "rmqr-r7x59-m": {
+  "format": "RMQRCode",
+  "grid": "45caae53abf022af",
+  "text": "rmqr r7"
+ },
+ "rmqr-r7x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "9312550840eeaa83",
+  "text": "314159265358979323846"
+ },
+ "rmqr-r7x77-m": {
+  "format": "RMQRCode",
+  "grid": "5e170e2e5a137d3e",
+  "text": "rmqr r7x77 l"
+ },
+ "rmqr-r7x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "ff2bb4ae21b5c93d",
+  "text": "314159265358979323846264338327"
+ },
+ "rmqr-r7x99-m": {
+  "format": "RMQRCode",
+  "grid": "837405193a7a832f",
+  "text": "rmqr r7x99 lorem "
+ },
+ "rmqr-r9x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "8a741223260b6eac",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628"
+ },
+ "rmqr-r9x139-m": {
+  "format": "RMQRCode",
+  "grid": "9346d03bf2f40cb8",
+  "text": "rmqr r9x139 lorem ipsum dolor sit amet c"
+ },
+ "rmqr-r9x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "75ad864d2f52d86c",
+  "text": "31415926535897"
+ },
+ "rmqr-r9x43-m": {
+  "format": "RMQRCode",
+  "grid": "a9664790ae9e0bf7",
+  "text": "rmqr r9"
+ },
+ "rmqr-r9x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "413fd4b046b6f2ae",
+  "text": "31415926535897932384626"
+ },
+ "rmqr-r9x59-m": {
+  "format": "RMQRCode",
+  "grid": "034c348e052d6da2",
+  "text": "rmqr r9x59 lo"
+ },
+ "rmqr-r9x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "502150f328a93ff3",
+  "text": "3141592653589793238462643383279502884"
+ },
+ "rmqr-r9x77-m": {
+  "format": "RMQRCode",
+  "grid": "bc266082c51d6a28",
+  "text": "rmqr r9x77 lorem ip"
+ },
+ "rmqr-r9x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "b1b40e4c8e7c4361",
+  "text": "3141592653589793238462643383279502884197169399375"
+ },
+ "rmqr-r9x99-m": {
+  "format": "RMQRCode",
+  "grid": "8eecb9a7c124b125",
+  "text": "rmqr r9x99 lorem ipsum dol"
+ },
  "upca-add-check": {
   "format": "EAN13",
   "grid": "c58a0089c8c7b6d1",

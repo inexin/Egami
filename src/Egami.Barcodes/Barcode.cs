@@ -32,7 +32,7 @@ public sealed partial class Barcode
     public BarcodeModules Modules { get; }
 
     /// <summary>
-    /// Gets the width of the clear margin readers need around the symbol, in modules: 4 for QR, 1 for Data Matrix, 2 for PDF417
+    /// Gets the width of the clear margin readers need around the symbol, in modules: 4 for QR, 2 for Micro QR and rMQR, 1 for Data Matrix, 2 for PDF417
     /// and 0 for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7 for EAN-8, 9 for
     /// UPC-A and UPC-E, and 1 for GS1 DataBar, whose guard patterns hold their own space (5 for DataBar Limited, the space of its
     /// right guard); around a postal barcode, the clear zone of its standard at its module size: 4 for Japan Post, RM4SCC and
@@ -59,7 +59,7 @@ public sealed partial class Barcode
         int quietZone = format switch
         {
             BarcodeFormat.Qr => 4,
-            BarcodeFormat.MicroQr => 2,
+            BarcodeFormat.MicroQr or BarcodeFormat.Rmqr => 2,
             BarcodeFormat.DataMatrix => 1,
             BarcodeFormat.Pdf417 => 2,
             BarcodeFormat.Aztec => 0,
@@ -74,7 +74,7 @@ public sealed partial class Barcode
             BarcodeFormat.AustraliaPost => 11,
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown barcode format."),
         };
-        bool grid = format is BarcodeFormat.Qr or BarcodeFormat.MicroQr or BarcodeFormat.DataMatrix or BarcodeFormat.Pdf417 or BarcodeFormat.Aztec || (format & BarcodeFormat.Postal) != 0;
+        bool grid = format is BarcodeFormat.Qr or BarcodeFormat.MicroQr or BarcodeFormat.Rmqr or BarcodeFormat.DataMatrix or BarcodeFormat.Pdf417 or BarcodeFormat.Aztec || (format & BarcodeFormat.Postal) != 0;
         if (format is not (BarcodeFormat.DataBar or BarcodeFormat.DataBarExpanded) && modules.IsLinear == grid)
         {
             throw new ArgumentException(modules.IsLinear ? $"{format} is a 2D format; the modules are linear." : $"{format} is a linear format; the modules are a 2D grid.", nameof(modules));

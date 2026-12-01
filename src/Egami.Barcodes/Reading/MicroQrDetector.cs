@@ -140,7 +140,7 @@ internal static class MicroQrDetector
     }
 
     /// <summary>One module by the majority of its five sample points.</summary>
-    private static bool Module(BitImage bits, Perspective transform, int x, int y)
+    internal static bool Module(BitImage bits, Perspective transform, int x, int y)
     {
         int votes = 0;
         foreach (Vector2 offset in Votes)

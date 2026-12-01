@@ -100,11 +100,17 @@ public enum BarcodeFormat
     /// </summary>
     AustraliaPost = 1 << 21,
 
+    /// <summary>
+    /// Rectangular Micro QR Code (rMQR, ISO/IEC 23941), 7 to 17 modules high and 27 to 139 wide; quiet zone 2 modules. In
+    /// <see cref="Matrix"/>, so read with the default options.
+    /// </summary>
+    Rmqr = 1 << 22,
+
     /// <summary>The linear symbologies.</summary>
     Linear = Code128 | Code39 | Code93 | Codabar | DataBar | DataBarLimited | DataBarExpanded | Itf | Ean13 | Ean8 | UpcA | UpcE,
 
     /// <summary>The 2D symbologies.</summary>
-    Matrix = Qr | MicroQr | DataMatrix | Pdf417 | Aztec,
+    Matrix = Qr | MicroQr | DataMatrix | Pdf417 | Aztec | Rmqr,
 
     /// <summary>
     /// The 4-state postal symbologies, which Egami writes but does not read; they are not in <see cref="All"/>, so reads with the

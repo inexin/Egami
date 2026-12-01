@@ -53,6 +53,36 @@ public sealed class BarcodeResult
     /// <summary>Gets the digits of an EAN-2 or EAN-5 add-on read after an EAN or UPC symbol, or <see langword="null"/> when there is none.</summary>
     public string? AddOn { get; init; }
 
+    /// <summary>
+    /// Gets the symbol's version: 1 to 40 for QR Code, 1 to 4 for Micro QR M1 to M4, the layers for Aztec (1 to 4 compact, 1 to
+    /// 32 full-range; <see cref="SymbolSize"/> tells them apart); <see langword="null"/> for symbologies without one, and for
+    /// an Aztec rune.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-read-details"/>
+    /// </example>
+    public int? Version { get; init; }
+
+    /// <summary>
+    /// Gets the error correction level as the symbology names it: <c>L</c>, <c>M</c>, <c>Q</c> or <c>H</c> for QR Code and
+    /// Micro QR (<see langword="null"/> for M1, which only detects errors), <c>0</c> to <c>8</c> for PDF417, and for Aztec the
+    /// share of the codewords that are check codewords, such as <c>23%</c>; <see langword="null"/> for symbologies without
+    /// levels.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-read-details"/>
+    /// </example>
+    public string? ErrorLevel { get; init; }
+
+    /// <summary>
+    /// Gets the size of a 2D symbol in modules, without its quiet zone (width x height, so columns x rows for Data Matrix's
+    /// rectangles); for PDF417 its data columns and rows, in codewords. <see langword="null"/> for linear symbols.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-read-details"/>
+    /// </example>
+    public Size? SymbolSize { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() => $"{Format}: {Text}";
 }

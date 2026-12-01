@@ -12,6 +12,9 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class Pdf417Decoder
 {
+    /// <summary>The names of the error levels 0 to 8, as <see cref="BarcodeResult.ErrorLevel"/> gives them.</summary>
+    private static readonly string[] LevelNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8"];
+
     private static readonly Lazy<Dictionary<int, int>> s_lookup = new(() =>
     {
         // 16-bit pattern to (cluster index << 10) | value.
@@ -335,7 +338,9 @@ internal static class Pdf417Decoder
         }
 
         corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
-        return Parse(codewords.AsSpan(1, dataCount - 1)) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return Parse(codewords.AsSpan(1, dataCount - 1)) is DecodedData parsed
+            ? parsed with { ErrorsCorrected = corrected, ErrorLevel = LevelNames[level], SymbolSize = new Size(columns, rows) }
+            : null;
     }
 
     private static void Vote(Dictionary<int, int> votes, int key, int kind) => votes[(kind << 16) | key] = votes.GetValueOrDefault((kind << 16) | key) + 1;

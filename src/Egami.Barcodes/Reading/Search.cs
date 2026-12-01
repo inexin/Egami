@@ -94,6 +94,11 @@ internal static class Search
             jobs.Add(() => MicroQrDetector.Detect(local, finders.Value, offset));
         }
 
+        if ((formats & BarcodeFormat.Rmqr) != 0)
+        {
+            jobs.Add(() => RmqrDetector.Detect(local, finders.Value, offset));
+        }
+
         if ((formats & BarcodeFormat.DataMatrix) != 0)
         {
             jobs.Add(() => DataMatrixDetector.Detect(local, Shapes.Components(local, 10), offset, found?.Where(f => IsMatrix(f.Data.Format)).Select(f => f.Corners)));
@@ -203,6 +208,9 @@ internal static class Search
             Inverted = inverted,
             Mirrored = data.Mirrored,
             AddOn = data.AddOn,
+            Version = data.Version,
+            ErrorLevel = data.ErrorLevel,
+            SymbolSize = data.SymbolSize,
         };
     }
 

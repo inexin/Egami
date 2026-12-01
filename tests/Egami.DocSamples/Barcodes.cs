@@ -343,6 +343,24 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeRmqr()
+    {
+        #region barcode-rmqr
+        // A Rectangular Micro QR Code for a narrow label: the smallest of the 32 sizes that holds the text, at level M.
+        Barcode lot = Barcode.Rmqr("LOT 2026-12-01 A");
+
+        // A fixed size, 7 modules high, at level H; and GS1 element strings with FNC1.
+        Barcode strip = Barcode.Rmqr("4711", new RmqrOptions { Size = RmqrSize.R7x59, ErrorCorrection = QrErrorCorrection.H });
+        Barcode gs1 = Barcode.Rmqr(Gs1.Parse("(01)09501101530003(10)AB12"));
+
+        using Raster<Gray8> image = lot.ToRaster(pixelsPerModule: 4);
+        #endregion
+        Assert.True(lot.Modules.Width > lot.Modules.Height);
+        Assert.Equal((59, 7), (strip.Modules.Width, strip.Modules.Height));
+        Assert.Equal(BarcodeFormat.Rmqr, gs1.Format);
+    }
+
+    [Fact]
     public void MakeQr()
     {
         #region barcode-qr
@@ -456,6 +474,24 @@ public class Barcodes
         }
         #endregion
         Assert.Equal(Rgba8.White, label.GetPixel(10, 10));
+    }
+
+    [Fact]
+    public void RmqrOnNarrowLabel()
+    {
+        #region barcode-rmqr-label
+        // A strip 72 pixels high: a 7-module-high rMQR code at 6 pixels a module, quiet zone included, then read back.
+        Barcode code = Barcode.Rmqr("CABLE 07-A12", new RmqrOptions { Size = RmqrSize.R7x59 });
+        using Raster<Gray8> strip = Raster.Create(400, 72, new Gray8(255));
+        using (RasterCanvas<Gray8> canvas = strip.CreateCanvas())
+        {
+            canvas.DrawBarcode(code, new Vector2(10, 3), moduleSize: 6, Rgba8.Black);
+        }
+
+        BarcodeResult? read = strip.ReadBarcode();
+        #endregion
+        Assert.Equal("CABLE 07-A12", read?.Text);
+        Assert.Equal(BarcodeFormat.Rmqr, read?.Format);
     }
 
     [Fact]
@@ -581,6 +617,23 @@ public class Barcodes
         BarcodeResult? code = BarcodeReader.ReadBarcode(yPlane, width, height, stride);
         #endregion
         Assert.Equal("Y plane", code?.Text);
+    }
+
+    [Fact]
+    public void ReadDetails()
+    {
+        using Raster<Gray8> label = Barcode.Qr("ORDER-1180042", new QrOptions { Version = 3, ErrorCorrection = QrErrorCorrection.H }).ToRaster(pixelsPerModule: 4);
+        #region barcode-read-details
+        // What kind of symbol it was: version, error correction level and size in modules, where the symbology has them.
+        BarcodeResult? code = label.ReadBarcode();
+        if (code is { Version: int version, ErrorLevel: string level, SymbolSize: Size size })
+        {
+            Console.WriteLine($"{code.Format} version {version}-{level}, {size.Width} x {size.Height} modules");
+        }
+        #endregion
+        Assert.Equal(3, code?.Version);
+        Assert.Equal("H", code?.ErrorLevel);
+        Assert.Equal(new Size(29, 29), code?.SymbolSize);
     }
 
     [Fact]

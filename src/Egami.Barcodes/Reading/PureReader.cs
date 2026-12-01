@@ -36,6 +36,11 @@ internal static class PureReader
             return new Found(microQr, corners);
         }
 
+        if ((formats & BarcodeFormat.Rmqr) != 0 && Rmqr(bits, left, top, width, height) is DecodedData rmqr)
+        {
+            return new Found(rmqr, corners);
+        }
+
         if ((formats & BarcodeFormat.DataMatrix) != 0 && DataMatrix(bits, left, top, width, height) is DecodedData dm)
         {
             return new Found(dm, corners);
@@ -168,6 +173,34 @@ internal static class PureReader
         }
 
         return MicroQrDecoder.Decode(Sample(bits, left, top, width, height, size, size));
+    }
+
+    private static DecodedData? Rmqr(BitImage bits, int left, int top, int width, int height)
+    {
+        // The finder's top edge is 7 modules of dark; the symbol is 7 to 17 modules high and 27 to 139 wide, wider than high.
+        int run = 0;
+        while (run < width && bits[left + run, top])
+        {
+            run++;
+        }
+
+        float module = run / 7f;
+        if (module < 1 || width <= height)
+        {
+            return null;
+        }
+
+        int columns = (int)MathF.Round(width / module), rows = (int)MathF.Round(height / module);
+        foreach ((int dx, int dy) in (ReadOnlySpan<(int, int)>)[(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-2, 0), (2, 0)])
+        {
+            if (Matrix.RmqrEncoder.VersionOf(columns + dx, rows + dy) != 0
+                && RmqrDecoder.Decode(Sample(bits, left, top, width, height, columns + dx, rows + dy)) is DecodedData data)
+            {
+                return data;
+            }
+        }
+
+        return null;
     }
 
     private static DecodedData? DataMatrix(BitImage bits, int left, int top, int width, int height)
