@@ -94,6 +94,17 @@ results are the same at any thread count.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-many)]
 
+## Structured append sequences
+
+A QR Code part of a sequence or a Macro PDF417 segment reads as its own result, with its own text, and
+`BarcodeResult.StructuredAppend` says where it stands: its position from 0, the number of parts (always for QR Code; for
+Macro PDF417 when the segment names it), the ID the parts share (the QR parity, or the PDF417 file ID), whether it is the last
+part and any file name. `BarcodeResult.Join` takes the parts in any order, from one image or several, and returns one result
+with the whole message, or `null` while a part is missing or the parts come from different sequences. A part read twice is
+used once.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-sequence)]
+
 ## GS1 data, ECI and add-ons
 
 GS1 symbols (GS1-128, GS1 QR Code, GS1 Data Matrix) come back with their element strings in `Gs1`, each with its AI, title and

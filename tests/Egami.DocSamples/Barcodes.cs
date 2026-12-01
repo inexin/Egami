@@ -419,6 +419,47 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeQrSequence()
+    {
+        string manifest = string.Concat(Enumerable.Range(1, 40).Select(i => $"ITEM {i:D3} QTY {i * 3} "));
+
+        #region barcode-qr-sequence
+        // One message over four QR Codes, each with its position, the count and the message's parity; level Q for each.
+        IReadOnlyList<Barcode> labels = Barcode.QrSequence(manifest, 4, new QrOptions { ErrorCorrection = QrErrorCorrection.Q });
+        foreach (Barcode label in labels)
+        {
+            using Raster<Gray8> image = label.ToRaster(pixelsPerModule: 4);
+            Assert.True(image.Width >= label.Modules.Width * 4);
+        }
+        #endregion
+        Assert.Equal(4, labels.Count);
+        Assert.Equal(manifest, BarcodeResult.Join(labels.Select(Read))?.Text);
+    }
+
+    [Fact]
+    public void MakePdf417Sequence()
+    {
+        string log = string.Concat(Enumerable.Range(1, 30).Select(i => $"2026-12-01 08:{i:D2} SENSOR {i % 4} OK; "));
+
+        #region barcode-pdf417-sequence
+        // Three Macro PDF417 segments sharing a file ID and naming the file; four data columns each.
+        IReadOnlyList<Barcode> segments = Barcode.Pdf417Sequence(log, 3, new Pdf417Options { Columns = 4 },
+            new MacroPdf417Options { FileId = "100200", FileName = "sensors.log" });
+        #endregion
+        Assert.Equal(3, segments.Count);
+        BarcodeResult first = Read(segments[0]);
+        Assert.Equal("100200", first.StructuredAppend?.Id);
+        Assert.Equal("sensors.log", first.StructuredAppend?.FileName);
+        Assert.Equal(log, BarcodeResult.Join(segments.Select(Read))?.Text);
+    }
+
+    private static BarcodeResult Read(Barcode barcode)
+    {
+        using Raster<Gray8> image = barcode.ToRaster(pixelsPerModule: 3);
+        return image.ReadBarcode(new BarcodeReaderOptions { Formats = barcode.Format, PureBarcode = true })!;
+    }
+
+    [Fact]
     public void MakeAztec()
     {
         #region barcode-aztec
@@ -599,6 +640,35 @@ public class Barcodes
         }
         #endregion
         Assert.Equal(["Parcel 1", "Parcel 2", "Parcel 3"], parcels.Select(p => p.Text));
+    }
+
+    [Fact]
+    public void ReadSequence()
+    {
+        using Raster<Rgba8> sheet = Raster.Create(980, 280, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = sheet.CreateCanvas())
+        {
+            IReadOnlyList<Barcode> symbols = Barcode.QrSequence("Shipment 88213: 14 pallets, 3 trucks, dock 7, arriving 06:40.", 3);
+            for (int i = 0; i < symbols.Count; i++)
+            {
+                canvas.DrawBarcode(symbols[2 - i], new RectF(30 + (i * 320), 30, 220, 220), Rgba8.Black);
+            }
+        }
+
+        #region barcode-read-sequence
+        // Each part reads as its own result with its place in the sequence; Join puts a complete set back together in order
+        // (null while a part is missing).
+        IReadOnlyList<BarcodeResult> parts = sheet.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Qr });
+        foreach (BarcodeResult part in parts)
+        {
+            Console.WriteLine($"part {part.StructuredAppend?.Position + 1} of {part.StructuredAppend?.Count}: {part.Text}");
+        }
+
+        BarcodeResult? shipment = BarcodeResult.Join(parts);
+        Console.WriteLine(shipment?.Text ?? "incomplete");
+        #endregion
+        Assert.Equal("Shipment 88213: 14 pallets, 3 trucks, dock 7, arriving 06:40.", shipment?.Text);
+        Assert.Null(BarcodeResult.Join(parts.Take(2)));
     }
 
     [Fact]
