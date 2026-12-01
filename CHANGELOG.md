@@ -99,6 +99,9 @@ Variable subsets.
   Clean Pixel Data blacks out `DicomPixelRegion` rectangles and codes the frames again losslessly; a
   `Dicom.BurnedInAnnotation` warning says when an image may show burned-in text that was not blacked out. `Attributes` and
   `Keep` set or keep attributes by keyword.
+- DICOM reading: a sequence written as UN of defined length (by a writer that did not know the attribute, as gdcmconv does
+  for Referenced RT Plan Sequence) is read as the sequence PS3.6 says it is, its items in implicit VR little endian, as one
+  of undefined length already was (PS3.5 6.2.2).
 
 ## Egami.Cli 1.6.0 (unreleased)
 
