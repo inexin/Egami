@@ -73,6 +73,27 @@ public sealed class DicomCommandTests : IDisposable
         Assert.Equal(default, pixels.Row(1)[3]);
     }
 
+    [Theory]
+    [InlineData("fuzz/dicom-seeds/encapsulated.dcm")]
+    [InlineData("fuzz/dicom-seeds/bigendian.dcm")]
+    [InlineData("fuzz/dicom-seeds/implicit.dcm")]
+    public void KeepsPixelDataAsItIs(string seed)
+    {
+        string scan = _tool.Copy(seed, "in.dcm");
+        DicomFile source = DicomFile.Load(_tool.PathOf(scan));
+        ToolRun run = _tool.Run("dicom", "anonymize", scan, "-o", "out.dcm");
+        Assert.True(run.Code == 0, run.Error);
+
+        DicomFile result = DicomFile.Load(_tool.PathOf("out.dcm"));
+        Assert.Equal(source.TransferSyntax.IsBigEndian ? DicomTransferSyntax.ExplicitVRLittleEndian.Uid : source.TransferSyntax.Uid, result.TransferSyntax.Uid);
+        if (source.Dataset["PixelData"] is { Fragments: { } fragments })
+        {
+            Assert.Equal(
+                fragments.Fragments.SelectMany(f => f.ToArray()),
+                result.Dataset["PixelData"]!.Fragments!.Fragments.SelectMany(f => f.ToArray()));
+        }
+    }
+
     [Fact]
     public void WritesStandardOutputFromStandardInput()
     {

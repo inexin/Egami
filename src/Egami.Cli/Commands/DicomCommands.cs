@@ -137,7 +137,12 @@ internal static class DicomCommands
 
                 DicomFile anonymized = anonymizer.Anonymize(file, session.Context);
                 string path = paths[input.File];
-                Output.Write(session, path, s => anonymized.Save(s, null, session.Context));
+                // The file's own transfer syntax copies compressed pixel data as it is; retired big-endian goes little-endian.
+                DicomWriterOptions save = new()
+                {
+                    TransferSyntax = anonymized.TransferSyntax.IsBigEndian ? DicomTransferSyntax.ExplicitVRLittleEndian : anonymized.TransferSyntax,
+                };
+                Output.Write(session, path, s => anonymized.Save(s, save, session.Context));
                 foreach (EgamiDiagnostic warning in anonymized.Warnings)
                 {
                     session.Warn($"{input.File.Display}: {warning.Message}");
