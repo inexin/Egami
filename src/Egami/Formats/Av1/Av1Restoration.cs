@@ -1,3 +1,5 @@
+using Egami.Simd;
+
 namespace Egami.Formats.Av1;
 
 /// <summary>
@@ -102,7 +104,7 @@ internal static partial class Av1Restoration
                 int h = Math.Min(nominal, vEnd - v);
                 _stripeStart = (stripe * fullStripe) - offset;
                 _stripeEnd = _stripeStart + fullStripe - 1;
-                if (System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+                if (Av1Vectors.Wide)
                 {
                     if (unit.Type == 1)
                     {
@@ -111,6 +113,17 @@ internal static partial class Av1Restoration
                     else
                     {
                         SelfGuidedVector(ref unit, hStart, hEnd, v, h);
+                    }
+                }
+                else if (Simd128.IsSupported)
+                {
+                    if (unit.Type == 1)
+                    {
+                        WienerVector128(ref unit, hStart, hEnd, v, h);
+                    }
+                    else
+                    {
+                        SelfGuidedVector128(ref unit, hStart, hEnd, v, h);
                     }
                 }
                 else if (unit.Type == 1)

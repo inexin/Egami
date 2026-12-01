@@ -57,9 +57,21 @@ internal static partial class Av1Restoration
                     ref byte from = ref Unsafe.Add(ref Unsafe.As<T, byte>(ref MemoryMarshal.GetArrayDataReference(src)), row + x0);
                     ref short into = ref MemoryMarshal.GetReference(to);
                     int x = lo;
-                    for (; x + 16 <= hi; x += 16)
+                    if (Av1Vectors.Wide)
                     {
-                        Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref from, (nuint)x)).StoreUnsafe(ref into, (nuint)x);
+                        for (; x + 16 <= hi; x += 16)
+                        {
+                            Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref from, (nuint)x)).StoreUnsafe(ref into, (nuint)x);
+                        }
+                    }
+                    else
+                    {
+                        for (; x + 16 <= hi; x += 16)
+                        {
+                            Vector128<byte> bytes = Vector128.LoadUnsafe(ref from, (nuint)x);
+                            Vector128.WidenLower(bytes).AsInt16().StoreUnsafe(ref into, (nuint)x);
+                            Vector128.WidenUpper(bytes).AsInt16().StoreUnsafe(ref into, (nuint)(x + 8));
+                        }
                     }
 
                     for (; x < hi; x++)

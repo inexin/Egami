@@ -78,6 +78,11 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- The AV1 decoder (AVIF, and AV1 video through Egami.Video) gained 128-bit vector forms of its inverse transforms, inter
+  prediction filters and blending, loop restoration (Wiener and self-guided) and film grain, and its warp filter runs on
+  Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2
+  turned off, 720p AV1 video decodes 1.3 to 2.4 times faster (most where loop restoration is on); with AVX2 the speed is as
+  before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
 

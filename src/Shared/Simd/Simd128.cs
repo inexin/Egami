@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.Arm;
@@ -250,4 +251,22 @@ internal static class Simd128
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<ushort> Average(Vector128<ushort> a, Vector128<ushort> b) =>
         Sse2.IsSupported ? Sse2.Average(a, b) : AdvSimd.FusedAddRoundedHalving(a, b);
+
+    /// <summary>Sums adjacent pairs: a0 + a1, a2 + a3, b0 + b1, b2 + b3 (<c>phaddd</c>, <c>addp</c>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<int> HorizontalAdd(Vector128<int> a, Vector128<int> b) =>
+        Ssse3.IsSupported ? Ssse3.HorizontalAdd(a, b) : AdvSimd.Arm64.AddPairwise(a, b);
+
+    /// <summary>
+    /// Bytes <paramref name="count"/> to <paramref name="count"/> + 15 of <paramref name="low"/> followed by
+    /// <paramref name="high"/> (<c>palignr</c>, <c>ext</c>).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<byte> AlignRight(Vector128<byte> high, Vector128<byte> low, [ConstantExpected(Max = 15)] byte count) =>
+        Ssse3.IsSupported ? Ssse3.AlignRight(high, low, count) : AdvSimd.ExtractVector128(low, high, count);
+
+    /// <summary>Shifts the whole vector down by <paramref name="count"/> bytes, zeros coming in at the top (<c>psrldq</c>, <c>ext</c>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<byte> ShiftRightBytes(Vector128<byte> value, [ConstantExpected(Max = 15)] byte count) =>
+        Sse2.IsSupported ? Sse2.ShiftRightLogical128BitLane(value, count) : AdvSimd.ExtractVector128(value, Vector128<byte>.Zero, count);
 }

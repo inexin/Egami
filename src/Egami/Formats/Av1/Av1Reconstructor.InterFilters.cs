@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Formats.Av1;
 
 /// <summary>
@@ -81,7 +83,7 @@ internal sealed partial class Av1Reconstructor<T>
 
             int half = 1 << (round1 - 1);
             int i = 0;
-            if (Avx2.IsSupported)
+            if (Av1Vectors.Wide)
             {
                 Vector256<int> halfV = Vector256.Create(half);
                 ref short i0 = ref MemoryMarshal.GetArrayDataReference(inter);
@@ -89,6 +91,16 @@ internal sealed partial class Av1Reconstructor<T>
                 {
                     Vector256<int> v = Avx2.ConvertToVector256Int32(Vector128.LoadUnsafe(ref i0, (nuint)i));
                     Vector256.ShiftRightArithmetic(Vector256.ShiftLeft(v, 7) + halfV, round1).StoreUnsafe(ref pred[0], (nuint)i);
+                }
+            }
+            else if (Vector128.IsHardwareAccelerated)
+            {
+                Vector128<int> halfV = Vector128.Create(half);
+                ref short i0 = ref MemoryMarshal.GetArrayDataReference(inter);
+                for (; i + 4 <= w * h; i += 4)
+                {
+                    Vector128<int> v = Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref i0, i)))).AsInt16());
+                    Vector128.ShiftRightArithmetic(Vector128.ShiftLeft(v, 7) + halfV, round1).StoreUnsafe(ref pred[0], (nuint)i);
                 }
             }
 
@@ -155,6 +167,10 @@ internal sealed partial class Av1Reconstructor<T>
                     m = Ssse3.HorizontalAdd(m, m);
                     sum = Ssse3.HorizontalAdd(m, m).ToScalar();
                 }
+                else if (Simd128.IsSupported)
+                {
+                    sum = Vector128.Sum(Simd128.MultiplyAddAdjacent(Vector128.LoadUnsafe(ref r0, (nuint)columns[c]), Vector128.LoadUnsafe(ref f0, (nuint)phases[c])));
+                }
                 else
                 {
                     sum = 0;
@@ -177,7 +193,7 @@ internal sealed partial class Av1Reconstructor<T>
             ReadOnlySpan<short> f = fy.AsSpan(((p >> 6) & 15) * 8, 8);
             int baseRow = (p >> 10) * w;
             int c = 0;
-            if (Avx2.IsSupported)
+            if (Av1Vectors.Wide)
             {
                 Vector256<short> c01 = Pair(f[0], f[1]), c23 = Pair(f[2], f[3]), c45 = Pair(f[4], f[5]), c67 = Pair(f[6], f[7]);
                 Vector256<int> halfV = Vector256.Create(half1);
@@ -201,6 +217,22 @@ internal sealed partial class Av1Reconstructor<T>
                     Rows8(ref at, 2, w, c23.GetLower(), ref lo8, ref hi8);
                     Rows8(ref at, 4, w, c45.GetLower(), ref lo8, ref hi8);
                     Rows8(ref at, 6, w, c67.GetLower(), ref lo8, ref hi8);
+                    Vector128.ShiftRightArithmetic(lo8, round1).StoreUnsafe(ref Unsafe.Add(ref p0, (r * w) + c));
+                    Vector128.ShiftRightArithmetic(hi8, round1).StoreUnsafe(ref Unsafe.Add(ref p0, (r * w) + c + 4));
+                }
+            }
+            else if (Simd128.IsSupported)
+            {
+                Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
+                Vector128<int> halfV = Vector128.Create(half1);
+                for (; c + 8 <= w; c += 8)
+                {
+                    ref short at = ref Unsafe.Add(ref i0, baseRow + c);
+                    Vector128<int> lo8 = halfV, hi8 = halfV;
+                    Rows8(ref at, 0, w, c01, ref lo8, ref hi8);
+                    Rows8(ref at, 2, w, c23, ref lo8, ref hi8);
+                    Rows8(ref at, 4, w, c45, ref lo8, ref hi8);
+                    Rows8(ref at, 6, w, c67, ref lo8, ref hi8);
                     Vector128.ShiftRightArithmetic(lo8, round1).StoreUnsafe(ref Unsafe.Add(ref p0, (r * w) + c));
                     Vector128.ShiftRightArithmetic(hi8, round1).StoreUnsafe(ref Unsafe.Add(ref p0, (r * w) + c + 4));
                 }
@@ -232,7 +264,7 @@ internal sealed partial class Av1Reconstructor<T>
                 if (Vector128.IsHardwareAccelerated)
                 {
                     ref T row = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(src), s);
-                    if (Avx2.IsSupported)
+                    if (Av1Vectors.Wide)
                     {
                         for (; c + 16 <= w; c += 16)
                         {
@@ -258,13 +290,13 @@ internal sealed partial class Av1Reconstructor<T>
         ReadOnlySpan<short> f = filters.AsSpan(frac * 8, 8);
         int half = 1 << (round0 - 1);
         int c0 = 0;
-        if (Av1Samples.IsByte<T>() && Avx2.IsSupported && w >= 4)
+        if (Av1Samples.IsByte<T>() && Av1Vectors.Wide && w >= 4)
         {
             HorizontalBytes(ref Unsafe.As<T, byte>(ref MemoryMarshal.GetArrayDataReference(src)), at, stride, f, w, rows, round0, inter);
             return;
         }
 
-        if (Avx2.IsSupported && w >= 8)
+        if (Av1Vectors.Wide && w >= 8)
         {
             // Samples fit 16 bits: vpmaddwd sums tap pairs (m, m + 1) of eight outputs at once.
             Vector256<short> c01 = Pair(f[0], f[1]), c23 = Pair(f[2], f[3]), c45 = Pair(f[4], f[5]), c67 = Pair(f[6], f[7]);
@@ -302,11 +334,36 @@ internal sealed partial class Av1Reconstructor<T>
             c0 = w & ~7;
         }
 
-        if (Sse2.IsSupported && w - c0 >= 4)
+        if (c0 == 0 && Simd128.IsSupported && w >= 8)
         {
-            // Four outputs at a time (4-wide chroma, and 8-wide blocks when there is no AVX2).
-            Vector128<short> c01 = Pair(f[0], f[1]).GetLower(), c23 = Pair(f[2], f[3]).GetLower();
-            Vector128<short> c45 = Pair(f[4], f[5]).GetLower(), c67 = Pair(f[6], f[7]).GetLower();
+            // Eight outputs at a time where there is no AVX2: samples m and m + 1 of each output interleaved, for pmaddwd.
+            Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
+            Vector128<int> halfV = Vector128.Create(half);
+            ref T s0 = ref MemoryMarshal.GetArrayDataReference(src);
+            ref short d0 = ref MemoryMarshal.GetArrayDataReference(inter);
+            for (int r = 0; r < rows; r++)
+            {
+                int s = at + (r * stride), d = r * w;
+                for (int c = 0; c + 8 <= w; c += 8)
+                {
+                    ref T p = ref Unsafe.Add(ref s0, s + c);
+                    Vector128<int> lo = halfV, hi = halfV;
+                    Interleave8(ref p, 0, c01, ref lo, ref hi);
+                    Interleave8(ref p, 2, c23, ref lo, ref hi);
+                    Interleave8(ref p, 4, c45, ref lo, ref hi);
+                    Interleave8(ref p, 6, c67, ref lo, ref hi);
+                    Simd128.PackSignedSaturate(Vector128.ShiftRightArithmetic(lo, round0), Vector128.ShiftRightArithmetic(hi, round0))
+                        .StoreUnsafe(ref Unsafe.Add(ref d0, d + c));
+                }
+            }
+
+            c0 = w & ~7;
+        }
+
+        if (Simd128.IsSupported && w - c0 >= 4)
+        {
+            // Four outputs at a time (4-wide chroma).
+            Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
             Vector128<int> halfV = Vector128.Create(half);
             ref T s0 = ref MemoryMarshal.GetArrayDataReference(src);
             ref short d0 = ref MemoryMarshal.GetArrayDataReference(inter);
@@ -316,10 +373,10 @@ internal sealed partial class Av1Reconstructor<T>
                 for (int c = c0; c + 4 <= w; c += 4)
                 {
                     ref T p = ref Unsafe.Add(ref s0, s + c);
-                    Vector128<int> acc = Sse2.Add(Sse2.Add(Sse2.MultiplyAddAdjacent(Interleave4(ref p, 0), c01), Sse2.MultiplyAddAdjacent(Interleave4(ref p, 2), c23)),
-                        Sse2.Add(Sse2.MultiplyAddAdjacent(Interleave4(ref p, 4), c45), Sse2.MultiplyAddAdjacent(Interleave4(ref p, 6), c67)));
+                    Vector128<int> acc = Simd128.MultiplyAddAdjacent(Interleave4(ref p, 0), c01) + Simd128.MultiplyAddAdjacent(Interleave4(ref p, 2), c23)
+                        + Simd128.MultiplyAddAdjacent(Interleave4(ref p, 4), c45) + Simd128.MultiplyAddAdjacent(Interleave4(ref p, 6), c67);
                     acc = Vector128.ShiftRightArithmetic(acc + halfV, round0);
-                    Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref d0, d + c)), Sse2.PackSignedSaturate(acc, acc).AsUInt64().ToScalar());
+                    Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref d0, d + c)), Simd128.PackSignedSaturate(acc, acc).AsUInt64().ToScalar());
                 }
             }
 
@@ -425,7 +482,7 @@ internal sealed partial class Av1Reconstructor<T>
         ref short i0 = ref MemoryMarshal.GetArrayDataReference(inter);
         ref T d0 = ref MemoryMarshal.GetArrayDataReference(picture.Samples);
         int c0 = 0;
-        if (Avx2.IsSupported && w >= 16)
+        if (Av1Vectors.Wide && w >= 16)
         {
             Vector256<short> c01 = Pair(f[0], f[1]), c23 = Pair(f[2], f[3]), c45 = Pair(f[4], f[5]), c67 = Pair(f[6], f[7]);
             Vector256<int> halfV = Vector256.Create(half), maxV = Vector256.Create(picture.Max);
@@ -450,10 +507,9 @@ internal sealed partial class Av1Reconstructor<T>
             c0 = w & ~15;
         }
 
-        if (Sse41.IsSupported && w - c0 >= 8)
+        if (Simd128.IsSupported && w - c0 >= 8)
         {
-            Vector128<short> c01 = Pair(f[0], f[1]).GetLower(), c23 = Pair(f[2], f[3]).GetLower();
-            Vector128<short> c45 = Pair(f[4], f[5]).GetLower(), c67 = Pair(f[6], f[7]).GetLower();
+            Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
             Vector128<int> halfV = Vector128.Create(half), maxV = Vector128.Create(picture.Max);
             for (int r = 0; r < h; r++)
             {
@@ -468,23 +524,22 @@ internal sealed partial class Av1Reconstructor<T>
                     Rows8(ref p, 6, w, c67, ref lo, ref hi);
                     lo = Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(lo, round1), Vector128<int>.Zero), maxV);
                     hi = Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(hi, round1), Vector128<int>.Zero), maxV);
-                    Av1Samples.Store8(ref d0, to + c, Sse41.PackUnsignedSaturate(lo, hi));
+                    Av1Samples.Store8(ref d0, to + c, Simd128.PackUnsignedSaturate(lo, hi));
                 }
             }
 
             c0 += (w - c0) & ~7;
         }
 
-        if (Sse41.IsSupported && w - c0 >= 4)
+        if (Simd128.IsSupported && w - c0 >= 4)
         {
-            Vector128<short> c01 = Pair(f[0], f[1]).GetLower(), c23 = Pair(f[2], f[3]).GetLower();
-            Vector128<short> c45 = Pair(f[4], f[5]).GetLower(), c67 = Pair(f[6], f[7]).GetLower();
+            Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
             Vector128<int> halfV = Vector128.Create(half), maxV = Vector128.Create(picture.Max);
             for (int r = 0; r < h; r++)
             {
                 ref short p = ref Unsafe.Add(ref i0, (r * w) + c0);
-                Vector128<int> acc = Sse2.Add(Sse2.Add(Sse2.MultiplyAddAdjacent(Rows4(ref p, 0, w), c01), Sse2.MultiplyAddAdjacent(Rows4(ref p, 2, w), c23)),
-                    Sse2.Add(Sse2.MultiplyAddAdjacent(Rows4(ref p, 4, w), c45), Sse2.MultiplyAddAdjacent(Rows4(ref p, 6, w), c67)));
+                Vector128<int> acc = Simd128.MultiplyAddAdjacent(Rows4(ref p, 0, w), c01) + Simd128.MultiplyAddAdjacent(Rows4(ref p, 2, w), c23)
+                    + Simd128.MultiplyAddAdjacent(Rows4(ref p, 4, w), c45) + Simd128.MultiplyAddAdjacent(Rows4(ref p, 6, w), c67);
                 acc = Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(acc + halfV, round1), Vector128<int>.Zero), maxV);
                 Av1Samples.Store4(ref d0, picture.At + (r * picture.Stride) + c0, Av1Samples.Pack(acc));
             }
@@ -515,7 +570,7 @@ internal sealed partial class Av1Reconstructor<T>
         {
             int to = picture.At + (r * picture.Stride);
             int c = 0;
-            if (Avx2.IsSupported)
+            if (Av1Vectors.Wide)
             {
                 Vector256<int> halfV = Vector256.Create(half), maxV = Vector256.Create(picture.Max);
                 for (; c + 8 <= w; c += 8)
@@ -523,6 +578,16 @@ internal sealed partial class Av1Reconstructor<T>
                     Vector256<int> v = Avx2.ConvertToVector256Int32(Vector128.LoadUnsafe(ref i0, (nuint)((r * w) + c)));
                     v = Vector256.Min(Vector256.Max(Vector256.ShiftRightArithmetic(Vector256.ShiftLeft(v, 7) + halfV, round1), Vector256<int>.Zero), maxV);
                     Av1Samples.Store8(ref d0, to + c, Av1Samples.Pack(v));
+                }
+            }
+            else if (Vector128.IsHardwareAccelerated)
+            {
+                Vector128<int> halfV = Vector128.Create(half), maxV = Vector128.Create(picture.Max);
+                for (; c + 4 <= w; c += 4)
+                {
+                    Vector128<int> v = Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref i0, (r * w) + c)))).AsInt16());
+                    v = Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic(Vector128.ShiftLeft(v, 7) + halfV, round1), Vector128<int>.Zero), maxV);
+                    Av1Samples.Store4(ref d0, to + c, Av1Samples.Pack(v));
                 }
             }
 
@@ -544,7 +609,7 @@ internal sealed partial class Av1Reconstructor<T>
         int c0 = 0;
         ref short i0 = ref MemoryMarshal.GetArrayDataReference(inter);
         ref int p0 = ref MemoryMarshal.GetArrayDataReference(pred);
-        if (Avx2.IsSupported && w >= 16)
+        if (Av1Vectors.Wide && w >= 16)
         {
             Vector256<short> c01 = Pair(f[0], f[1]), c23 = Pair(f[2], f[3]), c45 = Pair(f[4], f[5]), c67 = Pair(f[6], f[7]);
             Vector256<int> halfV = Vector256.Create(half);
@@ -568,10 +633,9 @@ internal sealed partial class Av1Reconstructor<T>
             c0 = w & ~15;
         }
 
-        if (Sse2.IsSupported && w - c0 >= 4)
+        if (Simd128.IsSupported && w - c0 >= 4)
         {
-            Vector128<short> c01 = Pair(f[0], f[1]).GetLower(), c23 = Pair(f[2], f[3]).GetLower();
-            Vector128<short> c45 = Pair(f[4], f[5]).GetLower(), c67 = Pair(f[6], f[7]).GetLower();
+            Vector128<short> c01 = Pair128(f[0], f[1]), c23 = Pair128(f[2], f[3]), c45 = Pair128(f[4], f[5]), c67 = Pair128(f[6], f[7]);
             Vector128<int> halfV = Vector128.Create(half);
             for (int r = 0; r < h; r++)
             {
@@ -591,8 +655,8 @@ internal sealed partial class Av1Reconstructor<T>
                 if (c + 4 <= w)
                 {
                     ref short p = ref Unsafe.Add(ref i0, (r * w) + c);
-                    Vector128<int> acc = Sse2.Add(Sse2.Add(Sse2.MultiplyAddAdjacent(Rows4(ref p, 0, w), c01), Sse2.MultiplyAddAdjacent(Rows4(ref p, 2, w), c23)),
-                        Sse2.Add(Sse2.MultiplyAddAdjacent(Rows4(ref p, 4, w), c45), Sse2.MultiplyAddAdjacent(Rows4(ref p, 6, w), c67)));
+                    Vector128<int> acc = Simd128.MultiplyAddAdjacent(Rows4(ref p, 0, w), c01) + Simd128.MultiplyAddAdjacent(Rows4(ref p, 2, w), c23)
+                        + Simd128.MultiplyAddAdjacent(Rows4(ref p, 4, w), c45) + Simd128.MultiplyAddAdjacent(Rows4(ref p, 6, w), c67);
                     Vector128.ShiftRightArithmetic(acc + halfV, round1).StoreUnsafe(ref Unsafe.Add(ref p0, (r * w) + c));
                 }
             }
@@ -626,18 +690,21 @@ internal sealed partial class Av1Reconstructor<T>
     private static void Rows8(ref short p, int m, int w, Vector128<short> taps, ref Vector128<int> lo, ref Vector128<int> hi)
     {
         Vector128<short> a = Vector128.LoadUnsafe(ref p, (nuint)(m * w)), b = Vector128.LoadUnsafe(ref p, (nuint)((m + 1) * w));
-        lo = Sse2.Add(lo, Sse2.MultiplyAddAdjacent(Sse2.UnpackLow(a, b), taps));
-        hi = Sse2.Add(hi, Sse2.MultiplyAddAdjacent(Sse2.UnpackHigh(a, b), taps));
+        lo += Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a, b), taps);
+        hi += Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a, b), taps);
     }
 
     /// <summary>Rows m and m + 1 of four columns, interleaved.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<short> Rows4(ref short p, int m, int w) => Sse2.UnpackLow(
+    private static Vector128<short> Rows4(ref short p, int m, int w) => Simd128.ZipLow(
         Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref p, m * w)))).AsInt16(),
         Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref p, (m + 1) * w)))).AsInt16());
 
     /// <summary>Two taps repeated for vpmaddwd: the first in the low half of each 32-bit lane.</summary>
     private static Vector256<short> Pair(short first, short second) => Vector256.Create((int)(ushort)first | (second << 16)).AsInt16();
+
+    /// <summary><see cref="Pair"/> in 128 bits.</summary>
+    private static Vector128<short> Pair128(short first, short second) => Vector128.Create((int)(ushort)first | (second << 16)).AsInt16();
 
     /// <summary>Samples m and m + 1 of eight outputs, interleaved: [p[m], p[m + 1], p[m + 1], p[m + 2], ...].</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -658,5 +725,14 @@ internal sealed partial class Av1Reconstructor<T>
 
     /// <summary>Samples m and m + 1 of four outputs, interleaved, reading no further than the fourth output's taps.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<short> Interleave4(ref T p, int m) => Sse2.UnpackLow(Av1Samples.Load4(ref p, m), Av1Samples.Load4(ref p, m + 1));
+    private static Vector128<short> Interleave4(ref T p, int m) => Simd128.ZipLow(Av1Samples.Load4(ref p, m), Av1Samples.Load4(ref p, m + 1));
+
+    /// <summary>Adds taps m and m + 1 of eight outputs: outputs 0-3 to <paramref name="lo"/>, 4-7 to <paramref name="hi"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Interleave8(ref T p, int m, Vector128<short> taps, ref Vector128<int> lo, ref Vector128<int> hi)
+    {
+        Vector128<short> a = Av1Samples.Load8(ref p, m), b = Av1Samples.Load8(ref p, m + 1);
+        lo += Simd128.MultiplyAddAdjacent(Simd128.ZipLow(a, b), taps);
+        hi += Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(a, b), taps);
+    }
 }
