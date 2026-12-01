@@ -136,7 +136,8 @@ public sealed class DicomAnonymizer
     /// <param name="file">The file.</param>
     /// <param name="context">The context whose safety limits apply while pixel data is cleaned, or <see langword="null"/> for the default.</param>
     /// <returns>The de-identified file, with new file meta information and the transfer syntax of <paramref name="file"/>, or
-    /// Explicit VR Little Endian when pixel regions were blacked out in pixel data that cannot be coded again losslessly in it.</returns>
+    /// Explicit VR Little Endian when pixel regions were blacked out in pixel data that cannot be coded again losslessly in it.
+    /// Save it in that transfer syntax to copy compressed pixel data as it is.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A value of <see cref="DicomAnonymizerOptions.Attributes"/> does not parse by its VR.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A pixel region names a frame the file does not have.</exception>
