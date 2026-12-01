@@ -106,6 +106,12 @@ public enum BarcodeFormat
     /// </summary>
     Rmqr = 1 << 22,
 
+    /// <summary>
+    /// MicroPDF417 (ISO/IEC 24728), 1 to 4 data columns of PDF417 codewords between row address patterns, without start and
+    /// stop patterns; quiet zone 1 module. Read only when asked for: it is not in <see cref="Matrix"/> or <see cref="All"/>.
+    /// </summary>
+    MicroPdf417 = 1 << 23,
+
     /// <summary>The linear symbologies.</summary>
     Linear = Code128 | Code39 | Code93 | Codabar | DataBar | DataBarLimited | DataBarExpanded | Itf | Ean13 | Ean8 | UpcA | UpcE,
 
