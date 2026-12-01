@@ -22,6 +22,8 @@ internal sealed record class DecodedData(BarcodeFormat Format, string Text, byte
     public string? ErrorLevel { get; init; }
 
     public Size? SymbolSize { get; init; }
+
+    public StructuredAppend? StructuredAppend { get; init; }
 }
 
 /// <summary>Collects decoded bytes in segments with their character sets and turns them into text.</summary>

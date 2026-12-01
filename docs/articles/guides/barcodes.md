@@ -49,6 +49,17 @@ one of least area that holds the data at that level. The quiet zone is 2 modules
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-rmqr)]
 
+### QR Code sequences
+
+`Barcode.QrSequence` splits a message too long for one QR Code, or one to print as several small symbols, over 2 to 16
+QR Codes (structured append, ISO/IEC 18004 8.2). Each symbol names its position, the number of symbols and the parity of the
+whole message, so that a reader can put the parts back in order and see that they belong together. The text is written as
+`Barcode.Qr` writes it and cut between characters where the parts take about the same number of bits; `QrOptions` applies
+to every part. A reader gives each part as its own result (see
+[reading a sequence](barcode-reading.md#structured-append-sequences)).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-qr-sequence)]
+
 ## Data Matrix
 
 `Barcode.DataMatrix` writes Data Matrix ECC 200 from text, bytes or GS1 element strings. The six encodation modes (ASCII,
@@ -68,6 +79,13 @@ data, and the columns are picked so the symbol is about three times as wide as t
 compact PDF417, which leaves out the right row indicators for a narrower symbol. Rows are 3 modules tall.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-pdf417)]
+
+`Barcode.Pdf417Sequence` splits data over 2 to 99,999 Macro PDF417 segments (ISO/IEC 15438 Annex H). Each segment carries a
+control block with its index, a file ID the segments share and, by default, the number of segments; the last one is marked as
+such. `MacroPdf417Options` sets the file ID (by default 6 digits from a hash of the message), a file name, and whether the
+count is written. `Pdf417Options` applies to every segment.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-pdf417-sequence)]
 
 ## MicroPDF417
 

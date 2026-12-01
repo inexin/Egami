@@ -111,6 +111,14 @@ Variable subsets.
 - `BarcodeResult.Version`, `ErrorLevel` and `SymbolSize` say what kind of 2D symbol was read: the QR, Micro QR or rMQR
   version and level, the PDF417 security level and its data columns and rows, the Aztec layers and share of check
   codewords, and the grid size in modules.
+- `Barcode.QrSequence` splits text or bytes over 2 to 16 QR Codes (structured append), each naming its position, the count
+  and the message's parity, cut between characters where the parts take about the same number of bits. The symbols equal
+  zint's.
+- `Barcode.Pdf417Sequence` and `MacroPdf417Options` write Macro PDF417: 2 to 99,999 segments, each with its index, a shared
+  file ID, an optional file name and, by default, the segment count.
+- Each part of a QR Code sequence or Macro PDF417 file reads as its own result, with `BarcodeResult.StructuredAppend`
+  (position, count, ID, last part, file name). `BarcodeResult.Join` puts a complete set back together in order and returns
+  `null` for an incomplete or mixed set.
 - `Barcode.MicroPdf417` and `MicroPdf417Options` write MicroPDF417 (ISO/IEC 24728) from text or bytes: all 34 sizes in 1 to 4
   columns, PDF417's text, numeric and byte compaction and ECI. Without options the size is the one zint picks. The symbols
   equal zint's. `Barcode.Create` makes it.
