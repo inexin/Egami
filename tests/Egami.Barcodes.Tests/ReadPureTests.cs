@@ -7,8 +7,7 @@ namespace Egami.Barcodes.Tests;
 /// <summary>Every reference symbol, rendered as it is written, reads back as its text.</summary>
 public class ReadPureTests
 {
-    // rMQR is written but not read yet.
-    public static TheoryData<string> Cases => [.. ReferenceTests.Cases.Select(c => c.Data).Where(c => !c.StartsWith("rmqr", StringComparison.Ordinal))];
+    public static TheoryData<string> Cases => ReferenceTests.Cases;
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -19,12 +18,14 @@ public class ReadPureTests
         string expected = Shown(test.GetProperty("text").GetString()!);
         using Raster<Gray8> image = barcode.ToRaster(3);
 
-        BarcodeResult? pure = image.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true });
+        // rMQR is read only when asked for.
+        BarcodeFormat formats = BarcodeFormat.All | barcode.Format;
+        BarcodeResult? pure = image.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = formats });
         Assert.NotNull(pure);
         Assert.Equal(barcode.Format, pure.Format);
         Assert.Equal(expected, Joined(pure));
 
-        BarcodeResult? searched = image.ReadBarcode();
+        BarcodeResult? searched = image.ReadBarcode(new BarcodeReaderOptions { Formats = formats });
         Assert.NotNull(searched);
         Assert.Equal(expected, Joined(searched));
     }

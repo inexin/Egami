@@ -1,4 +1,8 @@
+using System.Numerics;
+
 using Egami.Barcodes.Matrix;
+using Egami.Drawing;
+using Egami.Pixels;
 
 namespace Egami.Barcodes.Tests;
 
@@ -135,6 +139,107 @@ public class RmqrTests
 
             Assert.True(m[c - 1, 1] && m[c + 1, 1] && m[c - 1, h - 2] && m[c + 1, h - 2]);
         }
+    }
+
+    public static TheoryData<string, RmqrSize?, float, float> PhotoCases => new()
+    {
+        { "12345", null, 0, 0 },
+        { "RMQR", RmqrSize.R7x43, 8, 0 },
+        { "Rectangular Micro QR", null, 90, 0.1f },
+        { "LOT 2026-12-01 A", RmqrSize.R9x77, 170, 0.15f },
+        { "https://inexin.github.io/Egami/", RmqrSize.R11x99, 225, 0.1f },
+        { new string('7', 200), RmqrSize.R17x139, 3, 0.1f },
+        { "rmqr 17x139 photo text with lower case letters", RmqrSize.R17x139, 300, 0.1f },
+        { "SHORT AND WIDE", RmqrSize.R7x139, 12, 0.1f },
+    };
+
+    [Theory]
+    [MemberData(nameof(PhotoCases))]
+    public void ReadsPhotos(string text, RmqrSize? size, float degrees, float tilt)
+    {
+        Barcode barcode = Barcode.Rmqr(text, new RmqrOptions { Size = size });
+        int columns = barcode.Modules.Width + 4;
+        float span = MathF.Min(760f, columns * 7f);
+        using Raster<Gray8> photo = Photos.Render(barcode, 800, 800, Photos.Quad(new Vector2(400, 400), span, span * (barcode.Modules.Height + 4) / columns, degrees, tilt), seed: (int)degrees);
+        BarcodeResult? result = photo.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Rmqr }).SingleOrDefault();
+        Assert.NotNull(result);
+        Assert.Equal(text, result.Text);
+        Assert.Equal(BarcodeFormat.Rmqr, result.Format);
+        Assert.Equal((int)Size(barcode), result.Version);
+        Assert.Equal("M", result.ErrorLevel);
+        Assert.Equal(new Size(barcode.Modules.Width, barcode.Modules.Height), result.SymbolSize);
+    }
+
+    [Theory]
+    [InlineData(QrErrorCorrection.M)]
+    [InlineData(QrErrorCorrection.H)]
+    public void EverySizeReads(QrErrorCorrection level)
+    {
+        foreach (RmqrSize size in Enum.GetValues<RmqrSize>())
+        {
+            Barcode barcode = Barcode.Rmqr("1", new RmqrOptions { Size = size, ErrorCorrection = level });
+            using Raster<Gray8> image = barcode.ToRaster(3);
+            foreach (bool pure in new[] { true, false })
+            {
+                BarcodeResult? result = image.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.Rmqr, PureBarcode = pure });
+                Assert.True(result is { Text: "1" }, $"{size} {level} pure: {pure}");
+                Assert.Equal((int)size, result.Version);
+                Assert.Equal(level.ToString(), result.ErrorLevel);
+            }
+        }
+    }
+
+    [Fact]
+    public void MirroredReads()
+    {
+        Vector2[] quad = Photos.Quad(new Vector2(320, 320), 500, 500 * 17 / 63f, 15);
+        (quad[0], quad[1], quad[2], quad[3]) = (quad[1], quad[0], quad[3], quad[2]);
+        using Raster<Gray8> photo = Photos.Render(Barcode.Rmqr("MIRROR 42", new RmqrOptions { Size = RmqrSize.R13x59 }), 640, 640, quad);
+        BarcodeResult? result = photo.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.Rmqr });
+        Assert.Equal("MIRROR 42", result?.Text);
+        Assert.True(result?.Mirrored);
+    }
+
+    [Fact]
+    public void LightOnDarkReadsInverted()
+    {
+        using Raster<Gray8> image = Raster.Create(400, 200, new Gray8(20));
+        using (RasterCanvas<Gray8> canvas = image.CreateCanvas())
+        {
+            canvas.DrawBarcode(Barcode.Rmqr("INVERTED", new RmqrOptions { Size = RmqrSize.R11x43 }), new RectF(40, 50, 320, 80), Rgba8.White);
+        }
+
+        BarcodeResult? result = image.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.Rmqr });
+        Assert.Equal("INVERTED", result?.Text);
+        Assert.True(result?.Inverted);
+    }
+
+    [Fact]
+    public void DamagedModulesAreCorrected()
+    {
+        // Level H restores about 30 % of the codewords: flipping a block of data modules still reads.
+        Barcode barcode = Barcode.Rmqr("DAMAGE 2026", new RmqrOptions { Size = RmqrSize.R15x77, ErrorCorrection = QrErrorCorrection.H });
+        bool[] modules = new bool[barcode.Modules.Width * barcode.Modules.Height];
+        for (int y = 0; y < barcode.Modules.Height; y++)
+        {
+            for (int x = 0; x < barcode.Modules.Width; x++)
+            {
+                modules[(y * barcode.Modules.Width) + x] = barcode.Modules[x, y] ^ (x >= 30 && x < 36 && y >= 5 && y < 9);
+            }
+        }
+
+        using Raster<Gray8> image = Barcode.FromModules(BarcodeFormat.Rmqr, BarcodeModules.Create(barcode.Modules.Width, barcode.Modules.Height, modules)).ToRaster(4);
+        BarcodeResult? result = image.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.Rmqr });
+        Assert.Equal("DAMAGE 2026", result?.Text);
+        Assert.True(result?.ErrorsCorrected > 0);
+    }
+
+    [Fact]
+    public void NotReadUnlessAsked()
+    {
+        using Raster<Gray8> image = Barcode.Rmqr("OPT IN").ToRaster(4);
+        Assert.Empty(image.ReadBarcodes());
+        Assert.Single(image.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.All | BarcodeFormat.Rmqr }));
     }
 
     private static RmqrSize Size(Barcode barcode) => (RmqrSize)RmqrEncoder.VersionOf(barcode.Modules.Width, barcode.Modules.Height);

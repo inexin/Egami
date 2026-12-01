@@ -35,7 +35,7 @@ internal static class Search
         int effort = options.Effort;
         int threads = (long)image.Width * image.Height < 256 * 1024 ? 1 : Math.Max(1, (options.Context ?? EgamiContext.Default).MaxParallelism);
         // The local threshold serves the 2D detectors and, from effort 6, the linear scan; the global one the pure reader.
-        bool matrix = (formats & BarcodeFormat.Matrix) != 0;
+        bool matrix = (formats & TwoD) != 0;
         BitImage? local = matrix || effort >= 5 ? Binarizer.Local(image, threads) : null;
         BitImage global = local is not null && (image.Width < 40 || image.Height < 40) ? local : Binarizer.Global(image);
         List<Found> linearInverted = [];
@@ -92,6 +92,11 @@ internal static class Search
         if ((formats & BarcodeFormat.MicroQr) != 0)
         {
             jobs.Add(() => MicroQrDetector.Detect(local, finders.Value, offset));
+        }
+
+        if ((formats & BarcodeFormat.Rmqr) != 0)
+        {
+            jobs.Add(() => RmqrDetector.Detect(local, finders.Value, offset));
         }
 
         if ((formats & BarcodeFormat.DataMatrix) != 0)
@@ -156,7 +161,10 @@ internal static class Search
         return [.. kept.OrderBy(f => MathF.Round(Center(f.Corners).Y / 32)).ThenBy(f => Center(f.Corners).X)];
     }
 
-    private static bool IsMatrix(BarcodeFormat format) => (format & BarcodeFormat.Matrix) != 0;
+    /// <summary>The 2D symbologies read: <see cref="BarcodeFormat.Matrix"/> and rMQR.</summary>
+    private const BarcodeFormat TwoD = BarcodeFormat.Matrix | BarcodeFormat.Rmqr;
+
+    private static bool IsMatrix(BarcodeFormat format) => (format & TwoD) != 0;
 
     /// <summary>Whether a point is inside a convex quadrilateral.</summary>
     internal static bool Inside(Vector2[] quad, Vector2 point)

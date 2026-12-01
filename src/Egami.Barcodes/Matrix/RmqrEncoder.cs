@@ -121,6 +121,20 @@ internal static class RmqrEncoder
     /// <summary>Returns the bits of a segment's character count in a mode (0 numeric to 3 Kanji) for a version.</summary>
     public static int CountBits(int mode, int version) => CountBitsTable[(mode * 32) + version - 1];
 
+    /// <summary>Returns the columns of the alignment patterns' centres for a width; none for 27.</summary>
+    public static ReadOnlySpan<byte> AlignmentColumns(int width)
+    {
+        int index = width switch { 43 => 0, 59 => 1, 77 => 2, 99 => 3, 139 => 4, _ => -1 };
+        if (index < 0)
+        {
+            return [];
+        }
+
+        ReadOnlySpan<byte> columns = AlignmentTable.Slice(index * 4, 4);
+        int count = columns.IndexOf((byte)0);
+        return count < 0 ? columns : columns[..count];
+    }
+
     /// <summary>Returns the version of a size, or 0 when no version has it.</summary>
     public static int VersionOf(int width, int height)
     {
@@ -341,15 +355,8 @@ internal static class RmqrEncoder
         }
 
         // The alignment columns: timing down the column, a 3 x 3 square at the top and bottom.
-        int widthIndex = width switch { 43 => 0, 59 => 1, 77 => 2, 99 => 3, 139 => 4, _ => -1 };
-        for (int k = 0; widthIndex >= 0 && k < 4; k++)
+        foreach (int c in AlignmentColumns(width))
         {
-            int c = AlignmentTable[(widthIndex * 4) + k];
-            if (c == 0)
-            {
-                break;
-            }
-
             for (int y = 0; y < height; y++)
             {
                 Set(c, y, y % 2 == 0);
