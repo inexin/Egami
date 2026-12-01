@@ -26,6 +26,24 @@ internal static class MaxiCodeDecoder
     /// <summary>The meaning of each codeword in each Code Set, by Code Set index and value.</summary>
     private static readonly int[][] s_meanings = Meanings();
 
+    /// <summary>Returns whether the primary message's modules, row by row, pass its check (correcting errors), the others aside.</summary>
+    public static bool PrimaryChecks(ReadOnlySpan<bool> modules)
+    {
+        Span<int> codewords = stackalloc int[20];
+        codewords.Clear();
+        ReadOnlySpan<short> sequence = MaxiCodeTables.Grid;
+        for (int i = 0; i < sequence.Length; i++)
+        {
+            int bit = sequence[i] + 5, block = bit / 6;
+            if (block is > 0 and <= 20 && modules[i])
+            {
+                codewords[block - 1] |= 1 << (5 - (bit % 6));
+            }
+        }
+
+        return ReedSolomon.Decode(GaloisField.Aztec6, codewords, 10) >= 0 && (codewords[0] & 0x0F) is >= 2 and <= 6;
+    }
+
     /// <summary>Decodes the modules, row by row, or returns <see langword="null"/> when the check fails.</summary>
     public static DecodedData? Decode(ReadOnlySpan<bool> modules)
     {
@@ -110,6 +128,13 @@ internal static class MaxiCodeDecoder
             Version = mode,
             SymbolSize = new Size(MaxiCodeEncoder.Columns, MaxiCodeEncoder.Rows),
         };
+    }
+
+    /// <summary>Decodes data codewords (each 0 to 63) into text, or returns <see langword="null"/> for data that breaks the rules.</summary>
+    public static string? Parse(ReadOnlySpan<int> data)
+    {
+        var text = new TextBuilder();
+        return Text(data, text) ? text.Text() : null;
     }
 
     /// <summary>The postal code, country and class of service of modes 2 and 3, each followed by GS.</summary>

@@ -13,7 +13,7 @@ namespace Egami.Barcodes.Reading;
 internal static class MaxiCodeDetector
 {
     private const float Tall = 1.1547005f, Pitch = 0.8660254f;
-    private const int Directions = 24;
+    private const int Directions = 24, Steps = 180;
 
     /// <summary>The bullseye's center in modules from the symbol's top-left corner.</summary>
     private static readonly Vector2 s_center = new(14.5f, ((32 * Pitch) + Tall) / 2);
@@ -30,6 +30,13 @@ internal static class MaxiCodeDetector
     /// <summary>Every module's offset in modules from the bullseye's center, row by row.</summary>
     private static readonly Vector2[] s_modules =
         [.. Enumerable.Range(0, MaxiCodeEncoder.Rows * MaxiCodeEncoder.Columns).Select(i => Module(i / MaxiCodeEncoder.Columns, i % MaxiCodeEncoder.Columns))];
+
+    /// <summary>The sizes tried, relative to the one the rings give with the standard's proportions: nearest first.</summary>
+    private static readonly float[] s_scales = [.. Enumerable.Range(0, 27).Select(k => 1 + ((k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 0.01f)).Where(f => f is >= 0.86f and <= 1.11f)];
+
+    /// <summary>The modules that hold the primary message, whose check is tried before the rest is sampled.</summary>
+    private static readonly int[] s_primary =
+        [.. Enumerable.Range(0, MaxiCodeEncoder.Rows * MaxiCodeEncoder.Columns).Where(i => MaxiCodeTables.Grid[i] is > 0 and <= 120)];
 
     private readonly record struct Center(Vector2 Point, float Module);
 
@@ -70,9 +77,10 @@ internal static class MaxiCodeDetector
 
             for (int i = 6; i + 5 < count; i += 2)
             {
-                // Four rings each side of about 0.78 modules, the center about 1.47 times as wide, and dark rings outside.
+                // Four rings each side of about equal width, the center as wide or up to four times as wide (the standard's
+                // bullseye has it about 1.5 times, but printers vary), and dark rings outside.
                 float mean = (runs[i - 4] + runs[i - 3] + runs[i - 2] + runs[i - 1] + runs[i + 1] + runs[i + 2] + runs[i + 3] + runs[i + 4]) / 8f;
-                if (mean < 1 || runs[i] < mean * 0.9f || runs[i] > mean * 2.4f || runs[i - 5] < mean * 0.5f || runs[i + 5] < mean * 0.5f)
+                if (mean < 1 || runs[i] < mean * 0.6f || runs[i] > mean * 4 || runs[i - 5] < mean * 0.5f || runs[i + 5] < mean * 0.5f)
                 {
                     continue;
                 }
@@ -80,7 +88,9 @@ internal static class MaxiCodeDetector
                 bool even = true;
                 for (int k = 1; k <= 4 && even; k++)
                 {
-                    even = runs[i - k] >= mean * 0.5f && runs[i - k] <= mean * 1.6f && runs[i + k] >= mean * 0.5f && runs[i + k] <= mean * 1.6f;
+                    // Each ring about the mean, and about as wide as its partner across the center.
+                    even = runs[i - k] >= mean * 0.5f && runs[i - k] <= mean * 1.6f && runs[i + k] >= mean * 0.5f && runs[i + k] <= mean * 1.6f
+                        && Math.Abs(runs[i - k] - runs[i + k]) <= 1 + (mean * 0.4f);
                 }
 
                 if (!even)
@@ -90,6 +100,27 @@ internal static class MaxiCodeDetector
 
                 float module = mean / (s_edges[1] - s_edges[0]);
                 float cx = starts[i] + (runs[i] / 2f);
+
+                // A bullseye spans several rows: once found, it is not looked at again.
+                if (centers.Any(c => Vector2.DistanceSquared(c.Point, new Vector2(cx, y)) < 4 * c.Module * c.Module))
+                {
+                    continue;
+                }
+
+                // A quick look down the column first: the middles of the four rings each side, dark and light in turn as across
+                // the row, with one miss allowed.
+                int misses = 0;
+                for (int k = 1; k <= 4; k++)
+                {
+                    int d = (int)(starts[i + k] + (runs[i + k] / 2f) - cx);
+                    misses += (bits.IsDark((int)cx, y - d) != (k % 2 == 1) ? 1 : 0) + (bits.IsDark((int)cx, y + d) != (k % 2 == 1) ? 1 : 0);
+                }
+
+                if (misses > 1)
+                {
+                    continue;
+                }
+
                 if (Across(bits, new Vector2(cx, y + 0.5f), new Vector2(0, 1), module) is not float cy
                     || Across(bits, new Vector2(cx, cy), new Vector2(1, 0), module) is not float refinedX
                     || Across(bits, new Vector2(refinedX, cy), new Vector2(0, 1), module) is not float refinedY)
@@ -116,7 +147,7 @@ internal static class MaxiCodeDetector
 
     /// <summary>
     /// Checks the bullseye along a direction through a light point: four ring edges each way, the rings of about equal width
-    /// and the center about 1.47 times as wide; returns the middle of the rings along the direction, or null.
+    /// and the center as wide or up to four times as wide; returns the middle of the rings along the direction, or null.
     /// </summary>
     private static float? Across(BitImage bits, Vector2 point, Vector2 direction, float module)
     {
@@ -127,7 +158,7 @@ internal static class MaxiCodeDetector
         }
 
         float center = plus[0] + minus[0], mean = (plus[3] - plus[0] + minus[3] - minus[0]) / 6;
-        if (mean < module * 0.5f || mean > module * 1.4f || center < mean * 0.9f || center > mean * 2.4f)
+        if (mean < module * 0.5f || mean > module * 1.4f || center < mean * 0.6f || center > mean * 4)
         {
             return null;
         }
@@ -167,7 +198,11 @@ internal static class MaxiCodeDetector
         return found == edges.Length;
     }
 
-    /// <summary>Reads the symbol around a bullseye center, or returns null.</summary>
+    /// <summary>
+    /// Reads the symbol around a bullseye center, or returns null. The rings give the shape and the orientation modules the
+    /// rotation, but ring widths vary between printers, so the size is searched near the rings' own: at each size and angle
+    /// the primary message is sampled alone, and only when its check passes is the rest.
+    /// </summary>
     private static Found? Read(BitImage bits, Center center)
     {
         if (Shape(bits, center) is not (Vector2 c, Matrix3x2 shape))
@@ -175,29 +210,52 @@ internal static class MaxiCodeDetector
             return null;
         }
 
-        Span<(float Angle, bool Mirrored, int Score)> turns = stackalloc (float, bool, int)[2];
-        turns[0] = Turn(bits, c, shape, false);
-        turns[1] = Turn(bits, c, shape, true);
-        if (turns[1].Score > turns[0].Score)
+        int most = s_orientation.Dark.Length + s_orientation.Light.Length;
+        Span<(float Angle, bool Mirrored, int Score)> turns = stackalloc (float, bool, int)[4];
+        int count = 0;
+        foreach (float scale in (ReadOnlySpan<float>)[1, 0.92f, 1.08f])
+        {
+            foreach (bool mirrored in (ReadOnlySpan<bool>)[false, true])
+            {
+                (float angle, int score) = Turn(bits, c, shape, mirrored, scale);
+                if (score >= most - 4)
+                {
+                    turns[count++] = (angle, mirrored, score);
+                }
+            }
+
+            // The orientation modules are 5 to 8 modules out, so the rings' size finds them unless it is far off.
+            if (count > 0)
+            {
+                break;
+            }
+        }
+
+        if (count == 2 && turns[1].Score > turns[0].Score)
         {
             (turns[0], turns[1]) = (turns[1], turns[0]);
         }
 
-        int most = s_orientation.Dark.Length + s_orientation.Light.Length;
         bool[] modules = new bool[s_modules.Length];
-        foreach ((float angle, bool mirrored, int score) in turns)
+        for (int t = 0; t < count; t++)
         {
-            if (score < most - 3)
+            (float angle, bool mirrored, _) = turns[t];
+            foreach (float scale in s_scales)
             {
-                continue;
-            }
-
-            // The orientation modules fix the angle to a few degrees, and the ellipse the size to a few percent: try near both.
-            foreach (float scale in (ReadOnlySpan<float>)[1, 0.99f, 1.01f, 0.98f, 1.02f])
-            {
-                foreach (float turn in (ReadOnlySpan<float>)[0, -0.75f, 0.75f, -1.5f, 1.5f, -2.25f, 2.25f])
+                foreach (float turn in (ReadOnlySpan<float>)[0, -1, 1, -2, 2])
                 {
                     Matrix3x2 map = Map(c, shape, angle + turn, mirrored, scale);
+                    foreach (int i in s_primary)
+                    {
+                        Vector2 p = Vector2.Transform(s_modules[i], map);
+                        modules[i] = bits.IsDark((int)p.X, (int)p.Y);
+                    }
+
+                    if (!MaxiCodeDecoder.PrimaryChecks(modules))
+                    {
+                        continue;
+                    }
+
                     for (int i = 0; i < modules.Length; i++)
                     {
                         Vector2 p = Vector2.Transform(s_modules[i], map);
@@ -346,24 +404,27 @@ internal static class MaxiCodeDetector
     /// The rotation that puts the most orientation modules where they belong, in whole degrees then the middle of the run of
     /// best angles; with the number of modules that agree.
     /// </summary>
-    private static (float Angle, bool Mirrored, int Score) Turn(BitImage bits, Vector2 c, Matrix3x2 shape, bool mirrored)
+    private static (float Angle, int Score) Turn(BitImage bits, Vector2 c, Matrix3x2 shape, bool mirrored, float scale)
     {
-        Span<int> scores = stackalloc int[360];
+        // Every other degree: the orientation modules are 5 to 8 modules out, so a few degrees off still finds them.
+        Span<int> scores = stackalloc int[Steps];
         int best = 0;
-        for (int degree = 0; degree < 360; degree++)
+        float a11 = shape.M11 * scale, a12 = shape.M12 * scale, a21 = shape.M21 * scale, a22 = shape.M22 * scale;
+        float flip = mirrored ? -1 : 1;
+        for (int degree = 0; degree < Steps; degree++)
         {
-            Matrix3x2 map = Map(c, shape, degree, mirrored, 1);
+            (float sin, float cos) = MathF.SinCos(degree * MathF.Tau / Steps);
             int score = 0;
             foreach (Vector2 m in s_orientation.Dark)
             {
-                Vector2 p = Vector2.Transform(m, map);
-                score += bits.IsDark((int)p.X, (int)p.Y) ? 1 : 0;
+                float x = flip * m.X, rx = (x * cos) - (m.Y * sin), ry = (x * sin) + (m.Y * cos);
+                score += bits.IsDark((int)(c.X + (rx * a11) + (ry * a21)), (int)(c.Y + (rx * a12) + (ry * a22))) ? 1 : 0;
             }
 
             foreach (Vector2 m in s_orientation.Light)
             {
-                Vector2 p = Vector2.Transform(m, map);
-                score += bits.IsDark((int)p.X, (int)p.Y) ? 0 : 1;
+                float x = flip * m.X, rx = (x * cos) - (m.Y * sin), ry = (x * sin) + (m.Y * cos);
+                score += bits.IsDark((int)(c.X + (rx * a11) + (ry * a21)), (int)(c.Y + (rx * a12) + (ry * a22))) ? 0 : 1;
             }
 
             scores[degree] = score;
@@ -372,15 +433,15 @@ internal static class MaxiCodeDetector
 
         // The longest run of best angles, around the circle.
         int start = 0, length = 0;
-        for (int degree = 0; degree < 360; degree++)
+        for (int degree = 0; degree < Steps; degree++)
         {
-            if (scores[degree] != best || scores[(degree + 359) % 360] == best)
+            if (scores[degree] != best || scores[(degree + Steps - 1) % Steps] == best)
             {
                 continue;
             }
 
             int run = 0;
-            while (run < 360 && scores[(degree + run) % 360] == best)
+            while (run < Steps && scores[(degree + run) % Steps] == best)
             {
                 run++;
             }
@@ -393,10 +454,10 @@ internal static class MaxiCodeDetector
 
         if (length == 0)
         {
-            length = 360; // every angle the same
+            length = Steps; // every angle the same
         }
 
-        return (start + ((length - 1) / 2f), mirrored, best);
+        return ((start + ((length - 1) / 2f)) * 360f / Steps, best);
     }
 
     /// <summary>The map from module offsets around the bullseye to pixels: mirrored, turned, scaled, shaped and moved.</summary>

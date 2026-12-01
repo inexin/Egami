@@ -151,10 +151,11 @@ public class MaxiCodeTests
     }
 
     [Fact]
-    public void NotReadUnlessAskedFor()
+    public void ReadWithTheDefaults()
     {
-        using Raster<Gray8> image = Barcode.MaxiCode("Hidden").ToRaster(4);
-        Assert.DoesNotContain(image.ReadBarcodes(), r => r.Format == BarcodeFormat.MaxiCode);
+        using Raster<Gray8> image = Barcode.MaxiCode("Found").ToRaster(4);
+        Assert.Contains(image.ReadBarcodes(), r => r.Format == BarcodeFormat.MaxiCode && r.Text == "Found");
+        Assert.DoesNotContain(image.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Linear }), r => r.Format == BarcodeFormat.MaxiCode);
     }
 
     private static bool Same(Barcode a, Barcode b)

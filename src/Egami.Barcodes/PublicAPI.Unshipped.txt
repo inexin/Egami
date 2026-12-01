@@ -9,7 +9,7 @@ Egami.Barcodes.BarcodeFormat.DataBar = 8192 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.DataBarExpanded = 32768 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.DataBarLimited = 16384 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.Linear = Egami.Barcodes.BarcodeFormat.Code128 | Egami.Barcodes.BarcodeFormat.Code39 | Egami.Barcodes.BarcodeFormat.Itf | Egami.Barcodes.BarcodeFormat.Ean13 | Egami.Barcodes.BarcodeFormat.Ean8 | Egami.Barcodes.BarcodeFormat.UpcA | Egami.Barcodes.BarcodeFormat.UpcE | Egami.Barcodes.BarcodeFormat.Code93 | Egami.Barcodes.BarcodeFormat.Codabar | Egami.Barcodes.BarcodeFormat.DataBar | Egami.Barcodes.BarcodeFormat.DataBarLimited | Egami.Barcodes.BarcodeFormat.DataBarExpanded -> Egami.Barcodes.BarcodeFormat
-Egami.Barcodes.BarcodeFormat.Matrix = Egami.Barcodes.BarcodeFormat.Qr | Egami.Barcodes.BarcodeFormat.DataMatrix | Egami.Barcodes.BarcodeFormat.Pdf417 | Egami.Barcodes.BarcodeFormat.Aztec | Egami.Barcodes.BarcodeFormat.MicroQr | Egami.Barcodes.BarcodeFormat.Rmqr -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.BarcodeFormat.Matrix = Egami.Barcodes.BarcodeFormat.Qr | Egami.Barcodes.BarcodeFormat.DataMatrix | Egami.Barcodes.BarcodeFormat.Pdf417 | Egami.Barcodes.BarcodeFormat.Aztec | Egami.Barcodes.BarcodeFormat.MicroQr | Egami.Barcodes.BarcodeFormat.Rmqr | Egami.Barcodes.BarcodeFormat.MaxiCode -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.MaxiCode = 16777216 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.MicroQr = 65536 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeModules.IsHexagonal.get -> bool

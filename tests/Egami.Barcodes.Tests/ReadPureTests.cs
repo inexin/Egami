@@ -15,10 +15,10 @@ public class ReadPureTests
     {
         JsonElement test = ReferenceTests.Case(name);
         Barcode barcode = ReferenceTests.Make(test);
-        // MaxiCode is read only when asked for, and carrier modes put the postal data first.
+        // MaxiCode's carrier modes put the postal data first.
         bool maxiCode = barcode.Format == BarcodeFormat.MaxiCode;
         string expected = Shown(maxiCode ? MaxiCodeTests.Expected(test) : test.GetProperty("text").GetString()!);
-        BarcodeFormat formats = maxiCode ? BarcodeFormat.MaxiCode : BarcodeFormat.All;
+        BarcodeFormat formats = BarcodeFormat.All;
         using Raster<Gray8> image = barcode.ToRaster(3);
 
         BarcodeResult? pure = image.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = formats });
