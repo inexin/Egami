@@ -419,6 +419,20 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeMicroPdf417()
+    {
+        #region barcode-micro-pdf417
+        // The size zint would pick for the data: here 2 columns.
+        Barcode part = Barcode.MicroPdf417("PART 4711-A");
+
+        // A fixed number of columns, 1 for the narrowest strip; the rows grow to hold the data.
+        Barcode narrow = Barcode.MicroPdf417("PART 4711-A", new MicroPdf417Options { Columns = 1 });
+        #endregion
+        Assert.Equal(55, part.Modules.Width);
+        Assert.Equal(38, narrow.Modules.Width);
+    }
+
+    [Fact]
     public void MakeAztec()
     {
         #region barcode-aztec

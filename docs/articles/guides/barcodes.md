@@ -3,7 +3,7 @@
 Egami.Barcodes writes and reads barcodes. It draws them through Egami.Drawing's canvas, so a barcode stays vector on a PDF page
 or in SVG output, and reads them from rasters. It is fully managed.
 
-It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
+It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
 Codabar, GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional, Limited, Expanded and Expanded Stacked),
 ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E. It also writes the 4-state postal codes of Japan Post, USPS (Intelligent Mail), Royal Mail
 (RM4SCC), PostNL (KIX) and Australia Post, which it does not read. Each has its own factory on `Barcode` with typed options; `Barcode.Create` takes a
@@ -68,6 +68,17 @@ data, and the columns are picked so the symbol is about three times as wide as t
 compact PDF417, which leaves out the right row indicators for a narrower symbol. Rows are 3 modules tall.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-pdf417)]
+
+## MicroPDF417
+
+`Barcode.MicroPdf417` writes MicroPDF417 (ISO/IEC 24728) from text or bytes, for small items where PDF417 would be too
+large: PDF417's codewords and compaction in 1 to 4 data columns, without start and stop patterns. Row address patterns on
+the left and right (and in the middle of 3 and 4 columns) tell a reader where each row is. There are 34 sizes, 38 to 99
+modules wide, with a fixed number of check codewords each. Without options the size is the one zint picks for the amount of
+data; `MicroPdf417Options` fixes the columns, and the rows then grow to hold the data. Rows are 2 modules tall. Text outside
+ISO 8859-1 is written as UTF-8 with ECI 26.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-micro-pdf417)]
 
 ## Aztec Code
 
@@ -282,7 +293,7 @@ font, the text.
 ## Barcodes from modules
 
 A `Barcode` is one symbol: its `BarcodeFormat`, its `Modules`, the `QuietZone` its standard asks for in modules (4 for QR, 2 for
-Micro QR and rMQR, 1 for Data Matrix, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
+Micro QR and rMQR, 1 for Data Matrix and MicroPDF417, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
 for EAN-8, 9 for UPC, 1 for GS1 DataBar and DataBar Expanded and 5 for DataBar Limited; 4 around a Japan Post, Royal Mail or KIX barcode, 6 around an Intelligent Mail barcode and 11 around an Australia Post one) and the `HumanReadableText` printed under a linear symbol. `Barcode.FromModules` makes one from
 modules you already have, such as from another encoder.
 
