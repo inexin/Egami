@@ -45,6 +45,14 @@ public class StructuredAppendTests
     }
 
     [Fact]
+    public void QrSequenceSplitsWhereAPartCostsMoreThanTheWhole()
+    {
+        // Found by fuzzing: a part may take more bits than the whole message, which the split must allow for.
+        List<BarcodeResult> parts = [.. Barcode.QrSequence("===22", 2).Select(Read)];
+        Assert.Equal("===22", BarcodeResult.Join(parts)?.Text);
+    }
+
+    [Fact]
     public void QrSequenceOfBytesJoins()
     {
         byte[] bytes = [.. Enumerable.Range(0, 300).Select(i => (byte)(i * 7))];

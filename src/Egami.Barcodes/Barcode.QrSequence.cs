@@ -166,7 +166,9 @@ public sealed partial class Barcode
             return parts;
         }
 
-        int low = 1, high = cost(0, cuts[^1]);
+        // A part may cost more than the whole (segments are chosen per part), so the search starts from a limit every part
+        // meets, where the greedy split always succeeds; the limit it ends at is one the split met.
+        int low = 1, high = int.MaxValue;
         while (low < high)
         {
             int mid = low + ((high - low) / 2);
