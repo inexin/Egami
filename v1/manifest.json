@@ -7515,6 +7515,76 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomAnonymizer.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomAnonymizer.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomAnonymizer",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomAnonymizer.yml\" sourcestartlinenumber=\"1\">De-identifies DICOM files by the Basic Application Level Confidentiality Profile of PS3.15 annex E and the options of\n<xref href=\"Egami.Formats.Extended.Dicom.DicomAnonymizerOptions\" data-throw-if-not-resolved=\"false\"></xref>: every attribute PS3.15 table E.1-1 lists gets its action (removed, emptied, a dummy value,\na new UID, kept or cleaned), in the top-level dataset and inside sequence items at any depth; private attributes are removed;\nwhat was done is recorded in Patient Identity Removed (0012,0062), De-identification Method (0012,0063) and its code\nsequence (0012,0064). One anonymizer serves many files, also on several threads at once: its key gives the same new UID for\nthe same old UID in every file, so a study stays a study. In preview: the API may change before it is stable.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomAnonymizerOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.yml\" sourcestartlinenumber=\"1\">What <xref href=\"Egami.Formats.Extended.Dicom.DicomAnonymizer\" data-throw-if-not-resolved=\"false\"></xref> does beyond the Basic Application Level Confidentiality Profile (PS3.15 E.2): the options of\nPS3.15 E.3 that keep or clean what the profile removes, the key that makes new UIDs and shifted dates repeatable, and the\ncaller's own values. The default is the basic profile with a random key.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomCleanOption.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomCleanOption.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomCleanOption",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomCleanOption.yml\" sourcestartlinenumber=\"1\">The option that asks for an attribute to be cleaned.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomCleanRequest.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomCleanRequest.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomCleanRequest",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomCleanRequest.yml\" sourcestartlinenumber=\"1\">An attribute <xref href=\"Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.Cleaner\" data-throw-if-not-resolved=\"false\"></xref> is asked to clean.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomCleanResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomCleanResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomCleanResult",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomCleanResult.yml\" sourcestartlinenumber=\"1\">What <xref href=\"Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.Cleaner\" data-throw-if-not-resolved=\"false\"></xref> answers for an attribute.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomDataset.yml",
       "output": {
         ".html": {
@@ -7526,6 +7596,20 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Dicom.DicomDataset",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomDataset.yml\" sourcestartlinenumber=\"1\">A DICOM dataset: data elements in file order, read-only, found by tag or by PS3.6 keyword. The file's main dataset, its file\nmeta information and each item of a sequence are datasets.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomDateRetention.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomDateRetention.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomDateRetention",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomDateRetention.yml\" sourcestartlinenumber=\"1\">What happens to dates and times (the Retain Longitudinal Temporal Information Options of PS3.15 E.3.6).</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -7624,6 +7708,20 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Dicom.DicomPersonName",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomPersonName.yml\" sourcestartlinenumber=\"1\">A Person Name (PN) value: up to three component groups, alphabetic, ideographic and phonetic, separated by <code>=</code>; the\nalphabetic one split into its five components (PS3.5 section 6.2.1).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Dicom.DicomPixelRegion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Dicom.DicomPixelRegion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Dicom.DicomPixelRegion",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Dicom.DicomPixelRegion.yml\" sourcestartlinenumber=\"1\">A rectangle of pixels to black out, in one frame or in every frame.</p>\n"
     },
     {
       "type": "ManagedReference",

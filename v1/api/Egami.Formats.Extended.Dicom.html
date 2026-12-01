@@ -95,6 +95,33 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizer.html">DicomAnonymizer</a></dt>
+      <dd><p>De-identifies DICOM files by the Basic Application Level Confidentiality Profile of PS3.15 annex E and the options of
+<a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html">DicomAnonymizerOptions</a>: every attribute PS3.15 table E.1-1 lists gets its action (removed, emptied, a dummy value,
+a new UID, kept or cleaned), in the top-level dataset and inside sequence items at any depth; private attributes are removed;
+what was done is recorded in Patient Identity Removed (0012,0062), De-identification Method (0012,0063) and its code
+sequence (0012,0064). One anonymizer serves many files, also on several threads at once: its key gives the same new UID for
+the same old UID in every file, so a study stays a study. In preview: the API may change before it is stable.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html">DicomAnonymizerOptions</a></dt>
+      <dd><p>What <a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizer.html">DicomAnonymizer</a> does beyond the Basic Application Level Confidentiality Profile (PS3.15 E.2): the options of
+PS3.15 E.3 that keep or clean what the profile removes, the key that makes new UIDs and shifted dates repeatable, and the
+caller's own values. The default is the basic profile with a random key.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomCleanRequest.html">DicomCleanRequest</a></dt>
+      <dd><p>An attribute <a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html#Egami_Formats_Extended_Dicom_DicomAnonymizerOptions_Cleaner">Cleaner</a> is asked to clean.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomCleanResult.html">DicomCleanResult</a></dt>
+      <dd><p>What <a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html#Egami_Formats_Extended_Dicom_DicomAnonymizerOptions_Cleaner">Cleaner</a> answers for an attribute.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomDataset.html">DicomDataset</a></dt>
       <dd><p>A DICOM dataset: data elements in file order, read-only, found by tag or by PS3.6 keyword. The file's main dataset, its file
 meta information and each item of a sequence are datasets.</p>
@@ -169,6 +196,11 @@ Pass them to <a class="xref" href="Egami.Raster.html#Egami_Raster_Save_System_IO
 Structs
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomPixelRegion.html">DicomPixelRegion</a></dt>
+      <dd><p>A rectangle of pixels to black out, in one frame or in every frame.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomTag.html">DicomTag</a></dt>
       <dd><p>A DICOM data element tag: a group and an element number (PS3.5 section 7.1). Public tags have even groups and are named in
 PS3.6's data dictionary; odd groups are private.</p>
@@ -177,6 +209,16 @@ PS3.6's data dictionary; odd groups are private.</p>
     <h3 id="enums">
 Enums
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomCleanOption.html">DicomCleanOption</a></dt>
+      <dd><p>The option that asks for an attribute to be cleaned.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomDateRetention.html">DicomDateRetention</a></dt>
+      <dd><p>What happens to dates and times (the Retain Longitudinal Temporal Information Options of PS3.15 E.3.6).</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomOffsetTable.html">DicomOffsetTable</a></dt>
       <dd><p>Where encapsulated pixel data says each frame starts (PS3.5 section A.4).</p>

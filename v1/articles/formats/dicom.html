@@ -93,7 +93,8 @@ through the Egami.Formats.Extended package, as a preview: every DICOM type is ma
 <code>EGAMIX001</code>, so code that uses it suppresses that id (<code>&lt;NoWarn&gt;$(NoWarn);EGAMIX001&lt;/NoWarn&gt;</code>), and the API may change before
 it is stable.</p>
 <p>This version reads the dataset and decodes the pixel data of every frame through the display pipeline (rescale, window,
-colour), writes Secondary Capture images from rasters, and saves opened files again in another transfer syntax.</p>
+colour), writes Secondary Capture images from rasters, saves opened files again in another transfer syntax, and de-identifies
+them by the PS3.15 confidentiality profile.</p>
 <table>
 <thead>
 <tr>
@@ -117,6 +118,10 @@ colour), writes Secondary Capture images from rasters, and saves opened files ag
 <tr>
 <td>Writes</td>
 <td>Secondary Capture images from any raster, and opened files in another transfer syntax: Explicit and Implicit VR Little Endian, Deflated Explicit VR Little Endian, RLE Lossless, JPEG Baseline, Extended and Lossless (SV1), JPEG-LS lossless and near-lossless, JPEG XL lossless and lossy</td>
+</tr>
+<tr>
+<td>Anonymizes</td>
+<td>The Basic Application Level Confidentiality Profile of PS3.15 annex E with every option of table E.1-1, keyed new UIDs and date shifts, and Clean Pixel Data by rectangles</td>
 </tr>
 <tr>
 <td><code>FormatInfo</code></td>
@@ -382,6 +387,188 @@ ones, and gives the image a new SOP Instance UID, as PS3.3 C.7.6.1.1.5 asks. The
 version, Media Storage SOP Class and Instance UIDs from the dataset, the transfer syntax, Egami's Implementation Class UID
 (<code>DicomUid.ImplementationClassUid</code>) and version name; other elements of the old one are kept. <code>DicomUid.Generate</code> makes UIDs
 from random UUIDs (PS3.5 B.2). Explicit VR Big Endian is retired and not written.</p>
+<h2 id="anonymization">Anonymization</h2>
+<p><code>DicomAnonymizer</code> de-identifies opened files by the Basic Application Level Confidentiality Profile of PS3.15 annex E:
+<code>Anonymize</code> returns a new <code>DicomFile</code>, which saves like any other; the file given is not changed. Every attribute PS3.15 table
+E.1-1 lists gets its action, in the top-level dataset and in sequence items at any depth, overlay (60xx) and curve (50xx)
+groups included. Attributes the table does not list are kept, as the standard says; private attributes and group 0004 are
+removed; the file meta information is made anew. The table is read from the standard's own XML by
+<code>tools/make-dicom-deidentification.py</code>; <code>DicomAnonymizer.ProfileEdition</code> names the edition, such as <code>DICOM PS3.15 2026e</code>.</p>
+<pre><code class="lang-csharp">// The PS3.15 basic profile plus options; one anonymizer serves a whole study, so its UIDs stay linked.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    Key = File.ReadAllBytes(&quot;study.key&quot;), // the same key gives the same UIDs and date shift in every run
+    RetainPatientCharacteristics = true,
+    Dates = DicomDateRetention.Modified,
+    Attributes = new Dictionary&lt;string, string&gt; { [&quot;PatientID&quot;] = &quot;TRIAL-007&quot;, [&quot;PatientName&quot;] = &quot;Subject^007&quot; },
+});
+
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load(&quot;scan.dcm&quot;));
+anonymized.Save(&quot;scan-anonymized.dcm&quot;);
+foreach (EgamiDiagnostic warning in anonymized.Warnings)
+{
+    Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;); // such as burned-in text that was not blacked out
+}
+
+// Any UID maps as the anonymizer maps it, to link other records to the anonymized study.
+string study = anonymizer.MapUid(&quot;1.2.840.113619.2.55.3.604688119.971.1100000000.1&quot;); // say, from a report
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Done as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X (remove)</td>
+<td>Removed, a sequence with all its items</td>
+</tr>
+<tr>
+<td>Z (empty)</td>
+<td>Emptied; a sequence keeps no items</td>
+</tr>
+<tr>
+<td>D (dummy)</td>
+<td><code>ANONYMOUS</code> for text, <code>19000101</code>, <code>000000</code>, <code>0</code> and zeros for dates, times, numbers and binary values; a sequence keeps one empty item. Patient ID becomes 16 hex digits of HMAC-SHA256 of the old one under the key, the same for every file of a patient</td>
+</tr>
+<tr>
+<td>U (new UID)</td>
+<td><code>2.25.</code> and a 128-bit number from HMAC-SHA256 of the old UID under the key (a version 8 UUID, PS3.5 B.2); <code>MapUid</code> gives the same mapping</td>
+</tr>
+<tr>
+<td>K (keep)</td>
+<td>Kept; a sequence keeps its items with the profile applied to them</td>
+</tr>
+<tr>
+<td>C (clean)</td>
+<td>See the options below</td>
+</tr>
+<tr>
+<td>X/Z</td>
+<td>Emptied, which every IOD allows</td>
+</tr>
+<tr>
+<td>X/D, Z/D, X/Z/D</td>
+<td>Emptied when the value was empty, else a dummy, so the dataset conforms as it did</td>
+</tr>
+<tr>
+<td>X/Z/U*</td>
+<td>The sequence kept, the instance UIDs in its items replaced</td>
+</tr>
+</tbody>
+</table>
+<p>The key is any secret of 16 bytes or more (<code>DicomAnonymizerOptions.Key</code>). The same key gives the same UIDs, Patient ID and date
+shift in every file and every run, so a study anonymized in parts still links up; without one, each anonymizer makes a
+random key. Whoever holds the key can test a guessed UID or Patient ID against the output, so keep it as secret as the data.</p>
+<p>The options of PS3.15 E.3 change the actions of the rows they name; when two apply, a clean wins over a keep:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th><code>DicomAnonymizerOptions</code></th>
+<th>Code (CID 7050)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retain Safe Private</td>
+<td><code>RetainSafePrivate</code>: the private attributes of table E.3.10-1 kept with their Private Creator; an unlisted private sequence kept only for the safe attributes inside it</td>
+<td>113111</td>
+</tr>
+<tr>
+<td>Retain UIDs</td>
+<td><code>RetainUids</code></td>
+<td>113110</td>
+</tr>
+<tr>
+<td>Retain Device Identity</td>
+<td><code>RetainDeviceIdentity</code>; AE Titles cleaned</td>
+<td>113109</td>
+</tr>
+<tr>
+<td>Retain Institution Identity</td>
+<td><code>RetainInstitutionIdentity</code></td>
+<td>113112</td>
+</tr>
+<tr>
+<td>Retain Patient Characteristics</td>
+<td><code>RetainPatientCharacteristics</code>; allergies, state, pre-medication and special needs cleaned</td>
+<td>113108</td>
+</tr>
+<tr>
+<td>Retain Longitudinal Temporal Information, Full Dates</td>
+<td><code>Dates = DicomDateRetention.Full</code></td>
+<td>113106</td>
+</tr>
+<tr>
+<td>Retain Longitudinal Temporal Information, Modified Dates</td>
+<td><code>Dates = DicomDateRetention.Modified</code>: every DA date and the date of every DT moves back by the same 1 to 3650 days, made from the key and the original Patient ID; ranges move at both ends, times of day and UTC offsets stay</td>
+<td>113107</td>
+</tr>
+<tr>
+<td>Clean Descriptors</td>
+<td><code>CleanDescriptors</code></td>
+<td>113105</td>
+</tr>
+<tr>
+<td>Clean Structured Content</td>
+<td><code>CleanStructuredContent</code></td>
+<td>113104</td>
+</tr>
+<tr>
+<td>Clean Graphics</td>
+<td><code>CleanGraphics</code></td>
+<td>113103</td>
+</tr>
+<tr>
+<td>Clean Pixel Data</td>
+<td><code>PixelRegions</code></td>
+<td>113101</td>
+</tr>
+</tbody>
+</table>
+<p>An attribute to clean goes to <code>DicomAnonymizerOptions.Cleaner</code> as a <code>DicomCleanRequest</code>: the option that asks, and the
+original element and dataset. It answers <code>DicomCleanResult.Replace(text)</code> (parsed by the VR), <code>Keep</code> (a kept sequence still has the profile applied
+inside) or <code>Basic</code> (the basic profile's action). Without a cleaner, the basic action is taken and the file gets a
+<code>Dicom.NoCleaner</code> warning.</p>
+<pre><code class="lang-csharp">// The Clean options ask a cleaner for each attribute to clean; Basic gives it the basic profile's action.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    CleanDescriptors = true,
+    CleanStructuredContent = true,
+    Cleaner = request =&gt; request.Option switch
+    {
+        DicomCleanOption.Descriptors when request.Element.Tag == DicomTag.FromKeyword(&quot;SeriesDescription&quot;) =&gt; DicomCleanResult.Keep,
+        DicomCleanOption.Descriptors =&gt; DicomCleanResult.Replace(&quot;CT chest&quot;),
+        DicomCleanOption.StructuredContent =&gt; DicomCleanResult.Keep, // the profile still applies inside it
+        _ =&gt; DicomCleanResult.Basic,
+    },
+});
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load(&quot;scan.dcm&quot;));
+</code></pre>
+<p>Clean Pixel Data blacks out rectangles of stored values (<code>DicomPixelRegion</code>, in one frame or all) with the black of the
+photometric interpretation: the lowest value for MONOCHROME2, the highest for MONOCHROME1, 0 for RGB and palette indices, zero
+luma and mid chroma for YBR. Every frame is decoded strictly and coded again: in the file's transfer syntax when it is native,
+RLE, JPEG Lossless, JPEG-LS Lossless or JPEG XL Lossless, otherwise native in Explicit VR Little Endian, so a lossy image is
+not compressed a second time. Burned In Annotation then becomes <code>NO</code>. Without regions the pixel data is copied as it is, and a
+<code>Dicom.BurnedInAnnotation</code> warning says when the image may show burned-in text: Burned In Annotation is <code>YES</code>, or absent in an
+ultrasound, secondary capture, endoscopy, photograph or other image (modalities US, SC, ES, XC, OT, GM, SM).</p>
+<pre><code class="lang-csharp">// Clean Pixel Data: black out burned-in text, in every frame or in one; Burned In Annotation becomes NO.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    PixelRegions = [new DicomPixelRegion(0, 0, 4, 1), new DicomPixelRegion(2, 2, 2, 2, Frame: 0)],
+});
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load(&quot;scan.dcm&quot;));
+</code></pre>
+<p><code>Attributes</code> sets top-level values by keyword after the profile, such as a trial's Patient ID; <code>Keep</code> keeps attributes by
+keyword wherever they are. The result records itself as PS3.15 E.1.1 and E.2 ask: Patient Identity Removed <code>YES</code>,
+De-identification Method and its code sequence (DCM codes of CID 7050, added to any earlier ones), and Longitudinal Temporal
+Information Modified (<code>REMOVED</code>, <code>UNMODIFIED</code> or <code>MODIFIED</code>). Text a caller gives that the dataset's character set cannot hold
+turns the whole dataset into UTF-8 (<code>ISO_IR 192</code>). Other warnings: <code>Dicom.CleanValue</code> (a cleaned value that does not fit its
+VR), <code>Dicom.BadDate</code> (a date to move that is not a full date; it gets the basic action) and <code>Dicom.NoPixelData</code>. The
+anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.</p>
 <h2 id="detection-and-probing">Detection and probing</h2>
 <p>Registered with <code>WithDicom()</code>, DICOM files are found by the DICM prefix at byte 128, and <code>Raster.Probe</code> gives the size, the
 number of frames and the pixel layout a load gives. Bare datasets are
@@ -454,7 +641,7 @@ lose nothing are noted in both modes: <code>Dicom.NoPreamble</code>, <code>Dicom
 <p>Writing JPEG 2000, High-Throughput JPEG 2000, JPEG XL JPEG recompression and Deflated Image Frame Compression, multi-frame
 Secondary Capture from animations, and editing a dataset's elements before a save are not written yet. MPEG-2, H.264, HEVC and JPIP transfer syntaxes, Float and Double Float Pixel
 Data, 2-sample, ARGB and CMYK images and retired 12-bit packing throw <code>NotSupportedException</code>. Networking (DIMSE, DICOMweb), DICOMDIR media, structured reports, presentation states, segmentation and RT
-objects, overlay burn-in and anonymization are not planned.</p>
+objects and overlay burn-in are not planned.</p>
 
 </article>
 

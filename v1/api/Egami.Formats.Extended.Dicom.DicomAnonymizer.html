@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class DicomAnonymizer | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class DicomAnonymizer | Egami ">
+      
+      <meta name="description" content="De-identifies DICOM files by the Basic Application Level Confidentiality Profile of PS3.15 annex E and the options of : every attribute PS3.15 table E.1-1 lists gets its action (removed, emptied, a dummy value, a new UID, kept or cleaned), in the top-level dataset and inside sequence items at any depth; private attributes are removed; what was done is recorded in Patient Identity Removed (0012,0062), De-identification Method (0012,0063) and its code sequence (0012,0064). One anonymizer serves many files, also on several threads at once: its key gives the same new UID for the same old UID in every file, so a study stays a study. In preview: the API may change before it is stable.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Formats_Extended_Dicom_DicomAnonymizer.md&amp;value=---%0Auid%3A%20Egami.Formats.Extended.Dicom.DicomAnonymizer%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer">
+
+
+
+  <h1 id="Egami_Formats_Extended_Dicom_DicomAnonymizer" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer" class="text-break">
+Class DicomAnonymizer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L21"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Formats.html">Formats</a>.<a class="xref" href="Egami.Formats.Extended.html">Extended</a>.<a class="xref" href="Egami.Formats.Extended.Dicom.html">Dicom</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Formats.Extended.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>De-identifies DICOM files by the Basic Application Level Confidentiality Profile of PS3.15 annex E and the options of
+<a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html">DicomAnonymizerOptions</a>: every attribute PS3.15 table E.1-1 lists gets its action (removed, emptied, a dummy value,
+a new UID, kept or cleaned), in the top-level dataset and inside sequence items at any depth; private attributes are removed;
+what was done is recorded in Patient Identity Removed (0012,0062), De-identification Method (0012,0063) and its code
+sequence (0012,0064). One anonymizer serves many files, also on several threads at once: its key gives the same new UID for
+the same old UID in every file, so a study stays a study. In preview: the API may change before it is stable.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">[Experimental(&quot;EGAMIX001&quot;, UrlFormat = &quot;https://github.com/inexin/Egami/blob/main/docs/articles/formats/dicom.md&quot;)]
+public sealed class DicomAnonymizer</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">DicomAnonymizer</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Formats_Extended_Dicom_DicomAnonymizer_examples">Examples</h2>
+  <pre><code class="lang-csharp">// The PS3.15 basic profile plus options; one anonymizer serves a whole study, so its UIDs stay linked.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    Key = File.ReadAllBytes("study.key"), // the same key gives the same UIDs and date shift in every run
+    RetainPatientCharacteristics = true,
+    Dates = DicomDateRetention.Modified,
+    Attributes = new Dictionary&lt;string, string&gt; { ["PatientID"] = "TRIAL-007", ["PatientName"] = "Subject^007" },
+});
+
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+anonymized.Save("scan-anonymized.dcm");
+foreach (EgamiDiagnostic warning in anonymized.Warnings)
+{
+    Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
+}
+
+// Any UID maps as the anonymizer maps it, to link other records to the anonymized study.
+string study = anonymizer.MapUid("1.2.840.113619.2.55.3.604688119.971.1100000000.1"); // say, from a report</code></pre>
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Egami_Formats_Extended_Dicom_DicomAnonymizer__ctor_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.#ctor*"></a>
+
+  <h3 id="Egami_Formats_Extended_Dicom_DicomAnonymizer__ctor_Egami_Formats_Extended_Dicom_DicomAnonymizerOptions_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.#ctor(Egami.Formats.Extended.Dicom.DicomAnonymizerOptions)">
+  DicomAnonymizer(DicomAnonymizerOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L55"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes an anonymizer.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public DicomAnonymizer(DicomAnonymizerOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html">DicomAnonymizerOptions</a></dt>
+    <dd><p>The options and key, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the basic profile with a random key.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_Dicom_DicomAnonymizer__ctor_Egami_Formats_Extended_Dicom_DicomAnonymizerOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The PS3.15 basic profile plus options; one anonymizer serves a whole study, so its UIDs stay linked.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    Key = File.ReadAllBytes("study.key"), // the same key gives the same UIDs and date shift in every run
+    RetainPatientCharacteristics = true,
+    Dates = DicomDateRetention.Modified,
+    Attributes = new Dictionary&lt;string, string&gt; { ["PatientID"] = "TRIAL-007", ["PatientName"] = "Subject^007" },
+});
+
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+anonymized.Save("scan-anonymized.dcm");
+foreach (EgamiDiagnostic warning in anonymized.Warnings)
+{
+    Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
+}
+
+// Any UID maps as the anonymizer maps it, to link other records to the anonymized study.
+string study = anonymizer.MapUid("1.2.840.113619.2.55.3.604688119.971.1100000000.1"); // say, from a report</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The key is shorter than 16 bytes; a keyword is not in PS3.6 or names an attribute that cannot be given; or a pixel region
+is empty or names a negative frame.</p>
+</dd>
+  </dl>
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Formats_Extended_Dicom_DicomAnonymizer_Options_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.Options*"></a>
+
+  <h3 id="Egami_Formats_Extended_Dicom_DicomAnonymizer_Options" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.Options">
+  Options
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L103"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the options.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public DicomAnonymizerOptions Options { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html">DicomAnonymizerOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Dicom_DicomAnonymizer_ProfileEdition_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.ProfileEdition*"></a>
+
+  <h3 id="Egami_Formats_Extended_Dicom_DicomAnonymizer_ProfileEdition" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.ProfileEdition">
+  ProfileEdition
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the PS3.15 edition whose table E.1-1 the anonymizer follows, such as <code>DICOM PS3.15 2026e</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static string ProfileEdition { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Formats_Extended_Dicom_DicomAnonymizer_Anonymize_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.Anonymize*"></a>
+
+  <h3 id="Egami_Formats_Extended_Dicom_DicomAnonymizer_Anonymize_Egami_Formats_Extended_Dicom_DicomFile_Egami_EgamiContext_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.Anonymize(Egami.Formats.Extended.Dicom.DicomFile,Egami.EgamiContext)">
+  Anonymize(DicomFile, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L148"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a de-identified copy of a file; the file itself is not changed. Save it with
+<a class="xref" href="Egami.Formats.Extended.Dicom.DicomFile.html#Egami_Formats_Extended_Dicom_DicomFile_Save_System_IO_Stream_Egami_Formats_Extended_Dicom_DicomWriterOptions_Egami_EgamiContext_">Save(Stream, DicomWriterOptions?, EgamiContext?)</a>. The copy's <a class="xref" href="Egami.Formats.Extended.Dicom.DicomFile.html#Egami_Formats_Extended_Dicom_DicomFile_Warnings">Warnings</a> say
+what could not be done as asked: <code>Dicom.BurnedInAnnotation</code> (the image may show burned-in text and no pixel regions
+were given), <code>Dicom.NoCleaner</code>, <code>Dicom.CleanValue</code>, <code>Dicom.BadDate</code> (a date to move did not parse; it got
+the basic action) and <code>Dicom.NoPixelData</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public DicomFile Anonymize(DicomFile file, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>file</code> <a class="xref" href="Egami.Formats.Extended.Dicom.DicomFile.html">DicomFile</a></dt>
+    <dd><p>The file.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context whose safety limits apply while pixel data is cleaned, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the default.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomFile.html">DicomFile</a></dt>
+    <dd><p>The de-identified file, with new file meta information and the transfer syntax of <code class="paramref">file</code>, or
+Explicit VR Little Endian when pixel regions were blacked out in pixel data that cannot be coded again losslessly in it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_Dicom_DicomAnonymizer_Anonymize_Egami_Formats_Extended_Dicom_DicomFile_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The PS3.15 basic profile plus options; one anonymizer serves a whole study, so its UIDs stay linked.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    Key = File.ReadAllBytes("study.key"), // the same key gives the same UIDs and date shift in every run
+    RetainPatientCharacteristics = true,
+    Dates = DicomDateRetention.Modified,
+    Attributes = new Dictionary&lt;string, string&gt; { ["PatientID"] = "TRIAL-007", ["PatientName"] = "Subject^007" },
+});
+
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+anonymized.Save("scan-anonymized.dcm");
+foreach (EgamiDiagnostic warning in anonymized.Warnings)
+{
+    Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
+}
+
+// Any UID maps as the anonymizer maps it, to link other records to the anonymized study.
+string study = anonymizer.MapUid("1.2.840.113619.2.55.3.604688119.971.1100000000.1"); // say, from a report</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">file</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>A value of <a class="xref" href="Egami.Formats.Extended.Dicom.DicomAnonymizerOptions.html#Egami_Formats_Extended_Dicom_DicomAnonymizerOptions_Attributes">Attributes</a> does not parse by its VR.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A pixel region names a frame the file does not have.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>Pixel regions were given and the pixel data cannot be decoded or coded again.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>Pixel regions were given and the pixel data is damaged.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_Dicom_DicomAnonymizer_MapUid_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.MapUid*"></a>
+
+  <h3 id="Egami_Formats_Extended_Dicom_DicomAnonymizer_MapUid_System_String_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.MapUid(System.String)">
+  MapUid(string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L118"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the UID a UID becomes: <code>2.25.</code> and a 128-bit number (a version 8 UUID, PS3.5 B.2) from HMAC-SHA256 of the UID
+under the key, at most 44 characters. The same key always gives the same UID; another key, an unrelated one.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string MapUid(string uid)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>uid</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The UID; padding is ignored.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The new UID.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_Dicom_DicomAnonymizer_MapUid_System_String__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The PS3.15 basic profile plus options; one anonymizer serves a whole study, so its UIDs stay linked.
+DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+{
+    Key = File.ReadAllBytes("study.key"), // the same key gives the same UIDs and date shift in every run
+    RetainPatientCharacteristics = true,
+    Dates = DicomDateRetention.Modified,
+    Attributes = new Dictionary&lt;string, string&gt; { ["PatientID"] = "TRIAL-007", ["PatientName"] = "Subject^007" },
+});
+
+DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+anonymized.Save("scan-anonymized.dcm");
+foreach (EgamiDiagnostic warning in anonymized.Warnings)
+{
+    Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
+}
+
+// Any UID maps as the anonymizer maps it, to link other records to the anonymized study.
+string study = anonymizer.MapUid("1.2.840.113619.2.55.3.604688119.971.1100000000.1"); // say, from a report</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">uid</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L21" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
