@@ -152,7 +152,10 @@ from random UUIDs (PS3.5 B.2). Explicit VR Big Endian is retired and not written
 ## Anonymization
 
 `DicomAnonymizer` de-identifies opened files by the Basic Application Level Confidentiality Profile of PS3.15 annex E:
-`Anonymize` returns a new `DicomFile`, which saves like any other; the file given is not changed. Every attribute PS3.15 table
+`Anonymize` returns a new `DicomFile`, which saves like any other; the file given is not changed. Save it in its own transfer
+syntax (`DicomWriterOptions.TransferSyntax = anonymized.TransferSyntax`) to copy compressed pixel data as it is: the default,
+Explicit VR Little Endian, decodes it, and a lossy image would be stored uncompressed. A file in the retired Explicit VR Big
+Endian keeps that syntax, which is not written; save it as Explicit VR Little Endian. Every attribute PS3.15 table
 E.1-1 lists gets its action, in the top-level dataset and in sequence items at any depth, overlay (60xx) and curve (50xx)
 groups included. Attributes the table does not list are kept, as the standard says; private attributes and group 0004 are
 removed; the file meta information is made anew. The table is read from the standard's own XML by
