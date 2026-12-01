@@ -1,6 +1,8 @@
 using System.Text;
 
 using Egami.Barcodes;
+using Egami.Barcodes.Matrix;
+using Egami.Barcodes.Reading;
 using Egami.Pixels;
 
 namespace Egami.Fuzz;
@@ -9,7 +11,9 @@ namespace Egami.Fuzz;
 /// The barcode fuzz targets (Phase 2.11 task 21): one per encoder and one for the reader. An encoder target takes an options
 /// byte and the text; the encoder may only throw the <see cref="ArgumentException"/> or <see cref="FormatException"/> it
 /// documents, and every symbol it makes must read back, rendered pure, as the text it was given. The reader target takes a
-/// small luminance image (effort, flags, width, then the pixels) and must never throw.
+/// small luminance image (effort, flags, width, then the pixels) and must never throw. The rMQR reader target (round 3, stage
+/// A) takes a version byte, a flags byte and bits that damage a valid symbol of that size, then decodes the grid, reads it
+/// rendered with the search and parses the bits as rMQR data codewords: none may throw.
 /// </summary>
 internal static class BarcodeFuzzTarget
 {
@@ -30,6 +34,13 @@ internal static class BarcodeFuzzTarget
             {
                 case "qr":
                     barcode = Barcode.Qr(text, new QrOptions { ErrorCorrection = (QrErrorCorrection)(o & 3), Version = (o & 4) != 0 ? 1 + (o >> 3) : null });
+                    break;
+                case "rmqr":
+                    barcode = Barcode.Rmqr(text, new RmqrOptions
+                    {
+                        ErrorCorrection = (o & 1) != 0 ? QrErrorCorrection.H : QrErrorCorrection.M,
+                        Size = (o & 2) != 0 ? (RmqrSize)(1 + ((o >> 2) % 32)) : null,
+                    });
                     break;
                 case "microqr":
                     barcode = Barcode.MicroQr(text, new MicroQrOptions
@@ -135,6 +146,42 @@ internal static class BarcodeFuzzTarget
         {
             throw new InvalidOperationException($"{barcode.Format} symbol read back as '{read.Text}' instead of '{expected}'.");
         }
+    }
+
+    public static void RmqrRead(byte[] data)
+    {
+        if (data.Length < 2)
+        {
+            return;
+        }
+
+        int version = 1 + (data[0] % 32), flags = data[1];
+        // Digits that fit the smallest size at level H.
+        Barcode symbol = Barcode.Rmqr("12345", new RmqrOptions
+        {
+            Size = (RmqrSize)version,
+            ErrorCorrection = (flags & 1) != 0 ? QrErrorCorrection.H : QrErrorCorrection.M,
+        });
+        int width = symbol.Modules.Width, height = symbol.Modules.Height;
+        bool[] modules = new bool[width * height];
+        for (int i = 0; i < modules.Length; i++)
+        {
+            int bit = 16 + i;
+            bool flip = (bit >> 3) < data.Length && ((data[bit >> 3] >> (bit & 7)) & 1) != 0;
+            modules[i] = symbol.Modules[i % width, i / width] ^ flip;
+        }
+
+        var grid = BarcodeModules.Create(width, height, modules);
+        _ = RmqrDecoder.Decode(grid);
+        if ((flags & 2) != 0)
+        {
+            using Raster<Gray8> raster = Barcode.FromModules(BarcodeFormat.Rmqr, grid).ToRaster(pixelsPerModule: 2 + ((flags >> 2) & 1));
+            _ = raster.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Rmqr, PureBarcode = (flags & 8) != 0, TryInverted = (flags & 16) != 0 });
+        }
+
+        // The bytes after the header as data codewords of the version's size.
+        byte[] codewords = data.AsSpan(2, Math.Min(data.Length - 2, RmqrEncoder.DataCodewords(version, 1))).ToArray();
+        _ = QrDecoder.Parse(codewords, version, micro: RmqrEncoder.Variant + version);
     }
 
     public static void Read(byte[] data)
