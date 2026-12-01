@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -1201,6 +1202,7 @@ internal sealed partial class LineBuilder
 
     /// <summary>The ruby boxes wholly inside <c>[start, contentEnd)</c>, or null for none; each box's text takes the level of its
     /// first character in <paramref name="levels"/> (which starts at <paramref name="start"/>), so a base stays in one bidi run.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private List<RubyBox>? RubyBoxes(int start, int contentEnd, byte[] levels)
     {
         if (_ruby is null)
@@ -1229,6 +1231,7 @@ internal sealed partial class LineBuilder
     /// <paramref name="lineStart"/> and <paramref name="contentEnd"/> are the line's edges for ruby overhang, -1 where the segment
     /// does not touch that edge.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void AddSegment(List<DraftRun> pieces, List<RubyBox>? boxes, List<DraftRuby>? rubies, int start, int end, byte[] levels, bool hyphen, ref float pen, int lineStart, int contentEnd, int paragraphLevel)
     {
         int i = start;
@@ -1277,6 +1280,7 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>UAX #9 L2: reverses each sequence of pieces at or above each odd level, highest first.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Reorder(List<DraftRun> pieces)
     {
         if (pieces.Count > 1)
@@ -1306,6 +1310,7 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>Places pieces in visual order from x = 0 and returns where the last ends.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Place(List<DraftRun> pieces)
     {
         float x = 0;
