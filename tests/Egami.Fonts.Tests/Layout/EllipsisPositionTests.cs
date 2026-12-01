@@ -95,6 +95,20 @@ public sealed class EllipsisPositionTests
     }
 
     [Fact]
+    public void LongTextsWalkOnlyTheTailTheyNeed()
+    {
+        // The tail's boundaries are found near the end only; the cut equals the one on the last sentence alone.
+        string text = string.Join(' ', Enumerable.Repeat(Sentence, 200));
+        foreach (EllipsisPosition position in new[] { EllipsisPosition.Start, EllipsisPosition.Middle })
+        {
+            TextLayout layout = Paragraph.Create(text, Latin(position)).Layout(200);
+            TextLayout alone = Paragraph.Create(Sentence + " " + Sentence, Latin(position)).Layout(200);
+            Assert.Equal(alone.Paragraph.Text.Length - alone.HiddenRange!.Value.End, text.Length - layout.HiddenRange!.Value.End);
+            Assert.True(layout.Lines[0].Width <= 200 + Eps);
+        }
+    }
+
+    [Fact]
     public void PathKeepsTheFileNameWhole()
     {
         TextLayout layout = Paragraph.Create(WindowsPath, Latin(EllipsisPosition.Path)).Layout(250);

@@ -2659,7 +2659,7 @@ internal sealed partial class LineBuilder
             floor--;
         }
 
-        List<int> bounds = UnitBoundaries(floor, end);
+        List<int> bounds = UnitBoundaries(floor, end, width);
         int styleIndex = EllipsisStyle(position, start, start, end, end);
         head = start;
         tail = end;
@@ -2774,11 +2774,32 @@ internal sealed partial class LineBuilder
         return _paragraph.RichText.SpanAt(at) + 1;
     }
 
-    /// <summary>The grapheme cluster boundaries in <c>[floor, end]</c> that split no ruby base or tate-chu-yoko unit, in order.</summary>
-    private List<int> UnitBoundaries(int floor, int end)
+    /// <summary>
+    /// The grapheme cluster boundaries in <c>[floor, end]</c> that split no ruby base or tate-chu-yoko unit, in order; for a finite
+    /// <paramref name="width"/> only those the tail can reach. The tail is never wider than the line, so the walk starts where the
+    /// text to the end is surely wider, moved back to a boundary between two ASCII characters (always one, but within CR LF).
+    /// </summary>
+    private List<int> UnitBoundaries(int floor, int end, float width)
     {
+        int from = floor;
+        if (float.IsFinite(width))
+        {
+            float[] prefix = _m.Prefix;
+            float limit = (2 * width) + 100;
+            from = end;
+            while (from > floor && prefix[end] - prefix[from] <= limit)
+            {
+                from--;
+            }
+
+            while (from > floor && !(_text[from] < 0x80 && _text[from - 1] < 0x80 && !(_text[from - 1] == '\r' && _text[from] == '\n')))
+            {
+                from--;
+            }
+        }
+
         List<int> bounds = [];
-        for (int g = floor; g < end; g = TextSegmenter.NextGraphemeBoundary(_text, g))
+        for (int g = from; g < end; g = TextSegmenter.NextGraphemeBoundary(_text, g))
         {
             if (g == floor || !SplitsUnit(g))
             {

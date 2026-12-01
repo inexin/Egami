@@ -6,7 +6,8 @@ namespace Egami.Fonts.Benchmarks;
 
 /// <summary>Justified paragraph layout: Latin and Arabic at word spaces, Latin whose spaces may also shrink by a quarter
 /// (ParagraphStyle.SpaceShrink), and Arabic with kashida (2.8.3); Latin laid out plain and with every fourth word in
-/// another color, which cuts lines into a run per color; Thai and Khmer, which break between dictionary words (2.8.5); and
+/// another color, which cuts lines into a run per color, and cut to three lines with the ellipsis at the end and in the middle
+/// (2.8.7); Thai and Khmer, which break between dictionary words (2.8.5); and
 /// Japanese plain, created and laid out, with ruby over every kanji pair and with emphasis marks, and vertical Japanese with
 /// tate-chu-yoko digits (2.8.6).</summary>
 [MemoryDiagnoser]
@@ -20,6 +21,8 @@ public class LayoutBenchmarks
     private Paragraph _kashida = null!;
     private Paragraph _plain = null!;
     private Paragraph _colored = null!;
+    private Paragraph _clampEnd = null!;
+    private Paragraph _clampMiddle = null!;
     private Paragraph _thai = null!;
     private Paragraph _khmer = null!;
     private Paragraph _japanese = null!;
@@ -43,6 +46,8 @@ public class LayoutBenchmarks
         ParagraphStyle left = Justified(Path.Combine(root, "tests", "fonts", "NotoSans-Regular.ttf"), TextJustify.InterWord) with { Align = TextAlign.Start };
         _plain = Paragraph.Create(latin, left);
         _colored = Paragraph.Create(Colored(latin), left);
+        _clampEnd = Paragraph.Create(latin, left with { MaxLines = 3 });
+        _clampMiddle = Paragraph.Create(latin, left with { MaxLines = 3, EllipsisPosition = EllipsisPosition.Middle });
         _thai = Plain(root, "thai", "NotoSansThai-Regular.ttf");
         _khmer = Plain(root, "khmer", "NotoSansKhmer-Regular.ttf");
         FontCollection cjk = new();
@@ -85,6 +90,12 @@ public class LayoutBenchmarks
 
     [Benchmark]
     public int LayoutLatinColored() => _colored.Layout(Width).Lines.Count;
+
+    [Benchmark]
+    public int LayoutLatinClampedAtEnd() => _clampEnd.Layout(Width).Lines.Count;
+
+    [Benchmark]
+    public int LayoutLatinClampedInMiddle() => _clampMiddle.Layout(Width).Lines.Count;
 
     [Benchmark]
     public int LayoutThai() => _thai.Layout(Width).Lines.Count;
