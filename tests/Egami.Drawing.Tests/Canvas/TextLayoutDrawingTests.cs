@@ -156,6 +156,24 @@ public class TextLayoutDrawingTests
         Assert.Contains("begin Span \u00AD", canvas.Calls);
     }
 
+    [Theory]
+    [InlineData(EllipsisPosition.Start)]
+    [InlineData(EllipsisPosition.Middle)]
+    [InlineData(EllipsisPosition.Path)]
+    public void EllipsisInsideTheLineCarriesTheHiddenText(EllipsisPosition position)
+    {
+        // 2.8.7: an ellipsis at the line's start or inside it stands for exactly the hidden range, once.
+        ParagraphStyle style = Style() with { MaxLines = 1, EllipsisPosition = position };
+        TextLayout clamped = Paragraph.Create("C:/Users/someone/Documents/Reports/quarterly.pdf\nnext line", style).Layout(150);
+        RecordingCanvas canvas = new();
+        canvas.DrawTextLayout(clamped, Vector2.Zero);
+        Egami.Fonts.Unicode.TextSegment hidden = clamped.HiddenRange!.Value;
+        Assert.True(hidden.Length > 0 && hidden.End < clamped.Paragraph.Text.Length);
+        string actual = clamped.Paragraph.Text.Substring(hidden.Start, hidden.Length);
+        Assert.Single(canvas.Calls, c => c.StartsWith("begin Span", StringComparison.Ordinal));
+        Assert.Contains($"begin Span {actual}", canvas.Calls);
+    }
+
     [Fact]
     public void AutomaticHyphenDrawsAsMarkedContentWithoutText()
     {
