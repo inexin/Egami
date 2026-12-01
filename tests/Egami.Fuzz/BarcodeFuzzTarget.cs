@@ -13,7 +13,8 @@ namespace Egami.Fuzz;
 /// documents, and every symbol it makes must read back, rendered pure, as the text it was given. The reader target takes a
 /// small luminance image (effort, flags, width, then the pixels) and must never throw. The rMQR reader target (round 3, stage
 /// A) takes a version byte, a flags byte and bits that damage a valid symbol of that size, then decodes the grid, reads it
-/// rendered with the search and parses the bits as rMQR data codewords: none may throw.
+/// rendered with the search and parses the bits as rMQR data codewords: none may throw. The MaxiCode reader target (round 3,
+/// stage D) does the same for MaxiCode.
 /// </summary>
 internal static class BarcodeFuzzTarget
 {
@@ -70,6 +71,17 @@ internal static class BarcodeFuzzTarget
                     if ((o & 8) != 0)
                     {
                         expected = ((o + data[^1]) % 256).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+
+                    break;
+                case "maxicode":
+                    // Modes 4 to 6; or 2 and 3 with postal data, which the reader puts first.
+                    barcode = (o & 8) != 0
+                        ? Barcode.MaxiCode(text, new MaxiCodeOptions { PostalCode = (o & 16) != 0 ? "B1050" : "152382802", CountryCode = o, ServiceClass = o * 3 })
+                        : Barcode.MaxiCode(text, new MaxiCodeOptions { Mode = 4 + (o % 3) });
+                    if ((o & 8) != 0)
+                    {
+                        expected = null;
                     }
 
                     break;
@@ -134,7 +146,7 @@ internal static class BarcodeFuzzTarget
             return;
         }
 
-        using Raster<Gray8> raster = barcode.ToRaster(pixelsPerModule: 2);
+        using Raster<Gray8> raster = barcode.ToRaster(pixelsPerModule: barcode.Format == BarcodeFormat.MaxiCode ? 3 : 2);
         BarcodeResult? read = raster.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = barcode.Format });
         if (read is null)
         {
@@ -184,6 +196,41 @@ internal static class BarcodeFuzzTarget
         _ = QrDecoder.Parse(codewords, version, micro: RmqrEncoder.Variant + version);
     }
 
+    /// <summary>
+    /// A flags byte and bits that damage a valid MaxiCode, then the grid decoded, read rendered with the search, and the bytes
+    /// parsed as data codewords: none may throw.
+    /// </summary>
+    public static void MaxiCodeRead(byte[] data)
+    {
+        if (data.Length < 1)
+        {
+            return;
+        }
+
+        int flags = data[0];
+        Barcode symbol = Barcode.MaxiCode("MAXICODE 1234567890", new MaxiCodeOptions { Mode = (flags & 1) != 0 ? 5 : 4 });
+        int width = symbol.Modules.Width, height = symbol.Modules.Height;
+        bool[] modules = new bool[width * height];
+        for (int i = 0; i < modules.Length; i++)
+        {
+            int bit = 8 + i;
+            bool flip = (bit >> 3) < data.Length && ((data[bit >> 3] >> (bit & 7)) & 1) != 0;
+            modules[i] = symbol.Modules[i % width, i / width] ^ flip;
+        }
+
+        _ = MaxiCodeDecoder.Decode(modules);
+        if ((flags & 2) != 0)
+        {
+            var grid = BarcodeModules.CreateHexagonal(width, height, modules);
+            using Raster<Gray8> raster = Barcode.FromModules(BarcodeFormat.MaxiCode, grid).ToRaster(pixelsPerModule: 2 + ((flags >> 2) & 3));
+            _ = raster.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.MaxiCode, PureBarcode = (flags & 16) != 0, TryInverted = (flags & 32) != 0 });
+        }
+
+        // The bytes after the flags as data codewords.
+        int[] codewords = [.. data.AsSpan(1).ToArray().Select(b => b & 0x3F)];
+        _ = MaxiCodeDecoder.Parse(codewords);
+    }
+
     public static void Read(byte[] data)
     {
         if (data.Length < 5)
@@ -204,7 +251,7 @@ internal static class BarcodeFuzzTarget
             Effort = effort,
             PureBarcode = (flags & 1) != 0,
             TryInverted = (flags & 2) != 0,
-            Formats = (flags & 4) != 0 ? BarcodeFormat.Matrix : (flags & 8) != 0 ? BarcodeFormat.Linear : BarcodeFormat.All,
+            Formats = ((flags & 4) != 0 ? BarcodeFormat.Matrix : (flags & 8) != 0 ? BarcodeFormat.Linear : BarcodeFormat.All) | ((flags & 32) != 0 ? BarcodeFormat.MaxiCode : 0),
             Region = (flags & 16) != 0 ? new Rect(width / 4, height / 4, width / 2 + 1, height / 2 + 1) : null,
         };
         _ = BarcodeReader.ReadBarcodes(data.AsSpan(4, width * height), width, height, width, options);

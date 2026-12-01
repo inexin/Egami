@@ -419,6 +419,28 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeMaxiCode()
+    {
+        #region barcode-maxicode
+        // A carrier's message in mode 2: the [)> header, then the parcel data; a US ZIP+4, the country (840) and the class of
+        // service go in the primary message.
+        string message = "[)>\u001E01\u001D961Z00004951\u001DUPSN\u001D06X610\u001D159\u001D1234567\u001D1/1\u001D\u001DY\u001D634 ALPHA DR\u001DPITTSBURGH\u001DPA\u001E\u0004";
+        Barcode parcel = Barcode.MaxiCode(message, new MaxiCodeOptions { PostalCode = "152382802", CountryCode = 840, ServiceClass = 1 });
+
+        // Mode 4 without postal data; mode 5 for enhanced error correction.
+        Barcode note = Barcode.MaxiCode("Handle with care", new MaxiCodeOptions { Mode = 5 });
+
+        // About an inch square at 10 pixels a module, then read back.
+        using Raster<Gray8> image = parcel.ToRaster(pixelsPerModule: 10);
+        BarcodeResult? read = image.ReadBarcode();
+        #endregion
+        Assert.True(parcel.Modules.IsHexagonal);
+        Assert.Equal((30, 33), (note.Modules.Width, note.Modules.Height));
+        Assert.Equal(2, read?.Version);
+        Assert.StartsWith("[)>\u001E01\u001D96152382802\u001D840\u001D001\u001D1Z00004951", read?.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MakeAztec()
     {
         #region barcode-aztec

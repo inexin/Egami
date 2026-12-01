@@ -102,6 +102,12 @@ Variable subsets.
 - rMQR is read, in photos too (turned, in perspective, mirrored, light on dark), with `BarcodeFormat.Rmqr`, which
   `BarcodeFormat.Matrix` and `All` now include, so reads with the default options look for it. A program built against an
   earlier version that names `Matrix` or `All` keeps the earlier value until it is built again.
+- `Barcode.MaxiCode` and `MaxiCodeOptions` write MaxiCode (ISO/IEC 16023) from text or bytes: modes 2 and 3 with the
+  carrier's postal code, country and class of service, and modes 4, 5 and 6; the Code Sets A to E with the fewest codewords,
+  ECI for UTF-8. The symbols equal zint's. `BarcodeModules.IsHexagonal` and `CreateHexagonal` describe its grid of hexagons,
+  which `ToPath`, `ToRaster` and the canvas draw with the bullseye. Structured append is not written.
+- MaxiCode is read, turned, lightly tilted and mirrored, with `BarcodeFormat.MaxiCode`, which `Matrix` and `All` now
+  include, as for rMQR. The result's `Version` is the mode; in modes 2 and 3 the text starts with the postal data.
 - `BarcodeResult.Version`, `ErrorLevel` and `SymbolSize` say what kind of 2D symbol was read: the QR, Micro QR or rMQR
   version and level, the PDF417 security level and its data columns and rows, the Aztec layers and share of check
   codewords, and the grid size in modules.

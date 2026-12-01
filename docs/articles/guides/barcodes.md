@@ -3,7 +3,7 @@
 Egami.Barcodes writes and reads barcodes. It draws them through Egami.Drawing's canvas, so a barcode stays vector on a PDF page
 or in SVG output, and reads them from rasters. It is fully managed.
 
-It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
+It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, Aztec Code and MaxiCode, and the linear Code 128 (with GS1-128), Code 39, Code 93,
 Codabar, GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional, Limited, Expanded and Expanded Stacked),
 ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E. It also writes the 4-state postal codes of Japan Post, USPS (Intelligent Mail), Royal Mail
 (RM4SCC), PostNL (KIX) and Australia Post, which it does not read. Each has its own factory on `Barcode` with typed options; `Barcode.Create` takes a
@@ -78,6 +78,22 @@ Lower, Mixed, Punctuation and Digit modes and Binary Shift, switched for the few
 zone. `Barcode.AztecRune` makes an Aztec Rune, an 11 x 11 core that holds one value from 0 to 255.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-aztec)]
+
+## MaxiCode
+
+`Barcode.MaxiCode` writes MaxiCode (ISO/IEC 16023), the symbol that UPS prints on parcels: 33 rows of 30 hexagonal modules
+around a bullseye, always the same size, about an inch square at its nominal module of 0.88 mm. It holds up to 93 characters
+of text or 138 digits. The text is written in the Code Sets A to E that give the fewest codewords; text in ISO 8859-1 is
+written as it is, anything else as UTF-8 with an ECI.
+
+`MaxiCodeOptions.Mode` picks the mode. Modes 2 and 3 are the carriers' structured messages: a primary message holds the
+postal code (`PostalCode`, up to 9 digits in mode 2, up to 6 characters in mode 3), the ISO 3166 country (`CountryCode`) and
+the class of service (`ServiceClass`), with stronger error correction than the rest. Mode 4 (the default without a postal
+code) is for any data, mode 5 trades capacity (77 characters) for enhanced error correction, and mode 6 programs a reader.
+Without a mode, a postal code picks 2 or 3. A carrier's message usually starts with the `[)>` RS `01` GS header of ANSI
+MH10.8.3 and two digits; it is written as it is.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-maxicode)]
 
 ## Linear barcodes
 
@@ -282,7 +298,7 @@ font, the text.
 ## Barcodes from modules
 
 A `Barcode` is one symbol: its `BarcodeFormat`, its `Modules`, the `QuietZone` its standard asks for in modules (4 for QR, 2 for
-Micro QR and rMQR, 1 for Data Matrix, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
+Micro QR and rMQR, 1 for Data Matrix and MaxiCode, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
 for EAN-8, 9 for UPC, 1 for GS1 DataBar and DataBar Expanded and 5 for DataBar Limited; 4 around a Japan Post, Royal Mail or KIX barcode, 6 around an Intelligent Mail barcode and 11 around an Australia Post one) and the `HumanReadableText` printed under a linear symbol. `Barcode.FromModules` makes one from
 modules you already have, such as from another encoder.
 
@@ -292,10 +308,12 @@ modules you already have, such as from another encoder.
 
 Every symbol is a `BarcodeModules`: a grid of dark and light modules for a 2D code, or a row of bars and spaces for a linear
 one. `Width` and `Height` are in modules, the indexer says whether a module is dark, and a linear symbol also lists its bar and
-space widths in `Runs`. A grid holds the symbol only, without its quiet zone.
+space widths in `Runs`. A grid holds the symbol only, without its quiet zone. MaxiCode's grid is hexagonal (`IsHexagonal`):
+its odd rows sit half a module to the right and rows are 0.866 modules apart, so each module is drawn as a hexagon, with the
+bullseye in the middle.
 
-`BarcodeModules.Create` and `BarcodeModules.CreateLinear` make one from modules you already have, for example from another
-encoder.
+`BarcodeModules.Create`, `BarcodeModules.CreateLinear` and `BarcodeModules.CreateHexagonal` make one from modules you already
+have, for example from another encoder.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-modules)]
 
