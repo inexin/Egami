@@ -12,14 +12,18 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class MicroPdf417Detector
 {
+    /// <summary>The narrowest module a hit may have, in half-pixel samples.</summary>
+    private const float MinSamples = 3;
+
     private readonly record struct Edge(Vector2 Top, Vector2 Bottom, float Unit, List<Pdf417Detector.Hit> Hits);
 
     public static List<Found> Detect(BitImage bits, LuminanceImage image, int effort, Vector2 offset)
     {
         var results = new List<Found>();
-        // The hits hold within a row only on lines within about 10 degrees of it, so the lines turn in steps of 90 degrees
-        // below effort 5 (rows and columns, as PDF417's), 18 below 7 and 9 from 7.
-        int spacing = effort >= 7 ? 1 : 2, turn = effort >= 7 ? 9 : effort >= 5 ? 18 : 90;
+        // A hit needs a row address pattern and a codeword, 27 modules, inside a row two modules high: it holds on lines within
+        // about 4 degrees of the rows. The lines turn in steps of 90 degrees below effort 5 (rows and columns, as PDF417's), 9
+        // below 7 and 6 from 7; each line is read both ways.
+        int spacing = effort >= 7 ? 1 : 2, turn = effort >= 7 ? 6 : effort >= 5 ? 9 : 90;
         var angles = new List<float>();
         for (int angle = 0; angle < 180; angle += turn)
         {
@@ -30,15 +34,12 @@ internal static class MicroPdf417Detector
         {
             float radians = angle * MathF.PI / 180;
             var u = new Vector2(MathF.Cos(radians), MathF.Sin(radians));
-            foreach (Vector2 direction in (ReadOnlySpan<Vector2>)[u, -u])
+            foreach (Found found in DetectAlong(bits, image, u, spacing))
             {
-                foreach (Found found in DetectAlong(bits, image, direction, spacing))
+                Vector2 center = (found.Corners[0] + found.Corners[2]) / 2;
+                if (!results.Any(r => Search.Inside(r.Corners, center + offset)))
                 {
-                    Vector2 center = (found.Corners[0] + found.Corners[2]) / 2;
-                    if (!results.Any(r => Search.Inside(r.Corners, center + offset)))
-                    {
-                        results.Add(found with { Corners = [.. found.Corners.Select(p => p + offset)] });
-                    }
+                    results.Add(found with { Corners = [.. found.Corners.Select(p => p + offset)] });
                 }
             }
         }
@@ -46,37 +47,79 @@ internal static class MicroPdf417Detector
         return results;
     }
 
+    /// <summary>The symbols whose rows run along <paramref name="u"/> or against it: one scan, its lines read both ways.</summary>
     private static List<Found> DetectAlong(BitImage bits, LuminanceImage image, Vector2 u, int spacing)
     {
-        var lefts = new List<Pdf417Detector.Hit>();
-        var rights = new List<Pdf417Detector.Hit>();
+        List<Pdf417Detector.Hit> lefts = [], rights = [], backLefts = [], backRights = [];
+        var backAt = new List<float>();
+        int[] back = [];
         Pdf417Detector.Scan(bits, u, spacing, (runs, firstDark, at, origin, line) =>
         {
-            for (int s = firstDark; s + 6 <= runs.Length; s += 2)
+            Hits(runs, firstDark, at, origin, u, line, lefts, rights);
+
+            // Backwards: the runs reversed, each starting where it ended forwards, along -u.
+            int count = runs.Length;
+            if (back.Length < count)
             {
-                if (MicroPdf417Decoder.SideRap(runs.Slice(s, 6)) is not int rap)
-                {
-                    continue;
-                }
-
-                // In half-pixel samples, as the runs are; the hit's module width is in pixels.
-                float samples = MicroPdf417Decoder.Width(runs.Slice(s, 6)) / 10f;
-                if (s + 14 <= runs.Length && MicroPdf417Decoder.IsCodeword(runs.Slice(s + 6, 8), samples))
-                {
-                    lefts.Add(new Pdf417Detector.Hit(line, origin + (u * at[s]), samples * 0.5f, rap));
-                }
-
-                // The right edge: a codeword, the right row address pattern, the stop bar and light after it. A scan line slanted
-                // across the rows can cross into the next row between the codeword and the pattern and still hit.
-                if (s >= 8 && s + 7 <= runs.Length && runs[s + 6] > samples * 0.3f && runs[s + 6] < samples * 2.2f
-                    && (s + 7 == runs.Length || runs[s + 7] > samples * 0.5f) && MicroPdf417Decoder.IsCodeword(runs.Slice(s - 8, 8), samples))
-                {
-                    float end = s + 7 < at.Count ? at[s + 7] : at[s + 6] + (runs[s + 6] * 0.5f);
-                    rights.Add(new Pdf417Detector.Hit(line, origin + (u * end), samples * 0.5f, rap));
-                }
+                back = new int[Math.Max(count, back.Length * 2)];
             }
+
+            backAt.Clear();
+            for (int j = 0; j < count; j++)
+            {
+                int k = count - 1 - j;
+                back[j] = runs[k];
+                backAt.Add(-(at[k] + (runs[k] * 0.5f)));
+            }
+
+            Hits(back.AsSpan(0, count), (count - 1 - firstDark) % 2 == 0 ? 0 : 1, backAt, origin, -u, line, backLefts, backRights);
         });
 
+        List<Found> results = Pair(bits, image, lefts, rights, u, spacing);
+        results.AddRange(Pair(bits, image, backLefts, backRights, -u, spacing));
+        return results;
+    }
+
+    /// <summary>
+    /// The left and right edge hits on one scan line read along <paramref name="u"/>: a left row address pattern before a
+    /// codeword, where the pattern starts, and a codeword, a right row address pattern and the stop bar, where the bar ends.
+    /// </summary>
+    private static void Hits(ReadOnlySpan<int> runs, int firstDark, List<float> at, Vector2 origin, Vector2 u, int line, List<Pdf417Detector.Hit> lefts, List<Pdf417Detector.Hit> rights)
+    {
+        for (int s = firstDark; s + 6 <= runs.Length; s += 2)
+        {
+            if (MicroPdf417Decoder.SideRap(runs.Slice(s, 6)) is not int rap)
+            {
+                continue;
+            }
+
+            // In half-pixel samples, as the runs are; the hit's module width is in pixels.
+            float samples = MicroPdf417Decoder.Width(runs.Slice(s, 6)) / 10f;
+            if (samples < MinSamples)
+            {
+                // Modules under about a pixel and a half: noise makes such patterns everywhere, and they would not read.
+                continue;
+            }
+
+            if (s + 14 <= runs.Length && MicroPdf417Decoder.IsCodeword(runs.Slice(s + 6, 8), samples))
+            {
+                lefts.Add(new Pdf417Detector.Hit(line, origin + (u * at[s]), samples * 0.5f, rap));
+            }
+
+            // The right edge: a codeword, the right row address pattern, the stop bar and light after it. A scan line slanted
+            // across the rows can cross into the next row between the codeword and the pattern and still hit.
+            if (s >= 8 && s + 7 <= runs.Length && runs[s + 6] > samples * 0.3f && runs[s + 6] < samples * 2.2f
+                && (s + 7 == runs.Length || runs[s + 7] > samples * 0.5f) && MicroPdf417Decoder.IsCodeword(runs.Slice(s - 8, 8), samples))
+            {
+                float end = s + 7 < at.Count ? at[s + 7] : at[s + 6] + (runs[s + 6] * 0.5f);
+                rights.Add(new Pdf417Detector.Hit(line, origin + (u * end), samples * 0.5f, rap));
+            }
+        }
+    }
+
+    /// <summary>Pairs the left and right edges the hits along one direction make, and reads the rows between each pair.</summary>
+    private static List<Found> Pair(BitImage bits, LuminanceImage image, List<Pdf417Detector.Hit> lefts, List<Pdf417Detector.Hit> rights, Vector2 u, int spacing)
+    {
         var results = new List<Found>();
         if (lefts.Count < 3 || rights.Count < 3)
         {
@@ -136,7 +179,7 @@ internal static class MicroPdf417Detector
     {
         var edges = new List<Edge>();
         var taken = new HashSet<int>();
-        foreach (List<Pdf417Detector.Hit> group in Pdf417Detector.Group(hits, spacing, 1.5f).OrderByDescending(g => g.Count))
+        foreach (List<Pdf417Detector.Hit> group in Pdf417Detector.Group(hits, spacing, 1.5f, rows: 3).OrderByDescending(g => g.Count))
         {
             if (Pdf417Detector.Edge(bits, group, u, spacing, bar) is not (Vector2 top, Vector2 bottom, float unit) || Vector2.Distance(top, bottom) < unit * 6)
             {

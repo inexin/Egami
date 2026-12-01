@@ -256,7 +256,7 @@ internal static class Pdf417Detector
     }
 
     /// <summary>Groups hits that lie near each other on nearby lines, within <paramref name="units"/> modules: the hits on one pattern's edge.</summary>
-    internal static List<List<Hit>> Group(List<Hit> hits, int spacing, float units = 4)
+    internal static List<List<Hit>> Group(List<Hit> hits, int spacing, float units = 4, float rows = 0)
     {
         int[] parent = [.. Enumerable.Range(0, hits.Count)];
         int Find(int x)
@@ -270,13 +270,16 @@ internal static class Pdf417Detector
             return x;
         }
 
-        // Hits are ordered by line; join each to the hits a few lines on whose points are close.
+        // Hits are ordered by line; join each to the hits a few lines on whose points are close. With rows given (in modules),
+        // hits up to that many modules of lines apart join too, as far as the lines are apart: rows only a little higher than
+        // the lines are apart hit on few of them.
         for (int i = 0; i < hits.Count; i++)
         {
             float reach = Math.Max(spacing * 3, hits[i].Unit * units);
-            for (int j = i + 1; j < hits.Count && hits[j].Line - hits[i].Line <= 4; j++)
+            int lines = Math.Max(4, (int)(rows * hits[i].Unit / spacing));
+            for (int j = i + 1; j < hits.Count && hits[j].Line - hits[i].Line <= lines; j++)
             {
-                if (Vector2.Distance(hits[i].Point, hits[j].Point) <= reach)
+                if (Vector2.Distance(hits[i].Point, hits[j].Point) <= Math.Max(reach, rows > 0 ? (hits[j].Line - hits[i].Line) * spacing * 1.2f : 0))
                 {
                     parent[Find(j)] = Find(i);
                 }
