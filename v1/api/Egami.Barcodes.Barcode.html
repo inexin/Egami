@@ -2105,6 +2105,134 @@ Barcode compact = Barcode.Pdf417("PASSENGER DOE/JANE", new Pdf417Options { Compa
 
 
 
+  <a id="Egami_Barcodes_Barcode_Pdf417Sequence_" data-uid="Egami.Barcodes.Barcode.Pdf417Sequence*"></a>
+
+  <h3 id="Egami_Barcodes_Barcode_Pdf417Sequence_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options_" data-uid="Egami.Barcodes.Barcode.Pdf417Sequence(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Barcodes.Pdf417Options,Egami.Barcodes.MacroPdf417Options)">
+  Pdf417Sequence(ReadOnlySpan&lt;byte&gt;, int, Pdf417Options?, MacroPdf417Options?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Pdf417Sequence.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Splits bytes over a Macro PDF417 sequence of 2 to 99999 PDF417 symbols, as
+<a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Pdf417Sequence_System_String_System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options_">Pdf417Sequence(string, int, Pdf417Options?, MacroPdf417Options?)</a> splits text, without an ECI.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;Barcode&gt; Pdf417Sequence(ReadOnlySpan&lt;byte&gt; data, int count, Pdf417Options? options = null, MacroPdf417Options? macro = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The bytes.</p>
+</dd>
+    <dt><code>count</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of symbols, 2 to 99999.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Barcodes.Pdf417Options.html">Pdf417Options</a></dt>
+    <dd><p>The columns, error level and compact form of every symbol, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.Pdf417Options.html#Egami_Barcodes_Pdf417Options_Default">Default</a>.</p>
+</dd>
+    <dt><code>macro</code> <a class="xref" href="Egami.Barcodes.MacroPdf417Options.html">MacroPdf417Options</a></dt>
+    <dd><p>The file ID, file name and segment count, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Barcodes.Barcode.html">Barcode</a>&gt;</dt>
+    <dd><p>The symbols, in order.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Barcodes_Barcode_Pdf417Sequence_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Three Macro PDF417 segments sharing a file ID and naming the file; four data columns each.
+IReadOnlyList&lt;Barcode&gt; segments = Barcode.Pdf417Sequence(log, 3, new Pdf417Options { Columns = 4 },
+    new MacroPdf417Options { FileId = "100200", FileName = "sensors.log" });</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">count</code> is not 2 to 99999.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>There are fewer bytes than symbols, or a segment does not fit in a symbol.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Barcodes_Barcode_Pdf417Sequence_" data-uid="Egami.Barcodes.Barcode.Pdf417Sequence*"></a>
+
+  <h3 id="Egami_Barcodes_Barcode_Pdf417Sequence_System_String_System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options_" data-uid="Egami.Barcodes.Barcode.Pdf417Sequence(System.String,System.Int32,Egami.Barcodes.Pdf417Options,Egami.Barcodes.MacroPdf417Options)">
+  Pdf417Sequence(string, int, Pdf417Options?, MacroPdf417Options?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Pdf417Sequence.cs/#L25"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Splits text over a Macro PDF417 sequence (ISO/IEC 15438 Annex H) of 2 to 99999 PDF417 symbols, each with a control block
+that gives its segment index, the file ID and the optional fields <code class="paramref">macro</code> asks for, so that a reader can
+put the message back together. The text is written as <a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Pdf417_System_String_Egami_Barcodes_Pdf417Options_">Pdf417(string, Pdf417Options?)</a> writes it and cut
+between characters where the segments take about the same number of codewords; every segment gets the options.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;Barcode&gt; Pdf417Sequence(string text, int count, Pdf417Options? options = null, MacroPdf417Options? macro = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+    <dt><code>count</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of symbols, 2 to 99999.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Barcodes.Pdf417Options.html">Pdf417Options</a></dt>
+    <dd><p>The columns, error level and compact form of every symbol, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.Pdf417Options.html#Egami_Barcodes_Pdf417Options_Default">Default</a>.</p>
+</dd>
+    <dt><code>macro</code> <a class="xref" href="Egami.Barcodes.MacroPdf417Options.html">MacroPdf417Options</a></dt>
+    <dd><p>The file ID, file name and segment count, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Barcodes.Barcode.html">Barcode</a>&gt;</dt>
+    <dd><p>The symbols, in order.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Barcodes_Barcode_Pdf417Sequence_System_String_System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Three Macro PDF417 segments sharing a file ID and naming the file; four data columns each.
+IReadOnlyList&lt;Barcode&gt; segments = Barcode.Pdf417Sequence(log, 3, new Pdf417Options { Columns = 4 },
+    new MacroPdf417Options { FileId = "100200", FileName = "sensors.log" });</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">count</code> is not 2 to 99999.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The text has fewer characters than symbols, or a segment does not fit in a symbol.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Barcodes_Barcode_Qr_" data-uid="Egami.Barcodes.Barcode.Qr*"></a>
 
   <h3 id="Egami_Barcodes_Barcode_Qr_System_Collections_Generic_IReadOnlyList_Egami_Barcodes_Gs1ElementString__Egami_Barcodes_QrOptions_" data-uid="Egami.Barcodes.Barcode.Qr(System.Collections.Generic.IReadOnlyList{Egami.Barcodes.Gs1ElementString},Egami.Barcodes.QrOptions)">
@@ -2285,6 +2413,136 @@ using Raster&lt;Gray8&gt; image = link.ToRaster(pixelsPerModule: 4);</code></pre
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p>The text is empty or does not fit in the symbol.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Barcodes_Barcode_QrSequence_" data-uid="Egami.Barcodes.Barcode.QrSequence*"></a>
+
+  <h3 id="Egami_Barcodes_Barcode_QrSequence_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Barcodes_QrOptions_" data-uid="Egami.Barcodes.Barcode.QrSequence(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Barcodes.QrOptions)">
+  QrSequence(ReadOnlySpan&lt;byte&gt;, int, QrOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.QrSequence.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Splits bytes over a structured append sequence of 2 to 16 QR Codes, as <a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_QrSequence_System_String_System_Int32_Egami_Barcodes_QrOptions_">QrSequence(string, int, QrOptions?)</a>
+splits text, written as <a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Qr_System_ReadOnlySpan_System_Byte__Egami_Barcodes_QrOptions_">Qr(ReadOnlySpan&lt;byte&gt;, QrOptions?)</a> writes them, without an ECI.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;Barcode&gt; QrSequence(ReadOnlySpan&lt;byte&gt; data, int count, QrOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The bytes.</p>
+</dd>
+    <dt><code>count</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of symbols, 2 to 16.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Barcodes.QrOptions.html">QrOptions</a></dt>
+    <dd><p>The level, version and mask of every symbol, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.QrOptions.html#Egami_Barcodes_QrOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Barcodes.Barcode.html">Barcode</a>&gt;</dt>
+    <dd><p>The symbols, in order.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Barcodes_Barcode_QrSequence_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Barcodes_QrOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// One message over four QR Codes, each with its position, the count and the message's parity; level Q for each.
+IReadOnlyList&lt;Barcode&gt; labels = Barcode.QrSequence(manifest, 4, new QrOptions { ErrorCorrection = QrErrorCorrection.Q });
+foreach (Barcode label in labels)
+{
+    using Raster&lt;Gray8&gt; image = label.ToRaster(pixelsPerModule: 4);
+    Assert.True(image.Width &gt;= label.Modules.Width * 4);
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">count</code> is not 2 to 16.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>There are fewer bytes than symbols, or a part does not fit in a symbol.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Barcodes_Barcode_QrSequence_" data-uid="Egami.Barcodes.Barcode.QrSequence*"></a>
+
+  <h3 id="Egami_Barcodes_Barcode_QrSequence_System_String_System_Int32_Egami_Barcodes_QrOptions_" data-uid="Egami.Barcodes.Barcode.QrSequence(System.String,System.Int32,Egami.Barcodes.QrOptions)">
+  QrSequence(string, int, QrOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.QrSequence.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Splits text over a structured append sequence of 2 to 16 QR Codes (ISO/IEC 18004 8.2), each with its position, the number
+of symbols and the parity of the whole message, so that a reader can put the message back together. The text is written as
+<a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Qr_System_String_Egami_Barcodes_QrOptions_">Qr(string, QrOptions?)</a> writes it (ISO 8859-1, Shift JIS or UTF-8 with ECI 26) and cut between characters
+where the parts take about the same number of bits, each part split into its own segments; every part gets the options.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;Barcode&gt; QrSequence(string text, int count, QrOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+    <dt><code>count</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of symbols, 2 to 16.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Barcodes.QrOptions.html">QrOptions</a></dt>
+    <dd><p>The level, version and mask of every symbol, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Barcodes.QrOptions.html#Egami_Barcodes_QrOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Barcodes.Barcode.html">Barcode</a>&gt;</dt>
+    <dd><p>The symbols, in order.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Barcodes_Barcode_QrSequence_System_String_System_Int32_Egami_Barcodes_QrOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// One message over four QR Codes, each with its position, the count and the message's parity; level Q for each.
+IReadOnlyList&lt;Barcode&gt; labels = Barcode.QrSequence(manifest, 4, new QrOptions { ErrorCorrection = QrErrorCorrection.Q });
+foreach (Barcode label in labels)
+{
+    using Raster&lt;Gray8&gt; image = label.ToRaster(pixelsPerModule: 4);
+    Assert.True(image.Width &gt;= label.Modules.Width * 4);
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">count</code> is not 2 to 16.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The text has fewer characters than symbols, or a part does not fit in a symbol.</p>
 </dd>
   </dl>
 

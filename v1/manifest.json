@@ -767,6 +767,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.MacroPdf417Options.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.MacroPdf417Options.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.MacroPdf417Options",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.MacroPdf417Options.yml\" sourcestartlinenumber=\"1\">The Macro PDF417 control block fields <xref href=\"Egami.Barcodes.Barcode.Pdf417Sequence(System.String%2cSystem.Int32%2cEgami.Barcodes.Pdf417Options%2cEgami.Barcodes.MacroPdf417Options)\" data-throw-if-not-resolved=\"false\"></xref>\nwrites in every segment besides its index; every unset property is chosen automatically.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Barcodes.MicroPdf417Options.yml",
       "output": {
         ".html": {
@@ -862,6 +876,20 @@
       "IsMRef": true,
       "Title": "Egami.Barcodes.RmqrSize",
       "Summary": "<p sourcefile=\"api/Egami.Barcodes.RmqrSize.yml\" sourcestartlinenumber=\"1\">The 32 sizes of a Rectangular Micro QR Code (rMQR, ISO/IEC 23941), named by height and width in modules; the value is the\nversion, as <xref href=\"Egami.Barcodes.BarcodeResult.Version\" data-throw-if-not-resolved=\"false\"></xref> gives it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.StructuredAppend.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.StructuredAppend.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.StructuredAppend",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.StructuredAppend.yml\" sourcestartlinenumber=\"1\">Where a symbol stands in a structured append sequence: a QR Code part (ISO/IEC 18004 8.2) or a Macro PDF417 segment (ISO/IEC\n15438 Annex H). Each part is read as its own <xref href=\"Egami.Barcodes.BarcodeResult\" data-throw-if-not-resolved=\"false\"></xref>; <xref href=\"Egami.Barcodes.BarcodeResult.Join(System.Collections.Generic.IEnumerable%7bEgami.Barcodes.BarcodeResult%7d)\" data-throw-if-not-resolved=\"false\"></xref> puts a complete\nset back together.</p>\n"
     },
     {
       "type": "ManagedReference",

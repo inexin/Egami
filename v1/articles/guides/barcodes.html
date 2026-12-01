@@ -155,6 +155,20 @@ Barcode strip = Barcode.Rmqr(&quot;4711&quot;, new RmqrOptions { Size = RmqrSize
 Barcode gs1 = Barcode.Rmqr(Gs1.Parse(&quot;(01)09501101530003(10)AB12&quot;));
 
 using Raster&lt;Gray8&gt; image = lot.ToRaster(pixelsPerModule: 4);
+</code></pre><h3 id="qr-code-sequences">QR Code sequences</h3>
+<p><code>Barcode.QrSequence</code> splits a message too long for one QR Code, or one to print as several small symbols, over 2 to 16
+QR Codes (structured append, ISO/IEC 18004 8.2). Each symbol names its position, the number of symbols and the parity of the
+whole message, so that a reader can put the parts back in order and see that they belong together. The text is written as
+<code>Barcode.Qr</code> writes it and cut between characters where the parts take about the same number of bits; <code>QrOptions</code> applies
+to every part. A reader gives each part as its own result (see
+<a href="barcode-reading.html#structured-append-sequences">reading a sequence</a>).</p>
+<pre><code class="lang-csharp">// One message over four QR Codes, each with its position, the count and the message's parity; level Q for each.
+IReadOnlyList&lt;Barcode&gt; labels = Barcode.QrSequence(manifest, 4, new QrOptions { ErrorCorrection = QrErrorCorrection.Q });
+foreach (Barcode label in labels)
+{
+    using Raster&lt;Gray8&gt; image = label.ToRaster(pixelsPerModule: 4);
+    Assert.True(image.Width &gt;= label.Modules.Width * 4);
+}
 </code></pre><h2 id="data-matrix">Data Matrix</h2>
 <p><code>Barcode.DataMatrix</code> writes Data Matrix ECC 200 from text, bytes or GS1 element strings. The six encodation modes (ASCII,
 C40, Text, X12, EDIFACT and Base 256) are switched for the fewest codewords, and the symbol is the smallest that holds them.
@@ -184,6 +198,14 @@ Barcode ticket = Barcode.Pdf417(&quot;PASSENGER DOE/JANE  FLIGHT EG1234  SEAT 12
 // Six data columns and error level 5, or the compact form for a narrow space.
 Barcode wide = Barcode.Pdf417(&quot;PASSENGER DOE/JANE&quot;, new Pdf417Options { Columns = 6, ErrorLevel = 5 });
 Barcode compact = Barcode.Pdf417(&quot;PASSENGER DOE/JANE&quot;, new Pdf417Options { Compact = true });
+</code></pre>
+<p><code>Barcode.Pdf417Sequence</code> splits data over 2 to 99,999 Macro PDF417 segments (ISO/IEC 15438 Annex H). Each segment carries a
+control block with its index, a file ID the segments share and, by default, the number of segments; the last one is marked as
+such. <code>MacroPdf417Options</code> sets the file ID (by default 6 digits from a hash of the message), a file name, and whether the
+count is written. <code>Pdf417Options</code> applies to every segment.</p>
+<pre><code class="lang-csharp">// Three Macro PDF417 segments sharing a file ID and naming the file; four data columns each.
+IReadOnlyList&lt;Barcode&gt; segments = Barcode.Pdf417Sequence(log, 3, new Pdf417Options { Columns = 4 },
+    new MacroPdf417Options { FileId = &quot;100200&quot;, FileName = &quot;sensors.log&quot; });
 </code></pre><h2 id="micropdf417">MicroPDF417</h2>
 <p><code>Barcode.MicroPdf417</code> writes MicroPDF417 (ISO/IEC 24728) from text or bytes, for small items where PDF417 would be too
 large: PDF417's codewords and compaction in 1 to 4 data columns, without start and stop patterns. Row address patterns on

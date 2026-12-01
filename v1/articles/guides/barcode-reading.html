@@ -196,6 +196,23 @@ foreach (BarcodeResult parcel in parcels)
 {
     Console.WriteLine($&quot;{parcel.Text} (inverted: {parcel.Inverted}, mirrored: {parcel.Mirrored})&quot;);
 }
+</code></pre><h2 id="structured-append-sequences">Structured append sequences</h2>
+<p>A QR Code part of a sequence or a Macro PDF417 segment reads as its own result, with its own text, and
+<code>BarcodeResult.StructuredAppend</code> says where it stands: its position from 0, the number of parts (always for QR Code; for
+Macro PDF417 when the segment names it), the ID the parts share (the QR parity, or the PDF417 file ID), whether it is the last
+part and any file name. <code>BarcodeResult.Join</code> takes the parts in any order, from one image or several, and returns one result
+with the whole message, or <code>null</code> while a part is missing or the parts come from different sequences. A part read twice is
+used once.</p>
+<pre><code class="lang-csharp">// Each part reads as its own result with its place in the sequence; Join puts a complete set back together in order
+// (null while a part is missing).
+IReadOnlyList&lt;BarcodeResult&gt; parts = sheet.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Qr });
+foreach (BarcodeResult part in parts)
+{
+    Console.WriteLine($&quot;part {part.StructuredAppend?.Position + 1} of {part.StructuredAppend?.Count}: {part.Text}&quot;);
+}
+
+BarcodeResult? shipment = BarcodeResult.Join(parts);
+Console.WriteLine(shipment?.Text ?? &quot;incomplete&quot;);
 </code></pre><h2 id="gs1-data-eci-and-add-ons">GS1 data, ECI and add-ons</h2>
 <p>GS1 symbols (GS1-128, GS1 QR Code, GS1 Data Matrix) come back with their element strings in <code>Gs1</code>, each with its AI, title and
 value, and <code>Text</code> in the human-readable form with the AIs in parentheses. A symbol that names an Extended Channel

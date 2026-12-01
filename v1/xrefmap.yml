@@ -1617,6 +1617,31 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.Barcode.Pdf417
   nameWithType: Barcode.Pdf417
+- uid: Egami.Barcodes.Barcode.Pdf417Sequence(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Barcodes.Pdf417Options,Egami.Barcodes.MacroPdf417Options)
+  name: Pdf417Sequence(ReadOnlySpan<byte>, int, Pdf417Options?, MacroPdf417Options?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Pdf417Sequence_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options_
+  commentId: M:Egami.Barcodes.Barcode.Pdf417Sequence(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Barcodes.Pdf417Options,Egami.Barcodes.MacroPdf417Options)
+  name.vb: Pdf417Sequence(ReadOnlySpan(Of Byte), Integer, Pdf417Options, MacroPdf417Options)
+  fullName: Egami.Barcodes.Barcode.Pdf417Sequence(System.ReadOnlySpan<byte>, int, Egami.Barcodes.Pdf417Options?, Egami.Barcodes.MacroPdf417Options?)
+  fullName.vb: Egami.Barcodes.Barcode.Pdf417Sequence(System.ReadOnlySpan(Of Byte), Integer, Egami.Barcodes.Pdf417Options, Egami.Barcodes.MacroPdf417Options)
+  nameWithType: Barcode.Pdf417Sequence(ReadOnlySpan<byte>, int, Pdf417Options?, MacroPdf417Options?)
+  nameWithType.vb: Barcode.Pdf417Sequence(ReadOnlySpan(Of Byte), Integer, Pdf417Options, MacroPdf417Options)
+- uid: Egami.Barcodes.Barcode.Pdf417Sequence(System.String,System.Int32,Egami.Barcodes.Pdf417Options,Egami.Barcodes.MacroPdf417Options)
+  name: Pdf417Sequence(string, int, Pdf417Options?, MacroPdf417Options?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Pdf417Sequence_System_String_System_Int32_Egami_Barcodes_Pdf417Options_Egami_Barcodes_MacroPdf417Options_
+  commentId: M:Egami.Barcodes.Barcode.Pdf417Sequence(System.String,System.Int32,Egami.Barcodes.Pdf417Options,Egami.Barcodes.MacroPdf417Options)
+  name.vb: Pdf417Sequence(String, Integer, Pdf417Options, MacroPdf417Options)
+  fullName: Egami.Barcodes.Barcode.Pdf417Sequence(string, int, Egami.Barcodes.Pdf417Options?, Egami.Barcodes.MacroPdf417Options?)
+  fullName.vb: Egami.Barcodes.Barcode.Pdf417Sequence(String, Integer, Egami.Barcodes.Pdf417Options, Egami.Barcodes.MacroPdf417Options)
+  nameWithType: Barcode.Pdf417Sequence(string, int, Pdf417Options?, MacroPdf417Options?)
+  nameWithType.vb: Barcode.Pdf417Sequence(String, Integer, Pdf417Options, MacroPdf417Options)
+- uid: Egami.Barcodes.Barcode.Pdf417Sequence*
+  name: Pdf417Sequence
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Pdf417Sequence_
+  commentId: Overload:Egami.Barcodes.Barcode.Pdf417Sequence
+  isSpec: "True"
+  fullName: Egami.Barcodes.Barcode.Pdf417Sequence
+  nameWithType: Barcode.Pdf417Sequence
 - uid: Egami.Barcodes.Barcode.Qr(System.Collections.Generic.IReadOnlyList{Egami.Barcodes.Gs1ElementString},Egami.Barcodes.QrOptions)
   name: Qr(IReadOnlyList<Gs1ElementString>, QrOptions?)
   href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Qr_System_Collections_Generic_IReadOnlyList_Egami_Barcodes_Gs1ElementString__Egami_Barcodes_QrOptions_
@@ -1651,6 +1676,31 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.Barcode.Qr
   nameWithType: Barcode.Qr
+- uid: Egami.Barcodes.Barcode.QrSequence(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Barcodes.QrOptions)
+  name: QrSequence(ReadOnlySpan<byte>, int, QrOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_QrSequence_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Barcodes_QrOptions_
+  commentId: M:Egami.Barcodes.Barcode.QrSequence(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Barcodes.QrOptions)
+  name.vb: QrSequence(ReadOnlySpan(Of Byte), Integer, QrOptions)
+  fullName: Egami.Barcodes.Barcode.QrSequence(System.ReadOnlySpan<byte>, int, Egami.Barcodes.QrOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.QrSequence(System.ReadOnlySpan(Of Byte), Integer, Egami.Barcodes.QrOptions)
+  nameWithType: Barcode.QrSequence(ReadOnlySpan<byte>, int, QrOptions?)
+  nameWithType.vb: Barcode.QrSequence(ReadOnlySpan(Of Byte), Integer, QrOptions)
+- uid: Egami.Barcodes.Barcode.QrSequence(System.String,System.Int32,Egami.Barcodes.QrOptions)
+  name: QrSequence(string, int, QrOptions?)
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_QrSequence_System_String_System_Int32_Egami_Barcodes_QrOptions_
+  commentId: M:Egami.Barcodes.Barcode.QrSequence(System.String,System.Int32,Egami.Barcodes.QrOptions)
+  name.vb: QrSequence(String, Integer, QrOptions)
+  fullName: Egami.Barcodes.Barcode.QrSequence(string, int, Egami.Barcodes.QrOptions?)
+  fullName.vb: Egami.Barcodes.Barcode.QrSequence(String, Integer, Egami.Barcodes.QrOptions)
+  nameWithType: Barcode.QrSequence(string, int, QrOptions?)
+  nameWithType.vb: Barcode.QrSequence(String, Integer, QrOptions)
+- uid: Egami.Barcodes.Barcode.QrSequence*
+  name: QrSequence
+  href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_QrSequence_
+  commentId: Overload:Egami.Barcodes.Barcode.QrSequence
+  isSpec: "True"
+  fullName: Egami.Barcodes.Barcode.QrSequence
+  nameWithType: Barcode.QrSequence
 - uid: Egami.Barcodes.Barcode.QuietZone
   name: QuietZone
   href: api/Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_QuietZone
@@ -2401,6 +2451,22 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeResult.Inverted
   nameWithType: BarcodeResult.Inverted
+- uid: Egami.Barcodes.BarcodeResult.Join(System.Collections.Generic.IEnumerable{Egami.Barcodes.BarcodeResult})
+  name: Join(IEnumerable<BarcodeResult>)
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Join_System_Collections_Generic_IEnumerable_Egami_Barcodes_BarcodeResult__
+  commentId: M:Egami.Barcodes.BarcodeResult.Join(System.Collections.Generic.IEnumerable{Egami.Barcodes.BarcodeResult})
+  name.vb: Join(IEnumerable(Of BarcodeResult))
+  fullName: Egami.Barcodes.BarcodeResult.Join(System.Collections.Generic.IEnumerable<Egami.Barcodes.BarcodeResult>)
+  fullName.vb: Egami.Barcodes.BarcodeResult.Join(System.Collections.Generic.IEnumerable(Of Egami.Barcodes.BarcodeResult))
+  nameWithType: BarcodeResult.Join(IEnumerable<BarcodeResult>)
+  nameWithType.vb: BarcodeResult.Join(IEnumerable(Of BarcodeResult))
+- uid: Egami.Barcodes.BarcodeResult.Join*
+  name: Join
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Join_
+  commentId: Overload:Egami.Barcodes.BarcodeResult.Join
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeResult.Join
+  nameWithType: BarcodeResult.Join
 - uid: Egami.Barcodes.BarcodeResult.Mirrored
   name: Mirrored
   href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Mirrored
@@ -2414,6 +2480,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodeResult.Mirrored
   nameWithType: BarcodeResult.Mirrored
+- uid: Egami.Barcodes.BarcodeResult.StructuredAppend
+  name: StructuredAppend
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_StructuredAppend
+  commentId: P:Egami.Barcodes.BarcodeResult.StructuredAppend
+  fullName: Egami.Barcodes.BarcodeResult.StructuredAppend
+  nameWithType: BarcodeResult.StructuredAppend
+- uid: Egami.Barcodes.BarcodeResult.StructuredAppend*
+  name: StructuredAppend
+  href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_StructuredAppend_
+  commentId: Overload:Egami.Barcodes.BarcodeResult.StructuredAppend
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeResult.StructuredAppend
+  nameWithType: BarcodeResult.StructuredAppend
 - uid: Egami.Barcodes.BarcodeResult.SymbolSize
   name: SymbolSize
   href: api/Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_SymbolSize
@@ -3177,6 +3256,64 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.JapanPostOptions.TruncateAddress
   nameWithType: JapanPostOptions.TruncateAddress
+- uid: Egami.Barcodes.MacroPdf417Options
+  name: MacroPdf417Options
+  href: api/Egami.Barcodes.MacroPdf417Options.html
+  commentId: T:Egami.Barcodes.MacroPdf417Options
+  fullName: Egami.Barcodes.MacroPdf417Options
+  nameWithType: MacroPdf417Options
+- uid: Egami.Barcodes.MacroPdf417Options.Default
+  name: Default
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_Default
+  commentId: P:Egami.Barcodes.MacroPdf417Options.Default
+  fullName: Egami.Barcodes.MacroPdf417Options.Default
+  nameWithType: MacroPdf417Options.Default
+- uid: Egami.Barcodes.MacroPdf417Options.Default*
+  name: Default
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_Default_
+  commentId: Overload:Egami.Barcodes.MacroPdf417Options.Default
+  isSpec: "True"
+  fullName: Egami.Barcodes.MacroPdf417Options.Default
+  nameWithType: MacroPdf417Options.Default
+- uid: Egami.Barcodes.MacroPdf417Options.FileId
+  name: FileId
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_FileId
+  commentId: P:Egami.Barcodes.MacroPdf417Options.FileId
+  fullName: Egami.Barcodes.MacroPdf417Options.FileId
+  nameWithType: MacroPdf417Options.FileId
+- uid: Egami.Barcodes.MacroPdf417Options.FileId*
+  name: FileId
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_FileId_
+  commentId: Overload:Egami.Barcodes.MacroPdf417Options.FileId
+  isSpec: "True"
+  fullName: Egami.Barcodes.MacroPdf417Options.FileId
+  nameWithType: MacroPdf417Options.FileId
+- uid: Egami.Barcodes.MacroPdf417Options.FileName
+  name: FileName
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_FileName
+  commentId: P:Egami.Barcodes.MacroPdf417Options.FileName
+  fullName: Egami.Barcodes.MacroPdf417Options.FileName
+  nameWithType: MacroPdf417Options.FileName
+- uid: Egami.Barcodes.MacroPdf417Options.FileName*
+  name: FileName
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_FileName_
+  commentId: Overload:Egami.Barcodes.MacroPdf417Options.FileName
+  isSpec: "True"
+  fullName: Egami.Barcodes.MacroPdf417Options.FileName
+  nameWithType: MacroPdf417Options.FileName
+- uid: Egami.Barcodes.MacroPdf417Options.SegmentCount
+  name: SegmentCount
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_SegmentCount
+  commentId: P:Egami.Barcodes.MacroPdf417Options.SegmentCount
+  fullName: Egami.Barcodes.MacroPdf417Options.SegmentCount
+  nameWithType: MacroPdf417Options.SegmentCount
+- uid: Egami.Barcodes.MacroPdf417Options.SegmentCount*
+  name: SegmentCount
+  href: api/Egami.Barcodes.MacroPdf417Options.html#Egami_Barcodes_MacroPdf417Options_SegmentCount_
+  commentId: Overload:Egami.Barcodes.MacroPdf417Options.SegmentCount
+  isSpec: "True"
+  fullName: Egami.Barcodes.MacroPdf417Options.SegmentCount
+  nameWithType: MacroPdf417Options.SegmentCount
 - uid: Egami.Barcodes.MicroPdf417Options
   name: MicroPdf417Options
   href: api/Egami.Barcodes.MicroPdf417Options.html
@@ -3656,6 +3793,77 @@ references:
   commentId: F:Egami.Barcodes.RmqrSize.R9x99
   fullName: Egami.Barcodes.RmqrSize.R9x99
   nameWithType: RmqrSize.R9x99
+- uid: Egami.Barcodes.StructuredAppend
+  name: StructuredAppend
+  href: api/Egami.Barcodes.StructuredAppend.html
+  commentId: T:Egami.Barcodes.StructuredAppend
+  fullName: Egami.Barcodes.StructuredAppend
+  nameWithType: StructuredAppend
+- uid: Egami.Barcodes.StructuredAppend.Count
+  name: Count
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_Count
+  commentId: P:Egami.Barcodes.StructuredAppend.Count
+  fullName: Egami.Barcodes.StructuredAppend.Count
+  nameWithType: StructuredAppend.Count
+- uid: Egami.Barcodes.StructuredAppend.Count*
+  name: Count
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_Count_
+  commentId: Overload:Egami.Barcodes.StructuredAppend.Count
+  isSpec: "True"
+  fullName: Egami.Barcodes.StructuredAppend.Count
+  nameWithType: StructuredAppend.Count
+- uid: Egami.Barcodes.StructuredAppend.FileName
+  name: FileName
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_FileName
+  commentId: P:Egami.Barcodes.StructuredAppend.FileName
+  fullName: Egami.Barcodes.StructuredAppend.FileName
+  nameWithType: StructuredAppend.FileName
+- uid: Egami.Barcodes.StructuredAppend.FileName*
+  name: FileName
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_FileName_
+  commentId: Overload:Egami.Barcodes.StructuredAppend.FileName
+  isSpec: "True"
+  fullName: Egami.Barcodes.StructuredAppend.FileName
+  nameWithType: StructuredAppend.FileName
+- uid: Egami.Barcodes.StructuredAppend.Id
+  name: Id
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_Id
+  commentId: P:Egami.Barcodes.StructuredAppend.Id
+  fullName: Egami.Barcodes.StructuredAppend.Id
+  nameWithType: StructuredAppend.Id
+- uid: Egami.Barcodes.StructuredAppend.Id*
+  name: Id
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_Id_
+  commentId: Overload:Egami.Barcodes.StructuredAppend.Id
+  isSpec: "True"
+  fullName: Egami.Barcodes.StructuredAppend.Id
+  nameWithType: StructuredAppend.Id
+- uid: Egami.Barcodes.StructuredAppend.IsLast
+  name: IsLast
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_IsLast
+  commentId: P:Egami.Barcodes.StructuredAppend.IsLast
+  fullName: Egami.Barcodes.StructuredAppend.IsLast
+  nameWithType: StructuredAppend.IsLast
+- uid: Egami.Barcodes.StructuredAppend.IsLast*
+  name: IsLast
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_IsLast_
+  commentId: Overload:Egami.Barcodes.StructuredAppend.IsLast
+  isSpec: "True"
+  fullName: Egami.Barcodes.StructuredAppend.IsLast
+  nameWithType: StructuredAppend.IsLast
+- uid: Egami.Barcodes.StructuredAppend.Position
+  name: Position
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_Position
+  commentId: P:Egami.Barcodes.StructuredAppend.Position
+  fullName: Egami.Barcodes.StructuredAppend.Position
+  nameWithType: StructuredAppend.Position
+- uid: Egami.Barcodes.StructuredAppend.Position*
+  name: Position
+  href: api/Egami.Barcodes.StructuredAppend.html#Egami_Barcodes_StructuredAppend_Position_
+  commentId: Overload:Egami.Barcodes.StructuredAppend.Position
+  isSpec: "True"
+  fullName: Egami.Barcodes.StructuredAppend.Position
+  nameWithType: StructuredAppend.Position
 - uid: Egami.ChromaDownsampling
   name: ChromaDownsampling
   href: api/Egami.ChromaDownsampling.html
