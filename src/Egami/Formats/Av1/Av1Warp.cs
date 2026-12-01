@@ -1,7 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
+
+using Egami.Simd;
 
 namespace Egami.Formats.Av1;
 
@@ -136,9 +137,9 @@ internal static class Av1Warp
         sy4 &= ~((1 << ReduceBits) - 1);
         bool inside = ix4 - 7 >= 0 && ix4 + 7 < width;
         int half0 = 1 << (round0 - 1);
-        if (Ssse3.IsSupported && inside && w >= 8)
+        if (Simd128.IsSupported && inside && w >= 8)
         {
-            BlockSsse3(reference, stride, height, ix4, iy4, sx4, sy4, alpha, beta, gamma, delta, round0, round1, pred, predOffset, predStride, h);
+            Block128(reference, stride, height, ix4, iy4, sx4, sy4, alpha, beta, gamma, delta, round0, round1, pred, predOffset, predStride, h);
             return;
         }
 
@@ -187,7 +188,7 @@ internal static class Av1Warp
     /// <see cref="Block"/> for a block whose source columns lie inside the reference, eight columns at a time: each output is a
     /// dot product of eight samples with its own filter row (pmaddwd, then two horizontal adds).
     /// </summary>
-    private static void BlockSsse3<T>(T[] reference, int stride, int height, int ix4, int iy4, int sx4, int sy4, int alpha, int beta,
+    private static void Block128<T>(T[] reference, int stride, int height, int ix4, int iy4, int sx4, int sy4, int alpha, int beta,
         int gamma, int delta, int round0, int round1, int[] pred, int predOffset, int predStride, int h)
         where T : unmanaged
     {
@@ -204,7 +205,7 @@ internal static class Av1Warp
             ref T row = ref Unsafe.Add(ref samples, (Math.Clamp(iy4 + k, 0, height - 1) * stride) + ix4 - 7);
             int sx = sx4 + (beta * (k + 4));
             (Vector128<int> lo, Vector128<int> hi) = DotRow(ref row, ref taps, sx, alpha);
-            rows[k + 7] = Sse2.PackSignedSaturate(Vector128.ShiftRightArithmetic(lo + half0, round0), Vector128.ShiftRightArithmetic(hi + half0, round0));
+            rows[k + 7] = Simd128.PackSignedSaturate(Vector128.ShiftRightArithmetic(lo + half0, round0), Vector128.ShiftRightArithmetic(hi + half0, round0));
         }
 
         rows[15] = Vector128<short>.Zero;
@@ -224,21 +225,21 @@ internal static class Av1Warp
     /// <summary>Turns eight rows of eight 16-bit values into columns: column l goes to <paramref name="tmp"/> at l * 16 + <paramref name="at"/>.</summary>
     private static void Columns(ReadOnlySpan<Vector128<short>> a, Span<short> tmp, int at)
     {
-        Vector128<short> t0 = Sse2.UnpackLow(a[0], a[1]), t1 = Sse2.UnpackHigh(a[0], a[1]), t2 = Sse2.UnpackLow(a[2], a[3]), t3 = Sse2.UnpackHigh(a[2], a[3]);
-        Vector128<short> t4 = Sse2.UnpackLow(a[4], a[5]), t5 = Sse2.UnpackHigh(a[4], a[5]), t6 = Sse2.UnpackLow(a[6], a[7]), t7 = Sse2.UnpackHigh(a[6], a[7]);
-        Vector128<int> u0 = Sse2.UnpackLow(t0.AsInt32(), t2.AsInt32()), u1 = Sse2.UnpackHigh(t0.AsInt32(), t2.AsInt32());
-        Vector128<int> u2 = Sse2.UnpackLow(t1.AsInt32(), t3.AsInt32()), u3 = Sse2.UnpackHigh(t1.AsInt32(), t3.AsInt32());
-        Vector128<int> u4 = Sse2.UnpackLow(t4.AsInt32(), t6.AsInt32()), u5 = Sse2.UnpackHigh(t4.AsInt32(), t6.AsInt32());
-        Vector128<int> u6 = Sse2.UnpackLow(t5.AsInt32(), t7.AsInt32()), u7 = Sse2.UnpackHigh(t5.AsInt32(), t7.AsInt32());
+        Vector128<short> t0 = Simd128.ZipLow(a[0], a[1]), t1 = Simd128.ZipHigh(a[0], a[1]), t2 = Simd128.ZipLow(a[2], a[3]), t3 = Simd128.ZipHigh(a[2], a[3]);
+        Vector128<short> t4 = Simd128.ZipLow(a[4], a[5]), t5 = Simd128.ZipHigh(a[4], a[5]), t6 = Simd128.ZipLow(a[6], a[7]), t7 = Simd128.ZipHigh(a[6], a[7]);
+        Vector128<int> u0 = Simd128.ZipLow(t0.AsInt32(), t2.AsInt32()), u1 = Simd128.ZipHigh(t0.AsInt32(), t2.AsInt32());
+        Vector128<int> u2 = Simd128.ZipLow(t1.AsInt32(), t3.AsInt32()), u3 = Simd128.ZipHigh(t1.AsInt32(), t3.AsInt32());
+        Vector128<int> u4 = Simd128.ZipLow(t4.AsInt32(), t6.AsInt32()), u5 = Simd128.ZipHigh(t4.AsInt32(), t6.AsInt32());
+        Vector128<int> u6 = Simd128.ZipLow(t5.AsInt32(), t7.AsInt32()), u7 = Simd128.ZipHigh(t5.AsInt32(), t7.AsInt32());
         ref short to = ref MemoryMarshal.GetReference(tmp);
-        Sse2.UnpackLow(u0.AsInt64(), u4.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)at);
-        Sse2.UnpackHigh(u0.AsInt64(), u4.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(16 + at));
-        Sse2.UnpackLow(u1.AsInt64(), u5.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(32 + at));
-        Sse2.UnpackHigh(u1.AsInt64(), u5.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(48 + at));
-        Sse2.UnpackLow(u2.AsInt64(), u6.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(64 + at));
-        Sse2.UnpackHigh(u2.AsInt64(), u6.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(80 + at));
-        Sse2.UnpackLow(u3.AsInt64(), u7.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(96 + at));
-        Sse2.UnpackHigh(u3.AsInt64(), u7.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(112 + at));
+        Simd128.ZipLow(u0.AsInt64(), u4.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)at);
+        Simd128.ZipHigh(u0.AsInt64(), u4.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(16 + at));
+        Simd128.ZipLow(u1.AsInt64(), u5.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(32 + at));
+        Simd128.ZipHigh(u1.AsInt64(), u5.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(48 + at));
+        Simd128.ZipLow(u2.AsInt64(), u6.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(64 + at));
+        Simd128.ZipHigh(u2.AsInt64(), u6.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(80 + at));
+        Simd128.ZipLow(u3.AsInt64(), u7.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(96 + at));
+        Simd128.ZipHigh(u3.AsInt64(), u7.AsInt64()).AsInt16().StoreUnsafe(ref to, (nuint)(112 + at));
     }
 
     /// <summary>
@@ -253,8 +254,8 @@ internal static class Av1Warp
         Vector128<int> d2 = Dot(ref source, 2 * step, ref taps, phase + (2 * phaseStep)), d3 = Dot(ref source, 3 * step, ref taps, phase + (3 * phaseStep));
         Vector128<int> d4 = Dot(ref source, 4 * step, ref taps, phase + (4 * phaseStep)), d5 = Dot(ref source, 5 * step, ref taps, phase + (5 * phaseStep));
         Vector128<int> d6 = Dot(ref source, 6 * step, ref taps, phase + (6 * phaseStep)), d7 = Dot(ref source, 7 * step, ref taps, phase + (7 * phaseStep));
-        return (Ssse3.HorizontalAdd(Ssse3.HorizontalAdd(d0, d1), Ssse3.HorizontalAdd(d2, d3)),
-            Ssse3.HorizontalAdd(Ssse3.HorizontalAdd(d4, d5), Ssse3.HorizontalAdd(d6, d7)));
+        return (Simd128.HorizontalAdd(Simd128.HorizontalAdd(d0, d1), Simd128.HorizontalAdd(d2, d3)),
+            Simd128.HorizontalAdd(Simd128.HorizontalAdd(d4, d5), Simd128.HorizontalAdd(d6, d7)));
     }
 
     /// <summary>
@@ -266,22 +267,22 @@ internal static class Av1Warp
     {
         // Samples 0 to 7, and 8 to 14 (loaded from 7, so nothing past the fifteenth is read).
         Vector128<sbyte> a = Av1Samples.Load8(ref row, 0).AsSByte();
-        Vector128<sbyte> b = Sse2.ShiftRightLogical128BitLane(Av1Samples.Load8(ref row, 7).AsSByte(), 2);
-        Vector128<int> d0 = Dot(a, ref taps, phase), d1 = Dot(Ssse3.AlignRight(b, a, 2), ref taps, phase + phaseStep);
-        Vector128<int> d2 = Dot(Ssse3.AlignRight(b, a, 4), ref taps, phase + (2 * phaseStep)), d3 = Dot(Ssse3.AlignRight(b, a, 6), ref taps, phase + (3 * phaseStep));
-        Vector128<int> d4 = Dot(Ssse3.AlignRight(b, a, 8), ref taps, phase + (4 * phaseStep)), d5 = Dot(Ssse3.AlignRight(b, a, 10), ref taps, phase + (5 * phaseStep));
-        Vector128<int> d6 = Dot(Ssse3.AlignRight(b, a, 12), ref taps, phase + (6 * phaseStep)), d7 = Dot(Ssse3.AlignRight(b, a, 14), ref taps, phase + (7 * phaseStep));
-        return (Ssse3.HorizontalAdd(Ssse3.HorizontalAdd(d0, d1), Ssse3.HorizontalAdd(d2, d3)),
-            Ssse3.HorizontalAdd(Ssse3.HorizontalAdd(d4, d5), Ssse3.HorizontalAdd(d6, d7)));
+        Vector128<sbyte> b = Simd128.ShiftRightBytes(Av1Samples.Load8(ref row, 7).AsByte(), 2).AsSByte();
+        Vector128<int> d0 = Dot(a, ref taps, phase), d1 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 2).AsSByte(), ref taps, phase + phaseStep);
+        Vector128<int> d2 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 4).AsSByte(), ref taps, phase + (2 * phaseStep)), d3 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 6).AsSByte(), ref taps, phase + (3 * phaseStep));
+        Vector128<int> d4 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 8).AsSByte(), ref taps, phase + (4 * phaseStep)), d5 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 10).AsSByte(), ref taps, phase + (5 * phaseStep));
+        Vector128<int> d6 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 12).AsSByte(), ref taps, phase + (6 * phaseStep)), d7 = Dot(Simd128.AlignRight(b.AsByte(), a.AsByte(), 14).AsSByte(), ref taps, phase + (7 * phaseStep));
+        return (Simd128.HorizontalAdd(Simd128.HorizontalAdd(d0, d1), Simd128.HorizontalAdd(d2, d3)),
+            Simd128.HorizontalAdd(Simd128.HorizontalAdd(d4, d5), Simd128.HorizontalAdd(d6, d7)));
 
         static Vector128<int> Dot(Vector128<sbyte> samples, ref short taps, int phase) =>
-            Sse2.MultiplyAddAdjacent(samples.AsInt16(), Vector128.LoadUnsafe(ref taps, (nuint)((((phase + 512) >> 10) + 64) * 8)));
+            Simd128.MultiplyAddAdjacent(samples.AsInt16(), Vector128.LoadUnsafe(ref taps, (nuint)((((phase + 512) >> 10) + 64) * 8)));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<int> Dot<T>(ref T source, int at, ref short taps, int phase)
         where T : unmanaged =>
-        Sse2.MultiplyAddAdjacent(Av1Samples.Load8(ref source, at), Vector128.LoadUnsafe(ref taps, (nuint)((((phase + 512) >> 10) + 64) * 8)));
+        Simd128.MultiplyAddAdjacent(Av1Samples.Load8(ref source, at), Vector128.LoadUnsafe(ref taps, (nuint)((((phase + 512) >> 10) + 64) * 8)));
 
     private static long Round2Signed(long v, int n) => n == 0 ? v : v < 0 ? -((-v + (1L << (n - 1))) >> n) : (v + (1L << (n - 1))) >> n;
 

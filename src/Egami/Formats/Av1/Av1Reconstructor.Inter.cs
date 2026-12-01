@@ -1,4 +1,7 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
+
+using Egami.Simd;
 
 namespace Egami.Formats.Av1;
 
@@ -176,7 +179,7 @@ internal sealed partial class Av1Reconstructor<T>
     {
         int half = shift == 0 ? 0 : 1 << (shift - 1);
         int x0 = 0;
-        if (Vector256.IsHardwareAccelerated && w >= 8)
+        if (Av1Vectors.Wide && w >= 8)
         {
             Vector256<int> wa = Vector256.Create(w0), wb = Vector256.Create(w1), halfV = Vector256.Create(half), maxV = Vector256.Create(max);
             ref int a0 = ref a[0], b0 = ref b[0];
@@ -224,6 +227,30 @@ internal sealed partial class Av1Reconstructor<T>
             x0 = w & ~7;
         }
 
+        if (Simd128.IsSupported && w - x0 >= 4)
+        {
+            // Eight or four samples at a time: 4-wide blocks, and every block where 256-bit vectors are not accelerated.
+            Vector128<int> wa = Vector128.Create(w0), wb = Vector128.Create(w1), halfV = Vector128.Create(half), maxV = Vector128.Create(max);
+            ref int a0 = ref a[0], b0 = ref b[0];
+            ref T d0 = ref dst[0];
+
+            // A loop for each case, each inlined with its case a constant.
+            if (w1 == 0 && w0 == 1 && shift == 0)
+            {
+                Rows128(ref a0, ref b0, ref d0, 0, x0, w, h, at, stride, wa, wb, halfV, shift, maxV);
+            }
+            else if (w0 == 1 && w1 == 1)
+            {
+                Rows128(ref a0, ref b0, ref d0, 1, x0, w, h, at, stride, wa, wb, halfV, shift, maxV);
+            }
+            else
+            {
+                Rows128(ref a0, ref b0, ref d0, 2, x0, w, h, at, stride, wa, wb, halfV, shift, maxV);
+            }
+
+            x0 = w & ~3;
+        }
+
         for (int i = 0; i < h; i++)
         {
             for (int j = x0; j < w; j++)
@@ -232,6 +259,40 @@ internal sealed partial class Av1Reconstructor<T>
                 dst[at + (i * stride) + j] = Av1Samples.From<T>(Math.Clamp(v >> shift, 0, max));
             }
         }
+    }
+
+    /// <summary>The 128-bit rows of <see cref="Blend"/> from column x0, eight samples at a time and then four.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Rows128(ref int a0, ref int b0, ref T d0, int kind, int x0, int w, int h, int at, int stride, Vector128<int> wa, Vector128<int> wb, Vector128<int> half, int shift, Vector128<int> max)
+    {
+        for (int i = 0; i < h; i++)
+        {
+            int j = x0;
+            for (; j + 8 <= w; j += 8)
+            {
+                nuint k = (nuint)((i * w) + j);
+                Vector128<int> lo = Mix(ref a0, ref b0, k, kind, wa, wb, half, shift, max), hi = Mix(ref a0, ref b0, k + 4, kind, wa, wb, half, shift, max);
+                Av1Samples.Store8(ref d0, at + (i * stride) + j, Simd128.PackUnsignedSaturate(lo, hi));
+            }
+
+            if (j + 4 <= w)
+            {
+                Av1Samples.Store4(ref d0, at + (i * stride) + j, Av1Samples.Pack(Mix(ref a0, ref b0, (nuint)((i * w) + j), kind, wa, wb, half, shift, max)));
+            }
+        }
+    }
+
+    /// <summary>Four samples of <see cref="Blend"/>: a clamped copy (kind 0), an average (1) or a weighted sum (2).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Mix(ref int a0, ref int b0, nuint k, int kind, Vector128<int> wa, Vector128<int> wb, Vector128<int> half, int shift, Vector128<int> max)
+    {
+        Vector128<int> v = kind switch
+        {
+            0 => Vector128.LoadUnsafe(ref a0, k),
+            1 => Vector128.ShiftRightArithmetic(Vector128.LoadUnsafe(ref a0, k) + Vector128.LoadUnsafe(ref b0, k) + half, shift),
+            _ => Vector128.ShiftRightArithmetic((wa * Vector128.LoadUnsafe(ref a0, k)) + (wb * Vector128.LoadUnsafe(ref b0, k)) + half, shift),
+        };
+        return Vector128.Min(Vector128.Max(v, Vector128<int>.Zero), max);
     }
 
     /// <summary>Gets a reference frame's plane, which must hold the frame's own sample type (libaom refuses a reference of another bit depth).</summary>

@@ -76,6 +76,14 @@ Variable subsets.
   pyftsubset. `egami font subset --keep-variations --variation wght=700` follows. The `ArgumentException` for pins is gone;
   an avar version 2 mapping that a variable font cannot hold at the pins throws `NotSupportedException`.
 
+## Egami 1.6.0 (unreleased)
+
+- The AV1 decoder (AVIF, and AV1 video through Egami.Video) gained 128-bit vector forms of its inverse transforms, inter
+  prediction filters and blending, loop restoration (Wiener and self-guided) and film grain, and its warp filter runs on
+  Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2
+  turned off, 720p AV1 video decodes 1.3 to 2.4 times faster (most where loop restoration is on); with AVX2 the speed is as
+  before.
+
 ## Egami.Heic 1.6.0 (unreleased)
 
 - The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),

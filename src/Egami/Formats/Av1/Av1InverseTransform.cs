@@ -26,6 +26,8 @@ internal static partial class Av1InverseTransform
 
     private static ReadOnlySpan<int> Sinpi => Av1Tables.SinpiData.AsSpan(10, 5);
 
+    /// <summary>Whether vectors are used at all; tests turn them off to compare with the scalar path.</summary>
+    internal static bool UseVectors { get; set; } = true;
     /// <summary>
     /// Adds the inverse transform of a block's coefficients to the prediction at <paramref name="offset"/>.
     /// </summary>
@@ -66,13 +68,13 @@ internal static partial class Av1InverseTransform
         bool rect2 = w == 2 * h || h == 2 * w;
         int rowClamp = bitDepth + 8, colClamp = Math.Max(bitDepth + 6, 16);
         int max = (1 << bitDepth) - 1;
-        if (Vector128.IsHardwareAccelerated && bitDepth == 8 && (w == 4 || h == 4) && w <= 16 && h <= 16)
+        if (UseVectors && Vector128.IsHardwareAccelerated && bitDepth == 8 && (w == 4 || h == 4) && w <= 16 && h <= 16)
         {
             AddNarrow(coeffs, w, h, rect2, rowShift, new Types(rowType, colType), dst, offset, stride);
             return;
         }
 
-        if (Vector256.IsHardwareAccelerated && w >= 8 && h >= 8)
+        if (UseVectors && Av1Vectors.Wide && w >= 8 && h >= 8)
         {
             Types types = new(rowType, colType);
             if (bitDepth <= 10)
@@ -82,6 +84,22 @@ internal static partial class Av1InverseTransform
             else
             {
                 AddVector<Wide, TSample>(coeffs, w, h, codedW, codedH, rect2, rowShift, types, (rowClamp, rangeRow), (colClamp, rangeCol), dst, offset, stride, max);
+            }
+
+            return;
+        }
+
+        if (UseVectors && Vector128.IsHardwareAccelerated && w >= 8 && h >= 8)
+        {
+            // The same four lanes at a time, where 256-bit vectors are not accelerated (Arm64, or x86 without AVX2).
+            Types types = new(rowType, colType);
+            if (bitDepth <= 10)
+            {
+                AddVector128<Narrow, TSample>(coeffs, w, h, codedW, codedH, rect2, rowShift, types, (rowClamp, rangeRow), (colClamp, rangeCol), dst, offset, stride, max);
+            }
+            else
+            {
+                AddVector128<Wide, TSample>(coeffs, w, h, codedW, codedH, rect2, rowShift, types, (rowClamp, rangeRow), (colClamp, rangeCol), dst, offset, stride, max);
             }
 
             return;
@@ -164,8 +182,8 @@ internal static partial class Av1InverseTransform
     }
 
     /// <summary>
-    /// A butterfly (half_btf) on eight lanes: each weight times its input wrapping at 32 bits, as the scalar one multiplies, and
-    /// their sum rounded and shifted as if it were taken in 64 bits.
+    /// A butterfly (half_btf) on eight or four lanes: each weight times its input wrapping at 32 bits, as the scalar one
+    /// multiplies, and their sum rounded and shifted as if it were taken in 64 bits.
     /// </summary>
     internal interface IButterfly
     {
@@ -173,6 +191,11 @@ internal static partial class Av1InverseTransform
 
         /// <summary>Gets round_shift(w * x, bit) as if taken in 64 bits.</summary>
         static abstract Vector256<int> Scale(Vector256<int> x, int w, int bit);
+
+        static abstract Vector128<int> HalfBtf(int w0, Vector128<int> in0, int w1, Vector128<int> in1, int bit);
+
+        /// <summary>Gets round_shift(w * x, bit) as if taken in 64 bits.</summary>
+        static abstract Vector128<int> Scale(Vector128<int> x, int w, int bit);
     }
 
     /// <summary>A block's one-dimensional transform types (0 DCT, 1 ADST, 2 flipped ADST, 3 identity), across its rows and down its columns.</summary>
@@ -270,6 +293,93 @@ internal static partial class Av1InverseTransform
         }
 
         static (Vector256<int> Lo, Vector256<int> Hi) Bounds(int bits) => (Vector256.Create(-(1 << (bits - 1))), Vector256.Create((1 << (bits - 1)) - 1));
+    }
+
+    /// <summary>
+    /// <see cref="AddVector{T, TSample}"/> on 128-bit vectors, four rows and then four columns at a time.
+    /// </summary>
+    private static void AddVector128<T, TSample>(int[] coeffs, int w, int h, int codedW, int codedH, bool rect2, int rowShift, Types types, (int Clamp, int Range) row,
+        (int Clamp, int Range) column, TSample[] dst, int offset, int stride, int max)
+        where T : IButterfly
+        where TSample : unmanaged
+    {
+        Span<int> buf = stackalloc int[w * h];
+        Span<Vector128<int>> input = stackalloc Vector128<int>[64];
+        Span<Vector128<int>> output = stackalloc Vector128<int>[64];
+        ref int c0 = ref MemoryMarshal.GetArrayDataReference(coeffs);
+
+        // Rows, a lane each: the coefficients are stored column by column, so a column's four rows are adjacent.
+        (Vector128<int> lo, Vector128<int> hi) = Bounds(row.Clamp);
+        (Vector128<int> rangeLo, Vector128<int> rangeHi) = Bounds(row.Range);
+        buf[(codedH * w)..].Clear();
+        for (int r0 = 0; r0 < codedH; r0 += 4)
+        {
+            Vector128<int> any = Vector128<int>.Zero;
+            for (int c = 0; c < codedW; c++)
+            {
+                Vector128<int> v = Vector128.LoadUnsafe(ref c0, (nuint)((c * codedH) + r0));
+                if (rect2)
+                {
+                    v = Vector128.ShiftRightArithmetic((v * NewInvSqrt2) + Vector128.Create(1 << (NewSqrt2Bits - 1)), NewSqrt2Bits);
+                }
+
+                input[c] = Vector128.Min(Vector128.Max(v, lo), hi);
+                any |= v;
+            }
+
+            if (any == Vector128<int>.Zero)
+            {
+                buf.Slice(r0 * w, 4 * w).Clear();
+                continue;
+            }
+
+            input[codedW..w].Clear();
+            Transform<T>(types.Row, w, input[..w], output[..w], rangeLo, rangeHi);
+
+            // Four columns of four rows at a time, rounded and turned into four rows of four columns.
+            for (int c = 0; c < w; c += 4)
+            {
+                Transpose(output.Slice(c, 4), buf.Slice((r0 * w) + c), w, rowShift);
+            }
+        }
+
+        // Columns, a lane each, then the residual added four samples at a time.
+        (lo, hi) = Bounds(column.Clamp);
+        (rangeLo, rangeHi) = Bounds(column.Range);
+        ref int b0 = ref MemoryMarshal.GetReference(buf);
+        ref TSample d0 = ref MemoryMarshal.GetArrayDataReference(dst);
+        Vector128<int> round = Vector128.Create(8), top = Vector128.Create(max);
+        bool lrFlip = types.Row == 2, udFlip = types.Column == 2;
+        for (int col = 0; col < w; col += 4)
+        {
+            for (int r = 0; r < h; r++)
+            {
+                Vector128<int> v = lrFlip
+                    ? Vector128.Shuffle(Vector128.LoadUnsafe(ref b0, (nuint)((r * w) + w - 4 - col)), Vector128.Create(3, 2, 1, 0))
+                    : Vector128.LoadUnsafe(ref b0, (nuint)((r * w) + col));
+                input[r] = Vector128.Min(Vector128.Max(v, lo), hi);
+            }
+
+            Transform<T>(types.Column, h, input[..h], output[..h], rangeLo, rangeHi);
+            for (int r = 0; r < h; r++)
+            {
+                ref TSample at = ref Unsafe.Add(ref d0, offset + (r * stride) + col);
+                Vector128<int> prediction = Vector128.WidenLower(Av1Samples.Load4(ref at, 0).AsUInt16()).AsInt32();
+                Vector128<int> sum = prediction + Vector128.ShiftRightArithmetic(output[udFlip ? h - 1 - r : r] + round, 4);
+                sum = Vector128.Min(Vector128.Max(sum, Vector128<int>.Zero), top);
+                Vector128<ushort> samples = Av1Samples.Pack(sum);
+                if (Av1Samples.IsByte<TSample>())
+                {
+                    Unsafe.WriteUnaligned(ref Unsafe.As<TSample, byte>(ref at), Av1Samples.PackBytes(samples).AsUInt32().ToScalar());
+                }
+                else
+                {
+                    Unsafe.WriteUnaligned(ref Unsafe.As<TSample, byte>(ref at), samples.AsUInt64().ToScalar());
+                }
+            }
+        }
+
+        static (Vector128<int> Lo, Vector128<int> Hi) Bounds(int bits) => (Vector128.Create(-(1 << (bits - 1))), Vector128.Create((1 << (bits - 1)) - 1));
     }
 
     /// <summary>
@@ -518,6 +628,47 @@ internal static partial class Av1InverseTransform
         }
     }
 
+    private static void Transform<T>(int type1d, int n, ReadOnlySpan<Vector128<int>> input, Span<Vector128<int>> output, Vector128<int> lo, Vector128<int> hi)
+        where T : IButterfly
+    {
+        switch (type1d)
+        {
+            case 0:
+                switch (n)
+                {
+                    case 8: Dct8<T>(input, output, lo, hi); break;
+                    case 16: Dct16<T>(input, output, lo, hi); break;
+                    case 32: Dct32<T>(input, output, lo, hi); break;
+                    default: Dct64<T>(input, output, lo, hi); break;
+                }
+
+                break;
+            case 3:
+                for (int i = 0; i < n; i++)
+                {
+                    output[i] = n switch
+                    {
+                        8 => input[i] * 2,
+                        16 => T.Scale(input[i], NewSqrt2 * 2, NewSqrt2Bits),
+                        _ => input[i] * 4,
+                    };
+                }
+
+                break;
+            default:
+                if (n == 8)
+                {
+                    Adst8<T>(input, output, lo, hi);
+                }
+                else
+                {
+                    Adst16<T>(input, output, lo, hi);
+                }
+
+                break;
+        }
+    }
+
     /// <summary>
     /// The butterfly at 8 and 10 bits: its inputs are clamped to the stage's range (18 bits at most) and its weights are 12
     /// bits, so the products and their sum fit 32 bits.
@@ -531,6 +682,14 @@ internal static partial class Av1InverseTransform
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector256<int> Scale(Vector256<int> x, int w, int bit) =>
             Vector256.ShiftRightArithmetic((x * w) + Vector256.Create(1 << (bit - 1)), bit);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Vector128<int> HalfBtf(int w0, Vector128<int> in0, int w1, Vector128<int> in1, int bit) =>
+            Vector128.ShiftRightArithmetic((in0 * w0) + (in1 * w1) + Vector128.Create(1 << (bit - 1)), bit);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Vector128<int> Scale(Vector128<int> x, int w, int bit) =>
+            Vector128.ShiftRightArithmetic((x * w) + Vector128.Create(1 << (bit - 1)), bit);
     }
 
     /// <summary>
@@ -551,6 +710,18 @@ internal static partial class Av1InverseTransform
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector256<int> Scale(Vector256<int> x, int w, int bit) =>
             (Vector256.ShiftRightArithmetic(x, bit) * w) + Vector256.ShiftRightArithmetic(((x & Vector256.Create((1 << bit) - 1)) * w) + Vector256.Create(1 << (bit - 1)), bit);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Vector128<int> HalfBtf(int w0, Vector128<int> in0, int w1, Vector128<int> in1, int bit)
+        {
+            Vector128<int> p0 = in0 * w0, p1 = in1 * w1, low = Vector128.Create((1 << bit) - 1);
+            Vector128<int> carry = Vector128.ShiftRightArithmetic((p0 & low) + (p1 & low) + Vector128.Create(1 << (bit - 1)), bit);
+            return Vector128.ShiftRightArithmetic(p0, bit) + Vector128.ShiftRightArithmetic(p1, bit) + carry;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Vector128<int> Scale(Vector128<int> x, int w, int bit) =>
+            (Vector128.ShiftRightArithmetic(x, bit) * w) + Vector128.ShiftRightArithmetic(((x & Vector128.Create((1 << bit) - 1)) * w) + Vector128.Create(1 << (bit - 1)), bit);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

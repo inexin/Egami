@@ -425,13 +425,38 @@ internal static class Av1FilmGrainSynthesis
         }
     }
 
-    /// <summary>Adds grain to a row of luma: each sample plus Round2(scaling[sample] * grain, shift), clamped; eight a step on AVX2.</summary>
+    /// <summary>Loads four samples at <paramref name="x"/> as 32-bit lanes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Load4<T>(ref T p, int x)
+        where T : unmanaged
+    {
+        ref T at = ref Unsafe.Add(ref p, x);
+        return typeof(T) == typeof(byte)
+            ? Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<uint>(ref Unsafe.As<T, byte>(ref at))).AsByte())).AsInt32()
+            : Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<T, byte>(ref at))).AsUInt16()).AsInt32();
+    }
+
+    /// <summary>Stores four 32-bit lanes, each a sample value, at <paramref name="x"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Store4<T>(Vector128<int> v, ref T p, int x)
+        where T : unmanaged => Av1Samples.Store4(ref p, x, Av1Samples.Pack(v));
+
+    /// <summary>The table's entries at four indices: what a gather loads, where there is none.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Lookup(ref int table, Vector128<int> index) =>
+        Vector128.Create(Unsafe.Add(ref table, index.GetElement(0)), Unsafe.Add(ref table, index.GetElement(1)),
+            Unsafe.Add(ref table, index.GetElement(2)), Unsafe.Add(ref table, index.GetElement(3)));
+
+    /// <summary>
+    /// Adds grain to a row of luma: each sample plus Round2(scaling[sample] * grain, shift), clamped; eight a step on AVX2, four
+    /// with 128-bit vectors.
+    /// </summary>
     private static unsafe void LumaRow<T>(ReadOnlySpan<int> grains, ReadOnlySpan<T> source, Span<T> line, int[] scaling, int shift, int minValue, int maxValue)
         where T : unmanaged
     {
         int half = (1 << shift) >> 1;
         int x = 0;
-        if (Avx2.IsSupported)
+        if (Av1Vectors.Wide)
         {
             ref int g0 = ref MemoryMarshal.GetReference(grains);
             ref T s0 = ref MemoryMarshal.GetReference(source), d0 = ref MemoryMarshal.GetReference(line);
@@ -444,6 +469,21 @@ internal static class Av1FilmGrainSynthesis
                     Vector256<int> noise = Vector256.ShiftRightArithmetic((Avx2.GatherVector256(table, value, 4) * Vector256.LoadUnsafe(ref g0, (nuint)x)) + halfV, shift);
                     Store8(Vector256.Min(Vector256.Max(value + noise, minV), maxV), ref d0, x);
                 }
+            }
+        }
+        else if (Vector128.IsHardwareAccelerated)
+        {
+            ref int g0 = ref MemoryMarshal.GetReference(grains), t0 = ref MemoryMarshal.GetArrayDataReference(scaling);
+            ref T s0 = ref MemoryMarshal.GetReference(source), d0 = ref MemoryMarshal.GetReference(line);
+            Vector128<int> halfV = Vector128.Create(half), minV = Vector128.Create(minValue), maxV = Vector128.Create(maxValue);
+            for (; x + 4 <= line.Length; x += 4)
+            {
+                // The samples are the table's indices, so it is read with them straight away.
+                int v0 = ToInt(Unsafe.Add(ref s0, x)), v1 = ToInt(Unsafe.Add(ref s0, x + 1)), v2 = ToInt(Unsafe.Add(ref s0, x + 2)), v3 = ToInt(Unsafe.Add(ref s0, x + 3));
+                Vector128<int> value = Vector128.Create(v0, v1, v2, v3);
+                Vector128<int> scale = Vector128.Create(Unsafe.Add(ref t0, v0), Unsafe.Add(ref t0, v1), Unsafe.Add(ref t0, v2), Unsafe.Add(ref t0, v3));
+                Vector128<int> noise = Vector128.ShiftRightArithmetic((scale * Vector128.LoadUnsafe(ref g0, (nuint)x)) + halfV, shift);
+                Store4(Vector128.Min(Vector128.Max(value + noise, minV), maxV), ref d0, x);
             }
         }
 
@@ -491,9 +531,13 @@ internal static class Av1FilmGrainSynthesis
         {
             int half = (1 << shift) >> 1;
             int x = 0;
-            if (Avx2.IsSupported)
+            if (Av1Vectors.Wide)
             {
                 x = AddRowVector(grains, source, line, lumaLine, sx, fromLuma, lumaMult, mult, offset, pixelMax, scaling, shift, minValue, maxValue);
+            }
+            else if (Vector128.IsHardwareAccelerated)
+            {
+                x = AddRowVector128(grains, source, line, lumaLine, sx, fromLuma, lumaMult, mult, offset, pixelMax, scaling, shift, minValue, maxValue);
             }
 
             for (; x < line.Length; x++)
@@ -539,6 +583,42 @@ internal static class Av1FilmGrainSynthesis
                     Vector256<int> noise = Vector256.ShiftRightArithmetic((Avx2.GatherVector256(table, value, 4) * Vector256.LoadUnsafe(ref g0, (nuint)x)) + halfV, shift);
                     Store8(Vector256.Min(Vector256.Max(src + noise, minV), maxV), ref d0, x);
                 }
+            }
+
+            return x;
+        }
+
+        // AddRowVector four samples a step, the scaling looked up lane by lane.
+        static int AddRowVector128(ReadOnlySpan<int> grains, ReadOnlySpan<T> source, Span<T> line, ReadOnlySpan<T> lumaLine, int sx,
+            bool fromLuma, int lumaMult, int mult, int offset, int pixelMax, int[] scaling, int shift, int minValue, int maxValue)
+        {
+            ref int g0 = ref MemoryMarshal.GetReference(grains), t0 = ref MemoryMarshal.GetArrayDataReference(scaling);
+            ref T s0 = ref MemoryMarshal.GetReference(source), l0 = ref MemoryMarshal.GetReference(lumaLine), d0 = ref MemoryMarshal.GetReference(line);
+            Vector128<int> halfV = Vector128.Create((1 << shift) >> 1), minV = Vector128.Create(minValue), maxV = Vector128.Create(maxValue);
+            Vector128<int> lumaMultV = Vector128.Create(lumaMult), multV = Vector128.Create(mult), offsetV = Vector128.Create(offset);
+            Vector128<int> pixelMaxV = Vector128.Create(pixelMax), low = Vector128.Create(0xFFFF), one = Vector128.Create(1);
+            int x = 0;
+            for (; x + 4 <= line.Length && (x + 4) << sx <= lumaLine.Length; x += 4)
+            {
+                Vector128<int> average;
+                if (sx != 0)
+                {
+                    // Each 32-bit lane holds a pair of luma samples.
+                    Vector128<int> pairs = typeof(T) == typeof(byte)
+                        ? Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<T, byte>(ref Unsafe.Add(ref l0, 2 * x)))).AsByte()).AsInt32()
+                        : Vector128.LoadUnsafe(ref Unsafe.As<T, int>(ref Unsafe.Add(ref l0, 2 * x)));
+                    average = Vector128.ShiftRightArithmetic((pairs & low) + Vector128.ShiftRightLogical(pairs, 16) + one, 1);
+                }
+                else
+                {
+                    average = Load4(ref l0, x);
+                }
+
+                Vector128<int> src = Load4(ref s0, x);
+                Vector128<int> value = fromLuma ? average
+                    : Vector128.Min(Vector128.Max(Vector128.ShiftRightArithmetic((average * lumaMultV) + (src * multV), 6) + offsetV, Vector128<int>.Zero), pixelMaxV);
+                Vector128<int> noise = Vector128.ShiftRightArithmetic((Lookup(ref t0, value) * Vector128.LoadUnsafe(ref g0, (nuint)x)) + halfV, shift);
+                Store4(Vector128.Min(Vector128.Max(src + noise, minV), maxV), ref d0, x);
             }
 
             return x;
