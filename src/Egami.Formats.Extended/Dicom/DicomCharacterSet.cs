@@ -16,6 +16,9 @@ internal sealed class DicomCharacterSet
     /// <summary>Gets the default repertoire (ISO-IR 6), read as Latin-1 so that undeclared 8-bit text is kept.</summary>
     public static DicomCharacterSet Default { get; } = new([], Latin1, null, null);
 
+    /// <summary>Gets Unicode in UTF-8 (<c>ISO_IR 192</c>).</summary>
+    public static DicomCharacterSet Utf8 { get; } = new(["ISO_IR 192"], System.Text.Encoding.UTF8, null, null);
+
     private readonly Encoding _single;
     private readonly Code? _g0;
     private readonly Code? _g1;
@@ -78,6 +81,26 @@ internal sealed class DicomCharacterSet
         }
 
         return new DicomCharacterSet(terms, Latin1, g0, g1 ?? Code.None);
+    }
+
+    /// <summary>
+    /// Encodes text in the set, or returns <see langword="null"/> when it cannot: ASCII text always encodes as itself; other text
+    /// only in a declared single-byte or UTF-8 set that holds every character (ISO 2022 sets are not encoded).
+    /// </summary>
+    public byte[]? Encode(string text)
+    {
+        if (Ascii.IsValid(text))
+        {
+            return System.Text.Encoding.ASCII.GetBytes(text);
+        }
+
+        if (Extended || Terms.Length != 1 || Terms[0] == "ISO_IR 6" || Single(Terms[0]) is null)
+        {
+            return null;
+        }
+
+        byte[] bytes = _single.GetBytes(text);
+        return _single.GetString(bytes) == text ? bytes : null;
     }
 
     /// <summary>Decodes a text value.</summary>

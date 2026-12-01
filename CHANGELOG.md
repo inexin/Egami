@@ -86,6 +86,20 @@ Variable subsets.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
 
+## Egami.Formats.Extended 1.6.0 (unreleased)
+
+- DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
+  the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
+  standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
+  60xx groups; private attributes and group 0004 go; the file meta information is made anew; Patient Identity Removed,
+  De-identification Method and its CID 7050 codes record what was done. `DicomAnonymizerOptions` holds every option of the
+  table: Retain Safe Private (table E.3.10-1), UIDs, Device Identity, Institution Identity, Patient Characteristics, Full or
+  Modified Dates, and Clean Descriptors, Structured Content and Graphics through a caller's cleaner. New UIDs, the Patient ID
+  pseudonym and the date shift come from HMAC-SHA256 under a key, so the same key links the files of a study across runs.
+  Clean Pixel Data blacks out `DicomPixelRegion` rectangles and codes the frames again losslessly; a
+  `Dicom.BurnedInAnnotation` warning says when an image may show burned-in text that was not blacked out. `Attributes` and
+  `Keep` set or keep attributes by keyword.
+
 ## Egami.Heic 1.6.0 (unreleased)
 
 - The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),

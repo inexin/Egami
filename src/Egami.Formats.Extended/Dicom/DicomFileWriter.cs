@@ -18,7 +18,7 @@ internal static class DicomFileWriter
     private static readonly DicomTag LossyMethodTag = new(0x0028, 0x2114);
 
     /// <summary>The Image Pixel elements that describe the pixel data, which the writer sets.</summary>
-    private static readonly HashSet<uint> ImagePixel =
+    internal static readonly HashSet<uint> ImagePixel =
     [
         0x00280002, 0x00280004, 0x00280006, 0x00280008, 0x00280010, 0x00280011, 0x00280100, 0x00280101, 0x00280102, 0x00280103,
         0x00282110, 0x00282112, 0x00282114,
@@ -41,14 +41,7 @@ internal static class DicomFileWriter
         DicomDataset dataset = file.Dataset;
         if (dataset[DicomTag.PixelData] is DicomElement pixels && !Keeps(file, pixels, target))
         {
-            using EgamiInput input = new(Stream.Null, context, default);
-            DicomImageInfo info = DicomImageInfo.Read(file);
-            DicomPixelDecoder decoder = new(info, input, new ReaderOptions { Recovery = RecoveryMode.Strict }, static (_, _) => { });
-            decoder.CheckSupported();
-            DicomSamples first = decoder.Decode(0);
-            DicomPixelLayout layout = new(info.Rows, info.Columns, info.SamplesPerPixel, info.BitsAllocated, info.BitsStored, info.HighBit, info.IsSigned,
-                Photometric(info, first), info.Frames);
-            DicomEncodedPixels encoded = DicomPixelEncoder.Encode(layout, f => f == 0 ? first.Samples : decoder.Decode(f).Samples, target, options, context);
+            DicomEncodedPixels encoded = Reencode(file, target, options, context, null);
             removed.Add(0x7FE00001);
             removed.Add(0x7FE00002);
             foreach (DicomElement element in encoded.Elements)
@@ -78,6 +71,32 @@ internal static class DicomFileWriter
         string sopClass = Uid(changed.GetValueOrDefault(SopClassUid.Value) ?? dataset[SopClassUid]);
         string sopInstance = Uid(changed.GetValueOrDefault(SopInstanceUid.Value) ?? dataset[SopInstanceUid]);
         DicomStreamWriter.WriteFile(output, Meta(sopClass, sopInstance, target, file.FileMetaInformation), elements, target);
+    }
+
+    /// <summary>
+    /// Decodes every frame of the file's pixel data strictly and encodes it again in <paramref name="target"/>, letting
+    /// <paramref name="edit"/> change each frame's stored values first (it is given the frame number, the interleaved values and
+    /// the layout they are in). Returns the pixel data and the Image Pixel elements that change.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The pixel data cannot be decoded, or the transfer syntax cannot hold it.</exception>
+    internal static DicomEncodedPixels Reencode(DicomFile file, DicomTransferSyntax target, DicomWriterOptions options, EgamiContext context,
+        Action<int, int[], DicomPixelLayout>? edit)
+    {
+        using EgamiInput input = new(Stream.Null, context, default);
+        DicomImageInfo info = DicomImageInfo.Read(file);
+        DicomPixelDecoder decoder = new(info, input, new ReaderOptions { Recovery = RecoveryMode.Strict }, static (_, _) => { });
+        decoder.CheckSupported();
+        DicomSamples first = decoder.Decode(0);
+        DicomPixelLayout layout = new(info.Rows, info.Columns, info.SamplesPerPixel, info.BitsAllocated, info.BitsStored, info.HighBit, info.IsSigned,
+            Photometric(info, first), info.Frames);
+        int[] Frame(int f)
+        {
+            int[] samples = f == 0 ? first.Samples : decoder.Decode(f).Samples;
+            edit?.Invoke(f, samples, layout);
+            return samples;
+        }
+
+        return DicomPixelEncoder.Encode(layout, Frame, target, options, context);
     }
 
     /// <summary>Returns whether the pixel data goes into the target as it is: native little-endian into native, or already in its encapsulated transfer syntax.</summary>

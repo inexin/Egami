@@ -29,6 +29,17 @@ public sealed class DicomFile
         Warnings = result.Warnings;
     }
 
+    /// <summary>Makes a file from datasets already built, such as an anonymized copy.</summary>
+    internal DicomFile(DicomDataset meta, DicomDataset dataset, DicomTransferSyntax syntax, IReadOnlyList<EgamiDiagnostic> warnings)
+    {
+        HasPreamble = true;
+        FileMetaInformation = meta;
+        Dataset = dataset;
+        TransferSyntax = syntax;
+        Warnings = warnings;
+        Link();
+    }
+
     /// <summary>Gets whether the file starts with the 128-byte preamble and DICM, as PS3.10 requires.</summary>
     public bool HasPreamble { get; }
 
@@ -41,7 +52,11 @@ public sealed class DicomFile
     /// <summary>Gets the transfer syntax the dataset was read in: the file meta information's, or the one a bare dataset looked like.</summary>
     public DicomTransferSyntax TransferSyntax { get; }
 
-    /// <summary>Gets the problems a lenient read recovered from and the irregularities it read past, such as <c>Dicom.Truncated</c>.</summary>
+    /// <summary>
+    /// Gets the problems a lenient read recovered from and the irregularities it read past, such as <c>Dicom.Truncated</c>; for a
+    /// file <see cref="DicomAnonymizer.Anonymize(DicomFile, EgamiContext?)"/> made, what it could not do as asked, such as
+    /// <c>Dicom.BurnedInAnnotation</c>.
+    /// </summary>
     public IReadOnlyList<EgamiDiagnostic> Warnings { get; }
 
     /// <summary>Gets the number of frames: Number of Frames (0028,0008), 1 when the dataset has none.</summary>
