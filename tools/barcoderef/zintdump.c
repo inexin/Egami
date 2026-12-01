@@ -1,7 +1,7 @@
 /* Prints the module grids zint makes, one JSON object per line, for tools/make-barcode-references.py.
  *
  * Input, one case per line on stdin, tab-separated: name, symbology, option_1, option_2, option_3, input_mode, eci, data as
- * hex.
+ * hex, and optionally a Structured Append index, count and ID (round 3, stage C).
  * Output: {"name": ..., "error": code, "message": ..., "width": w, "rows": r, "text": hrt, "modules": ["0101...", ...]}.
  * Uses only zint's public API (zint.h); a module is dark when bit (x & 7) of encoded_data[y][x >> 3] is set. */
 #include <stdio.h>
@@ -29,10 +29,10 @@ int main(void)
 {
     static char line[65536];
     while (fgets(line, sizeof line, stdin)) {
-        char *fields[8];
+        char *fields[11];
         int count = 0;
         char *p = strtok(line, "\t\r\n");
-        while (p && count < 8) {
+        while (p && count < 11) {
             fields[count++] = p;
             p = strtok(NULL, "\t\r\n");
         }
@@ -42,7 +42,7 @@ int main(void)
 
         static unsigned char data[32768];
         int length = 0;
-        if (count == 8) {
+        if (count >= 8) {
             for (const char *h = fields[7]; h[0] && h[1]; h += 2) {
                 unsigned int byte;
                 sscanf(h, "%2x", &byte);
@@ -57,6 +57,13 @@ int main(void)
         symbol->option_3 = atoi(fields[4]);
         symbol->input_mode = atoi(fields[5]);
         symbol->eci = atoi(fields[6]);
+        if (count >= 10) {
+            symbol->structapp.index = atoi(fields[8]);
+            symbol->structapp.count = atoi(fields[9]);
+            if (count == 11) {
+                strncpy(symbol->structapp.id, fields[10], sizeof symbol->structapp.id - 1);
+            }
+        }
         int error = ZBarcode_Encode(symbol, data, length);
 
         printf("{\"name\": ");

@@ -7,6 +7,7 @@ Egami.Barcodes writes and reads barcodes.
 - Writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417, Aztec Code and the
   common linear symbologies.
 - Reads 1D and 2D barcodes from rasters, in photos too, with the symbol's version, level and size.
+- Splits a message over QR Code and Macro PDF417 sequences (structured append) and joins the parts it reads.
 
 See the [barcodes guide](https://inexin.github.io/Egami/v1/articles/guides/barcodes.html), and the
 [reading guide](https://inexin.github.io/Egami/v1/articles/guides/barcode-reading.html).

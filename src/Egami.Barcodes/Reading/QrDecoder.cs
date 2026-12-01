@@ -248,6 +248,7 @@ internal static class QrDecoder
         int range = micro > 0 ? 0 : version <= 9 ? 0 : version <= 26 ? 1 : 2;
         int slack = length < 0 ? 0 : (data.Length * 8) - length;
         bool kanjiSeen = false;
+        StructuredAppend? append = null;
         while (reader.Available - slack >= (rmqr ? 3 : micro > 0 ? (2 * micro) + 1 : 4))
         {
             int mode;
@@ -307,7 +308,15 @@ internal static class QrDecoder
                     reader.Read(8);
                     break;
                 case 0b0011:
-                    reader.Read(16);
+                    // Structured append: the position, the count less one and the parity, before the data.
+                    int position = reader.Read(4), total = reader.Read(4) + 1, parity = reader.Read(8);
+                    append ??= new StructuredAppend
+                    {
+                        Position = position,
+                        Count = total,
+                        Id = parity.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        IsLast = position == total - 1,
+                    };
                     break;
                 case 0b0001:
                     if (!Numeric(reader, reader.Read(QrEncoder.CountBits(0, range, micro)), text))
@@ -380,7 +389,12 @@ internal static class QrDecoder
         }
 
         (string result, IReadOnlyList<Gs1ElementString>? elements) = text.Result();
-        return new DecodedData(rmqr ? BarcodeFormat.Rmqr : micro > 0 ? BarcodeFormat.MicroQr : BarcodeFormat.Qr, result, text.Bytes) { Eci = text.Eci, Gs1 = elements };
+        return new DecodedData(rmqr ? BarcodeFormat.Rmqr : micro > 0 ? BarcodeFormat.MicroQr : BarcodeFormat.Qr, result, text.Bytes)
+        {
+            Eci = text.Eci,
+            Gs1 = elements,
+            StructuredAppend = append,
+        };
     }
 
     internal static int? ReadEci(BitReader reader)

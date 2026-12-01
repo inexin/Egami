@@ -13,7 +13,10 @@ namespace Egami.Fuzz;
 /// documents, and every symbol it makes must read back, rendered pure, as the text it was given. The reader target takes a
 /// small luminance image (effort, flags, width, then the pixels) and must never throw. The rMQR reader target (round 3, stage
 /// A) takes a version byte, a flags byte and bits that damage a valid symbol of that size, then decodes the grid, reads it
-/// rendered with the search and parses the bits as rMQR data codewords: none may throw. The MicroPDF417 reader target (stage B)
+/// rendered with the search and parses the bits as rMQR data codewords: none may throw. The sequence target (round 3, stage C)
+/// splits text over QR Code or Macro PDF417 parts, which must read back and join to the text; the bytes after its options
+/// byte are also parsed as PDF417 codewords with a Macro PDF417 control block, which may not throw.
+/// The MicroPDF417 reader target (stage B)
 /// does the same with a columns-and-length byte, a flags byte and bits that damage a valid symbol, reading it rendered pure or
 /// with the search, and parses the bytes as data codewords.
 /// </summary>
@@ -150,6 +153,53 @@ internal static class BarcodeFuzzTarget
         if (expected is not null && !read.Bytes.Span.SequenceEqual(Encoding.Latin1.GetBytes(expected)) && read.Text != expected)
         {
             throw new InvalidOperationException($"{barcode.Format} symbol read back as '{read.Text}' instead of '{expected}'.");
+        }
+    }
+
+    public static void Sequence(byte[] data)
+    {
+        if (data.Length < 2)
+        {
+            return;
+        }
+
+        // Pairs of bytes as codewords 0 to 928 after a 928 marker: the control block parser must not throw.
+        int[] codewords = new int[1 + ((data.Length - 1) / 2)];
+        codewords[0] = 928;
+        for (int i = 1; i < codewords.Length; i++)
+        {
+            codewords[i] = (data[(2 * i) - 1] | (data[2 * i] << 8)) % 929;
+        }
+
+        _ = Pdf417Decoder.Parse(codewords);
+        int o = data[0];
+        string text = Encoding.Latin1.GetString(data, 1, data.Length - 1);
+        int count = 2 + ((o >> 1) % 15);
+        IReadOnlyList<Barcode> parts;
+        try
+        {
+            parts = (o & 1) == 0
+                ? Barcode.QrSequence(text, count, new QrOptions { ErrorCorrection = (QrErrorCorrection)((o >> 5) & 3) })
+                : Barcode.Pdf417Sequence(text, count, null, new MacroPdf417Options { SegmentCount = (o & 32) == 0, FileName = (o & 64) != 0 ? "f.txt" : null });
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        var results = new List<BarcodeResult>(parts.Count);
+        foreach (Barcode part in parts)
+        {
+            using Raster<Gray8> raster = part.ToRaster(pixelsPerModule: 2);
+            results.Add(raster.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = part.Format })
+                ?? throw new InvalidOperationException($"{part.Format} part did not read back."));
+        }
+
+        results.Reverse();
+        BarcodeResult joined = BarcodeResult.Join(results) ?? throw new InvalidOperationException("The parts did not join.");
+        if (!joined.Bytes.Span.SequenceEqual(Encoding.Latin1.GetBytes(text)) && joined.Text != text)
+        {
+            throw new InvalidOperationException($"The parts joined as '{joined.Text}' instead of '{text}'.");
         }
     }
 
