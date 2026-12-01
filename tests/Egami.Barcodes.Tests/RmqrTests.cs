@@ -235,11 +235,11 @@ public class RmqrTests
     }
 
     [Fact]
-    public void NotReadUnlessAsked()
+    public void ReadByDefault()
     {
-        using Raster<Gray8> image = Barcode.Rmqr("OPT IN").ToRaster(4);
-        Assert.Empty(image.ReadBarcodes());
-        Assert.Single(image.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.All | BarcodeFormat.Rmqr }));
+        Assert.Equal(BarcodeFormat.Rmqr, BarcodeFormat.Matrix & BarcodeFormat.Rmqr);
+        using Raster<Gray8> image = Barcode.Rmqr("DEFAULT READ").ToRaster(4);
+        Assert.Equal("DEFAULT READ", Assert.Single(image.ReadBarcodes()).Text);
     }
 
     private static RmqrSize Size(Barcode barcode) => (RmqrSize)RmqrEncoder.VersionOf(barcode.Modules.Width, barcode.Modules.Height);

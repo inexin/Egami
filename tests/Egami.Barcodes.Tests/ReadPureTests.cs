@@ -18,14 +18,12 @@ public class ReadPureTests
         string expected = Shown(test.GetProperty("text").GetString()!);
         using Raster<Gray8> image = barcode.ToRaster(3);
 
-        // rMQR is read only when asked for.
-        BarcodeFormat formats = BarcodeFormat.All | barcode.Format;
-        BarcodeResult? pure = image.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = formats });
+        BarcodeResult? pure = image.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true });
         Assert.NotNull(pure);
         Assert.Equal(barcode.Format, pure.Format);
         Assert.Equal(expected, Joined(pure));
 
-        BarcodeResult? searched = image.ReadBarcode(new BarcodeReaderOptions { Formats = formats });
+        BarcodeResult? searched = image.ReadBarcode();
         Assert.NotNull(searched);
         Assert.Equal(expected, Joined(searched));
     }
