@@ -332,6 +332,8 @@ transcribed through zint's backend library (zint 2.16.0, BSD-3), whose frontends
 - rMQR sizes, codewords, data codewords and error correction blocks per size and level, character count lengths and alignment
   pattern columns (ISO/IEC 23941 Tables 1, 3, 6 and 8 and Annex D; zint `backend/qr.h`), in
   `src/Egami.Barcodes/Matrix/RmqrEncoder.cs`.
+- MaxiCode's module sequence and the Code Set and value of each byte (ISO/IEC 16023 Figure 5 and Annex A; zint
+  `backend/maxicode.h`), in `src/Egami.Barcodes/Matrix/MaxiCodeTables.cs`.
 
 Egami's Data Matrix encodation (`src/Egami.Barcodes/Matrix/DataMatrixEncoder.cs`) is translated from zint's minimal
 encodation in `backend/dmatrix.c` (itself based on Alex Geller's algorithm), with its end-of-data rules, padding, block
@@ -346,6 +348,10 @@ the version and level it picks, the terminator and padding at the end of the dat
 symbols equal zint's. Its rMQR encoder (`src/Egami.Barcodes/Matrix/RmqrEncoder.cs`) follows zint's rMQR code in the same file
 for the size it picks, the layout of the function patterns and format words, and the placement of the data, for the same
 reason.
+
+Egami's MaxiCode encoder (`src/Egami.Barcodes/Matrix/MaxiCodeEncoder.cs`) is translated from zint's `backend/maxicode.c`:
+the minimal choice of Code Sets (itself from BWIPP), the primary message of modes 2 and 3, the padding and the placement of
+the codewords, so that Egami's symbols equal zint's.
 
 zint's backend is distributed under the BSD 3-clause license:
 
