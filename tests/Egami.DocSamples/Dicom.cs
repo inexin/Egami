@@ -238,4 +238,80 @@ public class Dicom
         Assert.Equal(DicomTransferSyntax.RleLossless.Uid, DicomFile.Load("scan-rle.dcm").TransferSyntax.Uid);
         Assert.Equal("01", DicomFile.Load("scan-jpegls.dcm").Dataset.GetString("LossyImageCompression"));
     }
+
+    [Fact]
+    public void Anonymize()
+    {
+        using SampleFiles files = new();
+        File.WriteAllBytes("study.key", Enumerable.Range(0, 32).Select(i => (byte)(i * 37)).ToArray());
+
+        #region dicom-anonymize
+        // The PS3.15 basic profile plus options; one anonymizer serves a whole study, so its UIDs stay linked.
+        DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+        {
+            Key = File.ReadAllBytes("study.key"), // the same key gives the same UIDs and date shift in every run
+            RetainPatientCharacteristics = true,
+            Dates = DicomDateRetention.Modified,
+            Attributes = new Dictionary<string, string> { ["PatientID"] = "TRIAL-007", ["PatientName"] = "Subject^007" },
+        });
+
+        DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+        anonymized.Save("scan-anonymized.dcm");
+        foreach (EgamiDiagnostic warning in anonymized.Warnings)
+        {
+            Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
+        }
+
+        // Any UID maps as the anonymizer maps it, to link other records to the anonymized study.
+        string study = anonymizer.MapUid("1.2.840.113619.2.55.3.604688119.971.1100000000.1"); // say, from a report
+        #endregion
+
+        DicomFile back = DicomFile.Load("scan-anonymized.dcm");
+        Assert.Equal("TRIAL-007", back.Dataset.GetString("PatientID"));
+        Assert.Equal("YES", back.Dataset.GetString("PatientIdentityRemoved"));
+        Assert.StartsWith("2.25.", study, StringComparison.Ordinal);
+        Assert.Equal(study, new DicomAnonymizer(new DicomAnonymizerOptions { Key = File.ReadAllBytes("study.key") }).MapUid("1.2.840.113619.2.55.3.604688119.971.1100000000.1"));
+    }
+
+    [Fact]
+    public void AnonymizePixels()
+    {
+        using SampleFiles files = new();
+
+        #region dicom-anonymize-pixels
+        // Clean Pixel Data: black out burned-in text, in every frame or in one; Burned In Annotation becomes NO.
+        DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+        {
+            PixelRegions = [new DicomPixelRegion(0, 0, 4, 1), new DicomPixelRegion(2, 2, 2, 2, Frame: 0)],
+        });
+        DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+        #endregion
+
+        Assert.Equal("NO", anonymized.Dataset.GetString("BurnedInAnnotation"));
+    }
+
+    [Fact]
+    public void AnonymizeClean()
+    {
+        using SampleFiles files = new();
+
+        #region dicom-anonymize-clean
+        // The Clean options ask a cleaner for each attribute to clean; Basic gives it the basic profile's action.
+        DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
+        {
+            CleanDescriptors = true,
+            CleanStructuredContent = true,
+            Cleaner = request => request.Option switch
+            {
+                DicomCleanOption.Descriptors when request.Element.Tag == DicomTag.FromKeyword("SeriesDescription") => DicomCleanResult.Keep,
+                DicomCleanOption.Descriptors => DicomCleanResult.Replace("CT chest"),
+                DicomCleanOption.StructuredContent => DicomCleanResult.Keep, // the profile still applies inside it
+                _ => DicomCleanResult.Basic,
+            },
+        });
+        DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
+        #endregion
+
+        Assert.DoesNotContain(anonymized.Warnings, w => w.Id == "Dicom.NoCleaner");
+    }
 }

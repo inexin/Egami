@@ -1,0 +1,1137 @@
+# DICOM PS3.15 2026e, tables E.1-1 (E Tag Basic SafePrivate UIDs Device Institution Patient FullDates ModifiedDates Descriptors Structured Graphics Name) and E.3.10-1 (S Group Element VR PrivateCreator)
+E	00001000	X	-	K	-	-	-	-	-	-	-	-	Affected SOP Instance UID
+E	00001001	U	-	K	-	-	-	-	-	-	-	-	Requested SOP Instance UID
+E	00020003	U	-	K	-	-	-	-	-	-	-	-	Media Storage SOP Instance UID
+E	00041511	U	-	K	-	-	-	-	-	-	-	-	Referenced SOP Instance UID in File
+E	00080012	X/D	-	-	-	-	-	K	C	-	-	-	Instance Creation Date
+E	00080013	X/Z/D	-	-	-	-	-	K	C	-	-	-	Instance Creation Time
+E	00080014	U	-	K	-	-	-	-	-	-	-	-	Instance Creator UID
+E	00080015	X	-	-	-	-	-	K	C	-	-	-	Instance Coercion DateTime
+E	00080017	U	-	K	-	-	-	-	-	-	-	-	Acquisition UID
+E	00080018	U	-	K	-	-	-	-	-	-	-	-	SOP Instance UID
+E	00080019	U	-	K	-	-	-	-	-	-	-	-	Pyramid UID
+E	00080020	Z	-	-	-	-	-	K	C	-	-	-	Study Date
+E	00080021	X/D	-	-	-	-	-	K	C	-	-	-	Series Date
+E	00080022	X/Z	-	-	-	-	-	K	C	-	-	-	Acquisition Date
+E	00080023	Z/D	-	-	-	-	-	K	C	-	-	-	Content Date
+E	00080024	X	-	-	-	-	-	K	C	-	-	-	Overlay Date
+E	00080025	X	-	-	-	-	-	K	C	-	-	-	Curve Date
+E	0008002A	X/Z/D	-	-	-	-	-	K	C	-	-	-	Acquisition DateTime
+E	00080030	Z	-	-	-	-	-	K	C	-	-	-	Study Time
+E	00080031	X/D	-	-	-	-	-	K	C	-	-	-	Series Time
+E	00080032	X/Z	-	-	-	-	-	K	C	-	-	-	Acquisition Time
+E	00080033	Z/D	-	-	-	-	-	K	C	-	-	-	Content Time
+E	00080034	X	-	-	-	-	-	K	C	-	-	-	Overlay Time
+E	00080035	X	-	-	-	-	-	K	C	-	-	-	Curve Time
+E	00080050	Z	-	-	-	-	-	-	-	-	-	-	Accession Number
+E	00080054	X	-	-	C	-	-	-	-	-	-	-	Retrieve AE Title
+E	00080055	X	-	-	C	-	-	-	-	-	-	-	Station AE Title
+E	00080058	U	-	K	-	-	-	-	-	-	-	-	Failed SOP Instance UID List
+E	00080080	X/Z/D	-	-	-	K	-	-	-	-	-	-	Institution Name
+E	00080081	X	-	-	-	K	-	-	-	-	-	-	Institution Address
+E	00080082	X/Z/D	-	-	-	K	-	-	-	-	-	-	Institution Code Sequence
+E	00080090	Z	-	-	-	-	-	-	-	-	-	-	Referring Physician's Name
+E	00080092	X	-	-	-	-	-	-	-	-	-	-	Referring Physician's Address
+E	00080094	X	-	-	-	-	-	-	-	-	-	-	Referring Physician's Telephone Numbers
+E	00080096	X	-	-	-	-	-	-	-	-	-	-	Referring Physician Identification Sequence
+E	0008009C	Z	-	-	-	-	-	-	-	-	-	-	Consulting Physician's Name
+E	0008009D	X	-	-	-	-	-	-	-	-	-	-	Consulting Physician Identification Sequence
+E	00080106	D	-	-	-	-	-	K	C	-	-	-	Context Group Version
+E	00080107	D	-	-	-	-	-	K	C	-	-	-	Context Group Local Version
+E	00080201	X	-	-	-	-	-	K	C	-	-	-	Timezone Offset From UTC
+E	00081000	X	-	-	C	-	-	-	-	-	-	-	Network ID
+E	00081010	X/Z/D	-	-	K	-	-	-	-	-	-	-	Station Name
+E	00081030	X	-	-	-	-	-	-	-	C	-	-	Study Description
+E	0008103E	X	-	-	-	-	-	-	-	C	-	-	Series Description
+E	00081040	X	-	-	-	K	-	-	-	-	-	-	Institutional Department Name
+E	00081041	X	-	-	-	K	-	-	-	-	-	-	Institutional Department Type Code Sequence
+E	00081048	X	-	-	-	-	-	-	-	-	-	-	Physician(s) of Record
+E	00081049	X	-	-	-	-	-	-	-	-	-	-	Physician(s) of Record Identification Sequence
+E	00081050	X	-	-	-	-	-	-	-	-	-	-	Performing Physician's Name
+E	00081052	X	-	-	-	-	-	-	-	-	-	-	Performing Physician Identification Sequence
+E	00081060	X	-	-	-	-	-	-	-	-	-	-	Name of Physician(s) Reading Study
+E	00081062	X	-	-	-	-	-	-	-	-	-	-	Physician(s) Reading Study Identification Sequence
+E	00081070	X/Z/D	-	-	-	-	-	-	-	-	-	-	Operators' Name
+E	00081072	X/D	-	-	-	-	-	-	-	-	-	-	Operator Identification Sequence
+E	00081080	X	-	-	-	-	-	-	-	C	-	-	Admitting Diagnoses Description
+E	00081084	X	-	-	-	-	-	-	-	C	-	-	Admitting Diagnoses Code Sequence
+E	00081088	X	-	-	-	-	-	-	-	C	-	-	Pyramid Description
+E	00081110	X/Z	-	K	-	-	-	-	-	-	-	-	Referenced Study Sequence
+E	00081111	X/Z/D	-	K	-	-	-	-	-	-	-	-	Referenced Performed Procedure Step Sequence
+E	00081120	X	-	K	-	-	-	-	-	-	-	-	Referenced Patient Sequence
+E	00081140	X/Z/U*	-	K	-	-	-	-	-	-	-	-	Referenced Image Sequence
+E	00081155	U	-	K	-	-	-	-	-	-	-	-	Referenced SOP Instance UID
+E	00081195	U	-	K	-	-	-	-	-	-	-	-	Transaction UID
+E	00081301	X	-	-	-	-	-	-	-	C	-	-	Principal Diagnosis Code Sequence
+E	00081302	X	-	-	-	-	-	-	-	C	-	-	Primary Diagnosis Code Sequence
+E	00081303	X	-	-	-	-	-	-	-	C	-	-	Secondary Diagnoses Code Sequence
+E	00081304	X	-	-	-	-	-	-	-	C	-	-	Histological Diagnoses Code Sequence
+E	00082111	X	-	-	-	-	-	-	-	C	-	-	Derivation Description
+E	00082112	X/Z/U*	-	K	-	-	-	-	-	-	-	-	Source Image Sequence
+E	00083010	U	-	K	-	-	-	-	-	-	-	-	Irradiation Event UID
+E	00084000	X	-	-	-	-	-	-	-	C	-	-	Identifying Comments
+E	00100010	Z	-	-	-	-	-	-	-	-	-	-	Patient's Name
+E	00100011	X	-	-	-	-	-	-	-	-	-	-	Person Names to Use Sequence
+E	00100012	X	-	-	-	-	-	-	-	-	-	-	Name to Use
+E	00100013	X	-	-	-	-	-	-	-	-	-	-	Name to Use Comment
+E	00100014	X	-	-	-	-	-	-	-	-	-	-	Third Person Pronouns Sequence
+E	00100015	X	-	-	-	-	-	-	-	-	-	-	Pronoun Code Sequence
+E	00100016	X	-	-	-	-	-	-	-	C	-	-	Pronoun Comment
+E	00100020	Z/D	-	-	-	-	-	-	-	-	-	-	Patient ID
+E	00100021	X	-	-	-	-	-	-	-	-	-	-	Issuer of Patient ID
+E	00100030	Z	-	-	-	-	-	-	-	-	-	-	Patient's Birth Date
+E	00100032	X	-	-	-	-	-	-	-	-	-	-	Patient's Birth Time
+E	00100040	Z	-	-	-	-	K	-	-	-	-	-	Patient's Sex
+E	00100041	X	-	-	-	-	-	-	-	-	-	-	Gender Identity Sequence
+E	00100042	X	-	-	-	-	C	-	-	C	-	-	Sex Parameters for Clinical Use Category Comment
+E	00100043	X	-	-	-	-	K	-	-	-	-	-	Sex Parameters for Clinical Use Category Sequence
+E	00100044	X	-	-	-	-	-	-	-	-	-	-	Gender Identity Code Sequence
+E	00100045	X	-	-	-	-	-	-	-	C	-	-	Gender Identity Comment
+E	00100046	X	-	-	-	-	K	-	-	-	-	-	Sex Parameters for Clinical Use Category Code Sequence
+E	00100047	X	-	-	-	-	K	-	-	-	-	-	Sex Parameters for Clinical Use Category Reference
+E	00100050	X	-	-	-	-	-	-	-	-	-	-	Patient's Insurance Plan Code Sequence
+E	00100101	X	-	-	-	-	-	-	-	-	-	-	Patient's Primary Language Code Sequence
+E	00100102	X	-	-	-	-	-	-	-	-	-	-	Patient's Primary Language Modifier Code Sequence
+E	00101000	X	-	-	-	-	-	-	-	-	-	-	Other Patient IDs
+E	00101001	X	-	-	-	-	-	-	-	-	-	-	Other Patient Names
+E	00101002	X	-	-	-	-	-	-	-	-	-	-	Other Patient IDs Sequence
+E	00101005	X	-	-	-	-	-	-	-	-	-	-	Patient's Birth Name
+E	00101010	X	-	-	-	-	K	-	-	-	-	-	Patient's Age
+E	00101020	X	-	-	-	-	K	-	-	-	-	-	Patient's Size
+E	00101030	X	-	-	-	-	K	-	-	-	-	-	Patient's Weight
+E	00101040	X	-	-	-	-	-	-	-	-	-	-	Patient's Address
+E	00101050	X	-	-	-	-	-	-	-	-	-	-	Insurance Plan Identification
+E	00101060	X	-	-	-	-	-	-	-	-	-	-	Patient's Mother's Birth Name
+E	00101080	X	-	-	-	-	-	-	-	-	-	-	Military Rank
+E	00101081	X	-	-	-	-	-	-	-	-	-	-	Branch of Service
+E	00101090	X	-	-	-	-	-	-	-	-	-	-	Medical Record Locator
+E	00101100	X	-	-	-	-	-	-	-	-	-	-	Referenced Patient Photo Sequence
+E	00102000	X	-	-	-	-	-	-	-	C	-	-	Medical Alerts
+E	00102110	X	-	-	-	-	C	-	-	C	-	-	Allergies
+E	00102150	X	-	-	-	-	-	-	-	-	-	-	Country of Residence
+E	00102152	X	-	-	-	-	-	-	-	-	-	-	Region of Residence
+E	00102154	X	-	-	-	-	-	-	-	-	-	-	Patient's Telephone Numbers
+E	00102155	X	-	-	-	-	-	-	-	-	-	-	Patient's Telecom Information
+E	00102160	X	-	-	-	-	K	-	-	-	-	-	Ethnic Group
+E	00102161	X	-	-	-	-	K	-	-	-	-	-	Ethnic Group Code Sequence
+E	00102162	X	-	-	-	-	K	-	-	-	-	-	Ethnic Groups
+E	00102180	X	-	-	-	-	-	-	-	C	-	-	Occupation
+E	001021A0	X	-	-	-	-	K	-	-	-	-	-	Smoking Status
+E	001021B0	X	-	-	-	-	-	-	-	C	-	-	Additional Patient History
+E	001021C0	X	-	-	-	-	K	-	-	-	-	-	Pregnancy Status
+E	001021D0	X	-	-	-	-	-	K	C	-	-	-	Last Menstrual Date
+E	001021F0	X	-	-	-	-	-	-	-	-	-	-	Patient's Religious Preference
+E	00102203	X/Z	-	-	-	-	K	-	-	-	-	-	Patient's Sex Neutered
+E	00102297	X	-	-	-	-	-	-	-	-	-	-	Responsible Person
+E	00102299	X	-	-	-	-	-	-	-	-	-	-	Responsible Organization
+E	00104000	X	-	-	-	-	-	-	-	C	-	-	Patient Comments
+E	00120010	D	-	-	-	-	-	-	-	-	-	-	Clinical Trial Sponsor Name
+E	00120020	D	-	-	-	-	-	-	-	-	-	-	Clinical Trial Protocol ID
+E	00120021	Z	-	-	-	-	-	-	-	-	-	-	Clinical Trial Protocol Name
+E	00120022	X	-	-	-	-	-	-	-	-	-	-	Issuer of Clinical Trial Protocol ID
+E	00120023	X	-	-	-	-	-	-	-	-	-	-	Other Clinical Trial Protocol IDs Sequence
+E	00120030	Z	-	-	-	K	-	-	-	-	-	-	Clinical Trial Site ID
+E	00120031	Z	-	-	-	K	-	-	-	-	-	-	Clinical Trial Site Name
+E	00120032	X	-	-	-	-	-	-	-	-	-	-	Issuer of Clinical Trial Site ID
+E	00120040	D	-	-	-	-	-	-	-	-	-	-	Clinical Trial Subject ID
+E	00120041	X	-	-	-	-	-	-	-	-	-	-	Issuer of Clinical Trial Subject ID
+E	00120042	D	-	-	-	-	-	-	-	-	-	-	Clinical Trial Subject Reading ID
+E	00120043	X	-	-	-	-	-	-	-	-	-	-	Issuer of Clinical Trial Subject Reading ID
+E	00120050	Z	-	-	-	-	-	-	-	-	-	-	Clinical Trial Time Point ID
+E	00120051	X	-	-	-	-	-	-	-	C	-	-	Clinical Trial Time Point Description
+E	00120055	X	-	-	-	-	-	-	-	-	-	-	Issuer of Clinical Trial Time Point ID
+E	00120060	Z	-	-	-	K	-	-	-	-	-	-	Clinical Trial Coordinating Center Name
+E	00120071	X	-	-	-	-	-	-	-	-	-	-	Clinical Trial Series ID
+E	00120072	X	-	-	-	-	-	-	-	C	-	-	Clinical Trial Series Description
+E	00120073	X	-	-	-	-	-	-	-	-	-	-	Issuer of Clinical Trial Series ID
+E	00120081	D	-	-	-	K	-	-	-	-	-	-	Clinical Trial Protocol Ethics Committee Name
+E	00120082	X	-	-	-	-	-	-	-	-	-	-	Clinical Trial Protocol Ethics Committee Approval Number
+E	00120086	X	-	-	-	-	-	K	C	-	-	-	Ethics Committee Approval Effectiveness Start Date
+E	00120087	X	-	-	-	-	-	K	C	-	-	-	Ethics Committee Approval Effectiveness End Date
+E	0014407C	X	-	-	K	-	-	K	C	-	-	-	Calibration Time
+E	0014407E	X	-	-	K	-	-	K	C	-	-	-	Calibration Date
+E	0016002B	X	-	-	-	-	-	-	-	C	-	-	Maker Note
+E	0016004B	X	-	-	-	-	-	-	-	C	-	-	Device Setting Description
+E	0016004D	X	-	-	-	-	-	-	-	-	-	-	Camera Owner Name
+E	0016004E	X	-	-	K	-	-	-	-	-	-	-	Lens Specification
+E	0016004F	X	-	-	K	-	-	-	-	-	-	-	Lens Make
+E	00160050	X	-	-	K	-	-	-	-	-	-	-	Lens Model
+E	00160051	X	-	-	K	-	-	-	-	-	-	-	Lens Serial Number
+E	00160070	X	-	-	-	-	-	-	-	-	-	-	GPS Version ID
+E	00160071	X	-	-	-	-	-	-	-	-	-	-	GPS Latitude Ref
+E	00160072	X	-	-	-	-	-	-	-	-	-	-	GPS Latitude
+E	00160073	X	-	-	-	-	-	-	-	-	-	-	GPS Longitude Ref
+E	00160074	X	-	-	-	-	-	-	-	-	-	-	GPS Longitude
+E	00160075	X	-	-	-	-	-	-	-	-	-	-	GPS Altitude Ref
+E	00160076	X	-	-	-	-	-	-	-	-	-	-	GPS Altitude
+E	00160077	X	-	-	-	-	-	-	-	-	-	-	GPS Time Stamp
+E	00160078	X	-	-	-	-	-	-	-	-	-	-	GPS Satellites
+E	00160079	X	-	-	-	-	-	-	-	-	-	-	GPS Status
+E	0016007A	X	-	-	-	-	-	-	-	-	-	-	GPS Measure Mode
+E	0016007B	X	-	-	-	-	-	-	-	-	-	-	GPS DOP
+E	0016007C	X	-	-	-	-	-	-	-	-	-	-	GPS Speed Ref
+E	0016007D	X	-	-	-	-	-	-	-	-	-	-	GPS Speed
+E	0016007E	X	-	-	-	-	-	-	-	-	-	-	GPS Track Ref
+E	0016007F	X	-	-	-	-	-	-	-	-	-	-	GPS Track
+E	00160080	X	-	-	-	-	-	-	-	-	-	-	GPS Img Direction Ref
+E	00160081	X	-	-	-	-	-	-	-	-	-	-	GPS Img Direction
+E	00160082	X	-	-	-	-	-	-	-	-	-	-	GPS Map Datum
+E	00160083	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Latitude Ref
+E	00160084	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Latitude
+E	00160085	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Longitude Ref
+E	00160086	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Longitude
+E	00160087	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Bearing Ref
+E	00160088	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Bearing
+E	00160089	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Distance Ref
+E	0016008A	X	-	-	-	-	-	-	-	-	-	-	GPS Dest Distance
+E	0016008B	X	-	-	-	-	-	-	-	-	-	-	GPS Processing Method
+E	0016008C	X	-	-	-	-	-	-	-	-	-	-	GPS Area Information
+E	0016008D	X	-	-	-	-	-	K	C	-	-	-	GPS Date Stamp
+E	0016008E	X	-	-	-	-	-	-	-	-	-	-	GPS Differential
+E	00180010	Z/D	-	-	-	-	-	-	-	C	-	-	Contrast/Bolus Agent
+E	00180027	X	-	-	-	-	-	K	C	-	-	-	Intervention Drug Stop Time
+E	00180035	X	-	-	-	-	-	K	C	-	-	-	Intervention Drug Start Time
+E	00181000	X/Z/D	-	-	K	-	-	-	-	-	-	-	Device Serial Number
+E	00181002	U	-	K	K	-	-	-	-	-	-	-	Device UID
+E	00181004	X	-	-	K	-	-	-	-	-	-	-	Plate ID
+E	00181005	X	-	-	K	-	-	-	-	-	-	-	Generator ID
+E	00181007	X	-	-	K	-	-	-	-	-	-	-	Cassette ID
+E	00181008	X	-	-	K	-	-	-	-	-	-	-	Gantry ID
+E	00181009	X	-	-	K	-	-	-	-	-	-	-	Unique Device Identifier
+E	0018100A	X	-	-	K	-	-	-	-	-	-	-	UDI Sequence
+E	0018100B	U	-	K	K	-	-	-	-	-	-	-	Manufacturer's Device Class UID
+E	00181010	X	-	-	K	-	-	-	-	-	-	-	Secondary Capture Device ID
+E	00181011	X	-	-	K	-	-	-	-	-	-	-	Hardcopy Creation Device ID
+E	00181012	X	-	-	-	-	-	K	C	-	-	-	Date of Secondary Capture
+E	00181014	X	-	-	-	-	-	K	C	-	-	-	Time of Secondary Capture
+E	00181030	X/D	-	-	-	-	-	-	-	C	-	-	Protocol Name
+E	00181042	X	-	-	-	-	-	K	C	-	-	-	Contrast/Bolus Start Time
+E	00181043	X	-	-	-	-	-	K	C	-	-	-	Contrast/Bolus Stop Time
+E	00181072	X	-	-	-	-	-	K	C	-	-	-	Radiopharmaceutical Start Time
+E	00181073	X	-	-	-	-	-	K	C	-	-	-	Radiopharmaceutical Stop Time
+E	00181078	X	-	-	-	-	-	K	C	-	-	-	Radiopharmaceutical Start DateTime
+E	00181079	X	-	-	-	-	-	K	C	-	-	-	Radiopharmaceutical Stop DateTime
+E	001811BB	D	-	-	-	-	-	-	-	C	-	-	Acquisition Field of View Label
+E	00181200	X	-	-	K	-	-	K	C	-	-	-	Date of Last Calibration
+E	00181201	X	-	-	K	-	-	K	C	-	-	-	Time of Last Calibration
+E	00181202	X	-	-	K	-	-	K	C	-	-	-	DateTime of Last Calibration
+E	00181203	Z	-	-	K	-	-	K	C	-	-	-	Calibration DateTime
+E	00181204	X	-	-	K	-	-	K	C	-	-	-	Date of Manufacture
+E	00181205	X	-	-	K	-	-	K	C	-	-	-	Date of Installation
+E	00181400	X/D	-	-	-	-	-	-	-	C	-	-	Acquisition Device Processing Description
+E	00182042	U	-	K	-	-	-	-	-	-	-	-	Target UID
+E	00184000	X	-	-	-	-	-	-	-	C	-	-	Acquisition Comments
+E	00185011	X	-	-	K	-	-	-	-	-	-	-	Transducer Identification Sequence
+E	0018700A	X/D	-	-	K	-	-	-	-	-	-	-	Detector ID
+E	0018700C	X/D	-	-	K	-	-	K	C	-	-	-	Date of Last Detector Calibration
+E	0018700E	X/D	-	-	K	-	-	K	C	-	-	-	Time of Last Detector Calibration
+E	00189074	D	-	-	-	-	-	K	C	-	-	-	Frame Acquisition DateTime
+E	00189151	D	-	-	-	-	-	K	C	-	-	-	Frame Reference DateTime
+E	00189185	X	-	-	-	-	-	-	-	C	-	-	Respiratory Motion Compensation Technique Description
+E	00189367	D	-	-	K	-	-	-	-	-	-	-	X-Ray Source ID
+E	00189369	D	-	-	-	-	-	K	C	-	-	-	Source Start DateTime
+E	0018936A	D	-	-	-	-	-	K	C	-	-	-	Source End DateTime
+E	00189371	D	-	-	K	-	-	-	-	-	-	-	X-Ray Detector ID
+E	00189373	X	-	-	K	-	-	-	-	-	-	-	X-Ray Detector Label
+E	0018937B	X	-	-	-	-	-	-	-	C	-	-	Multi-energy Acquisition Description
+E	0018937F	X	-	-	-	-	-	-	-	C	-	-	Decomposition Description
+E	00189424	X	-	-	-	-	-	-	-	C	-	-	Acquisition Protocol Description
+E	00189516	X/D	-	-	-	-	-	K	C	-	-	-	Start Acquisition DateTime
+E	00189517	X/D	-	-	-	-	-	K	C	-	-	-	End Acquisition DateTime
+E	00189623	D	-	-	-	-	-	K	C	-	-	-	Functional Sync Pulse
+E	00189701	D	-	-	-	-	-	K	C	-	-	-	Decay Correction DateTime
+E	00189804	D	-	-	-	-	-	K	C	-	-	-	Exclusion Start DateTime
+E	00189919	Z/D	-	-	-	-	-	K	C	-	-	-	Instruction Performed DateTime
+E	00189937	X	-	-	-	-	-	-	-	C	-	-	Requested Series Description
+E	0018A002	X	-	-	-	-	-	K	C	-	-	-	Contribution DateTime
+E	0018A003	X	-	-	-	-	-	-	-	C	-	-	Contribution Description
+E	0020000D	U	-	K	-	-	-	-	-	-	-	-	Study Instance UID
+E	0020000E	U	-	K	-	-	-	-	-	-	-	-	Series Instance UID
+E	00200010	Z	-	-	-	-	-	-	-	-	-	-	Study ID
+E	00200027	X	-	-	-	-	-	-	-	C	-	-	Pyramid Label
+E	00200052	U	-	K	-	-	-	-	-	-	-	-	Frame of Reference UID
+E	00200200	U	-	K	-	-	-	-	-	-	-	-	Synchronization Frame of Reference UID
+E	00203401	X	-	-	K	-	-	-	-	-	-	-	Modifying Device ID
+E	00203403	X	-	-	-	-	-	K	C	-	-	-	Modified Image Date
+E	00203405	X	-	-	-	-	-	K	C	-	-	-	Modified Image Time
+E	00203406	X	-	-	-	-	-	-	-	-	-	-	Modified Image Description
+E	00204000	X	-	-	-	-	-	-	-	C	-	-	Image Comments
+E	00209158	X	-	-	-	-	-	-	-	C	-	-	Frame Comments
+E	00209161	U	-	K	-	-	-	-	-	-	-	-	Concatenation UID
+E	00209164	U	-	K	-	-	-	-	-	-	-	-	Dimension Organization UID
+E	00281199	U	-	K	-	-	-	-	-	-	-	-	Palette Color Lookup Table UID
+E	00281214	U	-	K	-	-	-	-	-	-	-	-	Large Palette Color Lookup Table UID
+E	00284000	X	-	-	-	-	-	-	-	-	-	-	Image Presentation Comments
+E	00320012	X	-	-	-	-	-	-	-	-	-	-	Study ID Issuer
+E	00320032	X	-	-	-	-	-	K	C	-	-	-	Study Verified Date
+E	00320033	X	-	-	-	-	-	K	C	-	-	-	Study Verified Time
+E	00320034	X	-	-	-	-	-	K	C	-	-	-	Study Read Date
+E	00320035	X	-	-	-	-	-	K	C	-	-	-	Study Read Time
+E	00321000	X	-	-	-	-	-	K	C	-	-	-	Scheduled Study Start Date
+E	00321001	X	-	-	-	-	-	K	C	-	-	-	Scheduled Study Start Time
+E	00321010	X	-	-	-	-	-	K	C	-	-	-	Scheduled Study Stop Date
+E	00321011	X	-	-	-	-	-	K	C	-	-	-	Scheduled Study Stop Time
+E	00321020	X	-	-	K	-	-	-	-	-	-	-	Scheduled Study Location
+E	00321021	X	-	-	C	-	-	-	-	-	-	-	Scheduled Study Location AE Title
+E	00321030	X	-	-	-	-	-	-	-	C	-	-	Reason for Study
+E	00321032	X	-	-	-	-	-	-	-	-	-	-	Requesting Physician
+E	00321033	X	-	-	-	-	-	-	-	C	-	-	Requesting Service
+E	00321040	X	-	-	-	-	-	K	C	-	-	-	Study Arrival Date
+E	00321041	X	-	-	-	-	-	K	C	-	-	-	Study Arrival Time
+E	00321050	X	-	-	-	-	-	K	C	-	-	-	Study Completion Date
+E	00321051	X	-	-	-	-	-	K	C	-	-	-	Study Completion Time
+E	00321060	X/Z	-	-	-	-	-	-	-	C	-	-	Requested Procedure Description
+E	00321066	X	-	-	-	-	-	-	-	C	-	-	Reason for Visit
+E	00321067	X	-	-	-	-	-	-	-	C	-	-	Reason for Visit Code Sequence
+E	00321070	X	-	-	-	-	-	-	-	C	-	-	Requested Contrast Agent
+E	00324000	X	-	-	-	-	-	-	-	C	-	-	Study Comments
+E	00340001	D	-	-	-	-	-	-	-	-	-	-	Flow Identifier Sequence
+E	00340002	D	-	-	-	-	-	-	-	-	-	-	Flow Identifier
+E	00340005	D	-	-	-	-	-	-	-	-	-	-	Source Identifier
+E	00340007	D	-	-	-	-	-	K	C	-	-	-	Frame Origin Timestamp
+E	00380004	X	-	-	-	-	-	-	-	-	-	-	Referenced Patient Alias Sequence
+E	00380010	X	-	-	-	-	-	-	-	-	-	-	Admission ID
+E	00380011	X	-	-	-	-	-	-	-	-	-	-	Issuer of Admission ID
+E	00380014	X	-	-	-	-	-	-	-	-	-	-	Issuer of Admission ID Sequence
+E	0038001A	X	-	-	-	-	-	K	C	-	-	-	Scheduled Admission Date
+E	0038001B	X	-	-	-	-	-	K	C	-	-	-	Scheduled Admission Time
+E	0038001C	X	-	-	-	-	-	K	C	-	-	-	Scheduled Discharge Date
+E	0038001D	X	-	-	-	-	-	K	C	-	-	-	Scheduled Discharge Time
+E	0038001E	X	-	-	-	-	-	-	-	-	-	-	Scheduled Patient Institution Residence
+E	00380020	X	-	-	-	-	-	K	C	-	-	-	Admitting Date
+E	00380021	X	-	-	-	-	-	K	C	-	-	-	Admitting Time
+E	00380030	X	-	-	-	-	-	K	C	-	-	-	Discharge Date
+E	00380032	X	-	-	-	-	-	K	C	-	-	-	Discharge Time
+E	00380040	X	-	-	-	-	-	-	-	C	-	-	Discharge Diagnosis Description
+E	00380050	X	-	-	-	-	C	-	-	-	-	-	Special Needs
+E	00380060	X	-	-	-	-	-	-	-	-	-	-	Service Episode ID
+E	00380061	X	-	-	-	-	-	-	-	-	-	-	Issuer of Service Episode ID
+E	00380062	X	-	-	-	-	-	-	-	C	-	-	Service Episode Description
+E	00380064	X	-	-	-	-	-	-	-	-	-	-	Issuer of Service Episode ID Sequence
+E	00380300	X	-	-	-	-	-	-	-	-	-	-	Current Patient Location
+E	00380400	X	-	-	-	-	-	-	-	-	-	-	Patient's Institution Residence
+E	00380500	X	-	-	-	-	C	-	-	C	-	-	Patient State
+E	00384000	X	-	-	-	-	-	-	-	C	-	-	Visit Comments
+E	003A0020	X	-	-	-	-	-	-	-	C	-	-	Multiplex Group Label
+E	003A0203	X	-	-	-	-	-	-	-	C	-	-	Channel Label
+E	003A020C	X	-	-	-	-	-	-	-	C	-	-	Channel Derivation Description
+E	003A0310	U	-	K	-	-	-	-	-	-	-	-	Multiplex Group UID
+E	003A0314	D	-	-	-	-	-	K	C	-	-	-	Impedance Measurement DateTime
+E	003A0329	X	-	-	-	-	-	-	-	C	-	-	Waveform Filter Description
+E	003A032B	X	-	-	-	-	-	-	-	C	-	-	Filter Lookup Table Description
+E	00400001	X	-	-	C	-	-	-	-	-	-	-	Scheduled Station AE Title
+E	00400002	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step Start Date
+E	00400003	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step Start Time
+E	00400004	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step End Date
+E	00400005	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step End Time
+E	00400006	X	-	-	-	-	-	-	-	-	-	-	Scheduled Performing Physician's Name
+E	00400007	X	-	-	-	-	-	-	-	C	-	-	Scheduled Procedure Step Description
+E	00400009	X	-	-	-	-	-	-	-	-	-	-	Scheduled Procedure Step ID
+E	0040000B	X	-	-	-	-	-	-	-	-	-	-	Scheduled Performing Physician Identification Sequence
+E	00400010	X	-	-	K	-	-	-	-	-	-	-	Scheduled Station Name
+E	00400011	X	-	-	K	-	-	-	-	-	-	-	Scheduled Procedure Step Location
+E	00400012	X	-	-	-	-	C	-	-	-	-	-	Pre-Medication
+E	00400241	X	-	-	C	-	-	-	-	-	-	-	Performed Station AE Title
+E	00400242	X	-	-	K	-	-	-	-	-	-	-	Performed Station Name
+E	00400243	X	-	-	-	-	-	-	-	-	-	-	Performed Location
+E	00400244	X	-	-	-	-	-	K	C	-	-	-	Performed Procedure Step Start Date
+E	00400245	X	-	-	-	-	-	K	C	-	-	-	Performed Procedure Step Start Time
+E	00400250	X	-	-	-	-	-	K	C	-	-	-	Performed Procedure Step End Date
+E	00400251	X	-	-	-	-	-	K	C	-	-	-	Performed Procedure Step End Time
+E	00400253	X	-	-	-	-	-	-	-	-	-	-	Performed Procedure Step ID
+E	00400254	X	-	-	-	-	-	-	-	C	-	-	Performed Procedure Step Description
+E	00400275	X	-	-	-	-	-	-	-	C	-	-	Request Attributes Sequence
+E	00400280	X	-	-	-	-	-	-	-	C	-	-	Comments on the Performed Procedure Step
+E	00400310	X	-	-	-	-	-	-	-	C	-	-	Comments on Radiation Dose
+E	0040050A	X	-	-	-	-	-	-	-	-	-	-	Specimen Accession Number
+E	00400512	D	-	-	-	-	-	-	-	-	-	-	Container Identifier
+E	00400513	Z	-	-	-	-	-	-	-	-	-	-	Issuer of the Container Identifier Sequence
+E	0040051A	X	-	-	-	-	-	-	-	C	-	-	Container Description
+E	00400551	D	-	-	-	-	-	-	-	-	-	-	Specimen Identifier
+E	00400554	U	-	K	-	-	-	-	-	-	-	-	Specimen UID
+E	00400555	X/Z	-	-	-	-	-	-	-	-	C	-	Acquisition Context Sequence
+E	00400556	X	-	-	-	-	-	-	-	C	-	-	Acquisition Context Description
+E	00400562	Z	-	-	-	-	-	-	-	-	-	-	Issuer of the Specimen Identifier Sequence
+E	00400600	X	-	-	-	-	-	-	-	C	-	-	Specimen Short Description
+E	00400602	X	-	-	-	-	-	-	-	C	-	-	Specimen Detailed Description
+E	00400610	Z	-	-	-	-	-	-	-	-	C	-	Specimen Preparation Sequence
+E	004006FA	X	-	-	-	-	-	-	-	-	-	-	Slide Identifier
+E	00401001	X	-	-	-	-	-	-	-	-	-	-	Requested Procedure ID
+E	00401002	X	-	-	-	-	-	-	-	C	-	-	Reason for the Requested Procedure
+E	00401004	X	-	-	-	-	-	-	-	-	-	-	Patient Transport Arrangements
+E	00401005	X	-	-	-	-	-	-	-	-	-	-	Requested Procedure Location
+E	0040100A	X	-	-	-	-	-	-	-	C	-	-	Reason for Requested Procedure Code Sequence
+E	00401010	X	-	-	-	-	-	-	-	-	-	-	Names of Intended Recipients of Results
+E	00401011	X	-	-	-	-	-	-	-	-	-	-	Intended Recipients of Results Identification Sequence
+E	00401101	D	-	-	-	-	-	-	-	-	-	-	Person Identification Code Sequence
+E	00401102	X	-	-	-	-	-	-	-	-	-	-	Person's Address
+E	00401103	X	-	-	-	-	-	-	-	-	-	-	Person's Telephone Numbers
+E	00401104	X	-	-	-	-	-	-	-	-	-	-	Person's Telecom Information
+E	00401400	X	-	-	-	-	-	-	-	C	-	-	Requested Procedure Comments
+E	00402001	X	-	-	-	-	-	-	-	C	-	-	Reason for the Imaging Service Request
+E	00402004	X	-	-	-	-	-	K	C	-	-	-	Issue Date of Imaging Service Request
+E	00402005	X	-	-	-	-	-	K	C	-	-	-	Issue Time of Imaging Service Request
+E	00402008	X	-	-	-	-	-	-	-	-	-	-	Order Entered By
+E	00402009	X	-	-	-	-	-	-	-	-	-	-	Order Enterer's Location
+E	00402010	X	-	-	-	-	-	-	-	-	-	-	Order Callback Phone Number
+E	00402011	X	-	-	-	-	-	-	-	-	-	-	Order Callback Telecom Information
+E	00402016	Z	-	-	-	-	-	-	-	-	-	-	Placer Order Number / Imaging Service Request
+E	00402017	Z	-	-	-	-	-	-	-	-	-	-	Filler Order Number / Imaging Service Request
+E	00402400	X	-	-	-	-	-	-	-	C	-	-	Imaging Service Request Comments
+E	00403001	X	-	-	-	-	-	-	-	-	-	-	Confidentiality Constraint on Patient Data Description
+E	00404005	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step Start DateTime
+E	00404008	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step Expiration DateTime
+E	00404010	X	-	-	-	-	-	K	C	-	-	-	Scheduled Procedure Step Modification DateTime
+E	00404011	X	-	-	-	-	-	K	C	-	-	-	Expected Completion DateTime
+E	00404023	U	-	K	-	-	-	-	-	-	-	-	Referenced General Purpose Scheduled Procedure Step Transaction UID
+E	00404025	X	-	-	K	-	-	-	-	-	-	-	Scheduled Station Name Code Sequence
+E	00404027	X	-	-	K	-	-	-	-	-	-	-	Scheduled Station Geographic Location Code Sequence
+E	00404028	X	-	-	K	-	-	-	-	-	-	-	Performed Station Name Code Sequence
+E	00404030	X	-	-	K	-	-	-	-	-	-	-	Performed Station Geographic Location Code Sequence
+E	00404034	X	-	-	-	-	-	-	-	-	-	-	Scheduled Human Performers Sequence
+E	00404035	X	-	-	-	-	-	-	-	-	-	-	Actual Human Performers Sequence
+E	00404036	X	-	-	-	-	-	-	-	-	-	-	Human Performer's Organization
+E	00404037	X	-	-	-	-	-	-	-	-	-	-	Human Performer's Name
+E	00404050	X	-	-	-	-	-	K	C	-	-	-	Performed Procedure Step Start DateTime
+E	00404051	X	-	-	-	-	-	K	C	-	-	-	Performed Procedure Step End DateTime
+E	00404052	X	-	-	-	-	-	K	C	-	-	-	Procedure Step Cancellation DateTime
+E	0040A023	X	-	-	-	-	-	K	C	-	-	-	Findings Group Recording Date (Trial)
+E	0040A024	X	-	-	-	-	-	K	C	-	-	-	Findings Group Recording Time (Trial)
+E	0040A027	D	-	-	-	-	-	-	-	-	-	-	Verifying Organization
+E	0040A030	D	-	-	-	-	-	K	C	-	-	-	Verification DateTime
+E	0040A032	X/D	-	-	-	-	-	K	C	-	-	-	Observation DateTime
+E	0040A033	X	-	-	-	-	-	K	C	-	-	-	Observation Start DateTime
+E	0040A034	X	-	-	-	-	-	K	C	-	-	-	Effective Start DateTime
+E	0040A035	X	-	-	-	-	-	K	C	-	-	-	Effective Stop DateTime
+E	0040A073	D	-	-	-	-	-	-	-	-	-	-	Verifying Observer Sequence
+E	0040A075	D	-	-	-	-	-	-	-	-	-	-	Verifying Observer Name
+E	0040A078	X	-	-	-	-	-	-	-	-	-	-	Author Observer Sequence
+E	0040A07A	X	-	-	-	-	-	-	-	-	-	-	Participant Sequence
+E	0040A07C	X	-	-	-	-	-	-	-	-	-	-	Custodial Organization Sequence
+E	0040A082	Z	-	-	-	-	-	K	C	-	-	-	Participation DateTime
+E	0040A088	Z	-	-	-	-	-	-	-	-	-	-	Verifying Observer Identification Code Sequence
+E	0040A110	X	-	-	-	-	-	K	C	-	-	-	Date of Document or Verbal Transaction (Trial)
+E	0040A112	X	-	-	-	-	-	K	C	-	-	-	Time of Document Creation or Verbal Transaction (Trial)
+E	0040A120	D	-	-	-	-	-	K	C	-	-	-	DateTime
+E	0040A121	D	-	-	-	-	-	K	C	-	-	-	Date
+E	0040A122	D	-	-	-	-	-	K	C	-	-	-	Time
+E	0040A123	D	-	-	-	-	-	-	-	-	-	-	Person Name
+E	0040A124	U	-	-	-	-	-	-	-	-	-	-	UID
+E	0040A13A	D	-	-	-	-	-	K	C	-	-	-	Referenced DateTime
+E	0040A171	U	-	K	-	-	-	-	-	-	-	-	Observation UID
+E	0040A172	U	-	K	-	-	-	-	-	-	-	-	Referenced Observation UID (Trial)
+E	0040A192	X	-	-	-	-	-	K	C	-	-	-	Observation Date (Trial)
+E	0040A193	X	-	-	-	-	-	K	C	-	-	-	Observation Time (Trial)
+E	0040A307	X	-	-	-	-	-	-	-	-	-	-	Current Observer (Trial)
+E	0040A352	X	-	-	-	-	-	-	-	-	-	-	Verbal Source (Trial)
+E	0040A353	X	-	-	-	-	-	-	-	-	-	-	Address (Trial)
+E	0040A354	X	-	-	-	-	-	-	-	-	-	-	Telephone Number (Trial)
+E	0040A358	X	-	-	-	-	-	-	-	-	-	-	Verbal Source Identifier Code Sequence (Trial)
+E	0040A402	U	-	K	-	-	-	-	-	-	-	-	Observation Subject UID (Trial)
+E	0040A730	D	-	-	-	-	-	-	-	-	C	-	Content Sequence
+E	0040B020	X/D	-	-	-	-	-	-	-	-	C	-	Waveform Annotation Sequence
+E	0040B034	X	-	-	-	-	-	K	C	-	-	-	Annotation DateTime
+E	0040B036	X	-	-	-	-	-	K	C	-	-	-	Segment Definition DateTime
+E	0040B03B	X	-	-	-	-	-	-	-	C	-	-	Montage Name
+E	0040B03F	X	-	-	-	-	-	-	-	C	-	-	Montage Channel Label
+E	0040DB06	X	-	-	-	-	-	K	C	-	-	-	Template Version
+E	0040DB07	X	-	-	-	-	-	K	C	-	-	-	Template Local Version
+E	0040DB0C	U	-	K	-	-	-	-	-	-	-	-	Template Extension Organization UID
+E	0040DB0D	U	-	K	-	-	-	-	-	-	-	-	Template Extension Creator UID
+E	0040E004	X	-	-	-	-	-	K	C	-	-	-	HL7 Document Effective Time
+E	0040E012	X	-	-	-	-	-	-	-	-	-	-	Display URI
+E	00420011	D	-	-	-	-	-	-	-	-	-	-	Encapsulated Document
+E	00440004	X	-	-	-	-	-	K	C	-	-	-	Approval Status DateTime
+E	0044000B	X	-	-	-	-	-	K	C	-	-	-	Product Expiration DateTime
+E	00440010	X	-	-	-	-	-	K	C	-	-	-	Substance Administration DateTime
+E	00440104	D	-	-	-	-	-	K	C	-	-	-	Assertion DateTime
+E	00440105	X	-	-	-	-	-	K	C	-	-	-	Assertion Expiration DateTime
+E	0050001B	X	-	-	-	-	-	-	-	-	-	-	Container Component ID
+E	00500020	X	-	-	K	-	-	-	-	-	-	-	Device Description
+E	00500021	X	-	-	-	-	-	-	-	C	-	-	Long Device Description
+E	00620021	U	-	K	-	-	-	-	-	-	-	-	Tracking UID
+E	00640003	U	-	K	-	-	-	-	-	-	-	-	Source Frame of Reference UID
+E	00686226	D	-	-	-	-	-	K	C	-	-	-	Effective DateTime
+E	00686270	D	-	-	-	-	-	K	C	-	-	-	Information Issue DateTime
+E	006A0003	D	-	K	-	-	-	-	-	-	-	-	Annotation Group UID
+E	006A0005	D	-	-	-	-	-	-	-	C	-	-	Annotation Group Label
+E	006A0006	X	-	-	-	-	-	-	-	C	-	-	Annotation Group Description
+E	00700001	D	-	-	-	-	-	-	-	-	-	C	Graphic Annotation Sequence
+E	00700006	D	-	-	-	-	-	-	-	C	-	-	Unformatted Text Value
+E	00700082	X	-	-	-	-	-	K	C	-	-	-	Presentation Creation Date
+E	00700083	X	-	-	-	-	-	K	C	-	-	-	Presentation Creation Time
+E	00700084	Z/D	-	-	-	-	-	-	-	-	-	-	Content Creator's Name
+E	00700086	X	-	-	-	-	-	-	-	-	-	-	Content Creator's Identification Code Sequence
+E	0070031A	U	-	K	-	-	-	-	-	-	-	-	Fiducial UID
+E	00701101	U	-	K	-	-	-	-	-	-	-	-	Presentation Display Collection UID
+E	00701102	U	-	K	-	-	-	-	-	-	-	-	Presentation Sequence Collection UID
+E	0072000A	D	-	-	-	-	-	K	C	-	-	-	Hanging Protocol Creation DateTime
+E	0072005E	D	-	-	C	-	-	-	-	-	-	-	Selector AE Value
+E	0072005F	D	-	-	-	-	K	-	-	-	-	-	Selector AS Value
+E	00720061	D	-	-	-	-	-	K	C	-	-	-	Selector DA Value
+E	00720063	D	-	-	-	-	-	K	C	-	-	-	Selector DT Value
+E	00720065	D	-	-	-	-	-	-	-	-	-	-	Selector OB Value
+E	00720066	D	-	-	-	-	-	-	-	C	-	-	Selector LO Value
+E	00720068	D	-	-	-	-	-	-	-	C	-	-	Selector LT Value
+E	0072006A	D	-	-	-	-	-	-	-	-	-	-	Selector PN Value
+E	0072006B	D	-	-	-	-	-	K	C	-	-	-	Selector TM Value
+E	0072006C	D	-	-	-	-	-	-	-	C	-	-	Selector SH Value
+E	0072006D	D	-	-	-	-	-	-	-	-	-	-	Selector UN Value
+E	0072006E	D	-	-	-	-	-	-	-	C	-	-	Selector ST Value
+E	00720070	D	-	-	-	-	-	-	-	C	-	-	Selector UT Value
+E	00720071	D	-	-	-	-	-	-	-	-	-	-	Selector UR Value
+E	00741234	X	-	-	C	-	-	-	-	-	-	-	Receiving AE
+E	00741236	X	-	-	C	-	-	-	-	-	-	-	Requesting AE
+E	00880140	U	-	K	-	-	-	-	-	-	-	-	Storage Media File-set UID
+E	00880200	X	-	-	-	-	-	-	-	-	-	-	Icon Image Sequence
+E	00880904	X	-	-	-	-	-	-	-	-	-	-	Topic Title
+E	00880906	X	-	-	-	-	-	-	-	-	-	-	Topic Subject
+E	00880910	X	-	-	-	-	-	-	-	-	-	-	Topic Author
+E	00880912	X	-	-	-	-	-	-	-	-	-	-	Topic Keywords
+E	01000420	X	-	-	-	-	-	K	C	-	-	-	SOP Authorization DateTime
+E	04000100	U	-	-	-	-	-	-	-	-	-	-	Digital Signature UID
+E	04000105	D	-	-	-	-	-	K	C	-	-	-	Digital Signature DateTime
+E	04000115	D	-	-	-	-	-	-	-	-	-	-	Certificate of Signer
+E	04000310	X	-	-	-	-	-	K	C	-	-	-	Certified Timestamp
+E	04000402	X	-	-	-	-	-	-	-	-	-	-	Referenced Digital Signature Sequence
+E	04000403	X	-	-	-	-	-	-	-	-	-	-	Referenced SOP Instance MAC Sequence
+E	04000404	X	-	-	-	-	-	-	-	-	-	-	MAC
+E	04000550	X	-	-	-	-	-	-	-	-	-	-	Modified Attributes Sequence
+E	04000551	X	-	-	-	-	-	-	-	-	-	-	Nonconforming Modified Attributes Sequence
+E	04000552	X	-	-	-	-	-	-	-	-	-	-	Nonconforming Data Element Value
+E	04000561	X	-	-	-	-	-	-	-	-	-	-	Original Attributes Sequence
+E	04000562	D	-	-	-	-	-	K	C	-	-	-	Attribute Modification DateTime
+E	04000563	D	-	-	K	-	-	-	-	-	-	-	Modifying System
+E	04000564	Z	-	-	-	K	-	-	-	-	-	-	Source of Previous Values
+E	04000565	D	-	-	-	-	-	-	-	C	-	-	Reason for the Attribute Modification
+E	04000600	X	-	-	-	-	-	-	-	-	-	-	Instance Origin Status
+E	20300020	X	-	-	-	-	-	-	-	-	-	-	Text String
+E	21000040	X	-	-	-	-	-	K	C	-	-	-	Creation Date
+E	21000050	X	-	-	-	-	-	K	C	-	-	-	Creation Time
+E	21000070	X	-	-	C	-	-	-	-	-	-	-	Originator
+E	21000140	D	-	-	C	-	-	-	-	-	-	-	Destination AE
+E	22000002	X/Z	-	-	-	-	-	-	-	C	-	-	Label Text
+E	22000005	X/Z	-	-	-	-	-	-	-	-	-	-	Barcode Value
+E	30020121	X	-	-	-	-	-	-	-	C	-	-	Position Acquisition Template Name
+E	30020123	X	-	-	-	-	-	-	-	C	-	-	Position Acquisition Template Description
+E	3004007F	X	-	-	-	-	-	-	-	C	-	-	Dose Calculation Model Name
+E	30060002	D	-	-	-	-	-	-	-	C	-	-	Structure Set Label
+E	30060004	X	-	-	-	-	-	-	-	C	-	-	Structure Set Name
+E	30060006	X	-	-	-	-	-	-	-	C	-	-	Structure Set Description
+E	30060008	Z	-	-	-	-	-	K	C	-	-	-	Structure Set Date
+E	30060009	Z	-	-	-	-	-	K	C	-	-	-	Structure Set Time
+E	30060024	U	-	K	-	-	-	-	-	-	-	-	Referenced Frame of Reference UID
+E	30060026	Z	-	-	-	-	-	-	-	C	-	-	ROI Name
+E	30060028	X	-	-	-	-	-	-	-	C	-	-	ROI Description
+E	3006002D	X	-	-	-	-	-	K	C	-	-	-	ROI DateTime
+E	3006002E	X	-	-	-	-	-	K	C	-	-	-	ROI Observation DateTime
+E	30060038	X	-	-	-	-	-	-	-	C	-	-	ROI Generation Description
+E	3006004D	X	-	-	-	-	-	-	-	-	-	-	ROI Creator Sequence
+E	3006004E	X	-	-	-	-	-	-	-	-	-	-	ROI Interpreter Sequence
+E	30060085	X	-	-	-	-	-	-	-	C	-	-	ROI Observation Label
+E	30060088	X	-	-	-	-	-	-	-	C	-	-	ROI Observation Description
+E	300600A6	Z	-	-	-	-	-	-	-	-	-	-	ROI Interpreter
+E	300600C2	U	-	K	-	-	-	-	-	-	-	-	Related Frame of Reference UID
+E	30080024	D	-	-	-	-	-	K	C	-	-	-	Treatment Control Point Date
+E	30080025	D	-	-	-	-	-	K	C	-	-	-	Treatment Control Point Time
+E	30080054	X/D	-	-	-	-	-	K	C	-	-	-	First Treatment Date
+E	30080056	X/D	-	-	-	-	-	K	C	-	-	-	Most Recent Treatment Date
+E	30080105	X/Z	-	-	K	-	-	-	-	-	-	-	Source Serial Number
+E	30080162	D	-	-	-	-	-	K	C	-	-	-	Safe Position Exit Date
+E	30080164	D	-	-	-	-	-	K	C	-	-	-	Safe Position Exit Time
+E	30080166	D	-	-	-	-	-	K	C	-	-	-	Safe Position Return Date
+E	30080168	D	-	-	-	-	-	K	C	-	-	-	Safe Position Return Time
+E	30080250	X/D	-	-	-	-	-	K	C	-	-	-	Treatment Date
+E	30080251	X/D	-	-	-	-	-	K	C	-	-	-	Treatment Time
+E	300A0002	D	-	-	-	-	-	-	-	C	-	-	RT Plan Label
+E	300A0003	X	-	-	-	-	-	-	-	C	-	-	RT Plan Name
+E	300A0004	X	-	-	-	-	-	-	-	C	-	-	RT Plan Description
+E	300A0006	X/D	-	-	-	-	-	K	C	-	-	-	RT Plan Date
+E	300A0007	X/D	-	-	-	-	-	K	C	-	-	-	RT Plan Time
+E	300A000B	X	-	-	-	-	-	-	-	C	-	-	Treatment Sites
+E	300A000E	X	-	-	-	-	-	-	-	C	-	-	Prescription Description
+E	300A0013	U	-	K	-	-	-	-	-	-	-	-	Dose Reference UID
+E	300A0016	X	-	-	-	-	-	-	-	C	-	-	Dose Reference Description
+E	300A0054	U	-	K	-	-	-	-	-	-	-	-	Table Top Position Alignment UID
+E	300A0072	X	-	-	-	-	-	-	-	C	-	-	Fraction Group Description
+E	300A0083	U	-	K	-	-	-	-	-	-	-	-	Referenced Dose Reference UID
+E	300A00B2	X/Z	-	-	K	-	-	-	-	-	-	-	Treatment Machine Name
+E	300A00C3	X	-	-	-	-	-	-	-	C	-	-	Beam Description
+E	300A00DD	X	-	-	-	-	-	-	-	C	-	-	Bolus Description
+E	300A0196	X	-	-	-	-	-	-	-	C	-	-	Fixation Device Description
+E	300A01A6	X	-	-	-	-	-	-	-	C	-	-	Shielding Device Description
+E	300A01B2	X	-	-	-	-	-	-	-	C	-	-	Setup Technique Description
+E	300A0216	X	-	-	K	-	-	-	-	-	-	-	Source Manufacturer
+E	300A022C	D	-	-	-	-	-	K	C	-	-	-	Source Strength Reference Date
+E	300A022E	D	-	-	-	-	-	K	C	-	-	-	Source Strength Reference Time
+E	300A02EB	X	-	-	-	-	-	-	-	C	-	-	Compensator Description
+E	300A0608	D	-	-	-	-	-	-	-	C	-	-	Treatment Position Group Label
+E	300A0609	U	-	K	-	-	-	-	-	-	-	-	Treatment Position Group UID
+E	300A0611	Z	-	-	-	-	-	-	-	-	-	-	RT Accessory Holder Slot ID
+E	300A0615	Z	-	-	-	-	-	-	-	-	-	-	RT Accessory Device Slot ID
+E	300A0619	D	-	-	-	-	-	-	-	C	-	-	Radiation Dose Identification Label
+E	300A0623	D	-	-	-	-	-	-	-	C	-	-	Radiation Dose In-Vivo Measurement Label
+E	300A062A	D	-	-	-	-	-	-	-	C	-	-	RT Tolerance Set Label
+E	300A0650	U	-	K	-	-	-	-	-	-	-	-	Patient Setup UID
+E	300A0676	X	-	-	-	-	-	-	-	C	-	-	Equipment Frame of Reference Description
+E	300A067C	D	-	-	-	-	-	-	-	C	-	-	Radiation Generation Mode Label
+E	300A067D	Z	-	-	-	-	-	-	-	C	-	-	Radiation Generation Mode Description
+E	300A0700	U	-	K	-	-	-	-	-	-	-	-	Treatment Session UID
+E	300A0734	D	-	-	-	-	-	-	-	C	-	-	Treatment Tolerance Violation Description
+E	300A0736	D	-	-	-	-	-	K	C	-	-	-	Treatment Tolerance Violation DateTime
+E	300A073A	D	-	-	-	-	-	K	C	-	-	-	Recorded RT Control Point DateTime
+E	300A0741	D	-	-	-	-	-	K	C	-	-	-	Interlock DateTime
+E	300A0742	D	-	-	-	-	-	-	-	C	-	-	Interlock Description
+E	300A0760	D	-	-	-	-	-	K	C	-	-	-	Override DateTime
+E	300A0783	D	-	-	-	-	-	-	-	C	-	-	Interlock Origin Description
+E	300A0785	U	-	K	-	-	-	-	-	-	-	-	Referenced Treatment Position Group UID
+E	300A078E	X	-	-	-	-	-	-	-	C	-	-	Patient Treatment Preparation Procedure Parameter Description
+E	300A0792	X	-	-	-	-	-	-	-	C	-	-	Patient Treatment Preparation Method Description
+E	300A0794	X	-	-	-	-	-	-	-	C	-	-	Patient Setup Photo Description
+E	300A079A	X	-	-	-	-	-	-	-	C	-	-	Displacement Reference Label
+E	300C0113	X	-	-	-	-	-	-	-	C	-	-	Reason for Omission Description
+E	300C0127	D	-	-	K	-	-	K	C	-	-	-	Beam Hold Transition DateTime
+E	300E0004	Z	-	-	-	-	-	K	C	-	-	-	Review Date
+E	300E0005	Z	-	-	-	-	-	K	C	-	-	-	Review Time
+E	300E0008	X/Z	-	-	-	-	-	-	-	-	-	-	Reviewer Name
+E	30100006	U	-	K	-	-	-	-	-	-	-	-	Conceptual Volume UID
+E	3010000B	U	-	K	-	-	-	-	-	-	-	-	Referenced Conceptual Volume UID
+E	3010000F	Z	-	-	-	-	-	-	-	C	-	-	Conceptual Volume Combination Description
+E	30100013	U	-	K	-	-	-	-	-	-	-	-	Constituent Conceptual Volume UID
+E	30100015	U	-	K	-	-	-	-	-	-	-	-	Source Conceptual Volume UID
+E	30100017	Z	-	-	-	-	-	-	-	C	-	-	Conceptual Volume Description
+E	3010001B	Z	-	-	-	-	-	-	-	-	-	-	Device Alternate Identifier
+E	3010002D	D	-	-	K	-	-	-	-	-	-	-	Device Label
+E	30100031	U	-	K	-	-	-	-	-	-	-	-	Referenced Fiducials UID
+E	30100033	D	-	-	-	-	-	-	-	C	-	-	User Content Label
+E	30100034	D	-	-	-	-	-	-	-	C	-	-	User Content Long Label
+E	30100035	D	-	-	-	-	-	-	-	C	-	-	Entity Label
+E	30100036	X	-	-	-	-	-	-	-	C	-	-	Entity Name
+E	30100037	X	-	-	-	-	-	-	-	C	-	-	Entity Description
+E	30100038	D	-	-	-	-	-	-	-	C	-	-	Entity Long Label
+E	3010003B	U	-	K	-	-	-	-	-	-	-	-	RT Treatment Phase UID
+E	30100043	Z	-	-	K	-	-	-	-	-	-	-	Manufacturer's Device Identifier
+E	3010004C	X/D	-	-	-	-	-	K	C	-	-	-	Intended Phase Start Date
+E	3010004D	X/D	-	-	-	-	-	K	C	-	-	-	Intended Phase End Date
+E	30100054	D	-	-	-	-	-	-	-	C	-	-	RT Prescription Label
+E	30100056	X/D	-	-	-	-	-	-	-	C	-	-	RT Treatment Approach Label
+E	3010005A	Z	-	-	-	-	-	-	-	C	-	-	RT Physician Intent Narrative
+E	3010005C	Z	-	-	-	-	-	-	-	C	-	-	Reason for Superseding
+E	30100061	X	-	-	-	-	-	-	-	C	-	-	Prior Treatment Dose Description
+E	3010006E	U	-	K	-	-	-	-	-	-	-	-	Dosimetric Objective UID
+E	3010006F	U	-	K	-	-	-	-	-	-	-	-	Referenced Dosimetric Objective UID
+E	30100077	X/D	-	-	-	-	-	-	-	C	-	-	Treatment Site
+E	3010007A	Z	-	-	-	-	-	-	-	C	-	-	Treatment Technique Notes
+E	3010007B	Z	-	-	-	-	-	-	-	C	-	-	Prescription Notes
+E	3010007F	Z	-	-	-	-	-	-	-	C	-	-	Fractionation Notes
+E	30100081	Z	-	-	-	-	-	-	-	C	-	-	Prescription Notes Sequence
+E	30100085	X	-	-	-	-	-	K	C	-	-	-	Intended Fraction Start Time
+E	40000010	X	-	-	-	-	-	-	-	-	-	-	Arbitrary
+E	40004000	X	-	-	-	-	-	-	-	-	-	-	Text Comments
+E	40080040	X	-	-	-	-	-	-	-	-	-	-	Results ID
+E	40080042	X	-	-	-	-	-	-	-	-	-	-	Results ID Issuer
+E	40080100	X	-	-	-	-	-	K	C	-	-	-	Interpretation Recorded Date
+E	40080101	X	-	-	-	-	-	K	C	-	-	-	Interpretation Recorded Time
+E	40080102	X	-	-	-	-	-	-	-	-	-	-	Interpretation Recorder
+E	40080108	X	-	-	-	-	-	K	C	-	-	-	Interpretation Transcription Date
+E	40080109	X	-	-	-	-	-	K	C	-	-	-	Interpretation Transcription Time
+E	4008010A	X	-	-	-	-	-	-	-	-	-	-	Interpretation Transcriber
+E	4008010B	X	-	-	-	-	-	-	-	C	-	-	Interpretation Text
+E	4008010C	X	-	-	-	-	-	-	-	-	-	-	Interpretation Author
+E	40080111	X	-	-	-	-	-	-	-	-	-	-	Interpretation Approver Sequence
+E	40080112	X	-	-	-	-	-	K	C	-	-	-	Interpretation Approval Date
+E	40080113	X	-	-	-	-	-	K	C	-	-	-	Interpretation Approval Time
+E	40080114	X	-	-	-	-	-	-	-	-	-	-	Physician Approving Interpretation
+E	40080115	X	-	-	-	-	-	-	-	C	-	-	Interpretation Diagnosis Description
+E	40080118	X	-	-	-	-	-	-	-	-	-	-	Results Distribution List Sequence
+E	40080119	X	-	-	-	-	-	-	-	-	-	-	Distribution Name
+E	4008011A	X	-	-	-	-	-	-	-	-	-	-	Distribution Address
+E	40080200	X	-	-	-	-	-	-	-	-	-	-	Interpretation ID
+E	40080202	X	-	-	-	-	-	-	-	-	-	-	Interpretation ID Issuer
+E	40080300	X	-	-	-	-	-	-	-	C	-	-	Impressions
+E	40084000	X	-	-	-	-	-	-	-	C	-	-	Results Comments
+E	50xxxxxx	X	-	-	-	-	-	-	-	-	-	C	Curve Data
+E	60xx3000	X	-	-	-	-	-	-	-	-	-	C	Overlay Data
+E	60xx4000	X	-	-	-	-	-	-	-	-	-	C	Overlay Comments
+E	FFFAFFFA	X	-	-	-	-	-	-	-	-	-	-	Digital Signatures Sequence
+E	FFFCFFFC	X	-	-	-	-	-	-	-	-	-	-	Data Set Trailing Padding
+E	private	X	C	-	-	-	-	-	-	-	-	-	Private Attributes
+S	0019	0C	IS	SIEMENS MR HEADER
+S	0019	0D	CS	SIEMENS MR HEADER
+S	0019	0E	FD	SIEMENS MR HEADER
+S	0019	23	DS	GEMS_ACQU_01
+S	0019	24	DS	GEMS_ACQU_01
+S	0019	27	DS	GEMS_ACQU_01
+S	0019	27	FD	SIEMENS MR HEADER
+S	0019	9E	LO	GEMS_ACQU_01
+S	0025	01	OW	Philips ST80i
+S	0025	07	SL	GEMS_SERS_01
+S	0043	27	SH	GEMS_PARM_01
+S	0043	39	IS	GEMS_PARM_01
+S	0043	6F	DS	GEMS_PARM_01
+S	0045	01	SS	GEMS_HELIOS_01
+S	0045	02	FL	GEMS_HELIOS_01
+S	0099	01	UI	NQHeader
+S	0099	02	UI	NQHeader
+S	0099	04	SS	NQHeader
+S	0099	05	LT	NQHeader
+S	0099	10	FL	NQHeader
+S	0099	20	SH	NQHeader
+S	0099	21	FL	NQHeader
+S	00E1	21	DS	ELSCINT1
+S	00E1	50	DS	ELSCINT1
+S	0119	00	LO	SIEMENS Ultrasound SC2000
+S	0119	01	OB	SIEMENS Ultrasound SC2000
+S	0119	02	SQ	SIEMENS Ultrasound SC2000
+S	0119	03	SQ	SIEMENS Ultrasound SC2000
+S	0119	04	OB	SIEMENS Ultrasound SC2000
+S	0119	05	UL	SIEMENS Ultrasound SC2000
+S	0119	06	UL	SIEMENS Ultrasound SC2000
+S	0119	07	UL	SIEMENS Ultrasound SC2000
+S	0119	08	UL	SIEMENS Ultrasound SC2000
+S	0119	09	SS	SIEMENS Ultrasound SC2000
+S	0119	10	SH	SIEMENS Ultrasound SC2000
+S	0119	11	-	SIEMENS Ultrasound SC2000
+S	0119	12	-	SIEMENS Ultrasound SC2000
+S	0119	13	IS	SIEMENS Ultrasound SC2000
+S	0119	21	SH	SIEMENS Ultrasound SC2000
+S	0129	00	SQ	SIEMENS Ultrasound SC2000
+S	0129	02	UI	SIEMENS Ultrasound SC2000
+S	0129	03	-	SIEMENS Ultrasound SC2000
+S	0129	04	-	SIEMENS Ultrasound SC2000
+S	0129	05	-	SIEMENS Ultrasound SC2000
+S	0129	06	SQ	SIEMENS Ultrasound SC2000
+S	0129	07	UI	SIEMENS Ultrasound SC2000
+S	0129	08	OB	SIEMENS Ultrasound SC2000
+S	0129	09	SQ	SIEMENS Ultrasound SC2000
+S	0129	10	OB	SIEMENS Ultrasound SC2000
+S	0129	11	SQ	SIEMENS Ultrasound SC2000
+S	0129	12	UI	SIEMENS Ultrasound SC2000
+S	0129	20	SQ	SIEMENS Ultrasound SC2000
+S	0129	21	OB	SIEMENS Ultrasound SC2000
+S	0129	22	OB	SIEMENS Ultrasound SC2000
+S	0129	29	OB	SIEMENS Ultrasound SC2000
+S	0129	30	CS	SIEMENS Ultrasound SC2000
+S	0139	01	SL	SIEMENS Ultrasound SC2000
+S	0149	01	FD	SIEMENS Ultrasound SC2000
+S	0149	02	FD	SIEMENS Ultrasound SC2000
+S	0149	03	FD	SIEMENS Ultrasound SC2000
+S	0199	01	FL	NQLeft
+S	0199	02	FL	NQLeft
+S	0199	03	FL	NQLeft
+S	0199	04	FL	NQLeft
+S	0199	05	FL	NQLeft
+S	0199	06	FL	NQLeft
+S	0199	07	FL	NQLeft
+S	0199	08	FL	NQLeft
+S	0199	09	FL	NQLeft
+S	0199	0A	FL	NQLeft
+S	0199	0B	FL	NQLeft
+S	0199	0C	FL	NQLeft
+S	0199	0D	FL	NQLeft
+S	0199	0E	FL	NQLeft
+S	0199	0F	FL	NQLeft
+S	0199	10	FL	NQLeft
+S	0199	11	FL	NQLeft
+S	0199	12	FL	NQLeft
+S	0199	13	FL	NQLeft
+S	0199	14	FL	NQLeft
+S	0199	15	FL	NQLeft
+S	0199	16	FL	NQLeft
+S	01E1	26	CS	ELSCINT1
+S	01F1	01	CS	ELSCINT1
+S	01F1	07	DS	ELSCINT1
+S	01F1	26	DS	ELSCINT1
+S	01F1	27	DS	ELSCINT1
+S	0299	01	FL	NQRight
+S	0299	02	FL	NQRight
+S	0299	03	FL	NQRight
+S	0299	04	FL	NQRight
+S	0299	05	FL	NQRight
+S	0299	06	FL	NQRight
+S	0299	07	FL	NQRight
+S	0299	08	FL	NQRight
+S	0299	09	FL	NQRight
+S	0299	0A	FL	NQRight
+S	0299	0B	FL	NQRight
+S	0299	0C	FL	NQRight
+S	0299	0D	FL	NQRight
+S	0299	0E	FL	NQRight
+S	0299	0F	FL	NQRight
+S	0299	10	FL	NQRight
+S	0299	11	FL	NQRight
+S	0299	12	FL	NQRight
+S	0299	13	FL	NQRight
+S	0299	14	FL	NQRight
+S	0299	15	FL	NQRight
+S	0299	16	FL	NQRight
+S	0903	10	US	GEIIS PACS
+S	0903	11	US	GEIIS PACS
+S	0903	12	US	GEIIS PACS
+S	2001	00	SQ	Philips Imaging DD 129
+S	2001	01	FL	Philips Imaging DD 001
+S	2001	01	SQ	Philips Imaging DD 097
+S	2001	01	SQ	Philips Imaging DD 129
+S	2001	01	US	Philips Imaging DD 002
+S	2001	02	FD	Philips Imaging DD 002
+S	2001	02	FD	Philips Imaging DD 097
+S	2001	02	IS	Philips Imaging DD 001
+S	2001	02	SQ	Philips Imaging DD 129
+S	2001	03	CS	Philips Imaging DD 002
+S	2001	03	FD	Philips Imaging DD 097
+S	2001	03	FL	Philips Imaging DD 001
+S	2001	03	UL	Philips Imaging DD 129
+S	2001	04	CS	Philips Imaging DD 001
+S	2001	04	FD	Philips Imaging DD 097
+S	2001	04	SQ	Philips Imaging DD 129
+S	2001	04	SS	Philips Imaging DD 002
+S	2001	05	FD	Philips Imaging DD 002
+S	2001	05	FD	Philips Imaging DD 129
+S	2001	05	SQ	Philips Imaging DD 097
+S	2001	05	SS	Philips Imaging DD 001
+S	2001	06	CS	Philips Imaging DD 001
+S	2001	06	FD	Philips Imaging DD 129
+S	2001	06	SQ	Philips Imaging DD 097
+S	2001	06	US	Philips Imaging DD 002
+S	2001	07	CS	Philips Imaging DD 001
+S	2001	07	CS	Philips Imaging DD 002
+S	2001	07	CS	Philips Imaging DD 129
+S	2001	07	FD	Philips Imaging DD 097
+S	2001	08	CS	Philips Imaging DD 129
+S	2001	08	FD	Philips Imaging DD 002
+S	2001	08	IS	Philips Imaging DD 001
+S	2001	08	SQ	Philips Imaging DD 097
+S	2001	09	FD	Philips Imaging DD 002
+S	2001	09	FL	Philips Imaging DD 001
+S	2001	09	UL	Philips Imaging DD 129
+S	2001	0A	FD	Philips Imaging DD 002
+S	2001	0A	IS	Philips Imaging DD 001
+S	2001	0A	SQ	Philips Imaging DD 097
+S	2001	0B	CS	Philips Imaging DD 001
+S	2001	0B	FD	Philips Imaging DD 002
+S	2001	0B	SQ	Philips Imaging DD 097
+S	2001	0C	CS	Philips Imaging DD 001
+S	2001	0C	US	Philips Imaging DD 002
+S	2001	0D	CS	Philips Imaging DD 002
+S	2001	0D	FD	Philips Imaging DD 097
+S	2001	0E	CS	Philips Imaging DD 001
+S	2001	0E	FD	Philips Imaging DD 002
+S	2001	0E	SQ	Philips Imaging DD 097
+S	2001	0F	FD	Philips Imaging DD 097
+S	2001	0F	SS	Philips Imaging DD 001
+S	2001	0F	US	Philips Imaging DD 002
+S	2001	10	CS	Philips Imaging DD 001
+S	2001	10	SS	Philips Imaging DD 002
+S	2001	11	FL	Philips Imaging DD 001
+S	2001	11	SS	Philips Imaging DD 002
+S	2001	12	CS	Philips Imaging DD 001
+S	2001	12	CS	Philips Imaging DD 002
+S	2001	12	SQ	Philips Imaging DD 097
+S	2001	13	SL	Philips Imaging DD 001
+S	2001	13	SS	Philips Imaging DD 002
+S	2001	14	FD	Philips Imaging DD 002
+S	2001	14	SL	Philips Imaging DD 001
+S	2001	15	FD	Philips Imaging DD 002
+S	2001	15	SS	Philips Imaging DD 001
+S	2001	16	FD	Philips Imaging DD 002
+S	2001	16	SS	Philips Imaging DD 001
+S	2001	17	FD	Philips Imaging DD 002
+S	2001	17	SL	Philips Imaging DD 001
+S	2001	17	US	Philips Imaging DD 097
+S	2001	18	CS	Philips Imaging DD 002
+S	2001	18	SL	Philips Imaging DD 001
+S	2001	18	US	Philips Imaging DD 097
+S	2001	19	CS	Philips Imaging DD 001
+S	2001	19	FD	Philips Imaging DD 002
+S	2001	19	LO	Philips Imaging DD 097
+S	2001	1A	FD	Philips Imaging DD 002
+S	2001	1A	FD	Philips Imaging DD 097
+S	2001	1A	FL	Philips Imaging DD 001
+S	2001	1B	FD	Philips Imaging DD 002
+S	2001	1B	FL	Philips Imaging DD 001
+S	2001	1B	UL	Philips Imaging DD 097
+S	2001	1C	CS	Philips Imaging DD 001
+S	2001	1C	FD	Philips Imaging DD 002
+S	2001	1C	FD	Philips Imaging DD 097
+S	2001	1D	FD	Philips Imaging DD 002
+S	2001	1D	FD	Philips Imaging DD 097
+S	2001	1D	IS	Philips Imaging DD 001
+S	2001	1E	CS	Philips Imaging DD 001
+S	2001	1E	FD	Philips Imaging DD 002
+S	2001	1E	FD	Philips Imaging DD 097
+S	2001	1F	CS	Philips Imaging DD 001
+S	2001	1F	FD	Philips Imaging DD 002
+S	2001	1F	FD	Philips Imaging DD 097
+S	2001	20	FD	Philips Imaging DD 002
+S	2001	21	CS	Philips Imaging DD 001
+S	2001	21	FD	Philips Imaging DD 002
+S	2001	21	UL	Philips Imaging DD 097
+S	2001	22	FD	Philips Imaging DD 002
+S	2001	22	FD	Philips Imaging DD 097
+S	2001	22	FL	Philips Imaging DD 001
+S	2001	23	DS	Philips Imaging DD 001
+S	2001	23	FD	Philips Imaging DD 002
+S	2001	23	FD	Philips Imaging DD 097
+S	2001	24	CS	Philips Imaging DD 001
+S	2001	24	FD	Philips Imaging DD 002
+S	2001	24	FD	Philips Imaging DD 097
+S	2001	25	FD	Philips Imaging DD 002
+S	2001	25	FD	Philips Imaging DD 097
+S	2001	25	SH	Philips Imaging DD 001
+S	2001	26	CS	Philips Imaging DD 001
+S	2001	26	FD	Philips Imaging DD 002
+S	2001	26	FD	Philips Imaging DD 097
+S	2001	27	CS	Philips Imaging DD 001
+S	2001	27	FD	Philips Imaging DD 002
+S	2001	27	FD	Philips Imaging DD 097
+S	2001	28	FL	Philips Imaging DD 001
+S	2001	28	LO	Philips Imaging DD 097
+S	2001	28	US	Philips Imaging DD 002
+S	2001	29	FL	Philips Imaging DD 001
+S	2001	29	US	Philips Imaging DD 002
+S	2001	2A	CS	Philips Imaging DD 001
+S	2001	2A	LO	Philips Imaging DD 097
+S	2001	2A	US	Philips Imaging DD 002
+S	2001	2B	CS	Philips Imaging DD 001
+S	2001	2B	FD	Philips Imaging DD 097
+S	2001	2B	SS	Philips Imaging DD 002
+S	2001	2C	FD	Philips Imaging DD 002
+S	2001	2C	FD	Philips Imaging DD 097
+S	2001	2C	FL	Philips Imaging DD 001
+S	2001	2D	FD	Philips Imaging DD 002
+S	2001	2D	SS	Philips Imaging DD 001
+S	2001	2D	UL	Philips Imaging DD 097
+S	2001	2E	CS	Philips Imaging DD 001
+S	2001	2E	SQ	Philips Imaging DD 097
+S	2001	2E	SS	Philips Imaging DD 002
+S	2001	2F	FL	Philips Imaging DD 001
+S	2001	2F	OB	Philips Imaging DD 097
+S	2001	2F	SS	Philips Imaging DD 002
+S	2001	30	SL	Philips Imaging DD 097
+S	2001	30	SS	Philips Imaging DD 002
+S	2001	30	UL	Philips Imaging DD 001
+S	2001	31	SL	Philips Imaging DD 097
+S	2001	31	SS	Philips Imaging DD 002
+S	2001	31	US	Philips Imaging DD 001
+S	2001	32	FL	Philips Imaging DD 001
+S	2001	32	SL	Philips Imaging DD 097
+S	2001	32	SS	Philips Imaging DD 002
+S	2001	33	CS	Philips Imaging DD 001
+S	2001	33	SS	Philips Imaging DD 002
+S	2001	34	CS	Philips Imaging DD 001
+S	2001	34	SS	Philips Imaging DD 002
+S	2001	35	FD	Philips Imaging DD 002
+S	2001	35	SS	Philips Imaging DD 001
+S	2001	36	CS	Philips Imaging DD 001
+S	2001	36	FD	Philips Imaging DD 002
+S	2001	36	LO	Philips Imaging DD 097
+S	2001	37	CS	Philips Imaging DD 001
+S	2001	37	FD	Philips Imaging DD 002
+S	2001	37	FD	Philips Imaging DD 097
+S	2001	38	FD	Philips Imaging DD 002
+S	2001	38	FD	Philips Imaging DD 097
+S	2001	38	FL	Philips Imaging DD 001
+S	2001	39	CS	Philips Imaging DD 002
+S	2001	39	FD	Philips Imaging DD 097
+S	2001	39	FL	Philips Imaging DD 001
+S	2001	3A	CS	Philips Imaging DD 001
+S	2001	3A	FD	Philips Imaging DD 097
+S	2001	3A	SQ	Philips Imaging DD 002
+S	2001	3B	FD	Philips Imaging DD 097
+S	2001	3B	FL	Philips Imaging DD 001
+S	2001	3B	SQ	Philips Imaging DD 002
+S	2001	3C	FL	Philips Imaging DD 001
+S	2001	3C	SQ	Philips Imaging DD 002
+S	2001	3C	SQ	Philips Imaging DD 097
+S	2001	3D	FD	Philips Imaging DD 097
+S	2001	3D	SQ	Philips Imaging DD 002
+S	2001	3D	UL	Philips Imaging DD 001
+S	2001	3E	FL	Philips Imaging DD 001
+S	2001	3E	SQ	Philips Imaging DD 097
+S	2001	3E	SS	Philips Imaging DD 002
+S	2001	3F	CS	Philips Imaging DD 001
+S	2001	3F	SS	Philips Imaging DD 002
+S	2001	40	CS	Philips Imaging DD 001
+S	2001	40	SS	Philips Imaging DD 002
+S	2001	40	UL	Philips Imaging DD 097
+S	2001	41	FL	Philips Imaging DD 001
+S	2001	41	LO	Philips Imaging DD 097
+S	2001	42	CS	Philips Imaging DD 001
+S	2001	42	SQ	Philips Imaging DD 097
+S	2001	43	IS	Philips Imaging DD 001
+S	2001	44	IS	Philips Imaging DD 001
+S	2001	44	LO	Philips Imaging DD 097
+S	2001	45	IS	Philips Imaging DD 001
+S	2001	45	SL	Philips Imaging DD 097
+S	2001	46	CS	Philips Imaging DD 001
+S	2001	46	LO	Philips Imaging DD 097
+S	2001	47	FL	Philips Imaging DD 001
+S	2001	47	OB	Philips Imaging DD 097
+S	2001	48	SS	Philips Imaging DD 001
+S	2001	49	IS	Philips Imaging DD 001
+S	2001	49	SQ	Philips Imaging DD 097
+S	2001	4A	CS	Philips Imaging DD 001
+S	2001	4A	OB	Philips Imaging DD 097
+S	2001	4B	CS	Philips Imaging DD 001
+S	2001	4B	SL	Philips Imaging DD 097
+S	2001	4C	CS	Philips Imaging DD 001
+S	2001	4C	LO	Philips Imaging DD 097
+S	2001	4D	CS	Philips Imaging DD 001
+S	2001	4E	CS	Philips Imaging DD 001
+S	2001	4F	FD	Philips Imaging DD 001
+S	2001	50	CS	Philips Imaging DD 002
+S	2001	50	LO	Philips Imaging DD 001
+S	2001	51	IS	Philips Imaging DD 001
+S	2001	52	LO	Philips Imaging DD 002
+S	2001	53	CS	Philips Imaging DD 001
+S	2001	53	CS	Philips Imaging DD 002
+S	2001	54	FL	Philips Imaging DD 001
+S	2001	55	UL	Philips Imaging DD 001
+S	2001	56	CS	Philips Imaging DD 001
+S	2001	57	CS	Philips Imaging DD 001
+S	2001	57	SQ	Philips Imaging DD 002
+S	2001	58	SQ	Philips Imaging DD 002
+S	2001	58	UL	Philips Imaging DD 001
+S	2001	59	IS	Philips Imaging DD 001
+S	2001	5A	LO	Philips Imaging DD 002
+S	2001	5A	ST	Philips Imaging DD 001
+S	2001	5C	LO	Philips Imaging DD 002
+S	2001	5D	ST	Philips Imaging DD 001
+S	2001	5D	UL	Philips Imaging DD 002
+S	2001	5E	ST	Philips Imaging DD 001
+S	2001	5E	UL	Philips Imaging DD 002
+S	2001	5F	SQ	Philips Imaging DD 001
+S	2001	5F	SQ	Philips Imaging DD 002
+S	2001	60	SL	Philips Imaging DD 001
+S	2001	61	CS	Philips Imaging DD 001
+S	2001	62	CS	Philips Imaging DD 001
+S	2001	63	CS	Philips Imaging DD 001
+S	2001	63	ST	Philips Imaging DD 002
+S	2001	64	SH	Philips Imaging DD 001
+S	2001	64	SQ	Philips Imaging DD 002
+S	2001	65	CS	Philips Imaging DD 002
+S	2001	65	SQ	Philips Imaging DD 001
+S	2001	66	CS	Philips Imaging DD 002
+S	2001	66	SQ	Philips Imaging DD 001
+S	2001	67	CS	Philips Imaging DD 001
+S	2001	67	LO	Philips Imaging DD 002
+S	2001	68	LO	Philips Imaging DD 002
+S	2001	68	SQ	Philips Imaging DD 001
+S	2001	69	SQ	Philips Imaging DD 001
+S	2001	6A	SQ	Philips Imaging DD 001
+S	2001	6B	LO	Philips Imaging DD 002
+S	2001	6B	SQ	Philips Imaging DD 001
+S	2001	6D	LO	Philips Imaging DD 001
+S	2001	6E	SH	Philips Imaging DD 001
+S	2001	6F	SQ	Philips Imaging DD 001
+S	2001	71	CS	Philips Imaging DD 001
+S	2001	71	CS	Philips Imaging DD 002
+S	2001	72	FL	Philips Imaging DD 002
+S	2001	72	IS	Philips Imaging DD 001
+S	2001	73	FL	Philips Imaging DD 002
+S	2001	73	SQ	Philips Imaging DD 001
+S	2001	74	DS	Philips Imaging DD 001
+S	2001	74	LO	Philips Imaging DD 002
+S	2001	75	DS	Philips Imaging DD 001
+S	2001	75	SS	Philips Imaging DD 002
+S	2001	76	UL	Philips Imaging DD 001
+S	2001	77	CS	Philips Imaging DD 001
+S	2001	79	SQ	Philips Imaging DD 001
+S	2001	7A	FL	Philips Imaging DD 001
+S	2001	7B	IS	Philips Imaging DD 001
+S	2001	7C	UL	Philips Imaging DD 001
+S	2001	7D	OW/OB	Philips Imaging DD 001
+S	2001	7E	US	Philips Imaging DD 001
+S	2001	7F	US	Philips Imaging DD 001
+S	2001	80	LO	Philips Imaging DD 001
+S	2001	81	IS	Philips Imaging DD 001
+S	2001	82	IS	Philips Imaging DD 001
+S	2001	83	DS	Philips Imaging DD 001
+S	2001	84	DS	Philips Imaging DD 001
+S	2001	85	DS	Philips Imaging DD 001
+S	2001	86	IS	Philips Imaging DD 001
+S	2001	87	SH	Philips Imaging DD 001
+S	2001	88	DS	Philips Imaging DD 001
+S	2001	89	DS	Philips Imaging DD 001
+S	2001	8A	DS	Philips Imaging DD 001
+S	2001	8B	SH	Philips Imaging DD 001
+S	2001	8C	CS	Philips Imaging DD 001
+S	2001	90	LO	Philips Imaging DD 001
+S	2001	91	LO	Philips Imaging DD 001
+S	2001	92	LO	Philips Imaging DD 001
+S	2001	93	LO	Philips Imaging DD 001
+S	2001	94	LO	Philips Imaging DD 001
+S	2001	9A	SQ	Philips Imaging DD 001
+S	2001	9B	UL	Philips Imaging DD 001
+S	2001	9D	LO	Philips Imaging DD 001
+S	2001	9F	US	Philips Imaging DD 001
+S	2001	A1	CS	Philips Imaging DD 001
+S	2001	A1	CS	Philips Imaging DD 097
+S	2001	A2	FD	Philips Imaging DD 097
+S	2001	A2	US	Philips Imaging DD 001
+S	2001	A3	FD	Philips Imaging DD 097
+S	2001	A3	UL	Philips Imaging DD 001
+S	2001	A4	FD	Philips Imaging DD 097
+S	2001	A4	UL	Philips Imaging DD 001
+S	2001	A5	FD	Philips Imaging DD 097
+S	2001	A5	UL	Philips Imaging DD 001
+S	2001	A6	US	Philips Imaging DD 097
+S	2001	A8	IS	Philips Imaging DD 097
+S	2001	A9	SQ	Philips Imaging DD 097
+S	2001	AA	FD	Philips Imaging DD 097
+S	2001	AB	IS	Philips Imaging DD 097
+S	2001	C0	UL	Philips Imaging DD 001
+S	2001	C1	LO	Philips Imaging DD 001
+S	2001	C2	FD	Philips Imaging DD 001
+S	2001	C3	UL	Philips Imaging DD 001
+S	2001	C5	SQ	Philips Imaging DD 001
+S	2001	C6	SQ	Philips Imaging DD 001
+S	2001	C7	SQ	Philips Imaging DD 001
+S	2001	CA	SQ	Philips Imaging DD 001
+S	2001	CB	IS	Philips Imaging DD 001
+S	2001	D0	AT	Philips Imaging DD 001
+S	2001	D1	US	Philips Imaging DD 001
+S	2001	D2	US	Philips Imaging DD 001
+S	2001	D3	US	Philips Imaging DD 001
+S	2001	D4	US	Philips Imaging DD 001
+S	2001	D5	US	Philips Imaging DD 001
+S	2001	D6	US	Philips Imaging DD 001
+S	2001	D7	US	Philips Imaging DD 001
+S	2001	D8	US	Philips Imaging DD 001
+S	2001	D9	US	Philips Imaging DD 001
+S	2001	DA	CS	Philips Imaging DD 001
+S	2001	DB	US	Philips Imaging DD 001
+S	2001	DC	US	Philips Imaging DD 001
+S	2001	DD	US	Philips Imaging DD 001
+S	2001	DE	US	Philips Imaging DD 001
+S	2001	DF	UL	Philips Imaging DD 001
+S	2001	E9	SQ	Philips Imaging DD 001
+S	2001	F1	FL	Philips Imaging DD 001
+S	2001	F2	FL	Philips Imaging DD 001
+S	2001	F3	CS	Philips Imaging DD 001
+S	2001	F4	UL	Philips Imaging DD 001
+S	2001	F5	CS	Philips Imaging DD 001
+S	2001	F6	UL	Philips Imaging DD 001
+S	2001	F7	LO	Philips Imaging DD 001
+S	2001	F9	SQ	Philips Imaging DD 001
+S	2001	FB	SQ	Philips Imaging DD 001
+S	2001	FC	SQ	Philips Imaging DD 001
+S	2001	FD	SQ	Philips Imaging DD 001
+S	2001	FF	OW/OB	Philips Imaging DD 001
+S	2005	0D	FL	Philips MR Imaging DD 001
+S	2005	0E	FL	Philips MR Imaging DD 001
+S	7053	00	DS	Philips PET Private Group
+S	7053	09	DS	Philips PET Private Group
+S	7E01	01	LO	HOLOGIC, Inc.
+S	7E01	02	SH	HOLOGIC, Inc.
+S	7E01	10	SQ	HOLOGIC, Inc.
+S	7E01	11	SQ	HOLOGIC, Inc.
+S	7E01	12	OB	HOLOGIC, Inc.
+S	7FD1	01	OB	SIEMENS SYNGO ULTRA-SOUND TOYON DATA STREAMING
+S	7FD1	01	OB	SIEMENS Ultrasound SC2000
+S	7FD1	09	UI	SIEMENS SYNGO ULTRA-SOUND TOYON DATA STREAMING
+S	7FD1	09	UI	SIEMENS Ultrasound SC2000
+S	7FD1	10	OB	SIEMENS SYNGO ULTRA-SOUND TOYON DATA STREAMING
+S	7FD1	10	OB	SIEMENS Ultrasound SC2000
+S	7FD1	11	OB	SIEMENS SYNGO ULTRA-SOUND TOYON DATA STREAMING
+S	7FD1	11	OB	SIEMENS Ultrasound SC2000

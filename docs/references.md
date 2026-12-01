@@ -95,7 +95,11 @@ and J character set examples as test data), PS3.6 (the data dictionary and UID r
 PS3.3 C.12.1.1.2 for the character set terms. `tools/make-dicom-dictionary.py` generates the embedded dictionary from the
 PS3.6 DocBook XML NEMA publishes (https://dicom.nema.org/medical/dicom/current/source/docbook/part06/part06.xml). pydicom
 (MIT) and GDCM's command-line tools may serve as black-box oracles; DCMTK, GDCM sources and other GPL, LGPL or AGPL code are
-never read.
+never read. For anonymization (hub step 2.3.15), PS3.15 annex E (edition 2026e: the confidentiality profile, its options and
+tables E.1-1 and E.3.10-1) and PS3.16 CID 7050 (the de-identification method codes) are the references, with PS3.3 for the
+attributes they name; `tools/make-dicom-deidentification.py` generates the embedded action table from the PS3.15 DocBook XML
+(https://dicom.nema.org/medical/dicom/current/source/docbook/part15/part15.xml). gdcmanon and dicognito (MIT) serve as
+black-box comparisons only; the sources of GDCM, dicognito, deid, fo-dicom, pydicom's anonymization and DCMTK are not read.
 
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in

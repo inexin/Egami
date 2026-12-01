@@ -7,7 +7,8 @@ through the Egami.Formats.Extended package, as a preview: every DICOM type is ma
 it is stable.
 
 This version reads the dataset and decodes the pixel data of every frame through the display pipeline (rescale, window,
-colour), writes Secondary Capture images from rasters, and saves opened files again in another transfer syntax.
+colour), writes Secondary Capture images from rasters, saves opened files again in another transfer syntax, and de-identifies
+them by the PS3.15 confidentiality profile.
 
 | | |
 | --- | --- |
@@ -15,6 +16,7 @@ colour), writes Secondary Capture images from rasters, and saves opened files ag
 | Pixel data | Native (1, 8, 16 and 32 bits allocated, planar or interleaved, either byte order), RLE Lossless, Deflated Image Frame Compression, encapsulated uncompressed, JPEG baseline, extended and lossless, JPEG-LS, JPEG 2000, High-Throughput JPEG 2000 and JPEG XL |
 | Reads | PS3.10 files with the 128-byte preamble and DICM, and bare datasets without them; implicit VR little endian, explicit VR little endian, explicit VR big endian and deflated explicit VR little endian datasets; sequences and items of defined and undefined length to 64 levels; every VR of PS3.5 table 6.2-1; encapsulated pixel data as fragments with the Basic and Extended Offset Tables; text in the character sets of PS3.3 C.12.1.1.2, ISO 2022 code extension included |
 | Writes | Secondary Capture images from any raster, and opened files in another transfer syntax: Explicit and Implicit VR Little Endian, Deflated Explicit VR Little Endian, RLE Lossless, JPEG Baseline, Extended and Lossless (SV1), JPEG-LS lossless and near-lossless, JPEG XL lossless and lossy |
+| Anonymizes | The Basic Application Level Confidentiality Profile of PS3.15 annex E with every option of table E.1-1, keyed new UIDs and date shifts, and Clean Pixel Data by rectangles |
 | `FormatInfo` | `DicomFormat.Info`: name `DICOM`, extensions `.dcm`, `.dicom` and `.dic`, MIME type `application/dicom`; registered with `WithDicom()`, not by `WithExtendedFormats()` |
 
 ## The dataset
@@ -147,6 +149,74 @@ version, Media Storage SOP Class and Instance UIDs from the dataset, the transfe
 (`DicomUid.ImplementationClassUid`) and version name; other elements of the old one are kept. `DicomUid.Generate` makes UIDs
 from random UUIDs (PS3.5 B.2). Explicit VR Big Endian is retired and not written.
 
+## Anonymization
+
+`DicomAnonymizer` de-identifies opened files by the Basic Application Level Confidentiality Profile of PS3.15 annex E:
+`Anonymize` returns a new `DicomFile`, which saves like any other; the file given is not changed. Every attribute PS3.15 table
+E.1-1 lists gets its action, in the top-level dataset and in sequence items at any depth, overlay (60xx) and curve (50xx)
+groups included. Attributes the table does not list are kept, as the standard says; private attributes and group 0004 are
+removed; the file meta information is made anew. The table is read from the standard's own XML by
+`tools/make-dicom-deidentification.py`; `DicomAnonymizer.ProfileEdition` names the edition, such as `DICOM PS3.15 2026e`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Dicom.cs#dicom-anonymize)]
+
+| Action | Done as |
+| --- | --- |
+| X (remove) | Removed, a sequence with all its items |
+| Z (empty) | Emptied; a sequence keeps no items |
+| D (dummy) | `ANONYMOUS` for text, `19000101`, `000000`, `0` and zeros for dates, times, numbers and binary values; a sequence keeps one empty item. Patient ID becomes 16 hex digits of HMAC-SHA256 of the old one under the key, the same for every file of a patient |
+| U (new UID) | `2.25.` and a 128-bit number from HMAC-SHA256 of the old UID under the key (a version 8 UUID, PS3.5 B.2); `MapUid` gives the same mapping |
+| K (keep) | Kept; a sequence keeps its items with the profile applied to them |
+| C (clean) | See the options below |
+| X/Z | Emptied, which every IOD allows |
+| X/D, Z/D, X/Z/D | Emptied when the value was empty, else a dummy, so the dataset conforms as it did |
+| X/Z/U* | The sequence kept, the instance UIDs in its items replaced |
+
+The key is any secret of 16 bytes or more (`DicomAnonymizerOptions.Key`). The same key gives the same UIDs, Patient ID and date
+shift in every file and every run, so a study anonymized in parts still links up; without one, each anonymizer makes a
+random key. Whoever holds the key can test a guessed UID or Patient ID against the output, so keep it as secret as the data.
+
+The options of PS3.15 E.3 change the actions of the rows they name; when two apply, a clean wins over a keep:
+
+| Option | `DicomAnonymizerOptions` | Code (CID 7050) |
+| --- | --- | --- |
+| Retain Safe Private | `RetainSafePrivate`: the private attributes of table E.3.10-1 kept with their Private Creator; an unlisted private sequence kept only for the safe attributes inside it | 113111 |
+| Retain UIDs | `RetainUids` | 113110 |
+| Retain Device Identity | `RetainDeviceIdentity`; AE Titles cleaned | 113109 |
+| Retain Institution Identity | `RetainInstitutionIdentity` | 113112 |
+| Retain Patient Characteristics | `RetainPatientCharacteristics`; allergies, state, pre-medication and special needs cleaned | 113108 |
+| Retain Longitudinal Temporal Information, Full Dates | `Dates = DicomDateRetention.Full` | 113106 |
+| Retain Longitudinal Temporal Information, Modified Dates | `Dates = DicomDateRetention.Modified`: every DA date and the date of every DT moves back by the same 1 to 3650 days, made from the key and the original Patient ID; ranges move at both ends, times of day and UTC offsets stay | 113107 |
+| Clean Descriptors | `CleanDescriptors` | 113105 |
+| Clean Structured Content | `CleanStructuredContent` | 113104 |
+| Clean Graphics | `CleanGraphics` | 113103 |
+| Clean Pixel Data | `PixelRegions` | 113101 |
+
+An attribute to clean goes to `DicomAnonymizerOptions.Cleaner` as a `DicomCleanRequest`: the option that asks, and the
+original element and dataset. It answers `DicomCleanResult.Replace(text)` (parsed by the VR), `Keep` (a kept sequence still has the profile applied
+inside) or `Basic` (the basic profile's action). Without a cleaner, the basic action is taken and the file gets a
+`Dicom.NoCleaner` warning.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Dicom.cs#dicom-anonymize-clean)]
+
+Clean Pixel Data blacks out rectangles of stored values (`DicomPixelRegion`, in one frame or all) with the black of the
+photometric interpretation: the lowest value for MONOCHROME2, the highest for MONOCHROME1, 0 for RGB and palette indices, zero
+luma and mid chroma for YBR. Every frame is decoded strictly and coded again: in the file's transfer syntax when it is native,
+RLE, JPEG Lossless, JPEG-LS Lossless or JPEG XL Lossless, otherwise native in Explicit VR Little Endian, so a lossy image is
+not compressed a second time. Burned In Annotation then becomes `NO`. Without regions the pixel data is copied as it is, and a
+`Dicom.BurnedInAnnotation` warning says when the image may show burned-in text: Burned In Annotation is `YES`, or absent in an
+ultrasound, secondary capture, endoscopy, photograph or other image (modalities US, SC, ES, XC, OT, GM, SM).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Dicom.cs#dicom-anonymize-pixels)]
+
+`Attributes` sets top-level values by keyword after the profile, such as a trial's Patient ID; `Keep` keeps attributes by
+keyword wherever they are. The result records itself as PS3.15 E.1.1 and E.2 ask: Patient Identity Removed `YES`,
+De-identification Method and its code sequence (DCM codes of CID 7050, added to any earlier ones), and Longitudinal Temporal
+Information Modified (`REMOVED`, `UNMODIFIED` or `MODIFIED`). Text a caller gives that the dataset's character set cannot hold
+turns the whole dataset into UTF-8 (`ISO_IR 192`). Other warnings: `Dicom.CleanValue` (a cleaned value that does not fit its
+VR), `Dicom.BadDate` (a date to move that is not a full date; it gets the basic action) and `Dicom.NoPixelData`. The
+anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.
+
 ## Detection and probing
 
 Registered with `WithDicom()`, DICOM files are found by the DICM prefix at byte 128, and `Raster.Probe` gives the size, the
@@ -187,4 +257,4 @@ lose nothing are noted in both modes: `Dicom.NoPreamble`, `Dicom.ImplicitMeta`, 
 Writing JPEG 2000, High-Throughput JPEG 2000, JPEG XL JPEG recompression and Deflated Image Frame Compression, multi-frame
 Secondary Capture from animations, and editing a dataset's elements before a save are not written yet. MPEG-2, H.264, HEVC and JPIP transfer syntaxes, Float and Double Float Pixel
 Data, 2-sample, ARGB and CMYK images and retired 12-bit packing throw `NotSupportedException`. Networking (DIMSE, DICOMweb), DICOMDIR media, structured reports, presentation states, segmentation and RT
-objects, overlay burn-in and anonymization are not planned.
+objects and overlay burn-in are not planned.
