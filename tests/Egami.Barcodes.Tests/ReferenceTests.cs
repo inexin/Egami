@@ -25,6 +25,10 @@ public class ReferenceTests
     public static TheoryData<string> ZintCases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && c.TryGetProperty("zint", out _)).Select(c => c.GetProperty("name").GetString()!)];
 
+    /// <summary>The names of the cases for one factory.</summary>
+    internal static IEnumerable<string> Names(string call) =>
+        s_cases.Value.Where(c => c.GetProperty("call").GetString() == call).Select(c => c.GetProperty("name").GetString()!);
+
     private static string Folder => System.IO.Path.Combine(TestFiles.Root, "tests", "reference", "barcodes");
 
     [Theory]

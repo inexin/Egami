@@ -1,3 +1,9 @@
+using System.Numerics;
+using System.Text.Json;
+
+using Egami.Drawing;
+using Egami.Pixels;
+
 namespace Egami.Barcodes.Tests;
 
 public class MaxiCodeTests
@@ -63,6 +69,92 @@ public class MaxiCodeTests
     public void BytesAndTextAgree()
     {
         Assert.True(Same(Barcode.MaxiCode("Café"), Barcode.MaxiCode([0x43, 0x61, 0x66, 0xE9])));
+    }
+
+    public static TheoryData<string> ReferenceCases => [.. ReferenceTests.Names("MaxiCode")];
+
+    /// <summary>
+    /// Every reference case reads back as zxing-cpp reads it: in modes 2 and 3 the postal code, country and class of service
+    /// come first, each followed by GS (after the header of a carrier's message). zxing-cpp shows the UTF-8 after a header and
+    /// its ECI as ISO 8859-1; Egami follows the ECI.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ReferenceCases))]
+    public void ReadsTheReferenceCases(string name)
+    {
+        JsonElement test = ReferenceTests.Case(name);
+        Barcode barcode = ReferenceTests.Make(test);
+        string expected = Expected(test);
+        using Raster<Gray8> image = barcode.ToRaster(4);
+        BarcodeResult? result = image.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.MaxiCode });
+        Assert.NotNull(result);
+        Assert.Equal(BarcodeFormat.MaxiCode, result.Format);
+        Assert.Equal(expected, result.Text);
+        Assert.Equal(0, result.ErrorsCorrected);
+        Assert.Equal(new Size(30, 33), result.SymbolSize);
+        int mode = test.TryGetProperty("options", out JsonElement options) && options.TryGetProperty("mode", out JsonElement m) ? m.GetInt32()
+            : options.ValueKind == JsonValueKind.Object && options.TryGetProperty("postal", out JsonElement postal) ? (postal.GetString()!.All(char.IsAsciiDigit) ? 2 : 3)
+            : 4;
+        Assert.Equal(mode, result.Version);
+    }
+
+    /// <summary>The text a reference case reads back as: zxing-cpp's, but with the ECI followed after a carrier's header.</summary>
+    internal static string Expected(JsonElement test) => test.GetProperty("name").GetString() == "maxi-m4-utf8-scm"
+        ? test.GetProperty("data").GetString()!
+        : (test.TryGetProperty("read", out JsonElement read) ? read : test.GetProperty("text")).GetString()!;
+
+    public static TheoryData<float, float, int> PhotoCases => new()
+    {
+        { 0, 0, 640 },
+        { 17, 0, 640 },
+        { 95, 0.02f, 640 },
+        { 200, 0.03f, 640 },
+        { 311, 0, 300 },
+    };
+
+    [Theory]
+    [MemberData(nameof(PhotoCases))]
+    public void ReadsTurnedPhotos(float degrees, float tilt, int size)
+    {
+        const string Text = "MaxiCode on a parcel label, turned and tilted";
+        Barcode barcode = Barcode.MaxiCode(Text);
+        using Raster<Gray8> photo = Photos.Render(barcode, size, size, Photos.Quad(new Vector2(size / 2f, size / 2f), size * 0.6f, size * 0.58f, degrees, tilt), seed: (int)degrees);
+        Assert.Contains(photo.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.MaxiCode }), r => r.Format == BarcodeFormat.MaxiCode && r.Text == Text);
+    }
+
+    [Fact]
+    public void MirroredReads()
+    {
+        Barcode barcode = Barcode.MaxiCode("Mirrored");
+        Vector2[] quad = Photos.Quad(new Vector2(320, 240), 300, 290, 12);
+        (quad[0], quad[1], quad[2], quad[3]) = (quad[1], quad[0], quad[3], quad[2]);
+        using Raster<Gray8> photo = Photos.Render(barcode, 640, 480, quad);
+        BarcodeResult? result = photo.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.MaxiCode });
+        Assert.Equal("Mirrored", result?.Text);
+        Assert.True(result?.Mirrored);
+    }
+
+    [Fact]
+    public void DamageIsCorrected()
+    {
+        Barcode barcode = Barcode.MaxiCode("Error correction", new MaxiCodeOptions { Mode = 5 });
+        using Raster<Gray8> image = barcode.ToRaster(6);
+        using (RasterCanvas<Gray8> canvas = image.CreateCanvas())
+        {
+            // A white bar across the top rows.
+            canvas.FillRect(new RectF(6, 6, 120, 15), new Rgba8(255, 255, 255, 255));
+        }
+
+        BarcodeResult? result = image.ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.MaxiCode });
+        Assert.Equal("Error correction", result?.Text);
+        Assert.True(result?.ErrorsCorrected > 0);
+    }
+
+    [Fact]
+    public void NotReadUnlessAskedFor()
+    {
+        using Raster<Gray8> image = Barcode.MaxiCode("Hidden").ToRaster(4);
+        Assert.DoesNotContain(image.ReadBarcodes(), r => r.Format == BarcodeFormat.MaxiCode);
     }
 
     private static bool Same(Barcode a, Barcode b)

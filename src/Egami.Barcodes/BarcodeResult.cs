@@ -55,8 +55,8 @@ public sealed class BarcodeResult
 
     /// <summary>
     /// Gets the symbol's version: 1 to 40 for QR Code, 1 to 4 for Micro QR M1 to M4, the layers for Aztec (1 to 4 compact, 1 to
-    /// 32 full-range; <see cref="SymbolSize"/> tells them apart); <see langword="null"/> for symbologies without one, and for
-    /// an Aztec rune.
+    /// 32 full-range; <see cref="SymbolSize"/> tells them apart), the mode for MaxiCode (2 to 6, where 5 has enhanced error
+    /// correction); <see langword="null"/> for symbologies without one, and for an Aztec rune.
     /// </summary>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-read-details"/>

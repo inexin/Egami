@@ -16,7 +16,8 @@ internal static class MaxiCodeEncoder
 
     // Ops: digits (nine digits in six codewords), latch into a Code Set, or shift to one for one character (or two or three
     // into A).
-    private const int OpDigits = 0, SetA = 0x01, SetB = 0x02, SetE = 0x04, SetC = 0x08, SetD = 0x10;
+    internal const int SetA = 0x01, SetB = 0x02, SetE = 0x04, SetC = 0x08, SetD = 0x10;
+    private const int OpDigits = 0;
     private const int ShiftA = 0x20 | SetA, Shift2A = 0x40 | SetA, Shift3A = 0x80 | SetA;
     private const int ShiftB = 0x20 | SetB, ShiftE = 0x20 | SetE, ShiftC = 0x20 | SetC, ShiftD = 0x20 | SetD;
     private const int FirstShift = 6;
@@ -337,7 +338,7 @@ internal static class MaxiCodeEncoder
         : (MaxiCodeTables.CodeSets[ch] & op) != 0;
 
     /// <summary>A byte's value in the Code Set an op uses, for the bytes that are in several.</summary>
-    private static int Value(int op, byte ch)
+    internal static int Value(int op, byte ch)
     {
         if (MaxiCodeTables.CodeSets[ch] == (op & 0x1F) || (op & SetA) != 0)
         {
