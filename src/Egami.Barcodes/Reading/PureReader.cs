@@ -71,6 +71,11 @@ internal static class PureReader
             return pdf;
         }
 
+        if ((formats & BarcodeFormat.MicroPdf417) != 0 && MicroPdf417(bits, image, top, height) is Found micro)
+        {
+            return micro;
+        }
+
         if ((formats & DataBarCollector.Formats) != 0 && DataBar(bits, top, height, formats) is (DecodedData dataBar, Vector2 from, Vector2 to))
         {
             Vector2 offset = new(image.Left, image.Top);
@@ -278,6 +283,33 @@ internal static class PureReader
         }
 
         if (Pdf417Decoder.Decode(lines, out Vector2[] corners) is not DecodedData data)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < corners.Length; i++)
+        {
+            corners[i] += new Vector2(image.Left, image.Top);
+        }
+
+        return new Found(data, corners);
+    }
+
+    private static Found? MicroPdf417(BitImage bits, LuminanceImage image, int top, int height)
+    {
+        var lines = new List<MicroPdf417Decoder.Line>();
+        var runs = new List<int>();
+        var offsets = new List<int>();
+        for (int y = top; y < top + height; y++)
+        {
+            Runs(bits.Row(y), runs, offsets);
+            if (MicroPdf417Decoder.ReadLine([.. runs], 1, y, [.. offsets]) is MicroPdf417Decoder.Line line)
+            {
+                lines.Add(line);
+            }
+        }
+
+        if (MicroPdf417Decoder.Decode(lines, out Vector2[] corners) is not DecodedData data)
         {
             return null;
         }

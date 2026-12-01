@@ -113,6 +113,12 @@ Variable subsets.
 - Each part of a QR Code sequence or Macro PDF417 file reads as its own result, with `BarcodeResult.StructuredAppend`
   (position, count, ID, last part, file name). `BarcodeResult.Join` puts a complete set back together in order and returns
   `null` for an incomplete or mixed set.
+- `Barcode.MicroPdf417` and `MicroPdf417Options` write MicroPDF417 (ISO/IEC 24728) from text or bytes: all 34 sizes in 1 to 4
+  columns, PDF417's text, numeric and byte compaction and ECI. Without options the size is the one zint picks. The symbols
+  equal zint's. `Barcode.Create` makes it.
+- MicroPDF417 is read, in photos too (turned, in slight perspective, light on dark), with `BarcodeFormat.MicroPdf417`, which
+  `Matrix` and `All` do not include: reads look for it only when asked. `Version` gives its size (1 to 34), `ErrorLevel` the
+  share of check codewords and `SymbolSize` its columns and rows.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 

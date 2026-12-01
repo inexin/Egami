@@ -171,8 +171,12 @@ internal static class Pdf417Encoder
         return block;
     }
 
-    /// <summary>Chooses numeric, text or byte compaction run by run (ISO/IEC 15438 Annex P) and returns the data codewords.</summary>
-    internal static List<int> HighLevel(byte[] data, int eci)
+    /// <summary>
+    /// Chooses numeric, text or byte compaction run by run (ISO/IEC 15438 Annex P) and returns the data codewords. PDF417 starts
+    /// in text compaction; MicroPDF417 (<paramref name="micro"/>) in byte compaction (ISO/IEC 24728 5.4.3), so its first text
+    /// latches to text.
+    /// </summary>
+    internal static List<int> HighLevel(byte[] data, int eci, bool micro = false)
     {
         var codewords = new List<int>();
         if (eci > 0)
@@ -181,7 +185,7 @@ internal static class Pdf417Encoder
             codewords.Add(eci);
         }
 
-        int mode = LatchText, subMode = Alpha, p = 0;
+        int mode = micro ? LatchByte : LatchText, subMode = Alpha, p = 0;
         while (p < data.Length)
         {
             int digits = CountDigits(data, p);

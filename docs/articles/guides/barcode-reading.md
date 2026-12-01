@@ -1,6 +1,6 @@
 # Reading barcodes
 
-Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
+Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), MicroPDF417, Aztec Code (runes too),
 Code 128 and GS1-128, Code 39, Code 93, Codabar, GS1 DataBar (every form, stacked and Expanded Stacked too), ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E with their add-ons. It reads rendered barcodes,
 scans and photos: turned, in perspective, blurred, noisy, light on dark or mirrored, several in one image.
 
@@ -13,9 +13,10 @@ element strings in `Gs1`, and how many codewords error correction restored. `Rea
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read)]
 
 A 2D result also says what kind of symbol it was. `Version` is the QR, Micro QR or rMQR version (an rMQR version is its
-`RmqrSize`, 1 to 32) or the Aztec layer count; `ErrorLevel` is the QR, Micro QR or rMQR level (`"L"`, `"M"`, `"Q"` or `"H"`;
-`null` for M1, which only detects errors), the PDF417 security level (`"0"` to `"8"`) or the share of Aztec check codewords
-(such as `"23%"`); `SymbolSize` is the grid in modules, or for PDF417 the data columns and rows in codewords. Linear results
+`RmqrSize`, 1 to 32), the MicroPDF417 size (1 to 34, in the order of ISO/IEC 24728's table) or the Aztec layer count;
+`ErrorLevel` is the QR, Micro QR or rMQR level (`"L"`, `"M"`, `"Q"` or `"H"`; `null` for M1, which only detects errors), the
+PDF417 security level (`"0"` to `"8"`) or the share of MicroPDF417 or Aztec check codewords (such as `"23%"`); `SymbolSize` is
+the grid in modules, or for PDF417 and MicroPDF417 the data columns and rows in codewords. Linear results
 leave all three `null`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-details)]
@@ -81,6 +82,11 @@ perspective, on a label lighter than its background or not; the clock tracks cou
 PDF417 symbols are found by their start and stop patterns at any rotation and in perspective; a compact symbol, which has
 no stop pattern, is read from its start pattern on, and one cut off before its start pattern from its stop pattern back.
 Rows and columns that cannot be read are filled in by error correction.
+
+MicroPDF417 symbols are found by their left and right row address patterns, turned up to any angle and in slight
+perspective. Their rows are only two modules tall, so each row is read along the line between where it meets the two edges.
+MicroPDF417 is read only when `Formats` names `BarcodeFormat.MicroPdf417`: it is not in `Matrix` or `All`, as looking for it
+would slow every default read.
 
 Aztec Codes are found by their bullseye at any rotation and in perspective, compact, full-range and runes; on larger
 full-range symbols the reference grid places the modules out to the edge.

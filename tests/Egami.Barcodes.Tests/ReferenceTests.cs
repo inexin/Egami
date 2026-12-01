@@ -16,7 +16,7 @@ public class ReferenceTests
         [.. Load("cases.json").GetProperty("cases").EnumerateArray()]);
 
     /// <summary>The factories the cases may name; cases for others are not run yet.</summary>
-    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "Rmqr", "RmqrGs1", "DataMatrix", "DataMatrixGs1", "Pdf417", "QrSequence", "Pdf417Sequence", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
+    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "Rmqr", "RmqrGs1", "DataMatrix", "DataMatrixGs1", "Pdf417", "MicroPdf417", "QrSequence", "Pdf417Sequence", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
 
     public static TheoryData<string> Cases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && ReadBack(c)).Select(c => c.GetProperty("name").GetString()!)];
@@ -57,6 +57,14 @@ public class ReferenceTests
             Assert.Equal(structapp[1].GetInt32(), part.StructuredAppend.Count);
             Assert.Equal(structapp[2].GetString(), part.StructuredAppend.Id);
             Assert.Equal(barcode.ToRaster(3).ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.Pdf417, PureBarcode = true })!.StructuredAppend, part.StructuredAppend);
+            return;
+        }
+
+        if (barcode.Format == BarcodeFormat.MicroPdf417)
+        {
+            // zint's grid gives each row once; Egami's repeats each for its height (twice the module width).
+            Assert.Equal(zint.GetProperty("width").GetInt32(), barcode.Modules.Width);
+            Assert.Equal(string.Join('\n', zint.GetProperty("modules").EnumerateArray().Select(r => r.GetString())), string.Join('\n', Collapse(Grid(barcode.Modules).TrimEnd('\n').Split('\n'))));
             return;
         }
 
@@ -236,6 +244,7 @@ public class ReferenceTests
                 Columns = Number(options, "columns"),
                 ErrorLevel = Number(options, "level"),
             }),
+            "MicroPdf417" => Barcode.MicroPdf417(data, new MicroPdf417Options { Columns = Number(options, "columns") }),
             "Aztec" => Barcode.Aztec(data, new AztecOptions
             {
                 Compact = options.ValueKind == JsonValueKind.Object && options.TryGetProperty("compact", out JsonElement compact) ? compact.GetBoolean() : null,
