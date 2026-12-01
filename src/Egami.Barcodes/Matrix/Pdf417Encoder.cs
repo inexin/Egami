@@ -24,11 +24,15 @@ internal static class Pdf417Encoder
     private const string PunctuationSet = ";<>@[\\]_`~!\r\t,:\n-.$/\"|*()?{}'";
     private const int Alpha = 0, Lower = 1, Mixed = 2, Punctuation = 3;
 
-    /// <summary>Encodes the bytes; returns <see langword="null"/> when they do not fit.</summary>
-    public static Result? Encode(byte[] data, int eci, int? columns, int? level, bool compact)
+    /// <summary>
+    /// Encodes the bytes, with a Macro PDF417 control block after the padding when one is given; returns <see langword="null"/>
+    /// when they do not fit.
+    /// </summary>
+    public static Result? Encode(byte[] data, int eci, int? columns, int? level, bool compact, IReadOnlyList<int>? macro = null)
     {
         List<int> codewords = HighLevel(data, eci);
-        int dataCount = codewords.Count + 1;
+        int macroCount = macro?.Count ?? 0;
+        int dataCount = codewords.Count + 1 + macroCount;
         int ecLevel = level ?? (dataCount <= 40 ? 2 : dataCount <= 160 ? 3 : dataCount <= 320 ? 4 : 5);
         int ecCount = 2 << ecLevel;
         int total = dataCount + ecCount;
@@ -43,12 +47,18 @@ internal static class Pdf417Encoder
             return null;
         }
 
-        // Length descriptor, data, padding to fill the rows, then the check codewords.
+        // Length descriptor, data, padding to fill the rows, any Macro PDF417 control block (as zint places it), then the check
+        // codewords.
         int[] all = new int[rows * cols];
         int padded = (rows * cols) - ecCount;
         all[0] = padded;
         codewords.CopyTo(all, 1);
-        all.AsSpan(dataCount, padded - dataCount).Fill(LatchText);
+        all.AsSpan(dataCount - macroCount, padded - dataCount).Fill(LatchText);
+        for (int i = 0; i < macroCount; i++)
+        {
+            all[padded - macroCount + i] = macro![i];
+        }
+
         ReedSolomon.Encode(GaloisField.Pdf417, all.AsSpan(0, padded), all.AsSpan(padded));
         return new Result(rows, cols, ecLevel, Matrix(all, rows, cols, ecLevel, compact));
     }
@@ -127,6 +137,39 @@ internal static class Pdf417Encoder
 
     /// <summary>Writes a codeword's 17 modules in a cluster (0, 1 or 2 for clusters 0, 3 and 6).</summary>
     private static int Codeword(bool[] dark, int x, int cluster, int value) => Put(dark, x, Pdf417Tables.Patterns[(cluster * 929) + value] << 1, 17);
+
+    /// <summary>
+    /// The Macro PDF417 control block (ISO/IEC 15438 Annex H) of a segment: 928, the segment index (0 to 99998) in numeric
+    /// compaction, the file ID (codewords of three digits each), the file name in text compaction when given, the segment count
+    /// when asked, and 922 on the last segment.
+    /// </summary>
+    internal static List<int> Macro(int index, int count, string fileId, byte[]? fileName, bool segmentCount)
+    {
+        List<int> block = [928, (100000 + index) / 900, (100000 + index) % 900];
+        for (int i = 0; i < fileId.Length; i += 3)
+        {
+            block.Add(int.Parse(fileId.AsSpan(i, Math.Min(3, fileId.Length - i)), System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (fileName is not null)
+        {
+            block.Add(923);
+            block.Add(0);
+            Text(fileName, Alpha, block);
+        }
+
+        if (segmentCount)
+        {
+            block.AddRange([923, 1, (100000 + count) / 900, (100000 + count) % 900]);
+        }
+
+        if (index == count - 1)
+        {
+            block.Add(922);
+        }
+
+        return block;
+    }
 
     /// <summary>Chooses numeric, text or byte compaction run by run (ISO/IEC 15438 Annex P) and returns the data codewords.</summary>
     internal static List<int> HighLevel(byte[] data, int eci)

@@ -14,8 +14,11 @@ internal static class QrEncoder
     /// <summary>The 45 characters of alphanumeric mode, in order of their values.</summary>
     private const string AlphanumericSet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
-    /// <summary>The data to encode: bytes, whether Kanji mode may take double-byte Shift JIS characters, an ECI, GS1.</summary>
-    public readonly record struct Input(byte[] Bytes, bool Kanji, int Eci, bool Gs1);
+    /// <summary>
+    /// The data to encode: bytes, whether Kanji mode may take double-byte Shift JIS characters, an ECI, GS1, and for a part of a
+    /// structured append sequence its position (0 to 15), the number of symbols (2 to 16) and the parity of the whole message.
+    /// </summary>
+    public readonly record struct Input(byte[] Bytes, bool Kanji, int Eci, bool Gs1, (int Position, int Count, int Parity)? Append = null);
 
     /// <summary>The symbol's version, level (0 L, 1 M, 2 Q, 3 H), mask and modules.</summary>
     public readonly record struct Result(int Version, int Level, int Mask, BarcodeModules Modules);
@@ -107,6 +110,15 @@ internal static class QrEncoder
         }
 
         var bits = new BitBuffer();
+        if (input.Append is (int position, int count, int parity))
+        {
+            // The structured append header (ISO/IEC 18004 8.2): mode 0011, the position, the count less one and the parity.
+            bits.Append(0b0011, 4);
+            bits.Append(position, 4);
+            bits.Append(count - 1, 4);
+            bits.Append(parity, 8);
+        }
+
         if (input.Eci > 0)
         {
             bits.Append(rmqr ? 0b111 : 0b0111, rmqr ? 3 : 4);

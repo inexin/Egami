@@ -379,6 +379,7 @@ internal static class Pdf417Decoder
     internal static DecodedData? Parse(ReadOnlySpan<int> codewords)
     {
         var text = new TextBuilder();
+        StructuredAppend? append = null;
         int mode = TextMode, i = 0, subMode = 0;
         while (i < codewords.Length)
         {
@@ -424,7 +425,17 @@ internal static class Pdf417Decoder
                     case 926:
                         i += 2;
                         continue;
-                    case 928 or 922 or 923:
+                    case 928:
+                        // The Macro PDF417 control block ends the data.
+                        append = Macro(codewords[i..]);
+                        if (append is null)
+                        {
+                            return null;
+                        }
+
+                        i = codewords.Length;
+                        continue;
+                    case 922 or 923:
                         i = codewords.Length;
                         continue;
                     default:
@@ -449,7 +460,87 @@ internal static class Pdf417Decoder
         }
 
         (string result, IReadOnlyList<Gs1ElementString>? elements) = text.Result();
-        return new DecodedData(BarcodeFormat.Pdf417, result, text.Bytes) { Eci = text.Eci, Gs1 = elements };
+        return new DecodedData(BarcodeFormat.Pdf417, result, text.Bytes) { Eci = text.Eci, Gs1 = elements, StructuredAppend = append };
+    }
+
+    /// <summary>
+    /// Reads a Macro PDF417 control block after its 928 (ISO/IEC 15438 Annex H): the segment index in numeric compaction, the
+    /// file ID (each codeword three digits), then optional fields, each 923 and a designator (0 the file name in text
+    /// compaction, 1 the segment count in numeric compaction, the others skipped), and 922 on the last segment.
+    /// </summary>
+    internal static StructuredAppend? Macro(ReadOnlySpan<int> block)
+    {
+        if (block.Length < 2 || block[0] >= 900 || block[1] >= 900 || NumericValue(block[..2]) is not long index || index > 99998)
+        {
+            return null;
+        }
+
+        int i = 2;
+        var id = new System.Text.StringBuilder();
+        while (i < block.Length && block[i] < 900)
+        {
+            id.Append(block[i++].ToString("D3", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        int? count = null;
+        string? fileName = null;
+        bool last = false;
+        while (i < block.Length)
+        {
+            int cw = block[i++];
+            if (cw == 922)
+            {
+                last = true;
+                break;
+            }
+
+            if (cw != 923 || i >= block.Length)
+            {
+                return null;
+            }
+
+            int field = block[i++], start = i;
+            while (i < block.Length && block[i] < 900)
+            {
+                i++;
+            }
+
+            if (field == 0)
+            {
+                var name = new TextBuilder();
+                Text(block[start..i], 0, name);
+                fileName = name.Text();
+            }
+            else if (field == 1)
+            {
+                if (NumericValue(block[start..i]) is not long segments || segments is < 1 or > 99999)
+                {
+                    return null;
+                }
+
+                count = (int)segments;
+            }
+        }
+
+        return new StructuredAppend { Position = (int)index, Count = count, Id = id.ToString(), IsLast = last, FileName = fileName };
+    }
+
+    /// <summary>The number numeric compaction codewords hold (a 1 before its digits), or null.</summary>
+    private static long? NumericValue(ReadOnlySpan<int> codewords)
+    {
+        if (codewords.IsEmpty || codewords.Length > 15)
+        {
+            return null;
+        }
+
+        BigInteger value = BigInteger.Zero;
+        foreach (int cw in codewords)
+        {
+            value = (value * 900) + cw;
+        }
+
+        string digits = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return digits.Length >= 2 && digits.Length <= 19 && digits[0] == '1' ? long.Parse(digits[1..], System.Globalization.CultureInfo.InvariantCulture) : null;
     }
 
     private static int Bytes(ReadOnlySpan<int> codewords, int i, bool allGroups, TextBuilder text)

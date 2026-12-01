@@ -211,6 +211,7 @@ internal static class Search
             Version = data.Version,
             ErrorLevel = data.ErrorLevel,
             SymbolSize = data.SymbolSize,
+            StructuredAppend = data.StructuredAppend,
         };
     }
 

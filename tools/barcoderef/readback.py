@@ -5,6 +5,7 @@ digits with a space.
 """
 import json
 import os
+import subprocess
 import sys
 
 import zxingcpp
@@ -31,6 +32,12 @@ def main():
                                  zxingcpp.BarcodeFormat.UPCE) and len(text) > main:
                 text = text[:main] + " " + text[main:]
             entry = {"name": file[:-4], "format": result.format.name, "text": text, "bytes": raw}
+            # A structured append part: zxing-cpp's sequence index, size and ID, which zxseq reads with the C++ API.
+            if result.format in (zxingcpp.BarcodeFormat.QRCode, zxingcpp.BarcodeFormat.PDF417):
+                pgm = f"P5 {image.width} {image.height} 255\n".encode("ascii") + image.tobytes()
+                fields = subprocess.run(["zxseq"], input=pgm, capture_output=True, check=True).stdout.decode("utf-8").split()
+                if fields:
+                    entry["sequence"] = [int(fields[0]), int(fields[1]), fields[2]]
         print(json.dumps(entry))
 
 

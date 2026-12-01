@@ -83,6 +83,141 @@ public sealed class BarcodeResult
     /// </example>
     public Size? SymbolSize { get; init; }
 
+    /// <summary>
+    /// Gets where the symbol stands in a structured append sequence (a QR Code part or a Macro PDF417 segment), or
+    /// <see langword="null"/> when it is not part of one. Each part is its own result; <see cref="Join"/> puts a complete set
+    /// back together.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-read-sequence"/>
+    /// </example>
+    public StructuredAppend? StructuredAppend { get; init; }
+
+    /// <summary>
+    /// Puts the parts of a structured append sequence back into one result: the parts' bytes in order, as text with their ECI
+    /// (or, without one, as UTF-8 when the bytes are clearly that, else the parts' texts joined). The parts may come in any order
+    /// and from different images; one part read twice counts once. The result has the format, ECI, corners and orientation of
+    /// the first part, the errors corrected in all of them and no <see cref="StructuredAppend"/>.
+    /// </summary>
+    /// <param name="parts">The parts, such as every result of one or more reads.</param>
+    /// <returns>
+    /// The whole message, or <see langword="null"/> when the parts are not one complete sequence: a part missing or without
+    /// <see cref="StructuredAppend"/>, parts of different formats or IDs, two different parts at one position, a Macro PDF417
+    /// sequence whose length no segment gives, or a QR Code message whose parity is not the one its parts name.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="parts"/> or one of them is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-read-sequence"/>
+    /// </example>
+    public static BarcodeResult? Join(IEnumerable<BarcodeResult> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        List<BarcodeResult> list = [.. parts];
+        if (list.Count == 0)
+        {
+            return null;
+        }
+
+        BarcodeResult first = list[0] ?? throw new ArgumentNullException(nameof(parts), "A part is null.");
+        if (first.StructuredAppend is not StructuredAppend head)
+        {
+            return null;
+        }
+
+        // The count any part names, else the position after the part that says it is last.
+        int? count = null;
+        string? fileName = null;
+        foreach (BarcodeResult part in list)
+        {
+            ArgumentNullException.ThrowIfNull(part, nameof(parts));
+            if (part.StructuredAppend is not StructuredAppend info || part.Format != first.Format || info.Id != head.Id)
+            {
+                return null;
+            }
+
+            int? named = info.Count ?? (info.IsLast ? info.Position + 1 : null);
+            if (named is int n)
+            {
+                if (count is int c && c != n)
+                {
+                    return null;
+                }
+
+                count = n;
+            }
+
+            fileName ??= info.FileName;
+        }
+
+        if (count is not int total || total < 1)
+        {
+            return null;
+        }
+
+        var ordered = new BarcodeResult?[total];
+        foreach (BarcodeResult part in list)
+        {
+            int position = part.StructuredAppend!.Position;
+            if (position >= total)
+            {
+                return null;
+            }
+
+            if (ordered[position] is BarcodeResult seen)
+            {
+                if (!seen.Bytes.Span.SequenceEqual(part.Bytes.Span))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            ordered[position] = part;
+        }
+
+        if (ordered.Any(p => p is null))
+        {
+            return null;
+        }
+
+        var bytes = new List<byte>();
+        int errors = 0;
+        foreach (BarcodeResult part in ordered!)
+        {
+            bytes.AddRange(part.Bytes.Span);
+            errors += part.ErrorsCorrected;
+        }
+
+        byte[] all = [.. bytes];
+        if (first.Format == BarcodeFormat.Qr)
+        {
+            int parity = 0;
+            foreach (byte b in all)
+            {
+                parity ^= b;
+            }
+
+            if (parity.ToString(System.Globalization.CultureInfo.InvariantCulture) != head.Id)
+            {
+                return null;
+            }
+        }
+
+        string text = first.Eci is int eci && ordered.All(p => p!.Eci == eci)
+            ? Reading.TextBuilder.EncodingFor(eci).GetString(all)
+            : ordered.All(p => p!.Eci is null) && Reading.TextBuilder.LooksLikeUtf8(all)
+            ? System.Text.Encoding.UTF8.GetString(all)
+            : string.Concat(ordered.Select(p => p!.Text));
+        return new BarcodeResult(first.Format, text, all, [.. first.Corners])
+        {
+            Eci = first.Eci,
+            ErrorsCorrected = errors,
+            Inverted = first.Inverted,
+            Mirrored = first.Mirrored,
+        };
+    }
+
     /// <inheritdoc/>
     public override string ToString() => $"{Format}: {Text}";
 }
