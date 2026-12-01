@@ -100,6 +100,12 @@ public enum BarcodeFormat
     /// </summary>
     AustraliaPost = 1 << 21,
 
+    /// <summary>
+    /// Rectangular Micro QR Code (rMQR, ISO/IEC 23941), 7 to 17 modules high and 27 to 139 wide; quiet zone 2 modules. Read
+    /// only when asked for: it is not in <see cref="Matrix"/> or <see cref="All"/>.
+    /// </summary>
+    Rmqr = 1 << 22,
+
     /// <summary>The linear symbologies.</summary>
     Linear = Code128 | Code39 | Code93 | Codabar | DataBar | DataBarLimited | DataBarExpanded | Itf | Ean13 | Ean8 | UpcA | UpcE,
 

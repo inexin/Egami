@@ -343,6 +343,24 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeRmqr()
+    {
+        #region barcode-rmqr
+        // A Rectangular Micro QR Code for a narrow label: the smallest of the 32 sizes that holds the text, at level M.
+        Barcode lot = Barcode.Rmqr("LOT 2026-12-01 A");
+
+        // A fixed size, 7 modules high, at level H; and GS1 element strings with FNC1.
+        Barcode strip = Barcode.Rmqr("4711", new RmqrOptions { Size = RmqrSize.R7x59, ErrorCorrection = QrErrorCorrection.H });
+        Barcode gs1 = Barcode.Rmqr(Gs1.Parse("(01)09501101530003(10)AB12"));
+
+        using Raster<Gray8> image = lot.ToRaster(pixelsPerModule: 4);
+        #endregion
+        Assert.True(lot.Modules.Width > lot.Modules.Height);
+        Assert.Equal((59, 7), (strip.Modules.Width, strip.Modules.Height));
+        Assert.Equal(BarcodeFormat.Rmqr, gs1.Format);
+    }
+
+    [Fact]
     public void MakeQr()
     {
         #region barcode-qr

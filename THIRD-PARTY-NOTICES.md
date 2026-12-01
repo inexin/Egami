@@ -329,6 +329,9 @@ transcribed through zint's backend library (zint 2.16.0, BSD-3), whose frontends
 - Japan Post customer barcode bar patterns: the three bars of each digit, hyphen and control code CC1 to CC8, and the start
   and stop codes (Japan Post's postal code manual, which prints them only as a picture; zint `backend/postal.c`), in
   `src/Egami.Barcodes/Postal/JapanPostEncoder.cs`.
+- rMQR sizes, codewords, data codewords and error correction blocks per size and level, character count lengths and alignment
+  pattern columns (ISO/IEC 23941 Tables 1, 3, 6 and 8 and Annex D; zint `backend/qr.h`), in
+  `src/Egami.Barcodes/Matrix/RmqrEncoder.cs`.
 
 Egami's Data Matrix encodation (`src/Egami.Barcodes/Matrix/DataMatrixEncoder.cs`) is translated from zint's minimal
 encodation in `backend/dmatrix.c` (itself based on Alex Geller's algorithm), with its end-of-data rules, padding, block
@@ -340,7 +343,9 @@ field rules of ISO/IEC 24724 7.2.5.5, and the separator rows of the stacked form
 
 Egami's Micro QR encoder (`src/Egami.Barcodes/Matrix/MicroQrEncoder.cs`) follows zint's Micro QR code in `backend/qr.c` for
 the version and level it picks, the terminator and padding at the end of the data, and the mask it chooses, so that Egami's
-symbols equal zint's.
+symbols equal zint's. Its rMQR encoder (`src/Egami.Barcodes/Matrix/RmqrEncoder.cs`) follows zint's rMQR code in the same file
+for the size it picks, the layout of the function patterns and format words, and the placement of the data, for the same
+reason.
 
 zint's backend is distributed under the BSD 3-clause license:
 

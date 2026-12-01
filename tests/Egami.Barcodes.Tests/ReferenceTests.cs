@@ -16,7 +16,7 @@ public class ReferenceTests
         [.. Load("cases.json").GetProperty("cases").EnumerateArray()]);
 
     /// <summary>The factories the cases may name; cases for others are not run yet.</summary>
-    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "DataMatrix", "DataMatrixGs1", "Pdf417", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
+    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "Rmqr", "RmqrGs1", "DataMatrix", "DataMatrixGs1", "Pdf417", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
 
     public static TheoryData<string> Cases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && ReadBack(c)).Select(c => c.GetProperty("name").GetString()!)];
@@ -156,6 +156,12 @@ public class ReferenceTests
                 MinVersion = Number(options, "minVersion"),
                 RaiseErrorCorrection = options.ValueKind != JsonValueKind.Object || !options.TryGetProperty("raise", out JsonElement raise) || raise.GetBoolean(),
             }),
+            "Rmqr" => Barcode.Rmqr(data, new RmqrOptions
+            {
+                ErrorCorrection = Text(options, "level") is string rmqrLevel ? Enum.Parse<QrErrorCorrection>(rmqrLevel) : QrErrorCorrection.M,
+                Size = Text(options, "size") is string size ? Enum.Parse<RmqrSize>(size) : null,
+            }),
+            "RmqrGs1" => Barcode.Rmqr(Gs1.Parse(data)),
             "DataMatrix" => Barcode.DataMatrix(data, Text(options, "shape") switch
             {
                 "Any" => new DataMatrixOptions { Shape = DataMatrixShape.Any },

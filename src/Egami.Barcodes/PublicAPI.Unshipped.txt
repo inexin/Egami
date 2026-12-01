@@ -150,3 +150,54 @@ Egami.Barcodes.BarcodeResult.SymbolSize.get -> Egami.Size?
 Egami.Barcodes.BarcodeResult.SymbolSize.init -> void
 Egami.Barcodes.BarcodeResult.Version.get -> int?
 Egami.Barcodes.BarcodeResult.Version.init -> void
+Egami.Barcodes.BarcodeFormat.Rmqr = 4194304 -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.RmqrOptions
+Egami.Barcodes.RmqrOptions.<Clone>$() -> Egami.Barcodes.RmqrOptions!
+Egami.Barcodes.RmqrOptions.Equals(Egami.Barcodes.RmqrOptions? other) -> bool
+Egami.Barcodes.RmqrOptions.ErrorCorrection.get -> Egami.Barcodes.QrErrorCorrection
+Egami.Barcodes.RmqrOptions.ErrorCorrection.init -> void
+Egami.Barcodes.RmqrOptions.RmqrOptions() -> void
+Egami.Barcodes.RmqrOptions.Size.get -> Egami.Barcodes.RmqrSize?
+Egami.Barcodes.RmqrOptions.Size.init -> void
+Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x139 = 16 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x27 = 11 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x43 = 12 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x59 = 13 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x77 = 14 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x99 = 15 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x139 = 22 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x27 = 17 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x43 = 18 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x59 = 19 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x77 = 20 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x99 = 21 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x139 = 27 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x43 = 23 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x59 = 24 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x77 = 25 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x99 = 26 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x139 = 32 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x43 = 28 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x59 = 29 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x77 = 30 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x99 = 31 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x139 = 5 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x43 = 1 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x59 = 2 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x77 = 3 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x99 = 4 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x139 = 10 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x43 = 6 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x59 = 7 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x77 = 8 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x99 = 9 -> Egami.Barcodes.RmqrSize
+override Egami.Barcodes.RmqrOptions.Equals(object? obj) -> bool
+override Egami.Barcodes.RmqrOptions.GetHashCode() -> int
+override Egami.Barcodes.RmqrOptions.ToString() -> string!
+static Egami.Barcodes.Barcode.Rmqr(System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Gs1ElementString!>! elements, Egami.Barcodes.RmqrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.Rmqr(System.ReadOnlySpan<byte> data, Egami.Barcodes.RmqrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.Rmqr(string! text, Egami.Barcodes.RmqrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.RmqrOptions.Default.get -> Egami.Barcodes.RmqrOptions!
+static Egami.Barcodes.RmqrOptions.operator !=(Egami.Barcodes.RmqrOptions? left, Egami.Barcodes.RmqrOptions? right) -> bool
+static Egami.Barcodes.RmqrOptions.operator ==(Egami.Barcodes.RmqrOptions? left, Egami.Barcodes.RmqrOptions? right) -> bool
