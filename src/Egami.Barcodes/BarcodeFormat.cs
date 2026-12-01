@@ -106,6 +106,12 @@ public enum BarcodeFormat
     /// </summary>
     Rmqr = 1 << 22,
 
+    /// <summary>
+    /// MaxiCode (ISO/IEC 16023), 33 rows of hexagons around a bullseye, about 1 inch square; quiet zone 1 module. Not in
+    /// <see cref="Matrix"/>; name it to read it.
+    /// </summary>
+    MaxiCode = 1 << 24,
+
     /// <summary>The linear symbologies.</summary>
     Linear = Code128 | Code39 | Code93 | Codabar | DataBar | DataBarLimited | DataBarExpanded | Itf | Ean13 | Ean8 | UpcA | UpcE,
 
