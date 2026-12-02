@@ -49,6 +49,17 @@ public sealed record MediaContext
     public Action<MediaWarning>? Warnings { get; init; }
 
     /// <summary>
+    /// Gets the folder for the temporary files that writers and analysis stage data in, or <see langword="null"/> (the
+    /// default) for <see cref="Path.GetTempPath"/>: the media of a flat MP4 or QuickTime file written to a stream that cannot seek
+    /// and read back (<see cref="Containers.Mp4NonSeekableLayout.TempFile"/>), AIFF and CAF written to a stream that cannot
+    /// seek, and a stream copied for a second pass. Each file grows to the size of what it stages and is deleted when closed.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-temp-directory"/>
+    /// </example>
+    public string? TempDirectory { get; init; }
+
+    /// <summary>
     /// Gets the shared default context, with AVI, Matroska, WebM, YUV4MPEG2, IVF, QuickTime (ahead of MP4, so .mov writes QuickTime), MP4, raw AV1 (OBU and Annex B), WAV, Wave64,
     /// AIFF, CAF, FLAC and Ogg, Motion JPEG, VP8, VP9, AV1 and uncompressed video, and PCM, FLAC, Opus, Vorbis and MPEG audio (MP3) registered.
     /// </summary>
@@ -71,6 +82,24 @@ public sealed record MediaContext
         ArgumentNullException.ThrowIfNull(format);
         return this with { Containers = [format, .. Containers.Where(f => !string.Equals(f.Name, format.Name, StringComparison.OrdinalIgnoreCase))] };
     }
+
+    /// <summary>Returns a copy whose temporary files go in <paramref name="path"/> (see <see cref="TempDirectory"/>).</summary>
+    /// <param name="path">An existing folder, such as a large or fast disk, or a container's scratch volume.</param>
+    /// <returns>The new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty or white space.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-temp-directory"/>
+    /// </example>
+    public MediaContext WithTempDirectory(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return this with { TempDirectory = path };
+    }
+
+    /// <summary>Creates a temporary file in <see cref="TempDirectory"/>, deleted when it is closed.</summary>
+    internal FileStream CreateTemporaryFile() =>
+        new(Path.Combine(TempDirectory ?? Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
 
     /// <summary>Returns a copy with a codec added in front of the others, or replacing one with the same codec id.</summary>
     /// <param name="codec">The codec.</param>

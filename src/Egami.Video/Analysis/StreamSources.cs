@@ -117,10 +117,6 @@ internal static class StreamSources
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    /// <summary>A temporary file that is deleted when it is closed.</summary>
-    internal static FileStream TemporaryFile() =>
-        new(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
-
     /// <summary>
     /// One demuxer read once, its packets shared between two readers, each of which sees its own track's packets in order.
     /// Packets of the other reader's track wait in its queue until it reads; packets of other tracks are dropped.

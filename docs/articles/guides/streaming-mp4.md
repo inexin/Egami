@@ -33,7 +33,11 @@ What a fragmented file holds:
 When the output cannot seek and read back and `Fragments` is not set, `Mp4Format` writes fragmented MP4 with the default
 options and an mp4-fragmented warning, so `MediaFile.Remux` and `MediaFile.Transcode` with a `Stream` output need no
 temporary file. `new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }` keeps flat MP4 there instead: the media waits
-in a temporary file and moov goes first. Register either format with `MediaContext.WithContainer`.
+in a temporary file and moov goes first. Register either format with `MediaContext.WithContainer`. The temporary file grows
+to the size of the media and is deleted when the file is finished; it goes in `Path.GetTempPath()` unless
+`MediaContext.WithTempDirectory` names another folder.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-temp-directory)]
 
 ## HLS and DASH segments
 
