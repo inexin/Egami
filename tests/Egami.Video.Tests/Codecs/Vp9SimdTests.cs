@@ -60,4 +60,86 @@ public class Vp9SimdTests
             Vp9TransformSimd.UseWide = wide;
         }
     }
+
+    [Theory]
+    [MemberData(nameof(Transforms))]
+    public void ForwardTransformsMatchTheScalarOnes(int txSize, int txType)
+    {
+        Assert.SkipUnless(Simd128.IsSupported, "No 128-bit SIMD here.");
+        int n = 4 << txSize;
+        short[] residual = new short[n * n];
+        int[] expected = new int[n * n], actual = new int[n * n];
+        Random random = new((txSize * 4) + txType);
+        bool wide = Vp9TransformSimd.UseWide;
+        try
+        {
+            for (int round = 0; round < 60; round++)
+            {
+                for (int i = 0; i < residual.Length; i++)
+                {
+                    residual[i] = round switch
+                    {
+                        0 => 255,
+                        1 => (short)(((i + (i / n)) & 1) == 0 ? 255 : -255),
+                        _ => (short)(random.Next(-255, 256) >> random.Next(8)),
+                    };
+                }
+
+                Vp9Transform.Forward(residual, n, expected, txSize, txType, txSize == Vp9Tables.Tx32x32);
+                foreach (bool useWide in Vp9TransformSimd.IsSupported ? new[] { false, true } : [false])
+                {
+                    Vp9TransformSimd.UseWide = useWide;
+                    Vp9TransformSimd.Forward(residual, n, actual, txSize, txType);
+                    Assert.Equal(expected, actual);
+                }
+            }
+        }
+        finally
+        {
+            Vp9TransformSimd.UseWide = wide;
+        }
+    }
+
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(8, 8)]
+    [InlineData(8, 16)]
+    [InlineData(16, 16)]
+    [InlineData(32, 8)]
+    [InlineData(64, 64)]
+    public void EncoderKernelsMatchTheScalarOnes(int w, int h)
+    {
+        const int Stride = 80;
+        Random random = new((w * 100) + h);
+        byte[] a = new byte[Stride * 70], b = new byte[Stride * 70];
+        short[] residual = new short[w * h];
+        for (int round = 0; round < 20; round++)
+        {
+            random.NextBytes(a);
+            random.NextBytes(b);
+            if (round == 0)
+            {
+                Array.Fill(a, (byte)255);
+                Array.Clear(b);
+            }
+
+            ushort[] a16 = [.. a.Select(v => (ushort)v)], b16 = [.. b.Select(v => (ushort)v)];
+            int at = random.Next(4), atB = random.Next(4);
+            Assert.Equal(Vp9EncoderSimd.Sse(a16, at, Stride, b16, atB, Stride, w, h), Vp9EncoderSimd.Sse(a, at, Stride, b, atB, Stride, w, h));
+            Assert.Equal(Vp9EncoderSimd.Sad(a16, at, Stride, b16, atB, Stride, w, h), Vp9EncoderSimd.Sad(a, at, Stride, b, atB, Stride, w, h));
+            Vp9EncoderSimd.Subtract(a, at, Stride, b, atB, Stride, residual, w, h);
+            long squares = 0;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int d = a[at + (y * Stride) + x] - b[atB + (y * Stride) + x];
+                    Assert.Equal(d, residual[(y * w) + x]);
+                    squares += d * d;
+                }
+            }
+
+            Assert.Equal(squares, Vp9EncoderSimd.SumSquares(residual));
+        }
+    }
 }
