@@ -148,6 +148,15 @@ Variable subsets.
   it, not at the image's. Adobe pads a lossy JPEG XL mosaic by an odd number of columns or rows for some cameras (Nikon D90,
   most Samsung NX); those files developed with the colours swapped and now develop within 44 to 58 dB PSNR of Adobe's lossless
   DNG of the same file. A DNG Egami writes from a source with an odd active area origin writes the pattern from that corner.
+- DNG writing in JPEG XL follows Adobe DNG Converter's layout (DNG 1.7.1). A colour filter array is stored in fields, one per
+  pattern row and column (RowInterleaveFactor and ColumnInterleaveFactor 2 for a Bayer, 6 for X-Trans), each tile one gray
+  JPEG XL codestream, bare as DNG recommends for tiles, of about 700 pixels; LinearRaw keeps its three samples in tiles of
+  about 400. The files are DNG 1.7.1 (1.7.0 for LinearRaw) and carry JXLDistance and JXLEffort. New
+  `DngWriterOptions.JxlDistance`: 0, the default, for lossless, or a distance for lossy data, written as Adobe writes it:
+  the active area normalized to its black and white levels and coded through a curve that gives the shadows more codes,
+  which a MapPolynomial at the head of OpcodeList2 undoes, a colour filter array padded around it to whole tiles of one
+  colour each. X-Trans and other patterns stay lossless, as Adobe keeps them. New `DngWriterOptions.JxlEffort`, 1 to 9 as
+  DNG's tag allows, defaults to 7, as Adobe writes.
 
 ## Egami.Cli 1.6.0 (unreleased)
 

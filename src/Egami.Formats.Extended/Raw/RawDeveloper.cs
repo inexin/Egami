@@ -149,6 +149,13 @@ internal sealed class RawDeveloper
         }, _ => { });
     }
 
+    /// <summary>
+    /// Applies opcode list 1, the linearization table, the black levels and the white level to the active area, as a develop
+    /// starts, and stops there: the first <paramref name="count"/> floats of <paramref name="mosaic"/> get values where 0 is black and 1 the white level. The pixels stay.
+    /// </summary>
+    public void Normalize(RawPixels pixels, IMemoryOwner<byte> mosaic, int count, EgamiInput input) =>
+        Linearize(pixels, Cast(mosaic, count), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, input.Context.MaxParallelism), CancellationToken = input.CancellationToken }, input);
+
     private static bool HasLensOpcodes(byte[]? list) => list is not null && DngOpcodes.Ids(list).Exists(id => id is DngOpcodes.WarpRectilinear or DngOpcodes.WarpFisheye or DngOpcodes.FixVignetteRadial);
 
     /// <summary>Corrects the lens from a runtime profile that matches the camera and lens, when one does.</summary>
