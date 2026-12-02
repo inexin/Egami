@@ -376,6 +376,8 @@ AAC or any other codec passed through, so a remux keeps them byte for byte. Open
   `EncodedPacket.IsDiscardable` (the reader decodes them and drops their frames). `new Mp4Format { IgnoreEditLists = true }`
   gives the media's own times.
 - The display matrix is `VideoTrackInfo.Orientation`. Frames come out as coded; `VideoReaderOptions.AutoOrient` turns them.
+  `VideoWriterOptions.Orientation` writes one, so a re-encoded phone video can stay sideways and still show upright; only MP4
+  and QuickTime hold it, and other containers report an orientation-dropped warning.
 - A timecode track gives `MediaInfo.Timecode`. Tags, cover art (as an attachment named cover.jpg or cover.png) and chapters
   (Nero chpl or a QuickTime chapter track) are read, and written back.
 - `MovTextSample` reads and writes mov_text subtitles with their style runs (`MovTextStyle`: the characters each covers, `MovTextFace` bold, italic or underline, size and color).

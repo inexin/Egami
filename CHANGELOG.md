@@ -868,6 +868,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   to the end of the headers, plus up to a few MB fetched ahead. Opening a 2.8 MB upload now reads about 66 KB. The frames are
   then read from the stream as they are decoded, on the reader's thread, and a reader on a forward-only stream cannot seek. A
   forward-only MP4 with its moov after its media is still read whole into memory. The signatures are unchanged.
+- `VideoWriterOptions.Orientation` writes a display orientation for the video track: the tkhd matrix in MP4 and QuickTime,
+  flat and fragmented, as `VideoTrackInfo.Orientation` reads it back. Other containers write the frames as they are with an
+  orientation-dropped warning.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 

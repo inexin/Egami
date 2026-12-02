@@ -192,6 +192,36 @@ public class Video
     }
 
     [Fact]
+    public void WriteOrientation()
+    {
+        using SampleFiles files = new();
+
+        #region video-write-orientation
+        // Re-encode a phone video stored sideways, keeping it sideways: the MP4 display matrix tells players to turn it.
+        using VideoReader reader = VideoReader.Open("phone.mov");
+        VideoWriterOptions options = new()
+        {
+            Codec = VideoCodecs.MotionJpeg,
+            FrameRate = reader.Track.FrameRate ?? new Rational(30, 1),
+            Orientation = reader.Track.Orientation,
+        };
+        using (VideoWriter writer = VideoWriter.Create("phone.mp4", options))
+        {
+            foreach (YuvVideoFrame frame in reader.ReadFrames())
+            {
+                using (frame)
+                {
+                    writer.WriteFrame(frame);
+                }
+            }
+        }
+        #endregion
+
+        Assert.Equal(reader.Track.Orientation, MediaFile.Probe("phone.mp4").VideoTrack!.Orientation);
+        Assert.NotEqual(Egami.Metadata.ImageOrientation.Normal, reader.Track.Orientation);
+    }
+
+    [Fact]
     public void Remux()
     {
         using SampleFiles files = new();
