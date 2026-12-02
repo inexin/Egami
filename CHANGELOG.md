@@ -92,6 +92,11 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
+  codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
+  `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
+  writes no palette, as with WebP; a JPEG XL source keeps its compression on a re-save while unchanged. GDAL reads the files
+  and Egami reads GDAL's; lossless tiles come out within 1 % of GDAL's size at the same effort.
 - `RasterOps.Inpaint(Mask, InpaintOptions)` fills the pixels a mask covers from the pixels around them, so scratches, wires,
   text and blemishes disappear and the lines around them carry on through. `InpaintMethod.Fast` is Telea's fast marching
   method (2004); `InpaintOptions.Radius` sets how far around each pixel it reads and `Grow` widens the hole first. Any coverage

@@ -246,7 +246,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
     /// <summary>Gets the quality of JPEG and lossy WebP compression.</summary>
     public int Quality { get; init; } = 75;
 
-    /// <summary>Gets whether WebP or JPEG units are lossless: lossless WebP, or lossless JPEG (SOF3).</summary>
+    /// <summary>Gets whether WebP, JPEG or JPEG XL units are lossless: lossless WebP, lossless JPEG (SOF3), or Modular JPEG XL.</summary>
     public bool Lossless { get; init; }
 
     /// <summary>Returns the bytes of a stored row of <paramref name="width"/> pixels.</summary>
@@ -268,7 +268,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
         }
 
         if (compression is not (TiffCodes.None or TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma or TiffCodes.PackBits
-            or TiffCodes.CcittGroup3 or TiffCodes.CcittGroup4 or TiffCodes.Jpeg or TiffCodes.Webp))
+            or TiffCodes.CcittGroup3 or TiffCodes.CcittGroup4 or TiffCodes.Jpeg or TiffCodes.Webp or TiffCodes.JpegXl))
         {
             throw new ArgumentException($"TIFF: {TiffCodes.Name(compression)} compression is read only; it cannot be written.", nameof(options));
         }
@@ -283,7 +283,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
         }
         else if ((tiff.Reduce || ccitt) && whole is not null)
         {
-            (store, palette) = TiffReduce.Analyze(whole, store, allowPalette: tiff.Reduce && !ccitt && compression is not (TiffCodes.Jpeg or TiffCodes.Webp));
+            (store, palette) = TiffReduce.Analyze(whole, store, allowPalette: tiff.Reduce && !ccitt && compression is not (TiffCodes.Jpeg or TiffCodes.Webp or TiffCodes.JpegXl));
         }
 
         bool kept = tiff.Compression is null;
@@ -308,7 +308,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             compression = TiffCodes.Deflate;
         }
 
-        if (kept && compression == TiffCodes.Webp && store is TiffStore.Cmyk8 or TiffStore.Cmyk16)
+        if (kept && compression is TiffCodes.Webp or TiffCodes.JpegXl && store is TiffStore.Cmyk8 or TiffStore.Cmyk16)
         {
             compression = TiffCodes.Deflate;
         }
@@ -406,6 +406,29 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             lossless = tiff.Quality == 100 || (tiff.Compression is null && source is { Compression: TiffCompression.Webp, WebpLossless: true });
         }
 
+        if (compression == TiffCodes.JpegXl)
+        {
+            // JPEG XL units are gray, RGB or RGBA at 8 or 16 bits or float, straight alpha; 1-bit pages go as 8-bit gray, half floats
+            // and premultiplied pixels as straight float or 8-bit RGBA.
+            (store, photometric, samples, bits, format, extra, associated) = store switch
+            {
+                TiffStore.Cmyk8 or TiffStore.Cmyk16 => throw new ArgumentException("TIFF: JPEG XL compression takes gray, RGB and RGBA images.", nameof(options)),
+                TiffStore.Bilevel or TiffStore.Gray8 => (TiffStore.Gray8, 1, 1, 8, 1, -1, false),
+                TiffStore.GrayAlpha8 => (TiffStore.GrayAlpha8, 1, 2, 8, 1, 2, false),
+                TiffStore.Gray16 => (TiffStore.Gray16, 1, 1, 16, 1, -1, false),
+                TiffStore.GrayAlpha16 => (TiffStore.GrayAlpha16, 1, 2, 16, 1, 2, false),
+                TiffStore.GrayF32 => (TiffStore.GrayF32, 1, 1, 32, 3, -1, false),
+                TiffStore.Rgb8 => (TiffStore.Rgb8, 2, 3, 8, 1, -1, false),
+                TiffStore.Rgba8 or TiffStore.PremulRgba8 => (TiffStore.Rgba8, 2, 4, 8, 1, 2, false),
+                TiffStore.Rgb16 => (TiffStore.Rgb16, 2, 3, 16, 1, -1, false),
+                TiffStore.Rgba16 => (TiffStore.Rgba16, 2, 4, 16, 1, 2, false),
+                TiffStore.RgbF32 => (TiffStore.RgbF32, 2, 3, 32, 3, -1, false),
+                TiffStore.RgbaF32 or TiffStore.RgbaF16 or TiffStore.PremulRgbaF32 => (TiffStore.RgbaF32, 2, 4, 32, 3, 2, false),
+                _ => throw new ArgumentException("TIFF: JPEG XL compression takes gray, RGB and RGBA images, not a palette.", nameof(options)),
+            };
+            lossless = tiff.JxlDistance is null;
+        }
+
         int predictor = 1;
         if (compression is TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma && bits >= 8 && store != TiffStore.Palette)
         {
@@ -430,8 +453,8 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
     }
 
     /// <summary>
-    /// Returns a TIFF source's compression when the writer can write it and the options leave it, else Deflate. JPEG and WebP are
-    /// kept only while the raster is unchanged since loading, to avoid a second lossy pass.
+    /// Returns a TIFF source's compression when the writer can write it and the options leave it, else Deflate. JPEG, WebP and
+    /// JPEG XL are kept only while the raster is unchanged since loading, to avoid a second lossy pass.
     /// </summary>
     private static int SourceCompression(TiffDetails? source, TiffWriterOptions options) => source?.Compression switch
     {
@@ -444,6 +467,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
         TiffCompression.CcittGroup4 when source.BitsPerSample == 1 && (options.Reduce || source.Unchanged) => TiffCodes.CcittGroup4,
         TiffCompression.Jpeg when source.Unchanged || source.JpegLossless => TiffCodes.Jpeg,
         TiffCompression.Webp when source.Unchanged => TiffCodes.Webp,
+        TiffCompression.JpegXl when source.Unchanged => TiffCodes.JpegXl,
         _ => TiffCodes.Deflate,
     };
 

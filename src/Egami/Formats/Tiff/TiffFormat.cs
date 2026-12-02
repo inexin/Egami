@@ -46,8 +46,8 @@ public sealed record TiffReaderOptions : ReaderOptions
 /// <summary>Options for writing TIFF.</summary>
 /// <remarks>
 /// Re-saving a raster loaded from TIFF keeps the source's compression, predictor, tiling and byte order for every option left at
-/// <see langword="null"/>, so a round trip writes the same kind of file. A JPEG or WebP source compression is kept only while the
-/// raster is unchanged since loading; otherwise it falls back to Deflate, to avoid a second lossy pass.
+/// <see langword="null"/>, so a round trip writes the same kind of file. A JPEG, WebP or JPEG XL source compression is kept only
+/// while the raster is unchanged since loading; otherwise it falls back to Deflate, to avoid a second lossy pass.
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-save"/>
@@ -59,6 +59,8 @@ public sealed class TiffWriterOptions : WriterOptions
     private readonly int _lzmaPreset = 6;
     private readonly int _quality = 75;
     private readonly int? _tileSize;
+    private readonly float? _jxlDistance;
+    private readonly int _jxlEffort = 5;
 
     /// <summary>Gets the default options.</summary>
     public static new TiffWriterOptions Default { get; } = new();
@@ -67,7 +69,7 @@ public sealed class TiffWriterOptions : WriterOptions
     /// Gets the compression, or <see langword="null"/> (the default) for the TIFF source's, else <see cref="TiffCompression.Deflate"/>.
     /// The writer takes <see cref="TiffCompression.None"/>, <see cref="TiffCompression.Lzw"/>, <see cref="TiffCompression.Deflate"/>,
     /// <see cref="TiffCompression.Zstd"/>, <see cref="TiffCompression.Lzma"/>, <see cref="TiffCompression.PackBits"/>, <see cref="TiffCompression.CcittGroup3"/> and <see cref="TiffCompression.CcittGroup4"/>
-    /// (1-bit images only), <see cref="TiffCompression.Jpeg"/> and <see cref="TiffCompression.Webp"/>.
+    /// (1-bit images only), <see cref="TiffCompression.Jpeg"/>, <see cref="TiffCompression.Webp"/> and <see cref="TiffCompression.JpegXl"/>.
     /// </summary>
     public TiffCompression? Compression { get; init; }
 
@@ -133,6 +135,42 @@ public sealed class TiffWriterOptions : WriterOptions
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 100);
             _quality = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the distance <see cref="TiffCompression.JpegXl"/> strips and tiles are written at, on the JPEG XL writer's
+    /// <see cref="Jxl.JxlWriterOptions.Distance"/> scale (1.0 is visually lossless, larger values give smaller files with more
+    /// loss, 0.1 to 25), or <see langword="null"/> (the default) for lossless units, every sample exact.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside 0.1 to 25.</exception>
+    public float? JxlDistance
+    {
+        get => _jxlDistance;
+        init
+        {
+            if (value is float d && !(d >= 0.1f && d <= 25f))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), d, "The distance must be from 0.1 to 25.");
+            }
+
+            _jxlDistance = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets how hard the JPEG XL encoder works on <see cref="TiffCompression.JpegXl"/> strips and tiles, 1 (fastest) to 10
+    /// (smallest), with <see cref="Jxl.JxlWriterOptions.Effort"/>'s meanings. Defaults to 5.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside 1 to 10.</exception>
+    public int JxlEffort
+    {
+        get => _jxlEffort;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 10);
+            _jxlEffort = value;
         }
     }
 
@@ -232,7 +270,10 @@ public enum TiffCompression
     /// <summary>WebP (50001).</summary>
     Webp = 50001,
 
-    /// <summary>JPEG XL (50002), each strip or tile a JPEG XL codestream or file; read only.</summary>
+    /// <summary>
+    /// JPEG XL (50002), each strip or tile a JPEG XL codestream or file; written as bare codestreams of gray, RGB and RGBA at 8 or
+    /// 16 bits or float, lossless unless <see cref="TiffWriterOptions.JxlDistance"/> is set.
+    /// </summary>
     JpegXl = 50002,
 
     /// <summary>JPEG XL under DNG 1.7's code (52546), for previews and other pages that are not camera RAW; read only.</summary>

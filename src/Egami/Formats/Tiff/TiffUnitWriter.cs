@@ -2,14 +2,16 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 
 using Egami.Formats.Jpeg;
+using Egami.Formats.Jxl;
 using Egami.Formats.Webp;
 using Egami.Pixels;
 
 namespace Egami.Formats.Tiff;
 
 /// <summary>
-/// JPEG and WebP strips and tiles for the writer, through Egami's own encoders: JPEG as Adobe's TIFF Technical Note 2 has it, the
-/// tables shared in JPEGTables and each unit an abbreviated stream; lossless JPEG and WebP as a whole stream per unit.
+/// JPEG, WebP and JPEG XL strips and tiles for the writer, through Egami's own encoders: JPEG as Adobe's TIFF Technical Note 2 has
+/// it, the tables shared in JPEGTables and each unit an abbreviated stream; lossless JPEG and WebP as a whole stream per unit, and
+/// JPEG XL as a bare codestream per unit (no container).
 /// </summary>
 internal static class TiffUnitWriter
 {
@@ -158,6 +160,49 @@ internal static class TiffUnitWriter
             raster.Save(stream, WebpFormat.Info, options);
         }
 
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Encodes a unit of gray, gray and alpha, RGB or RGBA rows at 8 or 16 bits or float (<paramref name="store"/>) as a bare
+    /// JPEG XL codestream, lossless or at <paramref name="distance"/>.
+    /// </summary>
+    public static byte[] JpegXl(ReadOnlySpan<byte> unit, int width, int rows, TiffStore store, bool lossless, float distance, int effort, EgamiContext context)
+    {
+        // No metadata goes in, so the writer leaves out the container and writes the codestream alone; alpha is kept where it is
+        // opaque, so every unit has the page's channels.
+        JxlWriterOptions options = new()
+        {
+            Lossless = lossless,
+            Distance = lossless ? null : distance,
+            Effort = effort,
+            StripMetadata = true,
+            FirstFrameOnly = true,
+            KeepOpaqueAlpha = true,
+        };
+        return store switch
+        {
+            TiffStore.Gray8 => JpegXl<Gray8>(unit, width, rows, options, context),
+            TiffStore.GrayAlpha8 => JpegXl<GrayAlpha8>(unit, width, rows, options, context),
+            TiffStore.Gray16 => JpegXl<Gray16>(unit, width, rows, options, context),
+            TiffStore.GrayAlpha16 => JpegXl<GrayAlpha16>(unit, width, rows, options, context),
+            TiffStore.GrayF32 => JpegXl<GrayF32>(unit, width, rows, options, context),
+            TiffStore.Rgb8 => JpegXl<Rgb8>(unit, width, rows, options, context),
+            TiffStore.Rgba8 => JpegXl<Rgba8>(unit, width, rows, options, context),
+            TiffStore.Rgb16 => JpegXl<Rgb16>(unit, width, rows, options, context),
+            TiffStore.Rgba16 => JpegXl<Rgba16>(unit, width, rows, options, context),
+            TiffStore.RgbF32 => JpegXl<RgbF32>(unit, width, rows, options, context),
+            _ => JpegXl<RgbaF32>(unit, width, rows, options, context),
+        };
+    }
+
+    private static byte[] JpegXl<TPixel>(ReadOnlySpan<byte> unit, int width, int rows, JxlWriterOptions options, EgamiContext context)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        using Raster<TPixel> raster = Raster.Create<TPixel>(width, rows, context);
+        Copy(unit, raster);
+        using MemoryStream stream = new();
+        raster.Save(stream, JxlFormat.Info, options);
         return stream.ToArray();
     }
 }

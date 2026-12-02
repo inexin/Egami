@@ -163,6 +163,24 @@ public class Tiff
     }
 
     [Fact]
+    public void JpegXl()
+    {
+        using SampleFiles files = new();
+        using Raster<Rgb16> photo = Raster.Load<Rgb16>("duck.png");
+
+        #region tiff-jxl
+        // JPEG XL in each tile: lossless by default, 16 bits stay 16. JxlDistance asks for lossy tiles (1.0 is visually lossless).
+        photo.Save("jxl.tif", new TiffWriterOptions { Compression = TiffCompression.JpegXl, TileSize = 256 });
+        photo.Save("jxl-lossy.tif", new TiffWriterOptions { Compression = TiffCompression.JpegXl, TileSize = 256, JxlDistance = 1, JxlEffort = 7 });
+        #endregion
+
+        using Raster<Rgb16> back = Raster.Load<Rgb16>("jxl.tif");
+        Assert.Equal(TiffCompression.JpegXl, ((TiffDetails)back.Metadata.FormatDetails!).Compression);
+        Assert.True(double.IsPositiveInfinity(Raster.Compare(photo, back).Overall.Psnr));
+        Assert.True(new FileInfo("jxl-lossy.tif").Length < new FileInfo("jxl.tif").Length);
+    }
+
+    [Fact]
     public void Lzma()
     {
         using SampleFiles files = new();

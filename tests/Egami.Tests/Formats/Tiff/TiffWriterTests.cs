@@ -25,7 +25,7 @@ public class TiffWriterTests
     }
 
     /// <summary>Each pixel type, and the type it should load back as.</summary>
-    private static readonly Dictionary<string, (Func<Raster> Make, PixelLayoutInfo Loaded)> Types = new()
+    internal static readonly Dictionary<string, (Func<Raster> Make, PixelLayoutInfo Loaded)> Types = new()
     {
         ["Gray8"] = (() => Pattern<Gray8>(), Gray8.Layout),
         ["Gray16"] = (() => Pattern<Gray16>(), Gray16.Layout),

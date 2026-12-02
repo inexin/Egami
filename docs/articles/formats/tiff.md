@@ -55,13 +55,15 @@ them through it.
 
 | Option | Default | Does |
 | --- | --- | --- |
-| `Compression` | the TIFF source's, else `Deflate` | `None`, `Lzw`, `Deflate`, `Zstd`, `Lzma`, `PackBits`, `CcittGroup3` and `CcittGroup4` (1-bit), `Jpeg` (8-bit gray, RGB and CMYK; lossless JPEG at `Quality` 100, 8 and 16-bit), `Webp` (lossless at `Quality` 100, else lossy) |
+| `Compression` | the TIFF source's, else `Deflate` | `None`, `Lzw`, `Deflate`, `Zstd`, `Lzma`, `PackBits`, `CcittGroup3` and `CcittGroup4` (1-bit), `Jpeg` (8-bit gray, RGB and CMYK; lossless JPEG at `Quality` 100, 8 and 16-bit), `Webp` (lossless at `Quality` 100, else lossy), `JpegXl` (gray, RGB and RGBA at 8 or 16 bits or float; lossless unless `JxlDistance` is set) |
 | `CompressionLevel` | 5 | Deflate level, 0 to 9 |
 | `ZstdLevel` | 9 | Zstandard level, 1 to 22, as libtiff's `ZSTD_LEVEL` |
 | `LzmaPreset` | 6 | LZMA preset, 0 to 9, with xz's meanings, as libtiff's `LZMA_PRESET` |
 | `Predictor` | the source's, else `Horizontal` for integers and `FloatingPoint` for floats | For LZW, Deflate, Zstd and LZMA; `None` turns it off |
 | `Quality` | 75 | JPEG and lossy WebP quality; 100 writes lossless JPEG or lossless WebP |
-| `TileSize` | the source's, else strips of about 64 KB | A multiple of 16 writes square tiles; 0 forces strips |
+| `JxlDistance` | `null` (lossless) | JPEG XL distance of lossy units, 0.1 to 25, as cjxl's `-d` and GDAL's `JXL_DISTANCE`; 1.0 is visually lossless |
+| `JxlEffort` | 5 | JPEG XL effort, 1 (fastest) to 10 (smallest), as cjxl's `-e` and GDAL's `JXL_EFFORT` |
+| `TileSize` | the source's, else strips of about 64 KB (1 MB for JPEG XL) | A multiple of 16 writes square tiles; 0 forces strips |
 | `Layout` | `Classic` | `Big` writes BigTIFF; `Auto` switches when the pixels pass 4 GB; `Classic` throws before writing when they would |
 | `Reduce` | `false` | Writes the smallest exact form: 1 bit, gray, a palette of up to 256 colors, or 8 bits from 16 |
 | `AssociatedAlpha` | `false` | Writes straight alpha premultiplied (ExtraSamples 1) |
@@ -70,7 +72,7 @@ them through it.
 Every pixel type is written at its own depth: gray and RGB at 8 and 16 bits with or without alpha, `GrayF32`, `RgbF32`,
 `RgbaF32` and `RgbaF16` as floats, `Cmyk8` and `Cmyk16` as separated, premultiplied types as associated alpha; packed types widen
 to 8 or 16 bits. The writer is deterministic and little-endian, except that re-saving a big-endian TIFF keeps its byte order, as
-it keeps the source's compression, predictor and tiling. A JPEG, WebP or CCITT source keeps its compression only while no
+it keeps the source's compression, predictor and tiling. A JPEG, WebP, JPEG XL or CCITT source keeps its compression only while no
 operation has changed the pixels, so a lossy file is never compressed twice by accident; a lossless JPEG source keeps it always. `Raster.SaveAll` writes several rasters
 as pages.
 
@@ -105,6 +107,17 @@ delta filter over whole samples, then LZMA2, with no check; Egami's codec is its
 specification. Presets 0 to 9 follow xz, with the dictionary cut to the strip, so a 64 KB strip never asks for a 64 MB
 dictionary; Egami's files are within 4 % of liblzma's size at every preset. libtiff and GDAL read Egami's LZMA files and Egami
 reads theirs. Some libtiff builds (Alpine's, for one) leave LZMA out and cannot open them.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-jxl)]
+
+JPEG XL (code 50002, GDAL's) stores each strip or tile as a bare JPEG XL codestream, coded by Egami's own JPEG XL encoder:
+lossless (Modular) by default, so every sample comes back exact, or lossy (VarDCT) at `JxlDistance`, with alpha kept exact. It
+takes gray, RGB and RGBA at 8 or 16 bits or float; half floats are written as single floats and premultiplied pixels as straight
+alpha. CMYK is refused, and `Reduce` writes no palette or 1-bit page, as with WebP. Each unit is a codestream of its own, so
+strips hold about 1 MB of rows and tiles of 256 or more code best; `ParallelCompression` encodes several units at once. On
+Egami's test photos, lossless tiles of 256 at effort 5 come out within 1 % of GDAL's (libjxl's) size at the same effort. GDAL
+reads Egami's JPEG XL TIFFs and Egami reads GDAL's; libtiff alone does not read JPEG XL, so most other TIFF readers cannot open
+them.
 
 Files are checked against libtiff (no tiffinfo warnings, identical samples), ImageMagick and Pillow, and open in Windows' WIC
 except for BigTIFF and tiled gray-with-alpha or 16-bit CMYK, which WIC does not read from any writer.
