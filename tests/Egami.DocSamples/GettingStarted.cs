@@ -124,6 +124,10 @@ public class GettingStarted
         using FileStream output = File.Create("duck-q90.jpg");
         image.Save(output, Egami.Formats.Jpeg.JpegFormat.Info, new Egami.Formats.Jpeg.JpegWriterOptions { Quality = 90 });
 
+        // Any stream works, such as an upload or an HTTP response; name the format, since a stream has no extension.
+        using MemoryStream response = new();
+        image.Save(response, "png");
+
         // Loading never looks at the extension: the format is detected from the first bytes.
         RasterInfo info = Raster.Probe("duck.png");
         Console.WriteLine(info.Format.Name);   // PNG

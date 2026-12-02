@@ -141,6 +141,10 @@ four token partitions so decoders can use more threads.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-realtime)]
 
+The 25 frames of lookahead are held as 8-bit 4:2:0 copies, in VP8, VP9, AV1, H.264 and HEVC alike: about 3 MB a frame at 1080p,
+so roughly 80 MB an encoder, besides the pictures it predicts from. `LatencyMode.Realtime` holds none. Each frame is copied in
+as it is sent, so the caller's frame can be reused or disposed as soon as `WriteFrame` or `Send` returns.
+
 ## Threads and repeatability
 
 The output depends only on the frames and the options, never on the number of threads or the machine, so a test can compare

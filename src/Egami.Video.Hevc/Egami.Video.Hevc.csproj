@@ -44,9 +44,8 @@
        decoding, and the encoder builds on the HEIC encoder's intra search, syntax and parameter set writers, transforms, loop
        filters and inter prediction. Linked rather than referenced, so a Video release never waits for an Egami.Heic release.
        Egami.Heic's decoders and its HEIF glue (HevcCodec) are left out: decoding goes through the public HevcStreamDecoder.
-       The 128-bit SIMD helper those files use comes along too (roadmap 2.4.13). -->
+       The 128-bit SIMD helper those files use is Egami.Video's copy (roadmap 2.4.13). -->
   <ItemGroup>
-    <Compile Include="..\Shared\Simd\*.cs" Link="Shared\Simd\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Nal\**\*.cs" Link="Shared\Nal\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\Egami.Heic\Hevc\*.cs" Exclude="..\Egami.Heic\Hevc\HevcCodec.cs;..\Egami.Heic\Hevc\HevcDecoder.cs;..\Egami.Heic\Hevc\HevcSequenceDecoder.cs" Link="Heic\%(Filename)%(Extension)" />
   </ItemGroup>

@@ -17,7 +17,7 @@
 | `ZoomBlur(amount, center)` | Streaks along rays from a point |
 | `AddNoise(kind, amount, monochrome, seed)` | ImageMagick's six noise kinds, the same for a seed at any thread count |
 | `Despeckle()` | Crimmins' speckle removal, as ImageMagick's -despeckle |
-| `Inpaint(mask, options)` | Fills the pixels a mask covers from those around them: scratches, wires, text, blemishes |
+| `Inpaint(mask, options)` | Fills the pixels a mask covers from those around them (scratches, wires, text, blemishes), or with patches of the picture (objects) |
 
 ## Large blurs
 
@@ -65,12 +65,24 @@ direction the fill travels. It suits thin holes best; on a wide one, textures gi
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#inpaint)]
 
+`InpaintMethod.Patch` is Criminisi, Pérez and Toyama's exemplar-based method (2004), for wider holes: removing a person, a
+sign or a logo. The hole fills from its edge inward, one patch of `PatchSize` pixels square at a time, the edge pixel first where
+a strong line meets the hole and where more of the patch is known, and each patch copies the unknown part from the wholly known
+patch whose known part matches it best. Texture repeats and lines carry on into the hole, where the fast method would smooth them
+away. The search runs coarse to fine: on a small copy of the picture it compares every patch (or those within `SearchRadius`),
+and on each larger copy only a few pixels around the match found on the smaller one, so a 1 % hole in a 12 MP photo fills in
+well under a second. A larger patch keeps bigger structures together; a smaller one follows detail. Where no patch of the
+picture is wholly known, the fast method fills instead.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#inpaint-patch)]
+
 Any coverage above 0 makes a pixel part of the hole; once filled, each pixel is mixed with its original by its coverage, so a
 soft mask edge blends, and pixels the mask does not cover never change. `Grow` widens the hole first, to take in the fringe a
-mask drawn tight to an object leaves. Each connected part of the hole fills on its own from what is around it, so parts fill in
-parallel and the result is the same at any thread count. Filling works on premultiplied values, alpha included, so transparent
-surroundings don't bleed their hidden color in. A mask over the whole picture leaves it unchanged, as nothing is known to fill
-from. On the command line it is the `inpaint` step: `egami run in.jpg inpaint mask.png --radius 5 + save out.jpg`.
+mask drawn tight to an object leaves. With the fast method each connected part of the hole fills on its own from what is around
+it, so parts fill in parallel and the result is the same at any thread count. Filling works on premultiplied values, alpha
+included, so transparent surroundings don't bleed their hidden color in. A mask over the whole picture leaves it unchanged, as
+nothing is known to fill from. On the command line it is the `inpaint` step: `egami run in.jpg inpaint mask.png --radius 5 +
+save out.jpg`, or `--method patch --patch-size 9` for the patch method.
 
 ## Directional blurs
 

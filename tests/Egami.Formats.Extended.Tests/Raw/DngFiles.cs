@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
+using Egami.Formats.Jxl;
+using Egami.Pixels;
+
 namespace Egami.Formats.Extended.Tests.Raw;
 
 /// <summary>One TIFF tag for <see cref="TiffBuilder"/>: its number, TIFF type and values.</summary>
@@ -368,6 +371,12 @@ internal sealed class DngFile
 
     public double[]? NoiseProfile { get; set; }
 
+    /// <summary>Gets or sets the number of fields the rows are stored in (RowInterleaveFactor), 1 for none.</summary>
+    public int RowInterleave { get; set; } = 1;
+
+    /// <summary>Gets or sets the number of fields the columns are stored in (ColumnInterleaveFactor), 1 for none.</summary>
+    public int ColumnInterleave { get; set; } = 1;
+
     public int SamplesPerPixel => LinearRaw ? 3 : 1;
 
     /// <summary>Fills every pixel with a function of its position and sample.</summary>
@@ -487,6 +496,16 @@ internal sealed class DngFile
             raw.Tags.Add(TiffTag.Double(51041, NoiseProfile));
         }
 
+        if (RowInterleave != 1)
+        {
+            raw.Tags.Add(TiffTag.Short(50975, RowInterleave));
+        }
+
+        if (ColumnInterleave != 1)
+        {
+            raw.Tags.Add(TiffTag.Short(52547, ColumnInterleave));
+        }
+
         raw.Tags.AddRange(ExtraRaw);
 
         foreach ((int tag, byte[]? list) in new[] { (51008, Opcodes1), (51009, Opcodes2), (51022, Opcodes3) })
@@ -497,6 +516,8 @@ internal sealed class DngFile
             }
         }
 
+        _rowPlace = Places(Height, RowInterleave);
+        _columnPlace = Places(Width, ColumnInterleave);
         int unitW = Tile > 0 ? Tile : Width;
         int unitH = Tile > 0 ? Tile : RowsPerStrip > 0 ? RowsPerStrip : Height;
         if (Tile > 0)
@@ -522,7 +543,28 @@ internal sealed class DngFile
         return raw;
     }
 
-    /// <summary>Encodes one strip or tile; samples outside the image repeat the edge (tiles are padded).</summary>
+    private int[] _rowPlace = [];
+    private int[] _columnPlace = [];
+
+    /// <summary>Where each stored position belongs when positions are kept in fields: field f holds f, f + factor and so on.</summary>
+    private static int[] Places(int length, int factor)
+    {
+        List<int> places = [];
+        for (int f = 0; f < factor; f++)
+        {
+            for (int i = f; i < length; i += factor)
+            {
+                places.Add(i);
+            }
+        }
+
+        return [.. places];
+    }
+
+    /// <summary>
+    /// Encodes one strip or tile of the stored image (the image with its rows and columns in fields, if any); samples outside
+    /// the image repeat the edge (tiles are padded).
+    /// </summary>
     private byte[] Unit(int x0, int y0, int w, int h)
     {
         int spp = SamplesPerPixel;
@@ -532,7 +574,7 @@ internal sealed class DngFile
         {
             for (int x = 0; x < w; x++)
             {
-                int sx = Math.Min(x0 + x, Width - 1), sy = Math.Min(y0 + y, Height - 1);
+                int sx = _columnPlace[Math.Min(x0 + x, Width - 1)], sy = _rowPlace[Math.Min(y0 + y, Height - 1)];
                 for (int s = 0; s < spp; s++)
                 {
                     int from = (((sy * Width) + sx) * spp) + s;
@@ -545,6 +587,11 @@ internal sealed class DngFile
         if (Compression == 7)
         {
             return LosslessJpegEncoder.Encode(samples, w, h, spp, Bits);
+        }
+
+        if (Compression == 52546)
+        {
+            return Jxl(samples, floats, w, h, spp);
         }
 
         byte[] packed = FloatSamples is not null ? PackFloats(floats, w, h, spp) : Pack(samples, w, h, spp);
@@ -560,6 +607,73 @@ internal sealed class DngFile
         }
 
         return packed;
+    }
+
+    /// <summary>Encodes a unit as a lossless JPEG XL codestream, gray or RGB, 16-bit or float.</summary>
+    private byte[] Jxl(ushort[] samples, float[] floats, int w, int h, int spp)
+    {
+        using MemoryStream output = new();
+        JxlWriterOptions lossless = new() { Lossless = true, StripMetadata = true };
+        if (FloatSamples is not null && spp == 1)
+        {
+            using Raster<GrayF32> gray = Raster.Create<GrayF32>(w, h);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    gray.Row(y)[x] = new GrayF32(floats[(y * w) + x]);
+                }
+            }
+
+            gray.Save(output, JxlFormat.Info, lossless);
+            return output.ToArray();
+        }
+
+        if (FloatSamples is not null)
+        {
+            using Raster<RgbF32> rgb = Raster.Create<RgbF32>(w, h);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int i = ((y * w) + x) * 3;
+                    rgb.Row(y)[x] = new RgbF32(floats[i], floats[i + 1], floats[i + 2]);
+                }
+            }
+
+            rgb.Save(output, JxlFormat.Info, lossless);
+            return output.ToArray();
+        }
+
+        if (spp == 1)
+        {
+            using Raster<Gray16> gray = Raster.Create<Gray16>(w, h);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    gray.Row(y)[x] = new Gray16(samples[(y * w) + x]);
+                }
+            }
+
+            gray.Save(output, JxlFormat.Info, lossless);
+        }
+        else
+        {
+            using Raster<Rgb16> rgb = Raster.Create<Rgb16>(w, h);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int i = ((y * w) + x) * 3;
+                    rgb.Row(y)[x] = new Rgb16(samples[i], samples[i + 1], samples[i + 2]);
+                }
+            }
+
+            rgb.Save(output, JxlFormat.Info, lossless);
+        }
+
+        return output.ToArray();
     }
 
     private byte[] Pack(ushort[] samples, int w, int h, int spp)

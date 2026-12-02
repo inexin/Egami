@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
@@ -49,8 +51,17 @@ internal static partial class Vp9TransformSimd
     private const int S3 = 13377;
     private const int S4 = 15212;
 
-    /// <summary>Gets whether the vector form runs here; otherwise the scalar one does.</summary>
+    /// <summary>Gets whether the 256-bit forms (the forward transforms among them) run here.</summary>
     public static bool IsSupported => Vector256.IsHardwareAccelerated && Avx2.IsSupported;
+
+    /// <summary>Gets or sets whether the inverse transforms take 256-bit vectors; tests turn it off to check the 128-bit form.</summary>
+    internal static bool UseWide { get; set; } = IsSupported;
+
+    /// <summary>
+    /// Gets whether <see cref="InverseAdd"/> runs here, in 256-bit vectors or in 128-bit ones with the shared helper (SSE4.1 or
+    /// AdvSimd); otherwise the scalar form does.
+    /// </summary>
+    public static bool IsInverseSupported => UseWide || Simd128.IsSupported;
 
     /// <summary>Inverse transforms an 8-bit block and adds it to <paramref name="dst"/>, as <see cref="Vp9Transform.InverseAdd{T}"/>.</summary>
     public static void InverseAdd(ReadOnlySpan<int> coefficients, Span<byte> dst, int stride, int txSize, int txType, int eob)
@@ -76,6 +87,12 @@ internal static partial class Vp9TransformSimd
         if (n == 4)
         {
             InverseAdd4(coefficients, dst, stride, rowAdst, colAdst);
+            return;
+        }
+
+        if (!UseWide)
+        {
+            InverseAddNarrow(coefficients, dst, stride, txSize, shift, rowAdst, colAdst);
             return;
         }
 
@@ -125,6 +142,104 @@ internal static partial class Vp9TransformSimd
                 Vector128<short> narrow = Vector128.Narrow(sum.GetLower(), sum.GetUpper());
                 Unsafe.WriteUnaligned(ref pixel, Vector128.Narrow(narrow, narrow).AsUInt64().ToScalar());
             }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="InverseAdd"/> of an 8 by 8 or larger block in 128-bit vectors: the rows four at a time (each 4 by 4 piece
+    /// transposed so a lane holds a row), then the columns four at a time.
+    /// </summary>
+    private static void InverseAddNarrow(ReadOnlySpan<int> coefficients, Span<byte> dst, int stride, int txSize, int shift, bool rowAdst, bool colAdst)
+    {
+        int n = 4 << txSize;
+        Span<int> rows = stackalloc int[32 * 32];
+        Span<Vector128<int>> lanes = stackalloc Vector128<int>[32];
+        Span<Vector128<int>> transformed = stackalloc Vector128<int>[32];
+        for (int r = 0; r < n; r += 4)
+        {
+            ReadOnlySpan<int> group = coefficients.Slice(r * n, 4 * n);
+            Span<int> outGroup = rows.Slice(r * n, 4 * n);
+            if (!group.ContainsAnyExcept(0))
+            {
+                outGroup.Clear();
+                continue;
+            }
+
+            for (int c = 0; c < n; c += 4)
+            {
+                Transpose4x4(Vector128.Create(group.Slice(c, 4)), Vector128.Create(group.Slice(n + c, 4)), Vector128.Create(group.Slice((2 * n) + c, 4)),
+                    Vector128.Create(group.Slice((3 * n) + c, 4)), lanes.Slice(c, 4));
+            }
+
+            Transform(lanes[..n], transformed[..n], txSize, rowAdst);
+            for (int c = 0; c < n; c += 4)
+            {
+                Vector128<int> t0 = transformed[c], t1 = transformed[c + 1], t2 = transformed[c + 2], t3 = transformed[c + 3];
+                Simd128.Transpose(ref t0, ref t1, ref t2, ref t3);
+                t0.CopyTo(outGroup.Slice(c, 4));
+                t1.CopyTo(outGroup.Slice(n + c, 4));
+                t2.CopyTo(outGroup.Slice((2 * n) + c, 4));
+                t3.CopyTo(outGroup.Slice((3 * n) + c, 4));
+            }
+        }
+
+        Span<Vector128<int>> columns = stackalloc Vector128<int>[32];
+        Span<Vector128<int>> result = stackalloc Vector128<int>[32];
+        Vector128<int> half = Vector128.Create(1 << (shift - 1));
+        for (int c = 0; c < n; c += 4)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                columns[j] = Vector128.Create(rows.Slice((j * n) + c, 4));
+            }
+
+            Transform(columns[..n], result[..n], txSize, colAdst);
+            for (int k = 0; k < n; k++)
+            {
+                ref byte pixel = ref MemoryMarshal.GetReference(dst.Slice((k * stride) + c));
+                AddRow4(ref pixel, Vector128.ShiftRightArithmetic(result[k] + half, shift));
+            }
+        }
+    }
+
+    /// <summary>Adds four values to four pixels, clamped to 0..255 by the saturating packs.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void AddRow4(ref byte pixel, Vector128<int> value)
+    {
+        Vector128<int> sum = value + Simd128.WidenToInt32(Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref pixel)).AsByte());
+        Vector128<short> narrow = Simd128.PackSignedSaturate(sum, sum);
+        Unsafe.WriteUnaligned(ref pixel, Simd128.PackUnsignedSaturate(narrow, narrow).AsUInt32().ToScalar());
+    }
+
+    private static void Transform(ReadOnlySpan<Vector128<int>> input, Span<Vector128<int>> output, int txSize, bool adst)
+    {
+        switch (txSize)
+        {
+            case Vp9Tables.Tx8x8:
+                if (adst)
+                {
+                    Iadst8(input, output);
+                }
+                else
+                {
+                    Idct8(input, output);
+                }
+
+                break;
+            case Vp9Tables.Tx16x16:
+                if (adst)
+                {
+                    Iadst16(input, output);
+                }
+                else
+                {
+                    Idct16(input, output);
+                }
+
+                break;
+            default:
+                Idct32(input, output);
+                break;
         }
     }
 
@@ -190,20 +305,17 @@ internal static partial class Vp9TransformSimd
         for (int k = 0; k < 4; k++)
         {
             ref byte pixel = ref MemoryMarshal.GetReference(dst.Slice(k * stride));
-            Vector128<int> value = Vector128.ShiftRightArithmetic(b[k] + round, 4);
-            Vector128<int> sum = value + Sse41.ConvertToVector128Int32(Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref pixel)).AsByte());
-            Vector128<short> narrow = Sse2.PackSignedSaturate(sum, sum);
-            Unsafe.WriteUnaligned(ref pixel, Sse2.PackUnsignedSaturate(narrow, narrow).AsUInt32().ToScalar());
+            AddRow4(ref pixel, Vector128.ShiftRightArithmetic(b[k] + round, 4));
         }
     }
 
     private static void Transpose4x4(Vector128<int> r0, Vector128<int> r1, Vector128<int> r2, Vector128<int> r3, Span<Vector128<int>> output)
     {
-        Vector128<int> t0 = Sse2.UnpackLow(r0, r1), t1 = Sse2.UnpackLow(r2, r3), t2 = Sse2.UnpackHigh(r0, r1), t3 = Sse2.UnpackHigh(r2, r3);
-        output[0] = Sse2.UnpackLow(t0.AsInt64(), t1.AsInt64()).AsInt32();
-        output[1] = Sse2.UnpackHigh(t0.AsInt64(), t1.AsInt64()).AsInt32();
-        output[2] = Sse2.UnpackLow(t2.AsInt64(), t3.AsInt64()).AsInt32();
-        output[3] = Sse2.UnpackHigh(t2.AsInt64(), t3.AsInt64()).AsInt32();
+        Simd128.Transpose(ref r0, ref r1, ref r2, ref r3);
+        output[0] = r0;
+        output[1] = r1;
+        output[2] = r2;
+        output[3] = r3;
     }
 
     /// <summary>Loads the 8 by 8 piece at <paramref name="source"/> (rows <paramref name="pitch"/> apart) as its 8 columns.</summary>
