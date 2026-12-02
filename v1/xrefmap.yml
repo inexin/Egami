@@ -132521,6 +132521,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Codecs.VideoEncoderOptions.LatencyMode
   nameWithType: VideoEncoderOptions.LatencyMode
+- uid: Egami.Video.Codecs.VideoEncoderOptions.Lookahead
+  name: Lookahead
+  href: api/Egami.Video.Codecs.VideoEncoderOptions.html#Egami_Video_Codecs_VideoEncoderOptions_Lookahead
+  commentId: P:Egami.Video.Codecs.VideoEncoderOptions.Lookahead
+  fullName: Egami.Video.Codecs.VideoEncoderOptions.Lookahead
+  nameWithType: VideoEncoderOptions.Lookahead
+- uid: Egami.Video.Codecs.VideoEncoderOptions.Lookahead*
+  name: Lookahead
+  href: api/Egami.Video.Codecs.VideoEncoderOptions.html#Egami_Video_Codecs_VideoEncoderOptions_Lookahead_
+  commentId: Overload:Egami.Video.Codecs.VideoEncoderOptions.Lookahead
+  isSpec: "True"
+  fullName: Egami.Video.Codecs.VideoEncoderOptions.Lookahead
+  nameWithType: VideoEncoderOptions.Lookahead
 - uid: Egami.Video.Codecs.VideoEncoderOptions.MaxBitrate
   name: MaxBitrate
   href: api/Egami.Video.Codecs.VideoEncoderOptions.html#Egami_Video_Codecs_VideoEncoderOptions_MaxBitrate
@@ -146227,6 +146240,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.VideoWriterOptions.LatencyMode
   nameWithType: VideoWriterOptions.LatencyMode
+- uid: Egami.Video.VideoWriterOptions.Lookahead
+  name: Lookahead
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Lookahead
+  commentId: P:Egami.Video.VideoWriterOptions.Lookahead
+  fullName: Egami.Video.VideoWriterOptions.Lookahead
+  nameWithType: VideoWriterOptions.Lookahead
+- uid: Egami.Video.VideoWriterOptions.Lookahead*
+  name: Lookahead
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Lookahead_
+  commentId: Overload:Egami.Video.VideoWriterOptions.Lookahead
+  isSpec: "True"
+  fullName: Egami.Video.VideoWriterOptions.Lookahead
+  nameWithType: VideoWriterOptions.Lookahead
 - uid: Egami.Video.VideoWriterOptions.MaxBitrate
   name: MaxBitrate
   href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_MaxBitrate

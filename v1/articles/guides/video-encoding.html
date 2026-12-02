@@ -373,10 +373,25 @@ for (int i = 0; i &lt; 60; i++)
 encoder.Flush();
 muxer.Finish();
 </code></pre>
-<p>The 25 frames of lookahead are held as 8-bit 4:2:0 copies, in VP8, VP9, AV1, H.264 and HEVC alike: about 3 MB a frame at 1080p,
-so roughly 80 MB an encoder, besides the pictures it predicts from. <code>LatencyMode.Realtime</code> holds none. Each frame is copied in
-as it is sent, so the caller's frame can be reused or disposed as soon as <code>WriteFrame</code> or <code>Send</code> returns.</p>
-<h2 id="threads-and-repeatability">Threads and repeatability</h2>
+<p>The lookahead is held as 8-bit 4:2:0 copies, in VP8, VP9, AV1, H.264 and HEVC alike: 25 frames by default (40 for AV1 with
+<code>Av1EncoderOptions.Pyramid</code>), about 3 MB a frame at 1080p, so roughly 80 MB an encoder, besides the pictures it predicts from.
+<code>LatencyMode.Realtime</code> holds none. Each frame is copied in as it is sent, so the caller's frame can be reused or disposed as
+soon as <code>WriteFrame</code> or <code>Send</code> returns. <code>Lookahead</code> (on <code>VideoWriterOptions</code> or <code>VideoEncoderOptions</code>) holds fewer, 0 to 25,
+for a service that runs many encoders at once: scene cuts, B-frame runs, alternate references and the macroblock tree then
+see only that far, which costs some compression, and 0 codes as <code>LatencyMode.Realtime</code> does.</p>
+<pre><code class="lang-csharp">// Eight frames ahead instead of 25: a third of the memory for frames held, for a little compression.
+VideoWriterOptions options = new() { Codec = VideoCodecs.Vp9, Lookahead = 8 };
+using (VideoWriter writer = VideoWriter.Create(&quot;short-lookahead.webm&quot;, options))
+{
+    foreach (YuvVideoFrame frame in reader.ReadFrames())
+    {
+        using (frame)
+        {
+            writer.WriteFrame(frame);
+        }
+    }
+}
+</code></pre><h2 id="threads-and-repeatability">Threads and repeatability</h2>
 <p>The output depends only on the frames and the options, never on the number of threads or the machine, so a test can compare
 hashes. <code>EgamiContext.MaxParallelism</code> on the <code>MediaContext</code> sets how many threads the encoder uses. VP9's tile columns depend
 on the frame width and <code>Vp9EncoderOptions.TileColumns</code>, never on the threads; AV1's are one per 4096 samples of width, so
