@@ -92,6 +92,10 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
+  mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
+  alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
+  subsamples down only. EXIF orientation ends Normal and the stored size follows.
 - The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
   codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
   `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
