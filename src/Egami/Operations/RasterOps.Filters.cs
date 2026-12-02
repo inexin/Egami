@@ -127,8 +127,8 @@ public sealed partial class RasterOps
     /// <remarks>
     /// <see cref="InpaintMethod.Fast"/> is A. Telea's "An Image Inpainting Technique Based on the Fast Marching Method" (Journal
     /// of Graphics Tools 9(1), 2004): the hole's pixels are visited in order of their distance from its edge, found by Sethian's
-    /// fast marching method, and each is set to a weighted mean of the known pixels within the radius, each carried to it along
-    /// its own gradient. A known pixel counts more the closer it is, the nearer it lies along the direction the fill travels, and
+    /// fast marching method, and each is set to a weighted mean of the known pixels within the radius, each carried halfway to it
+    /// along its own gradient (the whole way overshoots on photos). A known pixel counts more the closer it is, the nearer it lies along the direction the fill travels, and
     /// the closer its distance from the edge is to the pixel's; each connected part of the hole fills on its own.
     /// <see cref="InpaintMethod.Patch"/> is A. Criminisi, P. Pérez and K. Toyama's "Region Filling and Object Removal by
     /// Exemplar-Based Image Inpainting" (IEEE Transactions on Image Processing 13(9), 2004): the patch on the hole's edge with the
