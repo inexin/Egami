@@ -97,6 +97,12 @@ Variable subsets.
   `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
   writes no palette, as with WebP; a JPEG XL source keeps its compression on a re-save while unchanged. GDAL reads the files
   and Egami reads GDAL's; lossless tiles come out within 1 % of GDAL's size at the same effort.
+- `RasterOps.Inpaint(Mask, InpaintOptions)` fills the pixels a mask covers from the pixels around them, so scratches, wires,
+  text and blemishes disappear and the lines around them carry on through. `InpaintMethod.Fast` is Telea's fast marching
+  method (2004); `InpaintOptions.Radius` sets how far around each pixel it reads and `Grow` widens the hole first. Any coverage
+  above 0 is a hole, filled pixels mix with the originals by coverage, and pixels outside the mask never change. Each connected
+  part of the hole fills on its own, in parallel, with the same result at any thread count; every pixel type and frame is
+  filled, on premultiplied values.
 - The AV1 decoder (AVIF, and AV1 video through Egami.Video) gained 128-bit vector forms of its inverse transforms, inter
   prediction filters and blending, loop restoration (Wiener and self-guided) and film grain, and its warp filter runs on
   Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2
@@ -124,6 +130,8 @@ Variable subsets.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
+  with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps.
 - `egami dicom anonymize` (preview) de-identifies DICOM files with `DicomAnonymizer`: files, globs and folders (with
   `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
   the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two

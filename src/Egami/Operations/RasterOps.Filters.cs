@@ -107,6 +107,54 @@ public sealed partial class RasterOps
     }
 
     /// <summary>
+    /// Fills the pixels a mask covers from the pixels around them, so a scratch, a wire, a date stamp or a blemish disappears and
+    /// the lines and shading around it carry on through. Every pixel with coverage above 0 is part of the hole; once filled, a
+    /// pixel is mixed with its original by its coverage, so a soft mask edge blends. Pixels the mask does not cover never change.
+    /// Each connected part of the hole fills on its own, from the known pixels around it, so the result is the same on one thread
+    /// and many. A hole that covers the whole picture, with nothing known to fill from, leaves it unchanged. Works on premultiplied
+    /// values as stored, alpha included, so transparent surroundings don't bleed their hidden color in; every frame is filled on
+    /// its own.
+    /// </summary>
+    /// <param name="mask">The hole: a raster of any size and type, placed at its offset, read by its channel.</param>
+    /// <param name="options">The method, radius and growth, or <see langword="null"/> for the fast method with a radius of 5.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentException">The mask has no raster.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The mask's channel or the method is not defined, the radius is not 1 to 50, or the growth is not 0 to 100.
+    /// </exception>
+    /// <remarks>
+    /// <see cref="InpaintMethod.Fast"/> is A. Telea's "An Image Inpainting Technique Based on the Fast Marching Method" (Journal
+    /// of Graphics Tools 9(1), 2004): the hole's pixels are visited in order of their distance from its edge, found by Sethian's
+    /// fast marching method, and each is set to a weighted mean of the known pixels within the radius, each carried to it along
+    /// its own gradient. A known pixel counts more the closer it is, the nearer it lies along the direction the fill travels, and
+    /// the closer its distance from the edge is to the pixel's. The mask raster must stay undisposed until the chain has run.
+    /// </remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Filters.cs" region="inpaint"/>
+    /// </example>
+    public RasterOps Inpaint(Mask mask, InpaintOptions? options = null)
+    {
+        CheckMask(mask, nameof(mask));
+        options ??= InpaintOptions.Default;
+        if (!Enum.IsDefined(options.Method))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Method, "The inpainting method is not defined.");
+        }
+
+        if (options.Radius is < 1 or > InpaintOperation.MaxRadius)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Radius, "The radius must be from 1 to 50.");
+        }
+
+        if (options.Grow is < 0 or > InpaintOperation.MaxGrow)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Grow, "The growth must be from 0 to 100.");
+        }
+
+        return Add(new InpaintOperation(mask, options));
+    }
+
+    /// <summary>
     /// Smooths while keeping edges (Tomasi and Manduchi's bilateral filter): each neighbour counts by its distance, through a
     /// Gaussian of <paramref name="spatialSigma"/>, and by how much its color differs, through a Gaussian of
     /// <paramref name="rangeSigma"/>, so noise flattens and edges stay. The color difference is the root-mean-square difference

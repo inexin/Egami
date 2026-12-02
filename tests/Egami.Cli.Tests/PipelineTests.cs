@@ -36,6 +36,29 @@ public sealed class PipelineTests : IDisposable
     }
 
     [Fact]
+    public void InpaintTakesItsMaskAsAnImageFile()
+    {
+        string png = _tool.Copy(Png);
+        using (Raster<Egami.Pixels.Gray8> mask = Raster.Create<Egami.Pixels.Gray8>(32, 32))
+        {
+            for (int y = 10; y < 13; y++)
+            {
+                mask.Row(y)[4..28].Fill(new Egami.Pixels.Gray8(255));
+            }
+
+            mask.Save(_tool.PathOf("mask.png"));
+        }
+
+        ToolRun run = _tool.Run("run", png, "inpaint", "mask.png", "--radius", "3", "--grow", "1", "+", "save", "out.png");
+        Assert.Equal(0, run.Code);
+        using Raster<Egami.Pixels.Gray8> expectedMask = Raster.Load<Egami.Pixels.Gray8>(_tool.PathOf("mask.png"));
+        Assert.Equal(Chain(png, ops => ops.Inpaint(new Mask(expectedMask), new InpaintOptions { Radius = 3, Grow = 1 })), File.ReadAllBytes(_tool.PathOf("out.png")));
+        Assert.NotEqual(File.ReadAllBytes(_tool.PathOf(png)), File.ReadAllBytes(_tool.PathOf("out.png")));
+
+        Assert.Equal(ExitCodes.Usage, _tool.Run("run", png, "inpaint", "-o", "x.png").Code);
+    }
+
+    [Fact]
     public void SaveCanComeMoreThanOnce()
     {
         string png = _tool.Copy(Png);

@@ -52,6 +52,25 @@ public class Filters
     }
 
     [Fact]
+    public void Inpaint()
+    {
+        using SampleFiles files = new();
+        using Raster photo = Raster.Load("duck.png");
+        using Raster<Gray8> scratch = Raster.Create<Gray8>(photo.Width, photo.Height);
+        for (int y = 0; y < scratch.Height; y++)
+        {
+            scratch.Row(y).Slice(scratch.Width / 2, 3).Fill(new Gray8(255));
+        }
+
+        #region inpaint
+        // Remove a scratch: white in the mask marks the pixels to fill. Grow takes in a pixel of fringe the mask missed.
+        photo.Apply(ops => ops.Inpaint(new Mask(scratch), new InpaintOptions { Radius = 5, Grow = 1 }), Ct);
+        #endregion
+
+        Assert.True(photo.Width > 0);
+    }
+
+    [Fact]
     public void Bilateral()
     {
         using SampleFiles files = new();
