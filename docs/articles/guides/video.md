@@ -51,7 +51,9 @@ VP9's hidden and show-existing frames too. `SeekMode.Keyframe` stops at the keyf
 ## Writing a clip
 
 `VideoWriter` encodes images or frames into a file or stream; `VideoWriterOptions` sets the codec, the frame rate (a
-`Rational`), the quality, the chroma format, the metadata and other tracks to copy in.
+`Rational`), the quality, the chroma format, the metadata and other tracks to copy in. `WritePacket` writes the packets of
+those other tracks, such as sound copied from a source; the file starts at the first frame, so packets written before it are
+copied and held until then.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-write)]
 

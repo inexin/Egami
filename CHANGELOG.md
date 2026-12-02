@@ -807,6 +807,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
 
+- `VideoWriter.WritePacket` before the first frame no longer throws `InvalidOperationException`: the packet is copied and
+  held until the first frame starts the file, then written ahead of the video, as `WriteAudio` already did. Packets of a
+  writer that gets no frame are dropped. `WritePacket` after `Finish` or `Dispose` throws `ObjectDisposedException`.
+
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
 A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.
