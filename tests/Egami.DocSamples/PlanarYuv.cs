@@ -1,5 +1,7 @@
+using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Jpeg;
+using Egami.Metadata;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -193,11 +195,65 @@ public class PlanarYuv
         using YuvRaster<byte> screen = YuvRaster.Create(960, 540, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
         frame.ResizeTo(screen);
 
-        // Everything else (rotate, color adjustments, drawing) runs on a Raster after conversion.
+        // Everything else (turns by any angle, color adjustments, drawing) runs on a Raster after conversion.
         using Raster<Rgba8> rgb = center.ToRaster<Rgba8>();
-        rgb.Apply(ops => ops.Rotate(90));
+        rgb.Apply(ops => ops.Rotate(30));
         #endregion
 
         Assert.Equal(640, center.Width);
+    }
+
+    [Fact]
+    public void Orient()
+    {
+        #region orient
+        // A phone recorded this frame sideways; its track says how to show it (Rotate90: turn it clockwise).
+        using YuvRaster<byte> frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        ImageOrientation stored = ImageOrientation.Rotate90;
+
+        // Turn the planes upright before encoding, with no conversion to RGB: 4:2:0 chroma turns exactly.
+        using YuvRaster<byte> upright = frame.AutoOrient(stored);
+
+        // Quarter turns and mirrors directly.
+        using YuvRaster<byte> left = frame.Rotate(-90);
+        using YuvRaster<byte> mirrored = frame.FlipHorizontal();
+        #endregion
+
+        Assert.Equal((1080, 1920), (upright.Width, upright.Height));
+        Assert.Equal((1080, 1920), (left.Width, left.Height));
+        Assert.Equal(1920, mirrored.Width);
+    }
+
+    [Fact]
+    public void ToneMap()
+    {
+        #region tone-map
+        // A 10-bit HDR frame: BT.2020 primaries and the PQ curve (code points 9, 16, 9), as a video track's color says.
+        using YuvRaster<ushort> frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);
+        frame.Metadata.CodePoints = new ColorCodePoints(9, 16, 9, false);
+        frame.Metadata.Hdr = new HdrMetadata { MaxContentLightLevel = 1000 };
+
+        // 8-bit SDR in BT.709 at the same chroma format, ready for an 8-bit encoder, with no RGB raster in between.
+        using YuvRaster<byte> sdr = frame.ToneMap();
+        #endregion
+
+        Assert.Equal(YuvColor.Bt709Limited, sdr.Color);
+    }
+
+    [Fact]
+    public void Fit()
+    {
+        #region fit
+        // Know the output size before the first frame, to set up the encoder: inside 1280 × 720, even for 4:2:0 H.264.
+        Size source = new(1080, 1920);
+        Size size = YuvRaster.FitSize(source, 1280, 720, enlarge: false, divisibleBy: 2);
+
+        // Then scale each frame's planes to it, with no conversion to RGB.
+        using YuvRaster<byte> frame = YuvRaster.Create(source.Width, source.Height, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        using YuvRaster<byte> small = frame.Fit(1280, 720, enlarge: false, divisibleBy: 2);
+        #endregion
+
+        Assert.Equal(new Size(406, 720), size);
+        Assert.Equal(size, new Size(small.Width, small.Height));
     }
 }

@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
@@ -437,11 +439,20 @@ internal static class Vp9ConvolveSimd
             Span<byte> d = dst.Slice(dstOffset + (y * dstStride), w);
             ReadOnlySpan<byte> p = prediction.Slice(y * 64, w);
             int x = 0;
-            if (Sse2.IsSupported)
+            if (Simd128.IsSupported)
             {
                 for (; x + 16 <= w; x += 16)
                 {
-                    Sse2.Average(Vector128.Create(d[x..]), Vector128.Create(p[x..])).CopyTo(d[x..]);
+                    Simd128.Average(Vector128.Create(d[x..]), Vector128.Create(p[x..])).CopyTo(d[x..]);
+                }
+
+                if (x + 8 <= w)
+                {
+                    ref byte dx = ref MemoryMarshal.GetReference(d[x..]);
+                    Vector128<byte> a = Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref dx)).AsByte();
+                    Vector128<byte> b = Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref MemoryMarshal.GetReference(p[x..]))).AsByte();
+                    Unsafe.WriteUnaligned(ref dx, Simd128.Average(a, b).AsUInt64().ToScalar());
+                    x += 8;
                 }
             }
 

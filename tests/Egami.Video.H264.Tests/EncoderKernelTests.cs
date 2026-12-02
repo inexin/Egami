@@ -1,3 +1,6 @@
+using System.Runtime.Intrinsics.Arm;
+using System.Runtime.Intrinsics.X86;
+
 using Egami.Video.Codecs.H264;
 
 namespace Egami.Video.H264.Tests;
@@ -9,6 +12,9 @@ namespace Egami.Video.H264.Tests;
 public sealed class EncoderKernelTests
 {
     private const int Stride = 48;
+
+    // Where the 128-bit forms run (the shared helper's test: SSE4.1 or AdvSimd).
+    private static bool Narrow => Sse41.IsSupported || AdvSimd.Arm64.IsSupported;
 
     public static TheoryData<int, int> Sizes => new() { { 4, 4 }, { 8, 4 }, { 4, 8 }, { 8, 8 }, { 16, 8 }, { 8, 16 }, { 16, 16 } };
 
@@ -297,6 +303,120 @@ public sealed class EncoderKernelTests
             for (int i = 0; i < size; i++)
             {
                 Assert.Equal(H264Forward.Quantize(w[i], mf[i], qbits, round256), q[i]);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NarrowQuantizersMatchScalar(bool eight)
+    {
+        Assert.SkipUnless(Narrow, "No 128-bit SIMD here.");
+        Random random = new(eight ? 88 : 44);
+        int size = eight ? 64 : 16, limit = eight ? 64 * 64 * 255 : 36 * 255;
+        int[] w = new int[size], q = new int[64];
+        for (int round = 0; round < 2000; round++)
+        {
+            for (int i = 0; i < size; i++)
+            {
+                w[i] = round < 2 ? (round == 0 ? limit : -limit) : random.Next(-limit, limit + 1) >> random.Next(12);
+            }
+
+            int qp = random.Next(52), m = qp % 6, round256 = random.Next(129);
+            int qbits = (eight ? H264Forward.Shift8 : H264Forward.Shift4) + (qp / 6);
+            ReadOnlySpan<int> mf = eight ? H264Forward.Mf8.AsSpan(m * 64, 64) : H264Forward.Mf4.AsSpan(m * 16, 16);
+            if (eight)
+            {
+                H264MbEncoder.Quantize8Narrow(w, mf, qbits, round256, q);
+            }
+            else
+            {
+                H264MbEncoder.Quantize4Narrow(w, mf, round256 << (qbits - 8), qbits, q);
+            }
+
+            for (int i = 0; i < size; i++)
+            {
+                Assert.Equal(H264Forward.Quantize(w[i], mf[i], qbits, round256), q[i]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Transform8x8FormsMatchTheMatrixProduct()
+    {
+        // The rows of the forward 8x8 matrix (C8), as the butterfly computes them.
+        int[] c = [8, 8, 8, 8, 8, 8, 8, 8, 12, 10, 6, 3, -3, -6, -10, -12, 8, 4, -4, -8, -8, -4, 4, 8, 10, -3, -12, -6, 6, 12, 3, -10,
+            8, -8, -8, 8, 8, -8, -8, 8, 6, -12, 3, 10, -10, -3, 12, -6, 4, -8, 8, -4, -4, 8, -8, 4, 3, -6, 10, -12, 12, -10, 6, -3];
+        Random random = new(64);
+        int[] x = new int[64], expected = new int[64], t = new int[64];
+        for (int round = 0; round < 500; round++)
+        {
+            for (int i = 0; i < 64; i++)
+            {
+                x[i] = round == 0 ? 255 : round == 1 ? ((i + (i >> 3)) & 1) * 510 - 255 : random.Next(-255, 256);
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    int sum = 0;
+                    for (int j = 0; j < 8; j++)
+                    {
+                        sum += x[(i * 8) + j] * c[(k * 8) + j];
+                    }
+
+                    t[(i * 8) + k] = sum;
+                }
+            }
+
+            for (int j = 0; j < 8; j++)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    int sum = 0;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        sum += t[(i * 8) + j] * c[(k * 8) + i];
+                    }
+
+                    expected[(k * 8) + j] = sum;
+                }
+            }
+
+            int[] block = [.. x];
+            H264Forward.Transform8x8(block);
+            Assert.Equal(expected, block);
+            if (Narrow)
+            {
+                block = [.. x];
+                H264Forward.Transform8x8Narrow(block);
+                Assert.Equal(expected, block);
+            }
+        }
+    }
+
+    [Fact]
+    public void MaxAbsFormsMatchScalar()
+    {
+        Random random = new(7);
+        foreach (int length in new[] { 8, 15, 16, 64, 256, 257 })
+        {
+            for (int round = 0; round < 200; round++)
+            {
+                int[] values = new int[length];
+                for (int i = 0; i < length; i++)
+                {
+                    values[i] = random.Next(-100000, 100001) >> random.Next(17);
+                }
+
+                int expected = values.Max(Math.Abs);
+                Assert.Equal(expected, H264EncodeSimd.MaxAbs(values));
+                if (Narrow)
+                {
+                    Assert.Equal(expected, H264EncodeSimd.MaxAbsNarrow(values));
+                }
             }
         }
     }

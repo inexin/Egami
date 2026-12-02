@@ -201,7 +201,7 @@ public class DngInterleaveTests
     }
 
     /// <summary>Gets whether any IFD entry of a little-endian TIFF carries the tag (a scan of its entries, good enough for a test).</summary>
-    private static bool HasTag(byte[] tiff, int tag)
+    internal static bool HasTag(byte[] tiff, int tag)
     {
         Queue<long> ifds = new([BitConverter.ToUInt32(tiff, 4)]);
         HashSet<long> seen = [];

@@ -215,7 +215,7 @@ public static class AudioPictures
             }
         }
 
-        using FileStream copy = StreamSources.TemporaryFile();
+        using FileStream copy = (context ?? MediaContext.Default).CreateTemporaryFile();
         recording.CopyAllTo(copy, cancellationToken);
         copy.Position = 0;
         return FromSource(

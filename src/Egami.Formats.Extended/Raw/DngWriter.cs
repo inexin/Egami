@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -37,6 +38,12 @@ internal sealed class DngContent : IDisposable
     /// <summary>Gets the image the previews show, when it is not a develop of the raw data (a raster saved as LinearRaw).</summary>
     public Raster? Rendered { get; init; }
 
+    /// <summary>Gets the tile size the raw data must be cut into (lossy JPEG XL's tiles of one field each), or <see langword="null"/>.</summary>
+    public (int Width, int Height)? Tiles { get; init; }
+
+    /// <summary>Gets the JPEG XL distance the raw data is coded at: 0 for lossless.</summary>
+    public float JxlDistance { get; init; }
+
     public void Dispose() => Pixels.Dispose();
 }
 
@@ -57,6 +64,8 @@ internal static class DngWriter
     private const int OpcodeList3 = 51022;
     private const int NoiseProfile = 51041;
     private const int PreviewColorSpace = 50970;
+    private const int JxlDistanceTag = 52553;
+    private const int JxlEffortTag = 52554;
 
     /// <summary>The JPEG quality of the previews: about the size Adobe DNG Converter's are at the same pixel size.</summary>
     private const int PreviewQuality = 80;
@@ -79,6 +88,13 @@ internal static class DngWriter
         RawTags.RowInterleaveFactor, RawTags.ColumnInterleaveFactor, 52553, 52554, 52555,
     ];
 
+    /// <summary>The tags of a source's raw IFD that lossy JPEG XL data, scaled and padded anew, replaces.</summary>
+    private static readonly int[] LossyRewrites =
+    [
+        RawTags.CfaPattern, RawTags.LinearizationTable, RawTags.BlackLevelRepeatDim, RawTags.BlackLevel, RawTags.BlackLevelDeltaH,
+        RawTags.BlackLevelDeltaV, RawTags.WhiteLevel, RawTags.ActiveArea, RawTags.MaskedAreas, OpcodeList1, OpcodeList2,
+    ];
+
     /// <summary>The tags only a raw IFD may hold, which a source whose raw data is in IFD0 must not carry into a thumbnail IFD0.</summary>
     private static readonly HashSet<int> RawOnly =
     [
@@ -95,7 +111,22 @@ internal static class DngWriter
         // Lossless JPEG holds integers only; floating-point data goes in Deflate, as Adobe writes it.
         DngCompression compression = options.Compression == DngCompression.LosslessJpeg && pixels.IsFloat ? DngCompression.Deflate : options.Compression;
 
-        DngIfd raw = RawIfd(content, compression, options, context);
+        // Lossy JPEG XL codes a copy of the raw data, scaled through a curve that OpcodeList2 undoes.
+        DngContent stored = compression == DngCompression.JpegXl && options.JxlDistance > 0 ? Lossy(content, options, context, warnings) ?? content : content;
+        DngIfd raw;
+        try
+        {
+            raw = RawIfd(stored, compression, options, context);
+        }
+        finally
+        {
+            if (!ReferenceEquals(stored, content))
+            {
+                stored.Dispose();
+            }
+        }
+
+        bool interleaved = raw.Has(RawTags.RowInterleaveFactor) || raw.Has(RawTags.ColumnInterleaveFactor);
 
         // The previews come after the tiles: a develop may change the raw data in place.
         DngIfd ifd0;
@@ -122,7 +153,7 @@ internal static class DngWriter
             }
         }
 
-        Camera(ifd0, content, compression);
+        Camera(ifd0, content, compression, interleaved);
         Metadata(ifd0, content);
         DngTiff.Write(output, ifd0);
     }
@@ -139,10 +170,44 @@ internal static class DngWriter
 
             // A raw IFD that was the source's IFD0 brings its Orientation, which belongs to IFD0 only.
             ifd.Remove(RawTags.Orientation);
+
+            if (content.JxlDistance > 0)
+            {
+                // Lossy data has levels, an active area, a pattern origin and opcode lists of its own.
+                foreach (int tag in LossyRewrites)
+                {
+                    ifd.Remove(tag);
+                }
+            }
         }
 
         int samples = pixels.Samples;
-        int tileWidth = options.TileSize ?? TileFor(pixels.Width), tileHeight = options.TileSize ?? TileFor(pixels.Height);
+        bool jxl = compression == DngCompression.JpegXl;
+
+        // JPEG XL stores a colour filter array in fields, one per pattern row and column, as Adobe DNG Converter does: each
+        // field holds one colour per pattern position, which codes as a smooth gray image.
+        (int rowFields, int columnFields) = jxl && frame.Cfa is RawCfa fielded && samples == 1 ? (fielded.Rows, fielded.Columns) : (1, 1);
+        int tileWidth, tileHeight;
+        if (content.Tiles is (int tw, int th))
+        {
+            (tileWidth, tileHeight) = (tw, th);
+        }
+        else if (options.TileSize is int size)
+        {
+            (tileWidth, tileHeight) = (size, size);
+        }
+        else if (jxl)
+        {
+            // Adobe's JPEG XL tiles are near 700 pixels for a colour filter array and 400 for LinearRaw.
+            (int least, int most) = frame.Cfa is not null && samples == 1 ? (640, 768) : (384, 448);
+            tileWidth = Math.Min(TileFor(pixels.Width, least, most), (pixels.Width + 15) / 16 * 16);
+            tileHeight = Math.Min(TileFor(pixels.Height, least, most), (pixels.Height + 15) / 16 * 16);
+        }
+        else
+        {
+            (tileWidth, tileHeight) = (TileFor(pixels.Width), TileFor(pixels.Height));
+        }
+
         int bits = pixels.IsFloat ? 32 : 16;
         int precision = 16;
         if (compression == DngCompression.LosslessJpeg)
@@ -235,25 +300,46 @@ internal static class DngWriter
             ifd.Double(NoiseProfile, noise);
         }
 
+        if (rowFields > 1)
+        {
+            ifd.Short(RawTags.RowInterleaveFactor, rowFields);
+        }
+
+        if (columnFields > 1)
+        {
+            ifd.Short(RawTags.ColumnInterleaveFactor, columnFields);
+        }
+
+        if (jxl)
+        {
+            byte[] distance = new byte[4];
+            BinaryPrimitives.WriteSingleLittleEndian(distance, content.JxlDistance);
+            ifd.Raw(JxlDistanceTag, 11, 1, distance);
+            ifd.Long(JxlEffortTag, options.JxlEffort);
+        }
+
         ifd.OffsetsTag = RawTags.TileOffsets;
         ifd.CountsTag = RawTags.TileByteCounts;
-        ifd.Units.AddRange(Tiles(content, compression, tileWidth, tileHeight, precision, options.ParallelCompression ? context.MaxParallelism : 1));
+        TileCoding coding = new(compression, tileWidth, tileHeight, precision, content.JxlDistance, options.JxlEffort)
+        {
+            Context = context with { MaxParallelism = 1 },
+            Rows = rowFields > 1 ? RawDecoder.Fields(pixels.Height, rowFields) : null,
+            Columns = columnFields > 1 ? RawDecoder.Fields(pixels.Width, columnFields) : null,
+        };
+        ifd.Units.AddRange(Tiles(content, coding, options.ParallelCompression ? context.MaxParallelism : 1));
         return ifd;
     }
 
     /// <summary>
-    /// Codes the raw data in tiles, row by row of tiles. Columns past the right edge repeat the last whole pattern period and rows
-    /// past the bottom one period of the row above, so the padding codes to almost nothing.
-    /// </summary>
-    /// <summary>
-    /// Returns the tile size along an axis when none is asked for: the multiple of 16 from 128 to 256 that leaves the least
+    /// Returns the tile size along an axis when none is asked for: the multiple of 16 from <paramref name="least"/> to
+    /// <paramref name="most"/> (128 to 256 unless asked otherwise) that leaves the least
     /// padding past the edge (the larger of equals), as Adobe DNG Converter sizes its tiles. Padding costs bits even when it
     /// repeats one value.
     /// </summary>
-    internal static int TileFor(int size)
+    internal static int TileFor(int size, int least = 128, int most = 256)
     {
-        int best = 256, waste = int.MaxValue;
-        for (int t = 256; t >= 128; t -= 16)
+        int best = most, waste = int.MaxValue;
+        for (int t = most; t >= least; t -= 16)
         {
             int pad = ((size + t - 1) / t * t) - size;
             if (pad < waste)
@@ -265,12 +351,32 @@ internal static class DngWriter
         return best;
     }
 
-    private static byte[][] Tiles(DngContent content, DngCompression compression, int tileWidth, int tileHeight, int precision, int parallelism)
+    /// <summary>How the tiles are coded: their compression and size, and the fields the raw data is stored in.</summary>
+    private sealed record TileCoding(DngCompression Compression, int Width, int Height, int Precision, float Distance, int Effort)
+    {
+        /// <summary>Gets the context a tile's encoder runs in: one thread, as tiles are coded side by side.</summary>
+        public required EgamiContext Context { get; init; }
+
+        /// <summary>Gets, for each stored row, the image row it holds, or <see langword="null"/> when rows are stored in order.</summary>
+        public int[]? Rows { get; init; }
+
+        /// <summary>Gets, for each stored column, the image column it holds, or <see langword="null"/> when columns are in order.</summary>
+        public int[]? Columns { get; init; }
+    }
+
+    /// <summary>
+    /// Codes the raw data in tiles, row by row of tiles. Columns past the right edge repeat the last whole pattern period and rows
+    /// past the bottom one period of the row above, so the padding codes to almost nothing.
+    /// </summary>
+    private static byte[][] Tiles(DngContent content, TileCoding coding, int parallelism)
     {
         RawPixels pixels = content.Pixels;
+        int tileWidth = coding.Width, tileHeight = coding.Height;
         int across = (pixels.Width + tileWidth - 1) / tileWidth;
         int down = (pixels.Height + tileHeight - 1) / tileHeight;
-        int periodX = content.Frame.Cfa?.Columns ?? 1;
+
+        // In fields, each stored column holds one colour, so the padding repeats the last column.
+        int periodX = coding.Columns is null ? content.Frame.Cfa?.Columns ?? 1 : 1;
         // Bayer rows code as pairs, as Adobe writes them; other patterns (X-Trans's 6 × 6) as one component, as Adobe does, which
         // is what other readers expect.
         bool pairs = content.Frame.Cfa is { Rows: 2, Columns: 2 } && pixels.Samples == 1;
@@ -278,9 +384,7 @@ internal static class DngWriter
         Parallel.For(0, tiles.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, parallelism) }, i =>
         {
             int x0 = i % across * tileWidth, y0 = i / across * tileHeight;
-            tiles[i] = pixels.IsFloat
-                ? FloatTile(pixels, x0, y0, tileWidth, tileHeight, periodX, compression)
-                : IntTile(pixels, x0, y0, tileWidth, tileHeight, periodX, compression, precision, pairs);
+            tiles[i] = pixels.IsFloat ? FloatTile(pixels, x0, y0, periodX, coding) : IntTile(pixels, x0, y0, periodX, coding, pairs);
         });
         return tiles;
     }
@@ -311,8 +415,9 @@ internal static class DngWriter
         }
     }
 
-    private static byte[] IntTile(RawPixels pixels, int x0, int y0, int tileWidth, int tileHeight, int periodX, DngCompression compression, int precision, bool pairs)
+    private static byte[] IntTile(RawPixels pixels, int x0, int y0, int periodX, TileCoding coding, bool pairs)
     {
+        (int tileWidth, int tileHeight, int precision) = (coding.Width, coding.Height, coding.Precision);
         int s = pixels.Samples;
         int stride = tileWidth * s;
         ushort[] samples = new ushort[tileHeight * stride];
@@ -326,7 +431,18 @@ internal static class DngWriter
                 continue;
             }
 
-            ReadOnlySpan<ushort> row = pixels.U16Row(y0 + y);
+            ReadOnlySpan<ushort> row = pixels.U16Row(coding.Rows is int[] rowPlace ? rowPlace[y0 + y] : y0 + y);
+            if (coding.Columns is int[] place)
+            {
+                // Fields hold one sample a pixel.
+                for (int x = 0; x < tileWidth; x++)
+                {
+                    to[x] = row[place[Edge(x0 + x, pixels.Width, 1)]];
+                }
+
+                continue;
+            }
+
             int whole = Math.Clamp(pixels.Width - x0, 0, tileWidth);
             row.Slice(x0 * s, whole * s).CopyTo(to);
             for (int x = whole; x < tileWidth; x++)
@@ -335,7 +451,7 @@ internal static class DngWriter
             }
         }
 
-        switch (compression)
+        switch (coding.Compression)
         {
             case DngCompression.LosslessJpeg:
                 {
@@ -353,7 +469,7 @@ internal static class DngWriter
                 }
 
             case DngCompression.JpegXl:
-                return s == 1 ? Jxl<Gray16>(MemoryMarshal.AsBytes(samples.AsSpan()), tileWidth, tileHeight) : Jxl<Rgb16>(MemoryMarshal.AsBytes(samples.AsSpan()), tileWidth, tileHeight);
+                return s == 1 ? Jxl<Gray16>(MemoryMarshal.AsBytes(samples.AsSpan()), coding) : Jxl<Rgb16>(MemoryMarshal.AsBytes(samples.AsSpan()), coding);
             case DngCompression.Deflate:
                 for (int y = 0; y < tileHeight; y++)
                 {
@@ -371,8 +487,9 @@ internal static class DngWriter
         }
     }
 
-    private static byte[] FloatTile(RawPixels pixels, int x0, int y0, int tileWidth, int tileHeight, int periodX, DngCompression compression)
+    private static byte[] FloatTile(RawPixels pixels, int x0, int y0, int periodX, TileCoding coding)
     {
+        (int tileWidth, int tileHeight, DngCompression compression) = (coding.Width, coding.Height, coding.Compression);
         int s = pixels.Samples;
         int stride = tileWidth * s;
         float[] samples = new float[tileHeight * stride];
@@ -386,16 +503,17 @@ internal static class DngWriter
                 continue;
             }
 
-            ReadOnlySpan<float> row = pixels.F32Row(y0 + y);
+            ReadOnlySpan<float> row = pixels.F32Row(coding.Rows is int[] rowPlace ? rowPlace[y0 + y] : y0 + y);
             for (int x = 0; x < tileWidth; x++)
             {
-                row.Slice(Edge(x0 + x, pixels.Width, periodX) * s, s).CopyTo(to[(x * s)..]);
+                int column = Edge(x0 + x, pixels.Width, periodX);
+                row.Slice((coding.Columns is int[] place ? place[column] : column) * s, s).CopyTo(to[(x * s)..]);
             }
         }
 
         if (compression == DngCompression.JpegXl)
         {
-            return s == 1 ? Jxl<GrayF32>(MemoryMarshal.AsBytes(samples.AsSpan()), tileWidth, tileHeight) : Jxl<RgbF32>(MemoryMarshal.AsBytes(samples.AsSpan()), tileWidth, tileHeight);
+            return s == 1 ? Jxl<GrayF32>(MemoryMarshal.AsBytes(samples.AsSpan()), coding) : Jxl<RgbF32>(MemoryMarshal.AsBytes(samples.AsSpan()), coding);
         }
 
         byte[] bytes = new byte[samples.Length * 4];
@@ -433,15 +551,267 @@ internal static class DngWriter
         return Deflate(bytes);
     }
 
-    private static byte[] Jxl<TPixel>(ReadOnlySpan<byte> pixels, int width, int height)
+    /// <summary>
+    /// Codes a tile as a bare JPEG XL codestream, which DNG recommends for tiles. Lossless tiles are linear samples; lossy ones
+    /// went through <see cref="Lossy"/>'s curve and are tagged sRGB, as Adobe tags them, so the encoder spends its bits as it
+    /// does on a photograph.
+    /// </summary>
+    private static byte[] Jxl<TPixel>(ReadOnlySpan<byte> pixels, TileCoding coding)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        using Raster<TPixel> raster = Raster.Create<TPixel>(width, height);
+        using Raster<TPixel> raster = Raster.Create<TPixel>(coding.Width, coding.Height, coding.Context);
         raster.CopyPixelsFrom(pixels);
-        raster.Metadata.ColorSpace = ColorSpaceHint.Linear;
+        bool lossy = coding.Distance > 0;
+        raster.Metadata.ColorSpace = lossy ? ColorSpaceHint.Srgb : ColorSpaceHint.Linear;
         using MemoryStream stream = new();
-        raster.Save(stream, JxlFormat.Info, new JxlWriterOptions { Lossless = true, StripMetadata = true });
+        raster.Save(stream, JxlFormat.Info, new JxlWriterOptions
+        {
+            Lossless = !lossy,
+            Distance = lossy ? coding.Distance : null,
+            Effort = coding.Effort,
+            StripMetadata = true,
+        });
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Prepares lossy JPEG XL raw data as Adobe DNG Converter does: the active area, normalized to its black and white levels
+    /// (and opcode list 1), goes through the curve <c>g(x) = x / 16 + 15x³ / 16</c> stretched over the range the samples use, so
+    /// shadows get more codes, into 16-bit samples with a white level of 65535. A MapPolynomial at the head of OpcodeList2
+    /// undoes the curve. A colour filter array is padded around the active area to whole tiles, each inside one field, so every
+    /// tile holds one colour, and the padding repeats the nearest sample of the same colour. Returns <see langword="null"/>
+    /// for a colour filter array other than 2 × 2, which stays lossless as Adobe keeps it.
+    /// </summary>
+    private static DngContent? Lossy(DngContent content, DngWriterOptions options, EgamiContext context, RawWarnings warnings)
+    {
+        RawFrame frame = content.Frame;
+        RawPixels pixels = content.Pixels;
+        RawCfa? cfa = frame.Cfa;
+        if (cfa is not null && (cfa.Rows != 2 || cfa.Columns != 2 || pixels.Samples != 1))
+        {
+            return null;
+        }
+
+        Rect active = frame.Active;
+        int s = pixels.Samples, aw = active.Width, ah = active.Height;
+        int count = checked(aw * ah * s);
+        using EgamiInput input = new(Stream.Null, context, CancellationToken.None);
+        input.CheckMemory((long)count * 4);
+        using IMemoryOwner<byte> owner = input.RentScratch(checked(count * 4));
+        new RawDeveloper(frame, new RawReaderOptions(), false, ColorProfile.Srgb, warnings).Normalize(pixels, owner, count, input);
+        ReadOnlySpan<float> linear = MemoryMarshal.Cast<byte, float>(owner.Memory.Span)[..count];
+
+        // One curve over a colour filter array, one per plane of LinearRaw, as Adobe writes them.
+        int planes = cfa is null ? s : 1;
+        Curve[] curves = new Curve[planes];
+        for (int p = 0; p < planes; p++)
+        {
+            float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+            for (int i = p; i < linear.Length; i += planes)
+            {
+                float v = linear[i];
+                if (float.IsFinite(v))
+                {
+                    lo = Math.Min(lo, v);
+                    hi = Math.Max(hi, v);
+                }
+            }
+
+            curves[p] = Curve.For(lo, hi);
+        }
+
+        (int width, int left, int tileWidth) = cfa is null ? (aw, 0, 0) : Pad(aw, options.TileSize);
+        (int height, int top, int tileHeight) = cfa is null ? (ah, 0, 0) : Pad(ah, options.TileSize);
+        RawPixels stored = new(input, width, height, s, false);
+        try
+        {
+            Memory<byte> memory = owner.Memory;
+            Parallel.For(0, height, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, context.MaxParallelism) }, y =>
+            {
+                // Outside the active area, the nearest sample of the same colour (the same row and column parity).
+                int sy = Inside(y - top, ah);
+                ReadOnlySpan<float> all = MemoryMarshal.Cast<byte, float>(memory.Span);
+                Span<ushort> row = stored.U16Row(y);
+                for (int x = 0; x < width; x++)
+                {
+                    int sx = Inside(x - left, aw);
+                    for (int c = 0; c < s; c++)
+                    {
+                        row[(x * s) + c] = curves[cfa is null ? c : 0].Code(all[(((sy * aw) + sx) * s) + c]);
+                    }
+                }
+            });
+        }
+        catch
+        {
+            stored.Dispose();
+            throw;
+        }
+
+        RawFrame lossy = frame.Clone();
+        lossy.Active = new Rect(left, top, aw, ah);
+
+        // DNG's pattern starts at the active area; Egami's at the image's corner, which the padding moved.
+        RawCfa? pattern = cfa?.Shift(active.X, active.Y);
+        lossy.Cfa = pattern?.Shift(pattern.Columns - (left % pattern.Columns), pattern.Rows - (top % pattern.Rows));
+        lossy.Linearization = null;
+        lossy.BlackRows = 1;
+        lossy.BlackColumns = 1;
+        lossy.Black = [.. curves.Select(c => c.Black)];
+        if (lossy.Black.Length < s)
+        {
+            lossy.Black = [.. Enumerable.Repeat(lossy.Black[0], s)];
+        }
+
+        lossy.BlackDeltaH = null;
+        lossy.BlackDeltaV = null;
+        lossy.White = [.. Enumerable.Repeat(65535.0, s)];
+        lossy.Opcodes1 = null;
+        lossy.Opcodes2 = MapPolynomials(curves, aw, ah, frame.Opcodes2);
+        return new DngContent
+        {
+            Frame = lossy,
+            Pixels = stored,
+            SourceRaw = content.SourceRaw,
+            Tiles = cfa is null ? null : (tileWidth, tileHeight),
+            JxlDistance = options.JxlDistance,
+        };
+    }
+
+    /// <summary>Returns a position inside 0 to <paramref name="length"/> − 1 with the same parity as <paramref name="v"/>.</summary>
+    private static int Inside(int v, int length)
+    {
+        if (v >= 0 && v < length)
+        {
+            return v;
+        }
+
+        if (length < 2)
+        {
+            return 0;
+        }
+
+        return v < 0 ? v & 1 : length - 2 + ((v - length) & 1);
+    }
+
+    /// <summary>
+    /// Returns the padded size of an axis of a 2 × 2 colour filter array, where the active area starts and the tile size: two
+    /// fields of whole tiles, the multiple of 16 from 512 to 896 that leaves the least padding (the larger of equals), as
+    /// Adobe sizes them, or the asked tile size. A field of 897 to 992 pixels fits no such tile (one is too large, two too
+    /// small), so it takes two tiles under 512.
+    /// </summary>
+    internal static (int Size, int Offset, int Tile) Pad(int length, int? asked)
+    {
+        int half = (length + 1) / 2;
+        int bestTile = 16, bestSize = int.MaxValue;
+        if (asked is int t0)
+        {
+            (bestTile, bestSize) = (t0, 2 * ((half + t0 - 1) / t0) * t0);
+        }
+        else
+        {
+            for (int n = 1; n <= half; n++)
+            {
+                int tile = (((half + n - 1) / n) + 15) / 16 * 16;
+                if (tile < 512 && n > 1 && bestSize != int.MaxValue)
+                {
+                    break;
+                }
+
+                if (tile <= 896 && 2 * n * tile < bestSize)
+                {
+                    (bestTile, bestSize) = (tile, 2 * n * tile);
+                }
+            }
+        }
+
+        return (bestSize, (bestSize - length) / 2, bestTile);
+    }
+
+    /// <summary>OpcodeList2 with one MapPolynomial per curve ahead of the source's own opcodes, which work on linear values.</summary>
+    private static byte[] MapPolynomials(Curve[] curves, int width, int height, byte[]? existing)
+    {
+        const int Size = 36 + (4 * 8);
+        int more = existing is { Length: >= 4 } ? (int)BinaryPrimitives.ReadUInt32BigEndian(existing) : 0;
+        byte[] list = new byte[4 + (curves.Length * (16 + Size)) + (more > 0 ? existing!.Length - 4 : 0)];
+        BinaryPrimitives.WriteUInt32BigEndian(list, (uint)(curves.Length + more));
+        Span<byte> at = list.AsSpan(4);
+        for (int p = 0; p < curves.Length; p++)
+        {
+            Curve c = curves[p];
+            ReadOnlySpan<uint> header = [DngOpcodes.MapPolynomial, 0x01030000, 0, Size, 0, 0, (uint)height, (uint)width, (uint)p, 1, 1, 1, 3];
+            foreach (uint value in header)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(at, value);
+                at = at[4..];
+            }
+
+            foreach (double coefficient in (ReadOnlySpan<double>)[c.Offset, c.Scale / 16, 0, c.Scale * 15 / 16])
+            {
+                BinaryPrimitives.WriteDoubleBigEndian(at, coefficient);
+                at = at[8..];
+            }
+        }
+
+        if (more > 0)
+        {
+            existing.AsSpan(4).CopyTo(at);
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// The curve lossy samples are coded through: a normalized value v is <c>Offset + Scale × g(x)</c>, x being the stored
+    /// sample less <see cref="Black"/> over 65535 less it. Values below black (negative v) need a black above 0 to stay.
+    /// </summary>
+    private readonly record struct Curve(double Offset, double Scale, double Black, double Least)
+    {
+        public static Curve For(float lo, float hi)
+        {
+            if (!float.IsFinite(lo) || !float.IsFinite(hi))
+            {
+                (lo, hi) = (0, 1);
+            }
+
+            hi = Math.Min(hi, 1);
+            if (!(hi > 0))
+            {
+                hi = 1;
+            }
+
+            if (!(lo < hi))
+            {
+                lo = 0;
+            }
+
+            if (lo >= 0)
+            {
+                return new Curve(lo, hi - lo, 0, 0);
+            }
+
+            double least = Inverse(lo / hi);
+            return new Curve(0, hi, Math.Round(-least * 65535 / (1 - least)), least);
+        }
+
+        /// <summary>Codes a normalized value.</summary>
+        public ushort Code(float value)
+        {
+            double x = Math.Clamp(Inverse((value - Offset) / Scale), Least, 1);
+            return (ushort)Math.Clamp(Math.Round(Black + (x * (65535 - Black))), 0, 65535);
+        }
+
+        /// <summary>Solves x / 16 + 15x³ / 16 = t (Cardano's formula; one real root, as the curve only rises).</summary>
+        private static double Inverse(double t)
+        {
+            if (!double.IsFinite(t))
+            {
+                return 0;
+            }
+
+            double q = -16 * t / 15, root = Math.Sqrt((q * q / 4) + (1.0 / (15 * 15 * 15 * 27)));
+            return Math.Cbrt((-q / 2) + root) + Math.Cbrt((-q / 2) - root);
+        }
     }
 
     private static byte[] LittleEndian(ushort[] samples)
@@ -601,7 +971,7 @@ internal static class DngWriter
     }
 
     /// <summary>The camera tags DNG keeps in IFD0: the source DNG's own, then the frame's version, names and colour profile.</summary>
-    private static void Camera(DngIfd ifd0, DngContent content, DngCompression compression)
+    private static void Camera(DngIfd ifd0, DngContent content, DngCompression compression, bool interleaved)
     {
         RawFrame frame = content.Frame;
         if (content.SourceIfd0 is RawIfd source)
@@ -610,8 +980,9 @@ internal static class DngWriter
         }
 
         bool jxl = compression == DngCompression.JpegXl;
-        byte[] version = jxl ? [1, 7, 0, 0] : [1, 4, 0, 0];
-        byte[] backward = jxl ? [1, 7, 0, 0] : [1, 1, 0, 0];
+        // ColumnInterleaveFactor came with DNG 1.7.1, which readers must know of to read the fields.
+        byte[] version = interleaved ? [1, 7, 1, 0] : jxl ? [1, 7, 0, 0] : [1, 4, 0, 0];
+        byte[] backward = interleaved ? [1, 7, 1, 0] : jxl ? [1, 7, 0, 0] : [1, 1, 0, 0];
         if (frame.DngVersion is { Length: 4 } own && Newer(own, version))
         {
             version = own;

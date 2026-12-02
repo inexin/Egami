@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
@@ -14,6 +16,13 @@ internal static partial class Vp9TransformSimd
     private static Vector256<int> Hrs(Vector256<int> value) =>
         Vector256.ShiftRightArithmetic(value + Vector256<int>.One + Vector256.ShiftRightLogical(value, 31), 2);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Hrs(Vector128<int> value) =>
+        Vector128.ShiftRightArithmetic(value + Vector128<int>.One + Vector128.ShiftRightLogical(value, 31), 2);
+
+    /// <summary>Gets whether <see cref="Forward"/> runs here: in 256-bit vectors, or in 128-bit ones with the shared helper.</summary>
+    public static bool IsForwardSupported => UseWide || Simd128.IsSupported;
+
     /// <summary>Forward transforms an 8-bit residual block (rows <paramref name="stride"/> apart) into <paramref name="output"/> in raster order.</summary>
     [SkipLocalsInit]
     public static void Forward(ReadOnlySpan<short> residual, int stride, Span<int> output, int txSize, int txType)
@@ -24,6 +33,12 @@ internal static partial class Vp9TransformSimd
         if (n == 4)
         {
             Forward4(residual, stride, output, colAdst, rowAdst);
+            return;
+        }
+
+        if (!UseWide)
+        {
+            ForwardNarrow(residual, stride, output, txSize, colAdst, rowAdst);
             return;
         }
 
@@ -76,6 +91,105 @@ internal static partial class Vp9TransformSimd
             {
                 TransposeBack8x8(result.Slice(c, 8), output[((r * n) + c)..], n);
             }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Forward"/> of an 8x8 or larger block in 128-bit vectors: the columns four at a time, then each four rows
+    /// transposed in 4x4 pieces so a lane holds a row, transformed, and transposed back.
+    /// </summary>
+    [SkipLocalsInit]
+    private static void ForwardNarrow(ReadOnlySpan<short> residual, int stride, Span<int> output, int txSize, bool colAdst, bool rowAdst)
+    {
+        int n = 4 << txSize;
+        Span<int> temp = stackalloc int[32 * 32];
+        Span<Vector128<int>> input = stackalloc Vector128<int>[32];
+        Span<Vector128<int>> result = stackalloc Vector128<int>[32];
+        for (int c = 0; c < n; c += 4)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                ReadOnlySpan<short> row = residual.Slice((j * stride) + c, 4);
+                input[j] = Vector128.Create(row[0], row[1], row[2], row[3]) * 4;
+            }
+
+            ForwardTransform(input[..n], result[..n], txSize, colAdst, false);
+            for (int j = 0; j < n; j++)
+            {
+                Vector128<int> v = result[j];
+                if (txSize == Vp9Tables.Tx16x16)
+                {
+                    v = Vector128.ShiftRightArithmetic(v + Vector128<int>.One + Vector128.ShiftRightLogical(v, 31), 2);
+                }
+                else if (txSize == Vp9Tables.Tx32x32)
+                {
+                    v = Vector128.ShiftRightArithmetic(v + Vector128<int>.One + Vector128.ShiftRightLogical(-v, 31), 2);
+                }
+
+                v.CopyTo(temp.Slice((j * n) + c, 4));
+            }
+        }
+
+        for (int r = 0; r < n; r += 4)
+        {
+            ReadOnlySpan<int> group = temp.Slice(r * n, 4 * n);
+            for (int c = 0; c < n; c += 4)
+            {
+                Transpose4x4(Vector128.Create(group.Slice(c, 4)), Vector128.Create(group.Slice(n + c, 4)), Vector128.Create(group.Slice((2 * n) + c, 4)),
+                    Vector128.Create(group.Slice((3 * n) + c, 4)), input.Slice(c, 4));
+            }
+
+            ForwardTransform(input[..n], result[..n], txSize, rowAdst, true);
+            Span<int> outGroup = output.Slice(r * n, 4 * n);
+            for (int c = 0; c < n; c += 4)
+            {
+                Vector128<int> t0 = result[c], t1 = result[c + 1], t2 = result[c + 2], t3 = result[c + 3];
+                if (txSize == Vp9Tables.Tx8x8)
+                {
+                    t0 = Vector128.ShiftRightArithmetic(t0 + Vector128.ShiftRightLogical(t0, 31), 1);
+                    t1 = Vector128.ShiftRightArithmetic(t1 + Vector128.ShiftRightLogical(t1, 31), 1);
+                    t2 = Vector128.ShiftRightArithmetic(t2 + Vector128.ShiftRightLogical(t2, 31), 1);
+                    t3 = Vector128.ShiftRightArithmetic(t3 + Vector128.ShiftRightLogical(t3, 31), 1);
+                }
+
+                Simd128.Transpose(ref t0, ref t1, ref t2, ref t3);
+                t0.CopyTo(outGroup.Slice(c, 4));
+                t1.CopyTo(outGroup.Slice(n + c, 4));
+                t2.CopyTo(outGroup.Slice((2 * n) + c, 4));
+                t3.CopyTo(outGroup.Slice((3 * n) + c, 4));
+            }
+        }
+    }
+
+    private static void ForwardTransform(ReadOnlySpan<Vector128<int>> input, Span<Vector128<int>> output, int txSize, bool adst, bool round)
+    {
+        switch (txSize)
+        {
+            case Vp9Tables.Tx8x8:
+                if (adst)
+                {
+                    Fadst8(input, output);
+                }
+                else
+                {
+                    Fdct8(input, output);
+                }
+
+                break;
+            case Vp9Tables.Tx16x16:
+                if (adst)
+                {
+                    Fadst16(input, output);
+                }
+                else
+                {
+                    Fdct16(input, output);
+                }
+
+                break;
+            default:
+                Fdct32(input, output, round);
+                break;
         }
     }
 

@@ -258,6 +258,72 @@ public class VideoEncode
     }
 
     [Fact]
+    public void Lookahead()
+    {
+        using SampleFiles files = new();
+        using VideoReader reader = VideoReader.Open("movie.webm");
+
+        #region video-encode-lookahead
+        // Eight frames ahead instead of 25: a third of the memory for frames held, for a little compression.
+        VideoWriterOptions options = new() { Codec = VideoCodecs.Vp9, Lookahead = 8 };
+        using (VideoWriter writer = VideoWriter.Create("short-lookahead.webm", options))
+        {
+            foreach (YuvVideoFrame frame in reader.ReadFrames())
+            {
+                using (frame)
+                {
+                    writer.WriteFrame(frame);
+                }
+            }
+        }
+        #endregion
+
+        Assert.True(new FileInfo("short-lookahead.webm").Length > 0);
+    }
+
+    [Fact]
+    public void Progress()
+    {
+        using SampleFiles files = new();
+        List<MediaProgress> seen = [];
+        IProgress<MediaProgress> handler = new Inline(seen.Add);
+
+        #region video-encode-progress
+        // Duration (here the source's) lets the reports carry a Fraction; without it they count frames, packets and bytes only.
+        using VideoReader reader = VideoReader.Open("movie.webm");
+        VideoWriterOptions options = new()
+        {
+            Codec = VideoCodecs.Vp9,
+            FrameRate = reader.Track.FrameRate ?? new Rational(30, 1),
+            Progress = handler,
+            Duration = reader.Info.Duration,
+        };
+        using (VideoWriter writer = VideoWriter.Create("progress.webm", options))
+        {
+            foreach (YuvVideoFrame frame in reader.ReadFrames())
+            {
+                using (frame)
+                {
+                    writer.WriteFrame(frame);
+                }
+            }
+        }
+        #endregion
+
+        MediaProgress last = seen[^1];
+        Assert.True(last.IsFinal);
+        Assert.Equal(1, last.Fraction);
+        Assert.Equal(new FileInfo("progress.webm").Length, last.BytesWritten);
+        Assert.Single(MediaFile.Probe("progress.webm").Tracks);
+        Assert.True(last.Frames > 0);
+    }
+
+    private sealed class Inline(Action<MediaProgress> report) : IProgress<MediaProgress>
+    {
+        public void Report(MediaProgress value) => report(value);
+    }
+
+    [Fact]
     public void Realtime()
     {
         using MemoryStream stream = new();

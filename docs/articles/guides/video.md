@@ -27,6 +27,10 @@ pixels, each with its timestamp, duration and color; dispose each frame when don
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-read)]
 
+`VideoReader.Open(Stream)` and `MediaFile.Probe(Stream)` read a stream that cannot seek too, forwards only; `Seek` needs one
+that can. `VideoReader.OpenAsync(Stream)` and `MediaFile.ProbeAsync(Stream)` first copy a stream that is not a `FileStream` or
+`MemoryStream` whole into memory, so for a large cloud input run the synchronous forms with `Task.Run` instead.
+
 `ReadFrame` and `ReadFrames` without a pixel type give a `YuvVideoFrame`: the codec's own planes as a `YuvRaster`, at the
 stream's subsampling and bit depth, with no conversion. Both kinds of frame are a `VideoFrame`, which is what encoders and
 writers take.
@@ -41,6 +45,19 @@ repeats the last good frame, and `Throw` throws.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-open-async)]
 
+`VideoReader.OpenAsync` and `MediaFile.ProbeAsync` take any stream. A `FileStream` or `MemoryStream` is opened on the thread
+pool. Any other stream, such as an upload or a network response, has its headers read asynchronously and only as far as
+detection, the headers and the first frame need, so no thread blocks on the network while it opens and a large file is not held
+in memory. On a seekable stream only those ranges are read, even when an MP4's moov follows its media. A forward-only stream is
+read up to the end of its headers, plus up to a few MB fetched ahead. After the open, `ReadFrame` and `ReadFrames` read the
+frames from the stream on their own thread, as the synchronous `Open` does.
+
+A forward-only MP4 whose moov follows its media cannot be read without seeking, so it is read whole into memory first, as
+every stream was before Egami.Video 1.4. To read any stream whole before decoding, copy it into a `MemoryStream` or a
+temporary file yourself and open that.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-open-async-stream)]
+
 ## Seeking
 
 `Seek` takes a `MediaTime` and lands on the frame shown at that time, decoding from the keyframe before it; it is exact over
@@ -51,7 +68,13 @@ VP9's hidden and show-existing frames too. `SeekMode.Keyframe` stops at the keyf
 ## Writing a clip
 
 `VideoWriter` encodes images or frames into a file or stream; `VideoWriterOptions` sets the codec, the frame rate (a
-`Rational`), the quality, the chroma format, the metadata and other tracks to copy in.
+`Rational`), the quality, the chroma format, the metadata and other tracks to copy in. `WritePacket` writes the packets of
+those other tracks, such as sound copied from a source; the file starts at the first frame, so packets written before it are
+copied and held until then. The picture size comes from the first frame: a later frame of another size throws
+`ArgumentException`, and H.264 and HEVC need an even width and height. To scale decoded frames to one size without converting
+them to RGB, use `YuvRaster.Resize` or `ResizeTo` (see [Planar YUV](planar-yuv.md#crop-and-resize)). `WriteFrame` copies the
+frame into the encoder before it returns, so one decoded frame can go to several writers; dispose it after the last.
+[Transcoding pipelines](transcoding-pipelines.md) puts these together.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-write)]
 
@@ -118,8 +141,12 @@ output: a file the job created is deleted, and a stream you passed in keeps what
 
 Both jobs also take a `Stream` in and a `Stream` out, with the output container named, so they can read from and write to
 cloud storage without a local copy. The input may be non-seekable; only MP4 files with moov after the media need a seekable
-one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, MP4 keeps its media in a temporary file and
-writes moov first, and AVI needs a seekable stream (`NotSupportedException` otherwise). `leaveOpen` keeps both streams open.
+one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, and AVI needs a seekable stream
+(`NotSupportedException` otherwise). MP4 is written fragmented there, with an mp4-fragmented warning; for flat MP4 with moov
+first (fast start), as progressive playback in Safari wants, register `new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }`
+with `MediaContext.WithContainer`, which keeps the media in a temporary file until the end (see
+[Streaming MP4](streaming-mp4.md#forward-only-streams)); `MediaContext.WithTempDirectory` picks the folder for it. `leaveOpen`
+keeps both streams open.
 The jobs are synchronous and block a thread while the network is slow; run them with `Task.Run` to keep a UI responsive.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-streams)]
@@ -328,7 +355,7 @@ pictures carry no text: add axes and labels with Egami.Drawing.
 an upload or a download. A seekable stream is read from its position as a file would be. A stream that cannot seek is read
 once: the analysis shares its video and audio packets out as they come and decodes up to `Start` instead of seeking, and the
 pictures draw in the same pass when the container gives the duration, or else copy the stream to a temporary file on the
-way, deleted after. The caller owns the stream; it is never disposed.
+way (in `MediaContext.TempDirectory` when it is set), deleted after. The caller owns the stream; it is never disposed.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoAnalysis.cs#analysis-stream)]
 
@@ -350,6 +377,8 @@ AAC or any other codec passed through, so a remux keeps them byte for byte. Open
   `EncodedPacket.IsDiscardable` (the reader decodes them and drops their frames). `new Mp4Format { IgnoreEditLists = true }`
   gives the media's own times.
 - The display matrix is `VideoTrackInfo.Orientation`. Frames come out as coded; `VideoReaderOptions.AutoOrient` turns them.
+  `VideoWriterOptions.Orientation` writes one, so a re-encoded phone video can stay sideways and still show upright; only MP4
+  and QuickTime hold it, and other containers report an orientation-dropped warning.
 - A timecode track gives `MediaInfo.Timecode`. Tags, cover art (as an attachment named cover.jpg or cover.png) and chapters
   (Nero chpl or a QuickTime chapter track) are read, and written back.
 - `MovTextSample` reads and writes mov_text subtitles with their style runs (`MovTextStyle`: the characters each covers, `MovTextFace` bold, italic or underline, size and color).

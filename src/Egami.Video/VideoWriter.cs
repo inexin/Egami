@@ -1,3 +1,4 @@
+using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Video.Audio;
 using Egami.Video.Codecs;
@@ -10,6 +11,12 @@ namespace Egami.Video;
 /// extension. The picture size comes from the first frame. Other tracks, such as audio copied from a source file, can be
 /// written alongside with <see cref="WritePacket"/>.
 /// </summary>
+/// <remarks>
+/// The file opens at the first frame, whose size every later frame must have: a frame of another size throws
+/// <see cref="ArgumentException"/>, as does an odd width or height for H.264 and HEVC 4:2:0. To scale decoded frames without
+/// converting them to RGB, use <see cref="YuvRaster.ResizeTo"/>. Each <c>WriteFrame</c> copies the frame into the encoder
+/// before it returns, so one frame can be written to several writers.
+/// </remarks>
 /// <example>
 /// <code language="csharp">
 /// using var writer = VideoWriter.Create("out.mkv",
@@ -20,14 +27,21 @@ namespace Egami.Video;
 /// </example>
 public sealed class VideoWriter : IDisposable
 {
-    private readonly Func<IReadOnlyList<TrackInfo>, IMuxer> _createMuxer;
+    private readonly Func<VideoWriter, IReadOnlyList<TrackInfo>, IMuxer> _createMuxer;
     private readonly VideoWriterOptions _options;
     private readonly MediaContext _context;
     private readonly int _videoNumber;
     private readonly IAudioEncoder? _audio;
     private readonly Queue<EncodedPacket> _audioWaiting = new();
+    private readonly Queue<EncodedPacket> _packetsWaiting = new();
     private IVideoEncoder? _encoder;
     private IMuxer? _muxer;
+
+    // With VideoWriterOptions.Progress: the reporter, the output wrapped to count its bytes, and a stream the writer opened or
+    // was given to close, which the muxer (on the wrapper) leaves open.
+    private ProgressReporter? _progress;
+    private JobStream? _counted;
+    private Stream? _closeAfterMuxer;
 
     // The video track as the first encoder described it, kept when a smart render restarts the encoder.
     private VideoTrackInfo? _track;
@@ -35,7 +49,7 @@ public sealed class VideoWriter : IDisposable
     private long _frames;
     private bool _finished;
 
-    private VideoWriter(Func<IReadOnlyList<TrackInfo>, IMuxer> createMuxer, VideoWriterOptions options, MediaContext context)
+    private VideoWriter(Func<VideoWriter, IReadOnlyList<TrackInfo>, IMuxer> createMuxer, VideoWriterOptions options, MediaContext context)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!options.Codec.CanEncode)
@@ -85,7 +99,28 @@ public sealed class VideoWriter : IDisposable
         context ??= MediaContext.Default;
         _ = MediaFile.FormatForPath(path, context);
         options ??= new VideoWriterOptions();
-        return new VideoWriter(tracks => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), options, context);
+        if (options.Progress is null)
+        {
+            return new VideoWriter((_, tracks) => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), options, context);
+        }
+
+        return new VideoWriter(
+            (writer, tracks) =>
+            {
+                ContainerFormat format = MediaFile.FormatForPath(path, context);
+                FileStream file = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16);
+                try
+                {
+                    return writer.OpenCounted(file, closeAfter: true, counted => format.CreateMuxer(counted, tracks, options.Metadata, context, leaveOpen: true));
+                }
+                catch
+                {
+                    File.Delete(path);
+                    throw;
+                }
+            },
+            options,
+            context);
     }
 
     /// <summary>Creates a writer to a stream in the named container.</summary>
@@ -104,7 +139,12 @@ public sealed class VideoWriter : IDisposable
         ArgumentNullException.ThrowIfNull(formatNameOrExtension);
         context ??= MediaContext.Default;
         options ??= new VideoWriterOptions();
-        return new VideoWriter(tracks => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), options, context);
+        return options.Progress is null
+            ? new VideoWriter((_, tracks) => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), options, context)
+            : new VideoWriter(
+                (writer, tracks) => writer.OpenCounted(stream, closeAfter: !leaveOpen, counted => MediaFile.CreateMuxer(counted, formatNameOrExtension, tracks, context, leaveOpen: true, options.Metadata)),
+                options,
+                context);
     }
 
     /// <summary>
@@ -193,8 +233,13 @@ public sealed class VideoWriter : IDisposable
         Encode(new BorrowedFrame(null, planes, timestamp));
     }
 
-    /// <summary>Writes a decoded frame at its own timestamp, for example one read from a <see cref="VideoReader"/>.</summary>
+    /// <summary>
+    /// Writes a decoded frame at its own timestamp, for example one read from a <see cref="VideoReader"/>. The frame is copied
+    /// into the encoder's own picture before this returns, so the same frame can be written to several writers; dispose it
+    /// after the last.
+    /// </summary>
     /// <param name="frame">The frame. The writer does not keep or dispose it.</param>
+    /// <exception cref="ArgumentException">The frame's size differs from the first frame's, or the codec cannot code its size.</exception>
     public void WriteFrame(VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -203,19 +248,22 @@ public sealed class VideoWriter : IDisposable
 
     /// <summary>
     /// Writes a packet of one of <see cref="VideoWriterOptions.OtherTracks"/>, numbered as there. Keep packets roughly in
-    /// time order with the frames.
+    /// time order with the frames. The file starts at the first frame, which sets the picture size: packets written before it
+    /// are copied and held in memory until then, and dropped if no frame is ever written.
     /// </summary>
     /// <param name="packet">The packet. The caller keeps ownership.</param>
-    /// <exception cref="InvalidOperationException">No frame has been written yet, so the file is not started.</exception>
+    /// <exception cref="ObjectDisposedException">The writer has finished.</exception>
     public void WritePacket(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
+        ObjectDisposedException.ThrowIf(_finished, this);
         if (_muxer is null)
         {
-            throw new InvalidOperationException("Write the first frame before other packets: it sets the picture size.");
+            _packetsWaiting.Enqueue(packet.Clone());
+            return;
         }
 
-        _muxer.WritePacket(packet);
+        Mux(packet);
     }
 
     /// <summary>
@@ -265,6 +313,7 @@ public sealed class VideoWriter : IDisposable
             }
 
             _muxer.Finish();
+            _progress?.Finish();
         }
     }
 
@@ -287,7 +336,13 @@ public sealed class VideoWriter : IDisposable
                 packet.Dispose();
             }
 
+            while (_packetsWaiting.TryDequeue(out EncodedPacket? packet))
+            {
+                packet.Dispose();
+            }
+
             _muxer?.Dispose();
+            _closeAfterMuxer?.Dispose();
         }
     }
 
@@ -309,6 +364,7 @@ public sealed class VideoWriter : IDisposable
             BufferSize = _options.BufferSize,
             Quantizer = _options.Quantizer,
             LatencyMode = _options.LatencyMode,
+            Lookahead = _options.Lookahead,
             KeyframeInterval = _options.KeyframeInterval,
             SceneCutKeyframes = _options.SceneCutKeyframes,
             FirstPassStats = _options.FirstPassStats,
@@ -345,7 +401,7 @@ public sealed class VideoWriter : IDisposable
         }
 
         packet.TrackNumber = _videoNumber;
-        _muxer!.WritePacket(packet);
+        Mux(packet);
         _frames++;
         if (_audio is not null && _audioWaiting.Count > 0)
         {
@@ -355,14 +411,72 @@ public sealed class VideoWriter : IDisposable
 
     private void OpenMuxer(VideoTrackInfo track)
     {
-        _muxer = _createMuxer(AudioTrack is { } audioTrack
+        IReadOnlyList<TrackInfo> tracks = AudioTrack is { } audioTrack
             ? [.. _options.OtherTracks, Stated(track), audioTrack]
-            : [.. _options.OtherTracks, Stated(track)]);
+            : [.. _options.OtherTracks, Stated(track)];
+        _muxer = _createMuxer(this, tracks);
+        if (_options.Progress is { } progress)
+        {
+            _progress = new ProgressReporter(progress, _options.Duration, tracks, input: null, inputLength: 0, _counted);
+            _progress.Start();
+        }
+
+        if (Turned && _muxer is not (Containers.Mp4.Mp4Muxer or Containers.Mp4.Mp4FragmentMuxer))
+        {
+            _context.Warnings?.Invoke(new MediaWarning("orientation-dropped", $"The container has no display orientation, so {_options.Orientation} is not written; only MP4 and QuickTime hold one. Turn the frames instead."));
+        }
+
+        while (_packetsWaiting.TryDequeue(out EncodedPacket? waiting))
+        {
+            using (waiting)
+            {
+                Mux(waiting);
+            }
+        }
+    }
+
+    /// <summary>Writes a packet to the file and counts it for <see cref="VideoWriterOptions.Progress"/>.</summary>
+    private void Mux(EncodedPacket packet)
+    {
+        _muxer!.WritePacket(packet);
+        _progress?.Written(packet);
+    }
+
+    /// <summary>
+    /// Opens the muxer on a wrapper that counts the bytes written, for <see cref="VideoWriterOptions.Progress"/>; the stream is
+    /// closed after the muxer when <paramref name="closeAfter"/> is set.
+    /// </summary>
+    private IMuxer OpenCounted(Stream stream, bool closeAfter, Func<Stream, IMuxer> create)
+    {
+        JobStream counted = new(stream);
+        try
+        {
+            IMuxer muxer = create(counted);
+            _counted = counted;
+            _closeAfterMuxer = closeAfter ? stream : null;
+            return muxer;
+        }
+        catch
+        {
+            if (closeAfter)
+            {
+                stream.Dispose();
+            }
+
+            throw;
+        }
     }
 
     /// <summary>The track numbered for the file, with the first frame's field order when the encoder states none.</summary>
-    private VideoTrackInfo Stated(VideoTrackInfo track) =>
-        track with { Number = _videoNumber, FieldOrder = track.FieldOrder != FieldOrder.Progressive ? track.FieldOrder : _fieldOrder };
+    private VideoTrackInfo Stated(VideoTrackInfo track) => track with
+    {
+        Number = _videoNumber,
+        FieldOrder = track.FieldOrder != FieldOrder.Progressive ? track.FieldOrder : _fieldOrder,
+        Orientation = Turned ? _options.Orientation : track.Orientation,
+    };
+
+    /// <summary>Gets whether <see cref="VideoWriterOptions.Orientation"/> asks players to turn the picture.</summary>
+    private bool Turned => _options.Orientation is not (ImageOrientation.Normal or ImageOrientation.Unknown);
 
     private void Encode(VideoFrame frame)
     {
@@ -405,7 +519,7 @@ public sealed class VideoWriter : IDisposable
         {
             using (waiting)
             {
-                _muxer.WritePacket(waiting);
+                Mux(waiting);
             }
         }
     }
@@ -417,7 +531,7 @@ public sealed class VideoWriter : IDisposable
             using (packet)
             {
                 packet.TrackNumber = _videoNumber;
-                _muxer!.WritePacket(packet);
+                Mux(packet);
             }
         }
 
@@ -482,6 +596,27 @@ public sealed record VideoWriterOptions
 
     /// <summary>Gets whether the encoder may hold frames back (<see cref="VideoEncoderOptions.LatencyMode"/>). Default <see cref="Codecs.LatencyMode.Quality"/>.</summary>
     public LatencyMode LatencyMode { get; init; }
+
+    /// <summary>
+    /// Gets how many frames the encoder holds ahead in <see cref="Codecs.LatencyMode.Quality"/>, 0 to 25, or <see langword="null"/>
+    /// for the codec's default (<see cref="VideoEncoderOptions.Lookahead"/>), which also says what each frame costs in memory.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoEncode.cs" region="video-encode-lookahead"/>
+    /// </example>
+    public int? Lookahead { get; init; }
+
+    /// <summary>
+    /// Gets how players must turn or mirror the frames to show them upright, as a phone camera records sideways video, written
+    /// as the track's display matrix in MP4 and QuickTime (flat and fragmented), the way <see cref="VideoTrackInfo.Orientation"/>
+    /// reads it back. Default <see cref="ImageOrientation.Normal"/>. The frames are coded as they are sent; to copy a source's
+    /// orientation, pass its track's <see cref="VideoTrackInfo.Orientation"/>. Other containers have no such field: they write
+    /// the frames as they are and report an orientation-dropped <see cref="MediaWarning"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-write-orientation"/>
+    /// </example>
+    public ImageOrientation Orientation { get; init; } = ImageOrientation.Normal;
 
     /// <summary>Gets the most frames between keyframes, or <see langword="null"/> for 10 seconds' worth (<see cref="VideoEncoderOptions.KeyframeInterval"/>).</summary>
     public int? KeyframeInterval { get; init; }
@@ -550,4 +685,26 @@ public sealed record VideoWriterOptions
     /// of blocks of the frame it is coding. The file is left unfinished; dispose the writer.
     /// </summary>
     public CancellationToken CancellationToken { get; init; }
+
+    /// <summary>
+    /// Gets where the writer reports how far it has come, as <see cref="MediaFile"/>'s jobs do, or <see langword="null"/> (the
+    /// default) to report nothing and time nothing. A <see cref="MediaProgress"/> comes when the file starts at the first frame,
+    /// then at most every 250 ms as packets are written, on the thread that writes, then once more with
+    /// <see cref="MediaProgress.IsFinal"/> set when <see cref="VideoWriter.Finish"/> completes. It counts frames, packets and
+    /// bytes written; <see cref="MediaProgress.Position"/> is the newest timestamp written, and
+    /// <see cref="MediaProgress.Fraction"/> is that over <see cref="Duration"/>, or <see langword="null"/> without one.
+    /// <see cref="MediaProgress.BytesRead"/> is 0. An encoder that holds frames back for its lookahead writes behind the frames
+    /// sent, so <see cref="MediaProgress.Position"/> trails them by up to that many frames.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoEncode.cs" region="video-encode-progress"/>
+    /// </example>
+    public IProgress<MediaProgress>? Progress { get; init; }
+
+    /// <summary>
+    /// Gets how long the video will be, such as the source's <see cref="MediaInfo.Duration"/>, so <see cref="Progress"/> can
+    /// give a <see cref="MediaProgress.Fraction"/>, or <see langword="null"/> (the default) when it is unknown. The writer does
+    /// not cut or pad the video to it.
+    /// </summary>
+    public MediaTime? Duration { get; init; }
 }

@@ -141,12 +141,33 @@ four token partitions so decoders can use more threads.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-realtime)]
 
+The lookahead is held as 8-bit 4:2:0 copies, in VP8, VP9, AV1, H.264 and HEVC alike: 25 frames by default (40 for AV1 with
+`Av1EncoderOptions.Pyramid`), about 3 MB a frame at 1080p, so roughly 80 MB an encoder, besides the pictures it predicts from.
+`LatencyMode.Realtime` holds none. Each frame is copied in as it is sent, so the caller's frame can be reused or disposed as
+soon as `WriteFrame` or `Send` returns. `Lookahead` (on `VideoWriterOptions` or `VideoEncoderOptions`) holds fewer, 0 to 25,
+for a service that runs many encoders at once: scene cuts, B-frame runs, alternate references and the macroblock tree then
+see only that far, which costs some compression, and 0 codes as `LatencyMode.Realtime` does.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-lookahead)]
+
 ## Threads and repeatability
 
 The output depends only on the frames and the options, never on the number of threads or the machine, so a test can compare
 hashes. `EgamiContext.MaxParallelism` on the `MediaContext` sets how many threads the encoder uses. VP9's tile columns depend
 on the frame width and `Vp9EncoderOptions.TileColumns`, never on the threads; AV1's are one per 4096 samples of width, so
 frames up to 4K are one tile, and its threads help little within a frame.
+
+## Progress
+
+`VideoWriterOptions.Progress` takes an `IProgress<MediaProgress>`, reported in the same shape as `MediaFile.Remux` and
+`Transcode` report (see [Video](video.md#progress-cancellation-and-streams)): once the file starts at the first frame, then at
+most every 250 ms as packets are written, on the writing thread, then once more with `IsFinal` set when `Finish` completes.
+The reports count frames, packets and bytes written, with the newest timestamp written as `Position` and the speed. The writer
+cannot know how long the video will be, so `Fraction` is `null` unless `VideoWriterOptions.Duration` says, for example with the
+source's duration. An encoder in `LatencyMode.Quality` writes up to 25 frames behind the frames sent, so `Position` trails
+them. Without a handler, nothing is counted or timed.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-progress)]
 
 ## Stopping an encode
 

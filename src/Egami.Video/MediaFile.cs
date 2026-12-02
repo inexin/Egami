@@ -62,13 +62,19 @@ public static partial class MediaFile
     }
 
     /// <summary>
-    /// Reads a stream's headers. A stream that is not a <see cref="FileStream"/> or <see cref="MemoryStream"/> is first copied
-    /// into memory asynchronously, as Egami's <c>LoadAsync</c> does, so no thread blocks on network or pipe reads.
+    /// Reads a stream's headers. A <see cref="FileStream"/> or <see cref="MemoryStream"/> is probed on the thread pool. Any other
+    /// stream, such as an upload or a network response, is read asynchronously and only as far as detection and the headers
+    /// need, so no thread blocks on network or pipe reads and a large file is not held in memory: on a seekable stream only the
+    /// header ranges are read (an MP4's moov is found after its media), and a non-seekable one is read up to the end of its
+    /// headers, plus up to a few MB ahead. A non-seekable MP4 whose moov follows its media is read through to the moov.
     /// </summary>
     /// <param name="stream">The file, read from its current position and left open.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <param name="cancellationToken">Cancels the copy.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>What the file holds.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async-stream"/>
+    /// </example>
     public static async Task<MediaInfo> ProbeAsync(Stream stream, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -77,10 +83,7 @@ public static partial class MediaFile
             return await Task.Run(() => Probe(stream, context), cancellationToken).ConfigureAwait(false);
         }
 
-        using MemoryStream buffer = new();
-        await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        buffer.Position = 0;
-        return Probe(buffer, context);
+        return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen: true, context ?? MediaContext.Default, s => Probe(s, context), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Opens a file for reading packets.</summary>

@@ -316,6 +316,47 @@ internal sealed class H264BlockPricer
             return;
         }
 
+        if (Vector128.IsHardwareAccelerated)
+        {
+            // As above with states 0 to 3 in lo and 4 to 7 in hi. After a level of 1 the states move up one within lo (3 stays)
+            // and stay within hi; after a greater level every lo state goes to 4 and hi's move up within hi (to 6 or 7 at most).
+            bool three = _next == Next3;
+            Vector128<int> lo = Vector128<int>.Zero, hi = Vector128<int>.Zero;
+            ref int levelAt = ref levels[_at];
+            ref int rowAt = ref MemoryMarshal.GetArrayDataReference(rows);
+            ref int costs = ref MemoryMarshal.GetArrayDataReference(_levelCosts);
+            nint costAt = _levelAt;
+            ref int tailAt = ref MemoryMarshal.GetArrayDataReference(tail);
+            for (nint row = 0; row < count; row++)
+            {
+                int abs = Abs(Unsafe.Add(ref levelAt, Unsafe.Add(ref rowAt, row)));
+                nint at = costAt + (Math.Min(abs, 15) * States);
+                Vector128<int> ownLo = Vector128.LoadUnsafe(ref costs, (nuint)at), ownHi = Vector128.LoadUnsafe(ref costs, (nuint)(at + 4));
+                if (abs > MaxOnes)
+                {
+                    Vector128<int> suffix = Vector128.Create(Suffix(abs));
+                    ownLo += suffix;
+                    ownHi += suffix;
+                }
+
+                if (abs > 1)
+                {
+                    lo = ownLo + Vector128.Create(hi.ToScalar());
+                    hi = ownHi + (three ? Vector128.Shuffle(hi, Vector128.Create(1, 2, 2, 2)) : Vector128.Shuffle(hi, Vector128.Create(1, 2, 3, 3)));
+                }
+                else
+                {
+                    lo = ownLo + Vector128.Shuffle(lo, Vector128.Create(1, 2, 3, 3));
+                    hi = ownHi + hi;
+                }
+
+                lo.StoreUnsafe(ref tailAt, (nuint)(row * States));
+                hi.StoreUnsafe(ref tailAt, (nuint)((row * States) + 4));
+            }
+
+            return;
+        }
+
         for (int row = 0; row < count; row++)
         {
             int level = levels[_at + rows[row]];
