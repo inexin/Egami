@@ -53,6 +53,9 @@ internal enum HevcBlockShare
 
     /// <summary>An intra coding unit.</summary>
     Intra,
+
+    /// <summary>An inter coding unit with asymmetric prediction units (2NxnU, 2NxnD, nLx2N or nRx2N), not counted in <see cref="Inter"/>.</summary>
+    Asymmetric,
 }
 
 /// <summary>

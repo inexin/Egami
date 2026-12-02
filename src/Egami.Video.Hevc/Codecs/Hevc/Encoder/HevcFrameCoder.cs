@@ -77,6 +77,7 @@ internal sealed class HevcFrameCoder : IFrameCoder
             PpsQp = PpsQp,
             Log2MaxPocLsb = Log2MaxPocLsb,
             TemporalMvp = true,
+            Amp = _profile.Amp,
             MaxTransformDepthInter = _profile.TransformDepth,
             MaxDecPicBufferingMinus1 = Math.Max(settings.MaxDecPicBufferingMinus1, buffering),
             MaxNumReorderPics = bFrames == 0 ? 0 : pyramid ? 2 : 1,
@@ -290,13 +291,14 @@ internal sealed class HevcFrameCoder : IFrameCoder
     [System.Diagnostics.Conditional("EGAMI_HEVC_STATS")]
     private static void AddPicture(int kind, HevcEncodedPicture coded)
     {
-        long[] shares = new long[4];
+        long[] shares = new long[Enum.GetValues<HevcBlockShare>().Length];
         foreach (List<HevcCodingUnit> ctu in coded.Ctus)
         {
             foreach (HevcCodingUnit cu in ctu)
             {
                 HevcBlockShare share = !cu.Inter ? HevcBlockShare.Intra : cu.Skip ? HevcBlockShare.Skip
-                    : cu.PartMode == HevcCodingUnit.Part2Nx2N && cu.Units[0].Merge ? HevcBlockShare.Merge : HevcBlockShare.Inter;
+                    : cu.PartMode == HevcCodingUnit.Part2Nx2N && cu.Units[0].Merge ? HevcBlockShare.Merge
+                    : cu.PartMode >= HevcCodingUnit.Part2NxnU ? HevcBlockShare.Asymmetric : HevcBlockShare.Inter;
                 shares[(int)share] += 1L << (2 * (cu.Log2 - 3));
             }
         }

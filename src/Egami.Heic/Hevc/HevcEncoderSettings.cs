@@ -72,6 +72,9 @@ internal sealed record HevcEncoderSettings
     /// <summary>Gets max_transform_hierarchy_depth_inter, or null for <see cref="MaxTransformDepth"/> (a still picture has no inter units).</summary>
     internal int? MaxTransformDepthInter { get; init; }
 
+    /// <summary>Gets amp_enabled_flag: whether inter coding units may have asymmetric prediction units (off for still pictures).</summary>
+    internal bool Amp { get; init; }
+
     /// <summary>Gets sps_temporal_mvp_enabled_flag: whether P and B slices may predict motion vectors from a collocated picture.</summary>
     internal bool TemporalMvp { get; init; }
 

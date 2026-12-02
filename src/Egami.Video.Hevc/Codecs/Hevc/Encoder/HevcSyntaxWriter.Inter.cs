@@ -86,27 +86,37 @@ internal sealed partial class HevcSyntaxWriter
         Bins.Encode(HevcContexts.CuSkipFlag + ctxInc, skip ? 1 : 0);
     }
 
-    /// <summary>part_mode of an inter unit (Table 9-43): 2Nx2N, 2NxN or Nx2N, without asymmetric partitions.</summary>
+    /// <summary>
+    /// part_mode of an inter unit (Table 9-43): 2Nx2N, 2NxN or Nx2N, and with amp_enabled_flag above the smallest size the
+    /// asymmetric partitions, whose third bin (context 3) says the split is not at the middle and fourth (bypass) which quarter.
+    /// </summary>
     private void InterPartMode(HevcCodingUnit cu)
     {
-        Bins.Encode(HevcContexts.PartMode, cu.PartMode == HevcCodingUnit.Part2Nx2N ? 1 : 0);
-        if (cu.PartMode == HevcCodingUnit.Part2Nx2N)
+        int partMode = cu.PartMode;
+        Bins.Encode(HevcContexts.PartMode, partMode == HevcCodingUnit.Part2Nx2N ? 1 : 0);
+        if (partMode == HevcCodingUnit.Part2Nx2N)
         {
             return;
         }
 
-        Bins.Encode(HevcContexts.PartMode + 1, cu.PartMode == HevcCodingUnit.Part2NxN ? 1 : 0);
+        bool horizontal = partMode is HevcCodingUnit.Part2NxN or HevcCodingUnit.Part2NxnU or HevcCodingUnit.Part2NxnD;
+        Bins.Encode(HevcContexts.PartMode + 1, horizontal ? 1 : 0);
         if (cu.Log2 == _sps.MinCbLog2Size && cu.Log2 > 3)
         {
             // An Nx2N unit of the smallest size above 8x8 says it is not NxN.
-            if (cu.PartMode == HevcCodingUnit.PartNx2N)
+            if (partMode == HevcCodingUnit.PartNx2N)
             {
                 Bins.Encode(HevcContexts.PartMode + 2, 1);
             }
         }
         else if (cu.Log2 > _sps.MinCbLog2Size && _sps.AmpEnabled)
         {
-            Bins.Encode(HevcContexts.PartMode + 3, 1);
+            bool symmetric = partMode is HevcCodingUnit.Part2NxN or HevcCodingUnit.PartNx2N;
+            Bins.Encode(HevcContexts.PartMode + 3, symmetric ? 1 : 0);
+            if (!symmetric)
+            {
+                Bins.Bypass(partMode is HevcCodingUnit.Part2NxnD or HevcCodingUnit.PartnRx2N ? 1 : 0);
+            }
         }
     }
 
