@@ -147,6 +147,27 @@
    ]
   }
  },
+ "colour": {
+  "photo-iw44": {
+   "commands": [
+    "c44 -dpi 100 duck.ppm photo-iw44.djvu (duck.png as RGB)"
+   ],
+   "pages": 0,
+   "sha256": "b027d0c81ade54268a9a21d36d2023d972a424931f504a3e7a32d90c11e34c42",
+   "references": []
+  },
+  "compound": {
+   "commands": [
+    "Pillow: 320x200 poster, red and black text, a blue band",
+    "cpaldjvu -dpi 150 poster.ppm compound.djvu"
+   ],
+   "pages": 1,
+   "sha256": "d78882188e5b2079d4d002cfefa620971401585cf0c7806b2fbe8c292a4004fb",
+   "references": [
+    "compound-p1.pbm.gz"
+   ]
+  }
+ },
  "djvudump": {
   "bundled.djvu": [
    "  FORM:DJVM [24173] ",
@@ -160,6 +181,13 @@
    "    FORM:DJVU [2005] {text2.djvu} [P3]",
    "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
    "      Sjbz [1975]       JB2 bilevel data"
+  ],
+  "compound.djvu": [
+   "  FORM:DJVU [4420] ",
+   "    INFO [10]         DjVu 320x200, v24, 150 dpi, gamma=2.2",
+   "    Sjbz [3165]       JB2 bilevel data",
+   "    FGbz [1185]       JB2 colors data, v0, 256 colors",
+   "    BG44 [22]         IW4 data #1, 97 slices, v1.2 (color), 27x17"
   ],
   "duck.djvu": [
    "  FORM:DJVU [19818] ",
@@ -207,6 +235,13 @@
    "  FORM:DJVU [206] ",
    "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
    "    Sjbz [176]        JB2 bilevel data"
+  ],
+  "photo-iw44.djvu": [
+   "  FORM:DJVU [32695] ",
+   "    INFO [10]         DjVu 640x480, v24, 100 dpi, gamma=2.2",
+   "    BG44 [4880]       IW4 data #1, 74 slices, v1.2 (color), 640x480",
+   "    BG44 [12611]      IW4 data #2, 15 slices",
+   "    BG44 [15157]      IW4 data #3, 10 slices"
   ],
   "shared-indirect/index.djvu": [
    "  FORM:DJVM [67] ",

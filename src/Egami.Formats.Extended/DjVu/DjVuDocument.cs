@@ -118,6 +118,9 @@ internal sealed class DjVuDocument
     /// <summary>Gets the names of an indirect document's component files that could not be read, or are missing.</summary>
     public List<string> Missing { get; } = [];
 
+    /// <summary>Gets whether the document was opened from a file, so an indirect document's files can be looked for beside it.</summary>
+    public bool FromFile { get; private set; }
+
     /// <summary>Gets problems a lenient read noted while reading the directory.</summary>
     public List<string> Problems { get; } = [];
 
@@ -164,6 +167,7 @@ internal sealed class DjVuDocument
             throw new InvalidDataException("The multi-page DjVu document does not start with its DIRM directory.");
         }
 
+        document.FromFile = input.FilePath is not null;
         document.ReadDirectory(top, chunks[0], input);
         return document;
     }
@@ -234,14 +238,15 @@ internal sealed class DjVuDocument
             DjVuComponent? component = bundled ? Bundled(top.Bytes, offsets[i], id) : Indirect(input, name ?? id, id);
             if (component is null)
             {
+                // A bundled file's bad offset is a problem the directory notes, and the page is left out; an indirect file's
+                // missing page keeps its place, so the page numbers stay those of the document, and fails when it is read.
                 if (!bundled)
                 {
                     Missing.Add(name ?? id);
-                }
-
-                if ((flags & 0x3F) == 1)
-                {
-                    Pages.Add(new DjVuComponent(new DjVuBytes.Memory([], 0), 0, id));
+                    if ((flags & 0x3F) == 1)
+                    {
+                        Pages.Add(new DjVuComponent(new DjVuBytes.Memory([], 0), 0, id));
+                    }
                 }
 
                 continue;

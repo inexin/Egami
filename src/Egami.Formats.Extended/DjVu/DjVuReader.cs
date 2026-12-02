@@ -100,9 +100,12 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
         if (page.Bytes.Length == 0)
         {
             string missing = string.Join(", ", document.Missing);
-            throw new FileNotFoundException(document.Missing.Count == 0
-                ? $"Page {page.Id} of the indirect DjVu document cannot be read."
-                : $"The indirect DjVu document's pages are files beside it, and these could not be read: {missing}. Load the document from its path, with the files in the same folder.", page.Id);
+            if (!document.FromFile)
+            {
+                throw new UnsupportedFormatException($"The DjVu document is indirect: its pages are files beside it ({missing}), which a stream cannot reach. Load the document from its path, with the files in the same folder.");
+            }
+
+            throw new FileNotFoundException($"The indirect DjVu document's pages are files beside it, and these could not be read: {missing}.", page.Id);
         }
 
         List<DjVuChunk> chunks;

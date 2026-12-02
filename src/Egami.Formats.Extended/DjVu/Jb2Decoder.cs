@@ -181,6 +181,8 @@ internal sealed class Jb2Decoder
             Page = new byte[(long)Width * Height];
         }
 
+        // The first shape is placed as if after a shape whose bottom left is the page's top left corner (11.5.8). Encoders take
+        // that corner's column as 0, not 1: the first shape's column offset is its column.
         _firstLeft = 0;
         _firstBottom = Height;
         _previousRight = 0;
@@ -541,7 +543,7 @@ internal sealed class Jb2Number
         int vLow = negative ? -Math.Min(high, -1) - 1 : Math.Max(low, 0);
         int vHigh = negative ? -low - 1 : high;
 
-        // Phase 2: the range [2^k - 1, 2^(k+1) - 2] that holds v; 1 means this one.
+        // Phase 2: the range [2^k - 1, 2^(k+1) - 2] that holds v. The specification says 1 means this one; encoders code 0 for it.
         int start = 0;
         int bits = 0;
         while (true)
