@@ -14,8 +14,17 @@ which must give the same samples. Alpine's libtiff and GDAL's alpine image are b
 and decoded with Debian bookworm's libtiff 4.5.0 and GDAL's ubuntu-small image, and Egami's LZMA files are checked with Debian's
 libtiff (tiffinfo and samples; ImageMagick and Pillow are not asked about them).
 
+With --jxl it checks JPEG XL (50002) both ways with GDAL 3.9's ubuntu-full image, whose GTiff driver writes and reads it
+(GDAL's ubuntu-small and alpine images are built without libjxl): gdal_translate -co COMPRESS=JXL writes the base images of the
+corpus losslessly in strips, in tiles at JXL_EFFORT=7, and lossy at JXL_DISTANCE=1 (named *-near-*) into .cache/tiff-interop/jxl,
+each with GDAL's decode as raw samples beside it; the TiffInteropFiles test reads them with Egami (equal samples, or within 2
+levels for the lossy ones) and writes Egami's own files the same ways; GDAL then reads Egami's, whose samples must equal Egami's
+decode (within 2 levels, 2 × 257 or 1 % for the lossy ones). Last, the size gate: a few photos written lossless in 256 × 256
+tiles at effort 5 by both, Egami's within 5 % of GDAL's.
+
 Usage, from the repo root with Docker running:
   python tools/check-tiff-interop.py
+  python tools/check-tiff-interop.py --jxl
 """
 import os
 import shutil
@@ -29,6 +38,10 @@ FOREIGN = OUT + "/foreign"
 GDAL_IMAGE = "ghcr.io/osgeo/gdal:ubuntu-small-3.9.3"
 DEBIAN = "debian:bookworm-slim"
 DEBIAN_PACKAGES = "python3 libtiff-tools libtiff-dev gcc libc6-dev"
+GDAL_JXL_IMAGE = "ghcr.io/osgeo/gdal:ubuntu-full-3.9.3"
+JXL = OUT + "/jxl"
+JXL_BASES = ("gray8", "gray16", "grayf32", "graya8", "graya16", "rgb8", "rgb16", "rgba8", "rgba16", "rgbf32")
+JXL_SIZE_IMAGES = ("ops/duck.png", "ops/egret.png", "filters/duck16.png", "ops/zone.png", "tone/page.png")
 BASES = ("gray8", "gray16", "grayf32", "rgb8", "rgb16", "rgba8", "rgba16", "rgbf32", "cmyk8")
 
 # tiffcp's ZSTD options: the predictor alone, then p and the level.
@@ -136,7 +149,102 @@ def inside(lzma=False):
     sys.exit(1 if failures else 0)
 
 
+def gdal_samples(path):
+    """GDAL's decode of a file as Egami's raw samples are laid out: pixel-interleaved, little-endian."""
+    import numpy
+    from osgeo import gdal
+    gdal.UseExceptions()
+    data = gdal.Open(path).ReadAsArray()
+    if data.ndim == 3:
+        data = numpy.moveaxis(data, 0, -1)
+    return numpy.ascontiguousarray(data).astype(data.dtype.newbyteorder("<"))
+
+
+def gdal_jxl_write():
+    """In GDAL's image: its JPEG XL TIFFs of the corpus's base images and of the size gate's photos, each with its decode."""
+    from osgeo import gdal
+    gdal.UseExceptions()
+    for base in JXL_BASES:
+        alpha = ["ALPHA=YES"] if "a8" in base or "a16" in base else []
+        for name, options in (("strips", []), ("e7-tiles", ["JXL_EFFORT=7", "TILED=YES", "BLOCKXSIZE=32", "BLOCKYSIZE=32"]),
+                              ("near-d1-tiles", ["JXL_LOSSLESS=NO", "JXL_DISTANCE=1", "TILED=YES", "BLOCKXSIZE=64", "BLOCKYSIZE=64"])):
+            path = f"{JXL}/gdal-{base}-{name}.tif"
+            gdal.Translate(path, f"tests/images/tiff/{base}.tif", format="GTiff", creationOptions=["COMPRESS=JXL", *alpha, *options])
+            open(path + ".raw", "wb").write(gdal_samples(path).tobytes())
+    for image in JXL_SIZE_IMAGES:
+        name = os.path.splitext(os.path.basename(image))[0]
+        path = f"{JXL}/gdal-size-{name}.tif"
+        gdal.Translate(path, f"tests/images/{image}", format="GTiff", creationOptions=["COMPRESS=JXL", "JXL_LOSSLESS=YES", "JXL_EFFORT=5",
+                       "TILED=YES", "BLOCKXSIZE=256", "BLOCKYSIZE=256"])
+        open(path + ".raw", "wb").write(gdal_samples(path).tobytes())
+    print(f"{JXL}: {len([n for n in os.listdir(JXL) if n.startswith('gdal-') and n.endswith('.tif')])} JPEG XL files from GDAL")
+
+
+def gdal_jxl_check():
+    """In GDAL's image: reads Egami's JPEG XL TIFFs, whose samples must equal Egami's decode, then prints the size gate."""
+    import numpy
+    failures = 0
+    files = sorted(n for n in os.listdir(JXL) if n.startswith("egami-") and n.endswith(".tif"))
+    for name in files:
+        path = f"{JXL}/{name}"
+        try:
+            theirs = gdal_samples(path)
+        except Exception as e:
+            failures += 1
+            print(f"{name}: GDAL: {str(e)[:200]}")
+            continue
+        mine = numpy.frombuffer(open(path + ".raw", "rb").read(), dtype=theirs.dtype)
+        if mine.size != theirs.size:
+            failures += 1
+            print(f"{name}: GDAL gives {theirs.size} samples, Egami {mine.size}")
+            continue
+        a, b = theirs.reshape(-1).astype(numpy.float64), mine.astype(numpy.float64)
+        if theirs.dtype.kind == "f":
+            worst = float(numpy.max(numpy.abs(a - b) / numpy.maximum(1e-6, numpy.maximum(numpy.abs(a), numpy.abs(b)))))
+            limit = 0.01
+        else:
+            worst = float(numpy.max(numpy.abs(a - b)))
+            limit = 2 * 257 if theirs.dtype.itemsize == 2 else 2
+        if worst > (limit if "-near-" in name else 0):
+            failures += 1
+            print(f"{name}: GDAL's samples differ from Egami's by {worst}")
+    print(f"{len(files)} Egami files, {failures} that GDAL reads differently.")
+    print("Size gate, lossless, 256 x 256 tiles, effort 5 (bytes):")
+    worst_ratio = 0
+    for image in JXL_SIZE_IMAGES:
+        name = os.path.splitext(os.path.basename(image))[0]
+        mine = os.path.getsize(f"{JXL}/egami-size-{name}.tif")
+        theirs = os.path.getsize(f"{JXL}/gdal-size-{name}.tif")
+        worst_ratio = max(worst_ratio, mine / theirs)
+        print(f"  {image:22} Egami {mine:9} GDAL {theirs:9} {100 * (mine / theirs - 1):+6.2f} %")
+    gate = worst_ratio <= 1.05
+    print(f"Size gate {'met' if gate else 'missed'}: Egami's largest is {100 * (worst_ratio - 1):+.2f} % of GDAL's (limit +5 %).")
+    sys.exit(1 if failures or not gate else 0)
+
+
+def check_jxl():
+    """--jxl: GDAL's files, Egami reading them and writing its own, then GDAL reading Egami's."""
+    repo = os.getcwd()
+    shutil.rmtree(JXL, ignore_errors=True)
+    os.makedirs(JXL)
+    gdal = ["docker", "run", "--rm", "-v", f"{repo}:/work", "-w", "/work", GDAL_JXL_IMAGE, "python3", "tools/check-tiff-interop.py"]
+    subprocess.run([*gdal, "--gdal-jxl-write"], check=True)
+    env = dict(os.environ, EGAMI_INTEROP_DIR=os.path.abspath(OUT))
+    tested = subprocess.run(["dotnet", "test", "tests/Egami.Tests", "-c", "Release", "--filter", "FullyQualifiedName~TiffInteropFiles.JxlFilesBothWays"], env=env)
+    checked = subprocess.run([*gdal, "--gdal-jxl-check"])
+    sys.exit(1 if tested.returncode or checked.returncode else 0)
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--jxl":
+        check_jxl()
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "--gdal-jxl-write":
+        gdal_jxl_write()
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "--gdal-jxl-check":
+        gdal_jxl_check()
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "--inside":
         inside("--lzma" in sys.argv)
         return
