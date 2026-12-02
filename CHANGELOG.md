@@ -96,6 +96,9 @@ Variable subsets.
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
   subsamples down only. EXIF orientation ends Normal and the stored size follows.
+- `YuvRaster.ToneMap` turns PQ or HLG planes, such as 10-bit HDR video frames, into 8-bit SDR BT.709 planes at the same
+  chroma format with no RGB raster in between: the same steps as `ConvertColor` to sRGB (BT.2390 tone mapping by default, the
+  hue-keeping gamut clip), within one level of converting through `Rgba16` and back, and 3.9 to 19 times faster on one thread.
 - `YuvRaster.Fit(width, height, filter, enlarge, divisibleBy)` scales planar pictures to fit inside a box with the aspect ratio
   kept, as `RasterOps.Fit` does, with both sides rounded to a multiple video encoders accept; `YuvRaster.FitSize` returns the
   size first, so an encoder can be set up before the first frame. A 1080p 4:2:0 frame fits inside 720p in about half the time
@@ -846,6 +849,20 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
   encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
   at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
+- `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
+  flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
+  seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
+  `Path.GetTempPath()`.
+- `VideoWriterOptions.Progress` reports a `VideoWriter`'s progress as `MediaFile`'s jobs do: a `MediaProgress` when the file
+  starts, at most every 250 ms as packets are written, and a final one when `Finish` completes, with frames, packets, bytes
+  written, position and speed. `VideoWriterOptions.Duration` is a hint, such as the source's duration, that gives the reports
+  a `Fraction`.
+- **Behaviour change.** `VideoReader.OpenAsync(Stream)` and `MediaFile.ProbeAsync(Stream)` no longer copy a stream that is
+  not a `FileStream` or `MemoryStream` into memory whole. They read only what detection, the headers and the first frame need,
+  asynchronously: on a seekable stream just those ranges, even with an MP4's moov after its media; on a forward-only stream up
+  to the end of the headers, plus up to a few MB fetched ahead. Opening a 2.8 MB upload now reads about 66 KB. The frames are
+  then read from the stream as they are decoded, on the reader's thread, and a reader on a forward-only stream cannot seek. A
+  forward-only MP4 with its moov after its media is still read whole into memory. The signatures are unchanged.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 

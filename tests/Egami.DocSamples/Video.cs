@@ -121,6 +121,30 @@ public class Video
     }
 
     [Fact]
+    public async Task OpenAsyncStream()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Stream upload = new NetworkResponse(File.OpenRead("movie.webm"));
+
+        #region video-open-async-stream
+        // An upload or a network response: only the headers are read before the reader is returned, asynchronously, so a large
+        // file is not held in memory. The frames are then read from the stream as they are decoded.
+        using VideoReader reader = await VideoReader.OpenAsync(upload, cancellationToken: cancellationToken);
+        int frames = 0;
+        foreach (YuvVideoFrame frame in reader.ReadFrames())
+        {
+            using (frame)
+            {
+                frames++;
+            }
+        }
+        #endregion
+
+        Assert.True(frames > 0);
+    }
+
+    [Fact]
     public void Seek()
     {
         using SampleFiles files = new();
@@ -243,6 +267,57 @@ public class Video
         #endregion
 
         Assert.True(File.Exists("camera.mkv"));
+    }
+
+    [Fact]
+    public void TempDirectory()
+    {
+        using SampleFiles files = new();
+        Directory.CreateDirectory("scratch");
+        string scratchVolume = Path.GetFullPath("scratch");
+
+        #region video-temp-directory
+        // Flat MP4 to an upload stream stages its media in a temporary file the size of the media; put it on a disk with room.
+        MediaContext context = MediaContext.Default
+            .WithTempDirectory(scratchVolume)
+            .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+        using Stream source = File.OpenRead("movie.webm");
+        using Stream upload = new ForwardOnly(File.Create("movie.mp4"));
+        MediaFile.Remux(source, upload, "mp4", context: context);
+        #endregion
+
+        Assert.Empty(Directory.GetFiles(scratchVolume));
+        Assert.Equal("MP4", MediaFile.Probe("movie.mp4").FormatName);
+    }
+
+    /// <summary>A forward-only upload stream.</summary>
+    private sealed class ForwardOnly(Stream inner) : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void Flush() => inner.Flush();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+        protected override void Dispose(bool disposing)
+        {
+            inner.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     [Fact]
@@ -834,5 +909,47 @@ public class Video
         headers.Reset();
         using EncodedPacket first = demuxer.ReadPacket()!;
         Assert.Contains(headers.Describe(first), f => f.Name == "base_q_idx");
+    }
+
+    /// <summary>A stream that reads forward only, like a network response.</summary>
+    private sealed class NetworkResponse(Stream inner) : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }

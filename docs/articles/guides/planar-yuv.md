@@ -109,6 +109,22 @@ height the chroma may shift by half a chroma sample. A 1080p 4:2:0 frame turns a
 about 6.5 ms to convert it to `Rgb8` and turn that; a 4:2:2 frame takes about 4.7 ms with the chroma resample, as long as the
 trip through `Rgb8` and back.
 
+## HDR to SDR
+
+`ToneMap` turns a PQ or HLG picture, such as a frame of 10-bit HDR video, into 8-bit SDR in BT.709 at the same chroma format,
+on the planes:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/PlanarYuv.cs#tone-map)]
+
+Each pixel takes the same steps as converting to RGB and calling `ConvertColor` to `ColorProfile.Srgb` (see
+[color management](color-management.md)): decoded, tone mapped on max(R, G, B) with `ColorTransformOptions.ToneMapping` (BT.2390
+by default), converted to BT.709 with the hue-keeping gamut clip, and encoded. The source peak comes from `HdrMetadata`
+(MaxCLL, then the mastering peak, then 1000 nits) unless `ColorTransformOptions.SourcePeakNits` says. Chroma is upsampled by
+its siting and filtered back as `ToRaster` and `FromRaster` do, so the result is within one level of that path. It runs through
+tables, eight pixels at a time: on a 1080p 4:2:0 frame, about 34 ms on one thread against 131 ms for HLG through `Rgba16`, and
+against 660 ms for PQ. The primaries and transfer come from the raster's `Metadata.CodePoints` or the `source` argument; the
+result's say BT.709 and sRGB, and its `Hdr` is cleared. 4:2:0, 4:2:2 and 4:4:4 are supported.
+
 ## Fit inside a box
 
 [!code-csharp[](../../../tests/Egami.DocSamples/PlanarYuv.cs#fit)]
