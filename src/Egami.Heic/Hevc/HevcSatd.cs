@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Heic.Hevc;
 
 /// <summary>
@@ -22,7 +24,9 @@ internal static class HevcSatd
     {
         if (size == 4)
         {
-            return ((Avx2.IsSupported ? Hadamard4Avx2(a, atA, strideA, b, atB, strideB) : Hadamard4(a, atA, strideA, b, atB, strideB)) + 1) >> 1;
+            return ((Avx2.IsSupported ? Hadamard4Avx2(a, atA, strideA, b, atB, strideB)
+                : Simd128.IsSupported ? Hadamard4Narrow(a, atA, strideA, b, atB, strideB)
+                : Hadamard4(a, atA, strideA, b, atB, strideB)) + 1) >> 1;
         }
 
         long sum = 0;
@@ -31,7 +35,9 @@ internal static class HevcSatd
             for (int bx = 0; bx < size; bx += 8)
             {
                 int oa = atA + (by * strideA) + bx, ob = atB + (by * strideB) + bx;
-                sum += (Avx2.IsSupported ? Hadamard8Avx2(a, oa, strideA, b, ob, strideB) : Hadamard8(a, oa, strideA, b, ob, strideB)) + 2 >> 2;
+                sum += (Avx2.IsSupported ? Hadamard8Avx2(a, oa, strideA, b, ob, strideB)
+                    : Simd128.IsSupported ? Hadamard8Narrow(a, oa, strideA, b, ob, strideB)
+                    : Hadamard8(a, oa, strideA, b, ob, strideB)) + 2 >> 2;
             }
         }
 
@@ -114,7 +120,90 @@ internal static class HevcSatd
         return Avx2.Blend(v + b, b - v, 0b1100);
     }
 
-    private static long Hadamard8(ushort[] a, int atA, int sa, ushort[] b, int atB, int sb)
+    /// <summary>
+    /// The 8x8 Hadamard in 128-bit vectors (SSE4.1 or AdvSimd): each row as its left (l) and right (h) four columns, the vertical
+    /// butterflies on rows, then each 4x4 quarter transposed so the horizontal ones are on vectors too.
+    /// </summary>
+    internal static long Hadamard8Narrow(ushort[] a, int atA, int sa, ushort[] b, int atB, int sb)
+    {
+        ref ushort pa = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(a), atA);
+        ref ushort pb = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(b), atB);
+        (Vector128<int> l0, Vector128<int> h0) = Row8(ref pa, ref pb, 0, 0);
+        (Vector128<int> l1, Vector128<int> h1) = Row8(ref pa, ref pb, sa, sb);
+        (Vector128<int> l2, Vector128<int> h2) = Row8(ref pa, ref pb, 2 * sa, 2 * sb);
+        (Vector128<int> l3, Vector128<int> h3) = Row8(ref pa, ref pb, 3 * sa, 3 * sb);
+        (Vector128<int> l4, Vector128<int> h4) = Row8(ref pa, ref pb, 4 * sa, 4 * sb);
+        (Vector128<int> l5, Vector128<int> h5) = Row8(ref pa, ref pb, 5 * sa, 5 * sb);
+        (Vector128<int> l6, Vector128<int> h6) = Row8(ref pa, ref pb, 6 * sa, 6 * sb);
+        (Vector128<int> l7, Vector128<int> h7) = Row8(ref pa, ref pb, 7 * sa, 7 * sb);
+        Butterfly8(ref l0, ref l1, ref l2, ref l3, ref l4, ref l5, ref l6, ref l7);
+        Butterfly8(ref h0, ref h1, ref h2, ref h3, ref h4, ref h5, ref h6, ref h7);
+
+        // Columns 0 to 3 and 4 to 7 of rows 0 to 3, then of rows 4 to 7, each column a vector.
+        Simd128.Transpose(ref l0, ref l1, ref l2, ref l3);
+        Simd128.Transpose(ref h0, ref h1, ref h2, ref h3);
+        Simd128.Transpose(ref l4, ref l5, ref l6, ref l7);
+        Simd128.Transpose(ref h4, ref h5, ref h6, ref h7);
+        Butterfly8(ref l0, ref l1, ref l2, ref l3, ref h0, ref h1, ref h2, ref h3);
+        Butterfly8(ref l4, ref l5, ref l6, ref l7, ref h4, ref h5, ref h6, ref h7);
+        Vector128<int> sum = Vector128.Abs(l0) + Vector128.Abs(l1) + Vector128.Abs(l2) + Vector128.Abs(l3)
+            + Vector128.Abs(h0) + Vector128.Abs(h1) + Vector128.Abs(h2) + Vector128.Abs(h3)
+            + Vector128.Abs(l4) + Vector128.Abs(l5) + Vector128.Abs(l6) + Vector128.Abs(l7)
+            + Vector128.Abs(h4) + Vector128.Abs(h5) + Vector128.Abs(h6) + Vector128.Abs(h7);
+        return Vector128.Sum(sum);
+    }
+
+    /// <summary>The 4x4 Hadamard in 128-bit vectors: rows, a transpose, then columns.</summary>
+    internal static long Hadamard4Narrow(ushort[] a, int atA, int sa, ushort[] b, int atB, int sb)
+    {
+        ref ushort pa = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(a), atA);
+        ref ushort pb = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(b), atB);
+        Vector128<int> r0 = Row4Narrow(ref pa, ref pb, 0, 0), r1 = Row4Narrow(ref pa, ref pb, sa, sb);
+        Vector128<int> r2 = Row4Narrow(ref pa, ref pb, 2 * sa, 2 * sb), r3 = Row4Narrow(ref pa, ref pb, 3 * sa, 3 * sb);
+        Butterfly4(ref r0, ref r1, ref r2, ref r3);
+        Simd128.Transpose(ref r0, ref r1, ref r2, ref r3);
+        Butterfly4(ref r0, ref r1, ref r2, ref r3);
+        return Vector128.Sum(Vector128.Abs(r0) + Vector128.Abs(r1) + Vector128.Abs(r2) + Vector128.Abs(r3));
+    }
+
+    /// <summary>A row of eight differences as two vectors of four.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static (Vector128<int> Left, Vector128<int> Right) Row8(ref ushort pa, ref ushort pb, int offsetA, int offsetB)
+    {
+        (Vector128<uint> al, Vector128<uint> ah) = Vector128.Widen(Vector128.LoadUnsafe(ref pa, (nuint)offsetA));
+        (Vector128<uint> bl, Vector128<uint> bh) = Vector128.Widen(Vector128.LoadUnsafe(ref pb, (nuint)offsetB));
+        return (al.AsInt32() - bl.AsInt32(), ah.AsInt32() - bh.AsInt32());
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Row4Narrow(ref ushort pa, ref ushort pb, int offsetA, int offsetB) =>
+        Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<ushort, byte>(ref Unsafe.Add(ref pa, offsetA)))).AsUInt16()).AsInt32()
+        - Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<ushort, byte>(ref Unsafe.Add(ref pb, offsetB)))).AsUInt16()).AsInt32();
+
+    /// <summary>The 8-point Walsh-Hadamard butterflies (pairs i and i ^ 1, i ^ 2, i ^ 4) across eight vectors.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Butterfly8(ref Vector128<int> r0, ref Vector128<int> r1, ref Vector128<int> r2, ref Vector128<int> r3,
+        ref Vector128<int> r4, ref Vector128<int> r5, ref Vector128<int> r6, ref Vector128<int> r7)
+    {
+        Butterfly4(ref r0, ref r1, ref r2, ref r3);
+        Butterfly4(ref r4, ref r5, ref r6, ref r7);
+        (r0, r4) = (r0 + r4, r0 - r4);
+        (r1, r5) = (r1 + r5, r1 - r5);
+        (r2, r6) = (r2 + r6, r2 - r6);
+        (r3, r7) = (r3 + r7, r3 - r7);
+    }
+
+    /// <summary>The 4-point Walsh-Hadamard butterflies across four vectors.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Butterfly4(ref Vector128<int> r0, ref Vector128<int> r1, ref Vector128<int> r2, ref Vector128<int> r3)
+    {
+        (r0, r1) = (r0 + r1, r0 - r1);
+        (r2, r3) = (r2 + r3, r2 - r3);
+        (r0, r2) = (r0 + r2, r0 - r2);
+        (r1, r3) = (r1 + r3, r1 - r3);
+    }
+
+    internal static long Hadamard8(ushort[] a, int atA, int sa, ushort[] b, int atB, int sb)
     {
         Span<int> m = stackalloc int[64];
         for (int r = 0; r < 8; r++)
@@ -146,7 +235,7 @@ internal static class HevcSatd
         return sum;
     }
 
-    private static long Hadamard4(ushort[] a, int atA, int sa, ushort[] b, int atB, int sb)
+    internal static long Hadamard4(ushort[] a, int atA, int sa, ushort[] b, int atB, int sb)
     {
         Span<int> m = stackalloc int[16];
         for (int r = 0; r < 4; r++)

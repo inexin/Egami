@@ -53,4 +53,36 @@ public class HevcSatdTests
 
         Assert.Equal(expected, HevcSatd.Compute(a, b, at, stride, size));
     }
+
+    // Where the 128-bit forms run (the shared helper's test: SSE4.1 or AdvSimd).
+    private static bool Narrow => System.Runtime.Intrinsics.X86.Sse41.IsSupported || System.Runtime.Intrinsics.Arm.AdvSimd.Arm64.IsSupported;
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(12)]
+    [InlineData(16)]
+    public void VectorFormsMatchTheScalarOnes(int bits)
+    {
+        Assert.SkipUnless(Narrow, "No 128-bit SIMD here.");
+        Random random = new(bits);
+        int stride = 40, top = (1 << bits) - 1;
+        ushort[] a = new ushort[stride * 12], b = new ushort[stride * 12];
+        for (int round = 0; round < 300; round++)
+        {
+            for (int i = 0; i < a.Length; i++)
+            {
+                // Random samples, then the largest differences of one sign and of alternating signs.
+                (a[i], b[i]) = round switch
+                {
+                    0 => ((ushort)top, (ushort)0),
+                    1 => ((((i % stride) + (i / stride)) & 1) == 0 ? ((ushort)top, (ushort)0) : ((ushort)0, (ushort)top)),
+                    _ => ((ushort)random.Next(top + 1), (ushort)random.Next(top + 1)),
+                };
+            }
+
+            int at = random.Next(4), atB = random.Next(4);
+            Assert.Equal(HevcSatd.Hadamard8(a, at, stride, b, atB, stride), HevcSatd.Hadamard8Narrow(a, at, stride, b, atB, stride));
+            Assert.Equal(HevcSatd.Hadamard4(a, at, stride, b, atB, stride), HevcSatd.Hadamard4Narrow(a, at, stride, b, atB, stride));
+        }
+    }
 }
