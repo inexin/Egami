@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.H264;
 
 /// <summary>The inverse 4x4 and 8x8 transforms (8.5.12.2, 8.5.13.2), added to the prediction in a plane.</summary>
@@ -12,7 +14,7 @@ internal static class H264Transform
     internal static void Add4x4<T>(Span<int> d, T[] plane, int at, int stride, int max)
         where T : unmanaged
     {
-        if (Vector128.IsHardwareAccelerated && Sse2.IsSupported && H264Inter.UseVectors)
+        if (Simd128.IsSupported && H264Inter.UseVectors)
         {
             if (d.Length < 16 || at < 0 || at + (3 * stride) + 8 > plane.Length)
             {
@@ -118,23 +120,26 @@ internal static class H264Transform
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void Transpose(ref Vector128<int> a0, ref Vector128<int> a1, ref Vector128<int> a2, ref Vector128<int> a3)
-    {
-        Vector128<int> t0 = Sse2.UnpackLow(a0, a1), t1 = Sse2.UnpackHigh(a0, a1), t2 = Sse2.UnpackLow(a2, a3), t3 = Sse2.UnpackHigh(a2, a3);
-        a0 = Sse2.UnpackLow(t0.AsInt64(), t2.AsInt64()).AsInt32();
-        a1 = Sse2.UnpackHigh(t0.AsInt64(), t2.AsInt64()).AsInt32();
-        a2 = Sse2.UnpackLow(t1.AsInt64(), t3.AsInt64()).AsInt32();
-        a3 = Sse2.UnpackHigh(t1.AsInt64(), t3.AsInt64()).AsInt32();
-    }
+    private static void Transpose(ref Vector128<int> a0, ref Vector128<int> a1, ref Vector128<int> a2, ref Vector128<int> a3) =>
+        Simd128.Transpose(ref a0, ref a1, ref a2, ref a3);
 
     /// <summary>Transforms an 8x8 block of scaled coefficients (raster order) and adds it to the plane.</summary>
     internal static void Add8x8<T>(Span<int> d, T[] plane, int at, int stride, int max)
         where T : unmanaged
     {
-        if (Avx2.IsSupported && H264Inter.UseVectors)
+        if (H264Inter.UseVectors)
         {
-            Add8x8Vector(d, plane, at, stride, max);
-            return;
+            if (Avx2.IsSupported && H264Inter.UseWideVectors)
+            {
+                Add8x8Vector(d, plane, at, stride, max);
+                return;
+            }
+
+            if (Simd128.IsSupported)
+            {
+                Add8x8Narrow(d, plane, at, stride, max);
+                return;
+            }
         }
 
         Span<int> m = stackalloc int[64];
@@ -189,6 +194,89 @@ internal static class H264Transform
         AddRow8(ref s, 5 * stride, a5, round, top);
         AddRow8(ref s, 6 * stride, a6, round, top);
         AddRow8(ref s, 7 * stride, a7, round, top);
+    }
+
+    /// <summary>
+    /// <see cref="Add8x8"/> in 128-bit vectors: each row is two vectors of four 32-bit lanes, and the 8 by 8 transposes are four
+    /// 4 by 4 ones, so the butterflies of each pass run over the top four and the bottom four rows (or columns) in turn.
+    /// </summary>
+    private static void Add8x8Narrow<T>(Span<int> d, T[] plane, int at, int stride, int max)
+        where T : unmanaged
+    {
+        if (d.Length < 64 || at < 0 || at + (7 * stride) + 8 > plane.Length)
+        {
+            throw H264Errors.Corrupt("A residual block lies outside the picture.");
+        }
+
+        // Row i of the block is (lo_i, hi_i). After the transposes, p_k holds column k of rows 0 to 3 and q_k of rows 4 to 7.
+        ref int r = ref MemoryMarshal.GetReference(d);
+        Vector128<int> p0 = Vector128.LoadUnsafe(ref r), p1 = Vector128.LoadUnsafe(ref r, 8), p2 = Vector128.LoadUnsafe(ref r, 16), p3 = Vector128.LoadUnsafe(ref r, 24);
+        Vector128<int> p4 = Vector128.LoadUnsafe(ref r, 4), p5 = Vector128.LoadUnsafe(ref r, 12), p6 = Vector128.LoadUnsafe(ref r, 20), p7 = Vector128.LoadUnsafe(ref r, 28);
+        Vector128<int> q0 = Vector128.LoadUnsafe(ref r, 32), q1 = Vector128.LoadUnsafe(ref r, 40), q2 = Vector128.LoadUnsafe(ref r, 48), q3 = Vector128.LoadUnsafe(ref r, 56);
+        Vector128<int> q4 = Vector128.LoadUnsafe(ref r, 36), q5 = Vector128.LoadUnsafe(ref r, 44), q6 = Vector128.LoadUnsafe(ref r, 52), q7 = Vector128.LoadUnsafe(ref r, 60);
+        Simd128.Transpose(ref p0, ref p1, ref p2, ref p3);
+        Simd128.Transpose(ref p4, ref p5, ref p6, ref p7);
+        Simd128.Transpose(ref q0, ref q1, ref q2, ref q3);
+        Simd128.Transpose(ref q4, ref q5, ref q6, ref q7);
+
+        // The row transform, lanes being rows; then back, so that each vector is a row again and the lanes are columns.
+        Butterfly8(ref p0, ref p1, ref p2, ref p3, ref p4, ref p5, ref p6, ref p7);
+        Butterfly8(ref q0, ref q1, ref q2, ref q3, ref q4, ref q5, ref q6, ref q7);
+        Simd128.Transpose(ref p0, ref p1, ref p2, ref p3);
+        Simd128.Transpose(ref p4, ref p5, ref p6, ref p7);
+        Simd128.Transpose(ref q0, ref q1, ref q2, ref q3);
+        Simd128.Transpose(ref q4, ref q5, ref q6, ref q7);
+
+        // Now p0 to p3 are columns 0 to 3 of rows 0 to 3, p4 to p7 columns 4 to 7 of them, q0 to q7 the same of rows 4 to 7:
+        // the column transform takes the rows (p0, p1, p2, p3, q0, q1, q2, q3) for columns 0 to 3 and the others for 4 to 7.
+        Butterfly8(ref p0, ref p1, ref p2, ref p3, ref q0, ref q1, ref q2, ref q3);
+        Butterfly8(ref p4, ref p5, ref p6, ref p7, ref q4, ref q5, ref q6, ref q7);
+        ref T s = ref H264Samples.At(plane, at);
+        Vector128<int> round = Vector128.Create(32), top = Vector128.Create(max);
+        AddRow8(ref s, 0, p0, p4, round, top);
+        AddRow8(ref s, stride, p1, p5, round, top);
+        AddRow8(ref s, 2 * stride, p2, p6, round, top);
+        AddRow8(ref s, 3 * stride, p3, p7, round, top);
+        AddRow8(ref s, 4 * stride, q0, q4, round, top);
+        AddRow8(ref s, 5 * stride, q1, q5, round, top);
+        AddRow8(ref s, 6 * stride, q2, q6, round, top);
+        AddRow8(ref s, 7 * stride, q3, q7, round, top);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void AddRow8<T>(ref T s, int offset, Vector128<int> left, Vector128<int> right, Vector128<int> round, Vector128<int> top)
+        where T : unmanaged
+    {
+        Vector128<short> samples = H264Samples.Load8(ref s, offset);
+        Vector128<int> lo = Vector128.WidenLower(samples) + ((left + round) >> 6), hi = Vector128.WidenUpper(samples) + ((right + round) >> 6);
+        lo = Vector128.Min(Vector128.Max(lo, Vector128<int>.Zero), top);
+        hi = Vector128.Min(Vector128.Max(hi, Vector128<int>.Zero), top);
+        H264Samples.Store8(ref s, offset, Simd128.PackSignedSaturate(lo, hi));
+    }
+
+    /// <summary>The 8-point transform of 8.5.13.2 on four lanes at once, as the 256-bit form.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Butterfly8(ref Vector128<int> a0, ref Vector128<int> a1, ref Vector128<int> a2, ref Vector128<int> a3,
+        ref Vector128<int> a4, ref Vector128<int> a5, ref Vector128<int> a6, ref Vector128<int> a7)
+    {
+        Vector128<int> e0 = a0 + a4;
+        Vector128<int> e1 = a5 - a3 - a7 - (a7 >> 1);
+        Vector128<int> e2 = a0 - a4;
+        Vector128<int> e3 = a1 + a7 - a3 - (a3 >> 1);
+        Vector128<int> e4 = (a2 >> 1) - a6;
+        Vector128<int> e5 = a7 - a1 + a5 + (a5 >> 1);
+        Vector128<int> e6 = a2 + (a6 >> 1);
+        Vector128<int> e7 = a3 + a5 + a1 + (a1 >> 1);
+        Vector128<int> f0 = e0 + e6, f1 = e1 + (e7 >> 2), f2 = e2 + e4, f3 = e3 + (e5 >> 2);
+        Vector128<int> f4 = e2 - e4, f5 = (e3 >> 2) - e5, f6 = e0 - e6, f7 = e7 - (e1 >> 2);
+        a0 = f0 + f7;
+        a1 = f2 + f5;
+        a2 = f4 + f3;
+        a3 = f6 + f1;
+        a4 = f6 - f1;
+        a5 = f4 - f3;
+        a6 = f2 - f5;
+        a7 = f0 - f7;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

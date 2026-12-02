@@ -11,4 +11,11 @@ public enum InpaintMethod
     /// and smooth shading carry on into it. Fast, and best for thin holes: scratches, wires, text, dust and small blemishes.
     /// </summary>
     Fast = 0,
+
+    /// <summary>
+    /// Criminisi, Pérez and Toyama's exemplar-based method: the hole fills patch by patch, each copied from the best-matching
+    /// patch of the known picture, edges first, so texture and structure carry on into it. Slower than <see cref="Fast"/>, and
+    /// best for wide holes: removed objects, people, signs and large blemishes.
+    /// </summary>
+    Patch = 1,
 }

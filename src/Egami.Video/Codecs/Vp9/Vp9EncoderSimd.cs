@@ -4,11 +4,13 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
 /// The VP9 encoder's pixel kernels: residuals, squared errors, sums of absolute differences and variance, with Vector128 and
-/// AVX2 forms for 8-bit samples (the same values as the scalar loops).
+/// AVX2 forms for 8-bit samples (the same values as the scalar loops); the 128-bit ones use the shared helper (SSE4.1 or AdvSimd).
 /// </summary>
 internal static class Vp9EncoderSimd
 {
@@ -40,6 +42,37 @@ internal static class Vp9EncoderSimd
                     Vector256<short> a = Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref s, (nuint)x));
                     Vector256<short> b = Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref p, (nuint)x));
                     (a - b).StoreUnsafe(ref r, (nuint)x);
+                }
+
+                for (; x < w; x++)
+                {
+                    Unsafe.Add(ref r, x) = (short)(Unsafe.Add(ref s, x) - Unsafe.Add(ref p, x));
+                }
+            }
+
+            return;
+        }
+
+        if (w >= 8 && Simd128.IsSupported)
+        {
+            if (source.Length < sourceOffset + ((h - 1) * sourceStride) + w || pred.Length < predOffset + ((h - 1) * predStride) + w ||
+                residual.Length < w * h)
+            {
+                throw new ArgumentOutOfRangeException(nameof(w));
+            }
+
+            ref byte s0 = ref MemoryMarshal.GetReference(source);
+            ref byte p0 = ref MemoryMarshal.GetReference(pred);
+            ref short r0 = ref MemoryMarshal.GetReference(residual);
+            for (int y = 0; y < h; y++)
+            {
+                ref byte s = ref Unsafe.Add(ref s0, sourceOffset + (y * sourceStride));
+                ref byte p = ref Unsafe.Add(ref p0, predOffset + (y * predStride));
+                ref short r = ref Unsafe.Add(ref r0, y * w);
+                int x = 0;
+                for (; x + 8 <= w; x += 8)
+                {
+                    (Load8(ref s, x) - Load8(ref p, x)).StoreUnsafe(ref r, (nuint)x);
                 }
 
                 for (; x < w; x++)
@@ -87,6 +120,25 @@ internal static class Vp9EncoderSimd
 
             sum += Wide(acc);
         }
+        else if (Simd128.IsSupported && values.Length >= 8)
+        {
+            ref short v0 = ref MemoryMarshal.GetReference(values);
+            Vector128<int> acc = Vector128<int>.Zero;
+            int chunk = 0;
+            for (; i + 8 <= values.Length; i += 8)
+            {
+                Vector128<short> v = Vector128.LoadUnsafe(ref v0, (nuint)i);
+                acc += Simd128.MultiplyAddAdjacent(v, v);
+                if (++chunk == 1024)
+                {
+                    sum += Wide(acc);
+                    acc = Vector128<int>.Zero;
+                    chunk = 0;
+                }
+            }
+
+            sum += Wide(acc);
+        }
 
         for (; i < values.Length; i++)
         {
@@ -101,6 +153,17 @@ internal static class Vp9EncoderSimd
         (Vector256<long> lo, Vector256<long> hi) = Vector256.Widen(v);
         return Vector256.Sum(lo + hi);
     }
+
+    private static long Wide(Vector128<int> v)
+    {
+        (Vector128<long> lo, Vector128<long> hi) = Vector128.Widen(v);
+        return Vector128.Sum(lo + hi);
+    }
+
+    /// <summary>Eight bytes widened to 16-bit lanes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> Load8(ref byte r, int at) =>
+        Simd128.WidenToInt16(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, at))).AsByte());
 
     /// <summary>The squared error between two rows.</summary>
     public static long SseRow<T>(ReadOnlySpan<T> a, ReadOnlySpan<T> b)
@@ -181,6 +244,40 @@ internal static class Vp9EncoderSimd
             return total;
         }
 
+        if (w >= 8 && Simd128.IsSupported)
+        {
+            if (a.Length < aOffset + ((h - 1) * aStride) + w || b.Length < bOffset + ((h - 1) * bStride) + w)
+            {
+                throw new ArgumentOutOfRangeException(nameof(w));
+            }
+
+            ref byte a0 = ref MemoryMarshal.GetReference(a);
+            ref byte b0 = ref MemoryMarshal.GetReference(b);
+            long total = 0;
+            for (int y = 0; y < h; y++)
+            {
+                ref byte ra = ref Unsafe.Add(ref a0, aOffset + (y * aStride));
+                ref byte rb = ref Unsafe.Add(ref b0, bOffset + (y * bStride));
+                Vector128<int> acc = Vector128<int>.Zero;
+                int x = 0;
+                for (; x + 8 <= w; x += 8)
+                {
+                    Vector128<short> d = Load8(ref ra, x) - Load8(ref rb, x);
+                    acc += Simd128.MultiplyAddAdjacent(d, d);
+                }
+
+                for (; x < w; x++)
+                {
+                    int d = Unsafe.Add(ref ra, x) - Unsafe.Add(ref rb, x);
+                    total += d * d;
+                }
+
+                total += Vector128.Sum(acc);
+            }
+
+            return total;
+        }
+
         long sum = 0;
         for (int y = 0; y < h; y++)
         {
@@ -222,7 +319,7 @@ internal static class Vp9EncoderSimd
 
     private static long Sad8(ReadOnlySpan<byte> a, int aOffset, int aStride, ReadOnlySpan<byte> b, int bOffset, int bStride, int w, int h)
     {
-        if (w >= 8 && Sse2.IsSupported)
+        if (w >= 8 && Simd128.IsSupported)
         {
             if (a.Length < aOffset + ((h - 1) * aStride) + w || b.Length < bOffset + ((h - 1) * bStride) + w)
             {
@@ -238,7 +335,7 @@ internal static class Vp9EncoderSimd
                 {
                     Vector128<byte> va = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref a0, aOffset + (y * aStride)))).AsByte();
                     Vector128<byte> vb = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref b0, bOffset + (y * bStride)))).AsByte();
-                    acc8 += Sse2.SumAbsoluteDifferences(va, vb);
+                    acc8 += Simd128.SumAbsoluteDifferences(va, vb).AsUInt16();
                 }
 
                 return acc8.AsInt64().ToScalar();
@@ -269,7 +366,7 @@ internal static class Vp9EncoderSimd
                 int x = 0;
                 for (; x + 16 <= w; x += 16)
                 {
-                    acc16 += Sse2.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref ra, (nuint)x), Vector128.LoadUnsafe(ref rb, (nuint)x)).AsInt64();
+                    acc16 += Simd128.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref ra, (nuint)x), Vector128.LoadUnsafe(ref rb, (nuint)x)).AsInt64();
                 }
 
                 for (; x < w; x++)

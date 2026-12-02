@@ -73,6 +73,10 @@ internal static class DngWriter
 
         // RawImageDigest and NewRawImageDigest: the raw data is coded anew, so a source's digests no longer match it.
         50972, 51111,
+
+        // How a source stored its raw data, which is stored anew: its row and column fields and its JPEG XL settings
+        // (JXLDistance, JXLEffort and JXLDecodeSpeed).
+        RawTags.RowInterleaveFactor, RawTags.ColumnInterleaveFactor, 52553, 52554, 52555,
     ];
 
     /// <summary>The tags only a raw IFD may hold, which a source whose raw data is in IFD0 must not carry into a thumbnail IFD0.</summary>
@@ -176,8 +180,10 @@ internal static class DngWriter
             ifd.Short(RawTags.SampleFormat, [.. Enumerable.Repeat(3, samples)]);
         }
 
-        if (frame.Cfa is RawCfa cfa)
+        if (frame.Cfa is RawCfa imageCfa)
         {
+            // DNG's CFAPattern starts at the active area's top-left corner; Egami's starts at the image's.
+            RawCfa cfa = imageCfa.Shift(frame.Active.X, frame.Active.Y);
             ifd.Short(RawTags.CfaRepeatPatternDim, cfa.Rows, cfa.Columns);
             ifd.Bytes(RawTags.CfaPattern, cfa.Colors);
             ifd.Bytes(RawTags.CfaPlaneColor, [.. Enumerable.Range(0, frame.Planes).Select(i => (byte)i)]);
