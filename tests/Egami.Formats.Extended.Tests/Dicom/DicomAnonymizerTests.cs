@@ -572,6 +572,24 @@ public class DicomAnonymizerTests
         Assert.InRange(Days("20200115", d.GetString("StudyDate")!), -3650, -1);
     }
 
+    [Fact]
+    public void ReachesIntoSequencesWrittenAsUnknown()
+    {
+        // Referenced RT Plan Sequence written as UN of defined length, as a writer that does not know it writes it: one item in
+        // implicit VR little endian holding a Referenced SOP Instance UID.
+        byte[] uid = [.. Encoding.ASCII.GetBytes(StudyUid), 0];
+        byte[] inner = [0x08, 0x00, 0x55, 0x11, .. BitConverter.GetBytes(uid.Length), .. uid];
+        byte[] item = [0xFE, 0xFF, 0x00, 0xE0, .. BitConverter.GetBytes(inner.Length), .. inner];
+        DicomFile source = DicomFile.Load(Image().Add(0x300C, 0x0002, b => b.Bytes(0x300C, 0x0002, "UN", item)).File(Explicit));
+        Assert.Equal(DicomVR.SQ, source.Dataset["ReferencedRTPlanSequence"]!.VR);
+        DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions { Key = Key });
+
+        DicomDataset d = RoundTrip(anonymizer.Anonymize(source)).Dataset;
+
+        DicomDataset reference = Assert.Single(d["ReferencedRTPlanSequence"]!.Items);
+        Assert.Equal(anonymizer.MapUid(StudyUid), reference.GetString("ReferencedSOPInstanceUID"));
+    }
+
     private static IEnumerable<(DicomTag Tag, DicomDeidentificationRow Row)> TableRows()
     {
         using Stream stream = typeof(DicomAnonymizer).Assembly.GetManifestResourceStream("Egami.Formats.Extended.Dicom.DicomDeidentification.txt")!;

@@ -46,7 +46,7 @@ public sealed class McpTests : IAsyncDisposable
         [
             "info", "convert", "resize", "thumbnail", "crop", "rotate", "flip", "auto_orient", "run", "compare", "stats", "frames_split",
             "frames_join", "layers", "metadata_show", "metadata_strip", "metadata_copy", "color", "text", "overlay", "montage", "trace",
-            "font_convert", "font_subset", "font_info", "formats",
+            "font_convert", "font_subset", "font_info", "dicom_anonymize", "formats",
         ];
         Assert.Equal(expected, tools.Select(t => t.Name));
 
@@ -370,6 +370,7 @@ public sealed class McpTests : IAsyncDisposable
         _tool.Copy("gif/loop-3.gif", "anim.gif");
         _tool.Copy("psd/layers.psd", "layers.psd");
         _tool.Copy("../fonts/NotoSans-Regular.ttf", "font.ttf");
+        _tool.Copy("fuzz/dicom-seeds/explicit.dcm", "scan.dcm");
         McpClient client = await Connect();
         Dictionary<string, Dictionary<string, object?>> calls = new()
         {
@@ -398,6 +399,7 @@ public sealed class McpTests : IAsyncDisposable
             ["font_convert"] = new() { ["inputs"] = new[] { "font.ttf" }, ["output"] = "t/font.woff2" },
             ["font_subset"] = new() { ["inputs"] = new[] { "font.ttf" }, ["text"] = new[] { "egami" }, ["output"] = "t/subset.woff2" },
             ["font_info"] = new() { ["inputs"] = new[] { "font.ttf" } },
+            ["dicom_anonymize"] = new() { ["inputs"] = new[] { "scan.dcm" }, ["output"] = "t/anonymized.dcm" },
             ["formats"] = new() { ["format"] = "png" },
         };
         Assert.Equal(ToolCatalog.Tools.Select(t => t.Name).Order(), calls.Keys.Order());

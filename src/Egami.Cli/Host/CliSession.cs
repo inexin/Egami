@@ -90,11 +90,17 @@ internal sealed class CliSession : CliHostSession
     /// <summary>Gets or sets whether the inputs are fonts (<c>egami font</c>) rather than images, for folders given with <c>--recursive</c>.</summary>
     public bool FontInputs { get; set; }
 
-    /// <inheritdoc/>
-    public override string InputNoun => FontInputs ? "font" : "image";
+    /// <summary>
+    /// Gets or sets whether the inputs are DICOM files (<c>egami dicom</c>), for folders given with <c>--recursive</c>: files
+    /// named .dcm, .dicom or .dic, and files of any name that start with the DICM preamble, as most DICOM files are named.
+    /// </summary>
+    public bool DicomInputs { get; set; }
 
     /// <inheritdoc/>
-    public override string PatternExample => FontInputs ? "*.ttf" : "*.jpg";
+    public override string InputNoun => FontInputs ? "font" : DicomInputs ? "DICOM file" : "image";
+
+    /// <inheritdoc/>
+    public override string PatternExample => FontInputs ? "*.ttf" : DicomInputs ? "*.dcm" : "*.jpg";
 
     /// <inheritdoc/>
     public override bool IsInput(string path)
@@ -105,7 +111,32 @@ internal sealed class CliSession : CliHostSession
             return FontExtensions.Contains(extension.ToLowerInvariant());
         }
 
+        if (DicomInputs)
+        {
+            return extension.ToLowerInvariant() is "dcm" or "dicom" or "dic" || HasDicomPreamble(path);
+        }
+
         return extension.Length > 0 && Formats.Any(f => f.Reader is not null && f.Extensions.Any(e => e.Equals(extension, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Returns whether a file has "DICM" after its 128-byte preamble; a DICOMDIR, which lists files and holds no image, never counts.</summary>
+    private static bool HasDicomPreamble(string path)
+    {
+        if (Path.GetFileName(path).Equals("DICOMDIR", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        try
+        {
+            using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+            Span<byte> head = stackalloc byte[132];
+            return file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) == head.Length && head[128..].SequenceEqual("DICM"u8);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc/>

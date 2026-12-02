@@ -152,7 +152,10 @@ from random UUIDs (PS3.5 B.2). Explicit VR Big Endian is retired and not written
 ## Anonymization
 
 `DicomAnonymizer` de-identifies opened files by the Basic Application Level Confidentiality Profile of PS3.15 annex E:
-`Anonymize` returns a new `DicomFile`, which saves like any other; the file given is not changed. Every attribute PS3.15 table
+`Anonymize` returns a new `DicomFile`, which saves like any other; the file given is not changed. Save it in its own transfer
+syntax (`DicomWriterOptions.TransferSyntax = anonymized.TransferSyntax`) to copy compressed pixel data as it is: the default,
+Explicit VR Little Endian, decodes it, and a lossy image would be stored uncompressed. A file in the retired Explicit VR Big
+Endian keeps that syntax, which is not written; save it as Explicit VR Little Endian. Every attribute PS3.15 table
 E.1-1 lists gets its action, in the top-level dataset and in sequence items at any depth, overlay (60xx) and curve (50xx)
 groups included. Attributes the table does not list are kept, as the standard says; private attributes and group 0004 are
 removed; the file meta information is made anew. The table is read from the standard's own XML by
@@ -216,6 +219,9 @@ Information Modified (`REMOVED`, `UNMODIFIED` or `MODIFIED`). Text a caller give
 turns the whole dataset into UTF-8 (`ISO_IR 192`). Other warnings: `Dicom.CleanValue` (a cleaned value that does not fit its
 VR), `Dicom.BadDate` (a date to move that is not a full date; it gets the basic action) and `Dicom.NoPixelData`. The
 anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.
+
+The `egami` command runs the anonymizer over files and folders, with the options as flags and the key from a file: see
+[DICOM anonymization](../cli/index.md#dicom-anonymization) for `egami dicom anonymize`.
 
 ## Detection and probing
 

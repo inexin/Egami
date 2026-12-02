@@ -256,7 +256,8 @@ public class Dicom
         });
 
         DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
-        anonymized.Save("scan-anonymized.dcm");
+        // In its own transfer syntax compressed pixel data is copied as it is; the default, Explicit VR Little Endian, decodes it.
+        anonymized.Save("scan-anonymized.dcm", new DicomWriterOptions { TransferSyntax = anonymized.TransferSyntax });
         foreach (EgamiDiagnostic warning in anonymized.Warnings)
         {
             Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out

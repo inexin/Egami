@@ -99,6 +99,16 @@ Variable subsets.
   Clean Pixel Data blacks out `DicomPixelRegion` rectangles and codes the frames again losslessly; a
   `Dicom.BurnedInAnnotation` warning says when an image may show burned-in text that was not blacked out. `Attributes` and
   `Keep` set or keep attributes by keyword.
+- DICOM reading: a sequence written as UN of defined length (by a writer that did not know the attribute, as gdcmconv does
+  for Referenced RT Plan Sequence) is read as the sequence PS3.6 says it is, its items in implicit VR little endian, as one
+  of undefined length already was (PS3.5 6.2.2).
+
+## Egami.Cli 1.6.0 (unreleased)
+
+- `egami dicom anonymize` (preview) de-identifies DICOM files with `DicomAnonymizer`: files, globs and folders (with
+  `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
+  the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
+  inputs that would write one file stop the command before it writes. `egami mcp` serves it as the `dicom_anonymize` tool.
 
 ## Egami.Heic 1.6.0 (unreleased)
 
