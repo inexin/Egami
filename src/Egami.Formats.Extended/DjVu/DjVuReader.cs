@@ -199,25 +199,36 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
             warnings.Add(("ColorLayersSkipped", "The page's colour layers (IW44 or JPEG) are not read yet; its mask alone is loaded, black on white."));
         }
 
+        // Everything the decode holds is counted together: first the raster the mask becomes (Rows fills it while the mask is
+        // still held), then the chunks, shapes, contexts and the mask itself as they are made.
         long pixels = (long)info.Width * info.Height;
-        input.CheckMemory(pixels);
+        DjVuBudget budget = new(input);
+        budget.Take(pixels);
         if (jb2 is DjVuChunk sjbz)
         {
             coding = "JB2";
-            byte[] data = page.Read(sjbz, input);
-            Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, false, required => Dictionary(input, document, page, chunks, required, strict, warnings), input);
+            byte[] data = Read(page, sjbz, budget);
+            Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, false, required => Dictionary(budget, document, page, chunks, required, strict, warnings), budget);
             Damage(input, strict, warnings, decoder.Problem, sjbz.Offset);
-            return Fit(decoder.Page, decoder.Width, decoder.Height, info, strict, warnings, input);
+            return Fit(decoder.Page, decoder.Width, decoder.Height, info, strict, warnings, budget);
         }
 
         if (mmr is DjVuChunk smmr)
         {
             coding = "MMR";
-            byte[] data = page.Read(smmr, input);
-            return Mmr(data, info, strict, warnings, input, smmr.Offset);
+            byte[] data = Read(page, smmr, budget);
+            return Mmr(data, info, strict, warnings, budget, smmr.Offset);
         }
 
+        budget.Take(pixels);
         return new byte[pixels];
+    }
+
+    /// <summary>Reads a chunk's bytes, counted in the page's budget.</summary>
+    private static byte[] Read(DjVuComponent component, DjVuChunk chunk, DjVuBudget budget)
+    {
+        budget.Take(chunk.Length);
+        return component.Read(chunk, budget.Input);
     }
 
     /// <summary>Notes a damaged stream: throws when strict, otherwise warns.</summary>
@@ -237,8 +248,9 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
     }
 
     /// <summary>Returns the mask at the INFO chunk's size: JB2 says its own size, which should match.</summary>
-    private static byte[] Fit(byte[]? mask, int width, int height, PageInfo info, bool strict, List<(string Id, string Message)> warnings, EgamiInput input)
+    private static byte[] Fit(byte[]? mask, int width, int height, PageInfo info, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
     {
+        EgamiInput input = budget.Input;
         if (mask is not null && width == info.Width && height == info.Height)
         {
             return mask;
@@ -251,6 +263,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
         }
 
         warnings.Add(("MaskSize", problem + " The mask is drawn at the page's top left."));
+        budget.Take((long)info.Width * info.Height);
         byte[] page = new byte[(long)info.Width * info.Height];
         if (mask is not null)
         {
@@ -268,8 +281,9 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
     /// Decodes an Smmr chunk (8.3.15): "MMR", a flags byte (bit 0 reverse video, bit 1 striped), width and height, then Group 4
     /// data, whole or in stripes of a row count each with its byte count.
     /// </summary>
-    private static byte[] Mmr(byte[] data, PageInfo info, bool strict, List<(string Id, string Message)> warnings, EgamiInput input, long offset)
+    private static byte[] Mmr(byte[] data, PageInfo info, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget, long offset)
     {
+        EgamiInput input = budget.Input;
         if (data.Length < 8 || !data.AsSpan(0, 3).SequenceEqual("MMR"u8))
         {
             throw input.Corrupt(offset, "The Smmr chunk does not start with MMR.");
@@ -285,7 +299,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
         }
 
         input.CheckFrameSize(width, height);
-        input.CheckMemory((long)width * height * 2);
+        budget.Take((long)width * height);
         byte[] mask = new byte[(long)width * height];
         int rowBytes = (width + 7) / 8;
         int at = 8;
@@ -329,7 +343,9 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
                 stripe = data.AsSpan(at);
             }
 
+            // The stripe's packed rows are held while they are spread into the mask.
             byte[] packed;
+            budget.Take((long)count * rowBytes);
             try
             {
                 packed = CcittFax.DecodeRows(stripe, new CcittFaxParameters { K = -1, Columns = width, Rows = count, EndOfBlock = true }, input.Limits, out _, out List<(string Id, string Message)> notes);
@@ -358,39 +374,42 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
                     target[x] = (byte)(((source[x >> 3] >> (7 - (x & 7))) & 1) ^ (inverted ? 1 : 0));
                 }
             }
+
+            budget.Release((long)count * rowBytes);
         }
 
-        return Fit(mask, width, height, info, strict, warnings, input);
+        return Fit(mask, width, height, info, strict, warnings, budget);
     }
 
     /// <summary>
     /// Finds the shared dictionary a page's JB2 data asks for: a Djbz chunk in the page itself, or in a FORM:DJVI it includes
     /// (followed through INCL chunks up to <see cref="MaxIncludeDepth"/> deep).
     /// </summary>
-    private static IReadOnlyList<Jb2Shape>? Dictionary(EgamiInput input, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, int required, bool strict, List<(string Id, string Message)> warnings)
+    private static IReadOnlyList<Jb2Shape>? Dictionary(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, int required, bool strict, List<(string Id, string Message)> warnings)
     {
-        return FindDictionary(input, document, owner, chunks, strict, warnings, 0, []);
+        return FindDictionary(budget, document, owner, chunks, strict, warnings, 0, []);
     }
 
-    private static IReadOnlyList<Jb2Shape>? FindDictionary(EgamiInput input, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen)
+    private static IReadOnlyList<Jb2Shape>? FindDictionary(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen)
     {
         foreach (DjVuChunk chunk in chunks)
         {
             if (chunk.Id == "Djbz")
             {
-                byte[] data = owner.Read(chunk, input);
+                byte[] data = Read(owner, chunk, budget);
 
-                // A dictionary may itself ask for one: the next found through this file's own includes.
-                Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, true, _ => FindIncluded(input, document, owner, chunks, strict, warnings, depth, seen), input);
-                Damage(input, strict, warnings, decoder.Problem, chunk.Offset);
+                // A dictionary may itself ask for one: the next found through this file's own includes. Its shapes count in
+                // the page's budget, as the page's library holds them.
+                Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, true, _ => FindIncluded(budget, document, owner, chunks, strict, warnings, depth, seen), budget);
+                Damage(budget.Input, strict, warnings, decoder.Problem, chunk.Offset);
                 return decoder.Library;
             }
         }
 
-        return FindIncluded(input, document, owner, chunks, strict, warnings, depth, seen);
+        return FindIncluded(budget, document, owner, chunks, strict, warnings, depth, seen);
     }
 
-    private static IReadOnlyList<Jb2Shape>? FindIncluded(EgamiInput input, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen)
+    private static IReadOnlyList<Jb2Shape>? FindIncluded(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen)
     {
         foreach (DjVuChunk chunk in chunks)
         {
@@ -399,7 +418,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
                 continue;
             }
 
-            string id = Encoding.UTF8.GetString(owner.Read(chunk, input)).TrimEnd('\0', '\n', '\r', ' ');
+            string id = Encoding.UTF8.GetString(owner.Read(chunk, budget.Input)).TrimEnd('\0', '\n', '\r', ' ');
             if (depth >= MaxIncludeDepth || !seen.Add(id))
             {
                 throw new InvalidDataException(depth >= MaxIncludeDepth ? $"The INCL chunks nest more than {MaxIncludeDepth} deep." : $"Shared file {id} includes itself.");
@@ -418,7 +437,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
                 continue;
             }
 
-            IReadOnlyList<Jb2Shape>? found = FindDictionary(input, document, shared, sharedChunks, strict, warnings, depth + 1, seen);
+            IReadOnlyList<Jb2Shape>? found = FindDictionary(budget, document, shared, sharedChunks, strict, warnings, depth + 1, seen);
             if (found is not null)
             {
                 return found;

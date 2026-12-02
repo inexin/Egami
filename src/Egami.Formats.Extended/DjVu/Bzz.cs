@@ -39,7 +39,8 @@ internal static class Bzz
                 break;
             }
 
-            input?.CheckMemory((long)size * 6);
+            // The block's buffers (the ranks, the sort's links and the output, about 6 bytes a byte) with what decoded before.
+            input?.CheckMemory(output.Length + ((long)size * 6));
             byte[] block = new byte[size];
             int marker = DecodeBlock(zp, contexts, block);
             if (marker <= 0 || zp.Overrun > 8 || !Unsort(block, marker, out byte[] bytes))

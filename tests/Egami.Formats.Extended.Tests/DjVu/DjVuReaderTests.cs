@@ -112,6 +112,35 @@ public sealed class DjVuReaderTests
     }
 
     [Fact]
+    public void TheShapeLibraryCountsAgainstTheMemoryBudget()
+    {
+        // A shared dictionary's shapes are each small, but the library holds them all: with a budget of half what it holds,
+        // the decode stops with LimitExceededException, though every shape alone fits.
+        byte[] file = File("shared.djvu");
+        (int offset, int length) = Chunk(file, "Djbz");
+        using EgamiInput input = Input(file);
+        DjVuBudget budget = new(input);
+        Jb2Decoder dictionary = Jb2Decoder.Decode(file, offset, length, true, _ => null, budget);
+        Assert.Null(dictionary.Problem);
+        long shapes = dictionary.Library.Sum(shape => (long)shape.Pixels.Length);
+        Assert.InRange(budget.Held, shapes, shapes + (1 << 20));
+        long half = budget.Held / 2;
+        Assert.True(dictionary.Library.Max(shape => shape.Pixels.Length) * 2L < half, "every shape alone fits the smaller budget");
+
+        EgamiContext tight = TestImages.Context with { Limits = new SafetyLimits { MaxTotalBytes = half } };
+        using EgamiInput small = new(new MemoryStream(file), tight, default);
+        Assert.Throws<LimitExceededException>(() => Jb2Decoder.Decode(file, offset, length, true, _ => null, new DjVuBudget(small)));
+    }
+
+    [Fact]
+    public void APageCountsItsMaskWithTheRasterItBecomes()
+    {
+        // text1's page is 640 by 420: a budget a little over one page's bytes fits the raster or the mask, not both.
+        EgamiContext tight = TestImages.Context with { Limits = new SafetyLimits { MaxTotalBytes = (640 * 420) + (16 << 10) } };
+        Assert.Throws<LimitExceededException>(() => Raster.Load(Path.Combine(Images, "text1.djvu"), tight));
+    }
+
+    [Fact]
     public void Jb2NeedsItsSharedDictionary()
     {
         byte[] file = File("shared.djvu");

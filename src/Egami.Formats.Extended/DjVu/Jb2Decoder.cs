@@ -90,7 +90,7 @@ internal sealed class Jb2Decoder
     private const int MaxOverrun = 32;
 
     private readonly ZpDecoder _zp;
-    private readonly EgamiInput _input;
+    private readonly DjVuBudget _budget;
     private readonly byte[] _direct = new byte[1024];
     private readonly byte[] _refine = new byte[2048];
     private readonly Jb2Number _numbers;
@@ -104,11 +104,11 @@ internal sealed class Jb2Decoder
     private readonly int[] _bottoms = new int[3];
     private int _lineCount;
 
-    private Jb2Decoder(byte[] data, int offset, int length, EgamiInput input)
+    private Jb2Decoder(byte[] data, int offset, int length, DjVuBudget budget)
     {
         _zp = new ZpDecoder(data, offset, length);
-        _input = input;
-        _numbers = new Jb2Number(input);
+        _budget = budget;
+        _numbers = new Jb2Number(budget);
     }
 
     /// <summary>Gets the shapes in the library, in order: the shared dictionary's first, then this stream's.</summary>
@@ -132,8 +132,15 @@ internal sealed class Jb2Decoder
     /// when there is none). A damaged stream keeps what decoded: <see cref="Problem"/> says what went wrong.
     /// </summary>
     public static Jb2Decoder Decode(byte[] data, int offset, int length, bool isDictionary, Func<int, IReadOnlyList<Jb2Shape>?> dictionary, EgamiInput input)
+        => Decode(data, offset, length, isDictionary, dictionary, new DjVuBudget(input));
+
+    /// <summary>
+    /// Decodes a JB2 stream, counting its page, shapes and contexts in <paramref name="budget"/> with whatever else the page's
+    /// decode holds (a shared dictionary's shapes are counted when that dictionary decodes into the same budget).
+    /// </summary>
+    public static Jb2Decoder Decode(byte[] data, int offset, int length, bool isDictionary, Func<int, IReadOnlyList<Jb2Shape>?> dictionary, DjVuBudget budget)
     {
-        Jb2Decoder decoder = new(data, offset, length, input);
+        Jb2Decoder decoder = new(data, offset, length, budget);
         try
         {
             decoder.Run(isDictionary, dictionary);
@@ -176,8 +183,8 @@ internal sealed class Jb2Decoder
         _zp.Decode(ref _eventualRefinement);
         if (!isDictionary)
         {
-            _input.CheckFrameSize(Math.Max(Width, 1), Math.Max(Height, 1));
-            _input.CheckMemory((long)Width * Height);
+            _budget.Input.CheckFrameSize(Math.Max(Width, 1), Math.Max(Height, 1));
+            _budget.Take((long)Width * Height);
             Page = new byte[(long)Width * Height];
         }
 
@@ -209,7 +216,7 @@ internal sealed class Jb2Decoder
                     AddToLibrary(Direct());
                     break;
                 case 3:
-                    Place(Direct());
+                    Placed(Direct());
                     break;
                 case 4:
                     {
@@ -223,7 +230,7 @@ internal sealed class Jb2Decoder
                     AddToLibrary(Refined());
                     break;
                 case 6:
-                    Place(Refined());
+                    Placed(Refined());
                     break;
                 case 7:
                     Place(Library[Match()]);
@@ -234,6 +241,7 @@ internal sealed class Jb2Decoder
                         int left = Number(Jb2Context.ColumnNumber, 1, Math.Max(Width, 1));
                         int top = Number(Jb2Context.RowNumber, 1, Math.Max(Height, 1));
                         Blit(shape, left, top - shape.Height + 1);
+                        _budget.Release(shape.Pixels.Length);
                         break;
                     }
 
@@ -268,7 +276,19 @@ internal sealed class Jb2Decoder
             throw new InvalidDataException("The JB2 library holds more shapes than any page can use.");
         }
 
-        Library.Add(shape.Cropped());
+        // The library keeps the cropped copy, which counts until the page is done; the decoded shape is dropped. The copy is
+        // checked at the shape's own size before it is made, then counted at its own.
+        _budget.Take(shape.Pixels.Length);
+        Jb2Shape cropped = shape.Cropped();
+        _budget.Release((2L * shape.Pixels.Length) - cropped.Pixels.Length);
+        Library.Add(cropped);
+    }
+
+    /// <summary>Places a shape the library does not keep, and stops counting it.</summary>
+    private void Placed(Jb2Shape shape)
+    {
+        Place(shape);
+        _budget.Release(shape.Pixels.Length);
     }
 
     private int Match()
@@ -286,10 +306,11 @@ internal sealed class Jb2Decoder
         long pixels = (long)(width + (2 * Jb2Shape.Margin)) * (height + Jb2Shape.Margin + 1);
         if (width > 0 && height > 0)
         {
-            _input.CheckFrameSize(width, height);
+            _budget.Input.CheckFrameSize(width, height);
         }
 
-        _input.CheckMemory(pixels);
+        // Counted while held: AddToLibrary swaps it for its cropped copy, Placed lets it go.
+        _budget.Take(pixels);
         return new Jb2Shape(width, height);
     }
 
@@ -489,15 +510,15 @@ internal enum Jb2Context
 internal sealed class Jb2Number
 {
     private const int MaxNodes = 1 << 22;
-    private readonly EgamiInput _input;
+    private readonly DjVuBudget _budget;
     private readonly int[] _roots = new int[16];
     private byte[] _states = new byte[1024];
     private int[] _children = new int[2048];
     private int _count;
 
-    public Jb2Number(EgamiInput input)
+    public Jb2Number(DjVuBudget budget)
     {
-        _input = input;
+        _budget = budget;
         Reset();
     }
 
@@ -628,7 +649,8 @@ internal sealed class Jb2Number
                 throw new InvalidDataException("The JB2 data uses more number contexts than any page needs.");
             }
 
-            _input.CheckMemory((long)_count * 2 * 9);
+            // The arrays double: the new half, 9 bytes a node, joins what the page holds.
+            _budget.Take((long)_count * 9);
             Array.Resize(ref _states, _count * 2);
             Array.Resize(ref _children, _count * 4);
         }
