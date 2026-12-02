@@ -55655,6 +55655,32 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.Raw.DngWriterOptions.Default
   nameWithType: DngWriterOptions.Default
+- uid: Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance
+  name: JxlDistance
+  href: api/Egami.Formats.Extended.Raw.DngWriterOptions.html#Egami_Formats_Extended_Raw_DngWriterOptions_JxlDistance
+  commentId: P:Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance
+  fullName: Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance
+  nameWithType: DngWriterOptions.JxlDistance
+- uid: Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance*
+  name: JxlDistance
+  href: api/Egami.Formats.Extended.Raw.DngWriterOptions.html#Egami_Formats_Extended_Raw_DngWriterOptions_JxlDistance_
+  commentId: Overload:Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance
+  nameWithType: DngWriterOptions.JxlDistance
+- uid: Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort
+  name: JxlEffort
+  href: api/Egami.Formats.Extended.Raw.DngWriterOptions.html#Egami_Formats_Extended_Raw_DngWriterOptions_JxlEffort
+  commentId: P:Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort
+  fullName: Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort
+  nameWithType: DngWriterOptions.JxlEffort
+- uid: Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort*
+  name: JxlEffort
+  href: api/Egami.Formats.Extended.Raw.DngWriterOptions.html#Egami_Formats_Extended_Raw_DngWriterOptions_JxlEffort_
+  commentId: Overload:Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort
+  nameWithType: DngWriterOptions.JxlEffort
 - uid: Egami.Formats.Extended.Raw.DngWriterOptions.ParallelCompression
   name: ParallelCompression
   href: api/Egami.Formats.Extended.Raw.DngWriterOptions.html#Egami_Formats_Extended_Raw_DngWriterOptions_ParallelCompression

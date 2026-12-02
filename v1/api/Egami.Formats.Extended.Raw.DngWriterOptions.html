@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Raw_DngWriterOptions" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions" class="text-break">
-Class DngWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L48"><i class="bi bi-code-slash"></i></a>
+Class DngWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L53"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -169,7 +169,7 @@ Raster.Transcode("photo.dng", "small.dng", ops =&gt; ops.Fit(800, 800), context:
 
   <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_Compression" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.Compression">
   Compression
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L66"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how the raw data is stored. Defaults to <a class="xref" href="Egami.Formats.Extended.Raw.DngCompression.html#Egami_Formats_Extended_Raw_DngCompression_LosslessJpeg">LosslessJpeg</a>, as Adobe writes; floating-point
@@ -202,7 +202,7 @@ data, which lossless JPEG cannot hold, is then written with <a class="xref" href
 
   <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_Default" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L53"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -230,11 +230,94 @@ data, which lossless JPEG cannot hold, is then written with <a class="xref" href
 
 
 
+  <a id="Egami_Formats_Extended_Raw_DngWriterOptions_JxlDistance_" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance*"></a>
+
+  <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_JxlDistance" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance">
+  JxlDistance
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the JPEG XL distance <a class="xref" href="Egami.Formats.Extended.Raw.DngCompression.html#Egami_Formats_Extended_Raw_DngCompression_JpegXl">JpegXl</a> codes the raw data at: 0 (the default) for lossless, or 0.1
+to 25 for lossy, on the scale of <a class="xref" href="Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_Distance">Distance</a>. Lossy data is written as
+Adobe DNG Converter writes it: the samples of the active area are scaled to the full 16-bit range through a curve that
+spends more codes on the shadows, which an OpcodeList2 MapPolynomial undoes, and a colour filter array is padded to
+whole tiles of one colour each. Adobe uses 0.2 for colour filter arrays and 0.5 for LinearRaw. A colour filter array
+other than a 2 × 2 one (X-Trans's 6 × 6) stays lossless, as Adobe keeps it. Other compressions ignore it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float JxlDistance { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is neither 0 nor from 0.1 to 25.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_Raw_DngWriterOptions_JxlEffort_" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort*"></a>
+
+  <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_JxlEffort" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort">
+  JxlEffort
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L118"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how hard <a class="xref" href="Egami.Formats.Extended.Raw.DngCompression.html#Egami_Formats_Extended_Raw_DngCompression_JpegXl">JpegXl</a>'s encoder works, from 1 (fastest) to 9 (smallest files), the range of
+DNG's JXLEffort tag, on the scale of <a class="xref" href="Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_Effort">Effort</a>. Defaults to 7, as Adobe DNG
+Converter writes. Other compressions ignore it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int JxlEffort { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is outside 1 to 9.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Formats_Extended_Raw_DngWriterOptions_ParallelCompression_" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.ParallelCompression*"></a>
 
   <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_ParallelCompression" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.ParallelCompression">
   ParallelCompression
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L133"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether tiles are compressed on several threads, up to the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a>. On by default; the file is the same either way.</p>
@@ -266,7 +349,7 @@ data, which lossless JPEG cannot hold, is then written with <a class="xref" href
 
   <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_Preview" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.Preview">
   Preview
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L82"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L130"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets which rendered images come with the raw data. Defaults to <a class="xref" href="Egami.Formats.Extended.Raw.DngPreview.html#Egami_Formats_Extended_Raw_DngPreview_Medium">Medium</a>.</p>
@@ -298,12 +381,13 @@ data, which lossless JPEG cannot hold, is then written with <a class="xref" href
 
   <h3 id="Egami_Formats_Extended_Raw_DngWriterOptions_TileSize" data-uid="Egami.Formats.Extended.Raw.DngWriterOptions.TileSize">
   TileSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L67"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the width and height of the raw data's tiles, a multiple of 16 from 16 to 4096, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the
-default) for tiles near 256 pixels sized along each axis to leave the least padding past the edges, as Adobe DNG
-Converter sizes them.</p>
+default) for tiles near 256 pixels (JPEG XL: near 700 for a colour filter array, 400 for LinearRaw) sized along each axis
+to leave the least padding past the edges, as Adobe DNG Converter sizes them. Lossy JPEG XL pads a colour filter array to
+whole tiles, each in one field.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -338,7 +422,7 @@ Converter sizes them.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L48" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Raw/DngWriterOptions.cs/#L53" class="edit-link">Edit this page</a>
         </div>
 
 

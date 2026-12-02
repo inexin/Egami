@@ -123,7 +123,10 @@ Enum DngCompression  <a class="header-action link-secondary" title="View source"
 </dd>
     <dt id="Egami_Formats_Extended_Raw_DngCompression_JpegXl"><code>JpegXl = 3</code></dt>
   
-  <dd><p>Lossless JPEG XL (compression 52546), from DNG 1.7: small files that readers older than DNG 1.7 cannot open.</p>
+  <dd><p>JPEG XL (compression 52546), from DNG 1.7: small files that readers older than DNG 1.7 cannot open. Lossless unless
+<a class="xref" href="Egami.Formats.Extended.Raw.DngWriterOptions.html#Egami_Formats_Extended_Raw_DngWriterOptions_JxlDistance">JxlDistance</a> asks for lossy. A colour filter array is stored as Adobe DNG Converter stores
+it: its rows and columns in fields (one per pattern row and column, DNG 1.7.1's interleave), so each tile holds samples
+of one colour per field and codes as smooth gray images.</p>
 </dd>
     <dt id="Egami_Formats_Extended_Raw_DngCompression_LosslessJpeg"><code>LosslessJpeg = 0</code></dt>
   
