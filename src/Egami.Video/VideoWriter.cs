@@ -1,3 +1,4 @@
+using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Video.Audio;
 using Egami.Video.Codecs;
@@ -358,11 +359,22 @@ public sealed class VideoWriter : IDisposable
         _muxer = _createMuxer(AudioTrack is { } audioTrack
             ? [.. _options.OtherTracks, Stated(track), audioTrack]
             : [.. _options.OtherTracks, Stated(track)]);
+        if (Turned && _muxer is not (Containers.Mp4.Mp4Muxer or Containers.Mp4.Mp4FragmentMuxer))
+        {
+            _context.Warnings?.Invoke(new MediaWarning("orientation-dropped", $"The container has no display orientation, so {_options.Orientation} is not written; only MP4 and QuickTime hold one. Turn the frames instead."));
+        }
     }
 
     /// <summary>The track numbered for the file, with the first frame's field order when the encoder states none.</summary>
-    private VideoTrackInfo Stated(VideoTrackInfo track) =>
-        track with { Number = _videoNumber, FieldOrder = track.FieldOrder != FieldOrder.Progressive ? track.FieldOrder : _fieldOrder };
+    private VideoTrackInfo Stated(VideoTrackInfo track) => track with
+    {
+        Number = _videoNumber,
+        FieldOrder = track.FieldOrder != FieldOrder.Progressive ? track.FieldOrder : _fieldOrder,
+        Orientation = Turned ? _options.Orientation : track.Orientation,
+    };
+
+    /// <summary>Gets whether <see cref="VideoWriterOptions.Orientation"/> asks players to turn the picture.</summary>
+    private bool Turned => _options.Orientation is not (ImageOrientation.Normal or ImageOrientation.Unknown);
 
     private void Encode(VideoFrame frame)
     {
@@ -482,6 +494,18 @@ public sealed record VideoWriterOptions
 
     /// <summary>Gets whether the encoder may hold frames back (<see cref="VideoEncoderOptions.LatencyMode"/>). Default <see cref="Codecs.LatencyMode.Quality"/>.</summary>
     public LatencyMode LatencyMode { get; init; }
+
+    /// <summary>
+    /// Gets how players must turn or mirror the frames to show them upright, as a phone camera records sideways video, written
+    /// as the track's display matrix in MP4 and QuickTime (flat and fragmented), the way <see cref="VideoTrackInfo.Orientation"/>
+    /// reads it back. Default <see cref="ImageOrientation.Normal"/>. The frames are coded as they are sent; to copy a source's
+    /// orientation, pass its track's <see cref="VideoTrackInfo.Orientation"/>. Other containers have no such field: they write
+    /// the frames as they are and report an orientation-dropped <see cref="MediaWarning"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-write-orientation"/>
+    /// </example>
+    public ImageOrientation Orientation { get; init; } = ImageOrientation.Normal;
 
     /// <summary>Gets the most frames between keyframes, or <see langword="null"/> for 10 seconds' worth (<see cref="VideoEncoderOptions.KeyframeInterval"/>).</summary>
     public int? KeyframeInterval { get; init; }

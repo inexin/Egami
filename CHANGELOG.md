@@ -807,6 +807,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
 
+- `VideoWriterOptions.Orientation` writes a display orientation for the video track: the tkhd matrix in MP4 and QuickTime,
+  flat and fragmented, as `VideoTrackInfo.Orientation` reads it back. Other containers write the frames as they are with an
+  orientation-dropped warning.
+
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
 A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.

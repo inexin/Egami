@@ -48,3 +48,5 @@ Egami.Video.Codecs.VideoEncoderOptions.CancellationToken.init -> void
 Egami.Video.VideoWriterOptions.CancellationToken.get -> System.Threading.CancellationToken
 Egami.Video.VideoWriterOptions.CancellationToken.init -> void
 static Egami.Video.Containers.MovFormat.Instance.get -> Egami.Video.Containers.MovFormat!
+Egami.Video.VideoWriterOptions.Orientation.get -> Egami.Metadata.ImageOrientation
+Egami.Video.VideoWriterOptions.Orientation.init -> void
