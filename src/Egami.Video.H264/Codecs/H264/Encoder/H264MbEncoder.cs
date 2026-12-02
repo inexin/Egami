@@ -2,9 +2,11 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 
 using Egami.Nal;
+using Egami.Simd;
 
 namespace Egami.Video.Codecs.H264;
 
@@ -1260,6 +1262,12 @@ internal sealed partial class H264MbEncoder
             return;
         }
 
+        if (Vector128.IsHardwareAccelerated)
+        {
+            Quantize4Narrow(w, mf, offset, qbits, q);
+            return;
+        }
+
         for (int i = 0; i < 16; i++)
         {
             q[i] = H264Forward.Quantize(w[i], mf[i], qbits, round);
@@ -1290,9 +1298,63 @@ internal sealed partial class H264MbEncoder
             return;
         }
 
+        if (Simd128.IsSupported)
+        {
+            Quantize8Narrow(w, mf, qbits, round, q);
+            return;
+        }
+
         for (int i = 0; i < 64; i++)
         {
             q[i] = H264Forward.Quantize(w[i], mf[i], qbits, round);
+        }
+    }
+
+    /// <summary><see cref="Quantize4"/> in 128-bit vectors, with the rounding offset already scaled.</summary>
+    internal static void Quantize4Narrow(ReadOnlySpan<int> w, ReadOnlySpan<int> mf, int offset, int qbits, int[] q)
+    {
+        ref int wAt = ref MemoryMarshal.GetReference(w);
+        ref int mfAt = ref MemoryMarshal.GetReference(mf);
+        ref int qAt = ref MemoryMarshal.GetArrayDataReference(q);
+        Vector128<int> add = Vector128.Create(offset);
+        for (int i = 0; i < 16; i += 4)
+        {
+            Vector128<int> v = Vector128.LoadUnsafe(ref wAt, (nuint)i);
+            Vector128<int> level = Vector128.ShiftRightLogical((Vector128.Abs(v) * Vector128.LoadUnsafe(ref mfAt, (nuint)i)) + add, qbits);
+            Vector128<int> sign = Vector128.ShiftRightArithmetic(v, 31);
+            ((level ^ sign) - sign).StoreUnsafe(ref qAt, (nuint)i);
+        }
+    }
+
+    /// <summary><see cref="Quantize8"/> in 128-bit vectors (SSE4.1 or AdvSimd).</summary>
+    internal static void Quantize8Narrow(ReadOnlySpan<int> w, ReadOnlySpan<int> mf, int qbits, int round, int[] q)
+    {
+        ref int wAt = ref MemoryMarshal.GetReference(w);
+        ref int mfAt = ref MemoryMarshal.GetReference(mf);
+        ref int qAt = ref MemoryMarshal.GetArrayDataReference(q);
+        Vector128<ulong> add = Vector128.Create((ulong)round << (qbits - 8));
+        for (int i = 0; i < 64; i += 4)
+        {
+            // Each lane's product in 64 bits (pmuludq on the even and odd lanes, umull on the low and high pairs); the levels
+            // fit 32 bits.
+            Vector128<int> v = Vector128.LoadUnsafe(ref wAt, (nuint)i);
+            Vector128<uint> a = Vector128.Abs(v).AsUInt32(), f = Vector128.LoadUnsafe(ref mfAt, (nuint)i).AsUInt32();
+            Vector128<int> level;
+            if (Sse2.IsSupported)
+            {
+                Vector128<ulong> even = (Sse2.Multiply(a, f) + add) >>> qbits;
+                Vector128<ulong> odd = (Sse2.Multiply((a.AsUInt64() >>> 32).AsUInt32(), (f.AsUInt64() >>> 32).AsUInt32()) + add) >>> qbits;
+                level = even.AsInt32() | (odd << 32).AsInt32();
+            }
+            else
+            {
+                Vector128<ulong> low = (AdvSimd.MultiplyWideningLower(a.GetLower(), f.GetLower()) + add) >>> qbits;
+                Vector128<ulong> high = (AdvSimd.MultiplyWideningUpper(a, f) + add) >>> qbits;
+                level = Vector128.Narrow(low, high).AsInt32();
+            }
+
+            Vector128<int> sign = Vector128.ShiftRightArithmetic(v, 31);
+            ((level ^ sign) - sign).StoreUnsafe(ref qAt, (nuint)i);
         }
     }
 

@@ -110,24 +110,34 @@ public sealed partial class RasterOps
     /// Fills the pixels a mask covers from the pixels around them, so a scratch, a wire, a date stamp or a blemish disappears and
     /// the lines and shading around it carry on through. Every pixel with coverage above 0 is part of the hole; once filled, a
     /// pixel is mixed with its original by its coverage, so a soft mask edge blends. Pixels the mask does not cover never change.
-    /// Each connected part of the hole fills on its own, from the known pixels around it, so the result is the same on one thread
-    /// and many. A hole that covers the whole picture, with nothing known to fill from, leaves it unchanged. Works on premultiplied
+    /// The result is the same on one thread and many. A hole that covers the whole picture, with nothing known to fill from,
+    /// leaves it unchanged. <see cref="InpaintMethod.Fast"/> suits thin holes; <see cref="InpaintMethod.Patch"/> suits wide ones,
+    /// carrying texture into them. Works on premultiplied
     /// values as stored, alpha included, so transparent surroundings don't bleed their hidden color in; every frame is filled on
     /// its own.
     /// </summary>
     /// <param name="mask">The hole: a raster of any size and type, placed at its offset, read by its channel.</param>
-    /// <param name="options">The method, radius and growth, or <see langword="null"/> for the fast method with a radius of 5.</param>
+    /// <param name="options">The method and its settings, or <see langword="null"/> for the fast method with a radius of 5.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentException">The mask has no raster.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The mask's channel or the method is not defined, the radius is not 1 to 50, or the growth is not 0 to 100.
+    /// The mask's channel or the method is not defined, the radius is not 1 to 50, the growth is not 0 to 100, the patch size is
+    /// not odd and 3 to 31, or the search radius is negative.
     /// </exception>
     /// <remarks>
     /// <see cref="InpaintMethod.Fast"/> is A. Telea's "An Image Inpainting Technique Based on the Fast Marching Method" (Journal
     /// of Graphics Tools 9(1), 2004): the hole's pixels are visited in order of their distance from its edge, found by Sethian's
-    /// fast marching method, and each is set to a weighted mean of the known pixels within the radius, each carried to it along
-    /// its own gradient. A known pixel counts more the closer it is, the nearer it lies along the direction the fill travels, and
-    /// the closer its distance from the edge is to the pixel's. The mask raster must stay undisposed until the chain has run.
+    /// fast marching method, and each is set to a weighted mean of the known pixels within the radius, each carried halfway to it
+    /// along its own gradient (the whole way overshoots on photos). A known pixel counts more the closer it is, the nearer it lies along the direction the fill travels, and
+    /// the closer its distance from the edge is to the pixel's; each connected part of the hole fills on its own.
+    /// <see cref="InpaintMethod.Patch"/> is A. Criminisi, P. Pérez and K. Toyama's "Region Filling and Object Removal by
+    /// Exemplar-Based Image Inpainting" (IEEE Transactions on Image Processing 13(9), 2004): the patch on the hole's edge with the
+    /// highest priority, its confidence times its data term (how strongly an edge runs into the hole there), is filled next, by
+    /// copying the wholly known patch whose known pixels differ least from it (the sum of squared differences), and its new
+    /// pixels take its confidence. The search runs coarse to fine on a pyramid of halved pictures: the smallest is searched
+    /// whole, and each larger one near the match found one level up, so the cost grows with the hole rather than the picture.
+    /// Where no patch of the picture is wholly known, the fast method fills instead. The mask raster must stay undisposed until
+    /// the chain has run.
     /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Filters.cs" region="inpaint"/>
@@ -149,6 +159,16 @@ public sealed partial class RasterOps
         if (options.Grow is < 0 or > InpaintOperation.MaxGrow)
         {
             throw new ArgumentOutOfRangeException(nameof(options), options.Grow, "The growth must be from 0 to 100.");
+        }
+
+        if (options.PatchSize is < 3 or > InpaintOperation.MaxPatchSize || options.PatchSize % 2 == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.PatchSize, "The patch size must be odd and from 3 to 31.");
+        }
+
+        if (options.SearchRadius < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.SearchRadius, "The search radius must be 0 (the whole picture) or more.");
         }
 
         return Add(new InpaintOperation(mask, options));

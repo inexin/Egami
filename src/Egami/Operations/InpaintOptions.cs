@@ -1,8 +1,8 @@
 namespace Egami.Operations;
 
 /// <summary>
-/// How <see cref="RasterOps.Inpaint(Mask, InpaintOptions?)"/> fills a hole. The defaults suit scratches, wires and text a few
-/// pixels wide.
+/// How <see cref="RasterOps.Inpaint(Mask, InpaintOptions?)"/> fills a hole. The defaults, the fast method with a radius of 5,
+/// suit scratches, wires and text a few pixels wide; <see cref="InpaintMethod.Patch"/> suits removed objects.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Filters.cs" region="inpaint"/>
@@ -26,4 +26,17 @@ public sealed record class InpaintOptions
     /// distance. Growing by a pixel or two takes in the soft or bright fringe a mask drawn tight to an object misses. Defaults to 0.
     /// </summary>
     public int Grow { get; init; }
+
+    /// <summary>
+    /// Gets the side of the square patches <see cref="InpaintMethod.Patch"/> copies, in pixels: odd, 3 to 31, 9 by default. Make it a
+    /// little larger than the texture's repeating element. <see cref="InpaintMethod.Fast"/> ignores it.
+    /// </summary>
+    public int PatchSize { get; init; } = 9;
+
+    /// <summary>
+    /// Gets how far from each patch, in pixels of the picture, <see cref="InpaintMethod.Patch"/> looks for one to copy: 0, the
+    /// default, searches the whole picture. A limit keeps the fill to what lies nearby and saves time on large pictures.
+    /// <see cref="InpaintMethod.Fast"/> ignores it.
+    /// </summary>
+    public int SearchRadius { get; init; }
 }

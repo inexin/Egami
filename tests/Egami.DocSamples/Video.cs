@@ -178,15 +178,17 @@ public class Video
             }
         }
 
-        // Or into a stream, in a format by name.
-        using MemoryStream avi = new();
-        using (VideoWriter writer = VideoWriter.Create(avi, "avi", options, leaveOpen: true))
+        // Or into a stream, in a format by name: here MP4, as an upload stream or an HTTP response would take it.
+        using MemoryStream mp4 = new();
+        using (VideoWriter writer = VideoWriter.Create(mp4, "mp4", options, leaveOpen: true))
         {
             writer.WriteFrame(duck);
         }
         #endregion
 
         Assert.Equal(TrackKind.Video, MediaFile.Probe("duck.mkv").Tracks[0].Kind);
+        mp4.Position = 0;
+        Assert.Equal(CodecIds.MotionJpeg, MediaFile.Probe(mp4).VideoTrack!.CodecId);
     }
 
     [Fact]
