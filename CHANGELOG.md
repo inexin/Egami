@@ -842,6 +842,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
   encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
   at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
+- `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
+  flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
+  seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
+  `Path.GetTempPath()`.
 - `VideoWriter.WritePacket` before the first frame no longer throws `InvalidOperationException`: the packet is copied and
   held until the first frame starts the file, then written ahead of the video, as `WriteAudio` already did. Packets of a
   writer that gets no frame are dropped. `WritePacket` after `Finish` or `Dispose` throws `ObjectDisposedException`.
