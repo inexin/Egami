@@ -116,6 +116,11 @@ Variable subsets.
 - DICOM reading: a sequence written as UN of defined length (by a writer that did not know the attribute, as gdcmconv does
   for Referenced RT Plan Sequence) is read as the sequence PS3.6 says it is, its items in implicit VR little endian, as one
   of undefined length already was (PS3.5 6.2.2).
+- DNG reading: raw data whose rows or columns are stored in fields (RowInterleaveFactor, and DNG 1.7.1's
+  ColumnInterleaveFactor) reads in place, whatever its compression. Adobe DNG Converter stores a colour filter array in JPEG
+  XL this way (2 × 2 fields, so each tile holds one colour per quarter); its lossless JPEG XL DNGs now read to the same
+  mosaic as its lossless JPEG ones, where before the photosites came out shuffled. A DNG written from such a file no longer
+  carries the source's interleave factors or JPEG XL settings over.
 
 ## Egami.Cli 1.6.0 (unreleased)
 

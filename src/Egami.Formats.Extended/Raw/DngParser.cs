@@ -92,6 +92,8 @@ internal static class DngParser
             UnitHeight = Math.Max(unitHeight, 1),
             Offsets = offsets,
             Counts = counts,
+            RowInterleave = (int)Math.Clamp(ifd.Int(RawTags.RowInterleaveFactor, 1), 1, 1 << 16),
+            ColumnInterleave = (int)Math.Clamp(ifd.Int(RawTags.ColumnInterleaveFactor, 1), 1, 1 << 16),
             BigEndian = ifd.File.BigEndian,
         };
     }

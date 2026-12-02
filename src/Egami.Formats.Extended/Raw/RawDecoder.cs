@@ -12,6 +12,7 @@ namespace Egami.Formats.Extended.Raw;
 /// Decodes the strips or tiles of TIFF-structured sensor data into <see cref="RawPixels"/>, from TIFF 6.0 and the DNG
 /// specification: uncompressed samples of 1 to 32 bits and 16, 24 or 32-bit floats; lossless JPEG (compression 7); Deflate
 /// (8) with the integer and floating-point predictors; lossy JPEG (34892, and 7 holding a baseline JPEG); and JPEG XL (52546).
+/// Rows and columns may be stored in fields (RowInterleaveFactor and ColumnInterleaveFactor), which then move to their places.
 /// Units decode in parallel; each one writes only its own pixels, so the result does not depend on the thread count.
 /// </summary>
 internal static class RawDecoder
@@ -58,6 +59,10 @@ internal static class RawDecoder
                 units = Math.Min(units, Math.Min(sensor.Offsets.Length, sensor.Counts.Length));
             }
 
+            // Rows or columns stored in fields (DNG's RowInterleaveFactor and ColumnInterleaveFactor) map to their places.
+            Interleave? fields = sensor.RowInterleave > 1 || sensor.ColumnInterleave > 1
+                ? new Interleave(Fields(sensor.Height, sensor.RowInterleave), Fields(sensor.Width, sensor.ColumnInterleave))
+                : null;
             ParallelOptions parallel = new()
             {
                 MaxDegreeOfParallelism = Math.Max(1, input.Context.MaxParallelism),
@@ -67,7 +72,7 @@ internal static class RawDecoder
             {
                 for (int u = 0; u < units; u++)
                 {
-                    Unit(sensor, tiff, input, pixels, u, damaged);
+                    Unit(sensor, tiff, input, pixels, u, fields, damaged);
                 }
             }
             else
@@ -76,7 +81,7 @@ internal static class RawDecoder
                 List<(int Unit, string Message)> reports = [];
                 try
                 {
-                    RawParallel.For(0, units, parallel, u => Unit(sensor, tiff, input, pixels, u, (i, m) =>
+                    RawParallel.For(0, units, parallel, u => Unit(sensor, tiff, input, pixels, u, fields, (i, m) =>
                     {
                         lock (reports)
                         {
@@ -139,7 +144,7 @@ internal static class RawDecoder
         }
     }
 
-    private static void Unit(RawSensor sensor, RawTiff tiff, EgamiInput input, RawPixels pixels, int u, Action<int, string> damaged)
+    private static void Unit(RawSensor sensor, RawTiff tiff, EgamiInput input, RawPixels pixels, int u, Interleave? fields, Action<int, string> damaged)
     {
         int x0 = u % sensor.UnitsAcross * sensor.UnitWidth;
         int y0 = u / sensor.UnitsAcross * sensor.UnitHeight;
@@ -159,34 +164,123 @@ internal static class RawDecoder
             count = tiff.Length - offset;
         }
 
-        ReadOnlySpan<byte> data = tiff.Data.AsSpan((int)offset, (int)count);
         try
         {
-            switch (sensor.Compression)
+            if (fields is not null)
             {
-                case CompressionNone:
-                    Unpacked(sensor, data, pixels, x0, y0, cols, rows, sensor.UnitWidth, damaged, u);
-                    break;
-                case CompressionDeflate:
-                case CompressionDeflateOld:
-                    Deflated(sensor, tiff.Data.AsMemory((int)offset, (int)count), pixels, x0, y0, cols, rows, input, damaged, u);
-                    break;
-                case CompressionJpeg when IsLossless(data):
-                    Lossless(sensor, tiff.Data, (int)offset, (int)count, pixels, x0, y0, cols, rows, damaged, u);
-                    break;
-                case CompressionJpeg:
-                case CompressionLossyJpeg:
-                    Decoded(sensor, tiff.Data.AsMemory((int)offset, (int)count), JpegFormat.Info, pixels, x0, y0, cols, rows, input);
-                    break;
-                default:
-                    Decoded(sensor, tiff.Data.AsMemory((int)offset, (int)count), JxlFormat.Info, pixels, x0, y0, cols, rows, input);
-                    break;
+                Interleaved(sensor, tiff, input, pixels, fields, (int)offset, (int)count, x0, y0, cols, rows, damaged, u);
+            }
+            else
+            {
+                Stored(sensor, tiff, input, pixels, (int)offset, (int)count, x0, y0, cols, rows, damaged, u);
             }
         }
         catch (Exception e) when (e is InvalidDataException or EgamiException)
         {
             damaged(u, $"Strip or tile {u} is damaged ({e.Message}); what did not decode reads as black.");
         }
+    }
+
+    /// <summary>Decodes one unit into <paramref name="pixels"/> at (<paramref name="x0"/>, <paramref name="y0"/>), its rows and columns as stored.</summary>
+    private static void Stored(RawSensor sensor, RawTiff tiff, EgamiInput input, RawPixels pixels, int offset, int count, int x0, int y0, int cols, int rows, Action<int, string> damaged, int u)
+    {
+        ReadOnlySpan<byte> data = tiff.Data.AsSpan(offset, count);
+        switch (sensor.Compression)
+        {
+            case CompressionNone:
+                Unpacked(sensor, data, pixels, x0, y0, cols, rows, sensor.UnitWidth, damaged, u);
+                break;
+            case CompressionDeflate:
+            case CompressionDeflateOld:
+                Deflated(sensor, tiff.Data.AsMemory(offset, count), pixels, x0, y0, cols, rows, input, damaged, u);
+                break;
+            case CompressionJpeg when IsLossless(data):
+                Lossless(sensor, tiff.Data, offset, count, pixels, x0, y0, cols, rows, damaged, u);
+                break;
+            case CompressionJpeg:
+            case CompressionLossyJpeg:
+                Decoded(sensor, tiff.Data.AsMemory(offset, count), JpegFormat.Info, pixels, x0, y0, cols, rows, input);
+                break;
+            default:
+                Decoded(sensor, tiff.Data.AsMemory(offset, count), JxlFormat.Info, pixels, x0, y0, cols, rows, input);
+                break;
+        }
+    }
+
+    /// <summary>Where each stored row and column of an image kept in fields belongs: <c>Rows[stored]</c> is the image row.</summary>
+    private sealed record Interleave(int[] Rows, int[] Columns);
+
+    /// <summary>
+    /// Decodes a unit of an image whose rows or columns are stored in fields (DNG's RowInterleaveFactor and
+    /// ColumnInterleaveFactor). The fields span the whole image, which is then cut into strips or tiles as usual: the unit
+    /// decodes into a buffer of its own, and each of its pixels moves to its place in the image. Units cover distinct stored
+    /// pixels, so they still write distinct image pixels.
+    /// </summary>
+    private static void Interleaved(RawSensor sensor, RawTiff tiff, EgamiInput input, RawPixels pixels, Interleave fields, int offset, int count, int x0, int y0, int cols, int rows, Action<int, string> damaged, int u)
+    {
+        int unitRows = sensor.Tiled ? sensor.UnitHeight : rows;
+        using RawPixels unit = new(input, sensor.UnitWidth, unitRows, sensor.Samples, sensor.Float);
+        try
+        {
+            Stored(sensor, tiff, input, unit, offset, count, 0, 0, cols, rows, damaged, u);
+        }
+        finally
+        {
+            // What decoded before any damage still moves to its place.
+            ReadOnlySpan<int> columns = fields.Columns.AsSpan(x0, cols);
+            for (int y = 0; y < rows; y++)
+            {
+                int row = fields.Rows[y0 + y];
+                if (sensor.Float)
+                {
+                    Place<float>(unit.F32Row(y), pixels.F32Row(row), columns, sensor.Samples);
+                }
+                else
+                {
+                    Place<ushort>(unit.U16Row(y), pixels.U16Row(row), columns, sensor.Samples);
+                }
+            }
+        }
+    }
+
+    /// <summary>Moves the stored pixels of a unit's row to their columns: stored pixel <c>x</c> goes to <c>columns[x]</c>.</summary>
+    private static void Place<T>(ReadOnlySpan<T> stored, Span<T> row, ReadOnlySpan<int> columns, int samples)
+    {
+        if (samples == 1)
+        {
+            for (int x = 0; x < columns.Length; x++)
+            {
+                row[columns[x]] = stored[x];
+            }
+
+            return;
+        }
+
+        for (int x = 0; x < columns.Length; x++)
+        {
+            stored.Slice(x * samples, samples).CopyTo(row.Slice(columns[x] * samples, samples));
+        }
+    }
+
+    /// <summary>
+    /// Maps each of <paramref name="length"/> stored positions to its place when positions are kept in
+    /// <paramref name="factor"/> fields: field <c>f</c> holds places f, f + factor, f + 2 × factor and so on, and the fields
+    /// follow one another.
+    /// </summary>
+    internal static int[] Fields(int length, int factor)
+    {
+        int[] place = new int[length];
+        factor = Math.Clamp(factor, 1, Math.Max(length, 1));
+        int stored = 0;
+        for (int f = 0; f < factor; f++)
+        {
+            for (int i = f; i < length; i += factor)
+            {
+                place[stored++] = i;
+            }
+        }
+
+        return place;
     }
 
     /// <summary>Gets whether JPEG data is lossless: its first frame header is SOF3.</summary>
