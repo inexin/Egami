@@ -208,14 +208,15 @@ public sealed class VariableSubsetTests
 
     /// <summary>
     /// Without KeepVariations a variable face's subsets are those of main before it: static instances, at the default and at a
-    /// position, with and without the layout closure (SHA-256, first 8 bytes).
+    /// position, with and without the layout closure (SHA-256, first 8 bytes); the hashes were updated once, for 2-byte glyf
+    /// padding with a short loca and shared name strings.
     /// </summary>
     [Theory]
-    [InlineData("derived/NotoSans-VF-subset.ttf", false, false, "DE505024710B4159")]
-    [InlineData("derived/NotoSans-VF-subset.ttf", true, false, "899B593DB02D6A00")]
-    [InlineData("derived/NotoSans-VF-subset.ttf", true, true, "030847231856BD44")]
-    [InlineData("derived/NotoSerif-VF-subset.ttf", true, true, "755E179CFB6AB7B4")]
-    [InlineData("derived/NotoSans-avar2.ttf", true, true, "FA8758596DFD3B42")]
+    [InlineData("derived/NotoSans-VF-subset.ttf", false, false, "66A4EE7A59EFB752")]
+    [InlineData("derived/NotoSans-VF-subset.ttf", true, false, "FCA68042E451F914")]
+    [InlineData("derived/NotoSans-VF-subset.ttf", true, true, "0A3DA34C9B4D3177")]
+    [InlineData("derived/NotoSerif-VF-subset.ttf", true, true, "33C4588B55E88B29")]
+    [InlineData("derived/NotoSans-avar2.ttf", true, true, "8C85817259C91601")]
     public void StaticSubsetsStayTheSame(string file, bool layout, bool bold, string hash)
     {
         Typeface face = TestFonts.Load(file);

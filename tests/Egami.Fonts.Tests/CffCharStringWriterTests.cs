@@ -109,16 +109,17 @@ public class CffCharStringWriterTests
     }
 
     [Theory]
-    [InlineData("SourceSans3-Regular.otf", 0f, false, 5552, "8B48099A3079499B")]
-    [InlineData("SourceSans3-Regular.otf", 0f, true, 4816, "E1B14A5EEED68187")]
-    [InlineData("SourceSerif4-Regular.otf", 0f, true, 5664, "B866D58FC4BF42DD")]
+    [InlineData("SourceSans3-Regular.otf", 0f, false, 5524, "320E08175676D242")]
+    [InlineData("SourceSans3-Regular.otf", 0f, true, 4788, "7A84001CB91DCFF7")]
+    [InlineData("SourceSerif4-Regular.otf", 0f, true, 5636, "D00FA00CEFF79896")]
     [InlineData("derived/SourceSans3-VF-subset.otf", 300f, false, 4008, "48EA74F8E1066A28")]
     [InlineData("derived/SourceSans3-VF-subset.otf", 300f, true, 3952, "BB9C05A0D36DBCD7")]
-    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, false, 6396, "7BE1084C6494B9FB")]
-    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, true, 5380, "172A1FA560F2C87D")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, false, 6352, "9E13E4B709EBBF52")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, true, 5336, "0DFCFD80C29CBA04")]
     public void WrittenCharstringsStayTheSame(string file, float weight, bool dropHinting, int size, string hash)
     {
         // Pins the written bytes: a change that makes the writer or the hint stripper faster must not change what they write.
+        // (Updated once for shared name strings, which changed the name table, not the charstrings.)
         Typeface face = TestFonts.Load(file);
         if (weight != 0)
         {
