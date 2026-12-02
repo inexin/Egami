@@ -249,6 +249,25 @@ internal sealed class EncoderCore : IDisposable
     /// <summary>The frames <see cref="LatencyMode.Quality"/> looks ahead (Design Q4, libvpx's lag-in-frames).</summary>
     public const int Lookahead = 25;
 
+    /// <summary>
+    /// Checks <see cref="VideoEncoderOptions.Lookahead"/>, 0 to 25, and returns the options an encoder codes with: 0 holds no
+    /// frames, so it codes as <see cref="LatencyMode.Realtime"/> does.
+    /// </summary>
+    public static VideoEncoderOptions WithLookahead(VideoEncoderOptions options)
+    {
+        if (options.Lookahead is not int frames)
+        {
+            return options;
+        }
+
+        if (frames is < 0 or > Lookahead)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), frames, $"Lookahead must be from 0 to {Lookahead} frames.");
+        }
+
+        return frames == 0 ? options with { LatencyMode = LatencyMode.Realtime } : options;
+    }
+
     private readonly CoreSettings _settings;
     private readonly IFrameCoder _coder;
     private readonly EncoderPictures _pictures;
