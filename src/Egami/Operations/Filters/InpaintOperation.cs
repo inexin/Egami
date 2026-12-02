@@ -26,6 +26,9 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
     /// <summary>The largest growth.</summary>
     internal const int MaxGrow = 100;
 
+    /// <summary>The largest patch of the patch method.</summary>
+    internal const int MaxPatchSize = 31;
+
     private readonly Mask _mask;
     private readonly InpaintOptions _options;
     private readonly Disc _disc;
@@ -75,6 +78,13 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
         bool[] skipped = ArrayPool<bool>.Shared.Rent(holes.Components);
         try
         {
+            if (_options.Method == InpaintMethod.Patch && PatchInpainter.Run(input, converter, holes, _options, fill))
+            {
+                skipped.AsSpan(0, holes.Components).Clear();
+                Write(input, converter, holes, fill, skipped);
+                return;
+            }
+
             long work = (long)holes.HoleCount * _disc.Count * 16;
             Chunks.Run(holes.Components, work, input.Context.MaxParallelism, (start, end) =>
             {

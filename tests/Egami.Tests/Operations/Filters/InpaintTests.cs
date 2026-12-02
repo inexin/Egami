@@ -339,7 +339,7 @@ public class InpaintTests
     }
 
     /// <summary>Random colors and alphas.</summary>
-    private static Raster<Rgba8> Translucent(int width, int height, int seed)
+    internal static Raster<Rgba8> Translucent(int width, int height, int seed)
     {
         Random random = new(seed);
         Raster<Rgba8> raster = Raster.Create<Rgba8>(width, height);
@@ -355,7 +355,7 @@ public class InpaintTests
     }
 
     /// <summary>A smooth opaque ramp: red across, green down.</summary>
-    private static Raster<Rgba8> Ramp(int width, int height)
+    internal static Raster<Rgba8> Ramp(int width, int height)
     {
         Raster<Rgba8> raster = Raster.Create<Rgba8>(width, height);
         for (int y = 0; y < height; y++)
@@ -371,7 +371,7 @@ public class InpaintTests
     }
 
     /// <summary>Random straight scratches, 1 to 3 pixels wide.</summary>
-    private static Raster<Gray8> Scratches(int width, int height, int seed)
+    internal static Raster<Gray8> Scratches(int width, int height, int seed)
     {
         Random random = new(seed);
         Raster<Gray8> mask = Raster.Create<Gray8>(width, height);

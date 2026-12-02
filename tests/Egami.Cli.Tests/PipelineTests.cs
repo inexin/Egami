@@ -56,6 +56,10 @@ public sealed class PipelineTests : IDisposable
         Assert.NotEqual(File.ReadAllBytes(_tool.PathOf(png)), File.ReadAllBytes(_tool.PathOf("out.png")));
 
         Assert.Equal(ExitCodes.Usage, _tool.Run("run", png, "inpaint", "-o", "x.png").Code);
+
+        run = _tool.Run("run", png, "inpaint", "mask.png", "--method", "patch", "--patch-size", "7", "--search-radius", "40", "+", "save", "patch.png");
+        Assert.Equal(0, run.Code);
+        Assert.Equal(Chain(png, ops => ops.Inpaint(new Mask(expectedMask), new InpaintOptions { Method = InpaintMethod.Patch, PatchSize = 7, SearchRadius = 40 })), File.ReadAllBytes(_tool.PathOf("patch.png")));
     }
 
     [Fact]
