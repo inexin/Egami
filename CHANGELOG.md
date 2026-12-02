@@ -89,6 +89,11 @@ Variable subsets.
   VarStore optimize), the device tables renumbered to them. Source Serif 4 for a short kerning text is 30,812 bytes as WOFF2
   (was 31,860; pyftsubset 31,676), with GDEF 3,077 bytes (was 4,947) and GPOS 6,292 (was 7,490). The variable subsets of
   the four variable test fonts, for that text and for Latin-1, are now all at or below pyftsubset's, as sfnt and as WOFF2.
+- Smaller subsets: glyphs in a TrueType subset's glyf are padded to 2 bytes where its loca is short, as the short format
+  needs, rather than 4 (a long loca keeps 4-byte alignment), and in every subset name records with the same string share
+  it. TrueType subsets, static, variable or pinned, are a byte per glyph or so smaller as TTF (Noto Serif's variable subset for Latin-1:
+  89,888 bytes, was 90,156; pyftsubset with `--notdef-outline` 90,020); WOFF2 transforms glyf and is unchanged by the
+  padding.
 
 ## Egami 1.6.0 (unreleased)
 

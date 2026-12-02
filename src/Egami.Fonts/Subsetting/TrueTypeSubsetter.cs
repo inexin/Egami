@@ -54,7 +54,7 @@ internal static class TrueTypeSubsetter
                 advances![i] = varied.Advance;
                 bearings![i] = varied.LeftBearing;
                 glyphs.Bytes(options.DropHinting ? WithoutInstructions(varied.Data, 0) : varied.Data);
-                glyphs.PadTo(4);
+                glyphs.PadTo(2);
                 continue;
             }
 
@@ -74,17 +74,18 @@ internal static class TrueTypeSubsetter
                 glyphs.Bytes(options.DropHinting ? WithoutInstructions(data, fileOffset) : data);
             }
 
-            glyphs.PadTo(4);
+            glyphs.PadTo(2);
         }
 
+        // Glyphs are 2-byte aligned, all a short loca needs; past what a short loca reaches, a long loca's are 4-byte aligned.
         offsets[oldIds.Length] = (uint)glyphs.Length;
-        byte[] glyfBytes = glyphs.ToArray();
+        bool shortLoca = glyphs.Length <= 0x1FFFE;
+        byte[] glyfBytes = shortLoca ? glyphs.ToArray() : AlignTo4(glyphs.Written, offsets);
         if (instance is not null)
         {
             Instancer.FinishComposites(glyfBytes, offsets);
         }
 
-        bool shortLoca = glyphs.Length <= 0x1FFFE;
         var loca = new ByteWriter(offsets.Length * (shortLoca ? 2 : 4));
         foreach (uint offset in offsets)
         {
@@ -222,5 +223,23 @@ internal static class TrueTypeSubsetter
         while ((flags & MoreComponents) != 0);
 
         return copy;
+    }
+
+    // The glyphs of 2-byte aligned glyf data, each padded to 4 bytes; offsets are moved to match.
+    private static byte[] AlignTo4(ReadOnlySpan<byte> glyphs, uint[] offsets)
+    {
+        var aligned = new ByteWriter(glyphs.Length + (2 * offsets.Length));
+        uint start = offsets[0];
+        for (int i = 0; i + 1 < offsets.Length; i++)
+        {
+            uint end = offsets[i + 1];
+            offsets[i] = (uint)aligned.Length;
+            aligned.Bytes(glyphs[(int)start..(int)end]);
+            aligned.PadTo(4);
+            start = end;
+        }
+
+        offsets[^1] = (uint)aligned.Length;
+        return aligned.ToArray();
     }
 }
