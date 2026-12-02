@@ -41,6 +41,26 @@
     "text2-lossy-p1.pbm.gz"
    ]
   },
+  "letter": {
+   "commands": [
+    "cjb2 -dpi 300 letter.pbm letter.djvu"
+   ],
+   "pages": 1,
+   "sha256": "5a53f7b879b06027c98e561f3c73aca867dd406856bde6b970d205e9c63e62a7",
+   "references": [
+    "letter-p1.pbm.gz"
+   ]
+  },
+  "letter-lossy": {
+   "commands": [
+    "cjb2 -dpi 300 -lossy letter.pbm letter-lossy.djvu"
+   ],
+   "pages": 1,
+   "sha256": "90696491c4c54becd083cb617991b828565d85f653102bf7c4ae9525af14f9d9",
+   "references": [
+    "letter-lossy-p1.pbm.gz"
+   ]
+  },
   "noise-rotate90ccw": {
    "commands": [
     "cjb2 -dpi 300 noise.pbm noise.djvu",
@@ -215,6 +235,16 @@
    "  FORM:DJVU [2005] ",
    "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
    "    Sjbz [1975]       JB2 bilevel data"
+  ],
+  "letter-lossy.djvu": [
+   "  FORM:DJVU [16695] ",
+   "    INFO [10]         DjVu 2550x3300, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [16665]      JB2 bilevel data"
+  ],
+  "letter.djvu": [
+   "  FORM:DJVU [16701] ",
+   "    INFO [10]         DjVu 2550x3300, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [16671]      JB2 bilevel data"
   ],
   "noise-rotate180.djvu": [
    "  FORM:DJVU [206] ",

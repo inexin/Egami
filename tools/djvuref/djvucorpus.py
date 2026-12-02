@@ -125,6 +125,13 @@ def main():
     shutil.copy(f"{WORK}/text2-lossy.djvu", f"{CORPUS}/text2-lossy.djvu")
     record("text2-lossy", ["cjb2 -dpi 600 -lossy text2.pbm text2-lossy.djvu"], 1)
 
+    # A whole US letter page at 300 dpi, lossless and lossy: the benchmark pages (DjVuBenchmarks, tools/djvuref/time-ddjvu.py).
+    save_pbm(text_page(2550, 3300, 5, sizes=(30, 36, 42)), "letter")
+    for name, flags in (("letter", []), ("letter-lossy", ["-lossy"])):
+        run("cjb2", "-dpi", "300", *flags, "letter.pbm", f"{name}.djvu")
+        shutil.copy(f"{WORK}/{name}.djvu", f"{CORPUS}/{name}.djvu")
+        record(name, [" ".join(["cjb2 -dpi 300", *flags, "letter.pbm", f"{name}.djvu"])], 1)
+
     # Rotated: the INFO flags byte (offset 33 of a single-page file) set to each rotation; ddjvu shows the page turned.
     for flag, label in ((6, "rotate90ccw"), (2, "rotate180"), (5, "rotate90cw")):
         data = bytearray(open(f"{WORK}/noise.djvu", "rb").read())
