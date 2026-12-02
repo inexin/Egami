@@ -130,6 +130,8 @@ Variable subsets.
   deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
   AVX2. Pictures are unchanged. With AVX2 turned off, a 12-megapixel HEIC photo decodes about 20 % faster and HEVC video
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
+- The HEVC encoder's SATD and forward transforms gained 128-bit vector forms too, so HEIC encoding no longer runs them on
+  scalar code on Arm64 or on x86 without AVX2. The output is unchanged.
 
 ## Egami.Barcodes 1.1.0 (unreleased)
 
@@ -711,6 +713,13 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
   prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
   there, with the same pictures.
+- **Speed without AVX2.** The H.264 and VP9 decoders and the H.264, HEVC and VP9 encoders gained 128-bit vector forms of the
+  kernels that needed AVX2 (or SSE2, which Arm64 lacks): H.264 8-bit inter prediction and 8x8 inverse transform; VP9 inverse
+  transforms, loop filter and compound averaging; the encoders' SAD, SATD, forward transforms, quantization and rate
+  tables. On Arm64 and on x86 without AVX2 they run on vectors with the same output, byte for byte; with AVX2 nothing
+  changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
+  H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
+  speed).
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
