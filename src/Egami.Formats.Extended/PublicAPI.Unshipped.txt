@@ -74,3 +74,7 @@
 [EGAMIX001]static Egami.Formats.Extended.Dicom.DicomPixelRegion.operator ==(Egami.Formats.Extended.Dicom.DicomPixelRegion left, Egami.Formats.Extended.Dicom.DicomPixelRegion right) -> bool
 ~[EGAMIX001]override Egami.Formats.Extended.Dicom.DicomPixelRegion.Equals(object obj) -> bool
 ~[EGAMIX001]override Egami.Formats.Extended.Dicom.DicomPixelRegion.ToString() -> string
+Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance.get -> float
+Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance.init -> void
+Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort.get -> int
+Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort.init -> void

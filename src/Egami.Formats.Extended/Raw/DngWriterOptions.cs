@@ -18,7 +18,12 @@ public enum DngCompression
     /// <summary>Deflate (compression 8) with TIFF's horizontal predictor for integers and its floating-point predictor for floats.</summary>
     Deflate,
 
-    /// <summary>Lossless JPEG XL (compression 52546), from DNG 1.7: small files that readers older than DNG 1.7 cannot open.</summary>
+    /// <summary>
+    /// JPEG XL (compression 52546), from DNG 1.7: small files that readers older than DNG 1.7 cannot open. Lossless unless
+    /// <see cref="DngWriterOptions.JxlDistance"/> asks for lossy. A colour filter array is stored as Adobe DNG Converter stores
+    /// it: its rows and columns in fields (one per pattern row and column, DNG 1.7.1's interleave), so each tile holds samples
+    /// of one colour per field and codes as smooth gray images.
+    /// </summary>
     JpegXl,
 }
 
@@ -48,6 +53,8 @@ public enum DngPreview
 public sealed class DngWriterOptions : WriterOptions
 {
     private readonly int? _tileSize;
+    private readonly float _jxlDistance;
+    private readonly int _jxlEffort = 7;
 
     /// <summary>Gets the default options.</summary>
     public static new DngWriterOptions Default { get; } = new();
@@ -60,8 +67,9 @@ public sealed class DngWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the width and height of the raw data's tiles, a multiple of 16 from 16 to 4096, or <see langword="null"/> (the
-    /// default) for tiles near 256 pixels sized along each axis to leave the least padding past the edges, as Adobe DNG
-    /// Converter sizes them.
+    /// default) for tiles near 256 pixels (JPEG XL: near 700 for a colour filter array, 400 for LinearRaw) sized along each axis
+    /// to leave the least padding past the edges, as Adobe DNG Converter sizes them. Lossy JPEG XL pads a colour filter array to
+    /// whole tiles, each in one field.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a multiple of 16 from 16 to 4096.</exception>
     public int? TileSize
@@ -75,6 +83,46 @@ public sealed class DngWriterOptions : WriterOptions
             }
 
             _tileSize = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the JPEG XL distance <see cref="DngCompression.JpegXl"/> codes the raw data at: 0 (the default) for lossless, or 0.1
+    /// to 25 for lossy, on the scale of <see cref="Egami.Formats.Jxl.JxlWriterOptions.Distance"/>. Lossy data is written as
+    /// Adobe DNG Converter writes it: the samples of the active area are scaled to the full 16-bit range through a curve that
+    /// spends more codes on the shadows, which an OpcodeList2 MapPolynomial undoes, and a colour filter array is padded to
+    /// whole tiles of one colour each. Adobe uses 0.2 for colour filter arrays and 0.5 for LinearRaw. A colour filter array
+    /// other than a 2 × 2 one (X-Trans's 6 × 6) stays lossless, as Adobe keeps it. Other compressions ignore it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is neither 0 nor from 0.1 to 25.</exception>
+    public float JxlDistance
+    {
+        get => _jxlDistance;
+        init
+        {
+            if (!(value == 0 || (value >= 0.1f && value <= 25f)))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The JPEG XL distance is 0 (lossless) or from 0.1 to 25.");
+            }
+
+            _jxlDistance = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets how hard <see cref="DngCompression.JpegXl"/>'s encoder works, from 1 (fastest) to 9 (smallest files), the range of
+    /// DNG's JXLEffort tag, on the scale of <see cref="Egami.Formats.Jxl.JxlWriterOptions.Effort"/>. Defaults to 7, as Adobe DNG
+    /// Converter writes. Other compressions ignore it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside 1 to 9.</exception>
+    public int JxlEffort
+    {
+        get => _jxlEffort;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 9);
+            _jxlEffort = value;
         }
     }
 
