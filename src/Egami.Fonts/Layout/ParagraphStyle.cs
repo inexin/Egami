@@ -129,6 +129,14 @@ public sealed record class ParagraphStyle
     /// a custom string, or null to cut without one.</summary>
     public string? Ellipsis { get; init; } = "\u2026";
 
+    /// <summary>Gets where the ellipsis cuts the last kept line: at its end (the default), at its start, in its middle, or before a
+    /// path's file name. Only the last kept line is cut; with any position but <see cref="EllipsisPosition.End"/>, it shows the
+    /// end of the text (back to the last hard break at most) and fills the width from both ends.</summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="ellipsis-position"/>
+    /// </example>
+    public EllipsisPosition EllipsisPosition { get; init; }
+
     /// <summary>Gets the most lines laid out, or null for no limit.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
     public int? MaxLines
@@ -289,6 +297,30 @@ public enum KashidaLevel
 
     /// <summary>Up to four tatweels per word (Word's <c>highKashida</c>).</summary>
     High = 2,
+}
+
+/// <summary>Where <see cref="ParagraphStyle.Ellipsis"/> cuts the last line kept by <see cref="ParagraphStyle.MaxLines"/> or
+/// <see cref="ParagraphStyle.MaxHeight"/>.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="ellipsis-position"/>
+/// </example>
+public enum EllipsisPosition
+{
+    /// <summary>The line keeps its start and ends with the ellipsis, as CSS <c>text-overflow: ellipsis</c> and Windows
+    /// <c>DT_END_ELLIPSIS</c> cut.</summary>
+    End = 0,
+
+    /// <summary>The ellipsis starts the line and the end of the text follows it, the mirror of <see cref="End"/>.</summary>
+    Start = 1,
+
+    /// <summary>The line keeps its start and the end of the text, with the ellipsis between them: each side gets half the room,
+    /// and the start what is left over.</summary>
+    Middle = 2,
+
+    /// <summary>The end of the text from its last <c>/</c> or <c>\</c> (a file name and its separator) stays whole and the
+    /// line's start gets the rest of the room, as Windows <c>DT_PATH_ELLIPSIS</c> cuts; a file name too wide for the line cuts
+    /// as <see cref="Middle"/>.</summary>
+    Path = 3,
 }
 
 /// <summary>How lines are filled.</summary>

@@ -266,6 +266,23 @@ public sealed class MoreCommandTests : IDisposable
     }
 
     [Fact]
+    public void MontageCutsLongLabelsWhereAsked()
+    {
+        _tool.Copy(Png, "a-very-long-holiday-photo-name-0031.png");
+        _tool.Copy(Png, "another-very-long-holiday-photo-name-0032.png");
+        foreach (string at in new[] { "end", "start", "middle", "path" })
+        {
+            ToolRun run = _tool.Run("montage", "a*.png", "-o", $"sheet-{at}.png", "--tile", "60x40", "--labels", "--ellipsis-at", at);
+            Assert.Equal(0, run.Code);
+        }
+
+        Assert.False(File.ReadAllBytes(_tool.PathOf("sheet-end.png")).AsSpan().SequenceEqual(File.ReadAllBytes(_tool.PathOf("sheet-start.png"))));
+        ToolRun wrong = _tool.Run("montage", "a*.png", "-o", "x.png", "--labels", "--ellipsis-at", "left");
+        Assert.Equal(ExitCodes.Usage, wrong.Code);
+        Assert.Contains("--ellipsis-at must be", wrong.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void GifSaysWhatItCannotWrite()
     {
         string png = _tool.Copy(Png);

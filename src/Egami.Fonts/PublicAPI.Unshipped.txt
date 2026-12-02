@@ -1,5 +1,10 @@
 #nullable enable
 Egami.Fonts.FontFileKind.Eot = 6 -> Egami.Fonts.FontFileKind
+Egami.Fonts.Layout.EllipsisPosition
+Egami.Fonts.Layout.EllipsisPosition.End = 0 -> Egami.Fonts.Layout.EllipsisPosition
+Egami.Fonts.Layout.EllipsisPosition.Middle = 2 -> Egami.Fonts.Layout.EllipsisPosition
+Egami.Fonts.Layout.EllipsisPosition.Path = 3 -> Egami.Fonts.Layout.EllipsisPosition
+Egami.Fonts.Layout.EllipsisPosition.Start = 1 -> Egami.Fonts.Layout.EllipsisPosition
 Egami.Fonts.Layout.EmphasisMark
 Egami.Fonts.Layout.EmphasisMark.Circle = 2 -> Egami.Fonts.Layout.EmphasisMark
 Egami.Fonts.Layout.EmphasisMark.Custom = 6 -> Egami.Fonts.Layout.EmphasisMark
@@ -16,6 +21,8 @@ Egami.Fonts.Layout.LayoutRunKind.Emphasis = 5 -> Egami.Fonts.Layout.LayoutRunKin
 Egami.Fonts.Layout.LayoutRunKind.Ruby = 4 -> Egami.Fonts.Layout.LayoutRunKind
 Egami.Fonts.Layout.LineBreakOptions.Dictionaries.get -> Egami.Fonts.Layout.WordDictionaries?
 Egami.Fonts.Layout.LineBreakOptions.Dictionaries.init -> void
+Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition.get -> Egami.Fonts.Layout.EllipsisPosition
+Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition.init -> void
 Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks.get -> bool
 Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks.init -> void
 Egami.Fonts.Layout.ParagraphStyle.LineHeightStep.get -> float?

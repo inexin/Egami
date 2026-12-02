@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -180,6 +181,10 @@ internal sealed class LineDraft
 
     /// <summary>Whether the line ends with an ellipsis.</summary>
     public bool Ellipsized { get; init; }
+
+    /// <summary>Whether the ellipsis cuts the line at its start or inside it, so the line shows the end of the text and never
+    /// stretches.</summary>
+    public bool Spliced { get; init; }
 
     /// <summary>Whether the line ends inside a word at an automatic hyphenation point, with a hyphen.</summary>
     public bool AutoHyphen { get; init; }
@@ -1169,28 +1174,66 @@ internal sealed partial class LineBuilder
         }
 
         int contentEnd = ContentEnd(start, end);
-        List<RubyBox>? boxes = null;
-        if (_ruby is not null)
-        {
-            boxes = [];
-            _ruby.Boxes(start, contentEnd, boxes);
-            if (boxes.Count == 0)
-            {
-                boxes = null;
-            }
-            else
-            {
-                // A ruby base stays in one bidi run: the level of its first character.
-                foreach (RubyBox box in boxes)
-                {
-                    levels.AsSpan(box.Start - start, box.End - box.Start).Fill(levels[box.Start - start]);
-                }
-            }
-        }
-
+        List<RubyBox>? boxes = RubyBoxes(start, contentEnd, levels);
         List<DraftRuby>? rubies = boxes is null ? null : new(boxes.Count);
         List<DraftRun> pieces = rubies is null ? [] : new RubyPieces(rubies);
         float pen = 0;
+        AddSegment(pieces, boxes, rubies, start, end, levels, hyphen, ref pen, start, contentEnd, paragraphLevel);
+        Reorder(pieces);
+        float x = Place(pieces);
+
+        float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
+        (float ascent, float descent) = Stepped(LineMetrics(pieces, start, rubies));
+        return new LineDraft
+        {
+            Start = start,
+            End = end,
+            HardBreak = hard,
+            Runs = pieces,
+            ContentWidth = content,
+            HangWidth = Math.Max(0, x - content),
+            Ascent = ascent,
+            Descent = descent,
+            ParagraphLevel = paragraphLevel,
+            ContentEnd = contentEnd,
+            AutoHyphen = autoHyphen,
+        };
+    }
+
+    /// <summary>The ruby boxes wholly inside <c>[start, contentEnd)</c>, or null for none; each box's text takes the level of its
+    /// first character in <paramref name="levels"/> (which starts at <paramref name="start"/>), so a base stays in one bidi run.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private List<RubyBox>? RubyBoxes(int start, int contentEnd, byte[] levels)
+    {
+        if (_ruby is null)
+        {
+            return null;
+        }
+
+        List<RubyBox> boxes = [];
+        _ruby.Boxes(start, contentEnd, boxes);
+        if (boxes.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (RubyBox box in boxes)
+        {
+            levels.AsSpan(box.Start - start, box.End - box.Start).Fill(levels[box.Start - start]);
+        }
+
+        return boxes;
+    }
+
+    /// <summary>
+    /// Adds the pieces of the text <c>[start, end)</c> in logical order, <paramref name="levels"/> (from <paramref name="start"/>)
+    /// giving their bidi levels, and spaces the ruby bases of <paramref name="boxes"/> into <paramref name="rubies"/>.
+    /// <paramref name="lineStart"/> and <paramref name="contentEnd"/> are the line's edges for ruby overhang, -1 where the segment
+    /// does not touch that edge.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void AddSegment(List<DraftRun> pieces, List<RubyBox>? boxes, List<DraftRuby>? rubies, int start, int end, byte[] levels, bool hyphen, ref float pen, int lineStart, int contentEnd, int paragraphLevel)
+    {
         int i = start;
         int nextBox = 0, boxFirst = 0;
         bool cutBefore = false;
@@ -1230,12 +1273,16 @@ internal sealed partial class LineBuilder
             i = pieceEnd;
             if (boxes is not null && nextBox < boxes.Count && i == boxes[nextBox].End)
             {
-                rubies!.Add(SpaceBase(boxes[nextBox], pieces, boxFirst, ref pen, start, contentEnd, paragraphLevel));
+                rubies!.Add(SpaceBase(boxes[nextBox], pieces, boxFirst, ref pen, lineStart, contentEnd, paragraphLevel));
                 nextBox++;
             }
         }
+    }
 
-        // UAX #9 L2: reverse each sequence at or above each odd level, highest first.
+    /// <summary>UAX #9 L2: reverses each sequence of pieces at or above each odd level, highest first.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Reorder(List<DraftRun> pieces)
+    {
         if (pieces.Count > 1)
         {
             int highest = pieces.Max(p => p.Level);
@@ -1260,7 +1307,12 @@ internal sealed partial class LineBuilder
                 }
             }
         }
+    }
 
+    /// <summary>Places pieces in visual order from x = 0 and returns where the last ends.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float Place(List<DraftRun> pieces)
+    {
         float x = 0;
         foreach (DraftRun piece in pieces)
         {
@@ -1268,22 +1320,7 @@ internal sealed partial class LineBuilder
             x += piece.Advance;
         }
 
-        float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
-        (float ascent, float descent) = Stepped(LineMetrics(pieces, start, rubies));
-        return new LineDraft
-        {
-            Start = start,
-            End = end,
-            HardBreak = hard,
-            Runs = pieces,
-            ContentWidth = content,
-            HangWidth = Math.Max(0, x - content),
-            Ascent = ascent,
-            Descent = descent,
-            ParagraphLevel = paragraphLevel,
-            ContentEnd = contentEnd,
-            AutoHyphen = autoHyphen,
-        };
+        return x;
     }
 
     /// <summary>
@@ -1959,7 +1996,7 @@ internal sealed partial class LineBuilder
         bool shrink = free < -Epsilon && float.IsFinite(width) && (spaceShrink
             ? CanShrink(last) && -free <= (_paragraph.Style.SpaceShrink * ShrinkableSpaces(draft.Start, draft.ContentEnd).Width) + Epsilon
             : _paragraph.Style.LineFill == LineFill.Optimal && _paragraph.Style.OptimalLines is { ShrinkSpaces: true } && alignment == TextAlignLast.Justify);
-        if (((alignment == TextAlignLast.Justify && free > 0) || shrink) && float.IsFinite(width))
+        if (((alignment == TextAlignLast.Justify && free > 0) || shrink) && float.IsFinite(width) && !draft.Spliced)
         {
             expansion = Justify(draft, free, out tatweels, shrinkOnly: shrink && spaceShrink);
             if (expansion is not null)
@@ -2509,12 +2546,29 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>
-    /// The last kept line made room for the ellipsis: whole grapheme clusters dropped from its logical end until the text and the
-    /// ellipsis (shaped in the style of the last kept character) fit the width, and the ellipsis placed at the line's end in the
-    /// paragraph's direction. As in Chromium's line clamp, a line that has room keeps its trailing spaces before the ellipsis.
-    /// <paramref name="hidden"/> is where the hidden text starts.
+    /// The last kept line made room for the ellipsis where <see cref="ParagraphStyle.EllipsisPosition"/> puts it: at its end
+    /// (<see cref="EllipsizeEnd"/>), or at its start, in its middle or before a path's file name (<see cref="Splice"/>).
+    /// <paramref name="hiddenStart"/> and <paramref name="hiddenEnd"/> bound the hidden text.
     /// </summary>
-    public LineDraft Ellipsize(LineDraft line, float width, out int hidden)
+    public LineDraft Ellipsize(LineDraft line, float width, out int hiddenStart, out int hiddenEnd)
+    {
+        EllipsisPosition position = _paragraph.Style.EllipsisPosition;
+        if (position != EllipsisPosition.End && Splice(line, width, position, out hiddenStart, out hiddenEnd) is LineDraft spliced)
+        {
+            return spliced;
+        }
+
+        hiddenEnd = _text.Length;
+        return EllipsizeEnd(line, width, out hiddenStart);
+    }
+
+    /// <summary>
+    /// The last kept line made room for the ellipsis at its end: whole grapheme clusters dropped from its logical end until the
+    /// text and the ellipsis (shaped in the style of the last kept character) fit the width, and the ellipsis placed at the
+    /// line's end in the paragraph's direction. As in Chromium's line clamp, a line that has room keeps its trailing spaces
+    /// before the ellipsis. <paramref name="hidden"/> is where the hidden text starts.
+    /// </summary>
+    private LineDraft EllipsizeEnd(LineDraft line, float width, out int hidden)
     {
         int cut = line.End;
         while (cut > line.Start && IsHardBreakAt(cut - 1))
@@ -2523,8 +2577,7 @@ internal sealed partial class LineBuilder
         }
 
         int styleIndex = _paragraph.RichText.SpanAt(Math.Max(line.Start, cut - 1)) + 1;
-        (Font font, GlyphBuffer glyphs) = _paragraph.Ellipses![styleIndex];
-        float room = glyphs.Advance;
+        float room = _paragraph.Ellipses![styleIndex].Glyphs.Advance;
         while (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + room > width + Epsilon)
         {
             cut = PreviousGrapheme(cut, line.Start);
@@ -2534,17 +2587,44 @@ internal sealed partial class LineBuilder
         hidden = content;
         LineDraft kept = Build(line.Start, content, false, false);
         bool rtl = (kept.ParagraphLevel & 1) != 0;
+        DraftRun ellipsis = EllipsisPiece(content, styleIndex, kept.ParagraphLevel);
+        List<DraftRun> runs = kept.Rubies is { } rubies ? new RubyPieces(rubies) : new List<DraftRun>(kept.Runs.Count + 1);
+        runs.AddRange(kept.Runs);
+        runs.Insert(rtl ? 0 : runs.Count, ellipsis);
+        Place(runs);
+        (float ascent, float descent) = LineMetrics(runs, line.Start, kept.Rubies);
+        (float Ascent, float Descent) stepped = Stepped((Math.Max(ascent, line.Ascent), Math.Max(descent, line.Descent)));
+        return new LineDraft
+        {
+            Start = line.Start,
+            End = line.End,
+            HardBreak = false,
+            Runs = runs,
+            ContentWidth = Measure(line.Start, content) + ellipsis.Advance,
+            HangWidth = 0,
+            Ascent = stepped.Ascent,
+            Descent = stepped.Descent,
+            ParagraphLevel = kept.ParagraphLevel,
+            ContentEnd = content,
+            Ellipsized = true,
+        };
+    }
+
+    /// <summary>The ellipsis shaped in a style, as a glyph run of no text at <paramref name="at"/>.</summary>
+    private DraftRun EllipsisPiece(int at, int styleIndex, int level)
+    {
+        (Font font, GlyphBuffer glyphs) = _paragraph.Ellipses![styleIndex];
         ushort[] ids = new ushort[glyphs.Count];
         int[] clusters = new int[glyphs.Count];
         float[] advances = new float[glyphs.Count];
         Vector2[] offsets = new Vector2[glyphs.Count];
-        float advance = PutGlyphs(glyphs, content, ids, clusters, advances, offsets, 0);
-        DraftRun ellipsis = new()
+        float advance = PutGlyphs(glyphs, at, ids, clusters, advances, offsets, 0);
+        return new DraftRun
         {
             Kind = RunKind.Text,
-            Start = content,
+            Start = at,
             Length = 0,
-            Level = kept.ParagraphLevel,
+            Level = level,
             Style = styleIndex,
             Font = font,
             Glyphs = ids,
@@ -2556,32 +2636,271 @@ internal sealed partial class LineBuilder
             Script = Script.Common,
             Language = _paragraph.Styles[styleIndex].Language,
         };
-        List<DraftRun> runs = kept.Rubies is { } rubies ? new RubyPieces(rubies) : new List<DraftRun>(kept.Runs.Count + 1);
-        runs.AddRange(kept.Runs);
-        runs.Insert(rtl ? 0 : runs.Count, ellipsis);
-        float x = 0;
-        foreach (DraftRun run in runs)
+    }
+
+    /// <summary>
+    /// The last kept line cut at its start, in its middle or before a path's file name: the line's start up to
+    /// <paramref name="head"/> (nothing for <see cref="EllipsisPosition.Start"/>), the ellipsis, then the end of the text from
+    /// <paramref name="tail"/>, the two filling the width from both ends whatever the line's own wrap, in whole grapheme clusters,
+    /// ruby bases and tate-chu-yoko units. The tail goes back to the last hard break at most and leaves out the text's trailing
+    /// hard breaks and spaces; the head stops at the line's hard break. The line is ordered as if the ellipsis stood in the text
+    /// between them and UAX #9 resolved it as a neutral, so a left-to-right path in a right-to-left paragraph reads in order; at
+    /// the start the ellipsis takes the paragraph's level, as it does at the end. It is shaped in the style of the last kept
+    /// character before it (for the start, the first after it). Null when the text from the line's start fits whole, so only
+    /// trailing breaks are hidden, and the line ends with the ellipsis instead.
+    /// </summary>
+    private LineDraft? Splice(LineDraft line, float width, EllipsisPosition position, out int head, out int tail)
+    {
+        int start = line.Start;
+        int end = _text.Length;
+        while (end > start && (IsHardBreakChar(_text[end - 1]) || IsHangingSpace(_text[end - 1])))
         {
-            run.X = x;
-            x += run.Advance;
+            end--;
         }
 
-        (float ascent, float descent) = LineMetrics(runs, line.Start, kept.Rubies);
+        int floor = end;
+        while (floor > start && !IsHardBreakChar(_text[floor - 1]))
+        {
+            floor--;
+        }
+
+        List<int> bounds = UnitBoundaries(floor, end, width);
+        int styleIndex = EllipsisStyle(position, start, start, end, end);
+        head = start;
+        tail = end;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            // The ellipsis takes the style next to the cut, which the cut decides: cut again when that style's is wider.
+            float room = _paragraph.Ellipses![styleIndex].Glyphs.Advance;
+            (head, tail) = Cut(position, start, end, float.IsFinite(width) ? width - room : float.PositiveInfinity, bounds);
+            int chosen = EllipsisStyle(position, start, head, tail, end);
+            bool fits = _paragraph.Ellipses[chosen].Glyphs.Advance <= room + Epsilon;
+            styleIndex = chosen;
+            if (fits)
+            {
+                break;
+            }
+        }
+
+        if (tail <= head)
+        {
+            return null;
+        }
+
+        while (true)
+        {
+            LineDraft draft = Assemble(line, head, tail, end, position == EllipsisPosition.Start, styleIndex);
+            if (!float.IsFinite(width) || draft.ContentWidth <= width + Epsilon)
+            {
+                return draft;
+            }
+
+            // A tab in the tail advances from where the head and the ellipsis leave the pen, which the cut could not know: drop a
+            // cluster (the head's first for a path, to keep its file name) and try again.
+            if (tail < end && (position != EllipsisPosition.Path || head == start))
+            {
+                tail = bounds[bounds.BinarySearch(tail) + 1];
+            }
+            else if (head > start)
+            {
+                do
+                {
+                    head = PreviousGrapheme(head, start);
+                }
+                while (head > start && SplitsUnit(head));
+            }
+            else
+            {
+                return draft;
+            }
+        }
+    }
+
+    /// <summary>The line of the head <c>[line.Start, head)</c>, the ellipsis and the tail <c>[tail, end)</c>, ordered as if the
+    /// ellipsis stood in the text between them (at the paragraph's level when it starts the line).</summary>
+    private LineDraft Assemble(LineDraft line, int head, int tail, int end, bool atStart, int styleIndex)
+    {
+        int start = line.Start;
+        int paragraphLevel = _paragraph.Bidi.ParagraphLevelAt(start);
+        int headLength = head - start;
+        char[] shown = new char[headLength + 1 + end - tail];
+        _text.AsSpan(start, headLength).CopyTo(shown);
+        shown[headLength] = (char)0x2026;
+        _text.AsSpan(tail, end - tail).CopyTo(shown.AsSpan(headLength + 1));
+        byte[] levels;
+        using (BidiResult resolved = Unicode.Bidi.Resolve(shown, (paragraphLevel & 1) != 0 ? TextDirection.RightToLeft : TextDirection.LeftToRight))
+        {
+            levels = resolved.Levels.ToArray();
+            BidiResolver.ApplyLineRule(resolved.Classes, levels, paragraphLevel);
+        }
+
+        byte[] headLevels = levels[..headLength];
+        byte[] tailLevels = levels[(headLength + 1)..];
+        int ellipsisLevel = atStart ? paragraphLevel : levels[headLength];
+        List<RubyBox>? headBoxes = RubyBoxes(start, head, headLevels);
+        List<RubyBox>? tailBoxes = RubyBoxes(tail, end, tailLevels);
+        int boxes = (headBoxes?.Count ?? 0) + (tailBoxes?.Count ?? 0);
+        List<DraftRuby>? rubies = boxes == 0 ? null : new(boxes);
+        List<DraftRun> pieces = rubies is null ? [] : new RubyPieces(rubies);
+        float pen = 0;
+        AddSegment(pieces, headBoxes, rubies, start, head, headLevels, false, ref pen, start, -1, paragraphLevel);
+        DraftRun ellipsis = EllipsisPiece(head, styleIndex, ellipsisLevel);
+        pieces.Add(ellipsis);
+        pen += ellipsis.Advance;
+        AddSegment(pieces, tailBoxes, rubies, tail, end, tailLevels, false, ref pen, -1, end, paragraphLevel);
+        Reorder(pieces);
+        float x = Place(pieces);
+        (float ascent, float descent) = LineMetrics(pieces, start, rubies);
         (float Ascent, float Descent) stepped = Stepped((Math.Max(ascent, line.Ascent), Math.Max(descent, line.Descent)));
         return new LineDraft
         {
-            Start = line.Start,
-            End = line.End,
+            Start = start,
+            End = _text.Length,
             HardBreak = false,
-            Runs = runs,
-            ContentWidth = Measure(line.Start, content) + advance,
+            Runs = pieces,
+            ContentWidth = x,
             HangWidth = 0,
             Ascent = stepped.Ascent,
             Descent = stepped.Descent,
-            ParagraphLevel = kept.ParagraphLevel,
-            ContentEnd = content,
+            ParagraphLevel = paragraphLevel,
+            ContentEnd = end,
             Ellipsized = true,
+            Spliced = true,
         };
+    }
+
+    /// <summary>The style index the ellipsis takes: the last kept character's before it, or for
+    /// <see cref="EllipsisPosition.Start"/> the first kept one's after it; the other side's when that side keeps nothing.</summary>
+    private int EllipsisStyle(EllipsisPosition position, int start, int head, int tail, int end)
+    {
+        int at = position == EllipsisPosition.Start
+            ? (tail < end ? tail : Math.Max(start, tail - 1))
+            : (head > start ? head - 1 : tail < end ? tail : start);
+        return _paragraph.RichText.SpanAt(at) + 1;
+    }
+
+    /// <summary>
+    /// The grapheme cluster boundaries in <c>[floor, end]</c> that split no ruby base or tate-chu-yoko unit, in order; for a finite
+    /// <paramref name="width"/> only those the tail can reach. The tail is never wider than the line, so the walk starts where the
+    /// text to the end is surely wider, moved back to a boundary between two ASCII characters (always one, but within CR LF).
+    /// </summary>
+    private List<int> UnitBoundaries(int floor, int end, float width)
+    {
+        int from = floor;
+        if (float.IsFinite(width))
+        {
+            float[] prefix = _m.Prefix;
+            float limit = (2 * width) + 100;
+            from = end;
+            while (from > floor && prefix[end] - prefix[from] <= limit)
+            {
+                from--;
+            }
+
+            while (from > floor && !(_text[from] < 0x80 && _text[from - 1] < 0x80 && !(_text[from - 1] == '\r' && _text[from] == '\n')))
+            {
+                from--;
+            }
+        }
+
+        List<int> bounds = [];
+        for (int g = from; g < end; g = TextSegmenter.NextGraphemeBoundary(_text, g))
+        {
+            if (g == floor || !SplitsUnit(g))
+            {
+                bounds.Add(g);
+            }
+        }
+
+        bounds.Add(end);
+        return bounds;
+    }
+
+    private bool SplitsUnit(int index) => (_ruby is not null && _ruby.SplitsUnit(index)) || (_paragraph.Combine is { } combine && combine.Splits(index));
+
+    /// <summary>Where the head ends and the tail starts for a position, the ellipsis's width taken off the width
+    /// (<paramref name="budget"/>).</summary>
+    private (int Head, int Tail) Cut(EllipsisPosition position, int start, int end, float budget, List<int> bounds)
+    {
+        if (position == EllipsisPosition.Start)
+        {
+            return (start, GrowTail(bounds, end, budget, start));
+        }
+
+        if (position == EllipsisPosition.Path && FileNameStart(bounds, end) is int name && Measure(name, end) <= budget + Epsilon)
+        {
+            // The file name stays whole and the head gets the rest, as DT_PATH_ELLIPSIS cuts.
+            return (GrowHead(start, name, budget - Measure(name, end)).End, name);
+        }
+
+        // Half the room each, the head taking what the tail leaves; when a hard break or the tail stops the head first, the tail
+        // takes the rest.
+        int tail = GrowTail(bounds, end, budget / 2, start);
+        (int head, bool full) = GrowHead(start, tail, budget - Measure(tail, end));
+        if (!full)
+        {
+            tail = GrowTail(bounds, end, budget - Measure(start, head), head);
+        }
+
+        return (head, tail);
+    }
+
+    /// <summary>The furthest grapheme boundary up to <paramref name="max"/> that splits no unit, at which the text from
+    /// <paramref name="start"/> is at most <paramref name="limit"/> wide, never past a hard break; and whether the width stopped it.</summary>
+    private (int End, bool Full) GrowHead(int start, int max, float limit)
+    {
+        int g = start;
+        while (g < max && !IsHardBreakAt(g))
+        {
+            int next = NextBreakableGrapheme(g);
+            if (next > max)
+            {
+                return (g, false);
+            }
+
+            if (Measure(start, next) > limit + Epsilon)
+            {
+                return (g, true);
+            }
+
+            g = next;
+        }
+
+        return (g, false);
+    }
+
+    /// <summary>The earliest boundary of <paramref name="bounds"/>, not before <paramref name="min"/>, from which the text to
+    /// <paramref name="end"/> is at most <paramref name="limit"/> wide.</summary>
+    private int GrowTail(List<int> bounds, int end, float limit, int min)
+    {
+        int tail = end;
+        for (int k = bounds.Count - 2; k >= 0; k--)
+        {
+            int b = bounds[k];
+            if (b < min || Measure(b, end) > limit + Epsilon)
+            {
+                break;
+            }
+
+            tail = b;
+        }
+
+        return tail;
+    }
+
+    /// <summary>Where the text's last <c>/</c> or <c>\</c> starts its file name, when that is one of <paramref name="bounds"/>;
+    /// null when there is none.</summary>
+    private int? FileNameStart(List<int> bounds, int end)
+    {
+        for (int i = end - 1; i >= bounds[0]; i--)
+        {
+            if (_text[i] is '/' or '\\')
+            {
+                return bounds.BinarySearch(i) >= 0 ? i : null;
+            }
+        }
+
+        return null;
     }
 
     private int PreviousGrapheme(int index, int floor)

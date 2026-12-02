@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Egami.Fonts;
 using Egami.Fonts.Layout;
+using Egami.Fonts.Unicode;
 using Egami.Pixels;
 
 namespace Egami.Drawing;
@@ -40,7 +41,8 @@ public abstract partial class Canvas
     /// ruby and emphasis marks (<see cref="TextLine.AnnotationRuns"/>, ruby in its ruby style's paint, marks in their
     /// <see cref="TextEmphasis"/> paint or color, else the text's), then line-throughs. Each run uses its style's <see cref="TextStyle.Paint"/> or <see cref="TextStyle.Color"/> (black when
     /// neither is set), each decoration its own paint or color. Lines outside <paramref name="visibleRect"/> and the clip are
-    /// skipped. An ellipsis is drawn as marked content whose ActualText is the text it stands for on its line, and a soft
+    /// skipped. An ellipsis is drawn as marked content whose ActualText is the text it stands for on its line (the hidden text when
+    /// <see cref="ParagraphStyle.EllipsisPosition"/> puts it at the line's start or inside it), and a soft
     /// hyphen's hyphen as one whose ActualText is the soft hyphen; an automatic hyphen (<see cref="Hyphens.Auto"/>) and the
     /// tatweels <see cref="TextJustify.Kashida"/> put in as one whose ActualText is empty, so text extracted from a PDF stays
     /// the paragraph's.
@@ -208,9 +210,12 @@ public abstract partial class Canvas
             Paint paint = PaintOf(style.Paint, style.Color ?? new Rgba8(0, 0, 0, 255));
             if (line.Ellipsized && run.Length == 0)
             {
-                // The ellipsis stands for the rest of its line's text.
+                // The ellipsis stands for the rest of its line's text, or at the line's start or inside it, for the hidden text.
                 int end = Math.Max(run.Start, line.Start + line.Length);
-                BeginMarkedContent(new MarkedContent("Span") { ActualText = paragraph.Text[run.Start..end] });
+                string actual = paragraph.Style.EllipsisPosition != EllipsisPosition.End && layout.HiddenRange is TextSegment hidden
+                    ? paragraph.Text.Substring(hidden.Start, hidden.Length)
+                    : paragraph.Text[run.Start..end];
+                BeginMarkedContent(new MarkedContent("Span") { ActualText = actual });
                 OnDrawGlyphRun(glyphs, origin, paint);
                 EndMarkedContent();
             }

@@ -138,11 +138,12 @@ internal static class DrawingCommands
         Option<bool> labels = new("--labels") { Description = "Write each file's name under its image." };
         Option<string?> font = new("--font") { Description = "The label font: a file, an installed family, or sans-serif, serif or monospace.", HelpName = "font" };
         Option<float> labelSize = new("--label-size") { Description = "The label size in pixels.", HelpName = "pixels", DefaultValueFactory = _ => 13 };
+        Option<string> ellipsisAt = new("--ellipsis-at") { Description = "Where a label too wide for its tile is cut with \"...\": middle (the default), end, start, or path (the part after the last / or \\ stays whole).", HelpName = "end|start|middle|path", DefaultValueFactory = _ => "middle" };
         Option<string[]> set = new("--set") { Description = "Writer settings as fmt.key=value.", HelpName = "fmt.key=value" };
         Option<int?> quality = new("--quality") { Description = "Lossy quality from 0 to 100.", HelpName = "0-100" };
         Command command = new("montage", "Lay images out on a contact sheet: a grid of tiles, optionally labeled with their file names.");
         command.Arguments.Add(inputs);
-        foreach (Option option in (Option[])[output, format, columns, tile, spacing, background, labels, font, labelSize, set, quality])
+        foreach (Option option in (Option[])[output, format, columns, tile, spacing, background, labels, font, labelSize, ellipsisAt, set, quality])
         {
             command.Options.Add(option);
         }
@@ -167,6 +168,14 @@ internal static class DrawingCommands
             bool labeled = result.GetValue(labels);
             FontFamily? family = labeled ? ResolveFont(session, result.GetValue(font)) : null;
             float px = Math.Clamp(result.GetValue(labelSize), 4, 200);
+            EllipsisPosition cutAt = result.GetValue(ellipsisAt)?.ToLowerInvariant() switch
+            {
+                "end" => EllipsisPosition.End,
+                "start" => EllipsisPosition.Start,
+                "middle" or null => EllipsisPosition.Middle,
+                "path" => EllipsisPosition.Path,
+                _ => throw new UsageException("--ellipsis-at must be end, start, middle or path."),
+            };
             int labelHeight = labeled ? (int)MathF.Ceiling(px * 1.6f) : 0;
             List<Raster> tiles = [];
             try
@@ -186,8 +195,9 @@ internal static class DrawingCommands
                             Align = TextAlign.Center,
                             MaxLines = 1,
                             Ellipsis = "...",
+                            EllipsisPosition = cutAt,
                         };
-                        canvas.DrawText(Fit(System.IO.Path.GetFileName(file.Path ?? file.Display), style, cell.Width - 4), new RectF(2, cell.Height, cell.Width - 4, labelHeight), style, VerticalAlign.Center);
+                        canvas.DrawText(System.IO.Path.GetFileName(file.Path ?? file.Display), new RectF(2, cell.Height, cell.Width - 4, labelHeight), style, VerticalAlign.Center);
                     }
 
                     tiles.Add(tileImage);
@@ -306,21 +316,6 @@ internal static class DrawingCommands
             Anchor.BottomRight => (right, bottom),
             _ => (centerX, centerY),
         };
-    }
-
-    /// <summary>A label shortened in the middle (<c>holi...0031.jpg</c>) until it fits the width.</summary>
-    private static string Fit(string label, ParagraphStyle style, float width)
-    {
-        string text = label;
-        int keep = label.Length;
-        while (keep > 4 && Paragraph.Create(text, style).Layout(float.PositiveInfinity).LongestLine > width)
-        {
-            keep--;
-            int head = (keep + 1) / 2;
-            text = string.Concat(label.AsSpan(0, head), "...", label.AsSpan(label.Length - (keep - head)));
-        }
-
-        return text;
     }
 
     private static float Opacity(float value)

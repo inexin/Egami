@@ -139,7 +139,11 @@ public sealed partial class TextLayout
         Cell hit = point.X < cells[0].Left ? cells[0] : point.X >= cells[^1].Right ? cells[^1] : cells.FirstOrDefault(c => point.X < c.Right, cells[^1]);
         if (hit.Ellipsis)
         {
-            return new TextPosition(hit.Start, TextAffinity.Upstream);
+            // An ellipsis inside the line stands for the hidden text: its trailing half gives the position after it.
+            bool trailing = (point.X < (hit.Left + hit.Right) / 2) == hit.RightToLeft;
+            return Paragraph.Style.EllipsisPosition != EllipsisPosition.End && trailing && HiddenRange is TextSegment cut
+                ? new TextPosition(cut.End)
+                : new TextPosition(hit.Start, TextAffinity.Upstream);
         }
 
         // The half of the cell the point is in picks its visual left or right edge, which is its start or end by direction.
@@ -177,7 +181,7 @@ public sealed partial class TextLayout
         }
 
         int index = position.Index;
-        if (HiddenRange is TextSegment hidden && index >= hidden.Start)
+        if (HiddenRange is TextSegment hidden && index >= hidden.Start && (index < hidden.End || hidden.End == Paragraph.Text.Length))
         {
             // Positions inside the hidden text sit at the ellipsis.
             Cell ellipsis = CellsOf(Lines.Count - 1).FirstOrDefault(c => c.Ellipsis);

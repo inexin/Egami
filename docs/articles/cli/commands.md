@@ -800,19 +800,20 @@ Arguments:
   <inputs>  The images, in order: files or globs (sorted by name).
 
 Options:
-  -o, --output <path> (REQUIRED)       The contact sheet to write.
-  -f, --format <format>                The output format, when the extension does not say.
-  -c, --columns <count>                Images per row; enough for a square sheet by default.
-  --tile <WxH>                         Each image's box; images are shrunk to fit it, never enlarged. [default: 200x200]
-  --spacing <pixels>                   The gap between tiles, in pixels. [default: 8]
-  --background <color>                 The sheet's color (white by default).
-  --labels                             Write each file's name under its image.
-  --font <font>                        The label font: a file, an installed family, or sans-serif, serif or monospace.
-  --label-size <pixels>                The label size in pixels. [default: 13]
-  --set <fmt.key=value>                Writer settings as fmt.key=value.
-  --quality <0-100>                    Lossy quality from 0 to 100.
-  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
-  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  -o, --output <path> (REQUIRED)         The contact sheet to write.
+  -f, --format <format>                  The output format, when the extension does not say.
+  -c, --columns <count>                  Images per row; enough for a square sheet by default.
+  --tile <WxH>                           Each image's box; images are shrunk to fit it, never enlarged. [default: 200x200]
+  --spacing <pixels>                     The gap between tiles, in pixels. [default: 8]
+  --background <color>                   The sheet's color (white by default).
+  --labels                               Write each file's name under its image.
+  --font <font>                          The label font: a file, an installed family, or sans-serif, serif or monospace.
+  --label-size <pixels>                  The label size in pixels. [default: 13]
+  --ellipsis-at <end|start|middle|path>  Where a label too wide for its tile is cut with "...": middle (the default), end, start, or path (the part after the last / or \ stays whole). [default: middle]
+  --set <fmt.key=value>                  Writer settings as fmt.key=value.
+  --quality <0-100>                      Lossy quality from 0 to 100.
+  --animate <fps>                        Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                            Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
 ```
 
 ## trace
