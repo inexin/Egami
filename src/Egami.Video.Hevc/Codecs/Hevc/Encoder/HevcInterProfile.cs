@@ -57,6 +57,18 @@ internal sealed record HevcInterProfile
     /// </summary>
     internal bool HalvesGate { get; init; } = true;
 
+    /// <summary>
+    /// Gets whether the asymmetric partitions (2NxnU, 2NxnD, nLx2N and nRx2N, amp_enabled_flag) are tried in coding units above
+    /// 8x8, each part's search seeded with the motion of the half on its side.
+    /// </summary>
+    internal bool Amp { get; init; }
+
+    /// <summary>
+    /// Gets whether the asymmetric partitions are tried only where the halves were: the pair of a half's direction when that half
+    /// is the best so far, both pairs when 2Nx2N is and leaves a residual; else all four wherever the unit is tried whole.
+    /// </summary>
+    internal bool AmpGate { get; init; } = true;
+
     /// <summary>Gets max_transform_hierarchy_depth_inter.</summary>
     internal int TransformDepth { get; init; } = 1;
 
@@ -84,7 +96,7 @@ internal sealed record HevcInterProfile
     /// <summary>
     /// Gets whether a CTB's coding units shallower than the co-located CTBs of the first reference of each list (the least depth
     /// they used, one less where that reference coded at a QP no higher and its mean depth is under 1.5 times its least) are split
-    /// without trying them whole. On at efforts 2 to 5: at 4 and 5 it saves 7 to 10 % of the work and a little rate.
+    /// without trying them whole. On at efforts 1 to 6: at 4 and 5 it saved 7 to 10 % of the work and a little rate.
     /// </summary>
     internal bool CoLocatedDepth { get; init; }
 
@@ -170,6 +182,15 @@ internal sealed record HevcInterProfile
         TransformSkip = true,
     };
 
+    /// <summary>The intra search of effort 6: HEIC's mode candidates of effort 5 (the transform depth stays the effort's, which the SPS states).</summary>
+    private static HevcEncoderProfile EffortFiveIntra(HevcEncoderProfile intra) => intra with { SmallCandidates = 4, LargeCandidates = 2 };
+
+    /// <summary>The intra search of effort 8: HEIC's mode candidates of effort 7.</summary>
+    private static HevcEncoderProfile EffortSevenIntra(HevcEncoderProfile intra) => intra with { SmallCandidates = 6, LargeCandidates = 3 };
+
+    /// <summary>The intra search of effort 10: HEIC's mode candidates of effort 9; HEIC's own of 10 try every mode, for no gain in video.</summary>
+    private static HevcEncoderProfile EffortNineIntra(HevcEncoderProfile intra) => intra with { SmallCandidates = 12, LargeCandidates = 6 };
+
     private static HevcInterProfile Plain(int effort) => Math.Clamp(effort, 0, 10) switch
     {
         0 => new() { MinCuLog2 = 4, MaxCuLog2 = 5, References = 1, MergeCandidates = 2, Halves = false, TransformDepth = 0, SearchRange = 16, QuarterSamples = false, SecondCandidateRatio = 0 },
@@ -177,11 +198,11 @@ internal sealed record HevcInterProfile
         2 => new() { CoLocatedDepth = true, MinCuLog2 = 4, References = 2, MergeCandidates = 3, SearchRange = 48, TransformSplit = true, Halves = false, SecondCandidateRatio = 0, Intra = LadderIntra },
         3 => new() { CoLocatedDepth = true, References = 2, MergeCandidates = 3, SearchRange = 48, TransformSplit = true, Halves = false, SecondCandidateRatio = 0, Intra = LadderIntra },
         4 => new() { CoLocatedDepth = true, TransformSplit = true, Halves = false, Intra = static intra => intra with { MostProbableCandidates = true, TransformSearch = false, MaxCuLog2 = 5 } },
-        5 => new() { CoLocatedDepth = true, BReferences = 2, References = 3, MergeCandidates = 4, TransformDepth = 2, TransformSplit = true, SquareSubpel = true, RdoqKeptOnly = false, EarlySkip = false },
-        6 => new() { BReferences = 2, References = 4, MergeCandidates = 5, TransformDepth = 2, TransformSplit = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, EarlySkip = false },
-        7 => new() { BReferences = 2, HalvesStartsOnly = false, References = 4, MergeCandidates = 5, TransformDepth = 3, TransformSplit = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 2, HalvesGate = false, EarlySkip = false },
-        8 => new() { BReferences = 2, References = 4, MergeCandidates = 5, TransformDepth = 2, TransformSplit = true, FullIntra = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 1.5, IntraGate = false, EarlySkip = false },
-        9 => new() { BReferences = 2, HalvesStartsOnly = false, References = 4, MergeCandidates = 5, TransformDepth = 3, TransformSplit = true, FullIntra = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 2, IntraGate = false, HalvesGate = false, EarlySkip = false },
-        _ => new() { BReferences = 2, HalvesStartsOnly = false, References = 4, MergeCandidates = 5, TransformDepth = 3, TransformSplit = true, FullIntra = true, SearchRange = 96, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 4, IntraGate = false, HalvesGate = false, EarlySkip = false },
+        5 => new() { CoLocatedDepth = true, TransformSplit = true, SquareSubpel = true, EarlySkip = false },
+        6 => new() { CoLocatedDepth = true, TransformSplit = true, SquareSubpel = true, RdoqKeptOnly = false, EarlySkip = false, Intra = EffortFiveIntra },
+        7 => new() { HalvesStartsOnly = false, References = 4, TransformSplit = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 2, HalvesGate = false, EarlySkip = false },
+        8 => new() { HalvesStartsOnly = false, References = 4, TransformSplit = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 2, HalvesGate = false, EarlySkip = false, Amp = true, Intra = EffortSevenIntra },
+        9 => new() { HalvesStartsOnly = false, References = 4, TransformSplit = true, FullIntra = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 2, IntraGate = false, HalvesGate = false, EarlySkip = false },
+        _ => new() { HalvesStartsOnly = false, References = 4, TransformSplit = true, FullIntra = true, SquareSubpel = true, RdoqKeptOnly = false, SplitStatistics = false, SecondCandidateRatio = 2, IntraGate = false, HalvesGate = false, EarlySkip = false, Amp = true, AmpGate = false, Intra = EffortNineIntra },
     };
 }

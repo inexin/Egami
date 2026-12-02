@@ -52,7 +52,7 @@ internal sealed class HevcMotionPredictor
         int level = _pps.Log2ParMrgLevel;
 
         int xA1 = xPb - 1, yA1 = yPb + nPbH - 1;
-        bool availableA1 = !SameMergeRegion(xPb, yPb, xA1, yA1, level) && !(partMode == HevcCodingUnit.PartNx2N && partIdx == 1)
+        bool availableA1 = !SameMergeRegion(xPb, yPb, xA1, yA1, level) && !(partMode is HevcCodingUnit.PartNx2N or HevcCodingUnit.PartnLx2N or HevcCodingUnit.PartnRx2N && partIdx == 1)
             && PbAvailable(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, xA1, yA1);
         HevcPredictionUnit a1 = availableA1 ? MotionAt(xA1, yA1) : default;
         if (availableA1)
@@ -61,7 +61,7 @@ internal sealed class HevcMotionPredictor
         }
 
         int xB1 = xPb + nPbW - 1, yB1 = yPb - 1;
-        bool availableB1 = !SameMergeRegion(xPb, yPb, xB1, yB1, level) && !(partMode == HevcCodingUnit.Part2NxN && partIdx == 1)
+        bool availableB1 = !SameMergeRegion(xPb, yPb, xB1, yB1, level) && !(partMode is HevcCodingUnit.Part2NxN or HevcCodingUnit.Part2NxnU or HevcCodingUnit.Part2NxnD && partIdx == 1)
             && PbAvailable(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, xB1, yB1);
         HevcPredictionUnit b1 = availableB1 ? MotionAt(xB1, yB1) : default;
         if (availableB1 && !(availableA1 && SameMotion(a1, b1)))

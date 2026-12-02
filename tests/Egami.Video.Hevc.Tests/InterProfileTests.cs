@@ -20,7 +20,51 @@ public sealed class InterProfileTests
         { "RdoqKeptOnly:false", 4 },
         { "SquareSubpel:true", 1 },
         { "TransformDepth:0", 4 },
+        { "Amp:true", 6 },
+        { "AmpGate:false", 8 },
+        { "Amp:false", 10 },
     };
+
+    [Fact]
+    public void TopEffortCodesAsymmetricPartitions()
+    {
+        // The counting build (Debug) counts the 8x8 blocks of asymmetric units; other tests running meanwhile only add to them.
+        if (!HevcEncodeStats.Enabled)
+        {
+            return;
+        }
+
+        long before = AsymmetricBlocks();
+        VideoEncoderOptions options = new()
+        {
+            Width = 160,
+            Height = 96,
+            Effort = 10,
+            KeyframeInterval = 8,
+            Hevc = new HevcEncoderOptions { AdaptiveQuantization = false },
+        };
+        (List<EncodedPacket> packets, List<ushort[]> recon, VideoTrackInfo track) = EncoderTests.Encode(options, 6, i => EncoderTests.Picture(160, 96, i, 8));
+        List<ushort[]> decoded = EncoderTests.Decode(track, packets);
+        for (int i = 0; i < decoded.Count; i++)
+        {
+            Assert.True(decoded[i].AsSpan().SequenceEqual(recon[i]), $"Frame {i} decodes differently from the encoder's reconstruction.");
+        }
+
+        EncoderTests.Dispose(packets);
+        Assert.True(AsymmetricBlocks() > before, "Effort 10 coded no asymmetric partition.");
+    }
+
+    private static long AsymmetricBlocks()
+    {
+        long[,] pictures = HevcEncodeStats.PictureSnapshot();
+        long blocks = 0;
+        for (int kind = 0; kind < pictures.GetLength(0); kind++)
+        {
+            blocks += pictures[kind, 2 + (int)HevcBlockShare.Asymmetric];
+        }
+
+        return blocks;
+    }
 
     [Theory]
     [MemberData(nameof(Settings))]

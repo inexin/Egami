@@ -132,7 +132,7 @@ internal static class HevcParameterWriter
         w.Ue((uint)(s.MaxTransformDepthInter ?? s.MaxTransformDepth)); // max_transform_hierarchy_depth_inter
         w.Ue((uint)s.MaxTransformDepth); // max_transform_hierarchy_depth_intra
         w.Flag(false); // scaling_list_enabled_flag
-        w.Flag(false); // amp_enabled_flag
+        w.Flag(s.Amp); // amp_enabled_flag
         w.Flag(s.Sao && !s.Lossless); // sample_adaptive_offset_enabled_flag
         w.Flag(false); // pcm_enabled_flag
         w.Ue(0); // num_short_term_ref_pic_sets

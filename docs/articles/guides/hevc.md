@@ -69,7 +69,7 @@ each with a default that suits most uses:
   entry (the one Apple players need) and Matroska as its codec private data.
 
 Keyframes are IDR pictures, every 10 seconds unless `KeyframeInterval` is set, and at scene cuts unless `SceneCutKeyframes` is
-off. P pictures predict from up to three earlier pictures at effort 4 (one at 0 and 1, two at 2 and 3, four from 6), with
+off. P pictures predict from up to three earlier pictures at effort 4 (one at 0 and 1, two at 2 and 3, four from 7), with
 motion search to a quarter sample, merge and skip modes, and intra blocks where they pay. B pictures predict from both sides
 and take fewer bits; they need `LatencyMode.Quality` (the default), because they are coded out of order and packets carry
 decode timestamps. A run of two or three B pictures is a pyramid whose middle picture the others predict from.
@@ -92,55 +92,54 @@ Egami's decoder, FFmpeg's and the reference decoder HM to the encoder's own reco
 The encoder is measured against x265 3.6's medium preset on four Xiph test clips (crowd_run, ducks_take_off, park_joy and
 old_town_cross at 720p, 50 frames a second, 60 frames), both tuned for PSNR. At effort 4 it needs 2.3 % fewer bits than x265
 medium for the same PSNR on average (from 8.0 % fewer on old_town_cross to 1.2 % more on park_joy), and with adaptive
-quantization on, as both encoders default to, 3.1 % fewer for the same SSIM. At effort 5 it needs 13.1 % fewer for the same
-PSNR. Against Egami's own H.264 encoder at effort 4 it saves about 12 % of the bits on average (x265 medium saves 10.3 % on
-the same clips). It is slower: on one thread, with x265 at the CRF that gives the same PSNR-Y and no adaptive quantization,
-effort 4 took 1.5 times x265 medium's CPU cycles a frame at quality 50 (1.2 to 2.3 by clip) and 1.8 times at quality 34
-(1.6 to 2.4), and 2.5 and 2.8 times its instructions, before a tuning of the efforts that added about 2 % to effort 4's
-instructions. Cycles vary by up to a third between runs on a busy machine.
+quantization on, as both encoders default to, 3.1 % fewer for the same SSIM. At effort 6 it needs 13.1 % fewer for the same
+PSNR, and at effort 10 16.9 %. Against Egami's own H.264 encoder at effort 4 it saves about 12 % of the bits on average
+(x265 medium saves 10.3 % on the same clips). It is slower: on one thread, with x265 at the CRF that gives the same PSNR-Y and no adaptive quantization,
+effort 4 took 1.8 times x265 medium's CPU cycles a frame at quality 50 (1.3 to 2.6 by clip) and 2.2 times at quality 34
+(1.9 to 3.0), and 2.8 and 3.1 times its instructions, on a quiet machine. Cycles vary by up to a third between runs on a busy
+machine.
 
 #### Speed by effort
 
 Effort trades time for size. BD-rate is against x265 medium on the same four clips over four qualities and 60 frames, on
 PSNR-Y (adaptive quantization off) and on SSIM-Y (on): the mean of the clips and, for PSNR, the worst clip. Work is the encoder's
-instructions a frame at one thread against effort 4's (quality 50, the first 10 frames of the four clips); effort 4's time
-against x265 is above.
+instructions a frame at one thread against effort 4's (quality 50, the first 10 frames of the four clips). Cycles are the
+encoder's CPU cycles a frame at one thread against x265 medium's at the same PSNR-Y, at quality 50 and 34 (the mean of the
+clips; one run each from effort 5, three before).
 
-| Effort | BD-rate PSNR (mean) | PSNR (worst clip) | BD-rate SSIM (mean) | Work |
-|---:|---:|---:|---:|---:|
-| 0 | +108.9 % | +188.7 % | +81.1 % | 0.52 × |
-| 1 | +9.0 % | +17.3 % | +4.7 % | 0.64 × |
-| 2 | +3.6 % | +9.3 % | +1.4 % | 0.74 × |
-| 3 | −1.1 % | +1.9 % | −2.1 % | 0.86 × |
-| 4 (default) | −2.3 % | +1.2 % | −3.1 % | 1 |
-| 5 | −13.1 % | −5.6 % | −17.4 % | 2.9 × |
-| 6 | −13.7 % | −5.8 % | −16.7 % | 3.7 × |
-| 7 | −14.4 % | −5.9 % | −18.0 % | 5.0 × |
-| 8 | −15.3 % | −8.7 % | −18.0 % | 8.3 × |
-| 9 | −16.0 % | −8.8 % | −19.1 % | 10.2 × |
-| 10 | −16.1 % | −8.7 % | −19.2 % | 11.5 × or more |
-
-Efforts 9 and 10 were measured with the intra search of one effort lower (8 and 9), which they now search harder; their
-BD-rates and effort 10's work are from those runs.
+| Effort | BD-rate PSNR (mean) | PSNR (worst clip) | BD-rate SSIM (mean) | Work | Cycles vs x265 |
+|---:|---:|---:|---:|---:|---:|
+| 0 | +108.9 % | +188.7 % | +81.1 % | 0.45 × | 0.9 / 1.0 |
+| 1 | +9.0 % | +17.3 % | +4.7 % | 0.58 × | 1.1 / 1.4 |
+| 2 | +3.6 % | +9.3 % | +1.4 % | 0.69 × | 1.3 / 1.5 |
+| 3 | −1.1 % | +1.9 % | −2.1 % | 0.84 × | 1.6 / 1.8 |
+| 4 (default) | −2.3 % | +1.2 % | −3.1 % | 1 | 1.8 / 2.2 |
+| 5 | −10.6 % | −1.3 % | −15.3 % | 1.8 × | 3.0 / 3.8 |
+| 6 | −13.1 % | −5.7 % | −17.2 % | 2.9 × | 4.7 / 5.7 |
+| 7 | −14.5 % | −6.1 % | −18.2 % | 4.5 × | 8.8 / 13 |
+| 8 | −15.0 % | −6.4 % | −18.7 % | 5.7 × | 10 / 14 |
+| 9 | −16.1 % | −8.9 % | −19.2 % | 10.8 × | 20 / 30 |
+| 10 | −16.9 % | −9.4 % | −20.1 % | 12.9 × | 24 / 35 |
 
 What each effort adds:
 
 - **0**: 16x16 and 32x32 coding units, one reference, two merge candidates, no B pictures, motion to half samples only and no SAO.
 - **1**: B pictures (three between P pictures, in a pyramid), quarter-sample motion, two references, three merge candidates,
   inter coding units from 16x16 to 64x64, a CTB's units split at least as deep as the co-located ones in the references (to
-  effort 5), and the intra search's 8x8 and NxN units with RDOQ and transform skip.
+  effort 6), and the intra search's 8x8 and NxN units with RDOQ and transform skip.
 - **2**: inter transform tree splits.
 - **3**: 8x8 inter coding units.
 - **4** (default): three references, a wider search range, the second candidate coded when it is within 1.25 times the
   best, and in the intra search the most probable mode candidates and 64x64 units only without the adaptive quantizer.
-- **5**: Nx2N and 2NxN partitions, two references for B pictures, four merge candidates, transform trees two levels deep,
-  square sub-sample search, RDOQ on every trial, the block tree, and no early skip: a skipped coding unit is still split.
-- **6**: four references, five merge candidates, and every split tried.
-- **7**: transform trees three levels deep, halves searched from every start, and the second candidate coded within 2 times
-  the best.
-- **8**: intra searched in full in P and B pictures (with effort 6's transform trees and second candidates).
-- **9**: effort 7's transform trees, halves and second candidates with the full intra search.
-- **10**: a wider search range and the second candidate coded within 4 times the best.
+- **5**: Nx2N and 2NxN partitions, the block tree, square sub-sample search, and no early skip: a skipped coding unit is
+  still split.
+- **6**: RDOQ on every trial, not only on the coding kept.
+- **7**: four references, every split tried, at any depth, the halves tried wherever the unit is and searched from every
+  start, and the second candidate coded within 2 times the best.
+- **8**: asymmetric partitions (2NxnU, 2NxnD, nLx2N and nRx2N), tried where a half or a 2Nx2N unit with a residual is the best
+  so far, each part's search started from the motion of the half on its side.
+- **9**: effort 7 with intra searched in full in P and B pictures, without the asymmetric partitions.
+- **10**: effort 9 with all four asymmetric partitions tried wherever the unit is, and effort 9's intra search.
 
 tools/video/time-hevc-encoder.py and check-hevc-encoder.py in the repository repeat these measurements, and egami-compare's
 video/native/hevc-encode-gate.py runs them as release gates.

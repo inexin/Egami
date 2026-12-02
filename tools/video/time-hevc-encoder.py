@@ -456,7 +456,7 @@ def report_instr(effort, quality):
         for kind, counts in pictures.items():
             if counts["Pictures"]:
                 n = counts["Pictures"]
-                shares = ", ".join(f"{k} {counts[k] / n:.0f}" for k in ("Skip", "Merge", "Inter", "Intra"))
+                shares = ", ".join(f"{k} {counts[k] / n:.0f}" for k in ("Skip", "Merge", "Inter", "Asymmetric", "Intra") if k in counts)
                 print(f"    {kind:4s} {n:3d} pictures, {counts['Bits'] / n / 1000:7.1f} kbit, 8x8 blocks: {shares}")
         picture_counts = {"P": pictures["P"]["Pictures"], "B": pictures["Bref"]["Pictures"] + pictures["B"]["Pictures"], "I": pictures["I"]["Pictures"]}
         for kind, stats in row["stats"].items():

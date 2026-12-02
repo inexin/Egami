@@ -230,10 +230,12 @@ internal sealed partial class HevcCtuSearch
         }
 
         // The halves, seeded with 2Nx2N's vector: the better one by SATD coded in full when it is near 2Nx2N's.
-        if (profile.Halves && (!profile.HalvesGate || (bestCu.RootCbf && (!childrenTried || splitCost < bestCost))))
+        Span<InterChoice> halves = stackalloc InterChoice[2];
+        int halfCount = 0;
+        bool halvesTried = profile.Halves && (!profile.HalvesGate || (bestCu.RootCbf && (!childrenTried || splitCost < bestCost)));
+        if (halvesTried)
         {
-            Span<InterChoice> halves = stackalloc InterChoice[2];
-            int count = SearchHalves(x0, y0, log2, profile, whole, children.RefMask, ref dirty, before, halves);
+            int count = halfCount = SearchHalves(x0, y0, log2, profile, whole, children.RefMask, ref dirty, before, halves);
             current = false;
             double ratio = profile.SecondCandidateRatio;
             for (int i = 0; i < count; i++)
@@ -249,6 +251,34 @@ internal sealed partial class HevcCtuSearch
                 if (current)
                 {
                     (bestCu, bestCost, bestChoice) = (cu, cost, halves[i]);
+                    Save(best, x0, y0, size);
+                }
+            }
+        }
+
+        // The asymmetric partitions, each part seeded with the half on its side: those near 2Nx2N's rough cost coded in full.
+        if (profile.Amp && log2 > _sps.MinCbLog2Size && (halvesTried || !profile.AmpGate))
+        {
+            bool wholeResidual = bestChoice.PartMode == HevcCodingUnit.Part2Nx2N && bestCu.RootCbf;
+            bool horizontal = !profile.AmpGate || wholeResidual || bestChoice.PartMode == HevcCodingUnit.Part2NxN;
+            bool vertical = !profile.AmpGate || wholeResidual || bestChoice.PartMode == HevcCodingUnit.PartNx2N;
+            Span<InterChoice> parts = stackalloc InterChoice[4];
+            int count = SearchAmp(x0, y0, log2, profile, whole, children.RefMask, halves[..halfCount], horizontal, vertical, ref dirty, before, parts);
+            current = false;
+            double ratio = profile.SecondCandidateRatio;
+            for (int i = 0; i < count; i++)
+            {
+                if (parts[i].Cost > whole.Cost * Math.Max(ratio, 1) || (i > 0 && (ratio == 0 || parts[i].Cost > parts[0].Cost * ratio)))
+                {
+                    break;
+                }
+
+                HevcEncodeStats.Add(HevcEncodeStat.InterCandidates);
+                HevcCodingUnit cu = TryInter(x0, y0, log2, depth, flagCoded, parts[i], !profile.RdoqKeptOnly, ref dirty, before, out double cost);
+                current = cost < bestCost;
+                if (current)
+                {
+                    (bestCu, bestCost, bestChoice) = (cu, cost, parts[i]);
                     Save(best, x0, y0, size);
                 }
             }
@@ -588,6 +618,90 @@ internal sealed partial class HevcCtuSearch
         if (count == 2 && choices[1].Cost < choices[0].Cost)
         {
             (choices[0], choices[1]) = (choices[1], choices[0]);
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// The motion search of the asymmetric partitions of the directions asked for, each part seeded with the motion of the half on
+    /// its side when that half was searched (else as the halves are), in that motion's reference too; fills
+    /// <paramref name="choices"/> sorted by rough cost and gives how many there are.
+    /// </summary>
+    private int SearchAmp(int x0, int y0, int log2, HevcInterProfile profile, in InterChoice whole, int refMask, ReadOnlySpan<InterChoice> halves,
+        bool horizontal, bool vertical, ref bool dirty, HevcSnapshot before, Span<InterChoice> choices)
+    {
+        int size = 1 << log2, count = 0;
+        int seedRef = 1 << Math.Max(whole.U0.RefIdx0, 0);
+        bool b = _interContext!.B;
+        int last0 = _lastMv0, last1 = _lastMv1;
+        int mask = profile.HalvesGate ? seedRef : refMask | seedRef;
+        ReadOnlySpan<int> modes = [HevcCodingUnit.Part2NxnU, HevcCodingUnit.Part2NxnD, HevcCodingUnit.PartnLx2N, HevcCodingUnit.PartnRx2N];
+        foreach (int partMode in modes)
+        {
+            bool isHorizontal = partMode is HevcCodingUnit.Part2NxnU or HevcCodingUnit.Part2NxnD;
+            if (!(isHorizontal ? horizontal : vertical))
+            {
+                continue;
+            }
+
+            int halfMode = isHorizontal ? HevcCodingUnit.Part2NxN : HevcCodingUnit.PartNx2N;
+            int side = -1;
+            for (int i = 0; i < halves.Length; i++)
+            {
+                side = halves[i].PartMode == halfMode ? i : side;
+            }
+
+            if (dirty)
+            {
+                Restore(before, x0, y0, size);
+            }
+
+            dirty = true;
+            InterChoice choice = new() { PartMode = partMode };
+            for (int part = 0; part < 2; part++)
+            {
+                (int px, int py, int pw, int ph) = HevcCodingUnit.UnitRect(x0, y0, log2, partMode, part);
+                HevcMotionPredictor.Unit unit = new(x0, y0, size, px, py, pw, ph, part, partMode);
+                HevcPredictionUnit seedPu = side < 0 ? default : part == 0 ? halves[side].U0 : halves[side].U1;
+                long partCost;
+                HevcPredictionUnit found;
+                if (b)
+                {
+                    int seed0 = (seedPu.Flags & 1) != 0 ? seedPu.Mv0 : last0, seed1 = (seedPu.Flags & 2) != 0 ? seedPu.Mv1 : last1;
+                    found = SearchUnitB(unit, seed0, seed1, profile.HalvesMerges, profile.HalvesStartsOnly, false, out partCost, out _, out _);
+                }
+                else
+                {
+                    bool seeded = (seedPu.Flags & 1) != 0;
+                    found = SearchUnit(unit, seeded ? mask | (1 << seedPu.RefIdx0) : mask, seeded ? seedPu.Mv0 : whole.U0.Mv0, profile.HalvesMerges,
+                        out partCost, profile.HalvesStartsOnly);
+                }
+
+                choice.Cost += partCost;
+                if (part == 0)
+                {
+                    choice.U0 = found;
+                    StoreMotion(px, py, pw, ph, found);
+                }
+                else
+                {
+                    choice.U1 = found;
+                }
+            }
+
+            if (!HevcMotionPredictor.SameMotion(choice.U0, choice.U1))
+            {
+                choices[count++] = choice;
+            }
+        }
+
+        for (int i = 1; i < count; i++)
+        {
+            for (int j = i; j > 0 && choices[j].Cost < choices[j - 1].Cost; j--)
+            {
+                (choices[j], choices[j - 1]) = (choices[j - 1], choices[j]);
+            }
         }
 
         return count;
