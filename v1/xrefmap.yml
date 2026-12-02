@@ -146944,6 +146944,38 @@ references:
   isSpec: "True"
   fullName: Egami.YuvRaster.Dispose
   nameWithType: YuvRaster.Dispose
+- uid: Egami.YuvRaster.Fit(System.Int32,System.Int32,Egami.Operations.ResampleFilter,System.Boolean,System.Int32)
+  name: Fit(int, int, ResampleFilter, bool, int)
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_Fit_System_Int32_System_Int32_Egami_Operations_ResampleFilter_System_Boolean_System_Int32_
+  commentId: M:Egami.YuvRaster.Fit(System.Int32,System.Int32,Egami.Operations.ResampleFilter,System.Boolean,System.Int32)
+  name.vb: Fit(Integer, Integer, ResampleFilter, Boolean, Integer)
+  fullName: Egami.YuvRaster.Fit(int, int, Egami.Operations.ResampleFilter, bool, int)
+  fullName.vb: Egami.YuvRaster.Fit(Integer, Integer, Egami.Operations.ResampleFilter, Boolean, Integer)
+  nameWithType: YuvRaster.Fit(int, int, ResampleFilter, bool, int)
+  nameWithType.vb: YuvRaster.Fit(Integer, Integer, ResampleFilter, Boolean, Integer)
+- uid: Egami.YuvRaster.Fit*
+  name: Fit
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_Fit_
+  commentId: Overload:Egami.YuvRaster.Fit
+  isSpec: "True"
+  fullName: Egami.YuvRaster.Fit
+  nameWithType: YuvRaster.Fit
+- uid: Egami.YuvRaster.FitSize(Egami.Size,System.Int32,System.Int32,System.Boolean,System.Int32)
+  name: FitSize(Size, int, int, bool, int)
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_FitSize_Egami_Size_System_Int32_System_Int32_System_Boolean_System_Int32_
+  commentId: M:Egami.YuvRaster.FitSize(Egami.Size,System.Int32,System.Int32,System.Boolean,System.Int32)
+  name.vb: FitSize(Size, Integer, Integer, Boolean, Integer)
+  fullName: Egami.YuvRaster.FitSize(Egami.Size, int, int, bool, int)
+  fullName.vb: Egami.YuvRaster.FitSize(Egami.Size, Integer, Integer, Boolean, Integer)
+  nameWithType: YuvRaster.FitSize(Size, int, int, bool, int)
+  nameWithType.vb: YuvRaster.FitSize(Size, Integer, Integer, Boolean, Integer)
+- uid: Egami.YuvRaster.FitSize*
+  name: FitSize
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_FitSize_
+  commentId: Overload:Egami.YuvRaster.FitSize
+  isSpec: "True"
+  fullName: Egami.YuvRaster.FitSize
+  nameWithType: YuvRaster.FitSize
 - uid: Egami.YuvRaster.FlipHorizontal
   name: FlipHorizontal()
   href: api/Egami.YuvRaster.html#Egami_YuvRaster_FlipHorizontal
@@ -147410,6 +147442,24 @@ references:
   fullName.vb: Egami.YuvRaster(Of TSample).Crop
   nameWithType: YuvRaster<TSample>.Crop
   nameWithType.vb: YuvRaster(Of TSample).Crop
+- uid: Egami.YuvRaster`1.Fit(System.Int32,System.Int32,Egami.Operations.ResampleFilter,System.Boolean,System.Int32)
+  name: Fit(int, int, ResampleFilter, bool, int)
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_Fit_System_Int32_System_Int32_Egami_Operations_ResampleFilter_System_Boolean_System_Int32_
+  commentId: M:Egami.YuvRaster`1.Fit(System.Int32,System.Int32,Egami.Operations.ResampleFilter,System.Boolean,System.Int32)
+  name.vb: Fit(Integer, Integer, ResampleFilter, Boolean, Integer)
+  fullName: Egami.YuvRaster<TSample>.Fit(int, int, Egami.Operations.ResampleFilter, bool, int)
+  fullName.vb: Egami.YuvRaster(Of TSample).Fit(Integer, Integer, Egami.Operations.ResampleFilter, Boolean, Integer)
+  nameWithType: YuvRaster<TSample>.Fit(int, int, ResampleFilter, bool, int)
+  nameWithType.vb: YuvRaster(Of TSample).Fit(Integer, Integer, ResampleFilter, Boolean, Integer)
+- uid: Egami.YuvRaster`1.Fit*
+  name: Fit
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_Fit_
+  commentId: Overload:Egami.YuvRaster`1.Fit
+  isSpec: "True"
+  fullName: Egami.YuvRaster<TSample>.Fit
+  fullName.vb: Egami.YuvRaster(Of TSample).Fit
+  nameWithType: YuvRaster<TSample>.Fit
+  nameWithType.vb: YuvRaster(Of TSample).Fit
 - uid: Egami.YuvRaster`1.FlipHorizontal
   name: FlipHorizontal()
   href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_FlipHorizontal
