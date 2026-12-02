@@ -14,9 +14,9 @@ namespace Egami.Operations.Filters;
 /// 8-connected parts; each part is filled on its own, from the known pixels around it and its own filled pixels, never another
 /// part's, so parts run in parallel and the result does not depend on the thread count. In a part, Sethian's fast marching
 /// method visits the hole in order of its distance T from the edge; a pixel is filled when the march first reaches it, from the
-/// known pixels within the radius, each carried along its own gradient and weighted by direction, distance and level (the
-/// paper's dir, dst and lev). Filled values are mixed with the originals by the mask's coverage and written last. Inside a
-/// scope it runs on the whole image, the mask moving with it, and only the scope's area is kept.
+/// known pixels within the radius, each carried halfway along its own gradient and weighted by direction, distance
+/// and level (the paper's dir, dst and lev). Filled values are mixed with the originals by the mask's coverage and written
+/// last. Inside a scope it runs on the whole image, the mask moving with it, and only the scope's area is kept.
 /// </summary>
 internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, INeighbourhoodStep
 {
@@ -25,6 +25,9 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
 
     /// <summary>The largest growth.</summary>
     internal const int MaxGrow = 100;
+
+    /// <summary>The largest patch of the patch method.</summary>
+    internal const int MaxPatchSize = 31;
 
     private readonly Mask _mask;
     private readonly InpaintOptions _options;
@@ -75,6 +78,13 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
         bool[] skipped = ArrayPool<bool>.Shared.Rent(holes.Components);
         try
         {
+            if (_options.Method == InpaintMethod.Patch && PatchInpainter.Run(input, converter, holes, _options, fill))
+            {
+                skipped.AsSpan(0, holes.Components).Clear();
+                Write(input, converter, holes, fill, skipped);
+                return;
+            }
+
             long work = (long)holes.HoleCount * _disc.Count * 16;
             Chunks.Run(holes.Components, work, input.Context.MaxParallelism, (start, end) =>
             {
@@ -426,8 +436,16 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
         }
 
         /// <summary>
-        /// Fills <paramref name="i"/> from the known pixels within the radius: each known pixel q, carried to it by q's gradient,
-        /// I(q) + ∇I(q) · (p − q), weighted by dir · dst · lev; the mean is kept within the range of the pixels read.
+        /// How much of the paper's gradient term, ∇I(q) · (p − q), is added. Carried up to the radius away, a photo's pixel
+        /// differences overshoot: on Kodak's 24 photos with line holes, the whole term gives 20.9 dB inside the hole, half of it
+        /// 21.9 dB, a quarter 22.0 dB and none 21.9 dB (egami-compare's inpainting gates). Half keeps ramps and straight edges
+        /// carrying on through a hole nearly as well as the whole term.
+        /// </summary>
+        private const float GradientShare = 0.5f;
+
+        /// <summary>
+        /// Fills <paramref name="i"/> from the known pixels within the radius: each known pixel q, carried to it by half of q's
+        /// gradient, I(q) + ∇I(q) · (p − q) / 2, weighted by dir · dst · lev; the mean is kept within the range of the pixels read.
         /// </summary>
         private void Inpaint(Span<float> values, ReadOnlySpan<byte> flags, ReadOnlySpan<float> times, int i)
         {
@@ -478,7 +496,7 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
                 // p − q is (−dx, −dy): the direction term, the inverse square distance, and the level term.
                 float direction = Math.Max(Math.Abs((dx * nx) + (dy * ny)) * disc.InverseLength[k], 1e-6f);
                 float weight = direction * disc.InverseSquare[k] / (1 + Math.Abs(time - times[q]));
-                sum += (value - (gx * dx) - (gy * dy)) * weight;
+                sum += (value - (((gx * dx) + (gy * dy)) * GradientShare)) * weight;
                 total += weight;
                 low = Vector128.Min(low, value);
                 high = Vector128.Max(high, value);
