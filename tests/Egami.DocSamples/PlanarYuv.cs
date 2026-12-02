@@ -1,5 +1,6 @@
 using Egami.Formats;
 using Egami.Formats.Jpeg;
+using Egami.Metadata;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -193,12 +194,33 @@ public class PlanarYuv
         using YuvRaster<byte> screen = YuvRaster.Create(960, 540, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
         frame.ResizeTo(screen);
 
-        // Everything else (rotate, color adjustments, drawing) runs on a Raster after conversion.
+        // Everything else (turns by any angle, color adjustments, drawing) runs on a Raster after conversion.
         using Raster<Rgba8> rgb = center.ToRaster<Rgba8>();
-        rgb.Apply(ops => ops.Rotate(90));
+        rgb.Apply(ops => ops.Rotate(30));
         #endregion
 
         Assert.Equal(640, center.Width);
+    }
+
+    [Fact]
+    public void Orient()
+    {
+        #region orient
+        // A phone recorded this frame sideways; its track says how to show it (Rotate90: turn it clockwise).
+        using YuvRaster<byte> frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        ImageOrientation stored = ImageOrientation.Rotate90;
+
+        // Turn the planes upright before encoding, with no conversion to RGB: 4:2:0 chroma turns exactly.
+        using YuvRaster<byte> upright = frame.AutoOrient(stored);
+
+        // Quarter turns and mirrors directly.
+        using YuvRaster<byte> left = frame.Rotate(-90);
+        using YuvRaster<byte> mirrored = frame.FlipHorizontal();
+        #endregion
+
+        Assert.Equal((1080, 1920), (upright.Width, upright.Height));
+        Assert.Equal((1080, 1920), (left.Width, left.Height));
+        Assert.Equal(1920, mirrored.Width);
     }
 
     [Fact]
