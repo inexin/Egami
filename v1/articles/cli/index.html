@@ -93,7 +93,7 @@ WMF, EMF and <a href="../formats/extended.html">Egami.Formats.Extended</a>'s PCX
 KTX, DPX, Cineon, FITS and camera RAW included. It has three layers:</p>
 <ul>
 <li><strong>Single commands</strong> for everyday jobs: <code>info</code>, <code>convert</code>, <code>resize</code>, <code>thumbnail</code>, <code>crop</code>, <code>rotate</code>, <code>flip</code>, <code>auto-orient</code>,
-<code>compare</code>, <code>stats</code>, <code>frames</code>, <code>metadata</code>, <code>color</code>, <code>text</code>, <code>overlay</code>, <code>montage</code>, <code>trace</code>, <code>font</code> and <code>formats</code>.</li>
+<code>compare</code>, <code>stats</code>, <code>frames</code>, <code>metadata</code>, <code>color</code>, <code>text</code>, <code>overlay</code>, <code>montage</code>, <code>trace</code>, <code>font</code>, <code>dicom</code> and <code>formats</code>.</li>
 <li><strong><code>run</code></strong>, which chains any number of steps over each image. Every Egami operation is a step, and the same steps can be
 saved as a JSON workflow file.</li>
 <li><strong>Batches</strong>: every command takes many files, globs and folders, and works on several at once.</li>
@@ -371,6 +371,27 @@ egami font subset NotoSans-Regular.ttf --text-file &quot;site/**/*.html&quot; -o
 egami font subset NotoSans-Regular.ttf --unicodes U+0020-007E,U+00A0-00FF --no-layout -o latin1.woff2
 egami font subset RobotoFlex.ttf --text &quot;Headline&quot; --variation wght=800 -o headline.woff2
 egami font info NotoSans-Regular.ttf --json
+</code></pre>
+<h2 id="dicom-anonymization">DICOM anonymization</h2>
+<p><code>dicom anonymize</code> (in preview, like DICOM itself) de-identifies DICOM files with
+<a href="../formats/dicom.html#anonymization">DicomAnonymizer</a>: the PS3.15 basic profile, with the profile's options as flags. It takes
+files, globs and folders; with <code>--recursive</code> a folder gives every <code>.dcm</code>, <code>.dicom</code> or <code>.dic</code> file and every file that starts as
+DICOM does, whatever its name, but not <code>DICOMDIR</code>.</p>
+<ul>
+<li><code>--key</code> names a file whose bytes (16 or more) are the key; <code>--save-key</code> writes the random key a run drew. The same key maps
+every UID, the Patient ID pseudonym and the date shift the same way, so files of one study anonymized in several runs stay
+linked. Without either, every run draws a new key.</li>
+<li><code>--retain safe-private,uids,device-identity,institution-identity,patient-characteristics</code> keeps what those options keep, and
+<code>--dates full</code> or <code>--dates modified</code> keeps dates or shifts them all by whole days.</li>
+<li><code>--region x,y,width,height</code> (with <code>@frame</code> for one frame) blacks out burned-in text and writes the pixels again losslessly.
+A warning names each file whose pixels may still show burned-in text.</li>
+<li><code>--set PatientID=TRIAL-007</code> gives an attribute a value after the profile; <code>--keep StudyDescription</code> keeps one as it is.</li>
+</ul>
+<p>The Clean options (descriptors, structured content, graphics) need code that reads the text, so they are the library's, not
+the command's. Series often name their files alike, so <code>-o &quot;anon/{dir}/{name}.dcm&quot;</code> keeps the folders; egami refuses outputs
+that would clash.</p>
+<pre><code class="lang-sh">egami dicom anonymize study/ -r -o &quot;anon/{dir}/{name}.dcm&quot; --save-key study.key --dates modified
+egami dicom anonymize &quot;more/*.dcm&quot; -o anon-more/ --key study.key --dates modified --set PatientID=TRIAL-007
 </code></pre>
 <h2 id="other-tools">Other tools</h2>
 <p>A command egami does not know runs the program <code>egami-&lt;name&gt;</code> from the PATH with the rest of the arguments, as git does, so

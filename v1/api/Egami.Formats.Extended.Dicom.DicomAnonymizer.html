@@ -160,7 +160,8 @@ DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
 });
 
 DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
-anonymized.Save("scan-anonymized.dcm");
+// In its own transfer syntax compressed pixel data is copied as it is; the default, Explicit VR Little Endian, decodes it.
+anonymized.Save("scan-anonymized.dcm", new DicomWriterOptions { TransferSyntax = anonymized.TransferSyntax });
 foreach (EgamiDiagnostic warning in anonymized.Warnings)
 {
     Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
@@ -215,7 +216,8 @@ DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
 });
 
 DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
-anonymized.Save("scan-anonymized.dcm");
+// In its own transfer syntax compressed pixel data is copied as it is; the default, Explicit VR Little Endian, decodes it.
+anonymized.Save("scan-anonymized.dcm", new DicomWriterOptions { TransferSyntax = anonymized.TransferSyntax });
 foreach (EgamiDiagnostic warning in anonymized.Warnings)
 {
     Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
@@ -312,7 +314,7 @@ is empty or names a negative frame.</p>
 
   <h3 id="Egami_Formats_Extended_Dicom_DicomAnonymizer_Anonymize_Egami_Formats_Extended_Dicom_DicomFile_Egami_EgamiContext_" data-uid="Egami.Formats.Extended.Dicom.DicomAnonymizer.Anonymize(Egami.Formats.Extended.Dicom.DicomFile,Egami.EgamiContext)">
   Anonymize(DicomFile, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L148"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dicom/DicomAnonymizer.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a de-identified copy of a file; the file itself is not changed. Save it with
@@ -341,7 +343,8 @@ the basic action) and <code>Dicom.NoPixelData</code>.</p>
   <dl class="parameters">
     <dt><a class="xref" href="Egami.Formats.Extended.Dicom.DicomFile.html">DicomFile</a></dt>
     <dd><p>The de-identified file, with new file meta information and the transfer syntax of <code class="paramref">file</code>, or
-Explicit VR Little Endian when pixel regions were blacked out in pixel data that cannot be coded again losslessly in it.</p>
+Explicit VR Little Endian when pixel regions were blacked out in pixel data that cannot be coded again losslessly in it.
+Save it in that transfer syntax to copy compressed pixel data as it is.</p>
 </dd>
   </dl>
 
@@ -361,7 +364,8 @@ DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
 });
 
 DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
-anonymized.Save("scan-anonymized.dcm");
+// In its own transfer syntax compressed pixel data is copied as it is; the default, Explicit VR Little Endian, decodes it.
+anonymized.Save("scan-anonymized.dcm", new DicomWriterOptions { TransferSyntax = anonymized.TransferSyntax });
 foreach (EgamiDiagnostic warning in anonymized.Warnings)
 {
     Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out
@@ -439,7 +443,8 @@ DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
 });
 
 DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load("scan.dcm"));
-anonymized.Save("scan-anonymized.dcm");
+// In its own transfer syntax compressed pixel data is copied as it is; the default, Explicit VR Little Endian, decodes it.
+anonymized.Save("scan-anonymized.dcm", new DicomWriterOptions { TransferSyntax = anonymized.TransferSyntax });
 foreach (EgamiDiagnostic warning in anonymized.Warnings)
 {
     Console.WriteLine($"{warning.Id}: {warning.Message}"); // such as burned-in text that was not blacked out

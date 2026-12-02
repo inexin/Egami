@@ -389,7 +389,10 @@ version, Media Storage SOP Class and Instance UIDs from the dataset, the transfe
 from random UUIDs (PS3.5 B.2). Explicit VR Big Endian is retired and not written.</p>
 <h2 id="anonymization">Anonymization</h2>
 <p><code>DicomAnonymizer</code> de-identifies opened files by the Basic Application Level Confidentiality Profile of PS3.15 annex E:
-<code>Anonymize</code> returns a new <code>DicomFile</code>, which saves like any other; the file given is not changed. Every attribute PS3.15 table
+<code>Anonymize</code> returns a new <code>DicomFile</code>, which saves like any other; the file given is not changed. Save it in its own transfer
+syntax (<code>DicomWriterOptions.TransferSyntax = anonymized.TransferSyntax</code>) to copy compressed pixel data as it is: the default,
+Explicit VR Little Endian, decodes it, and a lossy image would be stored uncompressed. A file in the retired Explicit VR Big
+Endian keeps that syntax, which is not written; save it as Explicit VR Little Endian. Every attribute PS3.15 table
 E.1-1 lists gets its action, in the top-level dataset and in sequence items at any depth, overlay (60xx) and curve (50xx)
 groups included. Attributes the table does not list are kept, as the standard says; private attributes and group 0004 are
 removed; the file meta information is made anew. The table is read from the standard's own XML by
@@ -404,7 +407,8 @@ DicomAnonymizer anonymizer = new(new DicomAnonymizerOptions
 });
 
 DicomFile anonymized = anonymizer.Anonymize(DicomFile.Load(&quot;scan.dcm&quot;));
-anonymized.Save(&quot;scan-anonymized.dcm&quot;);
+// In its own transfer syntax compressed pixel data is copied as it is; the default, Explicit VR Little Endian, decodes it.
+anonymized.Save(&quot;scan-anonymized.dcm&quot;, new DicomWriterOptions { TransferSyntax = anonymized.TransferSyntax });
 foreach (EgamiDiagnostic warning in anonymized.Warnings)
 {
     Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;); // such as burned-in text that was not blacked out
@@ -569,6 +573,8 @@ Information Modified (<code>REMOVED</code>, <code>UNMODIFIED</code> or <code>MOD
 turns the whole dataset into UTF-8 (<code>ISO_IR 192</code>). Other warnings: <code>Dicom.CleanValue</code> (a cleaned value that does not fit its
 VR), <code>Dicom.BadDate</code> (a date to move that is not a full date; it gets the basic action) and <code>Dicom.NoPixelData</code>. The
 anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.</p>
+<p>The <code>egami</code> command runs the anonymizer over files and folders, with the options as flags and the key from a file: see
+<a href="../cli/index.html#dicom-anonymization">DICOM anonymization</a> for <code>egami dicom anonymize</code>.</p>
 <h2 id="detection-and-probing">Detection and probing</h2>
 <p>Registered with <code>WithDicom()</code>, DICOM files are found by the DICM prefix at byte 128, and <code>Raster.Probe</code> gives the size, the
 number of frames and the pixel layout a load gives. Bare datasets are
