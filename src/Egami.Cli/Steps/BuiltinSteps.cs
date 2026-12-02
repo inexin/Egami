@@ -120,19 +120,29 @@ internal static class BuiltinSteps
         return new StepInfo(
             "inpaint",
             "Inpaint",
-            "Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear (Telea's fast marching method).",
+            "Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear: by Telea's fast marching method, or by copying patches of the picture (Criminisi, Pérez and Toyama's exemplar-based method).",
             [
                 new OverloadInfo(
                 [
                     new("mask", "image", ValueParsers.Image, true, null, "The mask image, placed at the top-left corner: its gray value, or its alpha if it has alpha, is the coverage; any coverage above 0 is part of the hole.", null),
-                    new("radius", "int", ValueParsers.Int, false, "5", "How far around each hole pixel, from 1 to 50 pixels, the known pixels it is filled from lie.", null),
+                    new("radius", "int", ValueParsers.Int, false, "5", "How far around each hole pixel, from 1 to 50 pixels, the known pixels the fast method fills it from lie.", null),
                     new("grow", "int", ValueParsers.Int, false, "0", "How many pixels, 0 to 100, the hole grows by before it is filled.", null),
                     new("invert", "bool", ValueParsers.Bool, false, "false", "Fill what the mask leaves uncovered instead.", null),
+                    new("method", "choice", static text => ValueParsers.Enum<InpaintMethod>(text), false, "fast", "How the hole is filled: smoothly from its edge (fast), or with patches copied from the rest of the picture, which carries texture and edges across wide holes (patch).", Enum.GetNames<InpaintMethod>().Select(ValueParsers.Kebab).ToArray()),
+                    new("patch-size", "int", ValueParsers.Int, false, "9", "The side of the patches the patch method compares and copies, an odd number from 3 to 31 pixels.", null),
+                    new("search-radius", "int", ValueParsers.Int, false, "0", "How far, in pixels, the patch method looks for a patch; 0 looks over the whole picture.", null),
                 ]),
             ],
             static (ops, _, args) => ops.Inpaint(
                 new Mask((Raster)args[0]!, Inverted: args[3] is true),
-                new InpaintOptions { Radius = args[1] is int radius ? radius : 5, Grow = args[2] is int grow ? grow : 0 }))
+                new InpaintOptions
+                {
+                    Radius = args[1] is int radius ? radius : 5,
+                    Grow = args[2] is int grow ? grow : 0,
+                    Method = args[4] is InpaintMethod method ? method : InpaintMethod.Fast,
+                    PatchSize = args[5] is int patch ? patch : 9,
+                    SearchRadius = args[6] is int search ? search : 0,
+                }))
         {
             KeepsSize = true,
         };

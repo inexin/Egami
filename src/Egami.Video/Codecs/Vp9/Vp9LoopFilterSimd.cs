@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
@@ -14,7 +16,7 @@ namespace Egami.Video.Codecs.Vp9;
 internal static class Vp9LoopFilterSimd
 {
     /// <summary>Gets whether the vector form runs here; otherwise the scalar one does.</summary>
-    public static bool IsSupported => Sse2.IsSupported;
+    public static bool IsSupported => Simd128.IsSupported;
 
     /// <summary>Gets whether the dual filters run here: they need AVX2.</summary>
     public static bool IsDualSupported => Avx2.IsSupported && Vector256.IsHardwareAccelerated;
@@ -389,14 +391,14 @@ internal static class Vp9LoopFilterSimd
     /// <summary>Writes the transpose of the 8 by 8 bytes at <paramref name="src"/> (rows <paramref name="srcPitch"/> apart) to <paramref name="dst"/>.</summary>
     private static void TransposeBytes(ref byte src, int srcPitch, ref byte dst, int dstPitch)
     {
-        Vector128<byte> a0 = Sse2.UnpackLow(Row8(ref src, 0), Row8(ref src, srcPitch));
-        Vector128<byte> a1 = Sse2.UnpackLow(Row8(ref src, 2 * srcPitch), Row8(ref src, 3 * srcPitch));
-        Vector128<byte> a2 = Sse2.UnpackLow(Row8(ref src, 4 * srcPitch), Row8(ref src, 5 * srcPitch));
-        Vector128<byte> a3 = Sse2.UnpackLow(Row8(ref src, 6 * srcPitch), Row8(ref src, 7 * srcPitch));
-        Vector128<short> b0 = Sse2.UnpackLow(a0.AsInt16(), a1.AsInt16()), b1 = Sse2.UnpackHigh(a0.AsInt16(), a1.AsInt16());
-        Vector128<short> b2 = Sse2.UnpackLow(a2.AsInt16(), a3.AsInt16()), b3 = Sse2.UnpackHigh(a2.AsInt16(), a3.AsInt16());
-        Vector128<ulong> c0 = Sse2.UnpackLow(b0.AsInt32(), b2.AsInt32()).AsUInt64(), c1 = Sse2.UnpackHigh(b0.AsInt32(), b2.AsInt32()).AsUInt64();
-        Vector128<ulong> c2 = Sse2.UnpackLow(b1.AsInt32(), b3.AsInt32()).AsUInt64(), c3 = Sse2.UnpackHigh(b1.AsInt32(), b3.AsInt32()).AsUInt64();
+        Vector128<byte> a0 = Simd128.ZipLow(Row8(ref src, 0), Row8(ref src, srcPitch));
+        Vector128<byte> a1 = Simd128.ZipLow(Row8(ref src, 2 * srcPitch), Row8(ref src, 3 * srcPitch));
+        Vector128<byte> a2 = Simd128.ZipLow(Row8(ref src, 4 * srcPitch), Row8(ref src, 5 * srcPitch));
+        Vector128<byte> a3 = Simd128.ZipLow(Row8(ref src, 6 * srcPitch), Row8(ref src, 7 * srcPitch));
+        Vector128<short> b0 = Simd128.ZipLow(a0.AsInt16(), a1.AsInt16()), b1 = Simd128.ZipHigh(a0.AsInt16(), a1.AsInt16());
+        Vector128<short> b2 = Simd128.ZipLow(a2.AsInt16(), a3.AsInt16()), b3 = Simd128.ZipHigh(a2.AsInt16(), a3.AsInt16());
+        Vector128<ulong> c0 = Simd128.ZipLow(b0.AsInt32(), b2.AsInt32()).AsUInt64(), c1 = Simd128.ZipHigh(b0.AsInt32(), b2.AsInt32()).AsUInt64();
+        Vector128<ulong> c2 = Simd128.ZipLow(b1.AsInt32(), b3.AsInt32()).AsUInt64(), c3 = Simd128.ZipHigh(b1.AsInt32(), b3.AsInt32()).AsUInt64();
         Unsafe.WriteUnaligned(ref dst, c0.GetElement(0));
         Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, dstPitch), c0.GetElement(1));
         Unsafe.WriteUnaligned(ref Unsafe.Add(ref dst, 2 * dstPitch), c1.GetElement(0));
@@ -501,20 +503,20 @@ internal static class Vp9LoopFilterSimd
         {
             Vector128<short> r0 = Load(ref src, 0), r1 = Load(ref src, srcPitch), r2 = Load(ref src, 2 * srcPitch), r3 = Load(ref src, 3 * srcPitch);
             Vector128<short> r4 = Load(ref src, 4 * srcPitch), r5 = Load(ref src, 5 * srcPitch), r6 = Load(ref src, 6 * srcPitch), r7 = Load(ref src, 7 * srcPitch);
-            Vector128<int> a0 = Sse2.UnpackLow(r0, r1).AsInt32(), a1 = Sse2.UnpackHigh(r0, r1).AsInt32(), a2 = Sse2.UnpackLow(r2, r3).AsInt32();
-            Vector128<int> a3 = Sse2.UnpackHigh(r2, r3).AsInt32(), a4 = Sse2.UnpackLow(r4, r5).AsInt32(), a5 = Sse2.UnpackHigh(r4, r5).AsInt32();
-            Vector128<int> a6 = Sse2.UnpackLow(r6, r7).AsInt32(), a7 = Sse2.UnpackHigh(r6, r7).AsInt32();
-            Vector128<long> b0 = Sse2.UnpackLow(a0, a2).AsInt64(), b1 = Sse2.UnpackHigh(a0, a2).AsInt64(), b2 = Sse2.UnpackLow(a1, a3).AsInt64();
-            Vector128<long> b3 = Sse2.UnpackHigh(a1, a3).AsInt64(), b4 = Sse2.UnpackLow(a4, a6).AsInt64(), b5 = Sse2.UnpackHigh(a4, a6).AsInt64();
-            Vector128<long> b6 = Sse2.UnpackLow(a5, a7).AsInt64(), b7 = Sse2.UnpackHigh(a5, a7).AsInt64();
-            Store(ref dst, 0, Sse2.UnpackLow(b0, b4).AsInt16());
-            Store(ref dst, dstPitch, Sse2.UnpackHigh(b0, b4).AsInt16());
-            Store(ref dst, 2 * dstPitch, Sse2.UnpackLow(b1, b5).AsInt16());
-            Store(ref dst, 3 * dstPitch, Sse2.UnpackHigh(b1, b5).AsInt16());
-            Store(ref dst, 4 * dstPitch, Sse2.UnpackLow(b2, b6).AsInt16());
-            Store(ref dst, 5 * dstPitch, Sse2.UnpackHigh(b2, b6).AsInt16());
-            Store(ref dst, 6 * dstPitch, Sse2.UnpackLow(b3, b7).AsInt16());
-            Store(ref dst, 7 * dstPitch, Sse2.UnpackHigh(b3, b7).AsInt16());
+            Vector128<int> a0 = Simd128.ZipLow(r0, r1).AsInt32(), a1 = Simd128.ZipHigh(r0, r1).AsInt32(), a2 = Simd128.ZipLow(r2, r3).AsInt32();
+            Vector128<int> a3 = Simd128.ZipHigh(r2, r3).AsInt32(), a4 = Simd128.ZipLow(r4, r5).AsInt32(), a5 = Simd128.ZipHigh(r4, r5).AsInt32();
+            Vector128<int> a6 = Simd128.ZipLow(r6, r7).AsInt32(), a7 = Simd128.ZipHigh(r6, r7).AsInt32();
+            Vector128<long> b0 = Simd128.ZipLow(a0, a2).AsInt64(), b1 = Simd128.ZipHigh(a0, a2).AsInt64(), b2 = Simd128.ZipLow(a1, a3).AsInt64();
+            Vector128<long> b3 = Simd128.ZipHigh(a1, a3).AsInt64(), b4 = Simd128.ZipLow(a4, a6).AsInt64(), b5 = Simd128.ZipHigh(a4, a6).AsInt64();
+            Vector128<long> b6 = Simd128.ZipLow(a5, a7).AsInt64(), b7 = Simd128.ZipHigh(a5, a7).AsInt64();
+            Store(ref dst, 0, Simd128.ZipLow(b0, b4).AsInt16());
+            Store(ref dst, dstPitch, Simd128.ZipHigh(b0, b4).AsInt16());
+            Store(ref dst, 2 * dstPitch, Simd128.ZipLow(b1, b5).AsInt16());
+            Store(ref dst, 3 * dstPitch, Simd128.ZipHigh(b1, b5).AsInt16());
+            Store(ref dst, 4 * dstPitch, Simd128.ZipLow(b2, b6).AsInt16());
+            Store(ref dst, 5 * dstPitch, Simd128.ZipHigh(b2, b6).AsInt16());
+            Store(ref dst, 6 * dstPitch, Simd128.ZipLow(b3, b7).AsInt16());
+            Store(ref dst, 7 * dstPitch, Simd128.ZipHigh(b3, b7).AsInt16());
         }
     }
 }
