@@ -1,0 +1,290 @@
+{
+ "tools": "DjVuLibre 3.5.28 (Debian trixie djvulibre-bin 3.5.28-2.2), minidjvu 0.8 (Debian), Pillow",
+ "files": {
+  "text1": {
+   "commands": [
+    "cjb2 -dpi 300 text1.pbm text1.djvu"
+   ],
+   "pages": 1,
+   "sha256": "d20e7e4c8a9ae8d427f6034873152923899ee6358a1f20647b5bcb66e06132d1",
+   "references": [
+    "text1-p1.pbm.gz"
+   ]
+  },
+  "duck": {
+   "commands": [
+    "cjb2 -dpi 300 duck.pbm duck.djvu"
+   ],
+   "pages": 1,
+   "sha256": "4bfd61febfbbc1d01ce5718e5da17c28bd954451e0b21a890d577b67687b4fe2",
+   "references": [
+    "duck-p1.pbm.gz"
+   ]
+  },
+  "noise": {
+   "commands": [
+    "cjb2 -dpi 300 noise.pbm noise.djvu"
+   ],
+   "pages": 1,
+   "sha256": "6976e1f6ccc9ebc1f620efb54a5e1e2f6890202a409ae0f97a3abf85323f1887",
+   "references": [
+    "noise-p1.pbm.gz"
+   ]
+  },
+  "text2-lossy": {
+   "commands": [
+    "cjb2 -dpi 600 -lossy text2.pbm text2-lossy.djvu"
+   ],
+   "pages": 1,
+   "sha256": "2f9da5c7b394127000497e42263e60eb4b778965df59d9a213e9682e34f8ec94",
+   "references": [
+    "text2-lossy-p1.pbm.gz"
+   ]
+  },
+  "noise-rotate90ccw": {
+   "commands": [
+    "cjb2 -dpi 300 noise.pbm noise.djvu",
+    "byte 33 (INFO flags) set to 6"
+   ],
+   "pages": 1,
+   "sha256": "79e8b0b50000ce5c57fb1dad88baaf6d15a085e6956d13f3ea028b4792064b45",
+   "references": [
+    "noise-rotate90ccw-p1.pbm.gz"
+   ]
+  },
+  "noise-rotate180": {
+   "commands": [
+    "cjb2 -dpi 300 noise.pbm noise.djvu",
+    "byte 33 (INFO flags) set to 2"
+   ],
+   "pages": 1,
+   "sha256": "b512a453ddd970d502f8e885070c58865563099ebcad472cd0be3bcf62d06ef9",
+   "references": [
+    "noise-rotate180-p1.pbm.gz"
+   ]
+  },
+  "noise-rotate90cw": {
+   "commands": [
+    "cjb2 -dpi 300 noise.pbm noise.djvu",
+    "byte 33 (INFO flags) set to 5"
+   ],
+   "pages": 1,
+   "sha256": "4e567011ee1107daccaa9d1c534c7327c49b75f0d01292d45bbd9535359b80a3",
+   "references": [
+    "noise-rotate90cw-p1.pbm.gz"
+   ]
+  },
+  "text3-mmr": {
+   "commands": [
+    "Pillow: text3 saved as TIFF with compression=group4; its strip after b'MMR\\0' + width + height (>HH)",
+    "djvumake text3-mmr.djvu INFO=512,300,300 Smmr=text3.mmr"
+   ],
+   "pages": 1,
+   "sha256": "e41f9b2fdb0078b8f8ca9e66499991342c6a193e427ff70c20e4c8ee22047523",
+   "references": [
+    "text3-mmr-p1.pbm.gz"
+   ]
+  },
+  "bundled": {
+   "commands": [
+    "cjb2 -dpi 300 text2.pbm text2.djvu",
+    "djvm -c bundled.djvu text1.djvu duck.djvu text2.djvu"
+   ],
+   "pages": 3,
+   "sha256": "cba37383f3fc6afca15be2a0fc9fa60e764d38018721f665239709583fa5ed9b",
+   "references": [
+    "bundled-p1.pbm.gz",
+    "bundled-p2.pbm.gz",
+    "bundled-p3.pbm.gz"
+   ]
+  },
+  "indirect": {
+   "commands": [
+    "djvmcvt -i bundled.djvu indirect index.djvu"
+   ],
+   "pages": 3,
+   "sha256": "73e0b21e6e8db7bc8233dda6cf24bff39e0477c372b9df78d2082799a07e7de6",
+   "references": [
+    "indirect-p1.pbm.gz",
+    "indirect-p2.pbm.gz",
+    "indirect-p3.pbm.gz"
+   ]
+  },
+  "shared": {
+   "commands": [
+    "minidjvu -d 300 -p 3 text1.pbm text2.pbm text3.pbm shared.djvu"
+   ],
+   "pages": 3,
+   "sha256": "f72a302e4d2127e9faf671b65bc061bc4c7969231d39b3d88a9dda997e414896",
+   "references": [
+    "shared-p1.pbm.gz",
+    "shared-p2.pbm.gz",
+    "shared-p3.pbm.gz"
+   ]
+  },
+  "shared-indirect": {
+   "commands": [
+    "minidjvu -d 300 -p 2 -i text1.pbm text2.pbm text3.pbm index.djvu (in shared-indirect)"
+   ],
+   "pages": 3,
+   "sha256": "815cecbaee857c7ec98efabbc83e1f73e27d9b7fdc96c88771e5167f2dae9ce7",
+   "references": [
+    "shared-indirect-p1.pbm.gz",
+    "shared-indirect-p2.pbm.gz",
+    "shared-indirect-p3.pbm.gz"
+   ]
+  },
+  "shared-lossy": {
+   "commands": [
+    "minidjvu -d 300 -m -p 3 text1.pbm text2.pbm text3.pbm shared-lossy.djvu"
+   ],
+   "pages": 3,
+   "sha256": "f72a302e4d2127e9faf671b65bc061bc4c7969231d39b3d88a9dda997e414896",
+   "references": [
+    "shared-lossy-p1.pbm.gz",
+    "shared-lossy-p2.pbm.gz",
+    "shared-lossy-p3.pbm.gz"
+   ]
+  }
+ },
+ "djvudump": {
+  "bundled.djvu": [
+   "  FORM:DJVM [24173] ",
+   "    DIRM [53]         Document directory (bundled, 3 files 3 pages)",
+   "    FORM:DJVU [2259] {text1.djvu} [P1]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      Sjbz [2229]       JB2 bilevel data",
+   "    FORM:DJVU [19818] {duck.djvu} [P2]",
+   "      INFO [10]         DjVu 640x480, v24, 300 dpi, gamma=2.2",
+   "      Sjbz [19788]      JB2 bilevel data",
+   "    FORM:DJVU [2005] {text2.djvu} [P3]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      Sjbz [1975]       JB2 bilevel data"
+  ],
+  "duck.djvu": [
+   "  FORM:DJVU [19818] ",
+   "    INFO [10]         DjVu 640x480, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [19788]      JB2 bilevel data"
+  ],
+  "indirect/duck.djvu": [
+   "  FORM:DJVU [19818] ",
+   "    INFO [10]         DjVu 640x480, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [19788]      JB2 bilevel data"
+  ],
+  "indirect/index.djvu": [
+   "  FORM:DJVM [53] ",
+   "    DIRM [41]         Document directory (indirect, 3 files 3 pages)",
+   "      text1.djvu -> text1.djvu",
+   "      duck.djvu -> duck.djvu",
+   "      text2.djvu -> text2.djvu"
+  ],
+  "indirect/text1.djvu": [
+   "  FORM:DJVU [2259] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [2229]       JB2 bilevel data"
+  ],
+  "indirect/text2.djvu": [
+   "  FORM:DJVU [2005] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [1975]       JB2 bilevel data"
+  ],
+  "noise-rotate180.djvu": [
+   "  FORM:DJVU [206] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [176]        JB2 bilevel data"
+  ],
+  "noise-rotate90ccw.djvu": [
+   "  FORM:DJVU [206] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [176]        JB2 bilevel data"
+  ],
+  "noise-rotate90cw.djvu": [
+   "  FORM:DJVU [206] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [176]        JB2 bilevel data"
+  ],
+  "noise.djvu": [
+   "  FORM:DJVU [206] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [176]        JB2 bilevel data"
+  ],
+  "shared-indirect/index.djvu": [
+   "  FORM:DJVM [67] ",
+   "    DIRM [55]         Document directory (indirect, 5 files 3 pages)",
+   "      text1.iff -> text1.iff",
+   "      text1.djvu -> text1.djvu",
+   "      text2.djvu -> text2.djvu",
+   "      text3.iff -> text3.iff",
+   "      text3.djvu -> text3.djvu"
+  ],
+  "shared-indirect/text1.djvu": [
+   "  FORM:DJVU [1740] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    INCL [9]          Indirection chunk --> {text1.iff}",
+   "    Sjbz [1692]       JB2 bilevel data"
+  ],
+  "shared-indirect/text2.djvu": [
+   "  FORM:DJVU [1337] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    INCL [9]          Indirection chunk --> {text1.iff}",
+   "    Sjbz [1289]       JB2 bilevel data"
+  ],
+  "shared-indirect/text3.djvu": [
+   "  FORM:DJVU [2818] ",
+   "    INFO [10]         DjVu 512x300, v24, 300 dpi, gamma=2.2",
+   "    INCL [9]          Indirection chunk --> {text3.iff}",
+   "    Sjbz [2770]       JB2 bilevel data"
+  ],
+  "shared-lossy.djvu": [
+   "  FORM:DJVM [7031] ",
+   "    DIRM [67]         Document directory (bundled, 4 files 3 pages)",
+   "    FORM:DJVI [990] {text1.iff} [I]",
+   "      Djbz [978]        JB2 shared dictionary",
+   "    FORM:DJVU [1749] {text1.djvu} [P1]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      INCL [9]          Indirection chunk --> {text1.iff}",
+   "      Sjbz [1701]       JB2 bilevel data",
+   "    FORM:DJVU [1335] {text2.djvu} [P2]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      INCL [9]          Indirection chunk --> {text1.iff}",
+   "      Sjbz [1287]       JB2 bilevel data",
+   "    FORM:DJVU [2843] {text3.djvu} [P3]",
+   "      INFO [10]         DjVu 512x300, v24, 300 dpi, gamma=2.2",
+   "      INCL [9]          Indirection chunk --> {text1.iff}",
+   "      Sjbz [2795]       JB2 bilevel data"
+  ],
+  "shared.djvu": [
+   "  FORM:DJVM [7031] ",
+   "    DIRM [67]         Document directory (bundled, 4 files 3 pages)",
+   "    FORM:DJVI [990] {text1.iff} [I]",
+   "      Djbz [978]        JB2 shared dictionary",
+   "    FORM:DJVU [1749] {text1.djvu} [P1]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      INCL [9]          Indirection chunk --> {text1.iff}",
+   "      Sjbz [1701]       JB2 bilevel data",
+   "    FORM:DJVU [1335] {text2.djvu} [P2]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      INCL [9]          Indirection chunk --> {text1.iff}",
+   "      Sjbz [1287]       JB2 bilevel data",
+   "    FORM:DJVU [2843] {text3.djvu} [P3]",
+   "      INFO [10]         DjVu 512x300, v24, 300 dpi, gamma=2.2",
+   "      INCL [9]          Indirection chunk --> {text1.iff}",
+   "      Sjbz [2795]       JB2 bilevel data"
+  ],
+  "text1.djvu": [
+   "  FORM:DJVU [2259] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [2229]       JB2 bilevel data"
+  ],
+  "text2-lossy.djvu": [
+   "  FORM:DJVU [1885] ",
+   "    INFO [10]         DjVu 640x420, v24, 600 dpi, gamma=2.2",
+   "    Sjbz [1855]       JB2 bilevel data"
+  ],
+  "text3-mmr.djvu": [
+   "  FORM:DJVU [7480] ",
+   "    INFO [10]         DjVu 512x300, v24, 300 dpi, gamma=2.2",
+   "    Smmr [7450]       G4/MMR stencil data"
+  ]
+ }
+}

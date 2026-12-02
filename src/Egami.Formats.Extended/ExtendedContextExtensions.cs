@@ -1,5 +1,6 @@
 using Egami.Formats.Extended.Dds;
 using Egami.Formats.Extended.Dicom;
+using Egami.Formats.Extended.DjVu;
 using Egami.Formats.Extended.Dpx;
 using Egami.Formats.Extended.Farbfeld;
 using Egami.Formats.Extended.Fits;
@@ -26,7 +27,7 @@ public static class ExtendedContextExtensions
 {
     /// <summary>
     /// Returns a copy of <paramref name="context"/> with every stable format of this package registered: PCX, SGI, Sun raster,
-    /// XBM, XPM, WBMP, Farbfeld, DDS, KTX, KTX 2, JPEG-LS, camera RAW, DPX, Cineon and FITS. Formats in preview are never included; each has its own method. Call it once, for example
+    /// XBM, XPM, WBMP, Farbfeld, DDS, KTX, KTX 2, JPEG-LS, camera RAW, DPX, Cineon, FITS and DjVu. Formats in preview are never included; each has its own method. Call it once, for example
     /// <c>EgamiContext.SetDefault(new EgamiContext().WithExtendedFormats())</c> at startup.
     /// </summary>
     /// <param name="context">The context to add the formats to.</param>
@@ -38,7 +39,7 @@ public static class ExtendedContextExtensions
     public static EgamiContext WithExtendedFormats(this EgamiContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits();
+        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu();
     }
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads and writes PCX (<see cref="PcxFormat"/>).</summary>
@@ -88,6 +89,15 @@ public static class ExtendedContextExtensions
     /// <returns>The new context.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
     public static EgamiContext WithFits(this EgamiContext context) => Add(context, FitsFormat.Info);
+
+    /// <summary>Returns a copy of <paramref name="context"/> that reads DjVu documents (<see cref="DjVuFormat"/>).</summary>
+    /// <param name="context">The context to add the format to.</param>
+    /// <returns>The new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/FormatsExtended.cs" region="djvu-load"/>
+    /// </example>
+    public static EgamiContext WithDjVu(this EgamiContext context) => Add(context, DjVuFormat.Info);
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads DDS textures (<see cref="DdsFormat"/>).</summary>
     /// <param name="context">The context to add the format to.</param>

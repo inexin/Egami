@@ -1,0 +1,322 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace Egami.Formats.Extended.DjVu;
+
+/// <summary>Bytes a DjVu document is read from at offsets: the input itself, or a whole file in memory.</summary>
+internal abstract class DjVuBytes
+{
+    public abstract long Length { get; }
+
+    /// <summary>Reads exactly <paramref name="destination"/>.Length bytes at <paramref name="offset"/>, or returns false.</summary>
+    public abstract bool TryRead(long offset, Span<byte> destination);
+
+    public sealed class Memory(byte[] data, int length) : DjVuBytes
+    {
+        public override long Length => length;
+
+        public override bool TryRead(long offset, Span<byte> destination)
+        {
+            if (offset < 0 || offset > length - destination.Length)
+            {
+                return false;
+            }
+
+            data.AsSpan((int)offset, destination.Length).CopyTo(destination);
+            return true;
+        }
+    }
+
+    public sealed class Seekable(EgamiInput input) : DjVuBytes
+    {
+        public override long Length { get; } = input.Length ?? 0;
+
+        public override bool TryRead(long offset, Span<byte> destination) => input.TryReadAt(offset, destination);
+    }
+}
+
+/// <summary>One IFF chunk: its id and where its data lies.</summary>
+internal readonly record struct DjVuChunk(string Id, long Offset, int Length);
+
+/// <summary>
+/// A component file of a DjVu document (a FORM:DJVU page, a FORM:DJVI of shared data or a FORM:THUM of thumbnails): the bytes
+/// it lies in and where its FORM chunk starts there.
+/// </summary>
+internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
+{
+    public DjVuBytes Bytes { get; } = bytes;
+
+    public long Offset { get; } = offset;
+
+    public string Id { get; } = id;
+
+    /// <summary>Lists the chunks inside the component's FORM (DjVu v3 specification, 8.2.1), and its secondary id.</summary>
+    public List<DjVuChunk> Chunks(out string form)
+    {
+        Span<byte> header = stackalloc byte[12];
+        if (!Bytes.TryRead(Offset, header) || !header[..4].SequenceEqual("FORM"u8))
+        {
+            throw new InvalidDataException($"Component {Id} does not start with a FORM chunk.");
+        }
+
+        form = Encoding.ASCII.GetString(header[8..12]);
+        long end = Math.Min(Offset + 8 + BinaryPrimitives.ReadUInt32BigEndian(header[4..]), Bytes.Length);
+        List<DjVuChunk> chunks = [];
+        long at = Offset + 12;
+        while (at + 8 <= end)
+        {
+            if (!Bytes.TryRead(at, header[..8]))
+            {
+                break;
+            }
+
+            uint length = BinaryPrimitives.ReadUInt32BigEndian(header[4..]);
+            string id = Encoding.ASCII.GetString(header[..4]);
+            long available = end - at - 8;
+            chunks.Add(new DjVuChunk(id, at + 8, (int)Math.Min(Math.Min(length, available), int.MaxValue)));
+            if (length > available || chunks.Count > 100000)
+            {
+                break;
+            }
+
+            at += 8 + length + (length & 1);
+        }
+
+        return chunks;
+    }
+
+    /// <summary>Reads a chunk's data, checking the size against the load's memory budget.</summary>
+    public byte[] Read(DjVuChunk chunk, EgamiInput input)
+    {
+        input.CheckMemory(chunk.Length);
+        byte[] data = new byte[chunk.Length];
+        if (!Bytes.TryRead(chunk.Offset, data))
+        {
+            throw new InvalidDataException($"Chunk {chunk.Id} of component {Id} is cut short.");
+        }
+
+        return data;
+    }
+}
+
+/// <summary>
+/// A DjVu document: a single page (FORM:DJVU), or a multi-page one (FORM:DJVM) whose DIRM directory lists its component files,
+/// bundled in the same file or, for an indirect document, each in a file of its own beside the index.
+/// </summary>
+internal sealed class DjVuDocument
+{
+    private const int MaxComponents = 65535;
+    private readonly Dictionary<string, DjVuComponent> _components = new(StringComparer.Ordinal);
+
+    private DjVuDocument()
+    {
+    }
+
+    /// <summary>Gets the pages, in order.</summary>
+    public List<DjVuComponent> Pages { get; } = [];
+
+    /// <summary>Gets the names of an indirect document's component files that could not be read, or are missing.</summary>
+    public List<string> Missing { get; } = [];
+
+    /// <summary>Gets problems a lenient read noted while reading the directory.</summary>
+    public List<string> Problems { get; } = [];
+
+    /// <summary>Returns the component with the id, or null.</summary>
+    public DjVuComponent? Find(string id) => _components.GetValueOrDefault(id);
+
+    /// <summary>Returns whether the signature is a DjVu document Egami reads: "AT&amp;T", then a FORM:DJVU or FORM:DJVM.</summary>
+    public static bool Matches(ReadOnlySpan<byte> header)
+    {
+        return header.Length >= 16 && header[..8].SequenceEqual("AT&TFORM"u8) && (header[12..16].SequenceEqual("DJVU"u8) || header[12..16].SequenceEqual("DJVM"u8));
+    }
+
+    /// <summary>Opens the document the input holds, reading the directory but no page.</summary>
+    public static DjVuDocument Open(EgamiInput input)
+    {
+        DjVuBytes bytes;
+        if (input.Length is long)
+        {
+            bytes = new DjVuBytes.Seekable(input);
+        }
+        else
+        {
+            byte[] data = InputData.ReadToEnd(input, long.MaxValue, out int length);
+            bytes = new DjVuBytes.Memory(data, length);
+        }
+
+        Span<byte> header = stackalloc byte[16];
+        if (!bytes.TryRead(0, header) || !Matches(header))
+        {
+            throw new InvalidDataException("The data is not a DjVu document: it does not start with AT&T and a FORM:DJVU or FORM:DJVM chunk.");
+        }
+
+        DjVuDocument document = new();
+        DjVuComponent top = new(bytes, 4, "");
+        if (header[12..16].SequenceEqual("DJVU"u8))
+        {
+            document.Pages.Add(top);
+            return document;
+        }
+
+        List<DjVuChunk> chunks = top.Chunks(out _);
+        if (chunks.Count == 0 || chunks[0].Id != "DIRM")
+        {
+            throw new InvalidDataException("The multi-page DjVu document does not start with its DIRM directory.");
+        }
+
+        document.ReadDirectory(top, chunks[0], input);
+        return document;
+    }
+
+    /// <summary>Reads the DIRM chunk (8.3.2): flags and count, bundled offsets, then the BZZ-coded sizes, flags and ids.</summary>
+    private void ReadDirectory(DjVuComponent top, DjVuChunk dirm, EgamiInput input)
+    {
+        byte[] data = top.Read(dirm, input);
+        if (data.Length < 3)
+        {
+            throw new InvalidDataException("The DIRM directory is cut short.");
+        }
+
+        bool bundled = (data[0] & 0x80) != 0;
+        int count = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(1));
+        int at = 3;
+        if (count == 0 || count > MaxComponents)
+        {
+            throw new InvalidDataException("The DIRM directory lists no component file.");
+        }
+
+        long[] offsets = new long[count];
+        if (bundled)
+        {
+            if (data.Length < 3 + (4L * count))
+            {
+                throw new InvalidDataException($"The DIRM directory lists {count} files but holds fewer offsets.");
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                offsets[i] = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(at + (4 * i)));
+            }
+
+            at += 4 * count;
+        }
+
+        byte[]? table = Bzz.Decode(data, at, data.Length - at, (count * 4L) + (count * 3L * 1024), input, out byte[] partial, out string? problem);
+        table ??= partial;
+        if (problem is not null)
+        {
+            Problems.Add($"The DIRM directory's names are damaged: {problem}");
+        }
+
+        // Sizes (three bytes each), flags (one each), then the ids, with names and titles where the flags say.
+        int sizesEnd = 3 * count;
+        if (table.Length < sizesEnd + count)
+        {
+            throw new InvalidDataException("The DIRM directory's file list is cut short.");
+        }
+
+        int text = sizesEnd + count;
+        for (int i = 0; i < count; i++)
+        {
+            byte flags = table[sizesEnd + i];
+            string? id = Text(table, ref text);
+            string? name = (flags & 0x80) != 0 ? Text(table, ref text) : null;
+            if ((flags & 0x40) != 0)
+            {
+                Text(table, ref text);
+            }
+
+            if (id is null)
+            {
+                throw new InvalidDataException("The DIRM directory's file list is cut short.");
+            }
+
+            DjVuComponent? component = bundled ? Bundled(top.Bytes, offsets[i], id) : Indirect(input, name ?? id, id);
+            if (component is null)
+            {
+                if (!bundled)
+                {
+                    Missing.Add(name ?? id);
+                }
+
+                if ((flags & 0x3F) == 1)
+                {
+                    Pages.Add(new DjVuComponent(new DjVuBytes.Memory([], 0), 0, id));
+                }
+
+                continue;
+            }
+
+            _components.TryAdd(id, component);
+            if ((flags & 0x3F) == 1)
+            {
+                Pages.Add(component);
+            }
+        }
+    }
+
+    private DjVuComponent? Bundled(DjVuBytes bytes, long offset, string id)
+    {
+        Span<byte> form = stackalloc byte[4];
+        if (offset < 16 || !bytes.TryRead(offset, form) || !form.SequenceEqual("FORM"u8))
+        {
+            Problems.Add($"The DIRM offset of component {id} ({offset}) does not point at a FORM chunk.");
+            return null;
+        }
+
+        return new DjVuComponent(bytes, offset, id);
+    }
+
+    /// <summary>Reads an indirect document's component file, which must lie in the index file's own folder.</summary>
+    private static DjVuComponent? Indirect(EgamiInput input, string name, string id)
+    {
+        if (input.FilePath is not string index || Path.GetDirectoryName(Path.GetFullPath(index)) is not string folder
+            || name.Length == 0 || Path.GetFileName(name) != name || name is "." or "..")
+        {
+            return null;
+        }
+
+        string path = Path.Combine(folder, name);
+        try
+        {
+            using FileStream file = File.OpenRead(path);
+            if (file.Length < 16)
+            {
+                return null;
+            }
+
+            input.CheckMemory(file.Length);
+            byte[] data = new byte[file.Length];
+            file.ReadExactly(data);
+            int start = data.AsSpan(0, 4).SequenceEqual("AT&T"u8) ? 4 : 0;
+            return data.AsSpan(start, 4).SequenceEqual("FORM"u8) ? new DjVuComponent(new DjVuBytes.Memory(data, data.Length), start, id) : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Reads a zero-terminated UTF-8 string, or returns null when the table ends first.</summary>
+    private static string? Text(byte[] table, ref int at)
+    {
+        if (at >= table.Length)
+        {
+            return null;
+        }
+
+        int end = Array.IndexOf(table, (byte)0, at);
+        if (end < 0)
+        {
+            end = table.Length;
+        }
+
+        string text = Encoding.UTF8.GetString(table, at, end - at);
+        at = end + 1;
+        return text;
+    }
+}
