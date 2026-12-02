@@ -31081,6 +31081,36 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.DecorationShape.Top
   nameWithType: DecorationShape.Top
+- uid: Egami.Fonts.Layout.EllipsisPosition
+  name: EllipsisPosition
+  href: api/Egami.Fonts.Layout.EllipsisPosition.html
+  commentId: T:Egami.Fonts.Layout.EllipsisPosition
+  fullName: Egami.Fonts.Layout.EllipsisPosition
+  nameWithType: EllipsisPosition
+- uid: Egami.Fonts.Layout.EllipsisPosition.End
+  name: End
+  href: api/Egami.Fonts.Layout.EllipsisPosition.html#Egami_Fonts_Layout_EllipsisPosition_End
+  commentId: F:Egami.Fonts.Layout.EllipsisPosition.End
+  fullName: Egami.Fonts.Layout.EllipsisPosition.End
+  nameWithType: EllipsisPosition.End
+- uid: Egami.Fonts.Layout.EllipsisPosition.Middle
+  name: Middle
+  href: api/Egami.Fonts.Layout.EllipsisPosition.html#Egami_Fonts_Layout_EllipsisPosition_Middle
+  commentId: F:Egami.Fonts.Layout.EllipsisPosition.Middle
+  fullName: Egami.Fonts.Layout.EllipsisPosition.Middle
+  nameWithType: EllipsisPosition.Middle
+- uid: Egami.Fonts.Layout.EllipsisPosition.Path
+  name: Path
+  href: api/Egami.Fonts.Layout.EllipsisPosition.html#Egami_Fonts_Layout_EllipsisPosition_Path
+  commentId: F:Egami.Fonts.Layout.EllipsisPosition.Path
+  fullName: Egami.Fonts.Layout.EllipsisPosition.Path
+  nameWithType: EllipsisPosition.Path
+- uid: Egami.Fonts.Layout.EllipsisPosition.Start
+  name: Start
+  href: api/Egami.Fonts.Layout.EllipsisPosition.html#Egami_Fonts_Layout_EllipsisPosition_Start
+  commentId: F:Egami.Fonts.Layout.EllipsisPosition.Start
+  fullName: Egami.Fonts.Layout.EllipsisPosition.Start
+  nameWithType: EllipsisPosition.Start
 - uid: Egami.Fonts.Layout.EmphasisMark
   name: EmphasisMark
   href: api/Egami.Fonts.Layout.EmphasisMark.html
@@ -32551,6 +32581,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.Ellipsis
   nameWithType: ParagraphStyle.Ellipsis
+- uid: Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition
+  name: EllipsisPosition
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_EllipsisPosition
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition
+  fullName: Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition
+  nameWithType: ParagraphStyle.EllipsisPosition
+- uid: Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition*
+  name: EllipsisPosition
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_EllipsisPosition_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition
+  nameWithType: ParagraphStyle.EllipsisPosition
 - uid: Egami.Fonts.Layout.ParagraphStyle.Fallback
   name: Fallback
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Fallback

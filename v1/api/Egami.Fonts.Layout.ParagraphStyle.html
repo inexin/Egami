@@ -384,11 +384,62 @@ a custom string, or null to cut without one.</p>
 
 
 
+  <a id="Egami_Fonts_Layout_ParagraphStyle_EllipsisPosition_" data-uid="Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_EllipsisPosition" data-uid="Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition">
+  EllipsisPosition
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L138"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets where the ellipsis cuts the last kept line: at its end (the default), at its start, in its middle, or before a
+path's file name. Only the last kept line is cut; with any position but <a class="xref" href="Egami.Fonts.Layout.EllipsisPosition.html#Egami_Fonts_Layout_EllipsisPosition_End">End</a>, it shows the
+end of the text (back to the last hard break at most) and fills the width from both ends.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public EllipsisPosition EllipsisPosition { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.Layout.EllipsisPosition.html">EllipsisPosition</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Fonts_Layout_ParagraphStyle_EllipsisPosition_examples">Examples</h4>
+  <pre><code class="lang-csharp">// A path too long for its box keeps its file name: C:\Users\someone…\quarterly-report.pdf.
+ParagraphStyle style = new()
+{
+    DefaultStyle = new TextStyle { FontFamilies = [family], Size = 16 },
+    MaxLines = 1,
+    EllipsisPosition = EllipsisPosition.Path,
+};
+TextLayout layout = Paragraph.Create(@"C:\Users\someone\Documents\Projects\Reports\quarterly-report.pdf", style).Layout(260);
+
+// HiddenRange is the text the ellipsis stands for, here in the middle of the line.
+TextSegment hidden = layout.HiddenRange!.Value;
+string shown = layout.Paragraph.Text[..hidden.Start] + "\u2026" + layout.Paragraph.Text[hidden.End..];
+
+// Middle keeps both ends in equal shares; Start shows the end of the text after the ellipsis.
+TextLayout middle = Paragraph.Create("Annual report for the board, final version", style with { EllipsisPosition = EllipsisPosition.Middle }).Layout(200);</code></pre>
+
+
+
+
+
+
   <a id="Egami_Fonts_Layout_ParagraphStyle_Fallback_" data-uid="Egami.Fonts.Layout.ParagraphStyle.Fallback*"></a>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Fallback" data-uid="Egami.Fonts.Layout.ParagraphStyle.Fallback">
   Fallback
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L187"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L195"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the families and resolver tried after a style's own families.</p>
@@ -740,7 +791,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_LineHeightStep" data-uid="Egami.Fonts.Layout.ParagraphStyle.LineHeightStep">
   LineHeightStep
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L159"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L167"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the unit every line box's height is rounded up to a whole multiple of, in canvas units, or null to leave heights
@@ -782,7 +833,7 @@ edge is trimmed from the stepped line). In vertical writing it rounds the line's
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_MaxHeight" data-uid="Egami.Fonts.Layout.ParagraphStyle.MaxHeight">
   MaxHeight
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L142"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L150"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the height the lines must fit in, in canvas units, or null for no limit.</p>
@@ -820,7 +871,7 @@ edge is trimmed from the stepped line). In vertical writing it rounds the line's
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_MaxLines" data-uid="Egami.Fonts.Layout.ParagraphStyle.MaxLines">
   MaxLines
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L134"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most lines laid out, or null for no limit.</p>
@@ -905,7 +956,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(160);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Ruby" data-uid="Egami.Fonts.Layout.ParagraphStyle.Ruby">
   Ruby
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L194"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L202"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how the rich text's <a class="xref" href="Egami.Fonts.Layout.RichText.html#Egami_Fonts_Layout_RichText_Ruby">Ruby</a> annotations lay out.</p>
@@ -1078,7 +1129,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Strut" data-uid="Egami.Fonts.Layout.ParagraphStyle.Strut">
   Strut
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L149"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L157"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the minimum (or, with <a class="xref" href="Egami.Fonts.Layout.Strut.html#Egami_Fonts_Layout_Strut_Force">Force</a>, exact) line box every line has.</p>
@@ -1110,7 +1161,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TabSize" data-uid="Egami.Fonts.Layout.ParagraphStyle.TabSize">
   TabSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L171"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L179"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the distance between default tab stops, in spaces of the default font.</p>
@@ -1148,7 +1199,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TabStops" data-uid="Egami.Fonts.Layout.ParagraphStyle.TabStops">
   TabStops
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L178"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets explicit tab stops; past the last one, tabs fall back to <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_TabSize">TabSize</a>.</p>
@@ -1180,7 +1231,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TextOrientation" data-uid="Egami.Fonts.Layout.ParagraphStyle.TextOrientation">
   TextOrientation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L192"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how characters stand in vertical lines.</p>
@@ -1212,7 +1263,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TrimEdges" data-uid="Egami.Fonts.Layout.ParagraphStyle.TrimEdges">
   TrimEdges
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L167"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L175"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the first line's space above its ascent and the last line's below its descent are dropped
@@ -1245,7 +1296,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_WritingMode" data-uid="Egami.Fonts.Layout.ParagraphStyle.WritingMode">
   WritingMode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L181"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L189"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether lines run horizontally or vertically.</p>

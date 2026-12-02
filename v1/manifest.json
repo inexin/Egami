@@ -4855,6 +4855,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Layout.EllipsisPosition.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Layout.EllipsisPosition.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Layout.EllipsisPosition",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Layout.EllipsisPosition.yml\" sourcestartlinenumber=\"1\">Where <xref href=\"Egami.Fonts.Layout.ParagraphStyle.Ellipsis\" data-throw-if-not-resolved=\"false\"></xref> cuts the last line kept by <xref href=\"Egami.Fonts.Layout.ParagraphStyle.MaxLines\" data-throw-if-not-resolved=\"false\"></xref> or\n<xref href=\"Egami.Fonts.Layout.ParagraphStyle.MaxHeight\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.Layout.EmphasisMark.yml",
       "output": {
         ".html": {

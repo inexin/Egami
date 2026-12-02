@@ -668,7 +668,34 @@ from its end until its text and the <code>Ellipsis</code> (U+2026 by default, sh
 the ellipsis ends the line in the paragraph's direction, flagged <code>Ellipsized</code>; a line with room keeps its trailing space before
 it, as Chromium's line clamp does. A null <code>Ellipsis</code> cuts at the line's end. Ellipses sit where Chromium's <code>-webkit-line-clamp</code>
 puts them in Latin, Arabic and Chinese.</p>
-<h3 id="metrics">Metrics</h3>
+<p><code>EllipsisPosition</code> moves the cut. <code>End</code>, the default, is the cut above. <code>Start</code> puts the ellipsis first and the end of the
+text after it, the mirror of <code>End</code>; <code>Middle</code> keeps the line's start and the end of the text with the ellipsis between them,
+the tail taking at most half the room and the head the rest; <code>Path</code> keeps the text from its last <code>/</code> or <code>\</code> (the file
+name, with its separator) whole and gives the line's start the rest, as Windows <code>DT_PATH_ELLIPSIS</code> does, and cuts as
+<code>Middle</code> when the file name alone is too wide. These three cut only the last kept line, ignore where it would have wrapped
+and fill the width from both ends, in whole grapheme clusters, placeholders, ruby bases and tate-chu-yoko units; the tail
+goes back to the last hard break at most and leaves out the text's trailing breaks and spaces. The ellipsis takes the style
+of the last kept character before it (for <code>Start</code>, the first after it) and is ordered as if it stood in the text, a neutral
+to the bidi algorithm, so a Latin path in a Hebrew paragraph still reads <code>C:\Users…\report.pdf</code>. <code>HiddenRange</code> is the one
+range the ellipsis stands for and the cut line's <code>End</code> is the end of the text: carets in the hidden range sit at the
+ellipsis, a hit on its leading half gives the range's start and on its trailing half its end, selections skip it, and a
+justified paragraph never stretches the cut line.</p>
+<pre><code class="lang-csharp">// A path too long for its box keeps its file name: C:\Users\someone…\quarterly-report.pdf.
+ParagraphStyle style = new()
+{
+    DefaultStyle = new TextStyle { FontFamilies = [family], Size = 16 },
+    MaxLines = 1,
+    EllipsisPosition = EllipsisPosition.Path,
+};
+TextLayout layout = Paragraph.Create(@&quot;C:\Users\someone\Documents\Projects\Reports\quarterly-report.pdf&quot;, style).Layout(260);
+
+// HiddenRange is the text the ellipsis stands for, here in the middle of the line.
+TextSegment hidden = layout.HiddenRange!.Value;
+string shown = layout.Paragraph.Text[..hidden.Start] + &quot;\u2026&quot; + layout.Paragraph.Text[hidden.End..];
+
+// Middle keeps both ends in equal shares; Start shows the end of the text after the ellipsis.
+TextLayout middle = Paragraph.Create(&quot;Annual report for the board, final version&quot;, style with { EllipsisPosition = EllipsisPosition.Middle }).Layout(200);
+</code></pre><h3 id="metrics">Metrics</h3>
 <p>A <code>TextLayout</code> also answers how big its text is: <code>MinIntrinsicWidth</code> (CSS min-content, the widest piece that cannot break;
 <code>OverflowWrap.Anywhere</code> lowers it to the widest grapheme cluster) and <code>MaxIntrinsicWidth</code> (max-content, the widest line
 without wrapping), equal to Chromium's; <code>FirstBaseline</code> and <code>LastBaseline</code> for aligning boxes on text; <code>InkBounds</code>, the union
@@ -743,7 +770,8 @@ shadows, run backgrounds, underlines and overlines, glyphs and placeholders, the
 outside the clip or the optional visible rectangle are skipped, and a <code>PlaceholderPainter</code> draws each placeholder in its box.
 <code>Canvas.DrawText</code> into a <code>RectF</code> lays out and draws in one call, placing the lines by <code>VerticalAlign</code>, and
 <code>TextLayout.ToPath(origin)</code> gives glyphs and decorations as one <code>Path</code>. On a PDF canvas the glyph runs keep their text, and an
-ellipsis or a soft hyphen's hyphen is marked content whose ActualText is the text it stands for.</p>
+ellipsis or a soft hyphen's hyphen is marked content whose ActualText is the text it stands for (for an ellipsis at
+the start or inside the line, exactly the <code>HiddenRange</code>).</p>
 <pre><code class="lang-csharp">ParagraphStyle style = new()
 {
     DefaultStyle = new TextStyle
