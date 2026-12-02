@@ -8,7 +8,8 @@ namespace Egami.Benchmarks;
 /// <summary>
 /// The Phase 2.5.4 speed scenarios on the 4000 × 3000 benchmark photo, timed with a stopwatch at one thread and at all cores:
 /// the fastest of several runs, in milliseconds. egami-compare times the same scenarios against the other libraries; this is
-/// the quick check while a kernel changes; the lighting scenarios run on a generated 2000 × 2000 alpha logo. Run:
+/// the quick check while a kernel changes; the lighting scenarios run on a generated 2000 × 2000 alpha logo, and inpainting on
+/// the photo at 1 and 12 MP with 1 % under scratches. Run:
 /// <c>-- --time-filters [name...]</c>.
 /// </summary>
 internal static class FilterTiming
@@ -68,6 +69,16 @@ internal static class FilterTiming
         RunAll(logo, AlphaScenarios, names);
         using Raster<Rgba8> badge = Logo(1000, 1000);
         RunAll(badge, LogoScenarios, names);
+        foreach ((int width, int height) in new[] { (1000, 1000), (4000, 3000) })
+        {
+            string name = $"Inpaint-{width * height / 1_000_000}MP";
+            if (names.Length == 0 || names.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase)))
+            {
+                using Raster<Rgba8> picture = BenchImages.Photo(width, height);
+                using Raster<Gray8> scratches = InpaintBenchmarks.Scratches(width, height, 0.01, 1);
+                Report(name, picture, o => o.Inpaint(new Mask(scratches)));
+            }
+        }
     }
 
     /// <summary>Soft-edged discs and a rounded square on transparent black, so alpha has edges and slopes to light.</summary>

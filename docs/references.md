@@ -79,6 +79,12 @@ is written from these papers, with VectorCraft and VTracer as the listed
 libraries. potrace, autotrace, Inkscape, libdepixelize and their .NET ports (CsPotrace and others) are GPL and never read;
 potrace's CLI runs only as a black box in egami-compare's gates.
 
+For inpainting (hub item 2.5.9), A. Telea, "An Image Inpainting Technique Based on the Fast Marching Method" (Journal of
+Graphics Tools 9(1), 2004) is the reference for the fast method, with J. A. Sethian's fast marching method ("A fast marching
+level set method for monotonically advancing fronts", PNAS 93(4), 1996) for the order the hole fills in. The code is written
+from these papers alone: OpenCV's inpainting, G'MIC and GIMP's Resynthesizer are never read, and OpenCV runs only as a black
+box in egami-compare's gates.
+
 For DDS textures, Microsoft's DDS programming guide, the Direct3D 11 BC6H and BC7 format pages and the Khronos Data Format
 Specification (its S3TC, RGTC and BPTC chapters) are the references, with DirectXTex, Pfim, bcdec, stb_dxt and bc7enc_rdo as
 the listed libraries. ImageSharp.Textures and GIMP's DDS plug-in (GPL) are never read. Code under GPL, LGPL or AGPL, and code with no license, is never used.

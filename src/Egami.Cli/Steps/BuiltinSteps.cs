@@ -3,7 +3,10 @@ using Egami.Pixels;
 
 namespace Egami.Cli.Steps;
 
-/// <summary>The tool's own steps: <c>resize</c> with the size syntax and fit modes (Q7) and <c>flip</c> with a direction.</summary>
+/// <summary>
+/// The tool's own steps: <c>resize</c> with the size syntax and fit modes (Q7), <c>flip</c> with a direction, and
+/// <c>inpaint</c>, which takes its mask as an image file.
+/// </summary>
 internal static class BuiltinSteps
 {
     /// <summary>The fit modes, as <c>--fit</c> spells them.</summary>
@@ -17,6 +20,7 @@ internal static class BuiltinSteps
         _ = generated;
         yield return Resize();
         yield return Flip();
+        yield return Inpaint();
     }
 
     /// <summary>The parameters of <c>resize</c>, shared with the resize and thumbnail commands.</summary>
@@ -106,6 +110,29 @@ internal static class BuiltinSteps
                     ops.FlipVertical();
                 }
             })
+        {
+            KeepsSize = true,
+        };
+    }
+
+    private static StepInfo Inpaint()
+    {
+        return new StepInfo(
+            "inpaint",
+            "Inpaint",
+            "Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear (Telea's fast marching method).",
+            [
+                new OverloadInfo(
+                [
+                    new("mask", "image", ValueParsers.Image, true, null, "The mask image, placed at the top-left corner: its gray value, or its alpha if it has alpha, is the coverage; any coverage above 0 is part of the hole.", null),
+                    new("radius", "int", ValueParsers.Int, false, "5", "How far around each hole pixel, from 1 to 50 pixels, the known pixels it is filled from lie.", null),
+                    new("grow", "int", ValueParsers.Int, false, "0", "How many pixels, 0 to 100, the hole grows by before it is filled.", null),
+                    new("invert", "bool", ValueParsers.Bool, false, "false", "Fill what the mask leaves uncovered instead.", null),
+                ]),
+            ],
+            static (ops, _, args) => ops.Inpaint(
+                new Mask((Raster)args[0]!, Inverted: args[3] is true),
+                new InpaintOptions { Radius = args[1] is int radius ? radius : 5, Grow = args[2] is int grow ? grow : 0 }))
         {
             KeepsSize = true,
         };
