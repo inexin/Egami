@@ -34,7 +34,14 @@ internal sealed class MathSubsetter
     {
         var writer = new MathSubsetter(data, glyphs, bake, devices);
         OtObject root = writer.Header();
-        return OtGraph.Pack(root, breadthFirst: true) ?? OtGraph.Pack(root, breadthFirst: false);
+        var indexes = new List<int>();
+        byte[]? table = OtGraph.Pack(root, breadthFirst: true, indexes) ?? OtGraph.Pack(root, breadthFirst: false, indexes);
+        if (table is not null)
+        {
+            devices?.Patch(table, indexes);
+        }
+
+        return table;
     }
 
     private OtObject Header()

@@ -89,6 +89,10 @@ internal sealed class LayoutTableWriter
     private readonly int _variations = -1;
     private readonly StoreCut? _devices;
 
+    // Whether a variable subset's PairPos format 2 subtables may merge, and whether a build merged any.
+    private bool _mergeVariable = true;
+    private bool _mergedVariable;
+
     private static readonly uint s_dflt = new FontTag("dflt").Value;
 
     private LayoutTableWriter(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake, StoreCut? devices)
@@ -125,10 +129,24 @@ internal sealed class LayoutTableWriter
         writer.PruneFeatures();
         writer.MergeFeatures();
 
-        // As hb-repacker: first plainly; then with every lookup an extension lookup, each subtable packed on its own.
-        return (extension ? null : OtGraph.Pack(writer.Build(extension: false), breadthFirst: true))
-            ?? OtGraph.Pack(writer.Build(extension: true), breadthFirst: true)
-            ?? OtGraph.Pack(writer.Build(extension: true), breadthFirst: false);
+        // As hb-repacker: first plainly (and where variable PairPos subtables were merged, then without that); then with every
+        // lookup an extension lookup, each subtable packed on its own.
+        var indexes = new List<int>();
+        byte[]? table = extension ? null : OtGraph.Pack(writer.Build(extension: false), breadthFirst: true, indexes);
+        if (table is null && !extension && writer._mergedVariable)
+        {
+            writer._mergeVariable = false;
+            table = OtGraph.Pack(writer.Build(extension: false), breadthFirst: true, indexes);
+        }
+
+        table ??= OtGraph.Pack(writer.Build(extension: true), breadthFirst: true, indexes)
+            ?? OtGraph.Pack(writer.Build(extension: true), breadthFirst: false, indexes);
+        if (table is not null)
+        {
+            devices?.Patch(table, indexes);
+        }
+
+        return table;
     }
 
     /// <summary>
@@ -370,13 +388,17 @@ internal sealed class LayoutTableWriter
     private int MapLookup(int old) => _lookupMap.TryGetValue(old, out int now) ? now : -1;
 
     /// <summary>
-    /// How many PairPos format 2 subtables from <paramref name="i"/> write as one in a static instance's GPOS, where the variable
-    /// font split them only for its device tables' offsets: 1 when the one at i is written alone.
+    /// How many PairPos format 2 subtables from <paramref name="i"/> write as one in a variable face's static instance or
+    /// variable subset, where the font split them for the offsets of its full glyph set's matrix and device tables: 1 when the
+    /// one at i is written alone (always for a face without axes). A static instance's merged matrix
+    /// stays within 32 KB; where the device tables stay, the matrix and at most what it places after it (coverage, classes and
+    /// devices, counted as though none were shared) stay within the 16-bit offsets that reach them.
     /// </summary>
     private int PairPos2Run(SubtableWriter subtables, LayoutLookup lookup, int i)
     {
         const int MaxMatrix = 0x8000;
-        if (!_gpos || !Static || lookup.SubtableTypes[i] != 2)
+        const int MaxSubtable = 0xFFFF;
+        if (!_gpos || lookup.SubtableTypes[i] != 2 || (!Static && (_devices is null || !_mergeVariable)))
         {
             return 1;
         }
@@ -384,25 +406,31 @@ internal sealed class LayoutTableWriter
         HashSet<int> covered = _covered;
         covered.Clear();
         int first = lookup.Subtables[i];
-        int rows = 0, n = 1;
+        int rows = 0, children = 0, n = 1;
         while (i + n < lookup.Subtables.Length && lookup.SubtableTypes[i + n] == 2)
         {
             int next = lookup.Subtables[i + n];
             if (rows == 0)
             {
                 rows = subtables.PairPos2Rows(first);
+                children = Static ? 0 : subtables.PairPos2Children(first);
             }
 
             int more = subtables.PairPos2Rows(next);
-            if (subtables.PairPos2MatrixSize(first, rows + more) > MaxMatrix || !subtables.CanMergePairPos2(first, next, covered))
+            int moreChildren = Static ? 0 : subtables.PairPos2Children(next);
+            int matrix = subtables.PairPos2MatrixSize(first, rows + more);
+            bool fits = Static ? matrix <= MaxMatrix : 16L + matrix + children + moreChildren <= MaxSubtable;
+            if (!fits || !subtables.CanMergePairPos2(first, next, covered))
             {
                 break;
             }
 
             rows += more;
+            children += moreChildren;
             n++;
         }
 
+        _mergedVariable |= n > 1 && !Static;
         return n;
     }
 
@@ -913,7 +941,7 @@ internal static class GdefWriter
     {
         ReadOnlySpan<byte> d = data.Span;
         int store = U16(d, 2) >= 3 ? Off32(d, 0, 14) : 0;
-        return store == 0 ? null : StoreCut.Read(data, store, fileOffset, pins);
+        return store == 0 ? null : StoreCut.Read(data, store, fileOffset, pins, regroup: true);
     }
 
     /// <summary>
@@ -967,7 +995,14 @@ internal static class GdefWriter
         }
 
         OtObject root = graph.Add(w);
-        return OtGraph.Pack(root, breadthFirst: true) ?? OtGraph.Pack(root, breadthFirst: false);
+        var indexes = new List<int>();
+        byte[]? table = OtGraph.Pack(root, breadthFirst: true, indexes) ?? OtGraph.Pack(root, breadthFirst: false, indexes);
+        if (table is not null)
+        {
+            devices?.Patch(table, indexes);
+        }
+
+        return table;
     }
 
     private static OtObject? AttachList(OtGraph graph, ReadOnlySpan<byte> d, int list, GlyphRemap glyphs)

@@ -415,7 +415,7 @@ internal static class LayoutCommon
             w.U16((int)(index >> 16));
             w.U16((int)(index & 0xFFFF));
             w.U16(0x8000);
-            return graph.Add(w);
+            return graph.AddVariationIndex(w);
         }
 
         int size = 6;

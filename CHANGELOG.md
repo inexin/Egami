@@ -82,6 +82,13 @@ Variable subsets.
   Serif and Source Serif 4 test fonts for a Latin page come out 0.7 % smaller than fontTools' instancer followed by
   pyftsubset. `egami font subset --keep-variations --variation wght=700` follows. The `ArgumentException` for pins is gone;
   an avar version 2 mapping that a variable font cannot hold at the pins throws `NotSupportedException`.
+- Tighter kerning in variable subsets: with `KeepVariations`, PairPos format 2 subtables keep only the first classes their
+  kept glyphs have (no row of class 0 that no kept glyph reads), the subtables a font split for its offsets are written as
+  one where the matrix and its device tables fit, and GDEF's cut variation store has its rows regrouped (identical rows
+  shared, rows grouped by the width each region's column needs and groups merged while that saves bytes, after fontTools'
+  VarStore optimize), the device tables renumbered to them. Source Serif 4 for a short kerning text is 30,812 bytes as WOFF2
+  (was 31,860; pyftsubset 31,676), with GDEF 3,077 bytes (was 4,947) and GPOS 6,292 (was 7,490). The variable subsets of
+  the four variable test fonts, for that text and for Latin-1, are now all at or below pyftsubset's, as sfnt and as WOFF2.
 
 ## Egami 1.6.0 (unreleased)
 

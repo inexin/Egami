@@ -416,9 +416,11 @@ internal static partial class VariationSubsetter
 
 /// <summary>
 /// An ItemVariationStore cut to the rows a subset uses: rows are added by their old outer and inner index and get new ones; the
-/// written store has only those rows, only the regions they use, and each set's columns as narrow as its deltas allow.
+/// written store has only those rows, only the regions they use, and each set's columns as narrow as its deltas allow. A store
+/// read to regroup (GDEF's, which only variation index tables name) is written with its rows regrouped instead, and
+/// <see cref="Patch"/> renumbers the tables that name them.
 /// </summary>
-internal sealed class StoreCut
+internal sealed partial class StoreCut
 {
     private const int ZeroSet = -1;
 
@@ -430,11 +432,19 @@ internal sealed class StoreCut
     private readonly List<NewSet> _new = [];
     private readonly Dictionary<int, int> _shared = [];
 
+    // Regrouping: whether to, and once written each new set's rows' indexes in the written store (null where they stay) and the
+    // tables to renumber, until then.
+    private readonly bool _regroup;
+    private bool _written;
+    private uint[][]? _final;
+    private List<(byte[] Table, int[] At)>? _patches;
+
     // With pins: the regions left, in one object so that a store cut without pins is no larger.
     private readonly Pinning? _pin;
 
-    private StoreCut(ReadOnlyMemory<byte> table, int axisCount, int regionsAt, int regionCount, OldSet[] sets, AxisPins? pins, bool mapped)
+    private StoreCut(ReadOnlyMemory<byte> table, int axisCount, int regionsAt, int regionCount, OldSet[] sets, AxisPins? pins, bool mapped, bool regroup)
     {
+        _regroup = regroup;
         _table = table;
         _axisCount = axisCount;
         _regionsAt = regionsAt;
@@ -497,9 +507,10 @@ internal sealed class StoreCut
     /// <summary>
     /// Reads the store at <paramref name="offset"/> of <paramref name="table"/>; with <paramref name="pins"/>, the rows it writes are
     /// partly instanced at them (their parts that fold into the defaults left out), at <see cref="AxisPins.Mapped"/> for
-    /// <paramref name="mapped"/> (avar version 2's store).
+    /// <paramref name="mapped"/> (avar version 2's store). With <paramref name="regroup"/>, <see cref="Write"/> regroups the rows
+    /// and every table that names one must be renumbered with <see cref="Patch"/>.
     /// </summary>
-    public static StoreCut Read(ReadOnlyMemory<byte> table, int offset, long fileOffset, AxisPins? pins = null, bool mapped = false)
+    public static StoreCut Read(ReadOnlyMemory<byte> table, int offset, long fileOffset, AxisPins? pins = null, bool mapped = false, bool regroup = false)
     {
         ReadOnlySpan<byte> d = table.Span;
         if (offset <= 0 || offset + 8L > d.Length || BigEndian.UInt16(d, offset) != 1)
@@ -558,7 +569,7 @@ internal sealed class StoreCut
             sets[s] = new OldSet((int)at + 6 + (indexCount * 2), items, words, longWords, regions);
         }
 
-        return new StoreCut(table, axisCount, regionsAt, regionCount, sets, pins, mapped);
+        return new StoreCut(table, axisCount, regionsAt, regionCount, sets, pins, mapped, regroup);
     }
 
     /// <summary>Gets whether the store is cut with pinned axes.</summary>
@@ -948,38 +959,21 @@ internal sealed class StoreCut
             regionMap[r] = used[r] ? regions++ : -1;
         }
 
+        _written = true;
+        if (_regroup && WriteRegrouped(deltas, regionsBySet, columns, regionMap, used, regionSpace, regions) is { } store)
+        {
+            foreach ((byte[] patched, int[] at) in _patches ?? [])
+            {
+                Renumber(patched, at);
+            }
+
+            _patches = null;
+            return store;
+        }
+
+        _patches = null;
         var w = new ByteWriter();
-        w.U16(1);
-        int regionListAt = 8 + (4 * _new.Count);
-        w.U32((uint)regionListAt);
-        w.U16(_new.Count);
-        for (int s = 0; s < _new.Count; s++)
-        {
-            w.U32(0);
-        }
-
-        w.U16(_pin?.Pins.Remaining ?? _axisCount);
-        w.U16(regions);
-        for (int r = 0; r < regionSpace; r++)
-        {
-            if (!used[r])
-            {
-                continue;
-            }
-
-            if (_pin is null)
-            {
-                w.Bytes(d.Slice(_regionsAt + 4 + (r * _axisCount * 6), _axisCount * 6));
-            }
-            else
-            {
-                foreach (short v in _pin!.Regions[r])
-                {
-                    w.U16(v);
-                }
-            }
-        }
-
+        WriteHeader(w, _new.Count, used, regionSpace, regions);
         for (int s = 0; s < _new.Count; s++)
         {
             w.PatchU32(8 + (s * 4), (uint)w.Length);
@@ -1039,6 +1033,41 @@ internal sealed class StoreCut
         }
 
         return w.ToArray();
+    }
+
+    // Format 1, room for the offsets of setCount sets, and the region list of the used regions.
+    private void WriteHeader(ByteWriter w, int setCount, bool[] used, int regionSpace, int regions)
+    {
+        ReadOnlySpan<byte> d = _table.Span;
+        w.U16(1);
+        w.U32((uint)(8 + (4 * setCount)));
+        w.U16(setCount);
+        for (int s = 0; s < setCount; s++)
+        {
+            w.U32(0);
+        }
+
+        w.U16(_pin?.Pins.Remaining ?? _axisCount);
+        w.U16(regions);
+        for (int r = 0; r < regionSpace; r++)
+        {
+            if (!used[r])
+            {
+                continue;
+            }
+
+            if (_pin is null)
+            {
+                w.Bytes(d.Slice(_regionsAt + 4 + (r * _axisCount * 6), _axisCount * 6));
+            }
+            else
+            {
+                foreach (short v in _pin!.Regions[r])
+                {
+                    w.U16(v);
+                }
+            }
+        }
     }
 
     private static void ReadRow(ReadOnlySpan<byte> d, OldSet set, int inner, Span<int> row)
