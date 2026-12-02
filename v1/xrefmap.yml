@@ -66628,6 +66628,32 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.TiffWriterOptions.Default
   nameWithType: TiffWriterOptions.Default
+- uid: Egami.Formats.Tiff.TiffWriterOptions.JxlDistance
+  name: JxlDistance
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_JxlDistance
+  commentId: P:Egami.Formats.Tiff.TiffWriterOptions.JxlDistance
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.JxlDistance
+  nameWithType: TiffWriterOptions.JxlDistance
+- uid: Egami.Formats.Tiff.TiffWriterOptions.JxlDistance*
+  name: JxlDistance
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_JxlDistance_
+  commentId: Overload:Egami.Formats.Tiff.TiffWriterOptions.JxlDistance
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.JxlDistance
+  nameWithType: TiffWriterOptions.JxlDistance
+- uid: Egami.Formats.Tiff.TiffWriterOptions.JxlEffort
+  name: JxlEffort
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_JxlEffort
+  commentId: P:Egami.Formats.Tiff.TiffWriterOptions.JxlEffort
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.JxlEffort
+  nameWithType: TiffWriterOptions.JxlEffort
+- uid: Egami.Formats.Tiff.TiffWriterOptions.JxlEffort*
+  name: JxlEffort
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_JxlEffort_
+  commentId: Overload:Egami.Formats.Tiff.TiffWriterOptions.JxlEffort
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.JxlEffort
+  nameWithType: TiffWriterOptions.JxlEffort
 - uid: Egami.Formats.Tiff.TiffWriterOptions.Layout
   name: Layout
   href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_Layout

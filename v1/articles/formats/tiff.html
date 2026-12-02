@@ -240,7 +240,7 @@ photo.Save(&quot;photo.tif&quot;, new TiffWriterOptions { Compression = TiffComp
 <tr>
 <td><code>Compression</code></td>
 <td>the TIFF source's, else <code>Deflate</code></td>
-<td><code>None</code>, <code>Lzw</code>, <code>Deflate</code>, <code>Zstd</code>, <code>Lzma</code>, <code>PackBits</code>, <code>CcittGroup3</code> and <code>CcittGroup4</code> (1-bit), <code>Jpeg</code> (8-bit gray, RGB and CMYK; lossless JPEG at <code>Quality</code> 100, 8 and 16-bit), <code>Webp</code> (lossless at <code>Quality</code> 100, else lossy)</td>
+<td><code>None</code>, <code>Lzw</code>, <code>Deflate</code>, <code>Zstd</code>, <code>Lzma</code>, <code>PackBits</code>, <code>CcittGroup3</code> and <code>CcittGroup4</code> (1-bit), <code>Jpeg</code> (8-bit gray, RGB and CMYK; lossless JPEG at <code>Quality</code> 100, 8 and 16-bit), <code>Webp</code> (lossless at <code>Quality</code> 100, else lossy), <code>JpegXl</code> (gray, RGB and RGBA at 8 or 16 bits or float; lossless unless <code>JxlDistance</code> is set)</td>
 </tr>
 <tr>
 <td><code>CompressionLevel</code></td>
@@ -268,8 +268,18 @@ photo.Save(&quot;photo.tif&quot;, new TiffWriterOptions { Compression = TiffComp
 <td>JPEG and lossy WebP quality; 100 writes lossless JPEG or lossless WebP</td>
 </tr>
 <tr>
+<td><code>JxlDistance</code></td>
+<td><code>null</code> (lossless)</td>
+<td>JPEG XL distance of lossy units, 0.1 to 25, as cjxl's <code>-d</code> and GDAL's <code>JXL_DISTANCE</code>; 1.0 is visually lossless</td>
+</tr>
+<tr>
+<td><code>JxlEffort</code></td>
+<td>5</td>
+<td>JPEG XL effort, 1 (fastest) to 10 (smallest), as cjxl's <code>-e</code> and GDAL's <code>JXL_EFFORT</code></td>
+</tr>
+<tr>
 <td><code>TileSize</code></td>
-<td>the source's, else strips of about 64 KB</td>
+<td>the source's, else strips of about 64 KB (1 MB for JPEG XL)</td>
 <td>A multiple of 16 writes square tiles; 0 forces strips</td>
 </tr>
 <tr>
@@ -297,7 +307,7 @@ photo.Save(&quot;photo.tif&quot;, new TiffWriterOptions { Compression = TiffComp
 <p>Every pixel type is written at its own depth: gray and RGB at 8 and 16 bits with or without alpha, <code>GrayF32</code>, <code>RgbF32</code>,
 <code>RgbaF32</code> and <code>RgbaF16</code> as floats, <code>Cmyk8</code> and <code>Cmyk16</code> as separated, premultiplied types as associated alpha; packed types widen
 to 8 or 16 bits. The writer is deterministic and little-endian, except that re-saving a big-endian TIFF keeps its byte order, as
-it keeps the source's compression, predictor and tiling. A JPEG, WebP or CCITT source keeps its compression only while no
+it keeps the source's compression, predictor and tiling. A JPEG, WebP, JPEG XL or CCITT source keeps its compression only while no
 operation has changed the pixels, so a lossy file is never compressed twice by accident; a lossless JPEG source keeps it always. <code>Raster.SaveAll</code> writes several rasters
 as pages.</p>
 <pre><code class="lang-csharp">// A page where every pixel is black or white saves as a 1-bit CCITT Group 4 fax.
@@ -334,6 +344,18 @@ delta filter over whole samples, then LZMA2, with no check; Egami's codec is its
 specification. Presets 0 to 9 follow xz, with the dictionary cut to the strip, so a 64 KB strip never asks for a 64 MB
 dictionary; Egami's files are within 4 % of liblzma's size at every preset. libtiff and GDAL read Egami's LZMA files and Egami
 reads theirs. Some libtiff builds (Alpine's, for one) leave LZMA out and cannot open them.</p>
+<pre><code class="lang-csharp">// JPEG XL in each tile: lossless by default, 16 bits stay 16. JxlDistance asks for lossy tiles (1.0 is visually lossless).
+photo.Save(&quot;jxl.tif&quot;, new TiffWriterOptions { Compression = TiffCompression.JpegXl, TileSize = 256 });
+photo.Save(&quot;jxl-lossy.tif&quot;, new TiffWriterOptions { Compression = TiffCompression.JpegXl, TileSize = 256, JxlDistance = 1, JxlEffort = 7 });
+</code></pre>
+<p>JPEG XL (code 50002, GDAL's) stores each strip or tile as a bare JPEG XL codestream, coded by Egami's own JPEG XL encoder:
+lossless (Modular) by default, so every sample comes back exact, or lossy (VarDCT) at <code>JxlDistance</code>, with alpha kept exact. It
+takes gray, RGB and RGBA at 8 or 16 bits or float; half floats are written as single floats and premultiplied pixels as straight
+alpha. CMYK is refused, and <code>Reduce</code> writes no palette or 1-bit page, as with WebP. Each unit is a codestream of its own, so
+strips hold about 1 MB of rows and tiles of 256 or more code best; <code>ParallelCompression</code> encodes several units at once. On
+Egami's test photos, lossless tiles of 256 at effort 5 come out within 1 % of GDAL's (libjxl's) size at the same effort. GDAL
+reads Egami's JPEG XL TIFFs and Egami reads GDAL's; libtiff alone does not read JPEG XL, so most other TIFF readers cannot open
+them.</p>
 <p>Files are checked against libtiff (no tiffinfo warnings, identical samples), ImageMagick and Pillow, and open in Windows' WIC
 except for BigTIFF and tiled gray-with-alpha or 16-bit CMYK, which WIC does not read from any writer.</p>
 <h2 id="format-details-and-metadata">Format details and metadata</h2>
