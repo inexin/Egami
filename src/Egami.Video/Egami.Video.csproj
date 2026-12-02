@@ -31,6 +31,12 @@
     <PackageReference Include="Egami" VersionOverride="1.4.0" />
   </ItemGroup>
 
+  <!-- The 128-bit SIMD helper the codec kernels share with Egami (roadmap 2.4.13), compiled in as internal source; Egami.Video.H264
+       and Egami.Video.Hevc use this copy through InternalsVisibleTo. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Simd\*.cs" Link="Shared\Simd\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Video.Tests" />
     <InternalsVisibleTo Include="Egami.Video.Benchmarks" />
