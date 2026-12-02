@@ -146165,6 +146165,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.VideoWriterOptions.Codec
   nameWithType: VideoWriterOptions.Codec
+- uid: Egami.Video.VideoWriterOptions.Duration
+  name: Duration
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Duration
+  commentId: P:Egami.Video.VideoWriterOptions.Duration
+  fullName: Egami.Video.VideoWriterOptions.Duration
+  nameWithType: VideoWriterOptions.Duration
+- uid: Egami.Video.VideoWriterOptions.Duration*
+  name: Duration
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Duration_
+  commentId: Overload:Egami.Video.VideoWriterOptions.Duration
+  isSpec: "True"
+  fullName: Egami.Video.VideoWriterOptions.Duration
+  nameWithType: VideoWriterOptions.Duration
 - uid: Egami.Video.VideoWriterOptions.Effort
   name: Effort
   href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Effort
@@ -146321,6 +146334,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.VideoWriterOptions.OtherTracks
   nameWithType: VideoWriterOptions.OtherTracks
+- uid: Egami.Video.VideoWriterOptions.Progress
+  name: Progress
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Progress
+  commentId: P:Egami.Video.VideoWriterOptions.Progress
+  fullName: Egami.Video.VideoWriterOptions.Progress
+  nameWithType: VideoWriterOptions.Progress
+- uid: Egami.Video.VideoWriterOptions.Progress*
+  name: Progress
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Progress_
+  commentId: Overload:Egami.Video.VideoWriterOptions.Progress
+  isSpec: "True"
+  fullName: Egami.Video.VideoWriterOptions.Progress
+  nameWithType: VideoWriterOptions.Progress
 - uid: Egami.Video.VideoWriterOptions.Quality
   name: Quality
   href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Quality

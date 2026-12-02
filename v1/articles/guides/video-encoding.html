@@ -396,7 +396,34 @@ using (VideoWriter writer = VideoWriter.Create(&quot;short-lookahead.webm&quot;,
 hashes. <code>EgamiContext.MaxParallelism</code> on the <code>MediaContext</code> sets how many threads the encoder uses. VP9's tile columns depend
 on the frame width and <code>Vp9EncoderOptions.TileColumns</code>, never on the threads; AV1's are one per 4096 samples of width, so
 frames up to 4K are one tile, and its threads help little within a frame.</p>
-<h2 id="stopping-an-encode">Stopping an encode</h2>
+<h2 id="progress">Progress</h2>
+<p><code>VideoWriterOptions.Progress</code> takes an <code>IProgress&lt;MediaProgress&gt;</code>, reported in the same shape as <code>MediaFile.Remux</code> and
+<code>Transcode</code> report (see <a href="video.html#progress-cancellation-and-streams">Video</a>): once the file starts at the first frame, then at
+most every 250 ms as packets are written, on the writing thread, then once more with <code>IsFinal</code> set when <code>Finish</code> completes.
+The reports count frames, packets and bytes written, with the newest timestamp written as <code>Position</code> and the speed. The writer
+cannot know how long the video will be, so <code>Fraction</code> is <code>null</code> unless <code>VideoWriterOptions.Duration</code> says, for example with the
+source's duration. An encoder in <code>LatencyMode.Quality</code> writes up to 25 frames behind the frames sent, so <code>Position</code> trails
+them. Without a handler, nothing is counted or timed.</p>
+<pre><code class="lang-csharp">// Duration (here the source's) lets the reports carry a Fraction; without it they count frames, packets and bytes only.
+using VideoReader reader = VideoReader.Open(&quot;movie.webm&quot;);
+VideoWriterOptions options = new()
+{
+    Codec = VideoCodecs.Vp9,
+    FrameRate = reader.Track.FrameRate ?? new Rational(30, 1),
+    Progress = handler,
+    Duration = reader.Info.Duration,
+};
+using (VideoWriter writer = VideoWriter.Create(&quot;progress.webm&quot;, options))
+{
+    foreach (YuvVideoFrame frame in reader.ReadFrames())
+    {
+        using (frame)
+        {
+            writer.WriteFrame(frame);
+        }
+    }
+}
+</code></pre><h2 id="stopping-an-encode">Stopping an encode</h2>
 <p><code>VideoWriterOptions.CancellationToken</code> (or <code>VideoEncoderOptions.CancellationToken</code> for an encoder of your own) stops an encode
 that takes too long. Once the token is cancelled, <code>WriteFrame</code> and <code>Finish</code> (<code>Send</code> and <code>Flush</code>) throw
 <code>OperationCanceledException</code>. The H.264 and HEVC encoders stop within a row of blocks of the frame they are coding, so even a
