@@ -79,3 +79,11 @@ override Egami.Operations.InpaintOptions.GetHashCode() -> int
 override Egami.Operations.InpaintOptions.ToString() -> string!
 static Egami.Operations.InpaintOptions.operator !=(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
 static Egami.Operations.InpaintOptions.operator ==(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation orientation) -> Egami.YuvRaster!
+Egami.YuvRaster.FlipHorizontal() -> Egami.YuvRaster!
+Egami.YuvRaster.FlipVertical() -> Egami.YuvRaster!
+Egami.YuvRaster.Rotate(int degrees) -> Egami.YuvRaster!
+Egami.YuvRaster<TSample>.AutoOrient(Egami.Metadata.ImageOrientation orientation) -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.FlipHorizontal() -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.FlipVertical() -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.Rotate(int degrees) -> Egami.YuvRaster<TSample>!
