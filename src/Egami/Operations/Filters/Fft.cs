@@ -12,6 +12,12 @@ namespace Egami.Operations.Filters;
 /// </summary>
 internal sealed class Fft
 {
+    /// <summary>The transform length from which the column pass works on strips of columns: 1024 rows of 8 KB no longer stay in cache.</summary>
+    private const int StripFrom = 1024;
+
+    /// <summary>The columns in a strip: 1024 rows of a strip's real and imaginary parts are 512 KB.</summary>
+    private const int Strip = 64;
+
     private static readonly ConcurrentDictionary<int, Fft> Cache = new();
 
     private readonly int[] _reverse;
@@ -131,16 +137,22 @@ internal sealed class Fft
             }
         }
 
+        // Large transforms work on a strip of columns at a time, every stage on it before the next, so the strip stays in
+        // cache; each value sees the same operations in the same order either way.
         float sign = inverse ? -1 : 1;
-        for (int half = 1; half < n; half *= 2)
+        int strip = n >= StripFrom ? Strip : n;
+        for (int x = 0; x < n; x += strip)
         {
-            for (int start = 0; start < n; start += 2 * half)
+            for (int half = 1; half < n; half *= 2)
             {
-                for (int k = 0; k < half; k++)
+                for (int start = 0; start < n; start += 2 * half)
                 {
-                    int a = start + k, b = a + half;
-                    float wr = _cos[half - 1 + k], wi = _sin[half - 1 + k] * sign;
-                    RowButterfly(re.Slice(a * n, n), im.Slice(a * n, n), re.Slice(b * n, n), im.Slice(b * n, n), wr, wi);
+                    for (int k = 0; k < half; k++)
+                    {
+                        int a = ((start + k) * n) + x, b = a + (half * n);
+                        float wr = _cos[half - 1 + k], wi = _sin[half - 1 + k] * sign;
+                        RowButterfly(re.Slice(a, strip), im.Slice(a, strip), re.Slice(b, strip), im.Slice(b, strip), wr, wi);
+                    }
                 }
             }
         }

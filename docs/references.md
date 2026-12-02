@@ -90,6 +90,11 @@ patent on the method (US 7,551,181) expired in 2023. Its patch search is Egami's
 known area on the smallest level, then a small window around the match one level up. PatchMatch (Barnes et al., 2009), with its
 propagation of neighbours' matches and random search, is deliberately not used, as its patents are still in force.
 
+For deblurring (hub item 2.5.10), N. Wiener, "Extrapolation, Interpolation, and Smoothing of Stationary Time Series" (1949),
+in its textbook form, is the reference for the Wiener filter, and J. Immerkær, "Fast Noise Variance Estimation" (Computer Vision
+and Image Understanding 64(2), 1996) for the noise estimate. The code is written from these alone; scikit-image and OpenCV run
+only as black boxes in egami-compare's gates, and ImageSharp and GPL or LGPL deconvolution code are never read.
+
 For DDS textures, Microsoft's DDS programming guide, the Direct3D 11 BC6H and BC7 format pages and the Khronos Data Format
 Specification (its S3TC, RGTC and BPTC chapters) are the references, with DirectXTex, Pfim, bcdec, stb_dxt and bc7enc_rdo as
 the listed libraries. ImageSharp.Textures and GIMP's DDS plug-in (GPL) are never read. Code under GPL, LGPL or AGPL, and code with no license, is never used.

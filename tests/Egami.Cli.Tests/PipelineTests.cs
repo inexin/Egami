@@ -63,6 +63,43 @@ public sealed class PipelineTests : IDisposable
     }
 
     [Fact]
+    public void DeblurBuildsItsPointSpreadFromOptions()
+    {
+        string png = _tool.Copy(Png);
+        ToolRun run = _tool.Run("run", png, "deblur", "--motion", "9,30", "--noise", "2", "+", "save", "motion.png");
+        Assert.Equal(0, run.Code);
+        Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.Motion(9, 30), new DeblurOptions { Noise = 2f / 255 })), File.ReadAllBytes(_tool.PathOf("motion.png")));
+
+        Assert.Equal(0, _tool.Run("run", png, "deblur", "--gaussian", "1.5", "--color-space", "encoded", "+", "save", "gaussian.png").Code);
+        Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.Gaussian(1.5f), new DeblurOptions { ColorSpace = ColorSpace.Encoded })), File.ReadAllBytes(_tool.PathOf("gaussian.png")));
+
+        Assert.Equal(0, _tool.Run("run", png, "deblur", "--disc", "3", "--method", "wiener", "+", "save", "disc.png").Code);
+        Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.Disc(3))), File.ReadAllBytes(_tool.PathOf("disc.png")));
+
+        // A text file is a kernel as Convolve lays it out; a picture is the spread itself, so the same weights turned half around.
+        File.WriteAllText(_tool.PathOf("kernel.txt"), "# a kernel\n0 0 0\n0 2 1\n0 0 1\n");
+        ConvolutionKernel kernel = new(3, 3, [0, 0, 0, 0, 2, 1, 0, 0, 1]);
+        Assert.Equal(0, _tool.Run("run", png, "deblur", "--kernel", "kernel.txt", "+", "save", "kernel.png").Code);
+        Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.FromKernel(kernel))), File.ReadAllBytes(_tool.PathOf("kernel.png")));
+        using (Raster<Egami.Pixels.Gray8> picture = Raster.Create<Egami.Pixels.Gray8>(3, 3))
+        {
+            picture.Row(0)[0] = new Egami.Pixels.Gray8(255);
+            picture.Row(0)[1] = new Egami.Pixels.Gray8(255);
+            picture.Row(1)[1] = new Egami.Pixels.Gray8(255);
+            picture.Save(_tool.PathOf("spread.png"));
+        }
+
+        Assert.Equal(0, _tool.Run("run", png, "deblur", "--kernel", "spread.png", "+", "save", "picture.png").Code);
+        ConvolutionKernel turned = new(3, 3, [0, 0, 0, 0, 1, 0, 0, 1, 1]);
+        Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.FromKernel(turned))), File.ReadAllBytes(_tool.PathOf("picture.png")));
+
+        Assert.Equal(ExitCodes.Usage, _tool.Run("run", png, "deblur", "-o", "x.png").Code);
+        Assert.Equal(ExitCodes.Usage, _tool.Run("run", png, "deblur", "--motion", "9", "-o", "x.png").Code);
+        File.WriteAllText(_tool.PathOf("even.txt"), "1 1\n1 1\n");
+        Assert.Equal(ExitCodes.Usage, _tool.Run("run", png, "deblur", "--kernel", "even.txt", "-o", "x.png").Code);
+    }
+
+    [Fact]
     public void SaveCanComeMoreThanOnce()
     {
         string png = _tool.Copy(Png);
