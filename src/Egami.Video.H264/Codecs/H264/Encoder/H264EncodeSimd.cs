@@ -4,6 +4,8 @@ using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.H264;
 
 /// <summary>
@@ -17,7 +19,7 @@ internal static class H264EncodeSimd
     {
         ref byte ra = ref MemoryMarshal.GetArrayDataReference(a);
         ref byte rb = ref MemoryMarshal.GetArrayDataReference(b);
-        if (Sse2.IsSupported)
+        if (Simd128.IsSupported)
         {
             // Speed round 5: a loop for each block width, with one vector a row (16), two rows (8) or four rows (4).
             switch (w)
@@ -38,17 +40,17 @@ internal static class H264EncodeSimd
                 {
                     if (w - x >= 16)
                     {
-                        sum += Sse2.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref ra, (nuint)(pa + x)), Vector128.LoadUnsafe(ref rb, (nuint)(pb + x))).AsUInt64();
+                        sum += Simd128.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref ra, (nuint)(pa + x)), Vector128.LoadUnsafe(ref rb, (nuint)(pb + x))).AsUInt64();
                         x += 16;
                     }
                     else if (w - x >= 8)
                     {
-                        sum += Sse2.SumAbsoluteDifferences(Load8(ref ra, pa + x), Load8(ref rb, pb + x)).AsUInt64();
+                        sum += Simd128.SumAbsoluteDifferences(Load8(ref ra, pa + x), Load8(ref rb, pb + x)).AsUInt64();
                         x += 8;
                     }
                     else
                     {
-                        sum += Sse2.SumAbsoluteDifferences(Load4(ref ra, pa + x), Load4(ref rb, pb + x)).AsUInt64();
+                        sum += Simd128.SumAbsoluteDifferences(Load4(ref ra, pa + x), Load4(ref rb, pb + x)).AsUInt64();
                         x += 4;
                     }
                 }
@@ -91,7 +93,7 @@ internal static class H264EncodeSimd
             return;
         }
 
-        if (Sse2.IsSupported && n != 4)
+        if (Simd128.IsSupported && n != 4)
         {
             ref byte ra = ref MemoryMarshal.GetArrayDataReference(a);
             ref byte rb = ref MemoryMarshal.GetArrayDataReference(b);
@@ -123,8 +125,8 @@ internal static class H264EncodeSimd
             {
                 Vector128<byte> v = T.Load(ref ra, atA + (y * strideA), strideA);
                 int o = y * strideB;
-                s0 += Sse2.SumAbsoluteDifferences(v, T.Load(ref rb, b0 + o, strideB)).AsUInt64();
-                s1 += Sse2.SumAbsoluteDifferences(v, T.Load(ref rb, b1 + o, strideB)).AsUInt64();
+                s0 += Simd128.SumAbsoluteDifferences(v, T.Load(ref rb, b0 + o, strideB)).AsUInt64();
+                s1 += Simd128.SumAbsoluteDifferences(v, T.Load(ref rb, b1 + o, strideB)).AsUInt64();
             }
         }
         else
@@ -133,9 +135,9 @@ internal static class H264EncodeSimd
             {
                 Vector128<byte> v = T.Load(ref ra, atA + (y * strideA), strideA);
                 int o = y * strideB;
-                s0 += Sse2.SumAbsoluteDifferences(v, T.Load(ref rb, b0 + o, strideB)).AsUInt64();
-                s1 += Sse2.SumAbsoluteDifferences(v, T.Load(ref rb, b1 + o, strideB)).AsUInt64();
-                s2 += Sse2.SumAbsoluteDifferences(v, T.Load(ref rb, b2 + o, strideB)).AsUInt64();
+                s0 += Simd128.SumAbsoluteDifferences(v, T.Load(ref rb, b0 + o, strideB)).AsUInt64();
+                s1 += Simd128.SumAbsoluteDifferences(v, T.Load(ref rb, b1 + o, strideB)).AsUInt64();
+                s2 += Simd128.SumAbsoluteDifferences(v, T.Load(ref rb, b2 + o, strideB)).AsUInt64();
             }
 
             sums[2] = (long)(s2.GetElement(0) + s2.GetElement(1));
@@ -152,7 +154,7 @@ internal static class H264EncodeSimd
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Sad4(byte[] a, int atA, int strideA, byte[] p0, int b0, byte[] p1, int b1, byte[] p2, int b2, byte[] p3, int b3, int strideB, int w, int h, Span<long> sums)
     {
-        if (!Sse2.IsSupported)
+        if (!Simd128.IsSupported)
         {
             sums[0] = Sad(a, atA, strideA, p0, b0, strideB, w, h);
             sums[1] = Sad(a, atA, strideA, p1, b1, strideB, w, h);
@@ -189,28 +191,28 @@ internal static class H264EncodeSimd
                 if (w - x >= 16)
                 {
                     Vector128<byte> v = Vector128.LoadUnsafe(ref ra, (nuint)(pa + x));
-                    s0 += Sse2.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r0, (nuint)(b0 + o))).AsUInt64();
-                    s1 += Sse2.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r1, (nuint)(b1 + o))).AsUInt64();
-                    s2 += Sse2.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r2, (nuint)(b2 + o))).AsUInt64();
-                    s3 += Sse2.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r3, (nuint)(b3 + o))).AsUInt64();
+                    s0 += Simd128.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r0, (nuint)(b0 + o))).AsUInt64();
+                    s1 += Simd128.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r1, (nuint)(b1 + o))).AsUInt64();
+                    s2 += Simd128.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r2, (nuint)(b2 + o))).AsUInt64();
+                    s3 += Simd128.SumAbsoluteDifferences(v, Vector128.LoadUnsafe(ref r3, (nuint)(b3 + o))).AsUInt64();
                     x += 16;
                 }
                 else if (w - x >= 8)
                 {
                     Vector128<byte> v = Load8(ref ra, pa + x);
-                    s0 += Sse2.SumAbsoluteDifferences(v, Load8(ref r0, b0 + o)).AsUInt64();
-                    s1 += Sse2.SumAbsoluteDifferences(v, Load8(ref r1, b1 + o)).AsUInt64();
-                    s2 += Sse2.SumAbsoluteDifferences(v, Load8(ref r2, b2 + o)).AsUInt64();
-                    s3 += Sse2.SumAbsoluteDifferences(v, Load8(ref r3, b3 + o)).AsUInt64();
+                    s0 += Simd128.SumAbsoluteDifferences(v, Load8(ref r0, b0 + o)).AsUInt64();
+                    s1 += Simd128.SumAbsoluteDifferences(v, Load8(ref r1, b1 + o)).AsUInt64();
+                    s2 += Simd128.SumAbsoluteDifferences(v, Load8(ref r2, b2 + o)).AsUInt64();
+                    s3 += Simd128.SumAbsoluteDifferences(v, Load8(ref r3, b3 + o)).AsUInt64();
                     x += 8;
                 }
                 else
                 {
                     Vector128<byte> v = Load4(ref ra, pa + x);
-                    s0 += Sse2.SumAbsoluteDifferences(v, Load4(ref r0, b0 + o)).AsUInt64();
-                    s1 += Sse2.SumAbsoluteDifferences(v, Load4(ref r1, b1 + o)).AsUInt64();
-                    s2 += Sse2.SumAbsoluteDifferences(v, Load4(ref r2, b2 + o)).AsUInt64();
-                    s3 += Sse2.SumAbsoluteDifferences(v, Load4(ref r3, b3 + o)).AsUInt64();
+                    s0 += Simd128.SumAbsoluteDifferences(v, Load4(ref r0, b0 + o)).AsUInt64();
+                    s1 += Simd128.SumAbsoluteDifferences(v, Load4(ref r1, b1 + o)).AsUInt64();
+                    s2 += Simd128.SumAbsoluteDifferences(v, Load4(ref r2, b2 + o)).AsUInt64();
+                    s3 += Simd128.SumAbsoluteDifferences(v, Load4(ref r3, b3 + o)).AsUInt64();
                     x += 4;
                 }
             }
@@ -228,7 +230,7 @@ internal static class H264EncodeSimd
     /// </summary>
     public static long Satd(byte[] src, int at, int stride, byte[] pred, int predAt, int predStride, int width, int height, long limit = long.MaxValue)
     {
-        if (!Sse2.IsSupported)
+        if (!Simd128.IsSupported)
         {
             return SatdScalar(src, at, stride, pred, predAt, predStride, width, height);
         }
@@ -321,7 +323,7 @@ internal static class H264EncodeSimd
         ref byte rs = ref MemoryMarshal.GetArrayDataReference(src);
         ref byte ra = ref MemoryMarshal.GetArrayDataReference(a);
         ref byte rb = ref MemoryMarshal.GetArrayDataReference(b);
-        if (Sse2.IsSupported)
+        if (Simd128.IsSupported)
         {
             switch (w)
             {
@@ -341,18 +343,18 @@ internal static class H264EncodeSimd
                 {
                     if (w - x >= 16)
                     {
-                        Vector128<byte> mean = Sse2.Average(Vector128.LoadUnsafe(ref ra, (nuint)(atA + pp + x)), Vector128.LoadUnsafe(ref rb, (nuint)(atB + pp + x)));
-                        sum += Sse2.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref rs, (nuint)(ps + x)), mean).AsUInt64();
+                        Vector128<byte> mean = Simd128.Average(Vector128.LoadUnsafe(ref ra, (nuint)(atA + pp + x)), Vector128.LoadUnsafe(ref rb, (nuint)(atB + pp + x)));
+                        sum += Simd128.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref rs, (nuint)(ps + x)), mean).AsUInt64();
                         x += 16;
                     }
                     else if (w - x >= 8)
                     {
-                        sum += Sse2.SumAbsoluteDifferences(Load8(ref rs, ps + x), Sse2.Average(Load8(ref ra, atA + pp + x), Load8(ref rb, atB + pp + x))).AsUInt64();
+                        sum += Simd128.SumAbsoluteDifferences(Load8(ref rs, ps + x), Simd128.Average(Load8(ref ra, atA + pp + x), Load8(ref rb, atB + pp + x))).AsUInt64();
                         x += 8;
                     }
                     else
                     {
-                        sum += Sse2.SumAbsoluteDifferences(Load4(ref rs, ps + x), Sse2.Average(Load4(ref ra, atA + pp + x), Load4(ref rb, atB + pp + x))).AsUInt64();
+                        sum += Simd128.SumAbsoluteDifferences(Load4(ref rs, ps + x), Simd128.Average(Load4(ref ra, atA + pp + x), Load4(ref rb, atB + pp + x))).AsUInt64();
                         x += 4;
                     }
                 }
@@ -381,7 +383,7 @@ internal static class H264EncodeSimd
     /// </summary>
     public static long SatdAverage(byte[] src, int at, int stride, byte[] a, int atA, byte[] b, int atB, int predStride, int width, int height, byte[] scratch, long limit = long.MaxValue)
     {
-        if (!Sse2.IsSupported)
+        if (!Simd128.IsSupported)
         {
             Average(a, atA, predStride, b, atB, predStride, scratch, 0, 16, width, height);
             return SatdScalar(src, at, stride, scratch, 0, 16, width, height);
@@ -467,12 +469,12 @@ internal static class H264EncodeSimd
     private static Vector256<short> DiffMean16(ref byte s, nint at, ref byte a, nint atA, ref byte b, nint atB) =>
         Avx2.Subtract(
             Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref s, (nuint)at)),
-            Avx2.ConvertToVector256Int16(Sse2.Average(Vector128.LoadUnsafe(ref a, (nuint)atA), Vector128.LoadUnsafe(ref b, (nuint)atB))));
+            Avx2.ConvertToVector256Int16(Simd128.Average(Vector128.LoadUnsafe(ref a, (nuint)atA), Vector128.LoadUnsafe(ref b, (nuint)atB))));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<short> DiffMean8x2(ref byte s, nint at, nint s4, ref byte a, nint atA, ref byte b, nint atB, nint p4)
     {
-        Vector128<byte> mean = Sse2.Average(
+        Vector128<byte> mean = Simd128.Average(
             Vector128.Create(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref a, atA)), Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref a, atA + p4))).AsByte(),
             Vector128.Create(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref b, atB)), Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref b, atB + p4))).AsByte());
         return Avx2.Subtract(
@@ -482,13 +484,13 @@ internal static class H264EncodeSimd
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<short> DiffMean(ref byte s, nint at, ref byte a, nint atA, ref byte b, nint atB, bool pair) => pair
-        ? Sse2.Subtract(Widen(Load8(ref s, at)), Widen(Sse2.Average(Load8(ref a, atA), Load8(ref b, atB))))
-        : Sse2.Subtract(Widen(Load4(ref s, at)), Widen(Sse2.Average(Load4(ref a, atA), Load4(ref b, atB))));
+        ? Vector128.Subtract(Widen(Load8(ref s, at)), Widen(Simd128.Average(Load8(ref a, atA), Load8(ref b, atB))))
+        : Vector128.Subtract(Widen(Load4(ref s, at)), Widen(Simd128.Average(Load4(ref a, atA), Load4(ref b, atB))));
 
     /// <summary>The sum of squared differences of a w by h block of two planes with one layout.</summary>
     public static long Sse(byte[] a, byte[] b, int at, int stride, int width, int height)
     {
-        if (Sse2.IsSupported && width == 4)
+        if (Simd128.IsSupported && width == 4)
         {
             ref byte ra4 = ref MemoryMarshal.GetArrayDataReference(a);
             ref byte rb4 = ref MemoryMarshal.GetArrayDataReference(b);
@@ -496,14 +498,14 @@ internal static class H264EncodeSimd
             for (int y = 0; y < height; y++)
             {
                 int row = at + (y * stride);
-                Vector128<short> d = Sse2.Subtract(Widen(Load4(ref ra4, row)), Widen(Load4(ref rb4, row)));
-                sum4 += Sse2.MultiplyAddAdjacent(d, d);
+                Vector128<short> d = Vector128.Subtract(Widen(Load4(ref ra4, row)), Widen(Load4(ref rb4, row)));
+                sum4 += Simd128.MultiplyAddAdjacent(d, d);
             }
 
             return Vector128.Sum(sum4.AsUInt32());
         }
 
-        if (!Sse2.IsSupported || (width & 7) != 0)
+        if (!Simd128.IsSupported || (width & 7) != 0)
         {
             long total = 0;
             for (int y = 0; y < height; y++)
@@ -527,8 +529,8 @@ internal static class H264EncodeSimd
             int row = at + (y * stride);
             for (int x = 0; x < width; x += 8)
             {
-                Vector128<short> d = Sse2.Subtract(Widen(Load8(ref ra, row + x)), Widen(Load8(ref rb, row + x)));
-                sum += Sse2.MultiplyAddAdjacent(d, d);
+                Vector128<short> d = Vector128.Subtract(Widen(Load8(ref ra, row + x)), Widen(Load8(ref rb, row + x)));
+                sum += Simd128.MultiplyAddAdjacent(d, d);
             }
         }
 
@@ -541,18 +543,18 @@ internal static class H264EncodeSimd
         ref byte ra = ref MemoryMarshal.GetArrayDataReference(a);
         ref byte rb = ref MemoryMarshal.GetArrayDataReference(b);
         ref byte rd = ref MemoryMarshal.GetArrayDataReference(dst);
-        if (Sse2.IsSupported && (w == 16 || w == 8))
+        if (Simd128.IsSupported && (w == 16 || w == 8))
         {
             for (int y = 0; y < h; y++)
             {
                 int pa = atA + (y * strideA), pb = atB + (y * strideB), pd = dstAt + (y * dstStride);
                 if (w == 16)
                 {
-                    Sse2.Average(Vector128.LoadUnsafe(ref ra, (nuint)pa), Vector128.LoadUnsafe(ref rb, (nuint)pb)).StoreUnsafe(ref rd, (nuint)pd);
+                    Simd128.Average(Vector128.LoadUnsafe(ref ra, (nuint)pa), Vector128.LoadUnsafe(ref rb, (nuint)pb)).StoreUnsafe(ref rd, (nuint)pd);
                 }
                 else
                 {
-                    Unsafe.WriteUnaligned(ref Unsafe.Add(ref rd, pd), Sse2.Average(Load8(ref ra, pa), Load8(ref rb, pb)).AsUInt64().ToScalar());
+                    Unsafe.WriteUnaligned(ref Unsafe.Add(ref rd, pd), Simd128.Average(Load8(ref ra, pa), Load8(ref rb, pb)).AsUInt64().ToScalar());
                 }
             }
 
@@ -584,7 +586,33 @@ internal static class H264EncodeSimd
 
             max = Math.Max(Math.Max(Math.Max(m[0], m[1]), Math.Max(m[2], m[3])), Math.Max(Math.Max(m[4], m[5]), Math.Max(m[6], m[7])));
         }
+        else if (Vector128.IsHardwareAccelerated && values.Length >= 8)
+        {
+            return MaxAbsNarrow(values);
+        }
 
+        for (; i < values.Length; i++)
+        {
+            max = Math.Max(max, Math.Abs(values[i]));
+        }
+
+        return max;
+    }
+
+    /// <summary><see cref="MaxAbs"/> in 128-bit vectors, eight values a step (two vectors' maxima kept apart), for 8 values or more.</summary>
+    internal static int MaxAbsNarrow(ReadOnlySpan<int> values)
+    {
+        int i = 0;
+        Vector128<int> m0 = Vector128<int>.Zero, m1 = Vector128<int>.Zero;
+        ref int start = ref MemoryMarshal.GetReference(values);
+        for (; i + 8 <= values.Length; i += 8)
+        {
+            m0 = Vector128.Max(m0, Vector128.Abs(Vector128.LoadUnsafe(ref start, (nuint)i)));
+            m1 = Vector128.Max(m1, Vector128.Abs(Vector128.LoadUnsafe(ref start, (nuint)(i + 4))));
+        }
+
+        Vector128<int> m = Vector128.Max(m0, m1);
+        int max = Math.Max(Math.Max(m[0], m[1]), Math.Max(m[2], m[3]));
         for (; i < values.Length; i++)
         {
             max = Math.Max(max, Math.Abs(values[i]));
@@ -635,10 +663,10 @@ internal static class H264EncodeSimd
         Vector128<short> v0 = s01 + s23, v1 = s01 - s23, v2 = d01 - d23, v3 = d01 + d23;
 
         // Transpose each block: per block, columns 0|1 and 2|3 of the rows above.
-        Vector128<short> a = Sse2.UnpackLow(v0, v1), b = Sse2.UnpackLow(v2, v3);
-        Vector128<short> c = Sse2.UnpackHigh(v0, v1), d = Sse2.UnpackHigh(v2, v3);
-        Vector128<short> col01A = Sse2.UnpackLow(a.AsInt32(), b.AsInt32()).AsInt16(), col23A = Sse2.UnpackHigh(a.AsInt32(), b.AsInt32()).AsInt16();
-        Vector128<short> col01B = Sse2.UnpackLow(c.AsInt32(), d.AsInt32()).AsInt16(), col23B = Sse2.UnpackHigh(c.AsInt32(), d.AsInt32()).AsInt16();
+        Vector128<short> a = Simd128.ZipLow(v0, v1), b = Simd128.ZipLow(v2, v3);
+        Vector128<short> c = Simd128.ZipHigh(v0, v1), d = Simd128.ZipHigh(v2, v3);
+        Vector128<short> col01A = Simd128.ZipLow(a.AsInt32(), b.AsInt32()).AsInt16(), col23A = Simd128.ZipHigh(a.AsInt32(), b.AsInt32()).AsInt16();
+        Vector128<short> col01B = Simd128.ZipLow(c.AsInt32(), d.AsInt32()).AsInt16(), col23B = Simd128.ZipHigh(c.AsInt32(), d.AsInt32()).AsInt16();
         return Across(col01A, col23A) + Across(col01B, col23B);
     }
 
@@ -682,18 +710,18 @@ internal static class H264EncodeSimd
     private static Vector128<int> Across(Vector128<short> c01, Vector128<short> c23)
     {
         Vector128<short> s = c01 + c23, t = c01 - c23;
-        Vector128<short> u0 = Sse2.UnpackLow(s.AsInt64(), t.AsInt64()).AsInt16(), u1 = Sse2.UnpackHigh(s.AsInt64(), t.AsInt64()).AsInt16();
+        Vector128<short> u0 = Simd128.ZipLow(s.AsInt64(), t.AsInt64()).AsInt16(), u1 = Simd128.ZipHigh(s.AsInt64(), t.AsInt64()).AsInt16();
         // The last stage's |u0 + u1| + |u0 - u1| is 2 max(|u0|, |u1|): the halved sum without it.
-        return Sse2.MultiplyAddAdjacent(Vector128.Max(Vector128.Abs(u0), Vector128.Abs(u1)), Vector128<short>.One);
+        return Simd128.MultiplyAddAdjacent(Vector128.Max(Vector128.Abs(u0), Vector128.Abs(u1)), Vector128<short>.One);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<short> Diff(ref byte s, nint at, ref byte p, nint pAt, bool pair) => pair
-        ? Sse2.Subtract(Widen(Load8(ref s, at)), Widen(Load8(ref p, pAt)))
-        : Sse2.Subtract(Widen(Load4(ref s, at)), Widen(Load4(ref p, pAt)));
+        ? Vector128.Subtract(Widen(Load8(ref s, at)), Widen(Load8(ref p, pAt)))
+        : Vector128.Subtract(Widen(Load4(ref s, at)), Widen(Load4(ref p, pAt)));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<short> Widen(Vector128<byte> v) => Sse2.UnpackLow(v, Vector128<byte>.Zero).AsInt16();
+    private static Vector128<short> Widen(Vector128<byte> v) => Simd128.ZipLow(v, Vector128<byte>.Zero).AsInt16();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<byte> Load8(ref byte r, nint at) => Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, at))).AsByte();
@@ -748,7 +776,7 @@ internal static class H264EncodeSimd
         Vector128<ulong> sum = Vector128<ulong>.Zero;
         for (int y = 0; y < h; y += T.Count)
         {
-            sum += Sse2.SumAbsoluteDifferences(T.Load(ref ra, atA + (y * strideA), strideA), T.Load(ref rb, atB + (y * strideB), strideB)).AsUInt64();
+            sum += Simd128.SumAbsoluteDifferences(T.Load(ref ra, atA + (y * strideA), strideA), T.Load(ref rb, atB + (y * strideB), strideB)).AsUInt64();
         }
 
         return (long)(sum.GetElement(0) + sum.GetElement(1));
@@ -763,10 +791,10 @@ internal static class H264EncodeSimd
         {
             Vector128<byte> v = T.Load(ref ra, atA + (y * strideA), strideA);
             int o = y * strideB;
-            s0 += Sse2.SumAbsoluteDifferences(v, T.Load(ref r0, b0 + o, strideB)).AsUInt64();
-            s1 += Sse2.SumAbsoluteDifferences(v, T.Load(ref r1, b1 + o, strideB)).AsUInt64();
-            s2 += Sse2.SumAbsoluteDifferences(v, T.Load(ref r2, b2 + o, strideB)).AsUInt64();
-            s3 += Sse2.SumAbsoluteDifferences(v, T.Load(ref r3, b3 + o, strideB)).AsUInt64();
+            s0 += Simd128.SumAbsoluteDifferences(v, T.Load(ref r0, b0 + o, strideB)).AsUInt64();
+            s1 += Simd128.SumAbsoluteDifferences(v, T.Load(ref r1, b1 + o, strideB)).AsUInt64();
+            s2 += Simd128.SumAbsoluteDifferences(v, T.Load(ref r2, b2 + o, strideB)).AsUInt64();
+            s3 += Simd128.SumAbsoluteDifferences(v, T.Load(ref r3, b3 + o, strideB)).AsUInt64();
         }
 
         sums[0] = (long)(s0.GetElement(0) + s0.GetElement(1));
@@ -783,8 +811,8 @@ internal static class H264EncodeSimd
         for (int y = 0; y < h; y += T.Count)
         {
             int pp = y * predStride;
-            Vector128<byte> mean = Sse2.Average(T.Load(ref ra, atA + pp, predStride), T.Load(ref rb, atB + pp, predStride));
-            sum += Sse2.SumAbsoluteDifferences(T.Load(ref rs, at + (y * stride), stride), mean).AsUInt64();
+            Vector128<byte> mean = Simd128.Average(T.Load(ref ra, atA + pp, predStride), T.Load(ref rb, atB + pp, predStride));
+            sum += Simd128.SumAbsoluteDifferences(T.Load(ref rs, at + (y * stride), stride), mean).AsUInt64();
         }
 
         return (long)(sum.GetElement(0) + sum.GetElement(1));
@@ -829,7 +857,7 @@ internal static class H264EncodeSimd
             return total;
         }
 
-        if (Sse2.IsSupported || AdvSimd.Arm64.IsSupported)
+        if (Simd128.IsSupported)
         {
             for (int by = 0; by < height; by += 8)
             {

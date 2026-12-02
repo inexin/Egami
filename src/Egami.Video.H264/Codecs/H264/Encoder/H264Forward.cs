@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.H264;
 
 /// <summary>
@@ -171,6 +173,12 @@ internal static class H264Forward
             return;
         }
 
+        if (Simd128.IsSupported)
+        {
+            Transform8x8Narrow(block);
+            return;
+        }
+
         Span<int> t = stackalloc int[64];
         ReadOnlySpan<int> c8 = C8;
         for (int i = 0; i < 8; i++)
@@ -200,6 +208,67 @@ internal static class H264Forward
                 block[(k * 8) + j] = sum;
             }
         }
+    }
+
+    /// <summary>
+    /// <see cref="Transform8x8"/> in 128-bit vectors: the left (l) and right (r) four columns of each row, the butterfly down
+    /// each half's columns, the transpose as four 4x4 ones (the off-diagonal quarters swapping), and again.
+    /// </summary>
+    internal static void Transform8x8Narrow(Span<int> block)
+    {
+        ref int b = ref MemoryMarshal.GetReference(block);
+        Vector128<int> l0 = Vector128.LoadUnsafe(ref b), l1 = Vector128.LoadUnsafe(ref b, 8), l2 = Vector128.LoadUnsafe(ref b, 16), l3 = Vector128.LoadUnsafe(ref b, 24);
+        Vector128<int> l4 = Vector128.LoadUnsafe(ref b, 32), l5 = Vector128.LoadUnsafe(ref b, 40), l6 = Vector128.LoadUnsafe(ref b, 48), l7 = Vector128.LoadUnsafe(ref b, 56);
+        Vector128<int> r0 = Vector128.LoadUnsafe(ref b, 4), r1 = Vector128.LoadUnsafe(ref b, 12), r2 = Vector128.LoadUnsafe(ref b, 20), r3 = Vector128.LoadUnsafe(ref b, 28);
+        Vector128<int> r4 = Vector128.LoadUnsafe(ref b, 36), r5 = Vector128.LoadUnsafe(ref b, 44), r6 = Vector128.LoadUnsafe(ref b, 52), r7 = Vector128.LoadUnsafe(ref b, 60);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Butterfly8(ref l0, ref l1, ref l2, ref l3, ref l4, ref l5, ref l6, ref l7);
+            Butterfly8(ref r0, ref r1, ref r2, ref r3, ref r4, ref r5, ref r6, ref r7);
+            Simd128.Transpose(ref l0, ref l1, ref l2, ref l3);
+            Simd128.Transpose(ref l4, ref l5, ref l6, ref l7);
+            Simd128.Transpose(ref r0, ref r1, ref r2, ref r3);
+            Simd128.Transpose(ref r4, ref r5, ref r6, ref r7);
+            (r0, l4) = (l4, r0);
+            (r1, l5) = (l5, r1);
+            (r2, l6) = (l6, r2);
+            (r3, l7) = (l7, r3);
+        }
+
+        l0.StoreUnsafe(ref b);
+        r0.StoreUnsafe(ref b, 4);
+        l1.StoreUnsafe(ref b, 8);
+        r1.StoreUnsafe(ref b, 12);
+        l2.StoreUnsafe(ref b, 16);
+        r2.StoreUnsafe(ref b, 20);
+        l3.StoreUnsafe(ref b, 24);
+        r3.StoreUnsafe(ref b, 28);
+        l4.StoreUnsafe(ref b, 32);
+        r4.StoreUnsafe(ref b, 36);
+        l5.StoreUnsafe(ref b, 40);
+        r5.StoreUnsafe(ref b, 44);
+        l6.StoreUnsafe(ref b, 48);
+        r6.StoreUnsafe(ref b, 52);
+        l7.StoreUnsafe(ref b, 56);
+        r7.StoreUnsafe(ref b, 60);
+    }
+
+    /// <summary>One pass of the 8-point forward transform down four columns at once (128-bit form).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Butterfly8(ref Vector128<int> r0, ref Vector128<int> r1, ref Vector128<int> r2, ref Vector128<int> r3,
+        ref Vector128<int> r4, ref Vector128<int> r5, ref Vector128<int> r6, ref Vector128<int> r7)
+    {
+        Vector128<int> a0 = r0 + r7, a1 = r1 + r6, a2 = r2 + r5, a3 = r3 + r4;
+        Vector128<int> b0 = r0 - r7, b1 = r1 - r6, b2 = r2 - r5, b3 = r3 - r4;
+        Vector128<int> s03 = a0 + a3, d03 = a0 - a3, s12 = a1 + a2, d12 = a1 - a2;
+        r0 = (s03 + s12) << 3;
+        r4 = (s03 - s12) << 3;
+        r2 = (d03 << 3) + (d12 << 2);
+        r6 = (d03 << 2) - (d12 << 3);
+        r1 = (b0 * 12) + (b1 * 10) + (b2 * 6) + (b3 * 3);
+        r3 = (b0 * 10) - (b1 * 3) - (b2 * 12) - (b3 * 6);
+        r5 = (b0 * 6) - (b1 * 12) + (b2 * 3) + (b3 * 10);
+        r7 = (b0 * 3) - (b1 * 6) + (b2 * 10) - (b3 * 12);
     }
 
     /// <summary>One pass of the 8-point forward transform (the rows of <see cref="C8"/>) down eight columns at once.</summary>
