@@ -92,6 +92,10 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `YuvRaster.Fit(width, height, filter, enlarge, divisibleBy)` scales planar pictures to fit inside a box with the aspect ratio
+  kept, as `RasterOps.Fit` does, with both sides rounded to a multiple video encoders accept; `YuvRaster.FitSize` returns the
+  size first, so an encoder can be set up before the first frame. A 1080p 4:2:0 frame fits inside 720p in about half the time
+  of converting it to `Rgb8` and fitting that.
 - The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
   codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
   `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`

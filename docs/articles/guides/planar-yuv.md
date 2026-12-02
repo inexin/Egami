@@ -92,3 +92,14 @@ JPEG decoder's own libjpeg-turbo color code.
 color stay. For now it is somewhat slower than resizing the same picture as `Rgba8`, whose resize has a faster horizontal
 pass. `ResizeTo` does the same into a raster you already have, so a player scales every frame into one raster. `Crop`
 must start on a chroma sample, so chroma is copied exactly.
+
+## Fit inside a box
+
+[!code-csharp[](../../../tests/Egami.DocSamples/PlanarYuv.cs#fit)]
+
+`Fit` scales the planes to fit inside a box with the aspect ratio kept, as `RasterOps.Fit` does, and `FitSize` returns the
+size it picks, so a pipeline can create its encoder before the first frame. `enlarge: false` only scales down, and
+`divisibleBy` rounds both sides to the nearest multiple inside the box (2 for 4:2:0 H.264 and HEVC, 16 for encoders that want
+whole macroblocks). When the size comes out unchanged the planes are copied exactly. Fitting a 1080p 4:2:0 frame inside
+1280 × 720 takes about 10.8 ms on one thread and 1.4 ms on 24 on one machine, against 20.8 ms and 2.3 ms to convert it to
+`Rgb8` and fit that.

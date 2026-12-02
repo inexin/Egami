@@ -79,3 +79,6 @@ override Egami.Operations.InpaintOptions.GetHashCode() -> int
 override Egami.Operations.InpaintOptions.ToString() -> string!
 static Egami.Operations.InpaintOptions.operator !=(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
 static Egami.Operations.InpaintOptions.operator ==(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+Egami.YuvRaster.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster!
+Egami.YuvRaster<TSample>.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster<TSample>!
+static Egami.YuvRaster.FitSize(Egami.Size source, int width, int height, bool enlarge = true, int divisibleBy = 1) -> Egami.Size
