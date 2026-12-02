@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.H264;
 
 /// <summary>
@@ -591,7 +593,7 @@ internal static class H264IntraPredict
 
     private static void Plane(Span<byte> dst, int dstStride, int width, int height, int a, int b, int c, int cx, int cy)
     {
-        if (Sse2.IsSupported)
+        if (Simd128.IsSupported)
         {
             // In shorts: a + b(x − cx) + c(y − cy) + 16 stays within ±20000 for any neighbours (b and c at most 717 for 16x16
             // with |x − cx| up to 8, at most 1355 for chroma with up to 4), so each row adds c to the one before; the shift is
@@ -601,7 +603,7 @@ internal static class H264IntraPredict
             for (int y = 0; y < height; y++)
             {
                 Span<byte> row = dst.Slice(y * dstStride, width);
-                Vector128<byte> bytes = Sse2.PackUnsignedSaturate(Sse2.ShiftRightArithmetic(left, 5), Sse2.ShiftRightArithmetic(right, 5));
+                Vector128<byte> bytes = Simd128.PackUnsignedSaturate(Vector128.ShiftRightArithmetic(left, 5), Vector128.ShiftRightArithmetic(right, 5));
                 if (width == 16)
                 {
                     bytes.CopyTo(row);

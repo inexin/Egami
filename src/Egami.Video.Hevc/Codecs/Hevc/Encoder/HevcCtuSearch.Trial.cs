@@ -5,6 +5,7 @@ using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
 using Egami.Nal;
+using Egami.Simd;
 
 namespace Egami.Heic.Hevc;
 
@@ -73,6 +74,7 @@ internal sealed partial class HevcCtuSearch
         double errScale = Math.ScaleB(1.0 / ((double)scale * scale), -2 * (15 - bitDepth - log2));
         int last = Avx2.IsSupported
             ? QuantizeAvx2(_coefficients, _trialRaster, count, log2, scale, (int)offset, shift, out double saved)
+            : Simd128.IsSupported ? QuantizeNarrow(_coefficients, _trialRaster, count, log2, scale, (int)offset, shift, out saved)
             : QuantizeScalar(_coefficients, _trialRaster, count, log2, scale, offset, shift, out saved);
         if (last < 0)
         {
@@ -99,7 +101,7 @@ internal sealed partial class HevcCtuSearch
     /// Quantizes coefficients (raster order) with a dead zone into absolute levels; gives the scan position of the last level that is
     /// not zero (or -1), and in <paramref name="saved"/> the squared error, in the quantizer's scale, its levels take away.
     /// </summary>
-    private static int QuantizeScalar(int[] coefficients, int[] levels, int count, int log2, int scale, long offset, int shift, out double saved)
+    internal static int QuantizeScalar(int[] coefficients, int[] levels, int count, int log2, int scale, long offset, int shift, out double saved)
     {
         ushort[] positions = ScanPositions.Of(log2);
         saved = 0;
@@ -117,6 +119,39 @@ internal sealed partial class HevcCtuSearch
             }
         }
 
+        return last;
+    }
+
+    /// <inheritdoc cref="QuantizeScalar"/>
+    /// <remarks>
+    /// The levels four a step in 128-bit vectors, as <see cref="QuantizeAvx2"/> works them out; the error of each level not zero
+    /// is then added one at a time in the scalar form's order, so <paramref name="saved"/> is its sum to the bit.
+    /// </remarks>
+    internal static int QuantizeNarrow(int[] coefficients, int[] levels, int count, int log2, int scale, int offset, int shift, out double saved)
+    {
+        ushort[] positions = ScanPositions.Of(log2);
+        ref int c0 = ref MemoryMarshal.GetArrayDataReference(coefficients);
+        ref int l0 = ref MemoryMarshal.GetArrayDataReference(levels);
+        Vector128<int> scales = Vector128.Create(scale), offsets = Vector128.Create(offset), max = Vector128.Create((int)short.MaxValue);
+        double sum = 0;
+        int last = -1;
+        for (int i = 0; i < count; i += 4)
+        {
+            Vector128<int> level = Vector128.Min(Vector128.ShiftRightLogical((Vector128.Abs(Vector128.LoadUnsafe(ref c0, (nuint)i)) * scales) + offsets, shift), max);
+            level.StoreUnsafe(ref l0, (nuint)i);
+            uint mask = (~Vector128.Equals(level, Vector128<int>.Zero)).ExtractMostSignificantBits();
+            while (mask != 0)
+            {
+                int k = i + BitOperations.TrailingZeroCount(mask);
+                long exact = Math.Abs((long)Unsafe.Add(ref c0, k)) * scale;
+                double recon = (long)Unsafe.Add(ref l0, k) << shift;
+                sum += recon * ((2.0 * exact) - recon);
+                last = Math.Max(last, positions[k]);
+                mask &= mask - 1;
+            }
+        }
+
+        saved = sum;
         return last;
     }
 

@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.H264;
 
 /// <summary>
@@ -77,6 +79,12 @@ internal sealed class H264Inter
 
     /// <summary>Gets or sets whether the 256-bit forms run; tests turn them off to check the 128-bit ones.</summary>
     internal static bool UseWideVectors { get; set; } = Avx2.IsSupported;
+
+    /// <summary>
+    /// Gets whether 8-bit blocks 16 wide stay in bytes from the filters to the picture: with 256-bit vectors, or with the 128-bit
+    /// helper (SSE4.1 or AdvSimd), which runs each row as two halves.
+    /// </summary>
+    private static bool ByteVectors => UseVectors && (UseWideVectors || Simd128.IsSupported);
 
     internal void Setup(H264Picture pic, H264SliceHeader h, H264Picture[] list0, H264Picture[] list1, int[] implicitWeights)
     {
@@ -196,7 +204,7 @@ internal sealed class H264Inter
         }
 
         bool bi = p0 is not null && p1 is not null;
-        bool bytes = H264Samples.Narrow<T>() && w == 16 && UseVectors && UseWideVectors
+        bool bytes = H264Samples.Narrow<T>() && w == 16 && ByteVectors
             && (_explicit ? !bi : !bi || !_implicitMode || _implicit[(r0 * 32) + r1] == 32);
         int mode = bi ? Averaged : Single;
         ByteWeights weights = default;
@@ -454,6 +462,12 @@ internal sealed class H264Inter
             return;
         }
 
+        if (!UseWideVectors)
+        {
+            ChromaBytesNarrow(ref b, ref r, stride, h, xFrac, yFrac, ref dstCb, ref dstCr, dstStride, ref first, mode, weights);
+            return;
+        }
+
         Vector256<ushort> wTop = Vector256.Create((ushort)(8 - yFrac)), wBottom = Vector256.Create((ushort)yFrac), round = Vector256.Create((ushort)32);
         Vector256<sbyte> across = Vector256.Create((short)((xFrac << 8) | (8 - xFrac))).AsSByte();
         Vector256<ushort> top = Across(ref b, ref r, across);
@@ -471,13 +485,41 @@ internal sealed class H264Inter
         }
     }
 
+    /// <summary>
+    /// The interpolation of <see cref="ChromaBytes"/> in 128-bit vectors: a Cb row and a Cr row of eight 16-bit lanes each, across
+    /// with (8 - xFrac, xFrac), then down; the sums are those of the 256-bit form.
+    /// </summary>
+    private static void ChromaBytesNarrow(ref byte b, ref byte r, int stride, int h, int xFrac, int yFrac, ref byte dstCb, ref byte dstCr, int dstStride,
+        ref byte first, int mode, in ByteWeights weights)
+    {
+        Vector128<ushort> wLeft = Vector128.Create((ushort)(8 - xFrac)), wRight = Vector128.Create((ushort)xFrac);
+        Vector128<ushort> wTop = Vector128.Create((ushort)(8 - yFrac)), wBottom = Vector128.Create((ushort)yFrac), round = Vector128.Create((ushort)32);
+        Vector128<ushort> topB = (wLeft * H264Samples.Load8(ref b).AsUInt16()) + (wRight * H264Samples.Load8(ref b, 1).AsUInt16());
+        Vector128<ushort> topR = (wLeft * H264Samples.Load8(ref r).AsUInt16()) + (wRight * H264Samples.Load8(ref r, 1).AsUInt16());
+        for (int j = 0; j < h; j++)
+        {
+            b = ref Unsafe.Add(ref b, stride);
+            r = ref Unsafe.Add(ref r, stride);
+            Vector128<ushort> bottomB = (wLeft * H264Samples.Load8(ref b).AsUInt16()) + (wRight * H264Samples.Load8(ref b, 1).AsUInt16());
+            Vector128<ushort> bottomR = (wLeft * H264Samples.Load8(ref r).AsUInt16()) + (wRight * H264Samples.Load8(ref r, 1).AsUInt16());
+            Vector128<short> vb = (((wTop * topB) + (wBottom * bottomB) + round) >>> 6).AsInt16();
+            Vector128<short> vr = (((wTop * topR) + (wBottom * bottomR) + round) >>> 6).AsInt16();
+            StoreChroma(Simd128.PackUnsignedSaturate(vb, vr), ref dstCb, ref dstCr, ref first, mode, weights);
+            dstCb = ref Unsafe.Add(ref dstCb, dstStride);
+            dstCr = ref Unsafe.Add(ref dstCr, dstStride);
+            first = ref Unsafe.Add(ref first, 16);
+            topB = bottomB;
+            topR = bottomR;
+        }
+    }
+
     /// <summary>Writes a row of Cb (bytes 0 to 7) and Cr (8 to 15), averaged with the first list's row or weighted as the mode says.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void StoreChroma(Vector128<byte> v, ref byte dstCb, ref byte dstCr, ref byte first, int mode, in ByteWeights weights)
     {
         if (mode == Averaged)
         {
-            v = Sse2.Average(v, Vector128.LoadUnsafe(ref first));
+            v = Simd128.Average(v, Vector128.LoadUnsafe(ref first));
         }
         else if (mode == Scaled)
         {
@@ -685,7 +727,7 @@ internal sealed class H264Inter
             return;
         }
 
-        if (Sse2.IsSupported)
+        if (Simd128.IsSupported)
         {
             // Two lists: the products of each sample pair add in one multiply-add into 32-bit lanes.
             Vector128<short> weights = Vector128.Create((int)((ushort)w0 | ((uint)(ushort)w1 << 16))).AsInt16();
@@ -696,8 +738,8 @@ internal sealed class H264Inter
                 {
                     nuint i = (nuint)((y * PredStride) + x);
                     Vector128<short> p0 = Vector128.LoadUnsafe(ref a, i).AsInt16(), p1 = Vector128.LoadUnsafe(ref b, i).AsInt16();
-                    Vector128<int> lo = ((Sse2.MultiplyAddAdjacent(Sse2.UnpackLow(p0, p1), weights) + iRound) >> shift) + iOffset;
-                    Vector128<int> hi = ((Sse2.MultiplyAddAdjacent(Sse2.UnpackHigh(p0, p1), weights) + iRound) >> shift) + iOffset;
+                    Vector128<int> lo = ((Simd128.MultiplyAddAdjacent(Simd128.ZipLow(p0, p1), weights) + iRound) >> shift) + iOffset;
+                    Vector128<int> hi = ((Simd128.MultiplyAddAdjacent(Simd128.ZipHigh(p0, p1), weights) + iRound) >> shift) + iOffset;
                     lo = Vector128.Min(Vector128.Max(lo, Vector128<int>.Zero), iMax);
                     hi = Vector128.Min(Vector128.Max(hi, Vector128<int>.Zero), iMax);
                     Vector128<ushort> v = Vector128.Narrow(lo.AsUInt32(), hi.AsUInt32());
@@ -783,10 +825,18 @@ internal sealed class H264Inter
         ref T d = ref H264Samples.At(plane, at);
         switch (w)
         {
-            case 16:
+            case 16 when UseWideVectors:
                 for (int y = 0; y < h; y++, p = ref Unsafe.Add(ref p, PredStride), d = ref Unsafe.Add(ref d, stride))
                 {
                     H264Samples.Store16(ref d, 0, Vector256.LoadUnsafe(ref p).AsInt16());
+                }
+
+                break;
+            case 16:
+                for (int y = 0; y < h; y++, p = ref Unsafe.Add(ref p, PredStride), d = ref Unsafe.Add(ref d, stride))
+                {
+                    H264Samples.Store8(ref d, 0, Vector128.LoadUnsafe(ref p).AsInt16());
+                    H264Samples.Store8(ref d, 8, Vector128.LoadUnsafe(ref p, 8).AsInt16());
                 }
 
                 break;
@@ -1082,7 +1132,7 @@ internal sealed class H264Inter
                 Vector128<byte> v = Vector128.LoadUnsafe(ref a);
                 if (two)
                 {
-                    v = Sse2.Average(v, Vector128.LoadUnsafe(ref b));
+                    v = Simd128.Average(v, Vector128.LoadUnsafe(ref b));
                 }
 
                 weights.Apply(v).StoreUnsafe(ref dst);
@@ -1097,8 +1147,8 @@ internal sealed class H264Inter
             {
                 for (int j = 0; j < h; j++)
                 {
-                    Vector128<byte> v = Sse2.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b));
-                    Sse2.Average(v, Vector128.LoadUnsafe(ref first)).StoreUnsafe(ref dst);
+                    Vector128<byte> v = Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b));
+                    Simd128.Average(v, Vector128.LoadUnsafe(ref first)).StoreUnsafe(ref dst);
                     a = ref Unsafe.Add(ref a, aStride);
                     b = ref Unsafe.Add(ref b, 16);
                     first = ref Unsafe.Add(ref first, 16);
@@ -1109,7 +1159,7 @@ internal sealed class H264Inter
             {
                 for (int j = 0; j < h; j++)
                 {
-                    Sse2.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b)).StoreUnsafe(ref dst);
+                    Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b)).StoreUnsafe(ref dst);
                     a = ref Unsafe.Add(ref a, aStride);
                     b = ref Unsafe.Add(ref b, 16);
                     dst = ref Unsafe.Add(ref dst, dstStride);
@@ -1120,7 +1170,7 @@ internal sealed class H264Inter
         {
             for (int j = 0; j < h; j++)
             {
-                Sse2.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref first)).StoreUnsafe(ref dst);
+                Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref first)).StoreUnsafe(ref dst);
                 a = ref Unsafe.Add(ref a, aStride);
                 first = ref Unsafe.Add(ref first, 16);
                 dst = ref Unsafe.Add(ref dst, dstStride);
@@ -1153,6 +1203,12 @@ internal sealed class H264Inter
 
     private static void HalfHBytes(ref byte s, int stride, int h, ref byte d)
     {
+        if (!UseWideVectors)
+        {
+            HalfHBytesNarrow(ref s, stride, h, ref d);
+            return;
+        }
+
         Vector256<short> round = Vector256.Create((short)16);
         ref byte r = ref Unsafe.Subtract(ref s, 2);
         for (int j = 0; j < h; j++)
@@ -1166,6 +1222,12 @@ internal sealed class H264Inter
 
     private static void HalfVBytes(ref byte s, int stride, int h, ref byte d)
     {
+        if (!UseWideVectors)
+        {
+            HalfVBytesNarrow(ref s, stride, h, ref d);
+            return;
+        }
+
         Vector256<short> round = Vector256.Create((short)16);
         ref byte r = ref Unsafe.Subtract(ref s, 2 * stride);
         Vector256<short> a = Load16(ref r, 0), b = Load16(ref r, stride), c = Load16(ref r, 2 * stride), e = Load16(ref r, 3 * stride),
@@ -1184,6 +1246,12 @@ internal sealed class H264Inter
     /// <summary>j in bytes: the unrounded horizontal sums of rows -2 to h + 2, then the vertical filter in 32-bit lanes.</summary>
     private void CenterBytes(ref byte s, int stride, int h, ref byte d)
     {
+        if (!UseWideVectors)
+        {
+            CenterBytesNarrow(ref s, stride, h, ref d);
+            return;
+        }
+
         ref byte r = ref Unsafe.Subtract(ref s, (2 * stride) + 2);
         ref short m = ref MemoryMarshal.GetArrayDataReference(_mid);
         ref short mr = ref m;
@@ -1208,6 +1276,76 @@ internal sealed class H264Inter
             m = ref Unsafe.Add(ref m, PredStride);
             d = ref Unsafe.Add(ref d, 16);
         }
+    }
+
+    /// <summary><see cref="HalfHBytes"/> in 128-bit vectors: each row as two halves of eight 16-bit lanes, packed together.</summary>
+    private static void HalfHBytesNarrow(ref byte s, int stride, int h, ref byte d)
+    {
+        Vector128<short> round = Vector128.Create((short)16);
+        ref byte r = ref Unsafe.Subtract(ref s, 2);
+        for (int j = 0; j < h; j++)
+        {
+            Vector128<short> lo = Tap(Load(ref r, 0), Load(ref r, 1), Load(ref r, 2), Load(ref r, 3), Load(ref r, 4), Load(ref r, 5));
+            Vector128<short> hi = Tap(Load(ref r, 8), Load(ref r, 9), Load(ref r, 10), Load(ref r, 11), Load(ref r, 12), Load(ref r, 13));
+            Simd128.PackUnsignedSaturate((lo + round) >> 5, (hi + round) >> 5).StoreUnsafe(ref d);
+            r = ref Unsafe.Add(ref r, stride);
+            d = ref Unsafe.Add(ref d, 16);
+        }
+    }
+
+    /// <summary><see cref="HalfVBytes"/> in 128-bit vectors, the left and right halves of the five rows above kept apart.</summary>
+    private static void HalfVBytesNarrow(ref byte s, int stride, int h, ref byte d)
+    {
+        Vector128<short> round = Vector128.Create((short)16);
+        ref byte r = ref Unsafe.Subtract(ref s, 2 * stride);
+        Vector128<short> a = Load(ref r, 0), b = Load(ref r, stride), c = Load(ref r, 2 * stride), e = Load(ref r, 3 * stride), f = Load(ref r, 4 * stride);
+        Vector128<short> a2 = Load(ref r, 8), b2 = Load(ref r, stride + 8), c2 = Load(ref r, (2 * stride) + 8), e2 = Load(ref r, (3 * stride) + 8),
+            f2 = Load(ref r, (4 * stride) + 8);
+        r = ref Unsafe.Add(ref r, 5 * stride);
+        for (int j = 0; j < h; j++)
+        {
+            Vector128<short> g = Load(ref r, 0), g2 = Load(ref r, 8);
+            Simd128.PackUnsignedSaturate((Tap(a, b, c, e, f, g) + round) >> 5, (Tap(a2, b2, c2, e2, f2, g2) + round) >> 5).StoreUnsafe(ref d);
+            (a, b, c, e, f) = (b, c, e, f, g);
+            (a2, b2, c2, e2, f2) = (b2, c2, e2, f2, g2);
+            r = ref Unsafe.Add(ref r, stride);
+            d = ref Unsafe.Add(ref d, 16);
+        }
+    }
+
+    /// <summary><see cref="CenterBytes"/> in 128-bit vectors: the same unrounded horizontal sums, then the vertical filter four lanes at a time.</summary>
+    private void CenterBytesNarrow(ref byte s, int stride, int h, ref byte d)
+    {
+        ref byte r = ref Unsafe.Subtract(ref s, (2 * stride) + 2);
+        ref short m = ref MemoryMarshal.GetArrayDataReference(_mid);
+        ref short mr = ref m;
+        for (int j = 0; j < h + 5; j++)
+        {
+            Tap(Load(ref r, 0), Load(ref r, 1), Load(ref r, 2), Load(ref r, 3), Load(ref r, 4), Load(ref r, 5)).StoreUnsafe(ref mr);
+            Tap(Load(ref r, 8), Load(ref r, 9), Load(ref r, 10), Load(ref r, 11), Load(ref r, 12), Load(ref r, 13)).StoreUnsafe(ref mr, 8);
+            r = ref Unsafe.Add(ref r, stride);
+            mr = ref Unsafe.Add(ref mr, PredStride);
+        }
+
+        Vector128<int> round = Vector128.Create(512);
+        for (int j = 0; j < h; j++)
+        {
+            Vector128<short> low = CenterHalf(ref m, round), high = CenterHalf(ref Unsafe.Add(ref m, 8), round);
+            Simd128.PackUnsignedSaturate(low, high).StoreUnsafe(ref d);
+            m = ref Unsafe.Add(ref m, PredStride);
+            d = ref Unsafe.Add(ref d, 16);
+        }
+    }
+
+    /// <summary>The vertical 6-tap filter over eight columns of the horizontal sums, rounded, shifted by 10 and packed with signed saturation.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> CenterHalf(ref short m, Vector128<int> round)
+    {
+        Vector128<short> a = Vector128.LoadUnsafe(ref m), b = Vector128.LoadUnsafe(ref m, PredStride), c = Vector128.LoadUnsafe(ref m, 2 * PredStride),
+            e = Vector128.LoadUnsafe(ref m, 3 * PredStride), f = Vector128.LoadUnsafe(ref m, 4 * PredStride), g = Vector128.LoadUnsafe(ref m, 5 * PredStride);
+        Vector128<int> lo = (Tap32(Vector128.WidenLower(a), Vector128.WidenLower(b), Vector128.WidenLower(c), Vector128.WidenLower(e), Vector128.WidenLower(f), Vector128.WidenLower(g)) + round) >> 10;
+        Vector128<int> hi = (Tap32(Vector128.WidenUpper(a), Vector128.WidenUpper(b), Vector128.WidenUpper(c), Vector128.WidenUpper(e), Vector128.WidenUpper(f), Vector128.WidenUpper(g)) + round) >> 10;
+        return Simd128.PackSignedSaturate(lo, hi);
     }
 
     private static Vector256<int> Tap32(Vector256<int> a, Vector256<int> b, Vector256<int> c, Vector256<int> d, Vector256<int> e, Vector256<int> f) =>
@@ -1534,6 +1672,17 @@ internal sealed class H264Inter
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Vector128<byte> Apply(Vector128<byte> v)
         {
+            if (!UseWideVectors)
+            {
+                // The same sums in 16-bit lanes, the weight (signed) and round taken back out of the byte pairs: w p + round
+                // lies between -32640 and 32449, so nothing saturates either way.
+                Vector128<short> pairsLow = _pairs.GetLower().AsInt16(), pairsHigh = _pairs.GetUpper().AsInt16();
+                Vector128<short> round = pairsLow >>> 8;
+                Vector128<short> lo = ((Simd128.WidenToInt16(v) * ((pairsLow << 8) >> 8)) + round) >> _shift;
+                Vector128<short> hi = ((Vector128.WidenUpper(v).AsInt16() * ((pairsHigh << 8) >> 8)) + round) >> _shift;
+                return Simd128.PackUnsignedSaturate(lo + _offsets.GetLower(), hi + _offsets.GetUpper());
+            }
+
             Vector128<byte> one = Vector128.Create((byte)1);
             Vector256<short> sums = Avx2.MultiplyAddAdjacent(Vector256.Create(Sse2.UnpackLow(v, one), Sse2.UnpackHigh(v, one)), _pairs);
             return PackBytes((sums >> _shift) + _offsets);
