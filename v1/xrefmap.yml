@@ -146347,6 +146347,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.VideoWriterOptions.Metadata
   nameWithType: VideoWriterOptions.Metadata
+- uid: Egami.Video.VideoWriterOptions.Orientation
+  name: Orientation
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Orientation
+  commentId: P:Egami.Video.VideoWriterOptions.Orientation
+  fullName: Egami.Video.VideoWriterOptions.Orientation
+  nameWithType: VideoWriterOptions.Orientation
+- uid: Egami.Video.VideoWriterOptions.Orientation*
+  name: Orientation
+  href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_Orientation_
+  commentId: Overload:Egami.Video.VideoWriterOptions.Orientation
+  isSpec: "True"
+  fullName: Egami.Video.VideoWriterOptions.Orientation
+  nameWithType: VideoWriterOptions.Orientation
 - uid: Egami.Video.VideoWriterOptions.OtherTracks
   name: OtherTracks
   href: api/Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_OtherTracks
