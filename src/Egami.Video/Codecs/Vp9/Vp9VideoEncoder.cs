@@ -40,6 +40,7 @@ internal sealed class Vp9VideoEncoder : IVideoEncoder
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(context);
+        options = EncoderCore.WithLookahead(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Width, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Width, 65536, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Height, 1, nameof(options));
@@ -89,6 +90,7 @@ internal sealed class Vp9VideoEncoder : IVideoEncoder
             Height = options.Height,
             FrameRate = options.FrameRate,
             LatencyMode = options.LatencyMode,
+            Lookahead = options.Lookahead ?? EncoderCore.Lookahead,
             KeyframeInterval = keyInterval,
             SceneCuts = options.SceneCutKeyframes,
             AltRef = vp9.AlternateReference && !realtime,
