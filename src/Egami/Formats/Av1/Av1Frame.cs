@@ -305,7 +305,7 @@ internal sealed class Av1Frame
     internal bool TileDataDamaged { get; set; }
 
     /// <summary>Lists a tile group OBU's tiles (section 5.11.1): each one's number, offset and size.</summary>
-    internal List<(int Tile, int Offset, int Size)> TileGroupTiles(byte[] data, int start, int length)
+    internal List<(int Tile, int Offset, int Size)> TileGroupTiles(byte[] data, int start, int length, int next = 0)
     {
         int numTiles = Header.TileCols * Header.TileRows;
         Av1BitReader r = new(data.AsSpan(start, length), FormatName);
@@ -321,6 +321,13 @@ internal sealed class Av1Frame
         if (tgEnd < tgStart || tgEnd >= numTiles)
         {
             throw new CorruptDataException(FormatName, start, "An AV1 tile group's tile range is out of the frame's tiles.");
+        }
+
+        if (tgStart != next)
+        {
+            // Each group starts where the last one ended (spec 6.10.1); a group that skips or repeats tiles would leave blocks
+            // of the frame undecoded.
+            throw new CorruptDataException(FormatName, start, "An AV1 tile group does not start at the frame's next tile.");
         }
 
         int at = start + (r.Position >> 3), end = start + length;

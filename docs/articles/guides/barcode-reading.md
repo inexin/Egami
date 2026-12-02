@@ -1,6 +1,6 @@
 # Reading barcodes
 
-Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Data Matrix (DMRE too), PDF417 (compact too), Aztec Code (runes too),
+Egami.Barcodes reads every symbology it writes but the postal ones (Japan Post, Intelligent Mail, Royal Mail, KIX and Australia Post): QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix (DMRE too), PDF417 (compact too), MicroPDF417, Aztec Code (runes too), MaxiCode,
 Code 128 and GS1-128, Code 39, Code 93, Codabar, GS1 DataBar (every form, stacked and Expanded Stacked too), ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E with their add-ons. It reads rendered barcodes,
 scans and photos: turned, in perspective, blurred, noisy, light on dark or mirrored, several in one image.
 
@@ -11,6 +11,15 @@ scans and photos: turned, in perspective, blurred, noisy, light on dark or mirro
 element strings in `Gs1`, and how many codewords error correction restored. `ReadBarcode` returns the first one, or `null`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read)]
+
+A 2D result also says what kind of symbol it was. `Version` is the QR, Micro QR or rMQR version (an rMQR version is its
+`RmqrSize`, 1 to 32), the MicroPDF417 size (1 to 34, in the order of ISO/IEC 24728's table) or the Aztec layer count;
+`ErrorLevel` is the QR, Micro QR or rMQR level (`"L"`, `"M"`, `"Q"` or `"H"`; `null` for M1, which only detects errors), the
+PDF417 security level (`"0"` to `"8"`) or the share of MicroPDF417 or Aztec check codewords (such as `"23%"`); `SymbolSize` is
+the grid in modules, or for PDF417 and MicroPDF417 the data columns and rows in codewords. Linear results
+leave all three `null`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-details)]
 
 Text is decoded with the symbol's ECI; without one, as ISO 8859-1, or as UTF-8 or Shift JIS when the bytes clearly are. GS1
 data comes back in its human-readable form, such as `(01)09501101530003(10)AB12`. For EAN and UPC, `Text` holds the main
@@ -61,6 +70,12 @@ patterns along the two sides that leave the finder give the symbol's size and ho
 some perspective and mirrored. A symbol needs most of its quiet zone of 2 modules. M1 symbols are read only when nothing
 needs correcting, as their two check codewords only detect errors.
 
+Rectangular Micro QR Codes are found by their finder pattern, which looks like a QR finder; the timing pattern that
+leaves it along the top edge tells which corner is which, and the format word beside it gives the symbol's size. The mapping
+is then carried along the strip from one known pattern to the next (the timing every few modules, the alignment patterns at
+the top and bottom, the corner pattern and the sub-finder at the far end), so a long symbol reads turned, in perspective and
+mirrored.
+
 Data Matrix symbols are found by their L-shaped finder, square and rectangular (DMRE too), at any rotation and in
 perspective, on a label lighter than its background or not; the clock tracks count the modules.
 
@@ -68,8 +83,20 @@ PDF417 symbols are found by their start and stop patterns at any rotation and in
 no stop pattern, is read from its start pattern on, and one cut off before its start pattern from its stop pattern back.
 Rows and columns that cannot be read are filled in by error correction.
 
+MicroPDF417 symbols are found by their left and right row address patterns, turned up to any angle and in slight
+perspective. Their rows are only two modules tall, so each row is read along the line between where it meets the two edges.
+MicroPDF417 is read only when `Formats` names `BarcodeFormat.MicroPdf417`: it is not in `Matrix` or `All`, as looking for it
+would slow every default read.
+
 Aztec Codes are found by their bullseye at any rotation and in perspective, compact, full-range and runes; on larger
 full-range symbols the reference grid places the modules out to the edge.
+
+MaxiCodes are found by their bullseye: the middles of its
+rings, in 24 directions, give the center and the symbol's shape, the orientation modules beside the bullseye the rotation
+(mirrored too), and the hexagons are sampled at their centers. Turned and lightly tilted symbols read; strong perspective
+does not, as MaxiCode has no pattern that tracks it. `Version` is the mode, 2 to 6. In modes 2 and 3 the text starts with
+the postal code, the country and the class of service, each followed by GS (after the `[)>` header when the message has one),
+as other readers return them.
 
 ## Many symbols, inverted and mirrored
 
@@ -79,6 +106,17 @@ or flipped. Large images are searched on several threads, up to the `MaxParallel
 results are the same at any thread count.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-many)]
+
+## Structured append sequences
+
+A QR Code part of a sequence or a Macro PDF417 segment reads as its own result, with its own text, and
+`BarcodeResult.StructuredAppend` says where it stands: its position from 0, the number of parts (always for QR Code; for
+Macro PDF417 when the segment names it), the ID the parts share (the QR parity, or the PDF417 file ID), whether it is the last
+part and any file name. `BarcodeResult.Join` takes the parts in any order, from one image or several, and returns one result
+with the whole message, or `null` while a part is missing or the parts come from different sequences. A part read twice is
+used once.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-read-sequence)]
 
 ## GS1 data, ECI and add-ons
 
@@ -94,7 +132,7 @@ any character set is applied.
 - Two pixels or more per module. Linear barcodes read down to about one pixel per narrow bar, as their edges are placed between
   pixels.
 - The quiet zone the symbology asks for, or most of it: 10 modules beside Code 128, Code 39, Code 93 and Codabar, 4 around a
-  QR code, 2 around a Micro QR code.
+  QR code, 2 around a Micro QR or rMQR code.
 - Contrast between bars and background; uneven light is fine, as each part of the image gets its own threshold.
 - A sharp image. Blur that merges neighbouring modules cannot be undone, although error correction fills in damaged parts of
   2D symbols.

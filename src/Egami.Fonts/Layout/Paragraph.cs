@@ -153,10 +153,10 @@ public sealed class Paragraph
         // Text past the limit is hidden; the last kept line makes room for the ellipsis.
         int keptEnd = drafts.Count == 0 ? 0 : drafts[^1].End;
         bool exceeded = (Style.MaxLines is not null || Style.MaxHeight is not null) && keptEnd < Text.Length;
-        int hidden = keptEnd;
+        int hidden = keptEnd, hiddenEnd = Text.Length;
         if (exceeded && Ellipses is not null && drafts.Count > 0)
         {
-            drafts[^1] = flow.Builder.Ellipsize(drafts[^1], width, out hidden);
+            drafts[^1] = flow.Builder.Ellipsize(drafts[^1], width, out hidden, out hiddenEnd);
         }
 
         float boxWidth = float.IsFinite(width) ? width : drafts.Count == 0 ? 0 : drafts.Max(d => d.ContentWidth);
@@ -170,7 +170,7 @@ public sealed class Paragraph
             top += line.Height;
         }
 
-        return new TextLayout(this, boxWidth, lines, exceeded ? new TextSegment(hidden, Text.Length - hidden) : null);
+        return new TextLayout(this, boxWidth, lines, exceeded ? new TextSegment(hidden, hiddenEnd - hidden) : null);
     }
 
     /// <summary>Starts laying the paragraph out one line at a time, each at its own width.</summary>

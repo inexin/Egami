@@ -248,6 +248,13 @@ internal sealed class DicomParser
                     // An unknown element of undefined length is a sequence in implicit VR little endian (PS3.5 6.2.2).
                     implicitSequence = true;
                 }
+                else if (vr == DicomVR.UN && length >= 8 && length != Undefined && !dicomTag.IsPrivate && end - pos - header >= 8
+                    && DicomDictionary.Find(dicomTag) is { VRs: [DicomVR.SQ] } && ReadTag(span[(pos + header)..], false) == 0xFFFEE000)
+                {
+                    // A sequence a writer that did not know it wrote as UN of defined length: its items are in implicit VR little
+                    // endian too (PS3.5 6.2.2), and they hold attributes as any sequence does (an anonymizer must reach them).
+                    implicitSequence = true;
+                }
             }
             else
             {

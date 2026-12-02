@@ -14,8 +14,11 @@ internal static class QrEncoder
     /// <summary>The 45 characters of alphanumeric mode, in order of their values.</summary>
     private const string AlphanumericSet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
-    /// <summary>The data to encode: bytes, whether Kanji mode may take double-byte Shift JIS characters, an ECI, GS1.</summary>
-    public readonly record struct Input(byte[] Bytes, bool Kanji, int Eci, bool Gs1);
+    /// <summary>
+    /// The data to encode: bytes, whether Kanji mode may take double-byte Shift JIS characters, an ECI, GS1, and for a part of a
+    /// structured append sequence its position (0 to 15), the number of symbols (2 to 16) and the parity of the whole message.
+    /// </summary>
+    public readonly record struct Input(byte[] Bytes, bool Kanji, int Eci, bool Gs1, (int Position, int Count, int Parity)? Append = null);
 
     /// <summary>The symbol's version, level (0 L, 1 M, 2 Q, 3 H), mask and modules.</summary>
     public readonly record struct Result(int Version, int Level, int Mask, BarcodeModules Modules);
@@ -65,10 +68,13 @@ internal static class QrEncoder
     private static int Range(int version) => version <= 9 ? 0 : version <= 26 ? 1 : 2;
 
     /// <summary>
-    /// The bits of a segment's character count for a range of QR versions, or for Micro QR version M1 to M4 when
-    /// <paramref name="micro"/> is 1 to 4 (then 0 for a mode the version does not have).
+    /// The bits of a segment's character count for a range of QR versions, for Micro QR version M1 to M4 when
+    /// <paramref name="micro"/> is 1 to 4 (then 0 for a mode the version does not have), or for an rMQR version when it is
+    /// <see cref="RmqrEncoder.Variant"/> plus the version.
     /// </summary>
-    internal static int CountBits(int mode, int range, int micro = 0) => micro > 0
+    internal static int CountBits(int mode, int range, int micro = 0) => micro > RmqrEncoder.Variant
+        ? RmqrEncoder.CountBits(mode, micro - RmqrEncoder.Variant)
+        : micro > 0
         ? mode switch
         {
             Numeric => micro + 2,
@@ -84,28 +90,38 @@ internal static class QrEncoder
             _ => 8 + (2 * range),
         };
 
-    /// <summary>The bits of a mode indicator: 4 in QR, 0 to 3 in Micro QR M1 to M4.</summary>
-    private static int ModeBits(int micro) => micro > 0 ? micro - 1 : 4;
+    /// <summary>The bits of a mode indicator: 4 in QR, 0 to 3 in Micro QR M1 to M4, 3 in rMQR.</summary>
+    private static int ModeBits(int micro) => micro > RmqrEncoder.Variant ? 3 : micro > 0 ? micro - 1 : 4;
 
     /// <summary>Builds the data bits with the fewest segments' bits for a range of versions, without terminator or padding.</summary>
     internal static BitBuffer Bits(Input input, int range) => Bits(input, range, 0)!;
 
     /// <summary>
-    /// Builds the data bits with the fewest segments' bits for a range of QR versions, or for Micro QR version
-    /// <paramref name="micro"/> (1 to 4), without terminator or padding; <see langword="null"/> when the version's modes cannot
-    /// hold the data.
+    /// Builds the data bits with the fewest segments' bits for a range of QR versions, for Micro QR version
+    /// <paramref name="micro"/> (1 to 4) or for an rMQR version (<see cref="RmqrEncoder.Variant"/> plus the version), without
+    /// terminator or padding; <see langword="null"/> when the version's modes cannot hold the data.
     /// </summary>
     internal static BitBuffer? Bits(Input input, int range, int micro)
     {
-        if (micro > 0 && (input.Eci > 0 || input.Gs1))
+        bool rmqr = micro > RmqrEncoder.Variant;
+        if (micro > 0 && !rmqr && (input.Eci > 0 || input.Gs1))
         {
             return null;
         }
 
         var bits = new BitBuffer();
+        if (input.Append is (int position, int count, int parity))
+        {
+            // The structured append header (ISO/IEC 18004 8.2): mode 0011, the position, the count less one and the parity.
+            bits.Append(0b0011, 4);
+            bits.Append(position, 4);
+            bits.Append(count - 1, 4);
+            bits.Append(parity, 8);
+        }
+
         if (input.Eci > 0)
         {
-            bits.Append(0b0111, 4);
+            bits.Append(rmqr ? 0b111 : 0b0111, rmqr ? 3 : 4);
             if (input.Eci < 128)
             {
                 bits.Append(input.Eci, 8);
@@ -122,7 +138,7 @@ internal static class QrEncoder
 
         if (input.Gs1)
         {
-            bits.Append(0b0101, 4);
+            bits.Append(0b101, rmqr ? 3 : 4);
         }
 
         if (Segments(input, range, micro) is not List<(int Mode, int Start, int End)> segments)
@@ -263,10 +279,10 @@ internal static class QrEncoder
     {
         int countBits = CountBits(mode, range, micro), maxCount = (1 << countBits) - 1;
 
-        // The mode indicator: one bit of four in QR, the mode's number in Micro QR.
+        // The mode indicator: one bit of four in QR, the mode's number in Micro QR, one more in rMQR.
         void Header(int count)
         {
-            bits.Append(micro > 0 ? mode : 1 << mode, ModeBits(micro));
+            bits.Append(micro > RmqrEncoder.Variant ? mode + 1 : micro > 0 ? mode : 1 << mode, ModeBits(micro));
             bits.Append(count, countBits);
         }
 
@@ -357,10 +373,17 @@ internal static class QrEncoder
     }
 
     /// <summary>Adds the terminator and padding, splits into blocks, adds Reed-Solomon and interleaves.</summary>
-    internal static byte[] Codewords(BitBuffer bits, int version, int level)
+    internal static byte[] Codewords(BitBuffer bits, int version, int level) =>
+        Codewords(bits, QrTables.DataCodewords(version, level), QrTables.TotalCodewords[version - 1], QrTables.Blocks(version, level), 4);
+
+    /// <summary>
+    /// Adds a terminator of up to <paramref name="terminator"/> zero bits and the padding, splits the data codewords into
+    /// <paramref name="blocks"/> blocks (the longer ones last), adds Reed-Solomon to each and interleaves them.
+    /// </summary>
+    internal static byte[] Codewords(BitBuffer bits, int dataCount, int total, int blocks, int terminator)
     {
-        int dataCount = QrTables.DataCodewords(version, level), capacity = dataCount * 8;
-        bits.Append(0, Math.Min(4, capacity - bits.Count));
+        int capacity = dataCount * 8;
+        bits.Append(0, Math.Min(terminator, capacity - bits.Count));
         bits.Append(0, (8 - (bits.Count % 8)) % 8);
         byte[] data = new byte[dataCount];
         bits.ToBytes().CopyTo(data, 0);
@@ -369,7 +392,6 @@ internal static class QrEncoder
             data[i] = (byte)(pad % 2 == 0 ? 0xEC : 0x11);
         }
 
-        int total = QrTables.TotalCodewords[version - 1], blocks = QrTables.Blocks(version, level);
         int checkCount = (total - dataCount) / blocks, shortBlocks = blocks - (total % blocks);
         int shortData = (total / blocks) - checkCount;
         int[][] blockData = new int[blocks][], blockCheck = new int[blocks][];

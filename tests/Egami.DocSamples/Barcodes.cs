@@ -343,6 +343,24 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeRmqr()
+    {
+        #region barcode-rmqr
+        // A Rectangular Micro QR Code for a narrow label: the smallest of the 32 sizes that holds the text, at level M.
+        Barcode lot = Barcode.Rmqr("LOT 2026-12-01 A");
+
+        // A fixed size, 7 modules high, at level H; and GS1 element strings with FNC1.
+        Barcode strip = Barcode.Rmqr("4711", new RmqrOptions { Size = RmqrSize.R7x59, ErrorCorrection = QrErrorCorrection.H });
+        Barcode gs1 = Barcode.Rmqr(Gs1.Parse("(01)09501101530003(10)AB12"));
+
+        using Raster<Gray8> image = lot.ToRaster(pixelsPerModule: 4);
+        #endregion
+        Assert.True(lot.Modules.Width > lot.Modules.Height);
+        Assert.Equal((59, 7), (strip.Modules.Width, strip.Modules.Height));
+        Assert.Equal(BarcodeFormat.Rmqr, gs1.Format);
+    }
+
+    [Fact]
     public void MakeQr()
     {
         #region barcode-qr
@@ -401,6 +419,83 @@ public class Barcodes
     }
 
     [Fact]
+    public void MakeMicroPdf417()
+    {
+        #region barcode-micro-pdf417
+        // The size zint would pick for the data: here 2 columns.
+        Barcode part = Barcode.MicroPdf417("PART 4711-A");
+
+        // A fixed number of columns, 1 for the narrowest strip; the rows grow to hold the data.
+        Barcode narrow = Barcode.MicroPdf417("PART 4711-A", new MicroPdf417Options { Columns = 1 });
+        #endregion
+        Assert.Equal(55, part.Modules.Width);
+        Assert.Equal(38, narrow.Modules.Width);
+    }
+
+    [Fact]
+    public void MakeMaxiCode()
+    {
+        #region barcode-maxicode
+        // A carrier's message in mode 2: the [)> header, then the parcel data; a US ZIP+4, the country (840) and the class of
+        // service go in the primary message.
+        string message = "[)>\u001E01\u001D961Z00004951\u001DUPSN\u001D06X610\u001D159\u001D1234567\u001D1/1\u001D\u001DY\u001D634 ALPHA DR\u001DPITTSBURGH\u001DPA\u001E\u0004";
+        Barcode parcel = Barcode.MaxiCode(message, new MaxiCodeOptions { PostalCode = "152382802", CountryCode = 840, ServiceClass = 1 });
+
+        // Mode 4 without postal data; mode 5 for enhanced error correction.
+        Barcode note = Barcode.MaxiCode("Handle with care", new MaxiCodeOptions { Mode = 5 });
+
+        // About an inch square at 10 pixels a module, then read back.
+        using Raster<Gray8> image = parcel.ToRaster(pixelsPerModule: 10);
+        BarcodeResult? read = image.ReadBarcode();
+        #endregion
+        Assert.True(parcel.Modules.IsHexagonal);
+        Assert.Equal((30, 33), (note.Modules.Width, note.Modules.Height));
+        Assert.Equal(2, read?.Version);
+        Assert.StartsWith("[)>\u001E01\u001D96152382802\u001D840\u001D001\u001D1Z00004951", read?.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MakeQrSequence()
+    {
+        string manifest = string.Concat(Enumerable.Range(1, 40).Select(i => $"ITEM {i:D3} QTY {i * 3} "));
+
+        #region barcode-qr-sequence
+        // One message over four QR Codes, each with its position, the count and the message's parity; level Q for each.
+        IReadOnlyList<Barcode> labels = Barcode.QrSequence(manifest, 4, new QrOptions { ErrorCorrection = QrErrorCorrection.Q });
+        foreach (Barcode label in labels)
+        {
+            using Raster<Gray8> image = label.ToRaster(pixelsPerModule: 4);
+            Assert.True(image.Width >= label.Modules.Width * 4);
+        }
+        #endregion
+        Assert.Equal(4, labels.Count);
+        Assert.Equal(manifest, BarcodeResult.Join(labels.Select(Read))?.Text);
+    }
+
+    [Fact]
+    public void MakePdf417Sequence()
+    {
+        string log = string.Concat(Enumerable.Range(1, 30).Select(i => $"2026-12-01 08:{i:D2} SENSOR {i % 4} OK; "));
+
+        #region barcode-pdf417-sequence
+        // Three Macro PDF417 segments sharing a file ID and naming the file; four data columns each.
+        IReadOnlyList<Barcode> segments = Barcode.Pdf417Sequence(log, 3, new Pdf417Options { Columns = 4 },
+            new MacroPdf417Options { FileId = "100200", FileName = "sensors.log" });
+        #endregion
+        Assert.Equal(3, segments.Count);
+        BarcodeResult first = Read(segments[0]);
+        Assert.Equal("100200", first.StructuredAppend?.Id);
+        Assert.Equal("sensors.log", first.StructuredAppend?.FileName);
+        Assert.Equal(log, BarcodeResult.Join(segments.Select(Read))?.Text);
+    }
+
+    private static BarcodeResult Read(Barcode barcode)
+    {
+        using Raster<Gray8> image = barcode.ToRaster(pixelsPerModule: 3);
+        return image.ReadBarcode(new BarcodeReaderOptions { Formats = barcode.Format, PureBarcode = true })!;
+    }
+
+    [Fact]
     public void MakeAztec()
     {
         #region barcode-aztec
@@ -456,6 +551,24 @@ public class Barcodes
         }
         #endregion
         Assert.Equal(Rgba8.White, label.GetPixel(10, 10));
+    }
+
+    [Fact]
+    public void RmqrOnNarrowLabel()
+    {
+        #region barcode-rmqr-label
+        // A strip 72 pixels high: a 7-module-high rMQR code at 6 pixels a module, quiet zone included, then read back.
+        Barcode code = Barcode.Rmqr("CABLE 07-A12", new RmqrOptions { Size = RmqrSize.R7x59 });
+        using Raster<Gray8> strip = Raster.Create(400, 72, new Gray8(255));
+        using (RasterCanvas<Gray8> canvas = strip.CreateCanvas())
+        {
+            canvas.DrawBarcode(code, new Vector2(10, 3), moduleSize: 6, Rgba8.Black);
+        }
+
+        BarcodeResult? read = strip.ReadBarcode();
+        #endregion
+        Assert.Equal("CABLE 07-A12", read?.Text);
+        Assert.Equal(BarcodeFormat.Rmqr, read?.Format);
     }
 
     [Fact]
@@ -566,6 +679,35 @@ public class Barcodes
     }
 
     [Fact]
+    public void ReadSequence()
+    {
+        using Raster<Rgba8> sheet = Raster.Create(980, 280, Rgba8.White);
+        using (RasterCanvas<Rgba8> canvas = sheet.CreateCanvas())
+        {
+            IReadOnlyList<Barcode> symbols = Barcode.QrSequence("Shipment 88213: 14 pallets, 3 trucks, dock 7, arriving 06:40.", 3);
+            for (int i = 0; i < symbols.Count; i++)
+            {
+                canvas.DrawBarcode(symbols[2 - i], new RectF(30 + (i * 320), 30, 220, 220), Rgba8.Black);
+            }
+        }
+
+        #region barcode-read-sequence
+        // Each part reads as its own result with its place in the sequence; Join puts a complete set back together in order
+        // (null while a part is missing).
+        IReadOnlyList<BarcodeResult> parts = sheet.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Qr });
+        foreach (BarcodeResult part in parts)
+        {
+            Console.WriteLine($"part {part.StructuredAppend?.Position + 1} of {part.StructuredAppend?.Count}: {part.Text}");
+        }
+
+        BarcodeResult? shipment = BarcodeResult.Join(parts);
+        Console.WriteLine(shipment?.Text ?? "incomplete");
+        #endregion
+        Assert.Equal("Shipment 88213: 14 pallets, 3 trucks, dock 7, arriving 06:40.", shipment?.Text);
+        Assert.Null(BarcodeResult.Join(parts.Take(2)));
+    }
+
+    [Fact]
     public void ReadLuminance()
     {
         using Raster<Gray8> frame = Barcode.Qr("Y plane").ToRaster(pixelsPerModule: 4);
@@ -581,6 +723,23 @@ public class Barcodes
         BarcodeResult? code = BarcodeReader.ReadBarcode(yPlane, width, height, stride);
         #endregion
         Assert.Equal("Y plane", code?.Text);
+    }
+
+    [Fact]
+    public void ReadDetails()
+    {
+        using Raster<Gray8> label = Barcode.Qr("ORDER-1180042", new QrOptions { Version = 3, ErrorCorrection = QrErrorCorrection.H }).ToRaster(pixelsPerModule: 4);
+        #region barcode-read-details
+        // What kind of symbol it was: version, error correction level and size in modules, where the symbology has them.
+        BarcodeResult? code = label.ReadBarcode();
+        if (code is { Version: int version, ErrorLevel: string level, SymbolSize: Size size })
+        {
+            Console.WriteLine($"{code.Format} version {version}-{level}, {size.Width} x {size.Height} modules");
+        }
+        #endregion
+        Assert.Equal(3, code?.Version);
+        Assert.Equal("H", code?.ErrorLevel);
+        Assert.Equal(new Size(29, 29), code?.SymbolSize);
     }
 
     [Fact]

@@ -14,6 +14,9 @@ internal static class QrDecoder
 {
     private const string Alphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
+    /// <summary>The names of the levels 0 to 3, as <see cref="BarcodeResult.ErrorLevel"/> gives them.</summary>
+    internal static readonly string[] LevelNames = ["L", "M", "Q", "H"];
+
     /// <summary>Decodes the grid, then its mirror image when the grid itself does not decode.</summary>
     public static DecodedData? Decode(BarcodeModules grid)
     {
@@ -190,7 +193,9 @@ internal static class QrDecoder
             }
         }
 
-        return Parse(data, version) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return Parse(data, version) is DecodedData parsed
+            ? parsed with { ErrorsCorrected = corrected, Version = version, ErrorLevel = LevelNames[level], SymbolSize = new Size(size, size) }
+            : null;
     }
 
     /// <summary>Reads both copies of the format information and returns the level and mask of the nearest valid word (at most 3 bits off).</summary>
@@ -230,20 +235,39 @@ internal static class QrDecoder
     /// <summary>
     /// Parses the segments: numeric, alphanumeric, byte, Kanji, ECI, FNC1 and Structured Append headers. For Micro QR version
     /// <paramref name="micro"/> (1 to 4) the mode indicators are 0 to 3 bits and there are only the four data modes, and the data
-    /// ends with a terminator of 3 to 9 zero bits or at <paramref name="length"/> bits.
+    /// ends with a terminator of 3 to 9 zero bits or at <paramref name="length"/> bits. For rMQR (<paramref name="micro"/> is
+    /// <see cref="RmqrEncoder.Variant"/> plus the version) the mode indicators are 3 bits: 1 to 4 the data modes, 5 FNC1 in
+    /// first position, 7 ECI.
     /// </summary>
     internal static DecodedData? Parse(byte[] data, int version, bool assumeShiftJis = false, int micro = 0, int length = -1)
     {
         var reader = new BitReader(data);
         var text = new TextBuilder { Fallback = assumeShiftJis ? TextBuilder.EncodingFor(20) : null };
         bool bytesBeforeKanji = false;
+        bool rmqr = micro > RmqrEncoder.Variant;
         int range = micro > 0 ? 0 : version <= 9 ? 0 : version <= 26 ? 1 : 2;
         int slack = length < 0 ? 0 : (data.Length * 8) - length;
         bool kanjiSeen = false;
-        while (reader.Available - slack >= (micro > 0 ? (2 * micro) + 1 : 4))
+        StructuredAppend? append = null;
+        while (reader.Available - slack >= (rmqr ? 3 : micro > 0 ? (2 * micro) + 1 : 4))
         {
             int mode;
-            if (micro > 0)
+            if (rmqr)
+            {
+                // 0 is the terminator; 6 is not a mode.
+                mode = reader.Read(3) switch
+                {
+                    0 => 0,
+                    1 => 0b0001,
+                    2 => 0b0010,
+                    3 => 0b0100,
+                    4 => 0b1000,
+                    5 => 0b0101,
+                    7 => 0b0111,
+                    _ => -1,
+                };
+            }
+            else if (micro > 0)
             {
                 // A terminator (3 to 9 zero bits) ends the data; mode indicators 0 to 3 are numeric, alphanumeric, byte, Kanji.
                 if (reader.Peek((2 * micro) + 1) == 0)
@@ -284,7 +308,15 @@ internal static class QrDecoder
                     reader.Read(8);
                     break;
                 case 0b0011:
-                    reader.Read(16);
+                    // Structured append: the position, the count less one and the parity, before the data.
+                    int position = reader.Read(4), total = reader.Read(4) + 1, parity = reader.Read(8);
+                    append ??= new StructuredAppend
+                    {
+                        Position = position,
+                        Count = total,
+                        Id = parity.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        IsLast = position == total - 1,
+                    };
                     break;
                 case 0b0001:
                     if (!Numeric(reader, reader.Read(QrEncoder.CountBits(0, range, micro)), text))
@@ -357,7 +389,12 @@ internal static class QrDecoder
         }
 
         (string result, IReadOnlyList<Gs1ElementString>? elements) = text.Result();
-        return new DecodedData(micro > 0 ? BarcodeFormat.MicroQr : BarcodeFormat.Qr, result, text.Bytes) { Eci = text.Eci, Gs1 = elements };
+        return new DecodedData(rmqr ? BarcodeFormat.Rmqr : micro > 0 ? BarcodeFormat.MicroQr : BarcodeFormat.Qr, result, text.Bytes)
+        {
+            Eci = text.Eci,
+            Gs1 = elements,
+            StructuredAppend = append,
+        };
     }
 
     internal static int? ReadEci(BitReader reader)

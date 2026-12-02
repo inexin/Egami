@@ -1054,6 +1054,181 @@
   "grid": "b60c137c0c7b0212",
   "text": "15400141288763"
  },
+ "maxi-m2-auto": {
+  "format": "MaxiCode",
+  "grid": "73b02b137ddb35fa",
+  "text": "987654321\u001d124\u001d999\u001dAUTO MODE 2"
+ },
+ "maxi-m2-empty-ish": {
+  "format": "MaxiCode",
+  "grid": "56f5c22753c11e58",
+  "text": "0\u001d000\u001d000\u001dX"
+ },
+ "maxi-m2-short": {
+  "format": "MaxiCode",
+  "grid": "c75ff93e011136b2",
+  "text": "123\u001d276\u001d007\u001dPaket 4711"
+ },
+ "maxi-m2-ups": {
+  "format": "MaxiCode",
+  "grid": "f8068af63bd7b04a",
+  "text": "[)>\u001e01\u001d96152382802\u001d840\u001d001\u001d1Z00004951\u001dUPSN\u001d06X610\u001d159\u001d1234567\u001d1/1\u001d\u001dY\u001d634 ALPHA DR\u001dPITTSBURGH\u001dPA\u001e\u0004"
+ },
+ "maxi-m2-zip5": {
+  "format": "MaxiCode",
+  "grid": "08019b61ca812b05",
+  "text": "123450000\u001d840\u001d003\u001dSHIP TO: 1 MAIN ST"
+ },
+ "maxi-m3-auto": {
+  "format": "MaxiCode",
+  "grid": "1090f4cb1939e52c",
+  "text": "K1A0B1\u001d124\u001d002\u001dAUTO MODE 3"
+ },
+ "maxi-m3-b1050": {
+  "format": "MaxiCode",
+  "grid": "9b22e8ab5cd0bea7",
+  "text": "B1050 \u001d056\u001d999\u001dColis express"
+ },
+ "maxi-m3-lower": {
+  "format": "MaxiCode",
+  "grid": "400c95a9c2489818",
+  "text": "SW1A1A\u001d826\u001d012\u001dLONDON PARCEL 12/34"
+ },
+ "maxi-m3-punct": {
+  "format": "MaxiCode",
+  "grid": "9883bcb59b12be82",
+  "text": "A-1/2 \u001d250\u001d300\u001dPUNCT"
+ },
+ "maxi-m4-c-end": {
+  "format": "MaxiCode",
+  "grid": "ca2ed74e88549efa",
+  "text": "x\u00e0"
+ },
+ "maxi-m4-control": {
+  "format": "MaxiCode",
+  "grid": "9da922f0ac6bcf6d",
+  "text": "LINE1\rLINE2\nTAB\tEND\u001d\u001e"
+ },
+ "maxi-m4-d-end": {
+  "format": "MaxiCode",
+  "grid": "e6bbb46c6df0c333",
+  "text": "x\u00f0"
+ },
+ "maxi-m4-digits": {
+  "format": "MaxiCode",
+  "grid": "fdb60f43ed2f6736",
+  "text": "123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123"
+ },
+ "maxi-m4-digits-text": {
+  "format": "MaxiCode",
+  "grid": "6f816eaae19f8b7c",
+  "text": "ORDER 123456789 QTY 000000042 REF 987654321"
+ },
+ "maxi-m4-e-pad": {
+  "format": "MaxiCode",
+  "grid": "9fc23d992269cbcd",
+  "text": "END\u0001"
+ },
+ "maxi-m4-full": {
+  "format": "MaxiCode",
+  "grid": "a55bc07cca98e7cf",
+  "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNO"
+ },
+ "maxi-m4-high": {
+  "format": "MaxiCode",
+  "grid": "f4af8f3241a214ef",
+  "text": "\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ae\u00af\u00b0"
+ },
+ "maxi-m4-latin1": {
+  "format": "MaxiCode",
+  "grid": "53c22bee5e7778e3",
+  "text": "Caf\u00e9 cr\u00e8me \u00e0 la Fran\u00e7aise, \u00fcber \u00e5ngstr\u00f6m"
+ },
+ "maxi-m4-latin1-upper": {
+  "format": "MaxiCode",
+  "grid": "e68cb388c3c19350",
+  "text": "\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb"
+ },
+ "maxi-m4-lower": {
+  "format": "MaxiCode",
+  "grid": "089ed8c9c85f1e2d",
+  "text": "the quick brown fox jumps over the lazy dog"
+ },
+ "maxi-m4-mixed": {
+  "format": "MaxiCode",
+  "grid": "a64c95026d55b60b",
+  "text": "Mixed Case Text With Numbers 12 and 345"
+ },
+ "maxi-m4-one": {
+  "format": "MaxiCode",
+  "grid": "dc6d0636dc16aa60",
+  "text": "A"
+ },
+ "maxi-m4-punct": {
+  "format": "MaxiCode",
+  "grid": "0fed4993204126f2",
+  "text": "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+ },
+ "maxi-m4-scm": {
+  "format": "MaxiCode",
+  "grid": "fc5a0cc73fae541e",
+  "text": "[)>\u001e01\u001d96TRACKING 1Z999AA10123456784"
+ },
+ "maxi-m4-shift2a": {
+  "format": "MaxiCode",
+  "grid": "8901bcfb2731eb7c",
+  "text": "abcDEfghIJKlmnOP"
+ },
+ "maxi-m4-shift3a": {
+  "format": "MaxiCode",
+  "grid": "d3420102ddd2edc1",
+  "text": "abcdEFGhijklMNOpq"
+ },
+ "maxi-m4-upper": {
+  "format": "MaxiCode",
+  "grid": "421e47d13f3b89e5",
+  "text": "HELLO WORLD MAXICODE"
+ },
+ "maxi-m4-utf8": {
+  "format": "MaxiCode",
+  "grid": "c064c703452a9d03",
+  "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
+ },
+ "maxi-m4-utf8-scm": {
+  "format": "MaxiCode",
+  "grid": "577b6085c62e6f1e",
+  "text": "[)>\u001e01\u001d96\u00e6\u0097\u00a5\u00e6\u009c\u00ac"
+ },
+ "maxi-m5-digits": {
+  "format": "MaxiCode",
+  "grid": "90aada8c600a29f6",
+  "text": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+ },
+ "maxi-m5-full": {
+  "format": "MaxiCode",
+  "grid": "b9ef05783c331c3f",
+  "text": "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx"
+ },
+ "maxi-m5-mixed": {
+  "format": "MaxiCode",
+  "grid": "41b0cde3d1067388",
+  "text": "Serial No. 000123456789, Lot B7"
+ },
+ "maxi-m5-text": {
+  "format": "MaxiCode",
+  "grid": "568d7d97a890da3a",
+  "text": "ENHANCED ERROR CORRECTION"
+ },
+ "maxi-m6-lower": {
+  "format": "MaxiCode",
+  "grid": "83866837d8669735",
+  "text": "set beep off"
+ },
+ "maxi-m6-prog": {
+  "format": "MaxiCode",
+  "grid": "5c702b8a0e53f8ea",
+  "text": "READER PROGRAMMING 01"
+ },
  "microqr-kanji-and-latin": {
   "format": "MicroQRCode",
   "grid": "009ec1ae2ccc5eea",
@@ -1234,6 +1409,146 @@
   "grid": "8f31c51605da9dfc",
   "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
  },
+ "pdfsa-digits-1": {
+  "format": "PDF417",
+  "grid": "ec15fc7e4be0782b",
+  "sequence": [
+   0,
+   5,
+   "000111222"
+  ],
+  "text": "12345678901234567"
+ },
+ "pdfsa-digits-2": {
+  "format": "PDF417",
+  "grid": "99b8df4b2dec9190",
+  "sequence": [
+   1,
+   5,
+   "000111222"
+  ],
+  "text": "89012345678901234"
+ },
+ "pdfsa-digits-3": {
+  "format": "PDF417",
+  "grid": "20648d40da086b76",
+  "sequence": [
+   2,
+   5,
+   "000111222"
+  ],
+  "text": "56789012345678901"
+ },
+ "pdfsa-digits-4": {
+  "format": "PDF417",
+  "grid": "cb543608e9ccfd18",
+  "sequence": [
+   3,
+   5,
+   "000111222"
+  ],
+  "text": "23456789012345678"
+ },
+ "pdfsa-digits-5": {
+  "format": "PDF417",
+  "grid": "21bfae517163b0ca",
+  "sequence": [
+   4,
+   5,
+   "000111222"
+  ],
+  "text": "901234567890"
+ },
+ "pdfsa-mixed-1": {
+  "format": "PDF417",
+  "grid": "0771d92e52942dac",
+  "sequence": [
+   0,
+   4,
+   "042042042042"
+  ],
+  "text": "Lot 2026-12-01; qt"
+ },
+ "pdfsa-mixed-2": {
+  "format": "PDF417",
+  "grid": "2384f6041d46cc1c",
+  "sequence": [
+   1,
+   4,
+   "042042042042"
+  ],
+  "text": "y 0004711; ref A"
+ },
+ "pdfsa-mixed-3": {
+  "format": "PDF417",
+  "grid": "e419dfb85c7c8cb9",
+  "sequence": [
+   2,
+   4,
+   "042042042042"
+  ],
+  "text": "BC/def-123; 987654"
+ },
+ "pdfsa-mixed-4": {
+  "format": "PDF417",
+  "grid": "fd622fc1f4a6c5e0",
+  "sequence": [
+   3,
+   4,
+   "042042042042"
+  ],
+  "text": "3210987654321 end."
+ },
+ "pdfsa-text-1": {
+  "format": "PDF417",
+  "grid": "167a5219a6702000",
+  "sequence": [
+   0,
+   3,
+   "123456"
+  ],
+  "text": "Macro PDF417 splits a long messa"
+ },
+ "pdfsa-text-2": {
+  "format": "PDF417",
+  "grid": "b36f651584751560",
+  "sequence": [
+   1,
+   3,
+   "123456"
+  ],
+  "text": "ge over several PDF417 symbols,"
+ },
+ "pdfsa-text-3": {
+  "format": "PDF417",
+  "grid": "60559fdf67966e6d",
+  "sequence": [
+   2,
+   3,
+   "123456"
+  ],
+  "text": " each naming its segment and file."
+ },
+ "pdfsa-utf8-1": {
+  "format": "PDF417",
+  "grid": "7e10b717dcfc39cb",
+  "sequence": [
+   0,
+   2,
+   "899"
+  ],
+  "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac \u03ba"
+ },
+ "pdfsa-utf8-2": {
+  "format": "PDF417",
+  "grid": "689fa620e3f5da12",
+  "sequence": [
+   1,
+   2,
+   "899"
+  ],
+  "text": "\u03b1\u03b9 \u0395\u03bb\u03bb\u03ac\u03b4\u03b1"
+ },
  "qr-alphanumeric": {
   "format": "QRCode",
   "grid": "6530a3ae2fa5f14b",
@@ -1323,6 +1638,681 @@
   "format": "QRCode",
   "grid": "90b37268e396e511",
   "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
+ },
+ "qrsa-16-1": {
+  "format": "QRCode",
+  "grid": "6e1758457cc4c333",
+  "sequence": [
+   0,
+   16,
+   "10"
+  ],
+  "text": "0123456789"
+ },
+ "qrsa-16-10": {
+  "format": "QRCode",
+  "grid": "489c7e005f885ee8",
+  "sequence": [
+   9,
+   16,
+   "10"
+  ],
+  "text": "mnop"
+ },
+ "qrsa-16-11": {
+  "format": "QRCode",
+  "grid": "0cb9f27a1b46cb42",
+  "sequence": [
+   10,
+   16,
+   "10"
+  ],
+  "text": "qrst"
+ },
+ "qrsa-16-12": {
+  "format": "QRCode",
+  "grid": "e7b5dbdd3e9c7bc9",
+  "sequence": [
+   11,
+   16,
+   "10"
+  ],
+  "text": "uvwx"
+ },
+ "qrsa-16-13": {
+  "format": "QRCode",
+  "grid": "6034262af2473eea",
+  "sequence": [
+   12,
+   16,
+   "10"
+  ],
+  "text": "yz01"
+ },
+ "qrsa-16-14": {
+  "format": "QRCode",
+  "grid": "6827f7596d9ce14e",
+  "sequence": [
+   13,
+   16,
+   "10"
+  ],
+  "text": "23456789"
+ },
+ "qrsa-16-15": {
+  "format": "QRCode",
+  "grid": "7ade259084fa1ad4",
+  "sequence": [
+   14,
+   16,
+   "10"
+  ],
+  "text": "ABCDEFG"
+ },
+ "qrsa-16-16": {
+  "format": "QRCode",
+  "grid": "872a186704c53ead",
+  "sequence": [
+   15,
+   16,
+   "10"
+  ],
+  "text": "HIJ"
+ },
+ "qrsa-16-2": {
+  "format": "QRCode",
+  "grid": "2431b2b680ef3054",
+  "sequence": [
+   1,
+   16,
+   "10"
+  ],
+  "text": "ABCDEFG"
+ },
+ "qrsa-16-3": {
+  "format": "QRCode",
+  "grid": "8cf0068be02f7c1d",
+  "sequence": [
+   2,
+   16,
+   "10"
+  ],
+  "text": "HIJKLMN"
+ },
+ "qrsa-16-4": {
+  "format": "QRCode",
+  "grid": "47c68d9d399b407b",
+  "sequence": [
+   3,
+   16,
+   "10"
+  ],
+  "text": "OPQRSTU"
+ },
+ "qrsa-16-5": {
+  "format": "QRCode",
+  "grid": "75e986f8c119dae4",
+  "sequence": [
+   4,
+   16,
+   "10"
+  ],
+  "text": "VWXYZ01"
+ },
+ "qrsa-16-6": {
+  "format": "QRCode",
+  "grid": "a0cd503a41116739",
+  "sequence": [
+   5,
+   16,
+   "10"
+  ],
+  "text": "23456789"
+ },
+ "qrsa-16-7": {
+  "format": "QRCode",
+  "grid": "1fe1d4ea36d605ce",
+  "sequence": [
+   6,
+   16,
+   "10"
+  ],
+  "text": "abcd"
+ },
+ "qrsa-16-8": {
+  "format": "QRCode",
+  "grid": "0d469f67b8150d81",
+  "sequence": [
+   7,
+   16,
+   "10"
+  ],
+  "text": "efgh"
+ },
+ "qrsa-16-9": {
+  "format": "QRCode",
+  "grid": "a58887b01688acab",
+  "sequence": [
+   8,
+   16,
+   "10"
+  ],
+  "text": "ijkl"
+ },
+ "qrsa-kanji-1": {
+  "format": "QRCode",
+  "grid": "be7507825a88a128",
+  "sequence": [
+   0,
+   3,
+   "160"
+  ],
+  "text": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad"
+ },
+ "qrsa-kanji-2": {
+  "format": "QRCode",
+  "grid": "164509dd28e7f89c",
+  "sequence": [
+   1,
+   3,
+   "160"
+  ],
+  "text": "\u30b9\u30c8\u3092\u5206\u3051\u308b"
+ },
+ "qrsa-kanji-3": {
+  "format": "QRCode",
+  "grid": "33090591d83b982b",
+  "sequence": [
+   2,
+   3,
+   "160"
+  ],
+  "text": "\u6f22\u5b57\u30e2\u30fc\u30c9"
+ },
+ "qrsa-mixed-1": {
+  "format": "QRCode",
+  "grid": "58247f1150952b1d",
+  "sequence": [
+   0,
+   4,
+   "27"
+  ],
+  "text": "ORDER 4711: 01234567890123456"
+ },
+ "qrsa-mixed-2": {
+  "format": "QRCode",
+  "grid": "bac0a13d5cb0180a",
+  "sequence": [
+   1,
+   4,
+   "27"
+  ],
+  "text": "78901234567890123456789 ship"
+ },
+ "qrsa-mixed-3": {
+  "format": "QRCode",
+  "grid": "a79bf3bd6b33c64f",
+  "sequence": [
+   2,
+   4,
+   "27"
+  ],
+  "text": "ped to Oslo, Nor"
+ },
+ "qrsa-mixed-4": {
+  "format": "QRCode",
+  "grid": "9cbf953de6bc989c",
+  "sequence": [
+   3,
+   4,
+   "27"
+  ],
+  "text": "way on 2026-12-01."
+ },
+ "qrsa-text-1": {
+  "format": "QRCode",
+  "grid": "b5c38e5947b4d4e1",
+  "sequence": [
+   0,
+   3,
+   "85"
+  ],
+  "text": "Structured append splits one mess"
+ },
+ "qrsa-text-2": {
+  "format": "QRCode",
+  "grid": "5437a2fa45d6052c",
+  "sequence": [
+   1,
+   3,
+   "85"
+  ],
+  "text": "age over several QR Codes, each w"
+ },
+ "qrsa-text-3": {
+  "format": "QRCode",
+  "grid": "4823b3c561917b4f",
+  "sequence": [
+   2,
+   3,
+   "85"
+  ],
+  "text": "ith its position and the parity."
+ },
+ "qrsa-utf8-1": {
+  "format": "QRCode",
+  "grid": "8e4114133a540d24",
+  "sequence": [
+   0,
+   2,
+   "69"
+  ],
+  "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac \u03ba\u03b1\u03b9 \u0395\u03bb"
+ },
+ "qrsa-utf8-2": {
+  "format": "QRCode",
+  "grid": "43fe6589df1de20d",
+  "sequence": [
+   1,
+   2,
+   "69"
+  ],
+  "text": "\u03bb\u03ac\u03b4\u03b1 \u03b3\u03b9\u03b1 \u03cc\u03bb\u03bf\u03c5\u03c2"
+ },
+ "rmqr-auto-alphanumeric": {
+  "format": "RMQRCode",
+  "grid": "3b35f557380f3a20",
+  "text": "RMQR CODE 2026-12-01"
+ },
+ "rmqr-auto-byte": {
+  "format": "RMQRCode",
+  "grid": "6ad584f25a53de8b",
+  "text": "Rectangular Micro QR"
+ },
+ "rmqr-auto-h": {
+  "format": "RMQRCode",
+  "grid": "27f857a84a95db4d",
+  "text": "LABEL 42"
+ },
+ "rmqr-auto-kanji": {
+  "format": "RMQRCode",
+  "grid": "00caa1336a33b33e",
+  "text": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"
+ },
+ "rmqr-auto-kanji-mixed": {
+  "format": "RMQRCode",
+  "grid": "e92ed8ef7019362d",
+  "text": "\u30c6\u30b9\u30c8123ABC"
+ },
+ "rmqr-auto-latin1": {
+  "format": "RMQRCode",
+  "grid": "37c2c584e4618c46",
+  "text": "\u00c6r\u00f8sk\u00f8bing caf\u00e9"
+ },
+ "rmqr-auto-max-bytes": {
+  "format": "RMQRCode",
+  "grid": "8ec57f00e6bfe296",
+  "text": "rectangular micro qr code bytes rectangular micro qr code bytes rectangular micro qr code bytes rectangular micro qr code bytes rectangular micro qr c"
+ },
+ "rmqr-auto-max-digits": {
+  "format": "RMQRCode",
+  "grid": "90b05502adb66a76",
+  "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067931415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653589793238462643383279502884197169399375105820974"
+ },
+ "rmqr-auto-mixed": {
+  "format": "RMQRCode",
+  "grid": "abc43e862d61b538",
+  "text": "ABC1234567890123456def"
+ },
+ "rmqr-auto-numeric": {
+  "format": "RMQRCode",
+  "grid": "5dda8294ee246a29",
+  "text": "0123456789"
+ },
+ "rmqr-auto-one": {
+  "format": "RMQRCode",
+  "grid": "11bd4393d3d500c3",
+  "text": "1"
+ },
+ "rmqr-auto-url": {
+  "format": "RMQRCode",
+  "grid": "af50e551d39f68b8",
+  "text": "https://inexin.github.io/Egami/"
+ },
+ "rmqr-auto-utf8-greek": {
+  "format": "RMQRCode",
+  "grid": "d1cdc539dd88176c",
+  "text": "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac"
+ },
+ "rmqr-gs1": {
+  "format": "RMQRCode",
+  "grid": "68a52a4e7fc7415a",
+  "text": "(01)09501101530003(17)261231(10)AB12"
+ },
+ "rmqr-gs1-percent": {
+  "format": "RMQRCode",
+  "grid": "afe158e4763f4a35",
+  "text": "(10)A%B(21)XYZ"
+ },
+ "rmqr-r11x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "951e57133f2b8e77",
+  "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117"
+ },
+ "rmqr-r11x139-m": {
+  "format": "RMQRCode",
+  "grid": "85457eb7d7620207",
+  "text": "rmqr r11x139 lorem ipsum dolor sit amet consectetur ad"
+ },
+ "rmqr-r11x27-h-digits": {
+  "format": "RMQRCode",
+  "grid": "d34fb8e29f6d59e4",
+  "text": "314159265"
+ },
+ "rmqr-r11x27-m": {
+  "format": "RMQRCode",
+  "grid": "6dae9ceccbc9ad09",
+  "text": "rmq"
+ },
+ "rmqr-r11x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "8ab4bd9cd105d2fc",
+  "text": "31415926535897932384626"
+ },
+ "rmqr-r11x43-m": {
+  "format": "RMQRCode",
+  "grid": "0a7be5c3ef0b5b1d",
+  "text": "rmqr r11x43"
+ },
+ "rmqr-r11x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "30a4768ae244c05c",
+  "text": "314159265358979323846264338327950"
+ },
+ "rmqr-r11x59-m": {
+  "format": "RMQRCode",
+  "grid": "50ae0e9c9ef6e2ce",
+  "text": "rmqr r11x59 lorem i"
+ },
+ "rmqr-r11x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "e326ad8601f1af32",
+  "text": "3141592653589793238462643383279502884197169399375105"
+ },
+ "rmqr-r11x77-m": {
+  "format": "RMQRCode",
+  "grid": "72b992934c0d5710",
+  "text": "rmqr r11x77 lorem ipsum dol"
+ },
+ "rmqr-r11x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "7196b1d55081e8be",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230"
+ },
+ "rmqr-r11x99-m": {
+  "format": "RMQRCode",
+  "grid": "05830f8106d31cc6",
+  "text": "rmqr r11x99 lorem ipsum dolor sit am"
+ },
+ "rmqr-r13x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "32ef55b1c8fc982b",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653589793238462643"
+ },
+ "rmqr-r13x139-m": {
+  "format": "RMQRCode",
+  "grid": "fc9c7002a8d03fcf",
+  "text": "rmqr r13x139 lorem ipsum dolor sit amet consectetur adipiscing elit s"
+ },
+ "rmqr-r13x27-h-digits": {
+  "format": "RMQRCode",
+  "grid": "f4ab9c428ebe0d60",
+  "text": "31415926535897"
+ },
+ "rmqr-r13x27-m": {
+  "format": "RMQRCode",
+  "grid": "3e5b2aee168c6b3a",
+  "text": "rmqr r1"
+ },
+ "rmqr-r13x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "81c8f463b790dccb",
+  "text": "3141592653589793238462643383"
+ },
+ "rmqr-r13x43-m": {
+  "format": "RMQRCode",
+  "grid": "c977418d705700e3",
+  "text": "rmqr r13x43 lorem"
+ },
+ "rmqr-r13x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "05341312f5b54eb9",
+  "text": "314159265358979323846264338327950288419716939"
+ },
+ "rmqr-r13x59-m": {
+  "format": "RMQRCode",
+  "grid": "153891b6d4c23d84",
+  "text": "rmqr r13x59 lorem ipsum "
+ },
+ "rmqr-r13x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "dc0a007d48eab245",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230"
+ },
+ "rmqr-r13x77-m": {
+  "format": "RMQRCode",
+  "grid": "2a9f8afe8ae4d77f",
+  "text": "rmqr r13x77 lorem ipsum dolor sit "
+ },
+ "rmqr-r13x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "6baa8a52b9830266",
+  "text": "31415926535897932384626433832795028841971693993751058209749445923078164062862089"
+ },
+ "rmqr-r13x99-m": {
+  "format": "RMQRCode",
+  "grid": "64be0c0078540aa7",
+  "text": "rmqr r13x99 lorem ipsum dolor sit amet consecte"
+ },
+ "rmqr-r15x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "0e7b571d3fca105c",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653589793238462643383279502884197169399375105820974944"
+ },
+ "rmqr-r15x139-m": {
+  "format": "RMQRCode",
+  "grid": "4f989823d06b0ec9",
+  "text": "rmqr r15x139 lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod "
+ },
+ "rmqr-r15x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "deb3af3b9683b23b",
+  "text": "314159265358979323846264338327950"
+ },
+ "rmqr-r15x43-m": {
+  "format": "RMQRCode",
+  "grid": "55c3092dd3cb03de",
+  "text": "rmqr r15x43 lorem ip"
+ },
+ "rmqr-r15x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "69f6cc22b9c9267b",
+  "text": "31415926535897932384626433832795028841971693993751058209749"
+ },
+ "rmqr-r15x59-m": {
+  "format": "RMQRCode",
+  "grid": "edae3fd478185b8c",
+  "text": "rmqr r15x59 lorem ipsum dolor "
+ },
+ "rmqr-r15x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "d886326acbab37d6",
+  "text": "31415926535897932384626433832795028841971693993751058209749445923078164"
+ },
+ "rmqr-r15x77-m": {
+  "format": "RMQRCode",
+  "grid": "318e6c32b2641543",
+  "text": "rmqr r15x77 lorem ipsum dolor sit amet cons"
+ },
+ "rmqr-r15x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "692b226c50137329",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706793141592653"
+ },
+ "rmqr-r15x99-m": {
+  "format": "RMQRCode",
+  "grid": "26448e8364144250",
+  "text": "rmqr r15x99 lorem ipsum dolor sit amet consectetur adipis"
+ },
+ "rmqr-r17x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "0cba3e6308bd7a73",
+  "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067931415926535897932384626433832795028841971693993751058209749445923078164062862"
+ },
+ "rmqr-r17x139-m": {
+  "format": "RMQRCode",
+  "grid": "1a20a1a3f9959054",
+  "text": "rmqr r17x139 lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididun"
+ },
+ "rmqr-r17x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "b12ce3c3cdf86c4b",
+  "text": "31415926535897932384626433832795028841971693993"
+ },
+ "rmqr-r17x43-m": {
+  "format": "RMQRCode",
+  "grid": "64125d55fef15f27",
+  "text": "rmqr r17x43 lorem ipsum "
+ },
+ "rmqr-r17x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "76beeb74f59460d7",
+  "text": "314159265358979323846264338327950288419716939937510582097494459"
+ },
+ "rmqr-r17x59-m": {
+  "format": "RMQRCode",
+  "grid": "aca8a2af1e49aa25",
+  "text": "rmqr r17x59 lorem ipsum dolor sit am"
+ },
+ "rmqr-r17x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "fcc44c332e893c0f",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628620899862803"
+ },
+ "rmqr-r17x77-m": {
+  "format": "RMQRCode",
+  "grid": "dd1762f102ff0611",
+  "text": "rmqr r17x77 lorem ipsum dolor sit amet consectetur"
+ },
+ "rmqr-r17x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "dfcd8cda4b415297",
+  "text": "31415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679314159265358979323846264338327"
+ },
+ "rmqr-r17x99-m": {
+  "format": "RMQRCode",
+  "grid": "943f187634f23d4d",
+  "text": "rmqr r17x99 lorem ipsum dolor sit amet consectetur adipiscing eli"
+ },
+ "rmqr-r7x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "6bca67dab4550e90",
+  "text": "314159265358979323846264338327950288419716939937510582"
+ },
+ "rmqr-r7x139-m": {
+  "format": "RMQRCode",
+  "grid": "4575ca7df192b1eb",
+  "text": "rmqr r7x139 lorem ipsum dolo"
+ },
+ "rmqr-r7x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "9c0c1b8e2c0f2ec8",
+  "text": "31415"
+ },
+ "rmqr-r7x43-m": {
+  "format": "RMQRCode",
+  "grid": "6feedd70bbccd504",
+  "text": "rmq"
+ },
+ "rmqr-r7x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "520b4122f9ade770",
+  "text": "31415926535897"
+ },
+ "rmqr-r7x59-m": {
+  "format": "RMQRCode",
+  "grid": "45caae53abf022af",
+  "text": "rmqr r7"
+ },
+ "rmqr-r7x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "9312550840eeaa83",
+  "text": "314159265358979323846"
+ },
+ "rmqr-r7x77-m": {
+  "format": "RMQRCode",
+  "grid": "5e170e2e5a137d3e",
+  "text": "rmqr r7x77 l"
+ },
+ "rmqr-r7x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "ff2bb4ae21b5c93d",
+  "text": "314159265358979323846264338327"
+ },
+ "rmqr-r7x99-m": {
+  "format": "RMQRCode",
+  "grid": "837405193a7a832f",
+  "text": "rmqr r7x99 lorem "
+ },
+ "rmqr-r9x139-h-digits": {
+  "format": "RMQRCode",
+  "grid": "8a741223260b6eac",
+  "text": "314159265358979323846264338327950288419716939937510582097494459230781640628"
+ },
+ "rmqr-r9x139-m": {
+  "format": "RMQRCode",
+  "grid": "9346d03bf2f40cb8",
+  "text": "rmqr r9x139 lorem ipsum dolor sit amet c"
+ },
+ "rmqr-r9x43-h-digits": {
+  "format": "RMQRCode",
+  "grid": "75ad864d2f52d86c",
+  "text": "31415926535897"
+ },
+ "rmqr-r9x43-m": {
+  "format": "RMQRCode",
+  "grid": "a9664790ae9e0bf7",
+  "text": "rmqr r9"
+ },
+ "rmqr-r9x59-h-digits": {
+  "format": "RMQRCode",
+  "grid": "413fd4b046b6f2ae",
+  "text": "31415926535897932384626"
+ },
+ "rmqr-r9x59-m": {
+  "format": "RMQRCode",
+  "grid": "034c348e052d6da2",
+  "text": "rmqr r9x59 lo"
+ },
+ "rmqr-r9x77-h-digits": {
+  "format": "RMQRCode",
+  "grid": "502150f328a93ff3",
+  "text": "3141592653589793238462643383279502884"
+ },
+ "rmqr-r9x77-m": {
+  "format": "RMQRCode",
+  "grid": "bc266082c51d6a28",
+  "text": "rmqr r9x77 lorem ip"
+ },
+ "rmqr-r9x99-h-digits": {
+  "format": "RMQRCode",
+  "grid": "b1b40e4c8e7c4361",
+  "text": "3141592653589793238462643383279502884197169399375"
+ },
+ "rmqr-r9x99-m": {
+  "format": "RMQRCode",
+  "grid": "8eecb9a7c124b125",
+  "text": "rmqr r9x99 lorem ipsum dol"
  },
  "upca-add-check": {
   "format": "EAN13",

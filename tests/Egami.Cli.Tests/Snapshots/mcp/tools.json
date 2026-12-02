@@ -2096,6 +2096,10 @@
             "type": "number",
             "description": "The label size in pixels."
           },
+          "ellipsis_at": {
+            "type": "string",
+            "description": "Where a label too wide for its tile is cut with \"...\": middle (the default), end, start, or path (the part after the last / or \\ stays whole)."
+          },
           "set": {
             "type": "array",
             "items": {
@@ -2459,6 +2463,94 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true
+      }
+    },
+    {
+      "name": "dicom_anonymize",
+      "title": "egami dicom anonymize",
+      "description": "De-identify DICOM files under the PS3.15 Basic Application Level Confidentiality Profile and the options asked for: identifying attributes go or get dummy values, UIDs map to new ones from the key, and the file records what was done. Text in descriptions and burned into pixels is not read: give --region for burned-in text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DICOM files, globs (*, ?, **), folders with --recursive (every .dcm, .dicom or .dic file, and every file that starts as DICOM does), or - for standard input."
+          },
+          "output": {
+            "type": "string",
+            "description": "Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index} (out/{dir}/{name}.dcm keeps a tree's folders), or - for standard output."
+          },
+          "key": {
+            "type": "string",
+            "description": "A file whose bytes (at least 16) are the key: the same key maps every UID and shifts every date the same way in every run, so a study anonymized in parts stays linked. Keep it secret."
+          },
+          "save_key": {
+            "type": "string",
+            "description": "Without --key, write the random key this run used to this file, to anonymize more of the same study later."
+          },
+          "retain": {
+            "type": "string",
+            "description": "Profile options that keep more, comma-separated: safe-private, uids, device-identity, institution-identity, patient-characteristics."
+          },
+          "dates": {
+            "type": "string",
+            "description": "remove (the default: dates and times go, as the basic profile says), full (keep them), or modified (shift them all by the same whole days, from the key and the patient)."
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A rectangle of burned-in text to black out, as x,y,width,height, on every frame or on one frame as x,y,width,height@frame (from 0); the pixels are written again losslessly and Burned In Annotation becomes NO. Repeat for more."
+          },
+          "set": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Give an attribute a value after the profile, by its PS3.6 keyword, such as PatientID=TRIAL-007. Repeat for more."
+          },
+          "keep": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keep attributes as they are, by PS3.6 keyword, comma-separated or repeated, such as --keep StudyDescription,BodyPartExamined."
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "Take every DICOM file in folders given as inputs, at any depth."
+          },
+          "in_place": {
+            "type": "boolean",
+            "description": "Allow outputs to replace their inputs."
+          },
+          "animate": {
+            "type": "number",
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+          },
+          "at": {
+            "type": "string",
+            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "Also return the first file written as a picture, fit to 1024 pixels."
+          }
+        },
+        "required": [
+          "inputs"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
       }
     },
     {

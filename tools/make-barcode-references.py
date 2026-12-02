@@ -45,17 +45,23 @@ def zint_line(name, z, option1=None):
     data = z["input"].encode("utf-8" if z.get("mode", 0) in (1, 2) else "latin-1").hex()
     option1 = z.get("option1", 0) if option1 is None else option1
     fields = [name, z["symbology"], option1, z.get("option2", 0), z.get("option3", 0), z.get("mode", 0), z.get("eci", 0), data]
+    # A structured append part: its index (from 1), the count and the ID; then a MaxiCode primary message (none: count 0).
+    if "structapp" in z or "primary" in z:
+        fields += z.get("structapp", [0, 0, "-"])
+    if "primary" in z:
+        fields.append(z["primary"])
     return "\t".join(map(str, fields)) + "\n"
 
 
 def grids(cases):
-    # QR runs at each level (option_1 1 to 4 for L, M, Q, H), since only the version each level gives is compared.
+    # QR runs at each level (option_1 1 to 4 for L, M, Q, H), since only the version each level gives is compared; a QR part
+    # of a structured append sequence has its level and mask fixed, and its whole grid is compared.
     lines = []
     for case in cases:
         z = case.get("zint")
         if z is None:
             continue
-        if z["symbology"] == 58:
+        if z["symbology"] == 58 and "structapp" not in z:
             lines += [zint_line(f"{case['name']}@{level}", z, i + 1) for i, level in enumerate("LMQH")]
         else:
             lines.append(zint_line(case["name"], z))
@@ -98,6 +104,12 @@ def readback(cases):
         result[case["name"]] = {"format": read["format"], "text": text, "grid": grid}
         if text != expected:
             failures.append(f"{case['name']}: read {text!r} as {read['format']}, expected {expected!r}")
+        # A structured append part: zxing-cpp's index (from 0), count and ID must be what the case wrote.
+        structapp = case.get("zint", {}).get("structapp")
+        if structapp is not None:
+            result[case["name"]]["sequence"] = read.get("sequence")
+            if read.get("sequence") != [structapp[0] - 1, structapp[1], structapp[2]]:
+                failures.append(f"{case['name']}: read sequence {read.get('sequence')}, expected {structapp}")
     write_json(f"{REFERENCES}/zxing-readback.json", result)
     print(f"{len(result) - len(failures)} of {len(result)} read back")
     if failures:

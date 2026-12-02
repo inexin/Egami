@@ -318,6 +318,34 @@ public class ParagraphLayout
     }
 
     [Fact]
+    public void EllipsisPositions()
+    {
+        FontFamily family = Noto();
+        #region ellipsis-position
+        // A path too long for its box keeps its file name: C:\Users\someone…\quarterly-report.pdf.
+        ParagraphStyle style = new()
+        {
+            DefaultStyle = new TextStyle { FontFamilies = [family], Size = 16 },
+            MaxLines = 1,
+            EllipsisPosition = EllipsisPosition.Path,
+        };
+        TextLayout layout = Paragraph.Create(@"C:\Users\someone\Documents\Projects\Reports\quarterly-report.pdf", style).Layout(260);
+
+        // HiddenRange is the text the ellipsis stands for, here in the middle of the line.
+        TextSegment hidden = layout.HiddenRange!.Value;
+        string shown = layout.Paragraph.Text[..hidden.Start] + "\u2026" + layout.Paragraph.Text[hidden.End..];
+
+        // Middle keeps both ends in equal shares; Start shows the end of the text after the ellipsis.
+        TextLayout middle = Paragraph.Create("Annual report for the board, final version", style with { EllipsisPosition = EllipsisPosition.Middle }).Layout(200);
+        #endregion
+
+        Assert.EndsWith("\\quarterly-report.pdf", shown, StringComparison.Ordinal);
+        Assert.StartsWith("C:\\Users", shown, StringComparison.Ordinal);
+        Assert.True(layout.Lines[0].Width <= 260.001f);
+        Assert.True(middle.HiddenRange!.Value.Start > 0 && middle.HiddenRange.Value.End < middle.Paragraph.Text.Length);
+    }
+
+    [Fact]
     public void LineGrid()
     {
         FontFamily family = Noto();

@@ -16,7 +16,7 @@ public class ReferenceTests
         [.. Load("cases.json").GetProperty("cases").EnumerateArray()]);
 
     /// <summary>The factories the cases may name; cases for others are not run yet.</summary>
-    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "DataMatrix", "DataMatrixGs1", "Pdf417", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
+    private static readonly HashSet<string> s_calls = ["Code128", "Gs1_128", "Code39", "Code93", "Codabar", "DataBar", "DataBarLimited", "DataBarExpanded", "Itf", "Itf14", "Ean13", "Ean8", "UpcA", "UpcE", "Qr", "QrGs1", "MicroQr", "Rmqr", "RmqrGs1", "DataMatrix", "DataMatrixGs1", "Pdf417", "MicroPdf417", "QrSequence", "Pdf417Sequence", "MaxiCode", "Aztec", "AztecRune", "JapanPost", "RoyalMail", "Kix", "IntelligentMail", "AustraliaPost"];
 
     public static TheoryData<string> Cases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && ReadBack(c)).Select(c => c.GetProperty("name").GetString()!)];
@@ -24,6 +24,10 @@ public class ReferenceTests
     /// <summary>The cases zint encodes too; for the others only the read-back is checked.</summary>
     public static TheoryData<string> ZintCases =>
         [.. s_cases.Value.Where(c => s_calls.Contains(c.GetProperty("call").GetString()!) && c.TryGetProperty("zint", out _)).Select(c => c.GetProperty("name").GetString()!)];
+
+    /// <summary>The names of the cases for one factory.</summary>
+    internal static IEnumerable<string> Names(string call) =>
+        s_cases.Value.Where(c => c.GetProperty("call").GetString() == call).Select(c => c.GetProperty("name").GetString()!);
 
     private static string Folder => System.IO.Path.Combine(TestFiles.Root, "tests", "reference", "barcodes");
 
@@ -43,6 +47,28 @@ public class ReferenceTests
             char expectedLevel = asked?[0] ?? "HQM".First(l => versions.GetProperty(l.ToString()).GetInt32() == versions.GetProperty("M").GetInt32());
             Assert.Equal(versions.GetProperty((asked ?? "M")).GetInt32(), version);
             Assert.Equal(expectedLevel, level);
+            return;
+        }
+
+        if (test.GetProperty("call").GetString() == "Pdf417Sequence")
+        {
+            // zint compacts text its own way (and picks other shapes), so its Macro PDF417 parts are read instead: the same
+            // text, index, count and file ID as the case wrote.
+            JsonElement structapp = test.GetProperty("zint").GetProperty("structapp");
+            BarcodeResult part = ReadZint(zint, BarcodeFormat.Pdf417);
+            Assert.Equal(test.GetProperty("text").GetString(), part.Text);
+            Assert.Equal(structapp[0].GetInt32() - 1, part.StructuredAppend!.Position);
+            Assert.Equal(structapp[1].GetInt32(), part.StructuredAppend.Count);
+            Assert.Equal(structapp[2].GetString(), part.StructuredAppend.Id);
+            Assert.Equal(barcode.ToRaster(3).ReadBarcode(new BarcodeReaderOptions { Formats = BarcodeFormat.Pdf417, PureBarcode = true })!.StructuredAppend, part.StructuredAppend);
+            return;
+        }
+
+        if (barcode.Format == BarcodeFormat.MicroPdf417)
+        {
+            // zint's grid gives each row once; Egami's repeats each for its height (twice the module width).
+            Assert.Equal(zint.GetProperty("width").GetInt32(), barcode.Modules.Width);
+            Assert.Equal(string.Join('\n', zint.GetProperty("modules").EnumerateArray().Select(r => r.GetString())), string.Join('\n', Collapse(Grid(barcode.Modules).TrimEnd('\n').Split('\n'))));
             return;
         }
 
@@ -90,6 +116,35 @@ public class ReferenceTests
         Assert.Equal(row[..^trailing], Row(barcode.Modules));
     }
 
+    /// <summary>Reads zint's grid drawn 3 pixels a module, each row 3 modules tall, with a 2-module quiet zone.</summary>
+    private static BarcodeResult ReadZint(JsonElement zint, BarcodeFormat format)
+    {
+        string[] rows = [.. zint.GetProperty("modules").EnumerateArray().Select(r => r.GetString()!)];
+        const int Scale = 3, Height = 3, Quiet = 2;
+        using Raster<Gray8> image = Raster.Create((rows[0].Length + (2 * Quiet)) * Scale, ((rows.Length * Height) + (2 * Quiet)) * Scale, new Gray8(255));
+        for (int y = 0; y < image.Height; y++)
+        {
+            int row = (y / Scale) - Quiet;
+            if (row < 0 || row >= rows.Length * Height)
+            {
+                continue;
+            }
+
+            Span<Gray8> line = image.Row(y);
+            for (int x = 0; x < image.Width; x++)
+            {
+                int column = (x / Scale) - Quiet;
+                if (column >= 0 && column < rows[0].Length && rows[row / Height][column] == '1')
+                {
+                    line[x] = new Gray8(0);
+                }
+            }
+        }
+
+        return image.ReadBarcode(new BarcodeReaderOptions { Formats = format, PureBarcode = true })
+            ?? throw new InvalidOperationException("zint's symbol did not read.");
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     public void ZxingReadTheseModules(string name)
@@ -99,6 +154,14 @@ public class ReferenceTests
         Assert.Equal(Hash(Make(test).Modules), read.GetProperty("grid").GetString());
         string expected = (test.TryGetProperty("read", out JsonElement r) ? r : test.GetProperty("text")).GetString()!;
         Assert.Equal(expected, read.GetProperty("text").GetString());
+        if (test.TryGetProperty("zint", out JsonElement zint) && zint.TryGetProperty("structapp", out JsonElement structapp))
+        {
+            // zxing-cpp's index (from 0), count and ID for a structured append part.
+            JsonElement sequence = read.GetProperty("sequence");
+            Assert.Equal(structapp[0].GetInt32() - 1, sequence[0].GetInt32());
+            Assert.Equal(structapp[1].GetInt32(), sequence[1].GetInt32());
+            Assert.Equal(structapp[2].GetString(), sequence[2].GetString());
+        }
     }
 
     /// <summary>Writes each case as a PNG and its grid as text, for tools/make-barcode-references.py; does nothing otherwise.</summary>
@@ -150,12 +213,28 @@ public class ReferenceTests
             "UpcE" => Barcode.UpcE(data, new EanUpcOptions { AddOn = Text(options, "addOn") }),
             "Qr" => Barcode.Qr(data, new QrOptions { ErrorCorrection = Text(options, "level") is string level ? Enum.Parse<QrErrorCorrection>(level) : null }),
             "QrGs1" => Barcode.Qr(Gs1.Parse(data)),
+            "QrSequence" => Barcode.QrSequence(data, Number(options, "count")!.Value, new QrOptions
+            {
+                ErrorCorrection = Enum.Parse<QrErrorCorrection>(Text(options, "level")!),
+                Mask = Number(options, "mask"),
+            })[Number(options, "part")!.Value],
+            "Pdf417Sequence" => Barcode.Pdf417Sequence(data, Number(options, "count")!.Value, new Pdf417Options
+            {
+                Columns = Number(options, "columns"),
+                ErrorLevel = Number(options, "level"),
+            }, new MacroPdf417Options { FileId = Text(options, "fileId") })[Number(options, "part")!.Value],
             "MicroQr" => Barcode.MicroQr(data, new MicroQrOptions
             {
                 ErrorCorrection = Text(options, "level") is string microLevel ? Enum.Parse<QrErrorCorrection>(microLevel) : QrErrorCorrection.L,
                 MinVersion = Number(options, "minVersion"),
                 RaiseErrorCorrection = options.ValueKind != JsonValueKind.Object || !options.TryGetProperty("raise", out JsonElement raise) || raise.GetBoolean(),
             }),
+            "Rmqr" => Barcode.Rmqr(data, new RmqrOptions
+            {
+                ErrorCorrection = Text(options, "level") is string rmqrLevel ? Enum.Parse<QrErrorCorrection>(rmqrLevel) : QrErrorCorrection.M,
+                Size = Text(options, "size") is string size ? Enum.Parse<RmqrSize>(size) : null,
+            }),
+            "RmqrGs1" => Barcode.Rmqr(Gs1.Parse(data)),
             "DataMatrix" => Barcode.DataMatrix(data, Text(options, "shape") switch
             {
                 "Any" => new DataMatrixOptions { Shape = DataMatrixShape.Any },
@@ -168,6 +247,14 @@ public class ReferenceTests
                 Compact = Flag(options, "compact"),
                 Columns = Number(options, "columns"),
                 ErrorLevel = Number(options, "level"),
+            }),
+            "MicroPdf417" => Barcode.MicroPdf417(data, new MicroPdf417Options { Columns = Number(options, "columns") }),
+            "MaxiCode" => Barcode.MaxiCode(data, new MaxiCodeOptions
+            {
+                Mode = Number(options, "mode"),
+                PostalCode = Text(options, "postal"),
+                CountryCode = Number(options, "country") ?? 0,
+                ServiceClass = Number(options, "service") ?? 0,
             }),
             "Aztec" => Barcode.Aztec(data, new AztecOptions
             {

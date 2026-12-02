@@ -33,6 +33,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Dicom\DicomDictionary.txt" LogicalName="Egami.Formats.Extended.Dicom.DicomDictionary.txt" />
     <EmbeddedResource Include="Dicom\DicomUids.txt" LogicalName="Egami.Formats.Extended.Dicom.DicomUids.txt" />
+    <EmbeddedResource Include="Dicom\DicomDeidentification.txt" LogicalName="Egami.Formats.Extended.Dicom.DicomDeidentification.txt" />
   </ItemGroup>
 
   <ItemGroup>

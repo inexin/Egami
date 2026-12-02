@@ -53,6 +53,9 @@ public sealed class DicomElement
     /// </summary>
     public ReadOnlyMemory<byte> RawValue { get; }
 
+    /// <summary>Gets the character set the text of the value is in.</summary>
+    internal DicomCharacterSet Characters => _characters;
+
     /// <summary>Gets the byte offset of the element's tag in the dataset as read (after inflating a deflated file).</summary>
     internal long Offset { get; }
 
@@ -309,7 +312,7 @@ public sealed class DicomElement
     }
 
     /// <summary>Returns whether a VR's text is in the dataset's character set rather than the default repertoire (PS3.5 6.1.2.3).</summary>
-    private static bool UsesCharacterSet(DicomVR vr)
+    internal static bool UsesCharacterSet(DicomVR vr)
     {
         return vr is DicomVR.SH or DicomVR.LO or DicomVR.ST or DicomVR.LT or DicomVR.PN or DicomVR.UC or DicomVR.UT;
     }
@@ -322,6 +325,9 @@ public sealed class DicomElement
     {
         return Fragments is not null || VR == DicomVR.SQ ? null : Encoding.Latin1.GetString(RawValue.Span).Trim(' ', '\0');
     }
+
+    /// <summary>Returns a text value decoded by its character set, padding and <c>\</c> separators kept.</summary>
+    internal string RawText() => Text();
 
     private string Text()
     {

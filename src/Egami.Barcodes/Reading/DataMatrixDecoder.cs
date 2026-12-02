@@ -72,7 +72,7 @@ internal static class DataMatrixDecoder
             }
         }
 
-        return Parse(codewords.AsSpan(0, data)) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return Parse(codewords.AsSpan(0, data)) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected, SymbolSize = new Size(w, h) } : null;
     }
 
     private enum Mode

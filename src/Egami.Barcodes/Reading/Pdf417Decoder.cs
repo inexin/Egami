@@ -12,6 +12,9 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class Pdf417Decoder
 {
+    /// <summary>The names of the error levels 0 to 8, as <see cref="BarcodeResult.ErrorLevel"/> gives them.</summary>
+    private static readonly string[] LevelNames = ["0", "1", "2", "3", "4", "5", "6", "7", "8"];
+
     private static readonly Lazy<Dictionary<int, int>> s_lookup = new(() =>
     {
         // 16-bit pattern to (cluster index << 10) | value.
@@ -150,7 +153,15 @@ internal static class Pdf417Decoder
     }
 
     /// <summary>Rounds 8 run widths to module widths summing to 17 and looks the pattern up; returns the cluster index times 1024 plus the value.</summary>
-    private static int? Codeword(ReadOnlySpan<int> runs)
+    internal static int? Codeword(ReadOnlySpan<int> runs) =>
+        Pattern(runs, 17, 6) is int pattern && s_lookup.Value.TryGetValue(pattern >> 1, out int found) ? found : null;
+
+    /// <summary>
+    /// Rounds run widths (dark first) to module widths of 1 to <paramref name="widest"/> summing to <paramref name="modules"/>,
+    /// moving the module the rounding got most wrong until the sum is right; returns the modules as bits, dark as 1, first
+    /// module highest.
+    /// </summary>
+    internal static int? Pattern(ReadOnlySpan<int> runs, int modules, int widest)
     {
         int total = 0;
         foreach (int r in runs)
@@ -158,29 +169,29 @@ internal static class Pdf417Decoder
             total += r;
         }
 
-        if (total < 17 * 0.8f)
+        if (total < modules * 0.8f)
         {
             return null;
         }
 
-        Span<int> widths = stackalloc int[8];
-        Span<float> error = stackalloc float[8];
+        Span<int> widths = stackalloc int[runs.Length];
+        Span<float> error = stackalloc float[runs.Length];
         int sum = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < runs.Length; i++)
         {
-            float exact = runs[i] * 17f / total;
-            widths[i] = Math.Clamp((int)MathF.Round(exact), 1, 6);
+            float exact = runs[i] * (float)modules / total;
+            widths[i] = Math.Clamp((int)MathF.Round(exact), 1, widest);
             error[i] = exact - widths[i];
             sum += widths[i];
         }
 
-        while (sum != 17)
+        while (sum != modules)
         {
             int pick = -1;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < runs.Length; i++)
             {
-                bool can = sum < 17 ? widths[i] < 6 : widths[i] > 1;
-                if (can && (pick < 0 || (sum < 17 ? error[i] > error[pick] : error[i] < error[pick])))
+                bool can = sum < modules ? widths[i] < widest : widths[i] > 1;
+                if (can && (pick < 0 || (sum < modules ? error[i] > error[pick] : error[i] < error[pick])))
                 {
                     pick = i;
                 }
@@ -191,14 +202,14 @@ internal static class Pdf417Decoder
                 return null;
             }
 
-            int step = sum < 17 ? 1 : -1;
+            int step = sum < modules ? 1 : -1;
             widths[pick] += step;
             error[pick] -= step;
             sum += step;
         }
 
         int pattern = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < runs.Length; i++)
         {
             for (int k = 0; k < widths[i]; k++)
             {
@@ -206,7 +217,7 @@ internal static class Pdf417Decoder
             }
         }
 
-        return s_lookup.Value.TryGetValue(pattern >> 1, out int found) ? found : null;
+        return pattern;
     }
 
     /// <summary>Puts lines together into a symbol and decodes it.</summary>
@@ -335,7 +346,9 @@ internal static class Pdf417Decoder
         }
 
         corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
-        return Parse(codewords.AsSpan(1, dataCount - 1)) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected } : null;
+        return Parse(codewords.AsSpan(1, dataCount - 1)) is DecodedData parsed
+            ? parsed with { ErrorsCorrected = corrected, ErrorLevel = LevelNames[level], SymbolSize = new Size(columns, rows) }
+            : null;
     }
 
     private static void Vote(Dictionary<int, int> votes, int key, int kind) => votes[(kind << 16) | key] = votes.GetValueOrDefault((kind << 16) | key) + 1;
@@ -370,11 +383,20 @@ internal static class Pdf417Decoder
     private const string Mixed = "0123456789&\r\t,:#-.$/+%*=^";
     private const string Punctuation = ";<>@[\\]_`~!\r\t,:\n-.$/\"|*()?{}'";
 
-    /// <summary>Decodes the data codewords after the length descriptor.</summary>
-    internal static DecodedData? Parse(ReadOnlySpan<int> codewords)
+    /// <summary>
+    /// Decodes the data codewords after the length descriptor; for MicroPDF417 (<paramref name="micro"/>), which has none, all
+    /// the data codewords, starting in byte compaction (ISO/IEC 24728 5.4.3).
+    /// </summary>
+    internal static DecodedData? Parse(ReadOnlySpan<int> codewords, bool micro = false)
     {
         var text = new TextBuilder();
+        StructuredAppend? append = null;
         int mode = TextMode, i = 0, subMode = 0;
+        if (micro && codewords.Length > 0 && codewords[0] < 900)
+        {
+            i = Bytes(codewords, 0, false, text);
+            mode = ByteMode;
+        }
         while (i < codewords.Length)
         {
             int cw = codewords[i];
@@ -419,7 +441,17 @@ internal static class Pdf417Decoder
                     case 926:
                         i += 2;
                         continue;
-                    case 928 or 922 or 923:
+                    case 928:
+                        // The Macro PDF417 control block ends the data.
+                        append = Macro(codewords[i..]);
+                        if (append is null)
+                        {
+                            return null;
+                        }
+
+                        i = codewords.Length;
+                        continue;
+                    case 922 or 923:
                         i = codewords.Length;
                         continue;
                     default:
@@ -444,7 +476,87 @@ internal static class Pdf417Decoder
         }
 
         (string result, IReadOnlyList<Gs1ElementString>? elements) = text.Result();
-        return new DecodedData(BarcodeFormat.Pdf417, result, text.Bytes) { Eci = text.Eci, Gs1 = elements };
+        return new DecodedData(micro ? BarcodeFormat.MicroPdf417 : BarcodeFormat.Pdf417, result, text.Bytes) { Eci = text.Eci, Gs1 = elements, StructuredAppend = append };
+    }
+
+    /// <summary>
+    /// Reads a Macro PDF417 control block after its 928 (ISO/IEC 15438 Annex H): the segment index in numeric compaction, the
+    /// file ID (each codeword three digits), then optional fields, each 923 and a designator (0 the file name in text
+    /// compaction, 1 the segment count in numeric compaction, the others skipped), and 922 on the last segment.
+    /// </summary>
+    internal static StructuredAppend? Macro(ReadOnlySpan<int> block)
+    {
+        if (block.Length < 2 || block[0] >= 900 || block[1] >= 900 || NumericValue(block[..2]) is not long index || index > 99998)
+        {
+            return null;
+        }
+
+        int i = 2;
+        var id = new System.Text.StringBuilder();
+        while (i < block.Length && block[i] < 900)
+        {
+            id.Append(block[i++].ToString("D3", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        int? count = null;
+        string? fileName = null;
+        bool last = false;
+        while (i < block.Length)
+        {
+            int cw = block[i++];
+            if (cw == 922)
+            {
+                last = true;
+                break;
+            }
+
+            if (cw != 923 || i >= block.Length)
+            {
+                return null;
+            }
+
+            int field = block[i++], start = i;
+            while (i < block.Length && block[i] < 900)
+            {
+                i++;
+            }
+
+            if (field == 0)
+            {
+                var name = new TextBuilder();
+                Text(block[start..i], 0, name);
+                fileName = name.Text();
+            }
+            else if (field == 1)
+            {
+                if (NumericValue(block[start..i]) is not long segments || segments is < 1 or > 99999)
+                {
+                    return null;
+                }
+
+                count = (int)segments;
+            }
+        }
+
+        return new StructuredAppend { Position = (int)index, Count = count, Id = id.ToString(), IsLast = last, FileName = fileName };
+    }
+
+    /// <summary>The number numeric compaction codewords hold (a 1 before its digits), or null.</summary>
+    private static long? NumericValue(ReadOnlySpan<int> codewords)
+    {
+        if (codewords.IsEmpty || codewords.Length > 15)
+        {
+            return null;
+        }
+
+        BigInteger value = BigInteger.Zero;
+        foreach (int cw in codewords)
+        {
+            value = (value * 900) + cw;
+        }
+
+        string digits = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return digits.Length >= 2 && digits.Length <= 19 && digits[0] == '1' ? long.Parse(digits[1..], System.Globalization.CultureInfo.InvariantCulture) : null;
     }
 
     private static int Bytes(ReadOnlySpan<int> codewords, int i, bool allGroups, TextBuilder text)

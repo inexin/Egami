@@ -36,6 +36,11 @@ internal static class PureReader
             return new Found(microQr, corners);
         }
 
+        if ((formats & BarcodeFormat.Rmqr) != 0 && Rmqr(bits, left, top, width, height) is DecodedData rmqr)
+        {
+            return new Found(rmqr, corners);
+        }
+
         if ((formats & BarcodeFormat.DataMatrix) != 0 && DataMatrix(bits, left, top, width, height) is DecodedData dm)
         {
             return new Found(dm, corners);
@@ -61,9 +66,19 @@ internal static class PureReader
             }
         }
 
+        if ((formats & BarcodeFormat.MaxiCode) != 0 && !searching && MaxiCodeDetector.Detect(bits, 5, new Vector2(image.Left, image.Top)) is [Found maxiCode, ..])
+        {
+            return maxiCode;
+        }
+
         if ((formats & BarcodeFormat.Pdf417) != 0 && Pdf417(bits, inverted ? image.Inverted() : image, left, top, width, height) is Found pdf)
         {
             return pdf;
+        }
+
+        if ((formats & BarcodeFormat.MicroPdf417) != 0 && MicroPdf417(bits, image, top, height) is Found micro)
+        {
+            return micro;
         }
 
         if ((formats & DataBarCollector.Formats) != 0 && DataBar(bits, top, height, formats) is (DecodedData dataBar, Vector2 from, Vector2 to))
@@ -170,6 +185,34 @@ internal static class PureReader
         return MicroQrDecoder.Decode(Sample(bits, left, top, width, height, size, size));
     }
 
+    private static DecodedData? Rmqr(BitImage bits, int left, int top, int width, int height)
+    {
+        // The finder's top edge is 7 modules of dark; the symbol is 7 to 17 modules high and 27 to 139 wide, wider than high.
+        int run = 0;
+        while (run < width && bits[left + run, top])
+        {
+            run++;
+        }
+
+        float module = run / 7f;
+        if (module < 1 || width <= height)
+        {
+            return null;
+        }
+
+        int columns = (int)MathF.Round(width / module), rows = (int)MathF.Round(height / module);
+        foreach ((int dx, int dy) in (ReadOnlySpan<(int, int)>)[(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (-2, 0), (2, 0)])
+        {
+            if (Matrix.RmqrEncoder.VersionOf(columns + dx, rows + dy) != 0
+                && RmqrDecoder.Decode(Sample(bits, left, top, width, height, columns + dx, rows + dy)) is DecodedData data)
+            {
+                return data;
+            }
+        }
+
+        return null;
+    }
+
     private static DecodedData? DataMatrix(BitImage bits, int left, int top, int width, int height)
     {
         // The top row and right column alternate from the corners: half their modules are dark runs.
@@ -245,6 +288,33 @@ internal static class PureReader
         }
 
         if (Pdf417Decoder.Decode(lines, out Vector2[] corners) is not DecodedData data)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < corners.Length; i++)
+        {
+            corners[i] += new Vector2(image.Left, image.Top);
+        }
+
+        return new Found(data, corners);
+    }
+
+    private static Found? MicroPdf417(BitImage bits, LuminanceImage image, int top, int height)
+    {
+        var lines = new List<MicroPdf417Decoder.Line>();
+        var runs = new List<int>();
+        var offsets = new List<int>();
+        for (int y = top; y < top + height; y++)
+        {
+            Runs(bits.Row(y), runs, offsets);
+            if (MicroPdf417Decoder.ReadLine([.. runs], 1, y, [.. offsets]) is MicroPdf417Decoder.Line line)
+            {
+                lines.Add(line);
+            }
+        }
+
+        if (MicroPdf417Decoder.Decode(lines, out Vector2[] corners) is not DecodedData data)
         {
             return null;
         }

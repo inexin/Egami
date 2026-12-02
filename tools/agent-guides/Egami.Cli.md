@@ -14,6 +14,8 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 - `frames split`, `frames join`, `layers`, `metadata show|strip|copy`, `color`, `text`, `overlay`, `montage`, `trace`, `ocr`.
 - `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2) to WOFF2, WOFF or back to TTF/OTF/TTC; subsets for the web;
   names, tables and Unicode coverage.
+- `dicom anonymize` (preview): DICOM files de-identified by the PS3.15 basic profile, the options as flags and the key
+  from a file.
 - `formats` lists the formats; `formats <format>` lists a writer's settings for `--set fmt.key=value`.
 - `mcp` serves the commands to an AI assistant (see below).
 
@@ -93,6 +95,14 @@ egami font subset fonts/NotoSans-Regular.ttf --unicodes U+0020-007E --no-layout 
 egami font info fonts/NotoSans-Regular.ttf --json
 ```
 
+DICOM files of a study, anonymized with one key so the study's UIDs stay linked when more files come later, keeping each
+series' folder:
+
+```sh
+egami dicom anonymize study/ -r -o "anon/{dir}/{name}.dcm" --save-key study.key --dates modified
+egami dicom anonymize more/ -r -o "anon-more/{dir}/{name}.dcm" --key study.key --dates modified --region 0,0,8,4
+```
+
 ## The MCP server
 
 `egami mcp` serves every command as a tool to an AI assistant over the Model Context Protocol, on standard input and output.
@@ -112,6 +122,9 @@ each returns one message naming the tools to call.
 - Writing `-o -` without `-f`: standard output has no extension, so name the format.
 - Writing over the originals: egami refuses unless `--in-place`. Write to a new folder with `-o out/{name}.{ext}`.
 - Re-encoding a JPEG to strip metadata: `metadata strip` without `--keep` rewrites a JPEG without decoding it.
+- Anonymizing a DICOM tree into one folder: series often name their files alike (`IM0001`), and egami refuses outputs that
+  clash. Keep the folders with `-o "anon/{dir}/{name}.dcm"`. Without `--key` or `--save-key` each run draws a new key, so
+  UIDs differ from one run to the next.
 - Treating exit code 1 from `compare` as an error: it means the images differ.
 - Reading stdout for messages: they go to standard error; stdout carries only results.
 - Calling `run` steps with option names: steps take the step's words (`resize 800x`), or the JSON workflow's properties.

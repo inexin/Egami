@@ -5,6 +5,13 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 
+- `ParagraphStyle.EllipsisPosition` says where the ellipsis cuts the last line kept by `MaxLines` or `MaxHeight`: at its
+  `End` (the default, unchanged), at its `Start`, in its `Middle`, or before a path's file name (`Path`, as Windows
+  `DT_PATH_ELLIPSIS` cuts). The last three show the end of the text, back to the last hard break at most, and fill the width
+  from both ends; the line is ordered as if the ellipsis stood in the text, so a Latin path in a Hebrew paragraph reads in
+  order. `HiddenRange` stays one range, now in the middle of the text; carets in it sit at the ellipsis, a hit on the
+  ellipsis's trailing half gives its end, and `Canvas.DrawTextLayout` gives the ellipsis the hidden text as its ActualText.
+  `egami montage --ellipsis-at end|start|middle|path` picks where long labels are cut (middle, as before).
 - `ParagraphStyle.LineHeightStep` rounds every line box up to a whole multiple of the step, the extra split half above and
   half below, as on a word processor's document grid (the idea of CSS Rhythmic Sizing's `line-height-step`). It applies
   after the `Strut` and before `MaxHeight` and `TrimEdges`.
@@ -83,6 +90,32 @@ Variable subsets.
   Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2
   turned off, 720p AV1 video decodes 1.3 to 2.4 times faster (most where loop restoration is on); with AVX2 the speed is as
   before.
+- The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
+  a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+
+## Egami.Formats.Extended 1.6.0 (unreleased)
+
+- DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
+  the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
+  standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
+  60xx groups; private attributes and group 0004 go; the file meta information is made anew; Patient Identity Removed,
+  De-identification Method and its CID 7050 codes record what was done. `DicomAnonymizerOptions` holds every option of the
+  table: Retain Safe Private (table E.3.10-1), UIDs, Device Identity, Institution Identity, Patient Characteristics, Full or
+  Modified Dates, and Clean Descriptors, Structured Content and Graphics through a caller's cleaner. New UIDs, the Patient ID
+  pseudonym and the date shift come from HMAC-SHA256 under a key, so the same key links the files of a study across runs.
+  Clean Pixel Data blacks out `DicomPixelRegion` rectangles and codes the frames again losslessly; a
+  `Dicom.BurnedInAnnotation` warning says when an image may show burned-in text that was not blacked out. `Attributes` and
+  `Keep` set or keep attributes by keyword.
+- DICOM reading: a sequence written as UN of defined length (by a writer that did not know the attribute, as gdcmconv does
+  for Referenced RT Plan Sequence) is read as the sequence PS3.6 says it is, its items in implicit VR little endian, as one
+  of undefined length already was (PS3.5 6.2.2).
+
+## Egami.Cli 1.6.0 (unreleased)
+
+- `egami dicom anonymize` (preview) de-identifies DICOM files with `DicomAnonymizer`: files, globs and folders (with
+  `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
+  the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
+  inputs that would write one file stop the command before it writes. `egami mcp` serves it as the `dicom_anonymize` tool.
 
 ## Egami.Heic 1.6.0 (unreleased)
 
@@ -90,6 +123,39 @@ Variable subsets.
   deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
   AVX2. Pictures are unchanged. With AVX2 turned off, a 12-megapixel HEIC photo decodes about 20 % faster and HEVC video
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
+
+## Egami.Barcodes 1.1.0 (unreleased)
+
+- `Barcode.Rmqr`, `RmqrOptions` and `RmqrSize` write Rectangular Micro QR Code (rMQR, ISO/IEC 23941) from text, bytes or
+  GS1 element strings: all 32 sizes from R7x43 to R17x139, levels M and H, numeric, alphanumeric, byte and Kanji segments and
+  ECI. Without a size the symbol is the one of least area that holds the data. The symbols equal zint's. `Barcode.Create`
+  makes it.
+- rMQR is read, in photos too (turned, in perspective, mirrored, light on dark), with `BarcodeFormat.Rmqr`, which
+  `BarcodeFormat.Matrix` and `All` now include, so reads with the default options look for it. A program built against an
+  earlier version that names `Matrix` or `All` keeps the earlier value until it is built again.
+- `Barcode.MaxiCode` and `MaxiCodeOptions` write MaxiCode (ISO/IEC 16023) from text or bytes: modes 2 and 3 with the
+  carrier's postal code, country and class of service, and modes 4, 5 and 6; the Code Sets A to E with the fewest codewords,
+  ECI for UTF-8. The symbols equal zint's. `BarcodeModules.IsHexagonal` and `CreateHexagonal` describe its grid of hexagons,
+  which `ToPath`, `ToRaster` and the canvas draw with the bullseye. Structured append is not written.
+- MaxiCode is read, turned, lightly tilted and mirrored, with `BarcodeFormat.MaxiCode`, which `Matrix` and `All` now
+  include, as for rMQR. The result's `Version` is the mode; in modes 2 and 3 the text starts with the postal data.
+- `BarcodeResult.Version`, `ErrorLevel` and `SymbolSize` say what kind of 2D symbol was read: the QR, Micro QR or rMQR
+  version and level, the PDF417 security level and its data columns and rows, the Aztec layers and share of check
+  codewords, and the grid size in modules.
+- `Barcode.QrSequence` splits text or bytes over 2 to 16 QR Codes (structured append), each naming its position, the count
+  and the message's parity, cut between characters where the parts take about the same number of bits. The symbols equal
+  zint's.
+- `Barcode.Pdf417Sequence` and `MacroPdf417Options` write Macro PDF417: 2 to 99,999 segments, each with its index, a shared
+  file ID, an optional file name and, by default, the segment count.
+- Each part of a QR Code sequence or Macro PDF417 file reads as its own result, with `BarcodeResult.StructuredAppend`
+  (position, count, ID, last part, file name). `BarcodeResult.Join` puts a complete set back together in order and returns
+  `null` for an incomplete or mixed set.
+- `Barcode.MicroPdf417` and `MicroPdf417Options` write MicroPDF417 (ISO/IEC 24728) from text or bytes: all 34 sizes in 1 to 4
+  columns, PDF417's text, numeric and byte compaction and ECI. Without options the size is the one zint picks. The symbols
+  equal zint's. `Barcode.Create` makes it.
+- MicroPDF417 is read, in photos too (turned, in slight perspective, light on dark), with `BarcodeFormat.MicroPdf417`, which
+  `Matrix` and `All` do not include: reads look for it only when asked. `Version` gives its size (1 to 34), `ErrorLevel` the
+  share of check codewords and `SymbolSize` its columns and rows.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 

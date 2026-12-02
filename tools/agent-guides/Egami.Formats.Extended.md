@@ -34,7 +34,11 @@ format infos and options), with `Egami` and `Egami.Formats`.
   (`WindowCenter`, `WindowWidth`, `WindowFunction`), `WindowIndex` and `PreferWindow`; `DicomDetails` says what was applied.
   Each frame is an image for `LoadAll`; `DicomFile.LoadFrame(i)` decodes frames without rereading. Native, RLE, deflated,
   JPEG, JPEG-LS, JPEG 2000, HTJ2K and JPEG XL pixel data; MPEG/H.264/HEVC throw `NotSupportedException`. Warnings are
-  `Dicom.*` diagnostics.
+  `Dicom.*` diagnostics. `DicomAnonymizer` (options in `DicomAnonymizerOptions`) de-identifies by PS3.15 annex E:
+  `Anonymize(file)` returns a new `DicomFile` to `Save`; give a `Key` of 16+ bytes to keep UIDs linked across runs, the
+  Retain and Clean options as properties, a `Cleaner` for the Clean options (without one they fall back and warn),
+  `PixelRegions` to black out burned-in text (otherwise check for a `Dicom.BurnedInAnnotation` warning). There is no public
+  dataset editing; set values with `Attributes` and keep attributes with `Keep`.
 - DPX and Cineon: `DpxFormat`, `CineonFormat`. Load gives the stored code values unchanged (10-bit RGB as `Rgb16`, code 1023
   at 65535); `DpxReaderOptions.Linearize` gives scene-linear `RgbF32` by Kodak's conversion (685 white, 95 black) for log
   elements; `DpxReaderOptions.Element` and LoadAll reach every image element. `DpxDetails` and `CineonDetails` keep the depth,

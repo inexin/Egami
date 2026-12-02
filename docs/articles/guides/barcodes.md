@@ -3,7 +3,7 @@
 Egami.Barcodes writes and reads barcodes. It draws them through Egami.Drawing's canvas, so a barcode stays vector on a PDF page
 or in SVG output, and reads them from rasters. It is fully managed.
 
-It writes and reads QR Code, Micro QR Code, Data Matrix, PDF417 and Aztec Code, and the linear Code 128 (with GS1-128), Code 39, Code 93,
+It writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417, Aztec Code and MaxiCode, and the linear Code 128 (with GS1-128), Code 39, Code 93,
 Codabar, GS1 DataBar (Omnidirectional, Truncated, Stacked, Stacked Omnidirectional, Limited, Expanded and Expanded Stacked),
 ITF and ITF-14, EAN-13, EAN-8, UPC-A and UPC-E. It also writes the 4-state postal codes of Japan Post, USPS (Intelligent Mail), Royal Mail
 (RM4SCC), PostNL (KIX) and Australia Post, which it does not read. Each has its own factory on `Barcode` with typed options; `Barcode.Create` takes a
@@ -37,6 +37,29 @@ smallest version and whether the level is raised. The quiet zone is 2 modules.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-micro-qr)]
 
+### Rectangular Micro QR Code
+
+`Barcode.Rmqr` writes a Rectangular Micro QR Code (rMQR, ISO/IEC 23941), a QR Code stretched into a strip for narrow labels,
+cables and the edges of packs: 32 sizes, `RmqrSize.R7x43` to `RmqrSize.R17x139`, 7 to 17 modules high and 27 to 139 wide. It
+holds at most 361 digits, 219 alphanumeric characters or 150 bytes (R17x139 at level M). It takes text, bytes or GS1
+element strings, and splits text into segments and picks its character set as `Barcode.Qr` does, with an ECI for UTF-8.
+
+`RmqrOptions` sets the level, M (the default) or H, the two that rMQR has, and the size. Without a size, the symbol is the
+one of least area that holds the data at that level. The quiet zone is 2 modules.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-rmqr)]
+
+### QR Code sequences
+
+`Barcode.QrSequence` splits a message too long for one QR Code, or one to print as several small symbols, over 2 to 16
+QR Codes (structured append, ISO/IEC 18004 8.2). Each symbol names its position, the number of symbols and the parity of the
+whole message, so that a reader can put the parts back in order and see that they belong together. The text is written as
+`Barcode.Qr` writes it and cut between characters where the parts take about the same number of bits; `QrOptions` applies
+to every part. A reader gives each part as its own result (see
+[reading a sequence](barcode-reading.md#structured-append-sequences)).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-qr-sequence)]
+
 ## Data Matrix
 
 `Barcode.DataMatrix` writes Data Matrix ECC 200 from text, bytes or GS1 element strings. The six encodation modes (ASCII,
@@ -57,6 +80,24 @@ compact PDF417, which leaves out the right row indicators for a narrower symbol.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-pdf417)]
 
+`Barcode.Pdf417Sequence` splits data over 2 to 99,999 Macro PDF417 segments (ISO/IEC 15438 Annex H). Each segment carries a
+control block with its index, a file ID the segments share and, by default, the number of segments; the last one is marked as
+such. `MacroPdf417Options` sets the file ID (by default 6 digits from a hash of the message), a file name, and whether the
+count is written. `Pdf417Options` applies to every segment.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-pdf417-sequence)]
+
+## MicroPDF417
+
+`Barcode.MicroPdf417` writes MicroPDF417 (ISO/IEC 24728) from text or bytes, for small items where PDF417 would be too
+large: PDF417's codewords and compaction in 1 to 4 data columns, without start and stop patterns. Row address patterns on
+the left and right (and in the middle of 3 and 4 columns) tell a reader where each row is. There are 34 sizes, 38 to 99
+modules wide, with a fixed number of check codewords each. Without options the size is the one zint picks for the amount of
+data; `MicroPdf417Options` fixes the columns, and the rows then grow to hold the data. Rows are 2 modules tall. Text outside
+ISO 8859-1 is written as UTF-8 with ECI 26.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-micro-pdf417)]
+
 ## Aztec Code
 
 `Barcode.Aztec` writes Aztec Code from text or bytes, as on rail and airline tickets. The text is written in the Upper,
@@ -66,6 +107,22 @@ Lower, Mixed, Punctuation and Digit modes and Binary Shift, switched for the few
 zone. `Barcode.AztecRune` makes an Aztec Rune, an 11 x 11 core that holds one value from 0 to 255.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-aztec)]
+
+## MaxiCode
+
+`Barcode.MaxiCode` writes MaxiCode (ISO/IEC 16023), the symbol that UPS prints on parcels: 33 rows of 30 hexagonal modules
+around a bullseye, always the same size, about an inch square at its nominal module of 0.88 mm. It holds up to 93 characters
+of text or 138 digits. The text is written in the Code Sets A to E that give the fewest codewords; text in ISO 8859-1 is
+written as it is, anything else as UTF-8 with an ECI.
+
+`MaxiCodeOptions.Mode` picks the mode. Modes 2 and 3 are the carriers' structured messages: a primary message holds the
+postal code (`PostalCode`, up to 9 digits in mode 2, up to 6 characters in mode 3), the ISO 3166 country (`CountryCode`) and
+the class of service (`ServiceClass`), with stronger error correction than the rest. Mode 4 (the default without a postal
+code) is for any data, mode 5 trades capacity (77 characters) for enhanced error correction, and mode 6 programs a reader.
+Without a mode, a postal code picks 2 or 3. A carrier's message usually starts with the `[)>` RS `01` GS header of ANSI
+MH10.8.3 and two digits; it is written as it is.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-maxicode)]
 
 ## Linear barcodes
 
@@ -270,7 +327,7 @@ font, the text.
 ## Barcodes from modules
 
 A `Barcode` is one symbol: its `BarcodeFormat`, its `Modules`, the `QuietZone` its standard asks for in modules (4 for QR, 2 for
-Micro QR, 1 for Data Matrix, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
+Micro QR and rMQR, 1 for Data Matrix, MicroPDF417 and MaxiCode, 2 for PDF417, none for Aztec; at each end of a linear symbol, 10 for Code 128, Code 39, Code 93, Codabar and ITF, 11 for EAN-13, 7
 for EAN-8, 9 for UPC, 1 for GS1 DataBar and DataBar Expanded and 5 for DataBar Limited; 4 around a Japan Post, Royal Mail or KIX barcode, 6 around an Intelligent Mail barcode and 11 around an Australia Post one) and the `HumanReadableText` printed under a linear symbol. `Barcode.FromModules` makes one from
 modules you already have, such as from another encoder.
 
@@ -280,10 +337,12 @@ modules you already have, such as from another encoder.
 
 Every symbol is a `BarcodeModules`: a grid of dark and light modules for a 2D code, or a row of bars and spaces for a linear
 one. `Width` and `Height` are in modules, the indexer says whether a module is dark, and a linear symbol also lists its bar and
-space widths in `Runs`. A grid holds the symbol only, without its quiet zone.
+space widths in `Runs`. A grid holds the symbol only, without its quiet zone. MaxiCode's grid is hexagonal (`IsHexagonal`):
+its odd rows sit half a module to the right and rows are 0.866 modules apart, so each module is drawn as a hexagon, with the
+bullseye in the middle.
 
-`BarcodeModules.Create` and `BarcodeModules.CreateLinear` make one from modules you already have, for example from another
-encoder.
+`BarcodeModules.Create`, `BarcodeModules.CreateLinear` and `BarcodeModules.CreateHexagonal` make one from modules you already
+have, for example from another encoder.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-modules)]
 
@@ -296,6 +355,12 @@ Short answers to common tasks in this area. Each one compiles and runs in Egami'
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-label)]
 
 On a raster, the QR code's modules snap to whole pixels, so its edges stay sharp at any size.
+
+### Put an rMQR code on a narrow label
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-rmqr-label)]
+
+A 7-module-high rMQR code fits a strip where a square code would have to shrink until a scanner could not read it.
 
 ### Save a barcode as SVG
 

@@ -35,7 +35,7 @@ internal static class Search
         int effort = options.Effort;
         int threads = (long)image.Width * image.Height < 256 * 1024 ? 1 : Math.Max(1, (options.Context ?? EgamiContext.Default).MaxParallelism);
         // The local threshold serves the 2D detectors and, from effort 6, the linear scan; the global one the pure reader.
-        bool matrix = (formats & BarcodeFormat.Matrix) != 0;
+        bool matrix = (formats & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode)) != 0;
         BitImage? local = matrix || effort >= 5 ? Binarizer.Local(image, threads) : null;
         BitImage global = local is not null && (image.Width < 40 || image.Height < 40) ? local : Binarizer.Global(image);
         List<Found> linearInverted = [];
@@ -94,6 +94,11 @@ internal static class Search
             jobs.Add(() => MicroQrDetector.Detect(local, finders.Value, offset));
         }
 
+        if ((formats & BarcodeFormat.Rmqr) != 0)
+        {
+            jobs.Add(() => RmqrDetector.Detect(local, finders.Value, offset));
+        }
+
         if ((formats & BarcodeFormat.DataMatrix) != 0)
         {
             jobs.Add(() => DataMatrixDetector.Detect(local, Shapes.Components(local, 10), offset, found?.Where(f => IsMatrix(f.Data.Format)).Select(f => f.Corners)));
@@ -104,9 +109,19 @@ internal static class Search
             jobs.Add(() => AztecDetector.Detect(local, effort, offset, found?.Where(f => IsMatrix(f.Data.Format)).Select(f => f.Corners)));
         }
 
+        if ((formats & BarcodeFormat.MaxiCode) != 0)
+        {
+            jobs.Add(() => MaxiCodeDetector.Detect(local, effort, offset));
+        }
+
         if ((formats & BarcodeFormat.Pdf417) != 0)
         {
             jobs.Add(() => Pdf417Detector.Detect(local, inverted ? image.Inverted() : image, effort, offset));
+        }
+
+        if ((formats & BarcodeFormat.MicroPdf417) != 0)
+        {
+            jobs.Add(() => MicroPdf417Detector.Detect(local, inverted ? image.Inverted() : image, effort, offset));
         }
 
         return jobs;
@@ -156,7 +171,7 @@ internal static class Search
         return [.. kept.OrderBy(f => MathF.Round(Center(f.Corners).Y / 32)).ThenBy(f => Center(f.Corners).X)];
     }
 
-    private static bool IsMatrix(BarcodeFormat format) => (format & BarcodeFormat.Matrix) != 0;
+    private static bool IsMatrix(BarcodeFormat format) => (format & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode)) != 0;
 
     /// <summary>Whether a point is inside a convex quadrilateral.</summary>
     internal static bool Inside(Vector2[] quad, Vector2 point)
@@ -203,6 +218,10 @@ internal static class Search
             Inverted = inverted,
             Mirrored = data.Mirrored,
             AddOn = data.AddOn,
+            Version = data.Version,
+            ErrorLevel = data.ErrorLevel,
+            SymbolSize = data.SymbolSize,
+            StructuredAppend = data.StructuredAppend,
         };
     }
 

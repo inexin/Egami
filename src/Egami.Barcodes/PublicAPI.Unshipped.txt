@@ -9,8 +9,12 @@ Egami.Barcodes.BarcodeFormat.DataBar = 8192 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.DataBarExpanded = 32768 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.DataBarLimited = 16384 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.Linear = Egami.Barcodes.BarcodeFormat.Code128 | Egami.Barcodes.BarcodeFormat.Code39 | Egami.Barcodes.BarcodeFormat.Itf | Egami.Barcodes.BarcodeFormat.Ean13 | Egami.Barcodes.BarcodeFormat.Ean8 | Egami.Barcodes.BarcodeFormat.UpcA | Egami.Barcodes.BarcodeFormat.UpcE | Egami.Barcodes.BarcodeFormat.Code93 | Egami.Barcodes.BarcodeFormat.Codabar | Egami.Barcodes.BarcodeFormat.DataBar | Egami.Barcodes.BarcodeFormat.DataBarLimited | Egami.Barcodes.BarcodeFormat.DataBarExpanded -> Egami.Barcodes.BarcodeFormat
-Egami.Barcodes.BarcodeFormat.Matrix = Egami.Barcodes.BarcodeFormat.Qr | Egami.Barcodes.BarcodeFormat.DataMatrix | Egami.Barcodes.BarcodeFormat.Pdf417 | Egami.Barcodes.BarcodeFormat.Aztec | Egami.Barcodes.BarcodeFormat.MicroQr -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.BarcodeFormat.Matrix = Egami.Barcodes.BarcodeFormat.Qr | Egami.Barcodes.BarcodeFormat.DataMatrix | Egami.Barcodes.BarcodeFormat.Pdf417 | Egami.Barcodes.BarcodeFormat.Aztec | Egami.Barcodes.BarcodeFormat.MicroQr | Egami.Barcodes.BarcodeFormat.Rmqr | Egami.Barcodes.BarcodeFormat.MaxiCode -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.BarcodeFormat.MaxiCode = 16777216 -> Egami.Barcodes.BarcodeFormat
 Egami.Barcodes.BarcodeFormat.MicroQr = 65536 -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.BarcodeModules.IsHexagonal.get -> bool
+Egami.Barcodes.BarcodeResult.StructuredAppend.get -> Egami.Barcodes.StructuredAppend?
+Egami.Barcodes.BarcodeResult.StructuredAppend.init -> void
 Egami.Barcodes.CodabarOptions
 Egami.Barcodes.CodabarOptions.<Clone>$() -> Egami.Barcodes.CodabarOptions!
 Egami.Barcodes.CodabarOptions.CheckDigit.get -> bool
@@ -50,6 +54,28 @@ Egami.Barcodes.DataBarOptions.DataBarOptions() -> void
 Egami.Barcodes.DataBarOptions.Equals(Egami.Barcodes.DataBarOptions? other) -> bool
 Egami.Barcodes.DataBarOptions.Kind.get -> Egami.Barcodes.DataBarKind
 Egami.Barcodes.DataBarOptions.Kind.init -> void
+Egami.Barcodes.MaxiCodeOptions
+Egami.Barcodes.MaxiCodeOptions.<Clone>$() -> Egami.Barcodes.MaxiCodeOptions!
+Egami.Barcodes.MaxiCodeOptions.CountryCode.get -> int
+Egami.Barcodes.MaxiCodeOptions.CountryCode.init -> void
+Egami.Barcodes.MaxiCodeOptions.Equals(Egami.Barcodes.MaxiCodeOptions? other) -> bool
+Egami.Barcodes.MaxiCodeOptions.MaxiCodeOptions() -> void
+Egami.Barcodes.MaxiCodeOptions.Mode.get -> int?
+Egami.Barcodes.MaxiCodeOptions.Mode.init -> void
+Egami.Barcodes.MaxiCodeOptions.PostalCode.get -> string?
+Egami.Barcodes.MaxiCodeOptions.PostalCode.init -> void
+Egami.Barcodes.MaxiCodeOptions.ServiceClass.get -> int
+Egami.Barcodes.MaxiCodeOptions.ServiceClass.init -> void
+Egami.Barcodes.MacroPdf417Options
+Egami.Barcodes.MacroPdf417Options.<Clone>$() -> Egami.Barcodes.MacroPdf417Options!
+Egami.Barcodes.MacroPdf417Options.Equals(Egami.Barcodes.MacroPdf417Options? other) -> bool
+Egami.Barcodes.MacroPdf417Options.FileId.get -> string?
+Egami.Barcodes.MacroPdf417Options.FileId.init -> void
+Egami.Barcodes.MacroPdf417Options.FileName.get -> string?
+Egami.Barcodes.MacroPdf417Options.FileName.init -> void
+Egami.Barcodes.MacroPdf417Options.MacroPdf417Options() -> void
+Egami.Barcodes.MacroPdf417Options.SegmentCount.get -> bool
+Egami.Barcodes.MacroPdf417Options.SegmentCount.init -> void
 Egami.Barcodes.MicroQrOptions
 Egami.Barcodes.MicroQrOptions.<Clone>$() -> Egami.Barcodes.MicroQrOptions!
 Egami.Barcodes.MicroQrOptions.Equals(Egami.Barcodes.MicroQrOptions? other) -> bool
@@ -60,6 +86,20 @@ Egami.Barcodes.MicroQrOptions.MinVersion.get -> int?
 Egami.Barcodes.MicroQrOptions.MinVersion.init -> void
 Egami.Barcodes.MicroQrOptions.RaiseErrorCorrection.get -> bool
 Egami.Barcodes.MicroQrOptions.RaiseErrorCorrection.init -> void
+Egami.Barcodes.StructuredAppend
+Egami.Barcodes.StructuredAppend.<Clone>$() -> Egami.Barcodes.StructuredAppend!
+Egami.Barcodes.StructuredAppend.Count.get -> int?
+Egami.Barcodes.StructuredAppend.Count.init -> void
+Egami.Barcodes.StructuredAppend.Equals(Egami.Barcodes.StructuredAppend? other) -> bool
+Egami.Barcodes.StructuredAppend.FileName.get -> string?
+Egami.Barcodes.StructuredAppend.FileName.init -> void
+Egami.Barcodes.StructuredAppend.Id.get -> string!
+Egami.Barcodes.StructuredAppend.Id.init -> void
+Egami.Barcodes.StructuredAppend.IsLast.get -> bool
+Egami.Barcodes.StructuredAppend.IsLast.init -> void
+Egami.Barcodes.StructuredAppend.Position.get -> int
+Egami.Barcodes.StructuredAppend.Position.init -> void
+Egami.Barcodes.StructuredAppend.StructuredAppend() -> void
 override Egami.Barcodes.CodabarOptions.Equals(object? obj) -> bool
 override Egami.Barcodes.CodabarOptions.GetHashCode() -> int
 override Egami.Barcodes.CodabarOptions.ToString() -> string!
@@ -72,6 +112,15 @@ override Egami.Barcodes.DataBarExpandedOptions.ToString() -> string!
 override Egami.Barcodes.DataBarOptions.Equals(object? obj) -> bool
 override Egami.Barcodes.DataBarOptions.GetHashCode() -> int
 override Egami.Barcodes.DataBarOptions.ToString() -> string!
+override Egami.Barcodes.MaxiCodeOptions.Equals(object? obj) -> bool
+override Egami.Barcodes.MaxiCodeOptions.GetHashCode() -> int
+override Egami.Barcodes.MaxiCodeOptions.ToString() -> string!
+override Egami.Barcodes.MacroPdf417Options.Equals(object? obj) -> bool
+override Egami.Barcodes.MacroPdf417Options.GetHashCode() -> int
+override Egami.Barcodes.MacroPdf417Options.ToString() -> string!
+override Egami.Barcodes.StructuredAppend.Equals(object? obj) -> bool
+override Egami.Barcodes.StructuredAppend.GetHashCode() -> int
+override Egami.Barcodes.StructuredAppend.ToString() -> string!
 static Egami.Barcodes.Barcode.Codabar(string! text, Egami.Barcodes.CodabarOptions? options = null) -> Egami.Barcodes.Barcode!
 static Egami.Barcodes.Barcode.Code93(string! text, Egami.Barcodes.Code93Options? options = null) -> Egami.Barcodes.Barcode!
 static Egami.Barcodes.Barcode.DataBar(string! gtin, Egami.Barcodes.DataBarOptions? options = null) -> Egami.Barcodes.Barcode!
@@ -81,7 +130,15 @@ static Egami.Barcodes.Barcode.DataBarLimited(string! gtin) -> Egami.Barcodes.Bar
 override Egami.Barcodes.MicroQrOptions.Equals(object? obj) -> bool
 override Egami.Barcodes.MicroQrOptions.GetHashCode() -> int
 override Egami.Barcodes.MicroQrOptions.ToString() -> string!
+static Egami.Barcodes.Barcode.MaxiCode(System.ReadOnlySpan<byte> data, Egami.Barcodes.MaxiCodeOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.MaxiCode(string! text, Egami.Barcodes.MaxiCodeOptions? options = null) -> Egami.Barcodes.Barcode!
 static Egami.Barcodes.Barcode.MicroQr(string! text, Egami.Barcodes.MicroQrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.BarcodeModules.CreateHexagonal(int width, int height, System.ReadOnlySpan<bool> modules) -> Egami.Barcodes.BarcodeModules!
+static Egami.Barcodes.Barcode.Pdf417Sequence(System.ReadOnlySpan<byte> data, int count, Egami.Barcodes.Pdf417Options? options = null, Egami.Barcodes.MacroPdf417Options? macro = null) -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Barcode!>!
+static Egami.Barcodes.Barcode.Pdf417Sequence(string! text, int count, Egami.Barcodes.Pdf417Options? options = null, Egami.Barcodes.MacroPdf417Options? macro = null) -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Barcode!>!
+static Egami.Barcodes.Barcode.QrSequence(System.ReadOnlySpan<byte> data, int count, Egami.Barcodes.QrOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Barcode!>!
+static Egami.Barcodes.Barcode.QrSequence(string! text, int count, Egami.Barcodes.QrOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Barcode!>!
+static Egami.Barcodes.BarcodeResult.Join(System.Collections.Generic.IEnumerable<Egami.Barcodes.BarcodeResult!>! parts) -> Egami.Barcodes.BarcodeResult?
 static Egami.Barcodes.CodabarOptions.Default.get -> Egami.Barcodes.CodabarOptions!
 static Egami.Barcodes.CodabarOptions.operator !=(Egami.Barcodes.CodabarOptions? left, Egami.Barcodes.CodabarOptions? right) -> bool
 static Egami.Barcodes.CodabarOptions.operator ==(Egami.Barcodes.CodabarOptions? left, Egami.Barcodes.CodabarOptions? right) -> bool
@@ -94,6 +151,12 @@ static Egami.Barcodes.DataBarExpandedOptions.operator ==(Egami.Barcodes.DataBarE
 static Egami.Barcodes.DataBarOptions.Default.get -> Egami.Barcodes.DataBarOptions!
 static Egami.Barcodes.DataBarOptions.operator !=(Egami.Barcodes.DataBarOptions? left, Egami.Barcodes.DataBarOptions? right) -> bool
 static Egami.Barcodes.DataBarOptions.operator ==(Egami.Barcodes.DataBarOptions? left, Egami.Barcodes.DataBarOptions? right) -> bool
+static Egami.Barcodes.MaxiCodeOptions.Default.get -> Egami.Barcodes.MaxiCodeOptions!
+static Egami.Barcodes.MaxiCodeOptions.operator !=(Egami.Barcodes.MaxiCodeOptions? left, Egami.Barcodes.MaxiCodeOptions? right) -> bool
+static Egami.Barcodes.MaxiCodeOptions.operator ==(Egami.Barcodes.MaxiCodeOptions? left, Egami.Barcodes.MaxiCodeOptions? right) -> bool
+static Egami.Barcodes.MacroPdf417Options.Default.get -> Egami.Barcodes.MacroPdf417Options!
+static Egami.Barcodes.MacroPdf417Options.operator !=(Egami.Barcodes.MacroPdf417Options? left, Egami.Barcodes.MacroPdf417Options? right) -> bool
+static Egami.Barcodes.MacroPdf417Options.operator ==(Egami.Barcodes.MacroPdf417Options? left, Egami.Barcodes.MacroPdf417Options? right) -> bool
 static Egami.Barcodes.MicroQrOptions.Default.get -> Egami.Barcodes.MicroQrOptions!
 static Egami.Barcodes.MicroQrOptions.operator !=(Egami.Barcodes.MicroQrOptions? left, Egami.Barcodes.MicroQrOptions? right) -> bool
 static Egami.Barcodes.MicroQrOptions.operator ==(Egami.Barcodes.MicroQrOptions? left, Egami.Barcodes.MicroQrOptions? right) -> bool
@@ -144,3 +207,77 @@ static Egami.Barcodes.AustraliaPostOptions.Default.get -> Egami.Barcodes.Austral
 static Egami.Barcodes.AustraliaPostOptions.operator !=(Egami.Barcodes.AustraliaPostOptions? left, Egami.Barcodes.AustraliaPostOptions? right) -> bool
 static Egami.Barcodes.AustraliaPostOptions.operator ==(Egami.Barcodes.AustraliaPostOptions? left, Egami.Barcodes.AustraliaPostOptions? right) -> bool
 static Egami.Barcodes.Barcode.AustraliaPost(string! text, Egami.Barcodes.AustraliaPostOptions? options = null) -> Egami.Barcodes.Barcode!
+Egami.Barcodes.BarcodeResult.ErrorLevel.get -> string?
+Egami.Barcodes.BarcodeResult.ErrorLevel.init -> void
+Egami.Barcodes.BarcodeResult.SymbolSize.get -> Egami.Size?
+Egami.Barcodes.BarcodeResult.SymbolSize.init -> void
+Egami.Barcodes.BarcodeResult.Version.get -> int?
+Egami.Barcodes.BarcodeResult.Version.init -> void
+Egami.Barcodes.BarcodeFormat.Rmqr = 4194304 -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.RmqrOptions
+Egami.Barcodes.RmqrOptions.<Clone>$() -> Egami.Barcodes.RmqrOptions!
+Egami.Barcodes.RmqrOptions.Equals(Egami.Barcodes.RmqrOptions? other) -> bool
+Egami.Barcodes.RmqrOptions.ErrorCorrection.get -> Egami.Barcodes.QrErrorCorrection
+Egami.Barcodes.RmqrOptions.ErrorCorrection.init -> void
+Egami.Barcodes.RmqrOptions.RmqrOptions() -> void
+Egami.Barcodes.RmqrOptions.Size.get -> Egami.Barcodes.RmqrSize?
+Egami.Barcodes.RmqrOptions.Size.init -> void
+Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x139 = 16 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x27 = 11 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x43 = 12 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x59 = 13 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x77 = 14 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R11x99 = 15 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x139 = 22 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x27 = 17 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x43 = 18 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x59 = 19 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x77 = 20 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R13x99 = 21 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x139 = 27 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x43 = 23 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x59 = 24 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x77 = 25 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R15x99 = 26 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x139 = 32 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x43 = 28 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x59 = 29 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x77 = 30 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R17x99 = 31 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x139 = 5 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x43 = 1 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x59 = 2 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x77 = 3 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R7x99 = 4 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x139 = 10 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x43 = 6 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x59 = 7 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x77 = 8 -> Egami.Barcodes.RmqrSize
+Egami.Barcodes.RmqrSize.R9x99 = 9 -> Egami.Barcodes.RmqrSize
+override Egami.Barcodes.RmqrOptions.Equals(object? obj) -> bool
+override Egami.Barcodes.RmqrOptions.GetHashCode() -> int
+override Egami.Barcodes.RmqrOptions.ToString() -> string!
+static Egami.Barcodes.Barcode.Rmqr(System.Collections.Generic.IReadOnlyList<Egami.Barcodes.Gs1ElementString!>! elements, Egami.Barcodes.RmqrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.Rmqr(System.ReadOnlySpan<byte> data, Egami.Barcodes.RmqrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.Rmqr(string! text, Egami.Barcodes.RmqrOptions? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.RmqrOptions.Default.get -> Egami.Barcodes.RmqrOptions!
+static Egami.Barcodes.RmqrOptions.operator !=(Egami.Barcodes.RmqrOptions? left, Egami.Barcodes.RmqrOptions? right) -> bool
+static Egami.Barcodes.RmqrOptions.operator ==(Egami.Barcodes.RmqrOptions? left, Egami.Barcodes.RmqrOptions? right) -> bool
+static Egami.Barcodes.StructuredAppend.operator !=(Egami.Barcodes.StructuredAppend? left, Egami.Barcodes.StructuredAppend? right) -> bool
+static Egami.Barcodes.StructuredAppend.operator ==(Egami.Barcodes.StructuredAppend? left, Egami.Barcodes.StructuredAppend? right) -> bool
+Egami.Barcodes.BarcodeFormat.MicroPdf417 = 8388608 -> Egami.Barcodes.BarcodeFormat
+Egami.Barcodes.MicroPdf417Options
+Egami.Barcodes.MicroPdf417Options.<Clone>$() -> Egami.Barcodes.MicroPdf417Options!
+Egami.Barcodes.MicroPdf417Options.Columns.get -> int?
+Egami.Barcodes.MicroPdf417Options.Columns.init -> void
+Egami.Barcodes.MicroPdf417Options.Equals(Egami.Barcodes.MicroPdf417Options? other) -> bool
+Egami.Barcodes.MicroPdf417Options.MicroPdf417Options() -> void
+override Egami.Barcodes.MicroPdf417Options.Equals(object? obj) -> bool
+override Egami.Barcodes.MicroPdf417Options.GetHashCode() -> int
+override Egami.Barcodes.MicroPdf417Options.ToString() -> string!
+static Egami.Barcodes.Barcode.MicroPdf417(System.ReadOnlySpan<byte> data, Egami.Barcodes.MicroPdf417Options? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.Barcode.MicroPdf417(string! text, Egami.Barcodes.MicroPdf417Options? options = null) -> Egami.Barcodes.Barcode!
+static Egami.Barcodes.MicroPdf417Options.Default.get -> Egami.Barcodes.MicroPdf417Options!
+static Egami.Barcodes.MicroPdf417Options.operator !=(Egami.Barcodes.MicroPdf417Options? left, Egami.Barcodes.MicroPdf417Options? right) -> bool
+static Egami.Barcodes.MicroPdf417Options.operator ==(Egami.Barcodes.MicroPdf417Options? left, Egami.Barcodes.MicroPdf417Options? right) -> bool
