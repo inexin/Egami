@@ -236,7 +236,7 @@ internal sealed partial class Vp9Encoder<T>
             {
                 Vp9Transform.ForwardWht(_residual, n, _coeff);
             }
-            else if (typeof(T) == typeof(byte) && Vp9TransformSimd.IsSupported)
+            else if (typeof(T) == typeof(byte) && Vp9TransformSimd.IsForwardSupported)
             {
                 Vp9TransformSimd.Forward(_residual, n, _coeff, txSize, txType);
             }
