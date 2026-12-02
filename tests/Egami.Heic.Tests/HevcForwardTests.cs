@@ -67,4 +67,35 @@ public class HevcForwardTests
             Assert.Equal(expected, coefficients);
         }
     }
+
+    [Theory]
+    [InlineData(3, 8)]
+    [InlineData(4, 8)]
+    [InlineData(5, 8)]
+    [InlineData(3, 10)]
+    [InlineData(4, 10)]
+    [InlineData(5, 10)]
+    public void NarrowTransformMatchesTheScalarOne(int log2, int bitDepth)
+    {
+        Assert.SkipUnless(System.Runtime.Intrinsics.X86.Sse41.IsSupported || System.Runtime.Intrinsics.Arm.AdvSimd.Arm64.IsSupported, "No 128-bit SIMD here.");
+        int n = 1 << log2, limit = (1 << bitDepth) - 1;
+        Random random = new((log2 * 100) + bitDepth);
+        int[] residual = new int[n * n], expected = new int[n * n], actual = new int[n * n];
+        for (int round = 0; round < 100; round++)
+        {
+            for (int i = 0; i < residual.Length; i++)
+            {
+                residual[i] = round switch
+                {
+                    0 => limit,
+                    1 => ((i + (i >> log2)) & 1) == 0 ? limit : -limit,
+                    _ => random.Next(-limit, limit + 1) >> random.Next(bitDepth),
+                };
+            }
+
+            HevcForward.Transform(residual, expected, log2, bitDepth, false);
+            HevcForward.TransformNarrow(residual, actual, log2, log2 + bitDepth - 9, log2 + 6);
+            Assert.Equal(expected, actual);
+        }
+    }
 }
