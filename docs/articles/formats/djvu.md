@@ -27,7 +27,8 @@ page's resolution is in `RasterMetadata.Resolution`.
 An indirect document's pages are files beside its index. Load the index from its path and Egami reads them from the same
 folder (only from that folder: a name with a path in it is not followed). From a stream there is no folder, and the load
 throws `UnsupportedFormatException` naming the page files; from a path whose page files are gone, it throws
-`FileNotFoundException` naming them.
+`FileNotFoundException` naming them. A page file is read when its page is asked for, and never held, however many
+directory entries name it.
 
 ## Rotation
 

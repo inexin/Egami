@@ -27,6 +27,44 @@ internal abstract class DjVuBytes
         }
     }
 
+    /// <summary>
+    /// A file beside an indirect document's index, read at offsets when a chunk is asked for: nothing of it is kept in memory,
+    /// so a directory that names many files (or one file many times) holds no more than their paths.
+    /// </summary>
+    public sealed class File(string path, long length) : DjVuBytes
+    {
+        public override long Length => length;
+
+        public override bool TryRead(long offset, Span<byte> destination)
+        {
+            if (offset < 0 || offset > length - destination.Length)
+            {
+                return false;
+            }
+
+            try
+            {
+                using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+                if (file.Length != length)
+                {
+                    return false;
+                }
+
+                file.Position = offset;
+                file.ReadExactly(destination);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
+
     public sealed class Seekable(EgamiInput input) : DjVuBytes
     {
         public override long Length { get; } = input.Length ?? 0;
@@ -107,6 +145,9 @@ internal sealed class DjVuDocument
 {
     private const int MaxComponents = 65535;
     private readonly Dictionary<string, DjVuComponent> _components = new(StringComparer.Ordinal);
+
+    // An indirect document's files by name, opened once however many directory entries name them; null for one that is missing.
+    private readonly Dictionary<string, (DjVuBytes Bytes, long Start)?> _files = new(StringComparer.Ordinal);
 
     private DjVuDocument()
     {
@@ -272,8 +313,22 @@ internal sealed class DjVuDocument
         return new DjVuComponent(bytes, offset, id);
     }
 
-    /// <summary>Reads an indirect document's component file, which must lie in the index file's own folder.</summary>
-    private static DjVuComponent? Indirect(EgamiInput input, string name, string id)
+    /// <summary>
+    /// Finds an indirect document's component file, which must lie in the index file's own folder. Only its first bytes are
+    /// read here, to see that it is a FORM; its chunks are read from the file when a page asks for them.
+    /// </summary>
+    private DjVuComponent? Indirect(EgamiInput input, string name, string id)
+    {
+        if (!_files.TryGetValue(name, out (DjVuBytes Bytes, long Start)? file))
+        {
+            file = OpenIndirect(input, name);
+            _files[name] = file;
+        }
+
+        return file is (DjVuBytes bytes, long start) ? new DjVuComponent(bytes, start, id) : null;
+    }
+
+    private static (DjVuBytes Bytes, long Start)? OpenIndirect(EgamiInput input, string name)
     {
         if (input.FilePath is not string index || Path.GetDirectoryName(Path.GetFullPath(index)) is not string folder
             || name.Length == 0 || Path.GetFileName(name) != name || name is "." or "..")
@@ -284,17 +339,16 @@ internal sealed class DjVuDocument
         string path = Path.Combine(folder, name);
         try
         {
-            using FileStream file = File.OpenRead(path);
+            using FileStream file = System.IO.File.OpenRead(path);
             if (file.Length < 16)
             {
                 return null;
             }
 
-            input.CheckMemory(file.Length);
-            byte[] data = new byte[file.Length];
-            file.ReadExactly(data);
-            int start = data.AsSpan(0, 4).SequenceEqual("AT&T"u8) ? 4 : 0;
-            return data.AsSpan(start, 4).SequenceEqual("FORM"u8) ? new DjVuComponent(new DjVuBytes.Memory(data, data.Length), start, id) : null;
+            Span<byte> head = stackalloc byte[8];
+            file.ReadExactly(head);
+            int start = head[..4].SequenceEqual("AT&T"u8) ? 4 : 0;
+            return head.Slice(start, 4).SequenceEqual("FORM"u8) ? (new DjVuBytes.File(path, file.Length), start) : null;
         }
         catch (IOException)
         {

@@ -188,6 +188,17 @@
    ]
   }
  },
+ "crafted": {
+  "many-names": {
+   "commands": [
+    "DIRM: indirect, 4000 page entries p0000 to p3999, each named text1.djvu",
+    "bzz -e dirm.bin dirm.bzz"
+   ],
+   "pages": 4000,
+   "djvudump": "refused: two records for the same NAME",
+   "sha256": "bf8ebeebb1cee98a5f9c985f21a0a79f2f67a949adec1fb17f99418ed137e341"
+  }
+ },
  "djvudump": {
   "bundled.djvu": [
    "  FORM:DJVM [24173] ",

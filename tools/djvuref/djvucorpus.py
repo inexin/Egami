@@ -4,7 +4,8 @@ Sources are drawn here (text set with Pillow's bundled font, tests/images/ops/du
 encoded with DjVuLibre 3.5.28's cjb2 (lossless and lossy), joined with djvm (bundled) and djvmcvt (indirect), and by minidjvu
 (multi-page files with shared shape dictionaries, bundled and indirect). The MMR page is a G4 strip Pillow writes, wrapped in
 the Smmr header of the DjVu v3 specification (8.3.15) and put in a page by djvumake. Each page is decoded by ddjvu to PBM: the
-reference. Two colour pages (c44, cpaldjvu) test the not-yet-read IW44 layers. manifest.json records each file's command line, its pages and its references.
+reference. Two colour pages (c44, cpaldjvu) test the not-yet-read IW44 layers, and a
+crafted indirect index whose 4000 entries all name one file tests that the reader keeps no copy per entry. manifest.json records each file's command line, its pages and its references.
 
 Usage (in the container, repo mounted at /w): python3 /w/tools/djvuref/djvucorpus.py
 """
@@ -196,12 +197,33 @@ def main():
     record("compound", ["Pillow: 320x200 poster, red and black text, a blue band", "cpaldjvu -dpi 150 poster.ppm compound.djvu"], 1,
            into=colour, mode="mask")
 
+    # Crafted: an indirect index of 4000 pages that all name one file (text1.djvu beside it), its DIRM table written here and
+    # BZZ-coded by DjVuLibre's bzz. A reader must not hold a copy of the file per entry.
+    crafted = {}
+    folder = f"{CORPUS}/many-names"
+    os.makedirs(folder)
+    shutil.copy(f"{CORPUS}/text1.djvu", f"{folder}/text1.djvu")
+    count = 4000
+    size = os.path.getsize(f"{folder}/text1.djvu")
+    table = b"".join(struct.pack(">I", size)[1:] for _ in range(count)) + bytes([0x80 | 1]) * count
+    table += b"".join(f"p{i:04}".encode() + b"\0" + b"text1.djvu\0" for i in range(count))
+    open(f"{WORK}/dirm.bin", "wb").write(table)
+    run("bzz", "-e", "dirm.bin", "dirm.bzz")
+    dirm = bytes([1]) + struct.pack(">H", count) + open(f"{WORK}/dirm.bzz", "rb").read()
+    body = b"DJVM" + b"DIRM" + struct.pack(">I", len(dirm)) + dirm + (b"\0" if len(dirm) % 2 else b"")
+    open(f"{folder}/index.djvu", "wb").write(b"AT&TFORM" + struct.pack(">I", len(body)) + body)
+    data = open(f"{folder}/index.djvu", "rb").read()
+    crafted["many-names"] = {"commands": ["DIRM: indirect, 4000 page entries p0000 to p3999, each named text1.djvu", "bzz -e dirm.bin dirm.bzz"],
+                             "pages": count, "djvudump": "refused: two records for the same NAME", "sha256": hashlib.sha256(data).hexdigest()}
+
     dumps = {}
     for path in sorted(glob.glob(f"{CORPUS}/**/*.djvu", recursive=True)):
+        if "many-names" in path:
+            continue  # djvudump refuses it: "two records for the same NAME"
         dumps[os.path.relpath(path, CORPUS).replace(os.sep, "/")] = run("djvudump", path).splitlines()
     with open(f"{CORPUS}/manifest.json", "w") as f:
         json.dump({"tools": "DjVuLibre 3.5.28 (Debian trixie djvulibre-bin 3.5.28-2.2), minidjvu 0.8 (Debian), Pillow",
-                   "files": manifest, "colour": colour, "djvudump": dumps}, f, indent=1)
+                   "files": manifest, "colour": colour, "crafted": crafted, "djvudump": dumps}, f, indent=1)
     print(json.dumps({k: v["references"] for k, v in manifest.items()}, indent=1))
 
 

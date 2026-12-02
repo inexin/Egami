@@ -141,6 +141,27 @@ public sealed class DjVuReaderTests
     }
 
     [Fact]
+    public void AnIndexNamingOneFileManyTimesHoldsNoCopies()
+    {
+        // 4000 directory entries, every one naming text1.djvu: the document opens the file once and reads it when a page is
+        // asked for, so a budget far below 4000 copies probes the document and loads its last page.
+        string index = Path.Combine(Images, "many-names", "index.djvu");
+        EgamiContext tight = TestImages.Context with { Limits = new SafetyLimits { MaxTotalBytes = 1 << 20 } };
+        Assert.Equal(4000, Raster.Probe(index, tight).ImageCount);
+        using (Raster page = Raster.Load(index, tight, new DjVuReaderOptions { Page = 3999 }))
+        {
+            Assert.Equal((640, 420), (page.Width, page.Height));
+        }
+
+        using FileStream file = System.IO.File.OpenRead(index);
+        using EgamiInput input = new(file, tight, default);
+        DjVuDocument document = DjVuDocument.Open(input);
+        Assert.Equal(4000, document.Pages.Count);
+        Assert.IsType<DjVuBytes.File>(document.Pages[0].Bytes);
+        Assert.All(document.Pages, page => Assert.Same(document.Pages[0].Bytes, page.Bytes));
+    }
+
+    [Fact]
     public void Jb2NeedsItsSharedDictionary()
     {
         byte[] file = File("shared.djvu");
