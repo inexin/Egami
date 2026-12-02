@@ -152,7 +152,7 @@ public class HighLevelTests
         Assert.Equal("WebM", info.FormatName);
         byte[] bytes = await File.ReadAllBytesAsync(Corpus.PathOf("avi-mjpeg-444-noaudio.avi"), cancel);
         using VideoReader reader = await VideoReader.OpenAsync(new ForwardOnlyStream(new MemoryStream(bytes)), cancellationToken: cancel);
-        Assert.True(reader.CanSeek, "a non-file stream is buffered into memory");
+        Assert.False(reader.CanSeek, "only the headers are buffered; the rest is read from the forward-only stream");
         Assert.Equal(20, reader.ReadFrames().Select(f => { f.Dispose(); return 0; }).Count());
     }
 

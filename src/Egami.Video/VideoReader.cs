@@ -109,17 +109,21 @@ public sealed class VideoReader : IDisposable
     }
 
     /// <summary>
-    /// Opens a video from a stream. A stream that is not a <see cref="FileStream"/> or <see cref="MemoryStream"/> is first
-    /// copied into memory asynchronously, as Egami's <c>LoadAsync</c> does, so no thread blocks on network or pipe reads.
+    /// Opens a video from a stream. A <see cref="FileStream"/> or <see cref="MemoryStream"/> is opened on the thread pool. Any
+    /// other stream, such as an upload or a network response, has its headers read asynchronously, only as far as detection,
+    /// the headers and the first frame need (see <see cref="MediaFile.ProbeAsync(Stream, MediaContext?, CancellationToken)"/>),
+    /// so a large file is not held in memory; the frames are then read from the stream as <see cref="ReadFrame"/> and
+    /// <see cref="ReadFrames()"/> ask for them, on their thread. To read every byte asynchronously first, as before, copy the
+    /// stream into a <see cref="MemoryStream"/> or a temporary file and open that.
     /// </summary>
     /// <param name="stream">The file, read from its current position.</param>
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <param name="leaveOpen">Whether disposing the reader leaves the stream open.</param>
-    /// <param name="cancellationToken">Cancels the copy.</param>
+    /// <param name="cancellationToken">Cancels the header reads.</param>
     /// <returns>The reader. The caller must dispose it.</returns>
     /// <example>
-    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async"/>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async-stream"/>
     /// </example>
     public static async Task<VideoReader> OpenAsync(Stream stream, VideoReaderOptions? options = null, MediaContext? context = null, bool leaveOpen = false, CancellationToken cancellationToken = default)
     {
@@ -129,23 +133,7 @@ public sealed class VideoReader : IDisposable
             return await Task.Run(() => Open(stream, options, context, leaveOpen), cancellationToken).ConfigureAwait(false);
         }
 
-        MemoryStream buffer = new();
-        try
-        {
-            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-            buffer.Position = 0;
-            if (!leaveOpen)
-            {
-                await stream.DisposeAsync().ConfigureAwait(false);
-            }
-
-            return Open(buffer, options, context, leaveOpen: false);
-        }
-        catch
-        {
-            await buffer.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
+        return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen, context ?? MediaContext.Default, s => Open(s, options, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Reads the next frame in the codec's own planes, or returns <see langword="null"/> at the end.</summary>
