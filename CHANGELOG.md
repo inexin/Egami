@@ -802,6 +802,11 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
 
+- Docs: a [Transcoding pipelines](docs/articles/guides/transcoding-pipelines.md) guide (one stream in; H.264 MP4 at several
+  sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
+  `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
+  unless `Mp4Format.NonSeekable` is `TempFile`.
+
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
 A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.
