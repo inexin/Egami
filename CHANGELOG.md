@@ -92,6 +92,11 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
+  codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
+  `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
+  writes no palette, as with WebP; a JPEG XL source keeps its compression on a re-save while unchanged. GDAL reads the files
+  and Egami reads GDAL's; lossless tiles come out within 1 % of GDAL's size at the same effort.
 - The AV1 decoder (AVIF, and AV1 video through Egami.Video) gained 128-bit vector forms of its inverse transforms, inter
   prediction filters and blending, loop restoration (Wiener and self-guided) and film grain, and its warp filter runs on
   Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2

@@ -79,7 +79,9 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         {
             // About 64 KB of uncompressed rows, or 8 KB for LZW, whose table restarts with each strip and adapts better in short ones
             // (as libtiff's strips are).
-            int rows = (_plan.Compression == TiffCodes.Lzw ? 8192 : 65536) / Math.Max(1, _rowBytes);
+            // JPEG XL strips hold about 1 MB: each is a codestream of its own, whose header and learned context model cost more
+            // in short ones.
+            int rows = (_plan.Compression switch { TiffCodes.Lzw => 8192, TiffCodes.JpegXl => 1 << 20, _ => 65536 }) / Math.Max(1, _rowBytes);
             if (_plan.Compression == TiffCodes.Jpeg && !_plan.Lossless)
             {
                 // JPEG strips hold whole MCU rows: 16 for 4:2:0, 8 for gray.
@@ -112,7 +114,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         _packed = ArrayPool<byte>.Shared.Rent(ScratchLength(unitBytes, _unitRows));
         _batch = _options.ParallelCompression && _start.Context.MaxParallelism > 1
             && _plan.Compression is TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma or TiffCodes.PackBits or TiffCodes.CcittGroup3
-                or TiffCodes.CcittGroup4 || (_plan.Compression == TiffCodes.Jpeg && _plan.Lossless)
+                or TiffCodes.CcittGroup4 or TiffCodes.JpegXl || (_plan.Compression == TiffCodes.Jpeg && _plan.Lossless)
             ? _start.Context.MaxParallelism * 2
             : 1;
         if (_plan.Compression == TiffCodes.Deflate)
@@ -287,9 +289,9 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
                 }
             }
 
-            if (_file.BigEndian && sampleBytes > 1 && plan.Compression != TiffCodes.Jpeg)
+            if (_file.BigEndian && sampleBytes > 1 && plan.Compression is not (TiffCodes.Jpeg or TiffCodes.JpegXl))
             {
-                // Lossless JPEG codes the samples' values, so they stay in the host's order for it.
+                // Lossless JPEG and JPEG XL code the samples' values, so they stay in the host's order for them.
                 TiffFile.Swap(unit, sampleBytes);
             }
         }
@@ -308,7 +310,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
             return;
         }
 
-        Write(Compress(unit, rowLength, rows, unitWidth, _packed, _deflate));
+        Write(Compress(unit, rowLength, rows, unitWidth, _packed, _deflate, sideBySide: false));
     }
 
     /// <summary>Compresses the units held for parallel compression, each on its own thread, and writes them in order.</summary>
@@ -328,7 +330,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
             using MemoryStream? deflate = _plan.Compression == TiffCodes.Deflate ? new MemoryStream((length / 2) + 64) : null;
             try
             {
-                results[i] = Compress(data.AsSpan(0, length), rowLength, rows, unitWidth, scratch, deflate).ToArray();
+                results[i] = Compress(data.AsSpan(0, length), rowLength, rows, unitWidth, scratch, deflate, sideBySide: true).ToArray();
             }
             finally
             {
@@ -360,8 +362,11 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         Math.Max(Math.Max(Math.Max(PackBits.MaxEncodedLength(length) + rows, TiffLzwEncoder.MaxEncodedLength(length)), ZstdEncoder.MaxEncodedLength(length)),
             XzEncoder.MaxEncodedLength(length));
 
-    /// <summary>Compresses one unit, into <paramref name="scratch"/> or <paramref name="deflate"/>; returns the compressed bytes.</summary>
-    private ReadOnlySpan<byte> Compress(Span<byte> unit, int rowLength, int rows, int unitWidth, byte[] scratch, MemoryStream? deflate)
+    /// <summary>
+    /// Compresses one unit, into <paramref name="scratch"/> or <paramref name="deflate"/>; returns the compressed bytes.
+    /// <paramref name="sideBySide"/> says it runs beside other units, on a thread of its own.
+    /// </summary>
+    private ReadOnlySpan<byte> Compress(Span<byte> unit, int rowLength, int rows, int unitWidth, byte[] scratch, MemoryStream? deflate, bool sideBySide)
     {
         TiffPlan plan = _plan;
         ReadOnlySpan<byte> packed;
@@ -397,6 +402,11 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
                 break;
             case TiffCodes.Webp:
                 packed = TiffUnitWriter.Webp(unit, unitWidth, rows, plan.Samples == 4, plan.Lossless, plan.Quality, _start.Context);
+                break;
+            case TiffCodes.JpegXl:
+                // Units compressed side by side take one thread each for their encode.
+                EgamiContext context = sideBySide ? _start.Context with { MaxParallelism = 1 } : _start.Context;
+                packed = TiffUnitWriter.JpegXl(unit, unitWidth, rows, plan.Store, plan.Lossless, _options.JxlDistance ?? 1f, _options.JxlEffort, context);
                 break;
             case TiffCodes.Deflate:
                 deflate!.SetLength(0);

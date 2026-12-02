@@ -44,8 +44,13 @@ Egami.Formats.Eps.EpsFormat
 Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Epsi = 3 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.None = 0 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Formats.Eps.EpsPreviewKind.PhotoshopImage = 4 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Tiff = 1 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Wmf = 2 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.get -> float?
+Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.init -> void
+Egami.Formats.Tiff.TiffWriterOptions.JxlEffort.get -> int
+Egami.Formats.Tiff.TiffWriterOptions.JxlEffort.init -> void
 override Egami.Formats.Eps.EpsBoundingBox.GetHashCode() -> int
 override Egami.Formats.Eps.EpsDetails.Copy() -> Egami.Metadata.FormatDetails!
 static Egami.Formats.Eps.EpsBoundingBox.operator !=(Egami.Formats.Eps.EpsBoundingBox left, Egami.Formats.Eps.EpsBoundingBox right) -> bool
@@ -55,4 +60,3 @@ static Egami.Formats.Eps.EpsFile.Load(System.ReadOnlyMemory<byte> data, Egami.Sa
 static Egami.Formats.Eps.EpsFormat.Info.get -> Egami.Formats.FormatInfo!
 ~override Egami.Formats.Eps.EpsBoundingBox.Equals(object obj) -> bool
 ~override Egami.Formats.Eps.EpsBoundingBox.ToString() -> string
-Egami.Formats.Eps.EpsPreviewKind.PhotoshopImage = 4 -> Egami.Formats.Eps.EpsPreviewKind
