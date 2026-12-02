@@ -229,6 +229,32 @@ public class Mp4WriterTests
         Assert.Throws<NotSupportedException>(() => new Mp4Format { MoovAtEnd = true }.CreateMuxer(new NonSeekableWriteStream(new MemoryStream()), [video], MediaContext.Default, leaveOpen: false));
     }
 
+    [Fact]
+    public void TempFilesGoInTheContextsTempDirectory()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "egami-video-tests", "temp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            MediaContext context = MediaContext.Default.WithTempDirectory(folder);
+            Assert.Equal(folder, context.TempDirectory);
+            TrackInfo video = new VideoTrackInfo { Number = 1, Kind = TrackKind.Video, CodecId = CodecIds.MotionJpeg, TimeBase = new Rational(1, 1000), Width = 16, Height = 16 };
+            using (IMuxer muxer = new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }.CreateMuxer(new NonSeekableWriteStream(new MemoryStream()), [video], context, leaveOpen: false))
+            {
+                Assert.Single(Directory.GetFiles(folder));
+            }
+
+            Assert.Empty(Directory.GetFiles(folder));
+            Assert.Null(MediaContext.Default.TempDirectory);
+            Assert.Throws<ArgumentException>(() => MediaContext.Default.WithTempDirectory(" "));
+            Assert.Throws<ArgumentNullException>(() => MediaContext.Default.WithTempDirectory(null!));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     /// <summary>A stream that can only be written forward, as a pipe or a network socket is.</summary>
     internal sealed class NonSeekableWriteStream(Stream inner) : Stream
     {
