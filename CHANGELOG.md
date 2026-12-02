@@ -807,6 +807,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
 
+- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
+  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
+  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
+
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
 A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.

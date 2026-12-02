@@ -141,6 +141,13 @@ four token partitions so decoders can use more threads.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-realtime)]
 
+Each frame the lookahead holds is an 8-bit 4:2:0 copy, about 3 MB at 1080p, so a 1080p encoder holds about 80 MB of them (AV1
+with `Av1EncoderOptions.Pyramid` looks 40 frames ahead). `Lookahead` (on `VideoWriterOptions` or `VideoEncoderOptions`) holds
+fewer, 0 to 25, for a service that runs many encoders at once: scene cuts, B-frame runs, alternate references and the
+macroblock tree then see only that far, which costs some compression, and 0 codes as `LatencyMode.Realtime` does.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-lookahead)]
+
 ## Threads and repeatability
 
 The output depends only on the frames and the options, never on the number of threads or the machine, so a test can compare
