@@ -119,7 +119,8 @@ output: a file the job created is deleted, and a stream you passed in keeps what
 Both jobs also take a `Stream` in and a `Stream` out, with the output container named, so they can read from and write to
 cloud storage without a local copy. The input may be non-seekable; only MP4 files with moov after the media need a seekable
 one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, MP4 keeps its media in a temporary file and
-writes moov first, and AVI needs a seekable stream (`NotSupportedException` otherwise). `leaveOpen` keeps both streams open.
+writes moov first, and AVI needs a seekable stream (`NotSupportedException` otherwise). `MediaContext.WithTempDirectory` picks
+the folder for such temporary files. `leaveOpen` keeps both streams open.
 The jobs are synchronous and block a thread while the network is slow; run them with `Task.Run` to keep a UI responsive.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-streams)]
@@ -328,7 +329,7 @@ pictures carry no text: add axes and labels with Egami.Drawing.
 an upload or a download. A seekable stream is read from its position as a file would be. A stream that cannot seek is read
 once: the analysis shares its video and audio packets out as they come and decodes up to `Start` instead of seeking, and the
 pictures draw in the same pass when the container gives the duration, or else copy the stream to a temporary file on the
-way, deleted after. The caller owns the stream; it is never disposed.
+way (in `MediaContext.TempDirectory` when it is set), deleted after. The caller owns the stream; it is never disposed.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoAnalysis.cs#analysis-stream)]
 

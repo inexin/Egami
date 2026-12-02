@@ -807,6 +807,11 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
 
+- `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
+  flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
+  seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
+  `Path.GetTempPath()`.
+
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
 A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.
