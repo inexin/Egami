@@ -131,6 +131,9 @@ Variable subsets.
   before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+- Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
+  chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
+  affected.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
