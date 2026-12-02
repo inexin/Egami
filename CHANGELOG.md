@@ -105,6 +105,10 @@ Variable subsets.
   mirrored and tapers the edges of a slanted blur, so they don't ring. Linear light by default, on premultiplied values. A
   12 MP photo takes 0.1 to 0.5 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
   columns from 1024 values up, so large tiles stay in cache; results are unchanged.
+- `DeblurMethod.RichardsonLucy` and `DeblurOptions.Iterations` (30 by default): Richardson and Lucy's iterative method, damped
+  after White where the picture and the blurred estimate agree within the noise. The blurs run directly, a row times a column in
+  two passes, row by row through each tile so a step reads each plane once; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24
+  threads.
 - `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
@@ -179,7 +183,8 @@ Variable subsets.
 
 - `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
   of the spread, or a text file of kernel weights) undoes that blur with `RasterOps.Deblur`, with `--noise` in levels of 255
-  and `--color-space`; `egami mcp`'s run tool lists and runs it with the other steps.
+  and `--color-space`, and `--method richardson-lucy` with `--iterations`; `egami mcp`'s run tool lists and runs it with the
+  other steps.
 - `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
   with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
   from the rest of the picture instead, with `--patch-size` and `--search-radius`.

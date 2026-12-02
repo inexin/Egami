@@ -76,6 +76,9 @@ public sealed class PipelineTests : IDisposable
         Assert.Equal(0, _tool.Run("run", png, "deblur", "--disc", "3", "--method", "wiener", "+", "save", "disc.png").Code);
         Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.Disc(3))), File.ReadAllBytes(_tool.PathOf("disc.png")));
 
+        Assert.Equal(0, _tool.Run("run", png, "deblur", "--gaussian", "1.5", "--method", "richardson-lucy", "--iterations", "12", "+", "save", "lucy.png").Code);
+        Assert.Equal(Chain(png, ops => ops.Deblur(PointSpread.Gaussian(1.5f), new DeblurOptions { Method = DeblurMethod.RichardsonLucy, Iterations = 12 })), File.ReadAllBytes(_tool.PathOf("lucy.png")));
+
         // A text file is a kernel as Convolve lays it out; a picture is the spread itself, so the same weights turned half around.
         File.WriteAllText(_tool.PathOf("kernel.txt"), "# a kernel\n0 0 0\n0 2 1\n0 0 1\n");
         ConvolutionKernel kernel = new(3, 3, [0, 0, 0, 0, 2, 1, 0, 0, 1]);

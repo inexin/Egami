@@ -124,3 +124,6 @@ static Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKerne
 static Egami.Operations.PointSpread.FromMotionBlur(float radius, float sigma, float angle, bool centered = false) -> Egami.Operations.PointSpread!
 static Egami.Operations.PointSpread.Gaussian(float sigma) -> Egami.Operations.PointSpread!
 static Egami.Operations.PointSpread.Motion(float length, float angle) -> Egami.Operations.PointSpread!
+Egami.Operations.DeblurMethod.RichardsonLucy = 1 -> Egami.Operations.DeblurMethod
+Egami.Operations.DeblurOptions.Iterations.get -> int
+Egami.Operations.DeblurOptions.Iterations.init -> void
