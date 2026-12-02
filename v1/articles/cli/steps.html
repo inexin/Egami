@@ -315,6 +315,10 @@ Positional values fill the parameters in order; <code>--name value</code> sets o
 <td>Adds a shadow inside the image's alpha shape, as an editor's inner shadow layer style: everything outside the shape, moved by (dx, dy) rounded to whole pixels, blurred with Fast and filled with color, drawn on the image inside the shape only.</td>
 </tr>
 <tr>
+<td><a href="#inpaint">inpaint</a></td>
+<td>Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear (Telea's fast marching method).</td>
+</tr>
+<tr>
 <td><a href="#invert">invert</a></td>
 <td>Replaces red, green and blue with 1 − value, blended by amount.</td>
 </tr>
@@ -1093,6 +1097,19 @@ Positional values fill the parameters in order; <code>--name value</code> sets o
         The shadow's blur in pixels, from 0 (a hard shadow) to 1000.
     --color &lt;color&gt;, required
         The shadow's color, with its alpha as the shadow's opacity.
+</code></pre>
+<h2 id="inpaint">inpaint</h2>
+<pre><code class="lang-text">inpaint: Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear (Telea's fast marching method).
+
+  inpaint &lt;mask&gt; [--radius &lt;int&gt;] [--grow &lt;int&gt;] [--invert &lt;bool&gt;]
+    --mask &lt;image&gt;, required
+        The mask image, placed at the top-left corner: its gray value, or its alpha if it has alpha, is the coverage; any coverage above 0 is part of the hole.
+    --radius &lt;int&gt;, default 5
+        How far around each hole pixel, from 1 to 50 pixels, the known pixels it is filled from lie.
+    --grow &lt;int&gt;, default 0
+        How many pixels, 0 to 100, the hole grows by before it is filled.
+    --invert &lt;bool&gt;, default false
+        Fill what the mask leaves uncovered instead.
 </code></pre>
 <h2 id="invert">invert</h2>
 <pre><code class="lang-text">invert: Replaces red, green and blue with 1 − value, blended by amount.

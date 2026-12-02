@@ -12751,6 +12751,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Operations.InpaintMethod.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Operations.InpaintMethod.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Operations.InpaintMethod",
+      "Summary": "<p sourcefile=\"api/Egami.Operations.InpaintMethod.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask%2cEgami.Operations.InpaintOptions)\" data-throw-if-not-resolved=\"false\"></xref> fills a hole.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Operations.InpaintOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Operations.InpaintOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Operations.InpaintOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Operations.InpaintOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask%2cEgami.Operations.InpaintOptions)\" data-throw-if-not-resolved=\"false\"></xref> fills a hole. The defaults suit scratches, wires and text a few\npixels wide.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Operations.LensBlurOptions.yml",
       "output": {
         ".html": {

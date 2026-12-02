@@ -76856,6 +76856,76 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.IWarp.OutputSize
   nameWithType: IWarp.OutputSize
+- uid: Egami.Operations.InpaintMethod
+  name: InpaintMethod
+  href: api/Egami.Operations.InpaintMethod.html
+  commentId: T:Egami.Operations.InpaintMethod
+  fullName: Egami.Operations.InpaintMethod
+  nameWithType: InpaintMethod
+- uid: Egami.Operations.InpaintMethod.Fast
+  name: Fast
+  href: api/Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Fast
+  commentId: F:Egami.Operations.InpaintMethod.Fast
+  fullName: Egami.Operations.InpaintMethod.Fast
+  nameWithType: InpaintMethod.Fast
+- uid: Egami.Operations.InpaintOptions
+  name: InpaintOptions
+  href: api/Egami.Operations.InpaintOptions.html
+  commentId: T:Egami.Operations.InpaintOptions
+  fullName: Egami.Operations.InpaintOptions
+  nameWithType: InpaintOptions
+- uid: Egami.Operations.InpaintOptions.Default
+  name: Default
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Default
+  commentId: P:Egami.Operations.InpaintOptions.Default
+  fullName: Egami.Operations.InpaintOptions.Default
+  nameWithType: InpaintOptions.Default
+- uid: Egami.Operations.InpaintOptions.Default*
+  name: Default
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Default_
+  commentId: Overload:Egami.Operations.InpaintOptions.Default
+  isSpec: "True"
+  fullName: Egami.Operations.InpaintOptions.Default
+  nameWithType: InpaintOptions.Default
+- uid: Egami.Operations.InpaintOptions.Grow
+  name: Grow
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Grow
+  commentId: P:Egami.Operations.InpaintOptions.Grow
+  fullName: Egami.Operations.InpaintOptions.Grow
+  nameWithType: InpaintOptions.Grow
+- uid: Egami.Operations.InpaintOptions.Grow*
+  name: Grow
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Grow_
+  commentId: Overload:Egami.Operations.InpaintOptions.Grow
+  isSpec: "True"
+  fullName: Egami.Operations.InpaintOptions.Grow
+  nameWithType: InpaintOptions.Grow
+- uid: Egami.Operations.InpaintOptions.Method
+  name: Method
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Method
+  commentId: P:Egami.Operations.InpaintOptions.Method
+  fullName: Egami.Operations.InpaintOptions.Method
+  nameWithType: InpaintOptions.Method
+- uid: Egami.Operations.InpaintOptions.Method*
+  name: Method
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Method_
+  commentId: Overload:Egami.Operations.InpaintOptions.Method
+  isSpec: "True"
+  fullName: Egami.Operations.InpaintOptions.Method
+  nameWithType: InpaintOptions.Method
+- uid: Egami.Operations.InpaintOptions.Radius
+  name: Radius
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Radius
+  commentId: P:Egami.Operations.InpaintOptions.Radius
+  fullName: Egami.Operations.InpaintOptions.Radius
+  nameWithType: InpaintOptions.Radius
+- uid: Egami.Operations.InpaintOptions.Radius*
+  name: Radius
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Radius_
+  commentId: Overload:Egami.Operations.InpaintOptions.Radius
+  isSpec: "True"
+  fullName: Egami.Operations.InpaintOptions.Radius
+  nameWithType: InpaintOptions.Radius
 - uid: Egami.Operations.LensBlurOptions
   name: LensBlurOptions
   href: api/Egami.Operations.LensBlurOptions.html
@@ -78731,6 +78801,22 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.RasterOps.InnerShadow
   nameWithType: RasterOps.InnerShadow
+- uid: Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask,Egami.Operations.InpaintOptions)
+  name: Inpaint(Mask, InpaintOptions?)
+  href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Inpaint_Egami_Operations_Mask_Egami_Operations_InpaintOptions_
+  commentId: M:Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask,Egami.Operations.InpaintOptions)
+  name.vb: Inpaint(Mask, InpaintOptions)
+  fullName: Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask, Egami.Operations.InpaintOptions?)
+  fullName.vb: Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask, Egami.Operations.InpaintOptions)
+  nameWithType: RasterOps.Inpaint(Mask, InpaintOptions?)
+  nameWithType.vb: RasterOps.Inpaint(Mask, InpaintOptions)
+- uid: Egami.Operations.RasterOps.Inpaint*
+  name: Inpaint
+  href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Inpaint_
+  commentId: Overload:Egami.Operations.RasterOps.Inpaint
+  isSpec: "True"
+  fullName: Egami.Operations.RasterOps.Inpaint
+  nameWithType: RasterOps.Inpaint
 - uid: Egami.Operations.RasterOps.Invert(System.Single)
   name: Invert(float)
   href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Invert_System_Single_

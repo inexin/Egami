@@ -155,6 +155,10 @@ using Raster embossed = photo.Derive(ops =&gt; ops.Convolve(emboss, EdgeMode.Cla
 <td><code>Despeckle()</code></td>
 <td>Crimmins' speckle removal, as ImageMagick's -despeckle</td>
 </tr>
+<tr>
+<td><code>Inpaint(mask, options)</code></td>
+<td>Fills the pixels a mask covers from those around them: scratches, wires, text, blemishes</td>
+</tr>
 </tbody>
 </table>
 <h2 id="large-blurs">Large blurs</h2>
@@ -188,7 +192,21 @@ color difference is the root-mean-square difference of red, green and blue on 0.
 ImageMagick's <code>-bilateral-blur</code> means, with its intensity sigma 255 times <code>rangeSigma</code>.</p>
 <pre><code class="lang-csharp">// Smooth skin or sky while keeping edges: neighbours count less the more their color differs (0.1 on the 0..1 scale).
 using Raster smooth = photo.Derive(ops =&gt; ops.BilateralBlur(spatialSigma: 4, rangeSigma: 0.1f), Ct);
-</code></pre><h2 id="directional-blurs">Directional blurs</h2>
+</code></pre><h2 id="inpainting">Inpainting</h2>
+<p><code>Inpaint</code> fills the pixels a <code>Mask</code> covers from the pixels around them, so a scratch, a wire, a date stamp or a blemish
+disappears and the lines and shading around it carry on through. <code>InpaintMethod.Fast</code> is Telea's fast marching method (2004): the
+hole fills from its edge inward, each pixel from the known pixels within <code>Radius</code>, weighted toward those nearest it and along the
+direction the fill travels. It suits thin holes best; on a wide one, textures give way to smooth shading.</p>
+<pre><code class="lang-csharp">// Remove a scratch: white in the mask marks the pixels to fill. Grow takes in a pixel of fringe the mask missed.
+photo.Apply(ops =&gt; ops.Inpaint(new Mask(scratch), new InpaintOptions { Radius = 5, Grow = 1 }), Ct);
+</code></pre>
+<p>Any coverage above 0 makes a pixel part of the hole; once filled, each pixel is mixed with its original by its coverage, so a
+soft mask edge blends, and pixels the mask does not cover never change. <code>Grow</code> widens the hole first, to take in the fringe a
+mask drawn tight to an object leaves. Each connected part of the hole fills on its own from what is around it, so parts fill in
+parallel and the result is the same at any thread count. Filling works on premultiplied values, alpha included, so transparent
+surroundings don't bleed their hidden color in. A mask over the whole picture leaves it unchanged, as nothing is known to fill
+from. On the command line it is the <code>inpaint</code> step: <code>egami run in.jpg inpaint mask.png --radius 5 + save out.jpg</code>.</p>
+<h2 id="directional-blurs">Directional blurs</h2>
 <p><code>MotionBlur</code> takes ImageMagick's parameters: 2⌈radius⌉ + 1 samples along <code>angle</code> (clockwise, y down), weighted by a Gaussian of
 <code>sigma</code>. Egami reads between pixels bilinearly where ImageMagick rounds to the nearest pixel, so diagonal streaks are smoother.
 <code>RotationalBlur</code> and <code>ZoomBlur</code> take about one sample per pixel of path; their center is in pixels, with pixel centers at +0.5.</p>
