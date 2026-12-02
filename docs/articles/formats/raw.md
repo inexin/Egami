@@ -12,7 +12,7 @@ without it, a DNG opens as TIFF and only its preview pages load.
 
 | | |
 | --- | --- |
-| Reads | DNG 1.0 to 1.7: colour filter arrays of any pattern and LinearRaw, uncompressed 1 to 32-bit integers and 16, 24 or 32-bit floats, lossless JPEG, Deflate with the integer and floating-point predictors, lossy JPEG and JPEG XL, in strips or tiles; linearization tables, black level patterns and deltas, white levels, active area and default crop; opcode lists 1 to 3; camera profiles (dual-illuminant colour matrices, ForwardMatrix, HueSatMap, LookTable, tone curve); embedded previews. The maker formats of [Maker formats](#maker-formats) |
+| Reads | DNG 1.0 to 1.7: colour filter arrays of any pattern and LinearRaw, uncompressed 1 to 32-bit integers and 16, 24 or 32-bit floats, lossless JPEG, Deflate with the integer and floating-point predictors, lossy JPEG and JPEG XL, in strips or tiles, rows and columns in order or in fields (RowInterleaveFactor and ColumnInterleaveFactor, as Adobe DNG Converter stores JPEG XL); linearization tables, black level patterns and deltas, white levels, active area and default crop; opcode lists 1 to 3; camera profiles (dual-illuminant colour matrices, ForwardMatrix, HueSatMap, LookTable, tone curve); embedded previews. The maker formats of [Maker formats](#maker-formats) |
 | Writes | DNG: any RAW file Egami reads, with its sensor data unchanged (`RawFormat.ConvertToDng`), and any raster (`Save` with `RawFormat.Info`): a RAW mosaic as a colour filter array DNG, anything else as LinearRaw |
 | Natural pixel type | `Rgb16` in sRGB for a develop, or in the RGB space `ConvertColorTo` names; for `RawOutput.Mosaic`, `Gray16` (CFA) or `Rgb16` (LinearRaw), `GrayF32` or `RgbF32` for float data; for a preview, the JPEG's `Rgb8` |
 | `FormatInfo` | `RawFormat.Info`: name `RAW`, extensions `.dng`, `.cr2`, `.nef`, `.nrw`, `.pef`, `.arw`, `.sr2`, `.orf`, `.rw2`, `.rwl`, `.raf`, `.cr3` and `.srw`, with each format's MIME type. Panasonic's older `.raw` files are found by their header, not their extension |
@@ -211,8 +211,10 @@ previews show the raster itself.
 
 | `DngWriterOptions` | Default | Does |
 | --- | --- | --- |
-| `Compression` | `DngCompression.LosslessJpeg` | Lossless JPEG, as Adobe writes, a Bayer row coded as pairs (other patterns as one component); floating-point data goes in `Deflate` instead. `None`, `Deflate` (with TIFF's integer or floating-point predictor), or DNG 1.7's lossless `JpegXl` |
-| `TileSize` | `null` | Tiles near 256 pixels, sized along each axis to leave the least padding, as Adobe sizes them; or a square size, a multiple of 16 |
+| `Compression` | `DngCompression.LosslessJpeg` | Lossless JPEG, as Adobe writes, a Bayer row coded as pairs (other patterns as one component); floating-point data goes in `Deflate` instead. `None`, `Deflate` (with TIFF's integer or floating-point predictor), or DNG 1.7's `JpegXl` (see below) |
+| `TileSize` | `null` | Tiles near 256 pixels (JPEG XL: 700 for a colour filter array, 400 for LinearRaw), sized along each axis to leave the least padding, as Adobe sizes them; or a square size, a multiple of 16 |
+| `JxlDistance` | `0` | Lossless JPEG XL; 0.1 to 25 for lossy (Adobe uses 0.2 for a colour filter array, 0.5 for LinearRaw) |
+| `JxlEffort` | `7` | How hard the JPEG XL encoder works, 1 to 9 as DNG's JXLEffort allows; 7 as Adobe writes |
 | `Preview` | `DngPreview.Medium` | A 256-pixel thumbnail and a 1024-pixel JPEG; `Thumbnail`, `Full` (a full-size JPEG) or `None` (the raw data is the first image) |
 | `ParallelCompression` | `true` | Codes tiles on several threads; the file is the same |
 
@@ -228,3 +230,27 @@ Limits: a DNG past 4 GB is written as BigTIFF, which Egami's own RAW reader does
 `Save` has no context, so it reports no `Raw.DngCameraUnknown` warning; `ConvertToDng` and `Transcode` do. dng_validate warns of
 too little padding around the crop of Fujifilm files and the Leica C-Lux, as it does for Adobe's own DNGs of them, and of DNGs
 converted from phone DNGs, whose own areas leave none.
+
+### JPEG XL
+
+`DngCompression.JpegXl` writes DNG 1.7's JPEG XL raw data as Adobe DNG Converter lays it out. A colour filter array is
+stored in fields, one per pattern row and column (DNG 1.7.1's RowInterleaveFactor and ColumnInterleaveFactor: 2 for a
+Bayer, 6 for X-Trans), so each field holds one colour and codes as a smooth gray image; each tile is one bare JPEG XL
+codestream. LinearRaw keeps its three samples per tile. The files are DNG 1.7.1 (LinearRaw 1.7.0) and carry JXLDistance
+and JXLEffort. Readers older than DNG 1.7.1 cannot open them.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#raw-dng-jxl)]
+
+With `JxlDistance` above 0 the raw data is lossy, as Adobe's `-lossyMosaicJXL` writes it: the active area, normalized to
+its black and white levels, is coded through the curve x / 16 + 15x³ / 16 stretched over the levels it uses, which gives
+the shadows more codes, and a MapPolynomial at the head of OpcodeList2 undoes it. A colour filter array is padded around
+its active area to whole tiles that each lie in one field, the padding repeating the nearest photosite of the same colour.
+X-Trans and other patterns than 2 × 2 stay lossless, as Adobe keeps them. The file stays a raw file: white balance,
+demosaicing and the profile still apply on develop.
+
+On 60 camera files of egami-compare's RAW corpus, Egami's lossless JPEG XL DNGs are 0.4 % smaller in all than Adobe DNG
+Converter 18.7's `-losslessJXL` ones (each within +1.1 %), hold the same mosaic as its lossless JPEG DNGs bit for bit, and
+convert on one thread 1.8 times as fast as Adobe pinned to one core. Adobe DNG Converter reads every lossless and lossy file,
+and dng_validate warns of nothing it does not warn of in Adobe's own JPEG XL DNG of the same file. At the size of Adobe's
+`-lossyMosaicJXL` DNGs (distance 0.2, LinearRaw 0.5), the Butteraugli of the develop of Egami's lossy DNGs against the
+lossless develop is 20 % lower on average (3-norm 15 %), though higher on some files.

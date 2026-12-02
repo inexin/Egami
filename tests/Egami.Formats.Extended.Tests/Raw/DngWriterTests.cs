@@ -88,7 +88,7 @@ public class DngWriterTests
             _ => 7,
         };
         Assert.Equal(expected, details.Compression);
-        Assert.Equal(compression == DngCompression.JpegXl ? new Version(1, 7, 0, 0) : new Version(1, 4, 0, 0), details.DngVersion);
+        Assert.Equal(compression == DngCompression.JpegXl ? new Version(1, 7, 1, 0) : new Version(1, 4, 0, 0), details.DngVersion);
     }
 
     private static RawDetails Details(byte[] dng)

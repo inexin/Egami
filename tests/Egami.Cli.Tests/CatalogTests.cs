@@ -117,6 +117,19 @@ public class CatalogTests
     }
 
     [Fact]
+    public void TiffTakesJpegXlAndItsDistanceAndEffort()
+    {
+        WriterOptions options = WriterCatalog.Build(Egami.Formats.Tiff.TiffFormat.Info, new Dictionary<string, string>
+        {
+            ["compression"] = "jpeg-xl",
+            ["jxl-distance"] = "1.5",
+            ["jxl-effort"] = "7",
+        });
+        Egami.Formats.Tiff.TiffWriterOptions tiff = Assert.IsType<Egami.Formats.Tiff.TiffWriterOptions>(options);
+        Assert.Equal((Egami.Formats.Tiff.TiffCompression.JpegXl, 1.5f, 7), (tiff.Compression, tiff.JxlDistance, tiff.JxlEffort));
+    }
+
+    [Fact]
     public void TiffTakesLzmaAndItsPreset()
     {
         WriterOptions options = WriterCatalog.Build(Egami.Formats.Tiff.TiffFormat.Info, new Dictionary<string, string>

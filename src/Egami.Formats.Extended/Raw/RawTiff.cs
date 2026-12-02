@@ -421,6 +421,7 @@ internal static class RawTags
     public const int CalibrationIlluminant1 = 50778;
     public const int CalibrationIlluminant2 = 50779;
     public const int ActiveArea = 50829;
+    public const int RowInterleaveFactor = 50975;
     public const int MaskedAreas = 50830;
     public const int ProfileName = 50936;
     public const int ProfileHueSatMapDims = 50937;
@@ -438,4 +439,5 @@ internal static class RawTags
     public const int ProfileHueSatMapEncoding = 51107;
     public const int ProfileLookTableEncoding = 51108;
     public const int BaselineExposureOffset = 51109;
+    public const int ColumnInterleaveFactor = 52547;
 }

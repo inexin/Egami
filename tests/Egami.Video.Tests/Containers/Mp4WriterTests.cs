@@ -167,6 +167,59 @@ public class Mp4WriterTests
         Assert.Equal(orientation, MediaFile.Probe(new MemoryStream(output.ToArray())).VideoTrack!.Orientation);
     }
 
+    public static TheoryData<ImageOrientation, string, bool> WriterOrientations
+    {
+        get
+        {
+            TheoryData<ImageOrientation, string, bool> data = [];
+            foreach (ImageOrientation orientation in Enum.GetValues<ImageOrientation>().Where(o => o != ImageOrientation.Unknown))
+            {
+                data.Add(orientation, "mp4", false);
+                data.Add(orientation, "mp4", true);
+                data.Add(orientation, "mov", false);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(WriterOrientations))]
+    public void TheWritersOrientationIsTheDisplayMatrix(ImageOrientation orientation, string format, bool forwardOnly)
+    {
+        List<MediaWarning> warnings = [];
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+        MemoryStream output = new();
+        VideoWriterOptions options = new() { Orientation = orientation };
+        using (VideoWriter writer = VideoWriter.Create(forwardOnly ? new NonSeekableWriteStream(output) : output, format, options, context, leaveOpen: true))
+        {
+            using Raster<Egami.Pixels.Rgb8> image = Raster.Create(32, 16, new Egami.Pixels.Rgb8(40, 80, 120));
+            writer.WriteFrame(image);
+            writer.WriteFrame(image);
+        }
+
+        MediaInfo info = MediaFile.Probe(new MemoryStream(output.ToArray()));
+        Assert.Equal(orientation, info.VideoTrack!.Orientation);
+        Assert.Equal((32, 16), (info.VideoTrack.Width, info.VideoTrack.Height));
+        Assert.DoesNotContain(warnings, w => w.Code == "orientation-dropped");
+    }
+
+    [Fact]
+    public void AContainerWithoutOrientationWarns()
+    {
+        List<MediaWarning> warnings = [];
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+        MemoryStream output = new();
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { Orientation = ImageOrientation.Rotate90 }, context, leaveOpen: true))
+        {
+            using Raster<Egami.Pixels.Rgb8> image = Raster.Create(32, 16, new Egami.Pixels.Rgb8(40, 80, 120));
+            writer.WriteFrame(image);
+        }
+
+        Assert.Single(warnings, w => w.Code == "orientation-dropped");
+        Assert.Equal(ImageOrientation.Normal, MediaFile.Probe(new MemoryStream(output.ToArray())).VideoTrack!.Orientation);
+    }
+
     [Fact]
     public void UnsupportedCodecsAreRefused()
     {
@@ -174,6 +227,32 @@ public class Mp4WriterTests
         Assert.Throws<NotSupportedException>(() => Mp4Format.Instance.CreateMuxer(new MemoryStream(), [other], MediaContext.Default, leaveOpen: false));
         TrackInfo video = new VideoTrackInfo { Number = 1, Kind = TrackKind.Video, CodecId = CodecIds.MotionJpeg, TimeBase = new Rational(1, 1000), Width = 16, Height = 16 };
         Assert.Throws<NotSupportedException>(() => new Mp4Format { MoovAtEnd = true }.CreateMuxer(new NonSeekableWriteStream(new MemoryStream()), [video], MediaContext.Default, leaveOpen: false));
+    }
+
+    [Fact]
+    public void TempFilesGoInTheContextsTempDirectory()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "egami-video-tests", "temp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            MediaContext context = MediaContext.Default.WithTempDirectory(folder);
+            Assert.Equal(folder, context.TempDirectory);
+            TrackInfo video = new VideoTrackInfo { Number = 1, Kind = TrackKind.Video, CodecId = CodecIds.MotionJpeg, TimeBase = new Rational(1, 1000), Width = 16, Height = 16 };
+            using (IMuxer muxer = new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }.CreateMuxer(new NonSeekableWriteStream(new MemoryStream()), [video], context, leaveOpen: false))
+            {
+                Assert.Single(Directory.GetFiles(folder));
+            }
+
+            Assert.Empty(Directory.GetFiles(folder));
+            Assert.Null(MediaContext.Default.TempDirectory);
+            Assert.Throws<ArgumentException>(() => MediaContext.Default.WithTempDirectory(" "));
+            Assert.Throws<ArgumentNullException>(() => MediaContext.Default.WithTempDirectory(null!));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>A stream that can only be written forward, as a pipe or a network socket is.</summary>

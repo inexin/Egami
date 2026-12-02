@@ -35,6 +35,16 @@ internal sealed class RawSensor
 
     public long[] Counts { get; init; } = [];
 
+    /// <summary>
+    /// Gets the number of fields the image's rows are stored in (DNG's RowInterleaveFactor): stored row <c>i</c> of field
+    /// <c>f</c> is image row <c>i × factor + f</c>, and the stored image is cut into strips or tiles as usual. 1 means rows in
+    /// order.
+    /// </summary>
+    public int RowInterleave { get; init; } = 1;
+
+    /// <summary>Gets the number of fields the image's columns are stored in (DNG 1.7.1's ColumnInterleaveFactor), as for rows.</summary>
+    public int ColumnInterleave { get; init; } = 1;
+
     /// <summary>Gets the byte order of uncompressed samples wider than 8 bits.</summary>
     public bool BigEndian { get; init; }
 
@@ -170,6 +180,9 @@ internal sealed record RawPreviewSource(int Width, int Height, bool Jpeg, long O
 /// <summary>Everything a RAW file says about its sensor data and how to develop it, whatever the format it came from.</summary>
 internal sealed class RawFrame
 {
+    /// <summary>Returns a shallow copy, whose settable values can change without touching this frame.</summary>
+    public RawFrame Clone() => (RawFrame)MemberwiseClone();
+
     public required RawSensor Sensor { get; init; }
 
     public string Make { get; set; } = "";

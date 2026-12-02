@@ -504,7 +504,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             RasterMetadata metadata = start.Metadata;
             bool strip = options.StripMetadata;
             // The planes are this encoder's own and not used after: the encode may transform them in place.
-            JxlEncodeInput input = _planes.ToInput(options.Effort) with { Parallelism = start.Context.MaxParallelism, Extras = extras, OwnsPlanes = true };
+            JxlEncodeInput input = _planes.ToInput(options.Effort, options.KeepOpaqueAlpha ? true : null) with { Parallelism = start.Context.MaxParallelism, Extras = extras, OwnsPlanes = true };
             (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, input.Color.Count == 1);
             int orientation = metadata.Exif?.Orientation is ImageOrientation o && (int)o is >= 1 and <= 8 ? (int)o : 1;
             input = input with { ColorEncoding = color, Icc = icc, Orientation = orientation };
@@ -596,7 +596,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: true);
             int orientation = metadata.Exif?.Orientation is ImageOrientation o && (int)o is >= 1 and <= 8 ? (int)o : 1;
             int opaque = (1 << _alphaBits) - 1;
-            int[]? alpha = _alpha is not null && !Array.TrueForAll(_alpha, v => v == opaque) ? _alpha : null;
+            int[]? alpha = _alpha is not null && (options.KeepOpaqueAlpha || !Array.TrueForAll(_alpha, v => v == opaque)) ? _alpha : null;
             JxlEncodeInput header = new()
             {
                 Width = start.Width,
@@ -1130,6 +1130,12 @@ public sealed class JxlWriterOptions : WriterOptions
     /// <see cref="JxlImage.ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)"/> and pass them here to keep them.
     /// </summary>
     public IReadOnlyList<JxlExtraChannelImage>? ExtraChannels { get; init; }
+
+    /// <summary>
+    /// Gets whether alpha that is opaque everywhere is still written, as TIFF's JPEG XL strips and tiles need: their channel count
+    /// is the page's, which readers check against each codestream.
+    /// </summary>
+    internal bool KeepOpaqueAlpha { get; init; }
 
     /// <summary>Gets the distance lossy data is written at: <see cref="Distance"/>, or <see cref="Quality"/> on cjxl's mapping, at least 0.1.</summary>
     internal float EffectiveDistance => _distance ?? MathF.Max(0.1f, DistanceFromQuality(_quality));

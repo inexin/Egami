@@ -152,7 +152,7 @@ public class HighLevelTests
         Assert.Equal("WebM", info.FormatName);
         byte[] bytes = await File.ReadAllBytesAsync(Corpus.PathOf("avi-mjpeg-444-noaudio.avi"), cancel);
         using VideoReader reader = await VideoReader.OpenAsync(new ForwardOnlyStream(new MemoryStream(bytes)), cancellationToken: cancel);
-        Assert.True(reader.CanSeek, "a non-file stream is buffered into memory");
+        Assert.False(reader.CanSeek, "only the headers are buffered; the rest is read from the forward-only stream");
         Assert.Equal(20, reader.ReadFrames().Select(f => { f.Dispose(); return 0; }).Count());
     }
 
@@ -218,6 +218,70 @@ public class HighLevelTests
 
         MediaInfo info = MediaFile.Probe(output);
         Assert.Equal([TrackKind.Audio, TrackKind.Video], info.Tracks.Select(t => t.Kind));
+    }
+
+    [Fact]
+    public void PacketsBeforeTheFirstFrameWaitForIt()
+    {
+        string path = Corpus.PathOf("avi-mjpeg-420-pcm.avi");
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(path);
+        TrackInfo sound = demuxer.Tracks.First(t => t.Kind == TrackKind.Audio);
+        List<byte[]> written = [];
+        using MemoryStream output = new();
+        using (VideoReader reader = VideoReader.Open(path))
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { FrameRate = new Rational(25, 1), OtherTracks = [sound with { Number = 1 }] }, leaveOpen: true))
+        {
+            // All the sound first: the writer copies each packet and holds it until the first frame starts the file.
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    if (packet.TrackNumber == sound.Number)
+                    {
+                        packet.TrackNumber = 1;
+                        written.Add(packet.Data.ToArray());
+                        writer.WritePacket(packet);
+                    }
+                }
+            }
+
+            foreach (YuvVideoFrame frame in reader.ReadFrames())
+            {
+                using (frame)
+                {
+                    writer.WriteFrame(frame);
+                }
+            }
+        }
+
+        output.Position = 0;
+        using IDemuxer result = MediaFile.OpenDemuxer(output);
+        List<byte[]> read = [];
+        while (result.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                if (packet.TrackNumber == 1)
+                {
+                    read.Add(packet.Data.ToArray());
+                }
+            }
+        }
+
+        Assert.NotEmpty(written);
+        Assert.Equal(written, read);
+    }
+
+    [Fact]
+    public void PacketsWithNoFrameAreDropped()
+    {
+        TrackInfo sound = new AudioTrackInfo { Number = 1, Kind = TrackKind.Audio, CodecId = CodecIds.PcmLittleEndian, TimeBase = new Rational(1, 8000), SampleRate = 8000, Channels = 1, BitsPerSample = 16 };
+        using MemoryStream output = new();
+        VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { OtherTracks = [sound] }, leaveOpen: true);
+        writer.WritePacket(new EncodedPacket(1, new byte[16], new MediaTime(0, sound.TimeBase)));
+        writer.Dispose();
+        Assert.Equal(0, output.Length);
+        Assert.Throws<ObjectDisposedException>(() => writer.WritePacket(new EncodedPacket(1, new byte[16], new MediaTime(0, sound.TimeBase))));
     }
 
     private static Raster<Rgb8> Gradient(int shift)

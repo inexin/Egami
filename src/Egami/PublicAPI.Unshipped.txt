@@ -44,8 +44,13 @@ Egami.Formats.Eps.EpsFormat
 Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Epsi = 3 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.None = 0 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Formats.Eps.EpsPreviewKind.PhotoshopImage = 4 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Tiff = 1 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Wmf = 2 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.get -> float?
+Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.init -> void
+Egami.Formats.Tiff.TiffWriterOptions.JxlEffort.get -> int
+Egami.Formats.Tiff.TiffWriterOptions.JxlEffort.init -> void
 override Egami.Formats.Eps.EpsBoundingBox.GetHashCode() -> int
 override Egami.Formats.Eps.EpsDetails.Copy() -> Egami.Metadata.FormatDetails!
 static Egami.Formats.Eps.EpsBoundingBox.operator !=(Egami.Formats.Eps.EpsBoundingBox left, Egami.Formats.Eps.EpsBoundingBox right) -> bool
@@ -55,4 +60,39 @@ static Egami.Formats.Eps.EpsFile.Load(System.ReadOnlyMemory<byte> data, Egami.Sa
 static Egami.Formats.Eps.EpsFormat.Info.get -> Egami.Formats.FormatInfo!
 ~override Egami.Formats.Eps.EpsBoundingBox.Equals(object obj) -> bool
 ~override Egami.Formats.Eps.EpsBoundingBox.ToString() -> string
-Egami.Formats.Eps.EpsPreviewKind.PhotoshopImage = 4 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Operations.InpaintMethod
+Egami.Operations.InpaintMethod.Fast = 0 -> Egami.Operations.InpaintMethod
+Egami.Operations.InpaintOptions
+Egami.Operations.InpaintOptions.<Clone>$() -> Egami.Operations.InpaintOptions!
+Egami.Operations.InpaintOptions.Equals(Egami.Operations.InpaintOptions? other) -> bool
+Egami.Operations.InpaintOptions.Grow.get -> int
+Egami.Operations.InpaintOptions.Grow.init -> void
+Egami.Operations.InpaintOptions.InpaintOptions() -> void
+Egami.Operations.InpaintOptions.Method.get -> Egami.Operations.InpaintMethod
+Egami.Operations.InpaintOptions.Method.init -> void
+Egami.Operations.InpaintOptions.Radius.get -> int
+Egami.Operations.InpaintOptions.Radius.init -> void
+Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask mask, Egami.Operations.InpaintOptions? options = null) -> Egami.Operations.RasterOps!
+static Egami.Operations.InpaintOptions.Default.get -> Egami.Operations.InpaintOptions!
+override Egami.Operations.InpaintOptions.Equals(object? obj) -> bool
+override Egami.Operations.InpaintOptions.GetHashCode() -> int
+override Egami.Operations.InpaintOptions.ToString() -> string!
+static Egami.Operations.InpaintOptions.operator !=(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+static Egami.Operations.InpaintOptions.operator ==(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+Egami.Operations.InpaintMethod.Patch = 1 -> Egami.Operations.InpaintMethod
+Egami.Operations.InpaintOptions.PatchSize.get -> int
+Egami.Operations.InpaintOptions.PatchSize.init -> void
+Egami.Operations.InpaintOptions.SearchRadius.get -> int
+Egami.Operations.InpaintOptions.SearchRadius.init -> void
+Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation orientation) -> Egami.YuvRaster!
+Egami.YuvRaster.FlipHorizontal() -> Egami.YuvRaster!
+Egami.YuvRaster.FlipVertical() -> Egami.YuvRaster!
+Egami.YuvRaster.Rotate(int degrees) -> Egami.YuvRaster!
+Egami.YuvRaster<TSample>.AutoOrient(Egami.Metadata.ImageOrientation orientation) -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.FlipHorizontal() -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.FlipVertical() -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.Rotate(int degrees) -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster.ToneMap(Egami.Colors.ColorCodePoints? source = null, Egami.Colors.HdrMetadata? hdr = null, Egami.Colors.ColorTransformOptions? options = null) -> Egami.YuvRaster<byte>!
+Egami.YuvRaster.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster!
+Egami.YuvRaster<TSample>.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster<TSample>!
+static Egami.YuvRaster.FitSize(Egami.Size source, int width, int height, bool enlarge = true, int divisibleBy = 1) -> Egami.Size

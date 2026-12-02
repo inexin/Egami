@@ -97,6 +97,33 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
+  mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
+  alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
+  subsamples down only. EXIF orientation ends Normal and the stored size follows.
+- `YuvRaster.ToneMap` turns PQ or HLG planes, such as 10-bit HDR video frames, into 8-bit SDR BT.709 planes at the same
+  chroma format with no RGB raster in between: the same steps as `ConvertColor` to sRGB (BT.2390 tone mapping by default, the
+  hue-keeping gamut clip), within one level of converting through `Rgba16` and back, and 3.9 to 19 times faster on one thread.
+- `YuvRaster.Fit(width, height, filter, enlarge, divisibleBy)` scales planar pictures to fit inside a box with the aspect ratio
+  kept, as `RasterOps.Fit` does, with both sides rounded to a multiple video encoders accept; `YuvRaster.FitSize` returns the
+  size first, so an encoder can be set up before the first frame. A 1080p 4:2:0 frame fits inside 720p in about half the time
+  of converting it to `Rgb8` and fitting that.
+- The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
+  codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
+  `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
+  writes no palette, as with WebP; a JPEG XL source keeps its compression on a re-save while unchanged. GDAL reads the files
+  and Egami reads GDAL's; lossless tiles come out within 1 % of GDAL's size at the same effort.
+- `RasterOps.Inpaint(Mask, InpaintOptions)` fills the pixels a mask covers from the pixels around them, so scratches, wires,
+  text and blemishes disappear and the lines around them carry on through. `InpaintMethod.Fast` is Telea's fast marching
+  method (2004); `InpaintOptions.Radius` sets how far around each pixel it reads and `Grow` widens the hole first. Any coverage
+  above 0 is a hole, filled pixels mix with the originals by coverage, and pixels outside the mask never change. Each connected
+  part of the hole fills on its own, in parallel, with the same result at any thread count; every pixel type and frame is
+  filled, on premultiplied values.
+- `InpaintMethod.Patch` fills a hole by copying patches from the rest of the picture, so texture and edges carry on across
+  wide holes: Criminisi, Pérez and Toyama's exemplar-based method (2004), its patch search run coarse to fine over an image
+  pyramid. `InpaintOptions.PatchSize` (odd, 3 to 31, default 9) is the patch's side and `SearchRadius` limits how far it looks
+  (0, the default, looks everywhere). It fills a 1 % hole in a 12 MP photo in about 0.35 s, and gives the same result at any
+  thread count.
 - The AV1 decoder (AVIF, and AV1 video through Egami.Video) gained 128-bit vector forms of its inverse transforms, inter
   prediction filters and blending, loop restoration (Wiener and self-guided) and film grain, and its warp filter runs on
   Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2
@@ -121,9 +148,30 @@ Variable subsets.
 - DICOM reading: a sequence written as UN of defined length (by a writer that did not know the attribute, as gdcmconv does
   for Referenced RT Plan Sequence) is read as the sequence PS3.6 says it is, its items in implicit VR little endian, as one
   of undefined length already was (PS3.5 6.2.2).
+- DNG reading: raw data whose rows or columns are stored in fields (RowInterleaveFactor, and DNG 1.7.1's
+  ColumnInterleaveFactor) reads in place, whatever its compression. Adobe DNG Converter stores a colour filter array in JPEG
+  XL this way (2 × 2 fields, so each tile holds one colour per quarter); its lossless JPEG XL DNGs now read to the same
+  mosaic as its lossless JPEG ones, where before the photosites came out shuffled. A DNG written from such a file no longer
+  carries the source's interleave factors or JPEG XL settings over.
+- DNG reading and writing: CFAPattern starts at the active area's top-left corner, as Adobe DNG Converter reads and writes
+  it, not at the image's. Adobe pads a lossy JPEG XL mosaic by an odd number of columns or rows for some cameras (Nikon D90,
+  most Samsung NX); those files developed with the colours swapped and now develop within 44 to 58 dB PSNR of Adobe's lossless
+  DNG of the same file. A DNG Egami writes from a source with an odd active area origin writes the pattern from that corner.
+- DNG writing in JPEG XL follows Adobe DNG Converter's layout (DNG 1.7.1). A colour filter array is stored in fields, one per
+  pattern row and column (RowInterleaveFactor and ColumnInterleaveFactor 2 for a Bayer, 6 for X-Trans), each tile one gray
+  JPEG XL codestream, bare as DNG recommends for tiles, of about 700 pixels; LinearRaw keeps its three samples in tiles of
+  about 400. The files are DNG 1.7.1 (1.7.0 for LinearRaw) and carry JXLDistance and JXLEffort. New
+  `DngWriterOptions.JxlDistance`: 0, the default, for lossless, or a distance for lossy data, written as Adobe writes it:
+  the active area normalized to its black and white levels and coded through a curve that gives the shadows more codes,
+  which a MapPolynomial at the head of OpcodeList2 undoes, a colour filter array padded around it to whole tiles of one
+  colour each. X-Trans and other patterns stay lossless, as Adobe keeps them. New `DngWriterOptions.JxlEffort`, 1 to 9 as
+  DNG's tag allows, defaults to 7, as Adobe writes.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
+  with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
+  from the rest of the picture instead, with `--patch-size` and `--search-radius`.
 - `egami dicom anonymize` (preview) de-identifies DICOM files with `DicomAnonymizer`: files, globs and folders (with
   `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
   the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
@@ -135,6 +183,8 @@ Variable subsets.
   deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
   AVX2. Pictures are unchanged. With AVX2 turned off, a 12-megapixel HEIC photo decodes about 20 % faster and HEVC video
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
+- The HEVC encoder's SATD and forward transforms gained 128-bit vector forms too, so HEIC encoding no longer runs them on
+  scalar code on Arm64 or on x86 without AVX2. The output is unchanged.
 
 ## Egami.Barcodes 1.1.0 (unreleased)
 
@@ -716,6 +766,13 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
   prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
   there, with the same pictures.
+- **Speed without AVX2.** The H.264 and VP9 decoders and the H.264, HEVC and VP9 encoders gained 128-bit vector forms of the
+  kernels that needed AVX2 (or SSE2, which Arm64 lacks): H.264 8-bit inter prediction and 8x8 inverse transform; VP9 inverse
+  transforms, loop filter and compound averaging; the encoders' SAD, SATD, forward transforms, quantization and rate
+  tables. On Arm64 and on x86 without AVX2 they run on vectors with the same output, byte for byte; with AVX2 nothing
+  changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
+  H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
+  speed).
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
@@ -798,6 +855,34 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   and the FFV1 decoder read it back as limited range. FFV1 carries no color (RFC 9043), so the encoder now states the frames'
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
+
+- Docs: a [Transcoding pipelines](docs/articles/guides/transcoding-pipelines.md) guide (one stream in; H.264 MP4 at several
+  sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
+  `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
+  unless `Mp4Format.NonSeekable` is `TempFile`.
+- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
+  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
+  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
+- `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
+  flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
+  seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
+  `Path.GetTempPath()`.
+- `VideoWriterOptions.Progress` reports a `VideoWriter`'s progress as `MediaFile`'s jobs do: a `MediaProgress` when the file
+  starts, at most every 250 ms as packets are written, and a final one when `Finish` completes, with frames, packets, bytes
+  written, position and speed. `VideoWriterOptions.Duration` is a hint, such as the source's duration, that gives the reports
+  a `Fraction`.
+- **Behaviour change.** `VideoReader.OpenAsync(Stream)` and `MediaFile.ProbeAsync(Stream)` no longer copy a stream that is
+  not a `FileStream` or `MemoryStream` into memory whole. They read only what detection, the headers and the first frame need,
+  asynchronously: on a seekable stream just those ranges, even with an MP4's moov after its media; on a forward-only stream up
+  to the end of the headers, plus up to a few MB fetched ahead. Opening a 2.8 MB upload now reads about 66 KB. The frames are
+  then read from the stream as they are decoded, on the reader's thread, and a reader on a forward-only stream cannot seek. A
+  forward-only MP4 with its moov after its media is still read whole into memory. The signatures are unchanged.
+- `VideoWriterOptions.Orientation` writes a display orientation for the video track: the tkhd matrix in MP4 and QuickTime,
+  flat and fragmented, as `VideoTrackInfo.Orientation` reads it back. Other containers write the frames as they are with an
+  orientation-dropped warning.
+- `VideoWriter.WritePacket` before the first frame no longer throws `InvalidOperationException`: the packet is copied and
+  held until the first frame starts the file, then written ahead of the video, as `WriteAudio` already did. Packets of a
+  writer that gets no frame are dropped. `WritePacket` after `Finish` or `Dispose` throws `ObjectDisposedException`.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 

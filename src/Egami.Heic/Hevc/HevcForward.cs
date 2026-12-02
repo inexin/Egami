@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Heic.Hevc;
 
 /// <summary>
@@ -74,6 +76,12 @@ internal static class HevcForward
         if (n == 4 && Vector128.IsHardwareAccelerated)
         {
             Transform4(residual, coefficients, dst ? DstWide : Wide[2], dst ? DstTransposed : Transposed[2], shift1, shift2);
+            return;
+        }
+
+        if (n > 4 && !Vector256.IsHardwareAccelerated && Simd128.IsSupported)
+        {
+            TransformNarrow(residual, coefficients, log2, shift1, shift2);
             return;
         }
 
@@ -239,6 +247,132 @@ internal static class HevcForward
         }
     }
 
+    /// <summary>
+    /// <see cref="Transform"/> of an 8x8 or larger block in 128-bit vectors (SSE4.1 or AdvSimd), four outputs a step: the 8x8 as
+    /// the plain products, 16x16 and 32x32 by the even/odd split of <see cref="TransformSplit"/>. The sums are exact, so the
+    /// coefficients are the same.
+    /// </summary>
+    internal static void TransformNarrow(ReadOnlySpan<int> residual, Span<int> coefficients, int log2, int shift1, int shift2)
+    {
+        int n = 1 << log2;
+        if (n >= 16)
+        {
+            TransformSplitNarrow(residual, coefficients, log2, shift1, shift2);
+            return;
+        }
+
+        Span<int> temp = stackalloc int[8 * 8];
+        ref int t0 = ref MemoryMarshal.GetArrayDataReference(Transposed[log2]);
+        ref int m0 = ref MemoryMarshal.GetArrayDataReference(Wide[log2]);
+        ref int r0 = ref MemoryMarshal.GetReference(residual);
+        ref int temp0 = ref MemoryMarshal.GetReference(temp);
+        ref int c0 = ref MemoryMarshal.GetReference(coefficients);
+        Vector128<int> add1 = Vector128.Create(1 << (shift1 - 1)), add2 = Vector128.Create(1 << (shift2 - 1));
+        for (int y = 0; y < n; y++)
+        {
+            for (int k = 0; k < n; k += 4)
+            {
+                Vector128<int> acc = add1;
+                for (int x = 0; x < n; x++)
+                {
+                    acc += Vector128.LoadUnsafe(ref t0, (nuint)((x * n) + k)) * Unsafe.Add(ref r0, (y * n) + x);
+                }
+
+                Vector128.ShiftRightArithmetic(acc, shift1).StoreUnsafe(ref temp0, (nuint)((y * n) + k));
+            }
+        }
+
+        for (int k = 0; k < n; k++)
+        {
+            for (int x = 0; x < n; x += 4)
+            {
+                Vector128<int> acc = add2;
+                for (int y = 0; y < n; y++)
+                {
+                    acc += Vector128.LoadUnsafe(ref temp0, (nuint)((y * n) + x)) * Unsafe.Add(ref m0, (k * n) + y);
+                }
+
+                Vector128.ShiftRightArithmetic(acc, shift2).StoreUnsafe(ref c0, (nuint)((k * n) + x));
+            }
+        }
+    }
+
+    /// <summary><see cref="TransformSplit"/> four outputs a step.</summary>
+    private static void TransformSplitNarrow(ReadOnlySpan<int> residual, Span<int> coefficients, int log2, int shift1, int shift2)
+    {
+        int n = 1 << log2, h = n >> 1;
+        Span<int> temp = stackalloc int[32 * 32];
+        Span<int> sums = stackalloc int[16 * 32];
+        Span<int> differences = stackalloc int[16 * 32];
+        ref int even0 = ref MemoryMarshal.GetArrayDataReference(EvenRows[log2]);
+        ref int odd0 = ref MemoryMarshal.GetArrayDataReference(OddRows[log2]);
+        ref int m0 = ref MemoryMarshal.GetArrayDataReference(Wide[log2]);
+        ref int r0 = ref MemoryMarshal.GetReference(residual);
+        ref int temp0 = ref MemoryMarshal.GetReference(temp);
+        ref int s0 = ref MemoryMarshal.GetReference(sums);
+        ref int d0 = ref MemoryMarshal.GetReference(differences);
+        ref int c0 = ref MemoryMarshal.GetReference(coefficients);
+        Vector128<int> add1 = Vector128.Create(1 << (shift1 - 1)), add2 = Vector128.Create(1 << (shift2 - 1));
+        for (int y = 0; y < n; y++)
+        {
+            ref int row = ref Unsafe.Add(ref r0, y * n);
+            for (int x = 0; x < h; x++)
+            {
+                int a = Unsafe.Add(ref row, x), b = Unsafe.Add(ref row, n - 1 - x);
+                Unsafe.Add(ref s0, x) = a + b;
+                Unsafe.Add(ref d0, x) = a - b;
+            }
+
+            for (int j = 0; j < h; j += 4)
+            {
+                Vector128<int> accEven = add1, accOdd = add1;
+                for (int x = 0; x < h; x++)
+                {
+                    accEven += Vector128.LoadUnsafe(ref even0, (nuint)((x * h) + j)) * Unsafe.Add(ref s0, x);
+                    accOdd += Vector128.LoadUnsafe(ref odd0, (nuint)((x * h) + j)) * Unsafe.Add(ref d0, x);
+                }
+
+                Vector128.ShiftRightArithmetic(accEven, shift1).StoreUnsafe(ref temp0, (nuint)((y * n) + j));
+                Vector128.ShiftRightArithmetic(accOdd, shift1).StoreUnsafe(ref temp0, (nuint)((y * n) + h + j));
+            }
+        }
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < n; x += 4)
+            {
+                Vector128<int> a = Vector128.LoadUnsafe(ref temp0, (nuint)((y * n) + x)), b = Vector128.LoadUnsafe(ref temp0, (nuint)(((n - 1 - y) * n) + x));
+                (a + b).StoreUnsafe(ref s0, (nuint)((y * n) + x));
+                (a - b).StoreUnsafe(ref d0, (nuint)((y * n) + x));
+            }
+        }
+
+        Span<int> line = stackalloc int[32];
+        ref int line0 = ref MemoryMarshal.GetReference(line);
+        for (int k = 0; k < n; k++)
+        {
+            ref int halves = ref (k & 1) == 0 ? ref s0 : ref d0;
+            for (int x = 0; x < n; x += 4)
+            {
+                Vector128<int> acc = add2;
+                for (int y = 0; y < h; y++)
+                {
+                    acc += Vector128.LoadUnsafe(ref halves, (nuint)((y * n) + x)) * Unsafe.Add(ref m0, (k * n) + y);
+                }
+
+                Vector128.ShiftRightArithmetic(acc, shift2).StoreUnsafe(ref line0, (nuint)x);
+            }
+
+            ref int output = ref Unsafe.Add(ref c0, k * n);
+            for (int j = 0; j < h; j += 4)
+            {
+                Vector128<int> evens = Vector128.LoadUnsafe(ref line0, (nuint)j), odds = Vector128.LoadUnsafe(ref line0, (nuint)(h + j));
+                Simd128.ZipLow(evens, odds).StoreUnsafe(ref output, (nuint)(2 * j));
+                Simd128.ZipHigh(evens, odds).StoreUnsafe(ref output, (nuint)((2 * j) + 4));
+            }
+        }
+    }
+
     private static readonly int[] DstWide = [.. Dst.Select(v => (int)v)];
 
     private static readonly int[] DstTransposed = Transpose(Dst, 4);
@@ -267,7 +401,7 @@ internal static class HevcForward
         }
     }
 
-    private static void TransformScalar(ReadOnlySpan<int> residual, Span<int> coefficients, int log2, short[] matrix, int shift1, int shift2)
+    internal static void TransformScalar(ReadOnlySpan<int> residual, Span<int> coefficients, int log2, short[] matrix, int shift1, int shift2)
     {
         int n = 1 << log2;
         int round1 = 1 << (shift1 - 1), round2 = 1 << (shift2 - 1);
