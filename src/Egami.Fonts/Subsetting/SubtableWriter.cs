@@ -18,7 +18,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
 
     // The kept second classes of a PairPos format 2 class table, by its offset and class count: subtables a font split often
     // share one.
-    private readonly Dictionary<(int ClassDef, int Count), (ClassRemap Classes, int[] OldClasses, (int Glyph, int Class)[] Second)> _seconds = [];
+    private readonly Dictionary<(int ClassDef, int Count), SecondClasses> _seconds = [];
 
     private ReadOnlySpan<byte> D => data.Span;
 
@@ -656,7 +656,10 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     private OtObject? PairPosFormat2(int t)
     {
         ReadOnlySpan<byte> d = D;
-        List<(int Old, int Index)> covered = LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs);
+
+        // A subtable a merge was weighed for has its kept glyphs and second classes read already.
+        _pairPos2.TryGetValue(t, out PairPos2Info? info);
+        List<(int Old, int Index)> covered = info is not null ? info.Covered : LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs);
         if (covered.Count == 0)
         {
             return null;
@@ -682,7 +685,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         }
 
         var classes1 = new ClassRemap(present, class1Count, keepZero: zero || !present.Exists(c => c < class1Count));
-        var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), class2Count);
+        ClassRemap classes2 = info is not null ? info.Seconds.Classes : new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), class2Count);
         if (class1Count == 0 || class2Count == 0)
         {
             return null;
@@ -694,12 +697,13 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         w.U16(Baked(format1));
         w.U16(Baked(format2));
         w.Offset16(classDef1 == 0 ? null : LayoutCommon.WriteClassDef(graph, d, classDef1, glyphs, classes1));
-        w.Offset16(classDef2 == 0 ? null : LayoutCommon.WriteClassDef(graph, d, classDef2, glyphs, classes2));
+        w.Offset16(classDef2 == 0 ? null : info is not null ? LayoutCommon.WriteClassDef(graph, info.Seconds.Entries) : LayoutCommon.WriteClassDef(graph, d, classDef2, glyphs, classes2));
         w.U16(classes1.Count);
         w.U16(classes2.Count);
+        int[] oldClasses2 = info is not null ? info.OldClasses2 : classes2.OldClasses();
         foreach (int c1 in classes1.OldClasses())
         {
-            foreach (int c2 in classes2.OldClasses())
+            foreach (int c2 in oldClasses2)
             {
                 int record = t + 16 + ((((c1 * class2Count) + c2) * (length1 + length2)) * 2);
                 WriteValue(w, format1, t, record);
@@ -731,10 +735,13 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
 
         if (covered.Count == 0)
         {
-            covered.UnionWith(a.Covered);
+            foreach ((int old, _) in a.Covered)
+            {
+                covered.Add(old);
+            }
         }
 
-        foreach (int old in b.Covered)
+        foreach ((int old, _) in b.Covered)
         {
             if (covered.Contains(old))
             {
@@ -742,7 +749,10 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             }
         }
 
-        covered.UnionWith(b.Covered);
+        foreach ((int old, _) in b.Covered)
+        {
+            covered.Add(old);
+        }
         return true;
     }
 
@@ -757,22 +767,20 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         ReadOnlySpan<byte> d = D;
         int classDef1 = Off16(d, t, t + 8);
         int class1Count = U16(d, t + 12);
-        List<(int Old, int Index)> coveredGlyphs = LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs);
-        int[] covered = new int[coveredGlyphs.Count];
-        int[] rowOf = new int[coveredGlyphs.Count];
-        if (_rowScratch.Length < coveredGlyphs.Count)
+        List<(int Old, int Index)> covered = LayoutCommon.Covered(d, Off16(d, t, t + 2), glyphs);
+        int[] rowOf = new int[covered.Count];
+        if (_rowScratch.Length < covered.Count)
         {
-            _rowScratch = new int[Math.Max(coveredGlyphs.Count, 2 * _rowScratch.Length)];
+            _rowScratch = new int[Math.Max(covered.Count, 2 * _rowScratch.Length)];
         }
 
-        Span<int> rows = _rowScratch.AsSpan(0, coveredGlyphs.Count);
+        Span<int> rows = _rowScratch.AsSpan(0, covered.Count);
         bool inRange = true;
-        for (int i = 0; i < covered.Length; i++)
+        for (int i = 0; i < covered.Count; i++)
         {
-            int old = coveredGlyphs[i].Old;
+            int old = covered[i].Old;
             int class1 = classDef1 == 0 ? 0 : ClassOf(d, classDef1, (uint)old);
             inRange &= class1 < class1Count;
-            covered[i] = old;
             rows[i] = rowOf[i] = class1;
         }
 
@@ -791,28 +799,39 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             rowOf[i] = rows[..distinct].BinarySearch(rowOf[i]);
         }
 
-        // The kept glyphs' second classes as the subtable writes them, after how many there are.
-        int classDef2 = Off16(d, t, t + 10);
-        int class2Count = U16(d, t + 14);
-        if (!_seconds.TryGetValue((classDef2, class2Count), out (ClassRemap Classes, int[] OldClasses, (int Glyph, int Class)[] Second) seconds))
-        {
-            var classes2 = new ClassRemap(LayoutCommon.Classes(d, classDef2, glyphs), class2Count);
-            List<(int, int)> second = [(-1, classes2.Count)];
-            if (classDef2 != 0)
-            {
-                foreach ((int old, int klass) in LayoutCommon.Classed(d, classDef2, glyphs))
-                {
-                    second.Add((old, classes2.Map(klass)));
-                }
-            }
-
-            seconds = _seconds[(classDef2, class2Count)] = (classes2, classes2.OldClasses(), [.. second]);
-        }
-
+        var seconds = Seconds(Off16(d, t, t + 10), U16(d, t + 14));
         int[] keptRows = rows[..distinct].ToArray();
-        info = new PairPos2Info(covered, rowOf, inRange, seconds.Classes, seconds.Second, keptRows, seconds.OldClasses, Children(t, keptRows, seconds.OldClasses, covered.Length, seconds.Second.Length));
+        info = new PairPos2Info(covered, rowOf, inRange, seconds, keptRows, Children(t, keptRows, seconds.OldClasses, covered.Count, seconds.Second.Length));
         _pairPos2[t] = info;
         return info;
+    }
+
+    // A PairPos format 2 second class table's remap, its own class numbers of the classes it keeps in their new order, the kept
+    // glyphs' new classes after how many there are (subtables merge when these are the same), and its entries as written: new
+    // glyphs and classes. Read once for each class table and class count.
+    private SecondClasses Seconds(int classDef2, int class2Count)
+    {
+        if (_seconds.TryGetValue((classDef2, class2Count), out SecondClasses? seconds))
+        {
+            return seconds;
+        }
+
+        List<(int Old, int Class)> classed = LayoutCommon.Classed(D, classDef2, glyphs);
+        var classes2 = new ClassRemap(classed.Select(c => c.Class), class2Count);
+        var second = new (int Glyph, int Class)[classed.Count + 1];
+        second[0] = (-1, classes2.Count);
+        List<(int Glyph, int Class)> entries = new(classed.Count);
+        for (int i = 0; i < classed.Count; i++)
+        {
+            int now = classes2.Map(classed[i].Class);
+            second[i + 1] = (classed[i].Old, now);
+            if (now > 0)
+            {
+                entries.Add((glyphs.Map(classed[i].Old), now));
+            }
+        }
+
+        return _seconds[(classDef2, class2Count)] = new SecondClasses(classes2, classes2.OldClasses(), second, entries);
     }
 
     // About the bytes a PairPos format 2 subtable's kept rows place after its matrix: its coverage and first classes, its second
@@ -836,10 +855,16 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     // within its matrix, its second class remap and kept second classes, its kept first glyphs' classes in order, its own class
     // numbers of the second classes it keeps, in their new order (subtables merge when their kept classes are the same,
     // numbered alike or not), and at most the bytes its rows place after a merged matrix.
-    private sealed record PairPos2Info(int[] Covered, int[] RowOf, bool InRange, ClassRemap Classes2Remap, (int Glyph, int Class)[] Second, int[] Rows, int[] OldClasses2, int Children)
+    private sealed record PairPos2Info(List<(int Old, int Index)> Covered, int[] RowOf, bool InRange, SecondClasses Seconds, int[] Rows, int Children)
     {
+        public (int Glyph, int Class)[] Second => Seconds.Second;
+
+        public int[] OldClasses2 => Seconds.OldClasses;
+
         public int Classes2 => OldClasses2.Length;
     }
+
+    private sealed record SecondClasses(ClassRemap Classes, int[] OldClasses, (int Glyph, int Class)[] Second, List<(int Glyph, int Class)> Entries);
 
     /// <summary>
     /// PairPos format 2 subtables that <see cref="CanMergePairPos2"/> allows, written as one: the first glyphs of each with
@@ -855,22 +880,22 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         int length2 = ValueLength(format2);
         int classDef2 = Off16(d, t0, t0 + 10);
         PairPos2Info info0 = PairPos2(t0);
-        ClassRemap classes2 = info0.Classes2Remap;
+        ClassRemap classes2 = info0.Seconds.Classes;
         var covered = new List<int>();
         var classes1 = new List<(int Glyph, int Class)>();
         var rows = new List<(int T, int Class1)>();
         foreach (int t in ts)
         {
             PairPos2Info info = PairPos2(t);
-            if (info.Covered.Length == 0)
+            if (info.Covered.Count == 0)
             {
                 continue;
             }
 
             int first = rows.Count;
-            for (int i = 0; i < info.Covered.Length; i++)
+            for (int i = 0; i < info.Covered.Count; i++)
             {
-                int glyph = glyphs.Map(info.Covered[i]);
+                int glyph = glyphs.Map(info.Covered[i].Old);
                 covered.Add(glyph);
                 int now = first + info.RowOf[i];
                 if (now > 0)
@@ -898,7 +923,7 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         w.U16(Baked(format1));
         w.U16(Baked(format2));
         w.Offset16(LayoutCommon.WriteClassDef(graph, classes1));
-        w.Offset16(classDef2 == 0 ? null : LayoutCommon.WriteClassDef(graph, d, classDef2, glyphs, classes2));
+        w.Offset16(classDef2 == 0 ? null : LayoutCommon.WriteClassDef(graph, info0.Seconds.Entries));
         w.U16(rows.Count);
         w.U16(classes2.Count);
         foreach ((int t, int c1) in rows)
