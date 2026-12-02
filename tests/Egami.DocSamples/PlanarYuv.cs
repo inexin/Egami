@@ -1,3 +1,4 @@
+using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Jpeg;
 using Egami.Operations;
@@ -199,5 +200,21 @@ public class PlanarYuv
         #endregion
 
         Assert.Equal(640, center.Width);
+    }
+
+    [Fact]
+    public void ToneMap()
+    {
+        #region tone-map
+        // A 10-bit HDR frame: BT.2020 primaries and the PQ curve (code points 9, 16, 9), as a video track's color says.
+        using YuvRaster<ushort> frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);
+        frame.Metadata.CodePoints = new ColorCodePoints(9, 16, 9, false);
+        frame.Metadata.Hdr = new HdrMetadata { MaxContentLightLevel = 1000 };
+
+        // 8-bit SDR in BT.709 at the same chroma format, ready for an 8-bit encoder, with no RGB raster in between.
+        using YuvRaster<byte> sdr = frame.ToneMap();
+        #endregion
+
+        Assert.Equal(YuvColor.Bt709Limited, sdr.Color);
     }
 }

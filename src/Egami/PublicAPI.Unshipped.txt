@@ -79,3 +79,4 @@ override Egami.Operations.InpaintOptions.GetHashCode() -> int
 override Egami.Operations.InpaintOptions.ToString() -> string!
 static Egami.Operations.InpaintOptions.operator !=(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
 static Egami.Operations.InpaintOptions.operator ==(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+Egami.YuvRaster.ToneMap(Egami.Colors.ColorCodePoints? source = null, Egami.Colors.HdrMetadata? hdr = null, Egami.Colors.ColorTransformOptions? options = null) -> Egami.YuvRaster<byte>!

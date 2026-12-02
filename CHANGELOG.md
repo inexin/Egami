@@ -92,6 +92,9 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `YuvRaster.ToneMap` turns PQ or HLG planes, such as 10-bit HDR video frames, into 8-bit SDR BT.709 planes at the same
+  chroma format with no RGB raster in between: the same steps as `ConvertColor` to sRGB (BT.2390 tone mapping by default, the
+  hue-keeping gamut clip), within one level of converting through `Rgba16` and back, and 3.9 to 19 times faster on one thread.
 - The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
   codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
   `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
