@@ -372,7 +372,11 @@ for (int i = 0; i &lt; 60; i++)
 
 encoder.Flush();
 muxer.Finish();
-</code></pre><h2 id="threads-and-repeatability">Threads and repeatability</h2>
+</code></pre>
+<p>The 25 frames of lookahead are held as 8-bit 4:2:0 copies, in VP8, VP9, AV1, H.264 and HEVC alike: about 3 MB a frame at 1080p,
+so roughly 80 MB an encoder, besides the pictures it predicts from. <code>LatencyMode.Realtime</code> holds none. Each frame is copied in
+as it is sent, so the caller's frame can be reused or disposed as soon as <code>WriteFrame</code> or <code>Send</code> returns.</p>
+<h2 id="threads-and-repeatability">Threads and repeatability</h2>
 <p>The output depends only on the frames and the options, never on the number of threads or the machine, so a test can compare
 hashes. <code>EgamiContext.MaxParallelism</code> on the <code>MediaContext</code> sets how many threads the encoder uses. VP9's tile columns depend
 on the frame width and <code>Vp9EncoderOptions.TileColumns</code>, never on the threads; AV1's are one per 4096 samples of width, so

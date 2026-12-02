@@ -76894,6 +76894,12 @@ references:
   commentId: F:Egami.Operations.InpaintMethod.Fast
   fullName: Egami.Operations.InpaintMethod.Fast
   nameWithType: InpaintMethod.Fast
+- uid: Egami.Operations.InpaintMethod.Patch
+  name: Patch
+  href: api/Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Patch
+  commentId: F:Egami.Operations.InpaintMethod.Patch
+  fullName: Egami.Operations.InpaintMethod.Patch
+  nameWithType: InpaintMethod.Patch
 - uid: Egami.Operations.InpaintOptions
   name: InpaintOptions
   href: api/Egami.Operations.InpaintOptions.html
@@ -76939,6 +76945,19 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.InpaintOptions.Method
   nameWithType: InpaintOptions.Method
+- uid: Egami.Operations.InpaintOptions.PatchSize
+  name: PatchSize
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_PatchSize
+  commentId: P:Egami.Operations.InpaintOptions.PatchSize
+  fullName: Egami.Operations.InpaintOptions.PatchSize
+  nameWithType: InpaintOptions.PatchSize
+- uid: Egami.Operations.InpaintOptions.PatchSize*
+  name: PatchSize
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_PatchSize_
+  commentId: Overload:Egami.Operations.InpaintOptions.PatchSize
+  isSpec: "True"
+  fullName: Egami.Operations.InpaintOptions.PatchSize
+  nameWithType: InpaintOptions.PatchSize
 - uid: Egami.Operations.InpaintOptions.Radius
   name: Radius
   href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_Radius
@@ -76952,6 +76971,19 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.InpaintOptions.Radius
   nameWithType: InpaintOptions.Radius
+- uid: Egami.Operations.InpaintOptions.SearchRadius
+  name: SearchRadius
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_SearchRadius
+  commentId: P:Egami.Operations.InpaintOptions.SearchRadius
+  fullName: Egami.Operations.InpaintOptions.SearchRadius
+  nameWithType: InpaintOptions.SearchRadius
+- uid: Egami.Operations.InpaintOptions.SearchRadius*
+  name: SearchRadius
+  href: api/Egami.Operations.InpaintOptions.html#Egami_Operations_InpaintOptions_SearchRadius_
+  commentId: Overload:Egami.Operations.InpaintOptions.SearchRadius
+  isSpec: "True"
+  fullName: Egami.Operations.InpaintOptions.SearchRadius
+  nameWithType: InpaintOptions.SearchRadius
 - uid: Egami.Operations.LensBlurOptions
   name: LensBlurOptions
   href: api/Egami.Operations.LensBlurOptions.html

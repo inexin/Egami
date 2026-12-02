@@ -141,6 +141,9 @@ foreach (VideoFrame&lt;Rgba8&gt; frame in reader.ReadFrames&lt;Rgba8&gt;())
     }
 }
 </code></pre>
+<p><code>VideoReader.Open(Stream)</code> and <code>MediaFile.Probe(Stream)</code> read a stream that cannot seek too, forwards only; <code>Seek</code> needs one
+that can. <code>VideoReader.OpenAsync(Stream)</code> and <code>MediaFile.ProbeAsync(Stream)</code> first copy a stream that is not a <code>FileStream</code> or
+<code>MemoryStream</code> whole into memory, so for a large cloud input run the synchronous forms with <code>Task.Run</code> instead.</p>
 <p><code>ReadFrame</code> and <code>ReadFrames</code> without a pixel type give a <code>YuvVideoFrame</code>: the codec's own planes as a <code>YuvRaster</code>, at the
 stream's subsampling and bit depth, with no conversion. Both kinds of frame are a <code>VideoFrame</code>, which is what encoders and
 writers take.</p>
@@ -179,7 +182,12 @@ reader.Seek(MediaTime.FromSeconds(0.5), SeekMode.Keyframe);
 using YuvVideoFrame keyframe = reader.ReadFrame()!;
 </code></pre><h2 id="writing-a-clip">Writing a clip</h2>
 <p><code>VideoWriter</code> encodes images or frames into a file or stream; <code>VideoWriterOptions</code> sets the codec, the frame rate (a
-<code>Rational</code>), the quality, the chroma format, the metadata and other tracks to copy in.</p>
+<code>Rational</code>), the quality, the chroma format, the metadata and other tracks to copy in. The picture size comes from the first
+frame: a later frame of another size throws <code>ArgumentException</code>, and H.264 and HEVC need an even width and height. To scale
+decoded frames to one size without converting them to RGB, use <code>YuvRaster.Resize</code> or <code>ResizeTo</code> (see
+<a href="planar-yuv.html#crop-and-resize">Planar YUV</a>). <code>WriteFrame</code> copies the frame into the encoder before it returns, so one decoded
+frame can go to several writers; dispose it after the last. <a href="transcoding-pipelines.html">Transcoding pipelines</a> puts these
+together.</p>
 <pre><code class="lang-csharp">// Images into a Motion JPEG clip; the container comes from the extension.
 VideoWriterOptions options = new() { Codec = VideoCodecs.MotionJpeg, FrameRate = new Rational(25, 1), Quality = 85 };
 using (VideoWriter writer = VideoWriter.Create(&quot;duck.mkv&quot;, options))
@@ -190,9 +198,9 @@ using (VideoWriter writer = VideoWriter.Create(&quot;duck.mkv&quot;, options))
     }
 }
 
-// Or into a stream, in a format by name.
-using MemoryStream avi = new();
-using (VideoWriter writer = VideoWriter.Create(avi, &quot;avi&quot;, options, leaveOpen: true))
+// Or into a stream, in a format by name: here MP4, as an upload stream or an HTTP response would take it.
+using MemoryStream mp4 = new();
+using (VideoWriter writer = VideoWriter.Create(mp4, &quot;mp4&quot;, options, leaveOpen: true))
 {
     writer.WriteFrame(duck);
 }
@@ -302,8 +310,11 @@ finally
 </code></pre>
 <p>Both jobs also take a <code>Stream</code> in and a <code>Stream</code> out, with the output container named, so they can read from and write to
 cloud storage without a local copy. The input may be non-seekable; only MP4 files with moov after the media need a seekable
-one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, MP4 keeps its media in a temporary file and
-writes moov first, and AVI needs a seekable stream (<code>NotSupportedException</code> otherwise). <code>leaveOpen</code> keeps both streams open.
+one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, and AVI needs a seekable stream
+(<code>NotSupportedException</code> otherwise). MP4 is written fragmented there, with an mp4-fragmented warning; for flat MP4 with moov
+first (fast start), as progressive playback in Safari wants, register <code>new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }</code>
+with <code>MediaContext.WithContainer</code>, which keeps the media in a temporary file until the end (see
+<a href="streaming-mp4.html#forward-only-streams">Streaming MP4</a>). <code>leaveOpen</code> keeps both streams open.
 The jobs are synchronous and block a thread while the network is slow; run them with <code>Task.Run</code> to keep a UI responsive.</p>
 <pre><code class="lang-csharp">// Any Stream works, seekable or not: a cloud blob's read and upload streams, an HTTP response body, a pipe.
 // Files stand in for them here.

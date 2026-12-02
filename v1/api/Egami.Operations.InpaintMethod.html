@@ -122,6 +122,12 @@ Enum InpaintMethod  <a class="header-action link-secondary" title="View source" 
   <dd><p>Telea's fast marching method: the hole fills from its edge inward, each pixel from the known pixels around it, so lines
 and smooth shading carry on into it. Fast, and best for thin holes: scratches, wires, text, dust and small blemishes.</p>
 </dd>
+    <dt id="Egami_Operations_InpaintMethod_Patch"><code>Patch = 1</code></dt>
+  
+  <dd><p>Criminisi, Pérez and Toyama's exemplar-based method: the hole fills patch by patch, each copied from the best-matching
+patch of the known picture, edges first, so texture and structure carry on into it. Slower than <a class="xref" href="Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Fast">Fast</a>, and
+best for wide holes: removed objects, people, signs and large blemishes.</p>
+</dd>
   </dl>
 
   <h2 id="Egami_Operations_InpaintMethod_examples">Examples</h2>

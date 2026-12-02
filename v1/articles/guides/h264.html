@@ -189,7 +189,15 @@ using (VideoWriter writer = VideoWriter.Create(&quot;duck.mp4&quot;, options))
 
 // Expert settings: Constrained Baseline (CAVLC) at level 3.0 for the simplest players.
 VideoWriterOptions baseline = options with { H264 = new H264EncoderOptions { Profile = H264Profile.ConstrainedBaseline, Level = 30, Entropy = H264EntropyCoder.Cavlc } };
-</code></pre><h3 id="compression-and-speed">Compression and speed</h3>
+</code></pre><h3 id="quality-and-x264-crf">Quality and x264 CRF</h3>
+<p><code>Quality</code> sets the base QP as 51 − 0.56 × <code>Quality</code>, rounded, so x264's CRF 21 is about <code>Quality</code> 54 and CRF 23 about 50.
+This maps the base QP only: Egami's rate control then varies it by frame type and content in its own way, so files are not
+the same size or quality as x264's at that CRF. <code>RateControlMode.Quantizer</code> with <code>Quantizer</code> (0 to 51) codes every picture at
+one fixed QP.</p>
+<p>In <code>LatencyMode.Quality</code> the encoder holds up to 25 frames ahead as 8-bit 4:2:0 copies, about 3 MB each at 1080p, so a
+1080p writer needs roughly 80 MB for them; <code>LatencyMode.Realtime</code> holds none. See
+<a href="transcoding-pipelines.html">Transcoding pipelines</a> for one input encoded at several sizes.</p>
+<h3 id="compression-and-speed">Compression and speed</h3>
 <p>The encoder is measured against x264 0.164 on four Xiph test clips (crowd_run, ducks_take_off, park_joy and old_town_cross at
 720p, 50 frames a second), both tuned for PSNR. At effort 4 it needs 3 to 6 % more bits than x264's medium preset for the same
 PSNR (4.0 % on average, 60 frames), between what x264's fast and medium presets give. On eight clips (those four, and johnny,

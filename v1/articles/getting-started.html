@@ -103,7 +103,8 @@ image.Apply(ops =&gt; ops.Fit(200, 200));
 image.Save(&quot;duck-small.jpg&quot;);
 </code></pre>
 <p><code>Raster.Load</code> detects the format from the file's first bytes and returns a <code>Raster</code> in the pixel type that holds the file without
-loss. <code>Apply</code> runs a chain of operations in place. <code>Save</code> picks the writer from the file extension.</p>
+loss. <code>Apply</code> runs a chain of operations in place. <code>Save</code> picks the writer from the file extension; to save to a stream, name
+the format, as in <code>image.Save(stream, &quot;png&quot;)</code> (see <a href="#choosing-a-format">Choosing a format</a>).</p>
 <h2 id="pixel-types">Pixel types</h2>
 <p>A raster is a grid of one pixel type, such as <code>Rgba8</code> (8-bit red, green, blue and alpha) or <code>Gray16</code>. Ask for the type you want
 to work in, and rows come back as spans of it.</p>
@@ -231,6 +232,10 @@ image.Save(&quot;duck-copy.qoi&quot;);
 // ...or name the format, with its options.
 using FileStream output = File.Create(&quot;duck-q90.jpg&quot;);
 image.Save(output, Egami.Formats.Jpeg.JpegFormat.Info, new Egami.Formats.Jpeg.JpegWriterOptions { Quality = 90 });
+
+// Any stream works, such as an upload or an HTTP response; name the format, since a stream has no extension.
+using MemoryStream response = new();
+image.Save(response, &quot;png&quot;);
 
 // Loading never looks at the extension: the format is detected from the first bytes.
 RasterInfo info = Raster.Probe(&quot;duck.png&quot;);

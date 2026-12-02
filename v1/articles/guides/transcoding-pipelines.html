@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Transcoding pipelines | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Transcoding pipelines | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/transcoding-pipelines.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="transcoding-pipelines">Transcoding pipelines</h1>
+
+<p>A service that turns uploaded videos into web renditions reads each upload once and writes several things from it: the video at
+two or three sizes, the sound copied as it is, and a poster image. This page builds that pipeline from Egami.Video's parts, for
+streams such as cloud blobs, with no local copy of the input or the outputs.</p>
+<h2 id="the-whole-pipeline">The whole pipeline</h2>
+<pre><code class="lang-csharp">// One pass over one input stream: a video in, the same video at two sizes out as H.264 MP4 with the audio copied, and a
+// PNG poster. The input is read forwards once; the outputs may be upload streams that cannot seek.
+internal static void Transcode(
+    Stream input, Stream largeOutput, Stream smallOutput, Stream posterOutput,
+    IProgress&lt;double&gt;? progress, Action&lt;MediaWarning&gt;? warnings, CancellationToken cancellationToken)
+{
+    // WithH264() and WithHevc() add those decoders. TempFile keeps a forward-only output flat MP4 with moov first (fast
+    // start), the media staged in a temporary file; without it MP4 is written fragmented there.
+    MediaContext context = (MediaContext.Default with { Warnings = warnings })
+        .WithH264()
+        .WithHevc()
+        .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+
+    using IDemuxer demuxer = MediaFile.OpenDemuxer(input, context, leaveOpen: true);
+    VideoTrackInfo video = demuxer.Info.VideoTrack ?? throw new InvalidDataException(&quot;The file has no video.&quot;);
+    AudioTrackInfo? audio = demuxer.Info.Tracks.OfType&lt;AudioTrackInfo&gt;().FirstOrDefault();
+    double duration = demuxer.Info.Duration?.Seconds ?? 0;
+
+    // The audio track is copied as it is, numbered 1 in the outputs; the video is numbered after it. MP4 holds AAC, MP3,
+    // Opus, FLAC, ALAC, AC-3, E-AC-3, Vorbis and PCM; any other audio throws at the first WriteFrame.
+    VideoWriterOptions options = new()
+    {
+        Codec = H264Codec.Instance,
+        FrameRate = video.FrameRate ?? new Rational(30, 1), // Frames keep their own timestamps, on a 1/FrameRate clock.
+        Quality = 54, // About x264's CRF 21.
+        OtherTracks = audio is null ? [] : [audio with { Number = 1 }],
+        CancellationToken = cancellationToken,
+    };
+    using VideoWriter large = VideoWriter.Create(largeOutput, &quot;mp4&quot;, options, context, leaveOpen: true);
+    using VideoWriter small = VideoWriter.Create(smallOutput, &quot;mp4&quot;, options, context, leaveOpen: true);
+
+    // Width and Height are the coded size; a phone video stored sideways is shown turned by its Orientation. The writer
+    // has no rotation flag, so frames are turned upright here. Sizes keep the aspect ratio and are even, as H.264 needs.
+    bool turned = video.Orientation is not (ImageOrientation.Normal or ImageOrientation.Unknown);
+    bool transposed = video.Orientation &gt;= ImageOrientation.Transpose;
+    (int shownWidth, int shownHeight) = transposed ? (video.Height, video.Width) : (video.Width, video.Height);
+    (int Width, int Height) Fit(int width) =&gt; (width, (int)Math.Round(width * (double)shownHeight / shownWidth / 2) * 2);
+    (int largeWidth, int largeHeight) = Fit(128);
+    (int smallWidth, int smallHeight) = Fit(64);
+    YuvRaster? largePlanes = null;
+    YuvRaster? smallPlanes = null;
+    bool posterDone = false;
+
+    // A writer starts its file with its first frame, so audio waits until then.
+    Queue&lt;EncodedPacket&gt; waitingAudio = new();
+    using IVideoDecoder decoder = VideoCodecs.CreateDecoder(video, context: context);
+    try
+    {
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (packet.TrackNumber == video.Number)
+            {
+                using (packet)
+                {
+                    decoder.Send(packet);
+                }
+
+                ReceiveFrames();
+            }
+            else if (packet.TrackNumber == audio?.Number)
+            {
+                packet.TrackNumber = 1;
+                waitingAudio.Enqueue(packet);
+                WriteAudio();
+            }
+            else
+            {
+                packet.Dispose();
+            }
+        }
+
+        decoder.Flush();
+        ReceiveFrames();
+        WriteAudio();
+        large.Finish();
+        small.Finish();
+        progress?.Report(1);
+    }
+    finally
+    {
+        largePlanes?.Dispose();
+        smallPlanes?.Dispose();
+        while (waitingAudio.TryDequeue(out EncodedPacket? packet))
+        {
+            packet.Dispose();
+        }
+    }
+
+    void ReceiveFrames()
+    {
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            using (frame)
+            {
+                // PQ (16) and HLG (18) are HDR; above 8 bits the encoder would convert without tone mapping.
+                bool hdr = frame.Color?.TransferCharacteristics is 16 or 18;
+                if (turned || hdr || frame.Raster.BitDepth &gt; 8)
+                {
+                    // One RGB step: tone mapped to SDR (BT.2390) by the conversion to sRGB, turned upright, then scaled.
+                    using Raster&lt;Rgb8&gt; rgb = frame.ToRaster&lt;Rgb8&gt;(ColorProfile.Srgb);
+                    rgb.Metadata.Exif ??= new ExifData();
+                    rgb.Metadata.Exif.Orientation = video.Orientation;
+                    rgb.Apply(x =&gt; x.AutoOrient(), cancellationToken);
+                    SavePoster(rgb);
+                    using Raster&lt;Rgb8&gt; largeRgb = rgb.Derive(x =&gt; x.Resize(largeWidth, largeHeight), cancellationToken);
+                    using Raster&lt;Rgb8&gt; smallRgb = rgb.Derive(x =&gt; x.Resize(smallWidth, smallHeight), cancellationToken);
+                    large.WriteFrame(largeRgb, frame.Timestamp);
+                    small.WriteFrame(smallRgb, frame.Timestamp);
+                }
+                else
+                {
+                    if (!posterDone)
+                    {
+                        using Raster&lt;Rgb8&gt; rgb = frame.ToRaster&lt;Rgb8&gt;();
+                        SavePoster(rgb);
+                    }
+
+                    // 8-bit SDR planes are scaled as they are, with no RGB step, into one raster per size, made at the
+                    // first frame and reused.
+                    if (largePlanes is null)
+                    {
+                        largePlanes = frame.Raster.Resize(largeWidth, largeHeight);
+                        smallPlanes = frame.Raster.Resize(smallWidth, smallHeight);
+                    }
+                    else
+                    {
+                        frame.Raster.ResizeTo(largePlanes);
+                        frame.Raster.ResizeTo(smallPlanes!);
+                    }
+
+                    // WriteFrame copies the planes into the encoder before it returns, so they can be reused at once.
+                    large.WriteFrame(largePlanes, frame.Timestamp);
+                    small.WriteFrame(smallPlanes!, frame.Timestamp);
+                }
+
+                if (duration &gt; 0)
+                {
+                    progress?.Report(Math.Clamp(frame.Timestamp.Seconds / duration, 0, 0.99));
+                }
+            }
+        }
+
+        WriteAudio();
+    }
+
+    void SavePoster(Raster&lt;Rgb8&gt; picture)
+    {
+        if (!posterDone)
+        {
+            picture.Save(posterOutput, &quot;png&quot;);
+            posterDone = true;
+        }
+    }
+
+    void WriteAudio()
+    {
+        if (large.FrameCount == 0)
+        {
+            return;
+        }
+
+        while (waitingAudio.TryDequeue(out EncodedPacket? packet))
+        {
+            using (packet)
+            {
+                large.WritePacket(packet);
+                small.WritePacket(packet);
+            }
+        }
+    }
+}
+</code></pre>
+<p>The steps:</p>
+<ul>
+<li><code>MediaFile.OpenDemuxer(Stream)</code> reads packets from the input, forwards only. A cloud blob's read stream (<code>OpenRead</code>) can
+seek, but a stream that cannot works too, except an MP4 file whose moov comes after the media.</li>
+<li><code>VideoCodecs.CreateDecoder</code> decodes the video track. H.264 and HEVC need their packages, registered with <code>WithH264()</code> and
+<code>WithHevc()</code>; VP8, VP9, AV1 and Motion JPEG need nothing.</li>
+<li><code>YuvRaster.ResizeTo</code> scales each decoded frame's planes into a raster made once per size, with no RGB conversion (see
+<a href="planar-yuv.html#crop-and-resize">Planar YUV</a>). H.264 needs an even width and height, so the sample computes the height from
+the shown aspect ratio and rounds it to an even number.</li>
+<li><code>VideoWriter.Create(Stream, &quot;mp4&quot;, ...)</code> with <code>H264Codec.Instance</code> encodes each size. <code>Quality</code> 54 is about x264's CRF 21
+(see <a href="h264.html#quality-and-x264-crf">H.264</a>).</li>
+<li><code>OtherTracks</code> declares the source's audio track in each output, renumbered as 1, and <code>WritePacket</code> copies its packets, with
+<code>TrackNumber</code> set to match. A writer opens its file at the first frame, which sets the picture size, and <code>WritePacket</code> throws
+before that, so the sample holds audio packets in a queue until the first frame is written.</li>
+<li>The poster is the first frame converted with <code>ToRaster&lt;Rgb8&gt;()</code> and saved with <code>Raster.Save(Stream, &quot;png&quot;)</code>.</li>
+<li>Each decoded frame feeds both writers. <code>WriteFrame</code> copies the frame into the encoder's own picture before it returns, so the
+same frame, or the same reused raster, can go to any number of writers; dispose the frame after the last <code>WriteFrame</code>.</li>
+<li>Progress is the last frame's timestamp over <code>MediaInfo.Duration</code>, reported by hand, since only <code>MediaFile</code>'s jobs report
+<code>MediaProgress</code>.</li>
+<li><code>VideoWriterOptions.CancellationToken</code> stops the H.264 encoder within a row of blocks; the read loop checks it between
+packets. A cancelled writer leaves its output unfinished.</li>
+</ul>
+<p>The MP4 format is registered as <code>new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }</code>. An upload stream cannot seek
+and read back, so by default Egami writes fragmented MP4 there, with an mp4-fragmented warning (see
+<a href="streaming-mp4.html#forward-only-streams">Streaming MP4</a>). <code>TempFile</code> writes flat MP4 with moov first (fast start), which
+progressive playback in Safari and some older players wants; the media waits in a temporary file meanwhile.</p>
+<h2 id="why-not-videoreader-or-mediafiletranscode">Why not VideoReader or MediaFile.Transcode</h2>
+<p><code>VideoReader</code> decodes one video track and skips every other packet, so the sound would need a second pass over the input. One
+pass over one stream needs the demuxer and decoder loop above. <code>MediaFile.Transcode</code> encodes the audio again and copies the
+video, so it does not resize or re-encode video.</p>
+<h2 id="turned-and-hdr-video">Turned and HDR video</h2>
+<p>Phone videos are often stored sideways, with a display matrix that says how to turn them: <code>MediaFile.Probe</code> gives it as
+<code>VideoTrackInfo.Orientation</code>, and <code>Width</code> and <code>Height</code> are the coded size, before turning. <code>VideoReaderOptions.AutoOrient</code> turns
+only the RGB frames of <code>VideoReader.ReadFrames&lt;TPixel&gt;</code>; YUV frames, and frames from a decoder you drive yourself, come out as
+coded. <code>VideoWriter</code> cannot write a rotation flag, so the sample turns such frames upright: it sets the raster's EXIF
+orientation from the track and applies <code>AutoOrient</code>, as <code>VideoReader</code> does.</p>
+<p>A 10-bit HDR frame (PQ or HLG) written straight to H.264 is converted to 8-bit SDR without tone mapping, so it looks washed out.
+<code>YuvVideoFrame.ToRaster&lt;Rgb8&gt;(ColorProfile.Srgb)</code> tone maps it (BT.2390 by default, see
+<a href="video.html#hdr">HDR</a>). The sample takes one RGB step for such frames, and for turned ones: convert, turn, then scale. 8-bit SDR
+frames that need no turning stay in YUV.</p>
+<h2 id="timestamps-and-frame-rate">Timestamps and frame rate</h2>
+<p><code>WriteFrame(raster, timestamp)</code> keeps each frame's own timestamp, rescaled to a clock of 1/<code>FrameRate</code> and rounded to the
+nearest tick, so variable frame rate video does not drift: a frame is at most half a tick off. Two frames that round to the same
+tick are both written with the same timestamp, and the second is shown for no time. Set <code>FrameRate</code> to the source's nominal
+rate or higher, such as 60 for phone video that varies up to 60 frames a second.</p>
+<h2 id="audio-in-mp4">Audio in MP4</h2>
+<p>MP4 holds AAC, MP3, Opus, FLAC, ALAC, AC-3, E-AC-3, Vorbis and PCM, so most sources' audio copies as it is; AAC plays
+everywhere. A track MP4 cannot hold throws <code>NotSupportedException</code> at the first <code>WriteFrame</code>, where the writer opens the file.
+To change the codec instead, decode the audio and encode it with <code>VideoWriterOptions.AudioCodec = AudioCodecs.Aac</code> and
+<code>WriteAudio</code> (see <a href="aac-encoding.html">Encoding AAC</a>).</p>
+<h2 id="memory-and-temporary-files">Memory and temporary files</h2>
+<ul>
+<li>An H.264, HEVC, VP8, VP9 or AV1 encoder in <code>LatencyMode.Quality</code>, the default, looks 25 frames ahead and holds them as 8-bit
+4:2:0 copies: about 3 MB a frame at 1080p, so roughly 80 MB a 1080p writer, plus the few pictures it predicts from. HEVC
+Main 10 from frames other than 8-bit 4:2:0 planes keeps a 10-bit copy of each as well.
+<code>LatencyMode.Realtime</code> holds none, at a cost in compression.</li>
+<li>An MP4 written with <code>TempFile</code> keeps its media in a temporary file and only the index in memory. AIFF and CAF written to a
+stream that cannot seek use a temporary file in the same way. The file is made in <code>Path.GetTempPath()</code> (<code>TMPDIR</code> on Linux and
+macOS, <code>TEMP</code> on Windows), grows to the size of the encoded media, and is deleted when it is closed; there is no setting for
+another folder.</li>
+<li><code>MediaFile.ProbeAsync(Stream)</code> and <code>VideoReader.OpenAsync(Stream)</code> copy a stream that is not a <code>FileStream</code> or
+<code>MemoryStream</code> whole into memory first. For large cloud inputs, run <code>MediaFile.Probe(Stream)</code>, <code>VideoReader.Open(Stream)</code> or
+<code>MediaFile.OpenDemuxer(Stream)</code> with <code>Task.Run</code>.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/transcoding-pipelines.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

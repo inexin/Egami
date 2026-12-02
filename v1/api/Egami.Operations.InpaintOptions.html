@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class InpaintOptions | Egami ">
       
-      <meta name="description" content="How  fills a hole. The defaults suit scratches, wires and text a few pixels wide.">
+      <meta name="description" content="How  fills a hole. The defaults, the fast method with a radius of 5, suit scratches, wires and text a few pixels wide;  suits removed objects.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -97,8 +97,8 @@ Class InpaintOptions  <a class="header-action link-secondary" title="View source
   <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>How <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Inpaint_Egami_Operations_Mask_Egami_Operations_InpaintOptions_">Inpaint(Mask, InpaintOptions?)</a> fills a hole. The defaults suit scratches, wires and text a few
-pixels wide.</p>
+  <div class="markdown summary"><p>How <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Inpaint_Egami_Operations_Mask_Egami_Operations_InpaintOptions_">Inpaint(Mask, InpaintOptions?)</a> fills a hole. The defaults, the fast method with a radius of 5,
+suit scratches, wires and text a few pixels wide; <a class="xref" href="Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Patch">Patch</a> suits removed objects.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -258,6 +258,39 @@ distance. Growing by a pixel or two takes in the soft or bright fringe a mask dr
 
 
 
+  <a id="Egami_Operations_InpaintOptions_PatchSize_" data-uid="Egami.Operations.InpaintOptions.PatchSize*"></a>
+
+  <h3 id="Egami_Operations_InpaintOptions_PatchSize" data-uid="Egami.Operations.InpaintOptions.PatchSize">
+  PatchSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/InpaintOptions.cs/#L34"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the side of the square patches <a class="xref" href="Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Patch">Patch</a> copies, in pixels: odd, 3 to 31, 9 by default. Make it a
+little larger than the texture's repeating element. <a class="xref" href="Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Fast">Fast</a> ignores it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int PatchSize { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Operations_InpaintOptions_Radius_" data-uid="Egami.Operations.InpaintOptions.Radius*"></a>
 
   <h3 id="Egami_Operations_InpaintOptions_Radius" data-uid="Egami.Operations.InpaintOptions.Radius">
@@ -272,6 +305,40 @@ radius smooths more and costs more, as the square of the radius.</p>
 
   <div class="codewrapper">
     <pre><code class="lang-csharp hljs">public int Radius { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Operations_InpaintOptions_SearchRadius_" data-uid="Egami.Operations.InpaintOptions.SearchRadius*"></a>
+
+  <h3 id="Egami_Operations_InpaintOptions_SearchRadius" data-uid="Egami.Operations.InpaintOptions.SearchRadius">
+  SearchRadius
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/InpaintOptions.cs/#L41"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how far from each patch, in pixels of the picture, <a class="xref" href="Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Patch">Patch</a> looks for one to copy: 0, the
+default, searches the whole picture. A limit keeps the fill to what lies nearby and saves time on large pictures.
+<a class="xref" href="Egami.Operations.InpaintMethod.html#Egami_Operations_InpaintMethod_Fast">Fast</a> ignores it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int SearchRadius { get; init; }</code></pre>
   </div>
 
 

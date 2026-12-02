@@ -12775,7 +12775,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Operations.InpaintOptions",
-      "Summary": "<p sourcefile=\"api/Egami.Operations.InpaintOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask%2cEgami.Operations.InpaintOptions)\" data-throw-if-not-resolved=\"false\"></xref> fills a hole. The defaults suit scratches, wires and text a few\npixels wide.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Operations.InpaintOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask%2cEgami.Operations.InpaintOptions)\" data-throw-if-not-resolved=\"false\"></xref> fills a hole. The defaults, the fast method with a radius of 5,\nsuit scratches, wires and text a few pixels wide; <xref href=\"Egami.Operations.InpaintMethod.Patch\" data-throw-if-not-resolved=\"false\"></xref> suits removed objects.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -22344,6 +22344,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/tracing.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/transcoding-pipelines.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/transcoding-pipelines.html"
         }
       },
       "version": ""

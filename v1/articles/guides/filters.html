@@ -157,7 +157,7 @@ using Raster embossed = photo.Derive(ops =&gt; ops.Convolve(emboss, EdgeMode.Cla
 </tr>
 <tr>
 <td><code>Inpaint(mask, options)</code></td>
-<td>Fills the pixels a mask covers from those around them: scratches, wires, text, blemishes</td>
+<td>Fills the pixels a mask covers from those around them (scratches, wires, text, blemishes), or with patches of the picture (objects)</td>
 </tr>
 </tbody>
 </table>
@@ -200,12 +200,23 @@ direction the fill travels. It suits thin holes best; on a wide one, textures gi
 <pre><code class="lang-csharp">// Remove a scratch: white in the mask marks the pixels to fill. Grow takes in a pixel of fringe the mask missed.
 photo.Apply(ops =&gt; ops.Inpaint(new Mask(scratch), new InpaintOptions { Radius = 5, Grow = 1 }), Ct);
 </code></pre>
+<p><code>InpaintMethod.Patch</code> is Criminisi, Pérez and Toyama's exemplar-based method (2004), for wider holes: removing a person, a
+sign or a logo. The hole fills from its edge inward, one patch of <code>PatchSize</code> pixels square at a time, the edge pixel first where
+a strong line meets the hole and where more of the patch is known, and each patch copies the unknown part from the wholly known
+patch whose known part matches it best. Texture repeats and lines carry on into the hole, where the fast method would smooth them
+away. The search runs coarse to fine: on a small copy of the picture it compares every patch (or those within <code>SearchRadius</code>),
+and on each larger copy only a few pixels around the match found on the smaller one, so a 1 % hole in a 12 MP photo fills in
+well under a second. A larger patch keeps bigger structures together; a smaller one follows detail. Where no patch of the
+picture is wholly known, the fast method fills instead.</p>
+<pre><code class="lang-csharp">// Remove an object: patches copied from the rest of the picture carry its texture and edges across the hole.
+photo.Apply(ops =&gt; ops.Inpaint(new Mask(blot), new InpaintOptions { Method = InpaintMethod.Patch, PatchSize = 9 }), Ct);
+</code></pre>
 <p>Any coverage above 0 makes a pixel part of the hole; once filled, each pixel is mixed with its original by its coverage, so a
 soft mask edge blends, and pixels the mask does not cover never change. <code>Grow</code> widens the hole first, to take in the fringe a
-mask drawn tight to an object leaves. Each connected part of the hole fills on its own from what is around it, so parts fill in
-parallel and the result is the same at any thread count. Filling works on premultiplied values, alpha included, so transparent
-surroundings don't bleed their hidden color in. A mask over the whole picture leaves it unchanged, as nothing is known to fill
-from. On the command line it is the <code>inpaint</code> step: <code>egami run in.jpg inpaint mask.png --radius 5 + save out.jpg</code>.</p>
+mask drawn tight to an object leaves. With the fast method each connected part of the hole fills on its own from what is around
+it, so parts fill in parallel and the result is the same at any thread count. Filling works on premultiplied values, alpha
+included, so transparent surroundings don't bleed their hidden color in. A mask over the whole picture leaves it unchanged, as
+nothing is known to fill from. On the command line it is the <code>inpaint</code> step: <code>egami run in.jpg inpaint mask.png --radius 5 + save out.jpg</code>, or <code>--method patch --patch-size 9</code> for the patch method.</p>
 <h2 id="directional-blurs">Directional blurs</h2>
 <p><code>MotionBlur</code> takes ImageMagick's parameters: 2⌈radius⌉ + 1 samples along <code>angle</code> (clockwise, y down), weighted by a Gaussian of
 <code>sigma</code>. Egami reads between pixels bilinearly where ImageMagick rounds to the nearest pixel, so diagonal streaks are smoother.
