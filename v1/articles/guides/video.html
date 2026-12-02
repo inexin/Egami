@@ -203,12 +203,13 @@ reader.Seek(MediaTime.FromSeconds(0.5), SeekMode.Keyframe);
 using YuvVideoFrame keyframe = reader.ReadFrame()!;
 </code></pre><h2 id="writing-a-clip">Writing a clip</h2>
 <p><code>VideoWriter</code> encodes images or frames into a file or stream; <code>VideoWriterOptions</code> sets the codec, the frame rate (a
-<code>Rational</code>), the quality, the chroma format, the metadata and other tracks to copy in. The picture size comes from the first
-frame: a later frame of another size throws <code>ArgumentException</code>, and H.264 and HEVC need an even width and height. To scale
-decoded frames to one size without converting them to RGB, use <code>YuvRaster.Resize</code> or <code>ResizeTo</code> (see
-<a href="planar-yuv.html#crop-and-resize">Planar YUV</a>). <code>WriteFrame</code> copies the frame into the encoder before it returns, so one decoded
-frame can go to several writers; dispose it after the last. <a href="transcoding-pipelines.html">Transcoding pipelines</a> puts these
-together.</p>
+<code>Rational</code>), the quality, the chroma format, the metadata and other tracks to copy in. <code>WritePacket</code> writes the packets of
+those other tracks, such as sound copied from a source; the file starts at the first frame, so packets written before it are
+copied and held until then. The picture size comes from the first frame: a later frame of another size throws
+<code>ArgumentException</code>, and H.264 and HEVC need an even width and height. To scale decoded frames to one size without converting
+them to RGB, use <code>YuvRaster.Resize</code> or <code>ResizeTo</code> (see <a href="planar-yuv.html#crop-and-resize">Planar YUV</a>). <code>WriteFrame</code> copies the
+frame into the encoder before it returns, so one decoded frame can go to several writers; dispose it after the last.
+<a href="transcoding-pipelines.html">Transcoding pipelines</a> puts these together.</p>
 <pre><code class="lang-csharp">// Images into a Motion JPEG clip; the container comes from the extension.
 VideoWriterOptions options = new() { Codec = VideoCodecs.MotionJpeg, FrameRate = new Rational(25, 1), Quality = 85 };
 using (VideoWriter writer = VideoWriter.Create(&quot;duck.mkv&quot;, options))

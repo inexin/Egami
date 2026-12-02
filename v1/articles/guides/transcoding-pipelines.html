@@ -276,8 +276,8 @@ the shown aspect ratio and rounds it to an even number.</li>
 <li><code>VideoWriter.Create(Stream, &quot;mp4&quot;, ...)</code> with <code>H264Codec.Instance</code> encodes each size. <code>Quality</code> 54 is about x264's CRF 21
 (see <a href="h264.html#quality-and-x264-crf">H.264</a>).</li>
 <li><code>OtherTracks</code> declares the source's audio track in each output, renumbered as 1, and <code>WritePacket</code> copies its packets, with
-<code>TrackNumber</code> set to match. A writer opens its file at the first frame, which sets the picture size, and <code>WritePacket</code> throws
-before that, so the sample holds audio packets in a queue until the first frame is written.</li>
+<code>TrackNumber</code> set to match. A writer opens its file at the first frame, which sets the picture size; packets written before it
+are copied and held by the writer until then.</li>
 <li>The poster is the first frame converted with <code>ToRaster&lt;Rgb8&gt;()</code> and saved with <code>Raster.Save(Stream, &quot;png&quot;)</code>.</li>
 <li>Each decoded frame feeds both writers. <code>WriteFrame</code> copies the frame into the encoder's own picture before it returns, so the
 same frame, or the same reused raster, can go to any number of writers; dispose the frame after the last <code>WriteFrame</code>.</li>
