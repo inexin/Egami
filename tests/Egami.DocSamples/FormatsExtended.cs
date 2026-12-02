@@ -1,6 +1,7 @@
 using Egami.Formats;
 using Egami.Formats.Extended;
 using Egami.Formats.Extended.Dds;
+using Egami.Formats.Extended.DjVu;
 using Egami.Formats.Extended.Dpx;
 using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.JpegLs;
@@ -855,6 +856,45 @@ public class FormatsExtended
     }
 
     private static int TypeSize(int type) => type switch { 3 => 2, 4 => 4, 5 or 10 => 8, _ => 1 };
+
+    [Fact]
+    public void DjVuLoad()
+    {
+        using SampleFiles files = new();
+
+        #region djvu-load
+        // A DjVu page loads as Gray8, black text on white; Probe gives the page count, and the page's rotation as Orientation.
+        EgamiContext context = EgamiContext.Default.WithDjVu();
+        RasterInfo info = Raster.Probe("book.djvu", context);
+        Console.WriteLine($"{info.Width}×{info.Height}, {info.ImageCount} pages");
+        using Raster page = Raster.Load("book.djvu", context);
+        page.Apply(ops => ops.AutoOrient());
+        page.Save("page1.png");
+        #endregion
+
+        Assert.Equal((640, 3), (page.Width, info.ImageCount));
+    }
+
+    [Fact]
+    public void DjVuPages()
+    {
+        using SampleFiles files = new();
+        EgamiContext context = EgamiContext.Default.WithDjVu();
+
+        #region djvu-pages
+        // DjVuReaderOptions.Page picks a page, from 0; LoadAll reads them all. DjVuDetails says which page each is and how its
+        // mask was coded.
+        using Raster second = Raster.Load("book.djvu", context, new DjVuReaderOptions { Page = 1 });
+        using RasterList pages = Raster.LoadAll("book.djvu", context);
+        foreach (Raster page in pages)
+        {
+            DjVuDetails details = (DjVuDetails)page.Metadata.FormatDetails!;
+            Console.WriteLine($"page {details.Page + 1}: {details.PageId}, {details.Mask}, {page.Metadata.Resolution?.X} dpi");
+        }
+        #endregion
+
+        Assert.Equal(("duck.djvu", 3), (((DjVuDetails)second.Metadata.FormatDetails!).PageId, pages.Count));
+    }
 
     [Fact]
     public void FitsLoad()
