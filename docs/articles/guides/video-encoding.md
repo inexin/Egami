@@ -157,6 +157,18 @@ hashes. `EgamiContext.MaxParallelism` on the `MediaContext` sets how many thread
 on the frame width and `Vp9EncoderOptions.TileColumns`, never on the threads; AV1's are one per 4096 samples of width, so
 frames up to 4K are one tile, and its threads help little within a frame.
 
+## Progress
+
+`VideoWriterOptions.Progress` takes an `IProgress<MediaProgress>`, reported in the same shape as `MediaFile.Remux` and
+`Transcode` report (see [Video](video.md#progress-cancellation-and-streams)): once the file starts at the first frame, then at
+most every 250 ms as packets are written, on the writing thread, then once more with `IsFinal` set when `Finish` completes.
+The reports count frames, packets and bytes written, with the newest timestamp written as `Position` and the speed. The writer
+cannot know how long the video will be, so `Fraction` is `null` unless `VideoWriterOptions.Duration` says, for example with the
+source's duration. An encoder in `LatencyMode.Quality` writes up to 25 frames behind the frames sent, so `Position` trails
+them. Without a handler, nothing is counted or timed.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoEncode.cs#video-encode-progress)]
+
 ## Stopping an encode
 
 `VideoWriterOptions.CancellationToken` (or `VideoEncoderOptions.CancellationToken` for an encoder of your own) stops an encode
