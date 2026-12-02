@@ -68,12 +68,13 @@ VP9's hidden and show-existing frames too. `SeekMode.Keyframe` stops at the keyf
 ## Writing a clip
 
 `VideoWriter` encodes images or frames into a file or stream; `VideoWriterOptions` sets the codec, the frame rate (a
-`Rational`), the quality, the chroma format, the metadata and other tracks to copy in. The picture size comes from the first
-frame: a later frame of another size throws `ArgumentException`, and H.264 and HEVC need an even width and height. To scale
-decoded frames to one size without converting them to RGB, use `YuvRaster.Resize` or `ResizeTo` (see
-[Planar YUV](planar-yuv.md#crop-and-resize)). `WriteFrame` copies the frame into the encoder before it returns, so one decoded
-frame can go to several writers; dispose it after the last. [Transcoding pipelines](transcoding-pipelines.md) puts these
-together.
+`Rational`), the quality, the chroma format, the metadata and other tracks to copy in. `WritePacket` writes the packets of
+those other tracks, such as sound copied from a source; the file starts at the first frame, so packets written before it are
+copied and held until then. The picture size comes from the first frame: a later frame of another size throws
+`ArgumentException`, and H.264 and HEVC need an even width and height. To scale decoded frames to one size without converting
+them to RGB, use `YuvRaster.Resize` or `ResizeTo` (see [Planar YUV](planar-yuv.md#crop-and-resize)). `WriteFrame` copies the
+frame into the encoder before it returns, so one decoded frame can go to several writers; dispose it after the last.
+[Transcoding pipelines](transcoding-pipelines.md) puts these together.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-write)]
 

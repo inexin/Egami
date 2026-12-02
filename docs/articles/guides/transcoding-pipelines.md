@@ -20,8 +20,8 @@ The steps:
 - `VideoWriter.Create(Stream, "mp4", ...)` with `H264Codec.Instance` encodes each size. `Quality` 54 is about x264's CRF 21
   (see [H.264](h264.md#quality-and-x264-crf)).
 - `OtherTracks` declares the source's audio track in each output, renumbered as 1, and `WritePacket` copies its packets, with
-  `TrackNumber` set to match. A writer opens its file at the first frame, which sets the picture size, and `WritePacket` throws
-  before that, so the sample holds audio packets in a queue until the first frame is written.
+  `TrackNumber` set to match. A writer opens its file at the first frame, which sets the picture size; packets written before it
+  are copied and held by the writer until then.
 - The poster is the first frame converted with `ToRaster<Rgb8>()` and saved with `Raster.Save(Stream, "png")`.
 - Each decoded frame feeds both writers. `WriteFrame` copies the frame into the encoder's own picture before it returns, so the
   same frame, or the same reused raster, can go to any number of writers; dispose the frame after the last `WriteFrame`.

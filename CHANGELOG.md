@@ -875,6 +875,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - `VideoWriterOptions.Orientation` writes a display orientation for the video track: the tkhd matrix in MP4 and QuickTime,
   flat and fragmented, as `VideoTrackInfo.Orientation` reads it back. Other containers write the frames as they are with an
   orientation-dropped warning.
+- `VideoWriter.WritePacket` before the first frame no longer throws `InvalidOperationException`: the packet is copied and
+  held until the first frame starts the file, then written ahead of the video, as `WriteAudio` already did. Packets of a
+  writer that gets no frame are dropped. `WritePacket` after `Finish` or `Dispose` throws `ObjectDisposedException`.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 

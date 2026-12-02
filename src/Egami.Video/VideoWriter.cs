@@ -33,6 +33,7 @@ public sealed class VideoWriter : IDisposable
     private readonly int _videoNumber;
     private readonly IAudioEncoder? _audio;
     private readonly Queue<EncodedPacket> _audioWaiting = new();
+    private readonly Queue<EncodedPacket> _packetsWaiting = new();
     private IVideoEncoder? _encoder;
     private IMuxer? _muxer;
 
@@ -247,16 +248,19 @@ public sealed class VideoWriter : IDisposable
 
     /// <summary>
     /// Writes a packet of one of <see cref="VideoWriterOptions.OtherTracks"/>, numbered as there. Keep packets roughly in
-    /// time order with the frames.
+    /// time order with the frames. The file starts at the first frame, which sets the picture size: packets written before it
+    /// are copied and held in memory until then, and dropped if no frame is ever written.
     /// </summary>
     /// <param name="packet">The packet. The caller keeps ownership.</param>
-    /// <exception cref="InvalidOperationException">No frame has been written yet, so the file is not started.</exception>
+    /// <exception cref="ObjectDisposedException">The writer has finished.</exception>
     public void WritePacket(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
+        ObjectDisposedException.ThrowIf(_finished, this);
         if (_muxer is null)
         {
-            throw new InvalidOperationException("Write the first frame before other packets: it sets the picture size.");
+            _packetsWaiting.Enqueue(packet.Clone());
+            return;
         }
 
         Mux(packet);
@@ -328,6 +332,11 @@ public sealed class VideoWriter : IDisposable
             _encoder?.Dispose();
             _audio?.Dispose();
             while (_audioWaiting.TryDequeue(out EncodedPacket? packet))
+            {
+                packet.Dispose();
+            }
+
+            while (_packetsWaiting.TryDequeue(out EncodedPacket? packet))
             {
                 packet.Dispose();
             }
@@ -415,6 +424,14 @@ public sealed class VideoWriter : IDisposable
         if (Turned && _muxer is not (Containers.Mp4.Mp4Muxer or Containers.Mp4.Mp4FragmentMuxer))
         {
             _context.Warnings?.Invoke(new MediaWarning("orientation-dropped", $"The container has no display orientation, so {_options.Orientation} is not written; only MP4 and QuickTime hold one. Turn the frames instead."));
+        }
+
+        while (_packetsWaiting.TryDequeue(out EncodedPacket? waiting))
+        {
+            using (waiting)
+            {
+                Mux(waiting);
+            }
         }
     }
 
