@@ -92,6 +92,8 @@ internal static class DngParser
             UnitHeight = Math.Max(unitHeight, 1),
             Offsets = offsets,
             Counts = counts,
+            RowInterleave = (int)Math.Clamp(ifd.Int(RawTags.RowInterleaveFactor, 1), 1, 1 << 16),
+            ColumnInterleave = (int)Math.Clamp(ifd.Int(RawTags.ColumnInterleaveFactor, 1), 1, 1 << 16),
             BigEndian = ifd.File.BigEndian,
         };
     }
@@ -274,6 +276,13 @@ internal static class DngParser
         }
 
         frame.Active = active;
+
+        // DNG's CFAPattern starts at the active area's top-left corner, as Adobe DNG Converter writes it when it pads a lossy
+        // JPEG XL mosaic by an odd number of columns; Egami keeps a pattern from the image's own top-left corner.
+        if (frame.Cfa is RawCfa stored && (active.X % stored.Columns != 0 || active.Y % stored.Rows != 0))
+        {
+            frame.Cfa = stored.Shift(stored.Columns - (active.X % stored.Columns), stored.Rows - (active.Y % stored.Rows));
+        }
 
         // The specification counts the deltas over the active area; a file that counts them over the whole image is read too.
         frame.BlackDeltaH = raw.Doubles(RawTags.BlackLevelDeltaH, sensor.Width) is { } dh && (dh.Length == active.Width || dh.Length == sensor.Width) ? dh : null;
