@@ -41,6 +41,19 @@ repeats the last good frame, and `Throw` throws.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-open-async)]
 
+`VideoReader.OpenAsync` and `MediaFile.ProbeAsync` take any stream. A `FileStream` or `MemoryStream` is opened on the thread
+pool. Any other stream, such as an upload or a network response, has its headers read asynchronously and only as far as
+detection, the headers and the first frame need, so no thread blocks on the network while it opens and a large file is not held
+in memory. On a seekable stream only those ranges are read, even when an MP4's moov follows its media. A forward-only stream is
+read up to the end of its headers, plus up to a few MB fetched ahead. After the open, `ReadFrame` and `ReadFrames` read the
+frames from the stream on their own thread, as the synchronous `Open` does.
+
+A forward-only MP4 whose moov follows its media cannot be read without seeking, so it is read whole into memory first, as
+every stream was before Egami.Video 1.4. To read any stream whole before decoding, copy it into a `MemoryStream` or a
+temporary file yourself and open that.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-open-async-stream)]
+
 ## Seeking
 
 `Seek` takes a `MediaTime` and lands on the frame shown at that time, decoding from the keyframe before it; it is exact over

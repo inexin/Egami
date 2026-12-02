@@ -121,6 +121,30 @@ public class Video
     }
 
     [Fact]
+    public async Task OpenAsyncStream()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Stream upload = new NetworkResponse(File.OpenRead("movie.webm"));
+
+        #region video-open-async-stream
+        // An upload or a network response: only the headers are read before the reader is returned, asynchronously, so a large
+        // file is not held in memory. The frames are then read from the stream as they are decoded.
+        using VideoReader reader = await VideoReader.OpenAsync(upload, cancellationToken: cancellationToken);
+        int frames = 0;
+        foreach (YuvVideoFrame frame in reader.ReadFrames())
+        {
+            using (frame)
+            {
+                frames++;
+            }
+        }
+        #endregion
+
+        Assert.True(frames > 0);
+    }
+
+    [Fact]
     public void Seek()
     {
         using SampleFiles files = new();
@@ -832,5 +856,47 @@ public class Video
         headers.Reset();
         using EncodedPacket first = demuxer.ReadPacket()!;
         Assert.Contains(headers.Describe(first), f => f.Name == "base_q_idx");
+    }
+
+    /// <summary>A stream that reads forward only, like a network response.</summary>
+    private sealed class NetworkResponse(Stream inner) : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
