@@ -835,6 +835,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
   `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
   unless `Mp4Format.NonSeekable` is `TempFile`.
+- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
+  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
+  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 
