@@ -92,3 +92,19 @@ JPEG decoder's own libjpeg-turbo color code.
 color stay. For now it is somewhat slower than resizing the same picture as `Rgba8`, whose resize has a faster horizontal
 pass. `ResizeTo` does the same into a raster you already have, so a player scales every frame into one raster. `Crop`
 must start on a chroma sample, so chroma is copied exactly.
+
+## Turn and mirror
+
+[!code-csharp[](../../../tests/Egami.DocSamples/PlanarYuv.cs#orient)]
+
+`Rotate` turns clockwise by multiples of 90° (negative turns counter-clockwise), `FlipHorizontal` and `FlipVertical` mirror,
+and `AutoOrient` turns a picture upright from the `ImageOrientation` it was stored with, as `RasterOps.AutoOrient` does for a
+`Raster`; pass a video track's `VideoTrackInfo.Orientation` to turn a phone's sideways frames before encoding. Each returns a
+new raster with the metadata's EXIF orientation set to Normal and its stored size updated.
+
+Luma and alpha move sample for sample, as do chroma for every flip and for quarter turns at 4:2:0, 4:4:4, 4:0:0 and 4:1:0.
+4:2:2 and 4:1:1 subsample across only, and no chroma format subsamples down only, so a quarter turn or transpose turns their
+chroma and then resamples it to the new size with `ResampleFilter.Bicubic`. Chroma siting is not changed, so at an odd width or
+height the chroma may shift by half a chroma sample. A 1080p 4:2:0 frame turns a quarter in about 1.1 ms on one machine, against
+about 6.5 ms to convert it to `Rgb8` and turn that; a 4:2:2 frame takes about 4.7 ms with the chroma resample, as long as the
+trip through `Rgb8` and back.

@@ -84,3 +84,11 @@ Egami.Operations.InpaintOptions.PatchSize.get -> int
 Egami.Operations.InpaintOptions.PatchSize.init -> void
 Egami.Operations.InpaintOptions.SearchRadius.get -> int
 Egami.Operations.InpaintOptions.SearchRadius.init -> void
+Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation orientation) -> Egami.YuvRaster!
+Egami.YuvRaster.FlipHorizontal() -> Egami.YuvRaster!
+Egami.YuvRaster.FlipVertical() -> Egami.YuvRaster!
+Egami.YuvRaster.Rotate(int degrees) -> Egami.YuvRaster!
+Egami.YuvRaster<TSample>.AutoOrient(Egami.Metadata.ImageOrientation orientation) -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.FlipHorizontal() -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.FlipVertical() -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster<TSample>.Rotate(int degrees) -> Egami.YuvRaster<TSample>!

@@ -150,6 +150,19 @@ public sealed record VideoEncoderOptions
     public LatencyMode LatencyMode { get; init; }
 
     /// <summary>
+    /// Gets how many frames a VP8, VP9, AV1, H.264 or HEVC encoder in <see cref="LatencyMode.Quality"/> holds ahead, from 0 to 25,
+    /// or <see langword="null"/> (the default) for the codec's own: 25, or 40 for AV1 with
+    /// <see cref="Av1EncoderOptions.Pyramid"/>. Each frame held is an 8-bit 4:2:0 copy, about 3 MB at 1080p, so fewer frames
+    /// save memory when many encoders run at once, at a cost in compression: scene cuts, B-frame runs, alternate references and
+    /// the macroblock tree see only as far ahead as the frames held, and packets come out that many frames behind. 0 holds none
+    /// and codes as <see cref="LatencyMode.Realtime"/> does. Other codecs hold no frames and ignore it.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/VideoEncode.cs" region="video-encode-lookahead"/>
+    /// </example>
+    public int? Lookahead { get; init; }
+
+    /// <summary>
     /// Gets the most frames from one keyframe to the next, or <see langword="null"/> for 10 seconds' worth. Keyframes also come
     /// at scene cuts unless <see cref="SceneCutKeyframes"/> is off, and where <see cref="EncodeFrameOptions.ForceKeyframe"/> asks.
     /// </summary>

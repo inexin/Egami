@@ -92,6 +92,10 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
+  mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
+  alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
+  subsamples down only. EXIF orientation ends Normal and the stored size follows.
 - The TIFF writer writes JPEG XL compression (`TiffCompression.JpegXl`, code 50002): each strip or tile a bare JPEG XL
   codestream of gray, RGB or RGBA at 8 or 16 bits or float, lossless by default and lossy at the new
   `TiffWriterOptions.JxlDistance`, at the new `TiffWriterOptions.JxlEffort` (1 to 10, default 5). CMYK is refused and `Reduce`
@@ -835,6 +839,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
   `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
   unless `Mp4Format.NonSeekable` is `TempFile`.
+- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
+  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
+  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
 - `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
   flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
   seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
