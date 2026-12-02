@@ -17,6 +17,15 @@ encoder core.
 
 Screen content coding, multi-layer HEVC and Dolby Vision enhancement layers are not decoded.
 
+## Decode
+
+```csharp
+MediaContext context = MediaContext.Default.WithHevc();
+using var reader = VideoReader.Open("phone.mp4", context: context);
+foreach (VideoFrame<Rgb8> frame in reader.ReadFrames<Rgb8>())
+    using (frame) frame.Raster.Save($"frame-{frame.Timestamp.Ticks}.png");
+```
+
 ## Patents
 
 Egami.Video.Hevc decodes and encodes HEVC, a format covered by patents. Egami's authors grant no patent rights and are not lawyers. Whether

@@ -79,3 +79,8 @@ override Egami.Operations.InpaintOptions.GetHashCode() -> int
 override Egami.Operations.InpaintOptions.ToString() -> string!
 static Egami.Operations.InpaintOptions.operator !=(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
 static Egami.Operations.InpaintOptions.operator ==(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+Egami.Operations.InpaintMethod.Patch = 1 -> Egami.Operations.InpaintMethod
+Egami.Operations.InpaintOptions.PatchSize.get -> int
+Egami.Operations.InpaintOptions.PatchSize.init -> void
+Egami.Operations.InpaintOptions.SearchRadius.get -> int
+Egami.Operations.InpaintOptions.SearchRadius.init -> void

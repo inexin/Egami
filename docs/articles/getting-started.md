@@ -16,7 +16,8 @@ Native AOT.
 [!code-csharp[](../../tests/Egami.DocSamples/GettingStarted.cs#load-edit-save)]
 
 `Raster.Load` detects the format from the file's first bytes and returns a `Raster` in the pixel type that holds the file without
-loss. `Apply` runs a chain of operations in place. `Save` picks the writer from the file extension.
+loss. `Apply` runs a chain of operations in place. `Save` picks the writer from the file extension; to save to a stream, name
+the format, as in `image.Save(stream, "png")` (see [Choosing a format](#choosing-a-format)).
 
 ## Pixel types
 
