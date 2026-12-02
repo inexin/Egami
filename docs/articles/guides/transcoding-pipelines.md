@@ -78,6 +78,7 @@ To change the codec instead, decode the audio and encode it with `VideoWriterOpt
   stream that cannot seek use a temporary file in the same way. The file is made in `Path.GetTempPath()` (`TMPDIR` on Linux and
   macOS, `TEMP` on Windows), or in the folder `MediaContext.WithTempDirectory` sets for the job, grows to the size of the
   encoded media, and is deleted when it is closed.
-- `MediaFile.ProbeAsync(Stream)` and `VideoReader.OpenAsync(Stream)` copy a stream that is not a `FileStream` or
-  `MemoryStream` whole into memory first. For large cloud inputs, run `MediaFile.Probe(Stream)`, `VideoReader.Open(Stream)` or
-  `MediaFile.OpenDemuxer(Stream)` with `Task.Run`.
+- `MediaFile.ProbeAsync(Stream)` and `VideoReader.OpenAsync(Stream)` read only the headers of a stream that is not a
+  `FileStream` or `MemoryStream`, asynchronously (see [Video](video.md)), so a large cloud input is not held in memory; the
+  frames are then read from the stream as they are decoded. A forward-only MP4 with its moov after its media is the exception:
+  it is read whole into memory.
