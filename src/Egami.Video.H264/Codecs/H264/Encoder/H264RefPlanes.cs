@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
+using Egami.Simd;
+
 namespace Egami.Video.Codecs.H264;
 
 /// <summary>
@@ -104,6 +106,13 @@ internal sealed class H264RefPlanes
                     HalfRow(f, row + x);
                 }
             }
+            else if (Simd128.IsSupported)
+            {
+                for (; x + 16 <= x1; x += 16)
+                {
+                    HalfRow16(f, row + x);
+                }
+            }
 
             for (; x < x1; x++)
             {
@@ -125,6 +134,15 @@ internal sealed class H264RefPlanes
                     DownRow(f, row + x);
                     CenterRow(row + x);
                     CenterRow(row + x + 16);
+                }
+            }
+            else if (Simd128.IsSupported)
+            {
+                for (; x + 16 <= x1; x += 16)
+                {
+                    DownRow16(f, row + x);
+                    CenterRow8(row + x);
+                    CenterRow8(row + x + 8);
                 }
             }
 
@@ -197,6 +215,60 @@ internal sealed class H264RefPlanes
         Vector256<ushort> words = Vector256.Narrow(lo.AsUInt32(), hi.AsUInt32());
         Vector128<byte> bytes = Vector128.Narrow(words.GetLower(), words.GetUpper());
         bytes.StoreUnsafe(ref MemoryMarshal.GetArrayDataReference(Center), (nuint)at);
+    }
+
+    /// <summary>The six-tap sum of six rows or columns of 8 samples (128-bit form).</summary>
+    private static Vector128<short> Tap(Vector128<short> a, Vector128<short> b, Vector128<short> c, Vector128<short> d, Vector128<short> e, Vector128<short> g) =>
+        (a + g) - ((b + e) * 5) + ((c + d) * 20);
+
+    private static Vector128<short> Widen8(byte[] f, int at) =>
+        Simd128.WidenToInt16(Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(f), at))).AsByte());
+
+    /// <summary>Clips (v + 16) >> 5 of two halves to bytes: the saturating pack clips to 0 to 255.</summary>
+    private static Vector128<byte> Round5(Vector128<short> lo, Vector128<short> hi)
+    {
+        Vector128<short> sixteen = Vector128.Create((short)16);
+        return Simd128.PackUnsignedSaturate(Vector128.ShiftRightArithmetic(lo + sixteen, 5), Vector128.ShiftRightArithmetic(hi + sixteen, 5));
+    }
+
+    /// <summary>16 samples of b and its unrounded sums from at, as <see cref="HalfRow"/> in 128-bit vectors.</summary>
+    private void HalfRow16(byte[] f, int at)
+    {
+        Vector128<short> lo = Tap(Widen8(f, at - 2), Widen8(f, at - 1), Widen8(f, at), Widen8(f, at + 1), Widen8(f, at + 2), Widen8(f, at + 3));
+        Vector128<short> hi = Tap(Widen8(f, at + 6), Widen8(f, at + 7), Widen8(f, at + 8), Widen8(f, at + 9), Widen8(f, at + 10), Widen8(f, at + 11));
+        lo.StoreUnsafe(ref MemoryMarshal.GetArrayDataReference(_mid), (nuint)at);
+        hi.StoreUnsafe(ref MemoryMarshal.GetArrayDataReference(_mid), (nuint)(at + 8));
+        Round5(lo, hi).StoreUnsafe(ref MemoryMarshal.GetArrayDataReference(Half), (nuint)at);
+    }
+
+    /// <summary>16 samples of h from at, as <see cref="DownRow"/> in 128-bit vectors.</summary>
+    private void DownRow16(byte[] f, int at)
+    {
+        int s = _stride;
+        Vector128<short> lo = Tap(Widen8(f, at - (2 * s)), Widen8(f, at - s), Widen8(f, at), Widen8(f, at + s), Widen8(f, at + (2 * s)), Widen8(f, at + (3 * s)));
+        int h = at + 8;
+        Vector128<short> hi = Tap(Widen8(f, h - (2 * s)), Widen8(f, h - s), Widen8(f, h), Widen8(f, h + s), Widen8(f, h + (2 * s)), Widen8(f, h + (3 * s)));
+        Round5(lo, hi).StoreUnsafe(ref MemoryMarshal.GetArrayDataReference(Down), (nuint)at);
+    }
+
+    /// <summary>8 samples of j from at, as <see cref="CenterRow"/> in 128-bit vectors; the saturating packs clip to 0 to 255.</summary>
+    private void CenterRow8(int at)
+    {
+        int s = _stride;
+        ref short mid = ref MemoryMarshal.GetArrayDataReference(_mid);
+        Vector128<int> lo = Vector128<int>.Zero, hi = Vector128<int>.Zero;
+        ReadOnlySpan<int> taps = [1, -5, 20, 20, -5, 1];
+        for (int t = 0; t < 6; t++)
+        {
+            (Vector128<int> l, Vector128<int> h) = Vector128.Widen(Vector128.LoadUnsafe(ref mid, (nuint)(at + ((t - 2) * s))));
+            Vector128<int> k = Vector128.Create(taps[t]);
+            lo += l * k;
+            hi += h * k;
+        }
+
+        Vector128<int> round = Vector128.Create(512);
+        Vector128<short> words = Simd128.PackSignedSaturate(Vector128.ShiftRightArithmetic(lo + round, 10), Vector128.ShiftRightArithmetic(hi + round, 10));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(Center), at), Simd128.PackUnsignedSaturate(words, words).AsUInt64().ToScalar());
     }
 
     /// <summary>
@@ -341,7 +413,7 @@ internal sealed class H264RefPlanes
     {
         // Rows of w + 1 samples are read, eight bytes at a time for w of 8 (four for 4 and 2), and the row below each.
         int read = w == 8 ? 16 : 8;
-        if (!Sse2.IsSupported || w is not (8 or 4 or 2) || at < 0 || dstAt < 0 || h <= 0
+        if (!Simd128.IsSupported || w is not (8 or 4 or 2) || at < 0 || dstAt < 0 || h <= 0
             || at + (h * s) + read > src.Length || dstAt + ((h - 1) * dstStride) + w > dst.Length)
         {
             return false;
@@ -358,7 +430,7 @@ internal sealed class H264RefPlanes
             ref byte below = ref Unsafe.Add(ref r, (j + 1) * ss);
             Vector128<short> bottom = Load(ref below, w), bottomRight = Load(ref Unsafe.Add(ref below, 1), w);
             Vector128<short> sum = Vector128.ShiftRightArithmetic((va * top) + (vb * topRight) + (vc * bottom) + (vd * bottomRight) + round, 6);
-            Vector128<byte> bytes = Sse2.PackUnsignedSaturate(sum, sum);
+            Vector128<byte> bytes = Simd128.PackUnsignedSaturate(sum, sum);
             ref byte to = ref Unsafe.Add(ref d, j * ds);
             switch (w)
             {
@@ -379,7 +451,7 @@ internal sealed class H264RefPlanes
         return true;
 
         // Eight samples (four for narrower blocks) widened to 16 bits.
-        static Vector128<short> Load(ref byte p, int w) => Sse2.UnpackLow(
+        static Vector128<short> Load(ref byte p, int w) => Simd128.ZipLow(
             w == 8 ? Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref p)).AsByte() : Vector128.CreateScalar(Unsafe.ReadUnaligned<uint>(ref p)).AsByte(),
             Vector128<byte>.Zero).AsInt16();
     }

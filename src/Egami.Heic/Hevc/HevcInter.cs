@@ -700,7 +700,7 @@ internal sealed class HevcInter
 
     // ---------------------------------------------------------------- 128-bit
 
-    /// <summary>A tap pair as the multiplier of <see cref="Simd128.MultiplyAddAdjacent"/>.</summary>
+    /// <summary>A tap pair as the multiplier of <c>Simd128.MultiplyAddAdjacent</c> (<c>pmaddwd</c>).</summary>
     private static Vector128<short> Pair128(int first, int second) => Vector128.Create((first & 0xFFFF) | (second << 16)).AsInt16();
 
     /// <summary>As <see cref="CopyAvx2"/>, 8 samples at a time.</summary>

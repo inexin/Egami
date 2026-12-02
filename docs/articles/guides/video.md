@@ -27,6 +27,10 @@ pixels, each with its timestamp, duration and color; dispose each frame when don
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-read)]
 
+`VideoReader.Open(Stream)` and `MediaFile.Probe(Stream)` read a stream that cannot seek too, forwards only; `Seek` needs one
+that can. `VideoReader.OpenAsync(Stream)` and `MediaFile.ProbeAsync(Stream)` first copy a stream that is not a `FileStream` or
+`MemoryStream` whole into memory, so for a large cloud input run the synchronous forms with `Task.Run` instead.
+
 `ReadFrame` and `ReadFrames` without a pixel type give a `YuvVideoFrame`: the codec's own planes as a `YuvRaster`, at the
 stream's subsampling and bit depth, with no conversion. Both kinds of frame are a `VideoFrame`, which is what encoders and
 writers take.
@@ -51,7 +55,12 @@ VP9's hidden and show-existing frames too. `SeekMode.Keyframe` stops at the keyf
 ## Writing a clip
 
 `VideoWriter` encodes images or frames into a file or stream; `VideoWriterOptions` sets the codec, the frame rate (a
-`Rational`), the quality, the chroma format, the metadata and other tracks to copy in.
+`Rational`), the quality, the chroma format, the metadata and other tracks to copy in. The picture size comes from the first
+frame: a later frame of another size throws `ArgumentException`, and H.264 and HEVC need an even width and height. To scale
+decoded frames to one size without converting them to RGB, use `YuvRaster.Resize` or `ResizeTo` (see
+[Planar YUV](planar-yuv.md#crop-and-resize)). `WriteFrame` copies the frame into the encoder before it returns, so one decoded
+frame can go to several writers; dispose it after the last. [Transcoding pipelines](transcoding-pipelines.md) puts these
+together.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-write)]
 
@@ -118,8 +127,11 @@ output: a file the job created is deleted, and a stream you passed in keeps what
 
 Both jobs also take a `Stream` in and a `Stream` out, with the output container named, so they can read from and write to
 cloud storage without a local copy. The input may be non-seekable; only MP4 files with moov after the media need a seekable
-one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, MP4 keeps its media in a temporary file and
-writes moov first, and AVI needs a seekable stream (`NotSupportedException` otherwise). `leaveOpen` keeps both streams open.
+one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go, and AVI needs a seekable stream
+(`NotSupportedException` otherwise). MP4 is written fragmented there, with an mp4-fragmented warning; for flat MP4 with moov
+first (fast start), as progressive playback in Safari wants, register `new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }`
+with `MediaContext.WithContainer`, which keeps the media in a temporary file until the end (see
+[Streaming MP4](streaming-mp4.md#forward-only-streams)). `leaveOpen` keeps both streams open.
 The jobs are synchronous and block a thread while the network is slow; run them with `Task.Run` to keep a UI responsive.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-streams)]

@@ -8,6 +8,8 @@ Usage, from the repo root:
   docker build -t egami-fuzz -f tests/Egami.Fuzz/Dockerfile tests/Egami.Fuzz
   python tools/video/fuzz-afl.py 10m ivf webm vp8         run time (10m, 2h) then targets (default: all)
   docker logs -f egami-video-afl-avi              to follow one
+The DOTNET_Enable* instruction-set settings in KNOBS pass into the containers (DOTNET_EnableAVX2=0 fuzzes the 128-bit SIMD
+paths Arm64 takes).
   dotnet run --project tests/Egami.Video.Fuzz -c Release -- replay avi .cache/video/afl/avi/default/crashes
 """
 import os
@@ -61,6 +63,10 @@ def seconds(text):
     return int(float(text[:-1]) * units[text[-1]]) if text[-1] in units else int(float(text) * 3600)
 
 
+KNOBS = ["DOTNET_EnableHWIntrinsic", "DOTNET_EnableAVX512", "DOTNET_EnableAVX512F", "DOTNET_EnableAVX2", "DOTNET_EnableAVX",
+         "DOTNET_EnableSSE41", "DOTNET_EnableSSE42"]
+
+
 def main():
     duration = seconds(sys.argv[1]) if len(sys.argv) > 1 else 600
     targets = sys.argv[2:] or list(SEEDS)
@@ -72,7 +78,8 @@ def main():
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
         script = SCRIPT.format(seeds=" ".join("/src/" + p for p in SEEDS[target].split()), seconds=duration, target=target,
                                instrument=INSTRUMENT.get(target, ""))
-        subprocess.run(["docker", "run", "-d", "--name", name, "-e", "AFL_AUTORESUME=1", "-v", f"{repo}:/src:ro",
+        runtime = [arg for knob in KNOBS if (value := os.environ.get(knob)) is not None for arg in ("-e", f"{knob}={value}")]
+        subprocess.run(["docker", "run", "-d", "--name", name, "-e", "AFL_AUTORESUME=1", *runtime, "-v", f"{repo}:/src:ro",
                         "-v", f"{findings}:/findings", "egami-fuzz", "bash", "-c", script], check=True)
         print(f"Started {name} for {duration} s.")
 

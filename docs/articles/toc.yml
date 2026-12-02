@@ -198,6 +198,8 @@
       href: guides/video.md
     - name: Streaming MP4
       href: guides/streaming-mp4.md
+    - name: Transcoding pipelines
+      href: guides/transcoding-pipelines.md
     - name: QuickTime movies
       href: guides/quicktime.md
     - name: Encoding video

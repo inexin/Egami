@@ -65,7 +65,7 @@ internal static partial class Vp9Transform
     public static void InverseAdd<T>(ReadOnlySpan<int> coefficients, Span<T> dst, int stride, int txSize, int txType, int eob, int bitDepth)
         where T : unmanaged, IBinaryInteger<T>
     {
-        if (typeof(T) == typeof(byte) && Vp9TransformSimd.IsSupported)
+        if (typeof(T) == typeof(byte) && Vp9TransformSimd.IsInverseSupported)
         {
             Vp9TransformSimd.InverseAdd(coefficients, MemoryMarshal.Cast<T, byte>(dst), stride, txSize, txType, eob);
             return;

@@ -11,6 +11,12 @@ namespace Egami.Video;
 /// extension. The picture size comes from the first frame. Other tracks, such as audio copied from a source file, can be
 /// written alongside with <see cref="WritePacket"/>.
 /// </summary>
+/// <remarks>
+/// The file opens at the first frame, whose size every later frame must have: a frame of another size throws
+/// <see cref="ArgumentException"/>, as does an odd width or height for H.264 and HEVC 4:2:0. To scale decoded frames without
+/// converting them to RGB, use <see cref="YuvRaster.ResizeTo"/>. Each <c>WriteFrame</c> copies the frame into the encoder
+/// before it returns, so one frame can be written to several writers.
+/// </remarks>
 /// <example>
 /// <code language="csharp">
 /// using var writer = VideoWriter.Create("out.mkv",
@@ -194,8 +200,13 @@ public sealed class VideoWriter : IDisposable
         Encode(new BorrowedFrame(null, planes, timestamp));
     }
 
-    /// <summary>Writes a decoded frame at its own timestamp, for example one read from a <see cref="VideoReader"/>.</summary>
+    /// <summary>
+    /// Writes a decoded frame at its own timestamp, for example one read from a <see cref="VideoReader"/>. The frame is copied
+    /// into the encoder's own picture before this returns, so the same frame can be written to several writers; dispose it
+    /// after the last.
+    /// </summary>
     /// <param name="frame">The frame. The writer does not keep or dispose it.</param>
+    /// <exception cref="ArgumentException">The frame's size differs from the first frame's, or the codec cannot code its size.</exception>
     public void WriteFrame(VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
