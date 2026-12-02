@@ -70,14 +70,14 @@ To change the codec instead, decode the audio and encode it with `VideoWriterOpt
 
 ## Memory and temporary files
 
-- An H.264, HEVC, VP8, VP9 or AV1 encoder in `LatencyMode.Quality`, the default, looks 25 frames ahead and holds them as 8-bit
+- An H.264, HEVC, VP8, VP9 or AV1 encoder in `LatencyMode.Quality`, the default, looks 25 frames ahead (AV1 with `Pyramid`, the default, 40) and holds them as 8-bit
   4:2:0 copies: about 3 MB a frame at 1080p, so roughly 80 MB a 1080p writer, plus the few pictures it predicts from. HEVC
   Main 10 from frames other than 8-bit 4:2:0 planes keeps a 10-bit copy of each as well.
-  `LatencyMode.Realtime` holds none, at a cost in compression.
+  `Lookahead` holds fewer, 0 to 25, and `LatencyMode.Realtime` holds none, at a cost in compression.
 - An MP4 written with `TempFile` keeps its media in a temporary file and only the index in memory. AIFF and CAF written to a
   stream that cannot seek use a temporary file in the same way. The file is made in `Path.GetTempPath()` (`TMPDIR` on Linux and
-  macOS, `TEMP` on Windows), grows to the size of the encoded media, and is deleted when it is closed; there is no setting for
-  another folder.
+  macOS, `TEMP` on Windows), or in the folder `MediaContext.WithTempDirectory` sets for the job, grows to the size of the
+  encoded media, and is deleted when it is closed.
 - `MediaFile.ProbeAsync(Stream)` and `VideoReader.OpenAsync(Stream)` copy a stream that is not a `FileStream` or
   `MemoryStream` whole into memory first. For large cloud inputs, run `MediaFile.Probe(Stream)`, `VideoReader.Open(Stream)` or
   `MediaFile.OpenDemuxer(Stream)` with `Task.Run`.

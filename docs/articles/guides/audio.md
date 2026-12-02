@@ -148,7 +148,8 @@ decodes G.711 in WAV, AVI and MOV too). Other AIFF-C compressions, such as ima4,
 with an `X_AIFC/` codec id. NAME, AUTH, `(c) ` and ANNO chunks and an ID3 chunk become tags, MARK markers become chapters,
 and a CHAN chunk gives the channel layout. The writer stores integer PCM as AIFF and float as AIFF-C, the title, artist,
 copyright and comment in text chunks, other tags and cover art in an ID3 chunk, and chapters as markers. AIFF's sizes come
-before the samples, so a non-seekable output is written through a temporary file; AIFF holds at most 4 GB.
+before the samples, so a non-seekable output is written through a temporary file (in `MediaContext.TempDirectory` when it is
+set); AIFF holds at most 4 GB.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Audio.cs#audio-aiff)]
 

@@ -33,6 +33,7 @@ internal sealed class H264VideoEncoder : IVideoEncoder
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(context);
+        options = EncoderCore.WithLookahead(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Width, 2, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Height, 2, nameof(options));
         if ((options.Width & 1) != 0 || (options.Height & 1) != 0)
@@ -143,6 +144,7 @@ internal sealed class H264VideoEncoder : IVideoEncoder
             Height = options.Height,
             FrameRate = options.FrameRate,
             LatencyMode = options.LatencyMode,
+            Lookahead = options.Lookahead ?? EncoderCore.Lookahead,
             KeyframeInterval = keyInterval,
             SceneCuts = options.SceneCutKeyframes,
             Parallelism = context.Egami.MaxParallelism,
