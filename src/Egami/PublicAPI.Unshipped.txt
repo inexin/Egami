@@ -92,3 +92,4 @@ Egami.YuvRaster<TSample>.AutoOrient(Egami.Metadata.ImageOrientation orientation)
 Egami.YuvRaster<TSample>.FlipHorizontal() -> Egami.YuvRaster<TSample>!
 Egami.YuvRaster<TSample>.FlipVertical() -> Egami.YuvRaster<TSample>!
 Egami.YuvRaster<TSample>.Rotate(int degrees) -> Egami.YuvRaster<TSample>!
+Egami.YuvRaster.ToneMap(Egami.Colors.ColorCodePoints? source = null, Egami.Colors.HdrMetadata? hdr = null, Egami.Colors.ColorTransformOptions? options = null) -> Egami.YuvRaster<byte>!
