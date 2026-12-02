@@ -239,4 +239,21 @@ public class PlanarYuv
 
         Assert.Equal(YuvColor.Bt709Limited, sdr.Color);
     }
+
+    [Fact]
+    public void Fit()
+    {
+        #region fit
+        // Know the output size before the first frame, to set up the encoder: inside 1280 × 720, even for 4:2:0 H.264.
+        Size source = new(1080, 1920);
+        Size size = YuvRaster.FitSize(source, 1280, 720, enlarge: false, divisibleBy: 2);
+
+        // Then scale each frame's planes to it, with no conversion to RGB.
+        using YuvRaster<byte> frame = YuvRaster.Create(source.Width, source.Height, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        using YuvRaster<byte> small = frame.Fit(1280, 720, enlarge: false, divisibleBy: 2);
+        #endregion
+
+        Assert.Equal(new Size(406, 720), size);
+        Assert.Equal(size, new Size(small.Width, small.Height));
+    }
 }

@@ -125,3 +125,13 @@ tables, eight pixels at a time: on a 1080p 4:2:0 frame, about 34 ms on one threa
 against 660 ms for PQ. The primaries and transfer come from the raster's `Metadata.CodePoints` or the `source` argument; the
 result's say BT.709 and sRGB, and its `Hdr` is cleared. 4:2:0, 4:2:2 and 4:4:4 are supported.
 
+## Fit inside a box
+
+[!code-csharp[](../../../tests/Egami.DocSamples/PlanarYuv.cs#fit)]
+
+`Fit` scales the planes to fit inside a box with the aspect ratio kept, as `RasterOps.Fit` does, and `FitSize` returns the
+size it picks, so a pipeline can create its encoder before the first frame. `enlarge: false` only scales down, and
+`divisibleBy` rounds both sides to the nearest multiple inside the box (2 for 4:2:0 H.264 and HEVC, 16 for encoders that want
+whole macroblocks). When the size comes out unchanged the planes are copied exactly. Fitting a 1080p 4:2:0 frame inside
+1280 × 720 takes about 10.8 ms on one thread and 1.4 ms on 24 on one machine, against 20.8 ms and 2.3 ms to convert it to
+`Rgb8` and fit that.

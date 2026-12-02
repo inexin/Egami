@@ -93,3 +93,6 @@ Egami.YuvRaster<TSample>.FlipHorizontal() -> Egami.YuvRaster<TSample>!
 Egami.YuvRaster<TSample>.FlipVertical() -> Egami.YuvRaster<TSample>!
 Egami.YuvRaster<TSample>.Rotate(int degrees) -> Egami.YuvRaster<TSample>!
 Egami.YuvRaster.ToneMap(Egami.Colors.ColorCodePoints? source = null, Egami.Colors.HdrMetadata? hdr = null, Egami.Colors.ColorTransformOptions? options = null) -> Egami.YuvRaster<byte>!
+Egami.YuvRaster.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster!
+Egami.YuvRaster<TSample>.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster<TSample>!
+static Egami.YuvRaster.FitSize(Egami.Size source, int width, int height, bool enlarge = true, int divisibleBy = 1) -> Egami.Size
