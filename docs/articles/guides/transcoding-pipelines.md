@@ -76,8 +76,8 @@ To change the codec instead, decode the audio and encode it with `VideoWriterOpt
   `Lookahead` holds fewer, 0 to 25, and `LatencyMode.Realtime` holds none, at a cost in compression.
 - An MP4 written with `TempFile` keeps its media in a temporary file and only the index in memory. AIFF and CAF written to a
   stream that cannot seek use a temporary file in the same way. The file is made in `Path.GetTempPath()` (`TMPDIR` on Linux and
-  macOS, `TEMP` on Windows), grows to the size of the encoded media, and is deleted when it is closed; there is no setting for
-  another folder.
+  macOS, `TEMP` on Windows), or in the folder `MediaContext.WithTempDirectory` sets for the job, grows to the size of the
+  encoded media, and is deleted when it is closed.
 - `MediaFile.ProbeAsync(Stream)` and `VideoReader.OpenAsync(Stream)` copy a stream that is not a `FileStream` or
   `MemoryStream` whole into memory first. For large cloud inputs, run `MediaFile.Probe(Stream)`, `VideoReader.Open(Stream)` or
   `MediaFile.OpenDemuxer(Stream)` with `Task.Run`.
