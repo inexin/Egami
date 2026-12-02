@@ -277,6 +277,13 @@ internal static class DngParser
 
         frame.Active = active;
 
+        // DNG's CFAPattern starts at the active area's top-left corner, as Adobe DNG Converter writes it when it pads a lossy
+        // JPEG XL mosaic by an odd number of columns; Egami keeps a pattern from the image's own top-left corner.
+        if (frame.Cfa is RawCfa stored && (active.X % stored.Columns != 0 || active.Y % stored.Rows != 0))
+        {
+            frame.Cfa = stored.Shift(stored.Columns - (active.X % stored.Columns), stored.Rows - (active.Y % stored.Rows));
+        }
+
         // The specification counts the deltas over the active area; a file that counts them over the whole image is read too.
         frame.BlackDeltaH = raw.Doubles(RawTags.BlackLevelDeltaH, sensor.Width) is { } dh && (dh.Length == active.Width || dh.Length == sensor.Width) ? dh : null;
         frame.BlackDeltaV = raw.Doubles(RawTags.BlackLevelDeltaV, sensor.Height) is { } dv && (dv.Length == active.Height || dv.Length == sensor.Height) ? dv : null;

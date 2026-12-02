@@ -121,6 +121,10 @@ Variable subsets.
   XL this way (2 × 2 fields, so each tile holds one colour per quarter); its lossless JPEG XL DNGs now read to the same
   mosaic as its lossless JPEG ones, where before the photosites came out shuffled. A DNG written from such a file no longer
   carries the source's interleave factors or JPEG XL settings over.
+- DNG reading and writing: CFAPattern starts at the active area's top-left corner, as Adobe DNG Converter reads and writes
+  it, not at the image's. Adobe pads a lossy JPEG XL mosaic by an odd number of columns or rows for some cameras (Nikon D90,
+  most Samsung NX); those files developed with the colours swapped and now develop within 44 to 58 dB PSNR of Adobe's lossless
+  DNG of the same file. A DNG Egami writes from a source with an odd active area origin writes the pattern from that corner.
 
 ## Egami.Cli 1.6.0 (unreleased)
 

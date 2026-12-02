@@ -179,6 +179,27 @@ public class DngInterleaveTests
         }
     }
 
+    [Fact]
+    public void ThePatternStartsAtTheActiveArea()
+    {
+        // Adobe pads a lossy JPEG XL mosaic by an odd number of rows and columns and keeps CFAPattern as it was: the pattern
+        // starts at the active area's corner, so from the image's corner, one row and column up and left, it reads BGGR.
+        DngFile dng = Mosaicked(1, 0, 1, 1, 22, 14);
+        dng.ActiveArea = [1, 1, 13, 21];
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(dng.Build(), Context, Mosaic);
+        Assert.Equal("BGGR", Assert.IsType<RawDetails>(mosaic.Metadata.FormatDetails).CfaPattern);
+
+        // A DNG written from it keeps the active area and writes the pattern from its corner again.
+        using MemoryStream input = new(dng.Build());
+        using MemoryStream output = new();
+        RawFormat.ConvertToDng(input, output, new DngWriterOptions { Preview = DngPreview.None }, Context);
+        using Raster<Gray16> copy = Raster.Load<Gray16>(output.ToArray(), Context, Mosaic);
+        RawDetails details = Assert.IsType<RawDetails>(copy.Metadata.FormatDetails);
+        Assert.Equal("BGGR", details.CfaPattern);
+        Assert.Equal(new Rect(1, 1, 20, 12), details.ActiveArea);
+        Assert.True(double.IsPositiveInfinity(Raster.Compare(mosaic, copy).Overall.Psnr));
+    }
+
     /// <summary>Gets whether any IFD entry of a little-endian TIFF carries the tag (a scan of its entries, good enough for a test).</summary>
     private static bool HasTag(byte[] tiff, int tag)
     {
