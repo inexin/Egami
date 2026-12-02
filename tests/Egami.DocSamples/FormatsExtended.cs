@@ -465,6 +465,29 @@ public class FormatsExtended
     }
 
     [Fact]
+    public void RawDngJxl()
+    {
+        using SampleFiles files = new();
+        WriteDng("photo.dng");
+        EgamiContext context = EgamiContext.Default.WithRaw();
+
+        #region raw-dng-jxl
+        // JPEG XL (DNG 1.7.1): lossless by default, about a fifth smaller than lossless JPEG; readers older than DNG 1.7.1 cannot open it.
+        RawFormat.ConvertToDng("photo.dng", "small.dng", new DngWriterOptions { Compression = DngCompression.JpegXl }, context);
+
+        // Lossy at the distance Adobe DNG Converter uses for a mosaic: about half the size again, still a raw file to develop.
+        RawFormat.ConvertToDng("photo.dng", "smaller.dng", new DngWriterOptions { Compression = DngCompression.JpegXl, JxlDistance = 0.2f }, context);
+        #endregion
+
+        using Raster original = Raster.Load("photo.dng", context, new RawReaderOptions { Output = RawOutput.Mosaic });
+        using Raster small = Raster.Load("small.dng", context, new RawReaderOptions { Output = RawOutput.Mosaic });
+        Assert.True(double.IsPositiveInfinity(Raster.Compare(original, small).Overall.Psnr));
+        using Raster<Rgb16> developed = Raster.Load<Rgb16>("photo.dng", context);
+        using Raster<Rgb16> lossy = Raster.Load<Rgb16>("smaller.dng", context);
+        Assert.True(Raster.Compare(developed, lossy).Overall.Psnr > 40);
+    }
+
+    [Fact]
     public void RawDngRasters()
     {
         using SampleFiles files = new();
