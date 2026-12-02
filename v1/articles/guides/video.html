@@ -171,6 +171,27 @@ using YuvVideoFrame frame = reader.ReadFrame()!;
 </code></pre><pre><code class="lang-csharp">// Opening reads the headers; the async forms do that off the calling thread.
 using VideoReader reader = await VideoReader.OpenAsync(&quot;movie.webm&quot;, VideoReaderOptions.Default);
 using YuvVideoFrame? frame = reader.ReadFrame();
+</code></pre>
+<p><code>VideoReader.OpenAsync</code> and <code>MediaFile.ProbeAsync</code> take any stream. A <code>FileStream</code> or <code>MemoryStream</code> is opened on the thread
+pool. Any other stream, such as an upload or a network response, has its headers read asynchronously and only as far as
+detection, the headers and the first frame need, so no thread blocks on the network while it opens and a large file is not held
+in memory. On a seekable stream only those ranges are read, even when an MP4's moov follows its media. A forward-only stream is
+read up to the end of its headers, plus up to a few MB fetched ahead. After the open, <code>ReadFrame</code> and <code>ReadFrames</code> read the
+frames from the stream on their own thread, as the synchronous <code>Open</code> does.</p>
+<p>A forward-only MP4 whose moov follows its media cannot be read without seeking, so it is read whole into memory first, as
+every stream was before Egami.Video 1.4. To read any stream whole before decoding, copy it into a <code>MemoryStream</code> or a
+temporary file yourself and open that.</p>
+<pre><code class="lang-csharp">// An upload or a network response: only the headers are read before the reader is returned, asynchronously, so a large
+// file is not held in memory. The frames are then read from the stream as they are decoded.
+using VideoReader reader = await VideoReader.OpenAsync(upload, cancellationToken: cancellationToken);
+int frames = 0;
+foreach (YuvVideoFrame frame in reader.ReadFrames())
+{
+    using (frame)
+    {
+        frames++;
+    }
+}
 </code></pre><h2 id="seeking">Seeking</h2>
 <p><code>Seek</code> takes a <code>MediaTime</code> and lands on the frame shown at that time, decoding from the keyframe before it; it is exact over
 VP9's hidden and show-existing frames too. <code>SeekMode.Keyframe</code> stops at the keyframe instead, which is faster.</p>

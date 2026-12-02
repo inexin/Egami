@@ -279,6 +279,25 @@ chroma and then resamples it to the new size with <code>ResampleFilter.Bicubic</
 height the chroma may shift by half a chroma sample. A 1080p 4:2:0 frame turns a quarter in about 1.1 ms on one machine, against
 about 6.5 ms to convert it to <code>Rgb8</code> and turn that; a 4:2:2 frame takes about 4.7 ms with the chroma resample, as long as the
 trip through <code>Rgb8</code> and back.</p>
+<h2 id="hdr-to-sdr">HDR to SDR</h2>
+<p><code>ToneMap</code> turns a PQ or HLG picture, such as a frame of 10-bit HDR video, into 8-bit SDR in BT.709 at the same chroma format,
+on the planes:</p>
+<pre><code class="lang-csharp">// A 10-bit HDR frame: BT.2020 primaries and the PQ curve (code points 9, 16, 9), as a video track's color says.
+using YuvRaster&lt;ushort&gt; frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);
+frame.Metadata.CodePoints = new ColorCodePoints(9, 16, 9, false);
+frame.Metadata.Hdr = new HdrMetadata { MaxContentLightLevel = 1000 };
+
+// 8-bit SDR in BT.709 at the same chroma format, ready for an 8-bit encoder, with no RGB raster in between.
+using YuvRaster&lt;byte&gt; sdr = frame.ToneMap();
+</code></pre>
+<p>Each pixel takes the same steps as converting to RGB and calling <code>ConvertColor</code> to <code>ColorProfile.Srgb</code> (see
+<a href="color-management.html">color management</a>): decoded, tone mapped on max(R, G, B) with <code>ColorTransformOptions.ToneMapping</code> (BT.2390
+by default), converted to BT.709 with the hue-keeping gamut clip, and encoded. The source peak comes from <code>HdrMetadata</code>
+(MaxCLL, then the mastering peak, then 1000 nits) unless <code>ColorTransformOptions.SourcePeakNits</code> says. Chroma is upsampled by
+its siting and filtered back as <code>ToRaster</code> and <code>FromRaster</code> do, so the result is within one level of that path. It runs through
+tables, eight pixels at a time: on a 1080p 4:2:0 frame, about 34 ms on one thread against 131 ms for HLG through <code>Rgba16</code>, and
+against 660 ms for PQ. The primaries and transfer come from the raster's <code>Metadata.CodePoints</code> or the <code>source</code> argument; the
+result's say BT.709 and sRGB, and its <code>Hdr</code> is cleared. 4:2:0, 4:2:2 and 4:4:4 are supported.</p>
 
 </article>
 

@@ -274,7 +274,7 @@ foreach (VideoFrame&lt;Rgb8&gt; frame in reader.ReadFrames&lt;Rgb8&gt;())
 
   <h3 id="Egami_Video_VideoReader_Dispose" data-uid="Egami.Video.VideoReader.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L316"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L304"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Closes the file and drops frames in flight.</p>
@@ -436,11 +436,15 @@ foreach (VideoFrame&lt;Rgba8&gt; frame in reader.ReadFrames&lt;Rgba8&gt;())
 
   <h3 id="Egami_Video_VideoReader_OpenAsync_System_IO_Stream_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoReader.OpenAsync(System.IO.Stream,Egami.Video.VideoReaderOptions,Egami.Video.MediaContext,System.Boolean,System.Threading.CancellationToken)">
   OpenAsync(Stream, VideoReaderOptions?, MediaContext?, bool, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L124"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L128"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Opens a video from a stream. A stream that is not a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filestream">FileStream</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.memorystream">MemoryStream</a> is first
-copied into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no thread blocks on network or pipe reads.</p>
+  <div class="markdown level1 summary"><p>Opens a video from a stream. A <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filestream">FileStream</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.memorystream">MemoryStream</a> is opened on the thread pool. Any
+other stream, such as an upload or a network response, has its headers read asynchronously, only as far as detection,
+the headers and the first frame need (see <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_ProbeAsync_System_IO_Stream_Egami_Video_MediaContext_System_Threading_CancellationToken_">ProbeAsync(Stream, MediaContext?, CancellationToken)</a>),
+so a large file is not held in memory; the frames are then read from the stream as <a class="xref" href="Egami.Video.VideoReader.html#Egami_Video_VideoReader_ReadFrame">ReadFrame()</a> and
+<a class="xref" href="Egami.Video.VideoReader.html#Egami_Video_VideoReader_ReadFrames">ReadFrames()</a> ask for them, on their thread. To read every byte asynchronously first, as before, copy the
+stream into a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.memorystream">MemoryStream</a> or a temporary file and open that.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -463,7 +467,7 @@ copied into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no
     <dd><p>Whether disposing the reader leaves the stream open.</p>
 </dd>
     <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
-    <dd><p>Cancels the copy.</p>
+    <dd><p>Cancels the header reads.</p>
 </dd>
   </dl>
 
@@ -480,9 +484,17 @@ copied into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no
 
 
   <h4 class="section" id="Egami_Video_VideoReader_OpenAsync_System_IO_Stream_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken__examples">Examples</h4>
-  <pre><code class="lang-csharp">// Opening reads the headers; the async forms do that off the calling thread.
-using VideoReader reader = await VideoReader.OpenAsync("movie.webm", VideoReaderOptions.Default);
-using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
+  <pre><code class="lang-csharp">// An upload or a network response: only the headers are read before the reader is returned, asynchronously, so a large
+// file is not held in memory. The frames are then read from the stream as they are decoded.
+using VideoReader reader = await VideoReader.OpenAsync(upload, cancellationToken: cancellationToken);
+int frames = 0;
+foreach (YuvVideoFrame frame in reader.ReadFrames())
+{
+    using (frame)
+    {
+        frames++;
+    }
+}</code></pre>
 
 
 
@@ -546,7 +558,7 @@ using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
 
   <h3 id="Egami_Video_VideoReader_ReadFrame" data-uid="Egami.Video.VideoReader.ReadFrame">
   ReadFrame()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L154"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the next frame in the codec's own planes, or returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> at the end.</p>
@@ -585,7 +597,7 @@ using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
 
   <h3 id="Egami_Video_VideoReader_ReadFrames" data-uid="Egami.Video.VideoReader.ReadFrames">
   ReadFrames()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L252"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L240"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every remaining frame in the codec's own planes. Dispose each frame.</p>
@@ -618,7 +630,7 @@ using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
 
   <h3 id="Egami_Video_VideoReader_ReadFrames__1" data-uid="Egami.Video.VideoReader.ReadFrames``1">
   ReadFrames&lt;TPixel&gt;()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L266"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L254"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every remaining frame converted to <code class="typeparamref">TPixel</code>, such as <a class="xref" href="Egami.Pixels.Rgb8.html">Rgb8</a>. Dispose each frame;
@@ -658,7 +670,7 @@ its raster comes from the context's memory source.</p>
 
   <h3 id="Egami_Video_VideoReader_Seek_Egami_Video_MediaTime_" data-uid="Egami.Video.VideoReader.Seek(Egami.Video.MediaTime)">
   Seek(MediaTime)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L295"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L283"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves so that the next frame is the one shown at <code class="paramref">time</code>: the last frame starting at or before it (the first
@@ -700,7 +712,7 @@ seek. Frames in flight are dropped.</p>
 
   <h3 id="Egami_Video_VideoReader_Seek_Egami_Video_MediaTime_Egami_Video_SeekMode_" data-uid="Egami.Video.VideoReader.Seek(Egami.Video.MediaTime,Egami.Video.SeekMode)">
   Seek(MediaTime, SeekMode)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L304"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L292"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves to <code class="paramref">time</code>: to the frame shown then (<a class="xref" href="Egami.Video.SeekMode.html#Egami_Video_SeekMode_Exact">Exact</a>), or to the keyframe at or before it

@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_YuvRaster" data-uid="Egami.YuvRaster" class="text-break">
-Class YuvRaster  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L10"><i class="bi bi-code-slash"></i></a>
+Class YuvRaster  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.ToneMap.cs/#L13"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -2115,6 +2115,82 @@ using Raster&lt;Rgb8&gt; rgb = yuv.ToRaster&lt;Rgb8&gt;();             // or any
 
 
 
+  <a id="Egami_YuvRaster_ToneMap_" data-uid="Egami.YuvRaster.ToneMap*"></a>
+
+  <h3 id="Egami_YuvRaster_ToneMap_System_Nullable_Egami_Colors_ColorCodePoints__Egami_Colors_HdrMetadata_Egami_Colors_ColorTransformOptions_" data-uid="Egami.YuvRaster.ToneMap(System.Nullable{Egami.Colors.ColorCodePoints},Egami.Colors.HdrMetadata,Egami.Colors.ColorTransformOptions)">
+  ToneMap(ColorCodePoints?, HdrMetadata?, ColorTransformOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.ToneMap.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new 8-bit raster in SDR, BT.709 primaries and the sRGB curve, coded as <a class="xref" href="Egami.Pixels.YuvColor.html#Egami_Pixels_YuvColor_Bt709Limited">Bt709Limited</a> at
+the same chroma format, from a PQ or HLG picture such as 10-bit HDR video, with no RGB raster in between. Each pixel goes
+the way <a class="xref" href="Egami.Raster.html#Egami_Raster_ConvertColor__1_Egami_Colors_ColorProfile_Egami_Colors_ColorTransformOptions_">ConvertColor&lt;TTo&gt;(ColorProfile, ColorTransformOptions?)</a> to <a class="xref" href="Egami.Colors.ColorProfile.html#Egami_Colors_ColorProfile_Srgb">Srgb</a>
+takes it: decoded, tone mapped on max(R, G, B) (<a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_ToneMapping">ToneMapping</a>, BT.2390 by default, with
+the source peak from <code class="paramref">hdr</code>), converted to BT.709 with the hue-keeping gamut clip, and encoded. Chroma is
+upsampled by its siting and filtered back as <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_ToRaster__1_Egami_YuvConvertOptions_">ToRaster&lt;TPixel&gt;(YuvConvertOptions?)</a> and
+<a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_FromRaster_Egami_Raster_Egami_Pixels_ChromaFormat_Egami_Pixels_YuvColor_System_Boolean_Egami_YuvConvertOptions_">FromRaster(Raster, ChromaFormat, YuvColor, bool, YuvConvertOptions?)</a> do
+by default. The steps run through tables, eight pixels at a time, so this is several times faster than converting to RGB,
+converting the color and converting back, and within a level or so of it. An SDR source is converted to BT.709 and sRGB
+the same way, untouched by tone mapping.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster&lt;byte&gt; ToneMap(ColorCodePoints? source = null, HdrMetadata? hdr = null, ColorTransformOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="Egami.Colors.ColorCodePoints.html">ColorCodePoints</a>?</dt>
+    <dd><p>What the planes are coded in: primaries and transfer (the matrix and range come from <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Color">Color</a>), as a video
+track's color says, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_CodePoints">CodePoints</a>.</p>
+</dd>
+    <dt><code>hdr</code> <a class="xref" href="Egami.Colors.HdrMetadata.html">HdrMetadata</a></dt>
+    <dd><p>The static HDR metadata giving the source peak, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Hdr">Hdr</a> (1000 nits when neither says).</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Colors.ColorTransformOptions.html">ColorTransformOptions</a></dt>
+    <dd><p>The tone curve, reference white and source peak, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster-1.html">YuvRaster</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The new raster, with a copy of the metadata. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_YuvRaster_ToneMap_System_Nullable_Egami_Colors_ColorCodePoints__Egami_Colors_HdrMetadata_Egami_Colors_ColorTransformOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A 10-bit HDR frame: BT.2020 primaries and the PQ curve (code points 9, 16, 9), as a video track's color says.
+using YuvRaster&lt;ushort&gt; frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);
+frame.Metadata.CodePoints = new ColorCodePoints(9, 16, 9, false);
+frame.Metadata.Hdr = new HdrMetadata { MaxContentLightLevel = 1000 };
+
+// 8-bit SDR in BT.709 at the same chroma format, ready for an 8-bit encoder, with no RGB raster in between.
+using YuvRaster&lt;byte&gt; sdr = frame.ToneMap();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The code points name no primaries or transfer Egami knows, or none are given.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The chroma format is not 4:2:0, 4:2:2 or 4:4:4.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_YuvRaster_Wrap_" data-uid="Egami.YuvRaster.Wrap*"></a>
 
   <h3 id="Egami_YuvRaster_Wrap__1_System_Memory___0__System_Int32_System_Memory___0__System_Int32_System_Memory___0__System_Int32_System_Int32_System_Int32_Egami_Pixels_ChromaFormat_System_Int32_Egami_Pixels_YuvColor_System_IDisposable_Egami_EgamiContext_" data-uid="Egami.YuvRaster.Wrap``1(System.Memory{``0},System.Int32,System.Memory{``0},System.Int32,System.Memory{``0},System.Int32,System.Int32,System.Int32,Egami.Pixels.ChromaFormat,System.Int32,Egami.Pixels.YuvColor,System.IDisposable,Egami.EgamiContext)">
@@ -2321,7 +2397,7 @@ using YuvRaster&lt;ushort&gt; wrapped = YuvRaster.Wrap&lt;ushort&gt;(
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L10" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.ToneMap.cs/#L13" class="edit-link">Edit this page</a>
         </div>
 
 

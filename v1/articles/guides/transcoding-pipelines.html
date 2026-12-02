@@ -324,9 +324,10 @@ Main 10 from frames other than 8-bit 4:2:0 planes keeps a 10-bit copy of each as
 stream that cannot seek use a temporary file in the same way. The file is made in <code>Path.GetTempPath()</code> (<code>TMPDIR</code> on Linux and
 macOS, <code>TEMP</code> on Windows), or in the folder <code>MediaContext.WithTempDirectory</code> sets for the job, grows to the size of the
 encoded media, and is deleted when it is closed.</li>
-<li><code>MediaFile.ProbeAsync(Stream)</code> and <code>VideoReader.OpenAsync(Stream)</code> copy a stream that is not a <code>FileStream</code> or
-<code>MemoryStream</code> whole into memory first. For large cloud inputs, run <code>MediaFile.Probe(Stream)</code>, <code>VideoReader.Open(Stream)</code> or
-<code>MediaFile.OpenDemuxer(Stream)</code> with <code>Task.Run</code>.</li>
+<li><code>MediaFile.ProbeAsync(Stream)</code> and <code>VideoReader.OpenAsync(Stream)</code> read only the headers of a stream that is not a
+<code>FileStream</code> or <code>MemoryStream</code>, asynchronously (see <a href="video.html">Video</a>), so a large cloud input is not held in memory; the
+frames are then read from the stream as they are decoded. A forward-only MP4 with its moov after its media is the exception:
+it is read whole into memory.</li>
 </ul>
 
 </article>

@@ -168,7 +168,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_MediaFile_CreateMuxer_System_IO_Stream_System_String_System_Collections_Generic_IReadOnlyList_Egami_Video_TrackInfo__Egami_Video_MediaContext_System_Boolean_Egami_Video_MediaMetadata_" data-uid="Egami.Video.MediaFile.CreateMuxer(System.IO.Stream,System.String,System.Collections.Generic.IReadOnlyList{Egami.Video.TrackInfo},Egami.Video.MediaContext,System.Boolean,Egami.Video.MediaMetadata)">
   CreateMuxer(Stream, string, IReadOnlyList&lt;TrackInfo&gt;, MediaContext?, bool, MediaMetadata?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L174"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L177"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a muxer that writes to a stream in the named container.</p>
@@ -231,7 +231,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_MediaFile_CreateMuxer_System_String_System_Collections_Generic_IReadOnlyList_Egami_Video_TrackInfo__Egami_Video_MediaContext_Egami_Video_MediaMetadata_" data-uid="Egami.Video.MediaFile.CreateMuxer(System.String,System.Collections.Generic.IReadOnlyList{Egami.Video.TrackInfo},Egami.Video.MediaContext,Egami.Video.MediaMetadata)">
   CreateMuxer(string, IReadOnlyList&lt;TrackInfo&gt;, MediaContext?, MediaMetadata?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L146"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a file and a muxer for it, choosing the container by the file's extension. An existing file is replaced.</p>
@@ -288,7 +288,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_MediaFile_OpenDemuxer_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.MediaFile.OpenDemuxer(System.IO.Stream,Egami.Video.MediaContext,System.Boolean)">
   OpenDemuxer(Stream, MediaContext?, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L119"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L122"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a stream for reading packets, from its current position. A non-seekable stream works too: its first bytes are
@@ -346,7 +346,7 @@ buffered for detection and replayed, and the demuxer cannot seek.</p>
 
   <h3 id="Egami_Video_MediaFile_OpenDemuxer_System_String_Egami_Video_MediaContext_" data-uid="Egami.Video.MediaFile.OpenDemuxer(System.String,Egami.Video.MediaContext)">
   OpenDemuxer(string, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L93"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L96"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a file for reading packets.</p>
@@ -400,7 +400,7 @@ buffered for detection and replayed, and the demuxer cannot seek.</p>
 
   <h3 id="Egami_Video_MediaFile_OpenDemuxerAsync_System_String_Egami_Video_MediaContext_System_Threading_CancellationToken_" data-uid="Egami.Video.MediaFile.OpenDemuxerAsync(System.String,Egami.Video.MediaContext,System.Threading.CancellationToken)">
   OpenDemuxerAsync(string, MediaContext?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L132"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L135"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a file for reading packets on the thread pool. See <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_OpenDemuxer_System_String_Egami_Video_MediaContext_">OpenDemuxer(string, MediaContext?)</a>.</p>
@@ -553,11 +553,14 @@ buffered for detection and replayed, and the demuxer cannot seek.</p>
 
   <h3 id="Egami_Video_MediaFile_ProbeAsync_System_IO_Stream_Egami_Video_MediaContext_System_Threading_CancellationToken_" data-uid="Egami.Video.MediaFile.ProbeAsync(System.IO.Stream,Egami.Video.MediaContext,System.Threading.CancellationToken)">
   ProbeAsync(Stream, MediaContext?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L78"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Reads a stream's headers. A stream that is not a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filestream">FileStream</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.memorystream">MemoryStream</a> is first copied
-into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no thread blocks on network or pipe reads.</p>
+  <div class="markdown level1 summary"><p>Reads a stream's headers. A <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filestream">FileStream</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.memorystream">MemoryStream</a> is probed on the thread pool. Any other
+stream, such as an upload or a network response, is read asynchronously and only as far as detection and the headers
+need, so no thread blocks on network or pipe reads and a large file is not held in memory: on a seekable stream only the
+header ranges are read (an MP4's moov is found after its media), and a non-seekable one is read up to the end of its
+headers, plus up to a few MB ahead. A non-seekable MP4 whose moov follows its media is read through to the moov.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -574,7 +577,7 @@ into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no thread
     <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
 </dd>
     <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
-    <dd><p>Cancels the copy.</p>
+    <dd><p>Cancels the reads.</p>
 </dd>
   </dl>
 
@@ -589,6 +592,19 @@ into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no thread
 
 
 
+
+  <h4 class="section" id="Egami_Video_MediaFile_ProbeAsync_System_IO_Stream_Egami_Video_MediaContext_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// An upload or a network response: only the headers are read before the reader is returned, asynchronously, so a large
+// file is not held in memory. The frames are then read from the stream as they are decoded.
+using VideoReader reader = await VideoReader.OpenAsync(upload, cancellationToken: cancellationToken);
+int frames = 0;
+foreach (YuvVideoFrame frame in reader.ReadFrames())
+{
+    using (frame)
+    {
+        frames++;
+    }
+}</code></pre>
 
 
 
@@ -644,7 +660,7 @@ into memory asynchronously, as Egami's <code>LoadAsync</code> does, so no thread
 
   <h3 id="Egami_Video_MediaFile_Remux_System_IO_Stream_System_IO_Stream_System_String_System_Func_Egami_Video_TrackInfo_System_Boolean__Egami_Video_MediaContext_System_Boolean_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.MediaFile.Remux(System.IO.Stream,System.IO.Stream,System.String,System.Func{Egami.Video.TrackInfo,System.Boolean},Egami.Video.MediaContext,System.Boolean,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   Remux(Stream, Stream, string, Func&lt;TrackInfo, bool&gt;?, MediaContext?, bool, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L233"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L236"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies the packets of one stream into another container without decoding, as
@@ -728,7 +744,7 @@ long packets = MediaFile.Remux(source, upload, "mkv", leaveOpen: true, cancellat
 
   <h3 id="Egami_Video_MediaFile_Remux_System_String_System_String_System_Func_Egami_Video_TrackInfo_System_Boolean__Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.MediaFile.Remux(System.String,System.String,System.Func{Egami.Video.TrackInfo,System.Boolean},Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   Remux(string, string, Func&lt;TrackInfo, bool&gt;?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L203"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L206"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies the packets of one file into another container without decoding, for example AVI to Matroska keeping the
@@ -803,7 +819,7 @@ long packets = MediaFile.Remux("camera.avi", "camera.mkv", progress: progress);<
 
   <h3 id="Egami_Video_MediaFile_Transcode_System_IO_Stream_System_IO_Stream_System_String_Egami_Video_Audio_AudioCodec_System_Nullable_System_Int32__System_Func_Egami_Video_TrackInfo_System_Boolean__Egami_Video_MediaContext_System_Boolean_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.MediaFile.Transcode(System.IO.Stream,System.IO.Stream,System.String,Egami.Video.Audio.AudioCodec,System.Nullable{System.Int32},System.Func{Egami.Video.TrackInfo,System.Boolean},Egami.Video.MediaContext,System.Boolean,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   Transcode(Stream, Stream, string, AudioCodec?, int?, Func&lt;TrackInfo, bool&gt;?, MediaContext?, bool, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L292"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L295"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies a stream into another container, encoding its audio again, as
@@ -883,7 +899,7 @@ does for files. The streams work as for <a class="xref" href="Egami.Video.MediaF
 
   <h3 id="Egami_Video_MediaFile_Transcode_System_String_System_String_Egami_Video_Audio_AudioCodec_System_Nullable_System_Int32__System_Func_Egami_Video_TrackInfo_System_Boolean__Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.MediaFile.Transcode(System.String,System.String,Egami.Video.Audio.AudioCodec,System.Nullable{System.Int32},System.Func{Egami.Video.TrackInfo,System.Boolean},Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   Transcode(string, string, AudioCodec?, int?, Func&lt;TrackInfo, bool&gt;?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L263"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaFile.cs/#L266"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies a file into another container like <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_Remux_System_String_System_String_System_Func_Egami_Video_TrackInfo_System_Boolean__Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_">Remux(string, string, Func&lt;TrackInfo, bool&gt;?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)</a>,
