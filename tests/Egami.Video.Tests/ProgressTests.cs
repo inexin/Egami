@@ -1,5 +1,6 @@
 using System.Diagnostics;
 
+using Egami.Pixels;
 using Egami.Video.Audio.Codecs;
 using Egami.Video.Containers;
 using Egami.Video.Tests.Containers;
@@ -44,6 +45,81 @@ public class ProgressTests
         Assert.Equal(20, last.Frames);
         Assert.Equal(9.5, last.Position.Seconds);
         Assert.Single(reports.Items, r => r.IsFinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AWriterReportsWhatItWrote(bool withDuration)
+    {
+        Reports reports = new();
+        using MemoryStream output = new();
+        VideoWriterOptions options = new()
+        {
+            FrameRate = new Rational(10, 1),
+            Progress = reports,
+            Duration = withDuration ? MediaTime.FromSeconds(2) : null,
+        };
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", options, leaveOpen: true))
+        {
+            Assert.Empty(reports.Items);
+            using Raster<Rgb8> image = Raster.Create(32, 32, new Rgb8(10, 20, 30));
+            for (int i = 0; i < 20; i++)
+            {
+                writer.WriteFrame(image);
+            }
+
+            Assert.False(reports.Items[^1].IsFinal);
+        }
+
+        Assert.True(output.CanRead);
+        MediaProgress first = reports.Items[0];
+        MediaProgress last = reports.Items[^1];
+        Assert.False(first.IsFinal);
+        Assert.True(last.IsFinal);
+        Assert.Single(reports.Items, r => r.IsFinal);
+        Assert.Equal(20, last.Frames);
+        Assert.Equal(20, last.Packets);
+        Assert.Equal(output.Length, last.BytesWritten);
+        Assert.Equal(0, last.BytesRead);
+        Assert.Equal(1.9, last.Position.Seconds, 6);
+        if (withDuration)
+        {
+            Assert.Equal(1, last.Fraction);
+            Assert.Equal(MediaTime.FromSeconds(2), last.Duration);
+        }
+        else
+        {
+            Assert.Null(first.Fraction);
+            Assert.Equal(1, last.Fraction);
+        }
+    }
+
+    [Fact]
+    public void AWriterWithProgressClosesWhatItOpened()
+    {
+        string path = AviWriterTests.TempFile("writer-progress.mkv");
+        Reports reports = new();
+        using (VideoWriter writer = VideoWriter.Create(path, new VideoWriterOptions { Progress = reports }))
+        {
+            using Raster<Rgb8> image = Raster.Create(16, 16, new Rgb8(1, 2, 3));
+            writer.WriteFrame(image);
+        }
+
+        // The file is closed: it opens for writing again.
+        using (FileStream again = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Equal(again.Length, reports.Items[^1].BytesWritten);
+        }
+
+        MemoryStream owned = new();
+        using (VideoWriter writer = VideoWriter.Create(owned, "mkv", new VideoWriterOptions { Progress = reports }))
+        {
+            using Raster<Rgb8> image = Raster.Create(16, 16, new Rgb8(1, 2, 3));
+            writer.WriteFrame(image);
+        }
+
+        Assert.False(owned.CanRead);
     }
 
     [Fact]

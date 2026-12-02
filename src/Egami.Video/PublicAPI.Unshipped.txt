@@ -55,3 +55,7 @@ Egami.Video.VideoWriterOptions.Lookahead.init -> void
 Egami.Video.MediaContext.TempDirectory.get -> string?
 Egami.Video.MediaContext.TempDirectory.init -> void
 Egami.Video.MediaContext.WithTempDirectory(string! path) -> Egami.Video.MediaContext!
+Egami.Video.VideoWriterOptions.Duration.get -> Egami.Video.MediaTime?
+Egami.Video.VideoWriterOptions.Duration.init -> void
+Egami.Video.VideoWriterOptions.Progress.get -> System.IProgress<Egami.Video.MediaProgress>?
+Egami.Video.VideoWriterOptions.Progress.init -> void
