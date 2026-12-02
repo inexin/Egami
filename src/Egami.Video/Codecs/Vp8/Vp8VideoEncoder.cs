@@ -33,6 +33,7 @@ internal sealed class Vp8VideoEncoder : IVideoEncoder
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(context);
+        options = EncoderCore.WithLookahead(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Width, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Width, 16383, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Height, 1, nameof(options));
@@ -81,6 +82,7 @@ internal sealed class Vp8VideoEncoder : IVideoEncoder
             Height = options.Height,
             FrameRate = options.FrameRate,
             LatencyMode = options.LatencyMode,
+            Lookahead = options.Lookahead ?? EncoderCore.Lookahead,
             KeyframeInterval = keyInterval,
             SceneCuts = options.SceneCutKeyframes,
             AltRef = vp8.AlternateReference && !realtime,

@@ -10,6 +10,12 @@ namespace Egami.Video;
 /// extension. The picture size comes from the first frame. Other tracks, such as audio copied from a source file, can be
 /// written alongside with <see cref="WritePacket"/>.
 /// </summary>
+/// <remarks>
+/// The file opens at the first frame, whose size every later frame must have: a frame of another size throws
+/// <see cref="ArgumentException"/>, as does an odd width or height for H.264 and HEVC 4:2:0. To scale decoded frames without
+/// converting them to RGB, use <see cref="YuvRaster.ResizeTo"/>. Each <c>WriteFrame</c> copies the frame into the encoder
+/// before it returns, so one frame can be written to several writers.
+/// </remarks>
 /// <example>
 /// <code language="csharp">
 /// using var writer = VideoWriter.Create("out.mkv",
@@ -193,8 +199,13 @@ public sealed class VideoWriter : IDisposable
         Encode(new BorrowedFrame(null, planes, timestamp));
     }
 
-    /// <summary>Writes a decoded frame at its own timestamp, for example one read from a <see cref="VideoReader"/>.</summary>
+    /// <summary>
+    /// Writes a decoded frame at its own timestamp, for example one read from a <see cref="VideoReader"/>. The frame is copied
+    /// into the encoder's own picture before this returns, so the same frame can be written to several writers; dispose it
+    /// after the last.
+    /// </summary>
     /// <param name="frame">The frame. The writer does not keep or dispose it.</param>
+    /// <exception cref="ArgumentException">The frame's size differs from the first frame's, or the codec cannot code its size.</exception>
     public void WriteFrame(VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -309,6 +320,7 @@ public sealed class VideoWriter : IDisposable
             BufferSize = _options.BufferSize,
             Quantizer = _options.Quantizer,
             LatencyMode = _options.LatencyMode,
+            Lookahead = _options.Lookahead,
             KeyframeInterval = _options.KeyframeInterval,
             SceneCutKeyframes = _options.SceneCutKeyframes,
             FirstPassStats = _options.FirstPassStats,
@@ -482,6 +494,15 @@ public sealed record VideoWriterOptions
 
     /// <summary>Gets whether the encoder may hold frames back (<see cref="VideoEncoderOptions.LatencyMode"/>). Default <see cref="Codecs.LatencyMode.Quality"/>.</summary>
     public LatencyMode LatencyMode { get; init; }
+
+    /// <summary>
+    /// Gets how many frames the encoder holds ahead in <see cref="Codecs.LatencyMode.Quality"/>, 0 to 25, or <see langword="null"/>
+    /// for the codec's default (<see cref="VideoEncoderOptions.Lookahead"/>), which also says what each frame costs in memory.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoEncode.cs" region="video-encode-lookahead"/>
+    /// </example>
+    public int? Lookahead { get; init; }
 
     /// <summary>Gets the most frames between keyframes, or <see langword="null"/> for 10 seconds' worth (<see cref="VideoEncoderOptions.KeyframeInterval"/>).</summary>
     public int? KeyframeInterval { get; init; }

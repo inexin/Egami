@@ -1,3 +1,4 @@
+using Egami.Heic.Hevc;
 using Egami.Video.Codecs.Hevc.Encoder;
 
 namespace Egami.Video.Hevc.Tests;
@@ -38,6 +39,35 @@ public sealed class SearchKernelTests
             {
                 Assert.Equal(HevcMotionSearch.Sad(a, at, Stride, b, at + 2, Stride, w, h), HevcMotionSearch.Sad8(a8, at, Stride, b8, at + 2, Stride, w, h));
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void NarrowTrialQuantizationMatchesTheScalarOne(int log2)
+    {
+        Assert.SkipUnless(System.Runtime.Intrinsics.X86.Sse41.IsSupported || System.Runtime.Intrinsics.Arm.AdvSimd.Arm64.IsSupported, "No 128-bit SIMD here.");
+        int count = 1 << (2 * log2);
+        Random random = new(log2);
+        int[] coefficients = new int[count], expected = new int[count], actual = new int[count];
+        for (int round = 0; round < 300; round++)
+        {
+            // Mostly small coefficients, as residuals give, some large; a coefficient's magnitude fits 16 bits.
+            for (int i = 0; i < count; i++)
+            {
+                coefficients[i] = round == 0 ? 32767 : random.Next(-32767, 32768) >> random.Next(4, 16);
+            }
+
+            int bitDepth = (round & 1) == 0 ? 8 : 10, qp = random.Next(52);
+            int scale = HevcForward.QuantScale[qp % 6], shift = HevcForward.QuantShift(qp, log2, bitDepth);
+            long offset = 85L << (shift - 9);
+            int last = HevcCtuSearch.QuantizeScalar(coefficients, expected, count, log2, scale, offset, shift, out double saved);
+            Assert.Equal(last, HevcCtuSearch.QuantizeNarrow(coefficients, actual, count, log2, scale, (int)offset, shift, out double narrowSaved));
+            Assert.Equal(expected, actual);
+            Assert.Equal(saved, narrowSaved);
         }
     }
 }

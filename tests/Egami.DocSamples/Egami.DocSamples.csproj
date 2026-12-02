@@ -85,9 +85,11 @@
     <None Include="../video/corpus/mp4/mp4-movtext.mp4" Link="images/subtitled.mp4" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mp4/mov-tmcd.mov" Link="images/camera.mov" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/h264/cabac-b-spatial.mp4" Link="images/h264.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/mp4/mp4-h264-faststart.mp4" Link="images/upload.mp4" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/h264/high-crop.h264" Link="images/camera.h264" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/h264/mbaff-pic-struct.h264" Link="images/interlaced.h264" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/b.mp4" Link="images/hevc.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/hevc/hdr10.mp4" Link="images/hdr10.mp4" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/hdr10.h265" Link="images/hdr10.h265" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/crop.h265" Link="images/camera.h265" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/vp9/p0-altref.webm" Link="images/movie.webm" CopyToOutputDirectory="PreserveNewest" />

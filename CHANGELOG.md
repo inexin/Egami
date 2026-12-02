@@ -92,6 +92,10 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
+  mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
+  alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
+  subsamples down only. EXIF orientation ends Normal and the stored size follows.
 - `YuvRaster.ToneMap` turns PQ or HLG planes, such as 10-bit HDR video frames, into 8-bit SDR BT.709 planes at the same
   chroma format with no RGB raster in between: the same steps as `ConvertColor` to sRGB (BT.2390 tone mapping by default, the
   hue-keeping gamut clip), within one level of converting through `Rgba16` and back, and 3.9 to 19 times faster on one thread.
@@ -106,6 +110,11 @@ Variable subsets.
   above 0 is a hole, filled pixels mix with the originals by coverage, and pixels outside the mask never change. Each connected
   part of the hole fills on its own, in parallel, with the same result at any thread count; every pixel type and frame is
   filled, on premultiplied values.
+- `InpaintMethod.Patch` fills a hole by copying patches from the rest of the picture, so texture and edges carry on across
+  wide holes: Criminisi, Pérez and Toyama's exemplar-based method (2004), its patch search run coarse to fine over an image
+  pyramid. `InpaintOptions.PatchSize` (odd, 3 to 31, default 9) is the patch's side and `SearchRadius` limits how far it looks
+  (0, the default, looks everywhere). It fills a 1 % hole in a 12 MP photo in about 0.35 s, and gives the same result at any
+  thread count.
 - The AV1 decoder (AVIF, and AV1 video through Egami.Video) gained 128-bit vector forms of its inverse transforms, inter
   prediction filters and blending, loop restoration (Wiener and self-guided) and film grain, and its warp filter runs on
   Arm64 too, so these no longer fall back to scalar code on Arm64 or on x86 without AVX2. Pictures are unchanged. With AVX2
@@ -143,7 +152,8 @@ Variable subsets.
 ## Egami.Cli 1.6.0 (unreleased)
 
 - `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
-  with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps.
+  with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
+  from the rest of the picture instead, with `--patch-size` and `--search-radius`.
 - `egami dicom anonymize` (preview) de-identifies DICOM files with `DicomAnonymizer`: files, globs and folders (with
   `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
   the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
@@ -155,6 +165,8 @@ Variable subsets.
   deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
   AVX2. Pictures are unchanged. With AVX2 turned off, a 12-megapixel HEIC photo decodes about 20 % faster and HEVC video
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
+- The HEVC encoder's SATD and forward transforms gained 128-bit vector forms too, so HEIC encoding no longer runs them on
+  scalar code on Arm64 or on x86 without AVX2. The output is unchanged.
 
 ## Egami.Barcodes 1.1.0 (unreleased)
 
@@ -736,6 +748,13 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
   prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
   there, with the same pictures.
+- **Speed without AVX2.** The H.264 and VP9 decoders and the H.264, HEVC and VP9 encoders gained 128-bit vector forms of the
+  kernels that needed AVX2 (or SSE2, which Arm64 lacks): H.264 8-bit inter prediction and 8x8 inverse transform; VP9 inverse
+  transforms, loop filter and compound averaging; the encoders' SAD, SATD, forward transforms, quantization and rate
+  tables. On Arm64 and on x86 without AVX2 they run on vectors with the same output, byte for byte; with AVX2 nothing
+  changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
+  H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
+  speed).
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
@@ -818,6 +837,14 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   and the FFV1 decoder read it back as limited range. FFV1 carries no color (RFC 9043), so the encoder now states the frames'
   color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
   AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
+
+- Docs: a [Transcoding pipelines](docs/articles/guides/transcoding-pipelines.md) guide (one stream in; H.264 MP4 at several
+  sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
+  `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
+  unless `Mp4Format.NonSeekable` is `TempFile`.
+- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
+  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
+  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
 
 ## Egami.Video.Drawing 1.4.0 (unreleased)
 

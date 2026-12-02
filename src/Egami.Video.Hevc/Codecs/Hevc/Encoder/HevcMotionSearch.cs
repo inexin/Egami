@@ -5,6 +5,7 @@ using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
 using Egami.Heic.Hevc;
+using Egami.Simd;
 
 namespace Egami.Video.Codecs.Hevc.Encoder;
 
@@ -280,13 +281,32 @@ internal sealed class HevcMotionSearch
             return Vector256.Sum(total);
         }
 
+        if (!Vector256.IsHardwareAccelerated && Vector128.IsHardwareAccelerated && (w & 7) == 0)
+        {
+            // 128-bit vectors: each row's differences widened into the sums at once.
+            Vector128<uint> total = Vector128<uint>.Zero;
+            for (int r = 0; r < h; r++)
+            {
+                ref ushort pa = ref Unsafe.Add(ref a0, atA + (r * strideA));
+                ref ushort pb = ref Unsafe.Add(ref b0, atB + (r * strideB));
+                for (int k = 0; k < w; k += 8)
+                {
+                    Vector128<ushort> va = Vector128.LoadUnsafe(ref pa, (nuint)k), vb = Vector128.LoadUnsafe(ref pb, (nuint)k);
+                    (Vector128<uint> lo, Vector128<uint> hi) = Vector128.Widen(Vector128.Max(va, vb) - Vector128.Min(va, vb));
+                    total += lo + hi;
+                }
+            }
+
+            return Vector128.Sum(total);
+        }
+
         long sum = 0;
         for (int r = 0; r < h; r++)
         {
             ref ushort pa = ref Unsafe.Add(ref a0, atA + (r * strideA));
             ref ushort pb = ref Unsafe.Add(ref b0, atB + (r * strideB));
             int k = 0;
-            if (w >= 16)
+            if (w >= 16 && Vector256.IsHardwareAccelerated)
             {
                 Vector256<ushort> acc = Vector256<ushort>.Zero;
                 for (; k + 16 <= w; k += 16)
@@ -337,7 +357,7 @@ internal sealed class HevcMotionSearch
             return (long)Vector256.Sum(total);
         }
 
-        if (Sse2.IsSupported)
+        if (Simd128.IsSupported)
         {
             Vector128<ulong> total = Vector128<ulong>.Zero;
             if (w == 8)
@@ -349,14 +369,14 @@ internal sealed class HevcMotionSearch
                         Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref a0, atA + ((r + 1) * strideA)))).AsByte();
                     Vector128<byte> vb = Vector128.Create(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref b0, atB + (r * strideB))),
                         Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref b0, atB + ((r + 1) * strideB)))).AsByte();
-                    total += Sse2.SumAbsoluteDifferences(va, vb).AsUInt64();
+                    total += Simd128.SumAbsoluteDifferences(va, vb);
                 }
 
                 if (r < h)
                 {
                     Vector128<byte> va = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref a0, atA + (r * strideA)))).AsByte();
                     Vector128<byte> vb = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref b0, atB + (r * strideB)))).AsByte();
-                    total += Sse2.SumAbsoluteDifferences(va, vb).AsUInt64();
+                    total += Simd128.SumAbsoluteDifferences(va, vb);
                 }
 
                 return (long)Vector128.Sum(total);
@@ -369,14 +389,14 @@ internal sealed class HevcMotionSearch
                 int k = 0;
                 for (; k + 16 <= w; k += 16)
                 {
-                    total += Sse2.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref pa, (nuint)k), Vector128.LoadUnsafe(ref pb, (nuint)k)).AsUInt64();
+                    total += Simd128.SumAbsoluteDifferences(Vector128.LoadUnsafe(ref pa, (nuint)k), Vector128.LoadUnsafe(ref pb, (nuint)k));
                 }
 
                 if (k < w)
                 {
                     Vector128<byte> va = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref pa, k))).AsByte();
                     Vector128<byte> vb = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref pb, k))).AsByte();
-                    total += Sse2.SumAbsoluteDifferences(va, vb).AsUInt64();
+                    total += Simd128.SumAbsoluteDifferences(va, vb);
                 }
             }
 

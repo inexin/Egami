@@ -116,6 +116,8 @@ Operations that run on a raster through `Apply` and `Derive`.
 
 - [Video](video.md): probe, read, write and remux video, with Egami rasters as frames.
 - [Streaming MP4](streaming-mp4.md): fragmented MP4 for forward-only streams, and HLS and DASH segments.
+- [Transcoding pipelines](transcoding-pipelines.md): one upload in, renditions at several sizes, the sound and a poster out,
+  stream to stream.
 - [QuickTime movies](quicktime.md): .mov files written as QuickTime, with its sound, video and uncompressed layouts.
 - [Audio](audio.md): decode, encode, resample and mix audio.
 - [Encoding Opus](opus-encoding.md): Opus files, settings and WebM audio.
