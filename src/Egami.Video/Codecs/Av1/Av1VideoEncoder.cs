@@ -44,6 +44,7 @@ internal sealed class Av1VideoEncoder : IVideoEncoder
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(context);
+        options = EncoderCore.WithLookahead(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Width, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Width, 65536, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Height, 1, nameof(options));
@@ -100,7 +101,7 @@ internal sealed class Av1VideoEncoder : IVideoEncoder
             // The temporal model sets the keyframe's and the alternate reference's steps from how much is reused: 1.3 and 1.1 times
             // a leaf's over the square root of the importance, kept within 0.5 to 0.8 of it (tuned on the derf clips at 720p).
             TemporalModel = av1.Pyramid,
-            Lookahead = av1.Pyramid ? 40 : EncoderCore.Lookahead,
+            Lookahead = options.Lookahead ?? (av1.Pyramid ? 40 : EncoderCore.Lookahead),
             ImportanceStep = 1.3,
             KeyImportanceStep = 1.1,
             ImportanceStepMin = 0.5,

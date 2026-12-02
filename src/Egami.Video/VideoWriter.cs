@@ -354,6 +354,7 @@ public sealed class VideoWriter : IDisposable
             BufferSize = _options.BufferSize,
             Quantizer = _options.Quantizer,
             LatencyMode = _options.LatencyMode,
+            Lookahead = _options.Lookahead,
             KeyframeInterval = _options.KeyframeInterval,
             SceneCutKeyframes = _options.SceneCutKeyframes,
             FirstPassStats = _options.FirstPassStats,
@@ -565,6 +566,15 @@ public sealed record VideoWriterOptions
 
     /// <summary>Gets whether the encoder may hold frames back (<see cref="VideoEncoderOptions.LatencyMode"/>). Default <see cref="Codecs.LatencyMode.Quality"/>.</summary>
     public LatencyMode LatencyMode { get; init; }
+
+    /// <summary>
+    /// Gets how many frames the encoder holds ahead in <see cref="Codecs.LatencyMode.Quality"/>, 0 to 25, or <see langword="null"/>
+    /// for the codec's default (<see cref="VideoEncoderOptions.Lookahead"/>), which also says what each frame costs in memory.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoEncode.cs" region="video-encode-lookahead"/>
+    /// </example>
+    public int? Lookahead { get; init; }
 
     /// <summary>Gets the most frames between keyframes, or <see langword="null"/> for 10 seconds' worth (<see cref="VideoEncoderOptions.KeyframeInterval"/>).</summary>
     public int? KeyframeInterval { get; init; }

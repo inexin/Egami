@@ -258,6 +258,30 @@ public class VideoEncode
     }
 
     [Fact]
+    public void Lookahead()
+    {
+        using SampleFiles files = new();
+        using VideoReader reader = VideoReader.Open("movie.webm");
+
+        #region video-encode-lookahead
+        // Eight frames ahead instead of 25: a third of the memory for frames held, for a little compression.
+        VideoWriterOptions options = new() { Codec = VideoCodecs.Vp9, Lookahead = 8 };
+        using (VideoWriter writer = VideoWriter.Create("short-lookahead.webm", options))
+        {
+            foreach (YuvVideoFrame frame in reader.ReadFrames())
+            {
+                using (frame)
+                {
+                    writer.WriteFrame(frame);
+                }
+            }
+        }
+        #endregion
+
+        Assert.True(new FileInfo("short-lookahead.webm").Length > 0);
+    }
+
+    [Fact]
     public void Progress()
     {
         using SampleFiles files = new();
