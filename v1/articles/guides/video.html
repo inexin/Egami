@@ -314,7 +314,8 @@ one. Matroska, WebM, IVF and YUV4MPEG2 write to a non-seekable stream as they go
 (<code>NotSupportedException</code> otherwise). MP4 is written fragmented there, with an mp4-fragmented warning; for flat MP4 with moov
 first (fast start), as progressive playback in Safari wants, register <code>new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }</code>
 with <code>MediaContext.WithContainer</code>, which keeps the media in a temporary file until the end (see
-<a href="streaming-mp4.html#forward-only-streams">Streaming MP4</a>). <code>leaveOpen</code> keeps both streams open.
+<a href="streaming-mp4.html#forward-only-streams">Streaming MP4</a>); <code>MediaContext.WithTempDirectory</code> picks the folder for it. <code>leaveOpen</code>
+keeps both streams open.
 The jobs are synchronous and block a thread while the network is slow; run them with <code>Task.Run</code> to keep a UI responsive.</p>
 <pre><code class="lang-csharp">// Any Stream works, seekable or not: a cloud blob's read and upload streams, an HTTP response body, a pipe.
 // Files stand in for them here.
@@ -823,7 +824,7 @@ spectrogram.Save(&quot;spectrogram.png&quot;);
 an upload or a download. A seekable stream is read from its position as a file would be. A stream that cannot seek is read
 once: the analysis shares its video and audio packets out as they come and decodes up to <code>Start</code> instead of seeking, and the
 pictures draw in the same pass when the container gives the duration, or else copy the stream to a temporary file on the
-way, deleted after. The caller owns the stream; it is never disposed.</p>
+way (in <code>MediaContext.TempDirectory</code> when it is set), deleted after. The caller owns the stream; it is never disposed.</p>
 <pre><code class="lang-csharp">// From a stream, such as an upload or a download, with the same options as from a file. A stream that cannot seek
 // is read once; the caller keeps the stream and disposes it.
 using Raster&lt;Rgba8&gt; picture = AudioPictures.Waveform(download, new WaveformOptions { Width = 800, Height = 120 });

@@ -140671,6 +140671,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.MediaContext.SetDefault
   nameWithType: MediaContext.SetDefault
+- uid: Egami.Video.MediaContext.TempDirectory
+  name: TempDirectory
+  href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_TempDirectory
+  commentId: P:Egami.Video.MediaContext.TempDirectory
+  fullName: Egami.Video.MediaContext.TempDirectory
+  nameWithType: MediaContext.TempDirectory
+- uid: Egami.Video.MediaContext.TempDirectory*
+  name: TempDirectory
+  href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_TempDirectory_
+  commentId: Overload:Egami.Video.MediaContext.TempDirectory
+  isSpec: "True"
+  fullName: Egami.Video.MediaContext.TempDirectory
+  nameWithType: MediaContext.TempDirectory
 - uid: Egami.Video.MediaContext.Warnings
   name: Warnings
   href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_Warnings
@@ -140716,6 +140729,22 @@ references:
   isSpec: "True"
   fullName: Egami.Video.MediaContext.WithContainer
   nameWithType: MediaContext.WithContainer
+- uid: Egami.Video.MediaContext.WithTempDirectory(System.String)
+  name: WithTempDirectory(string)
+  href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_WithTempDirectory_System_String_
+  commentId: M:Egami.Video.MediaContext.WithTempDirectory(System.String)
+  name.vb: WithTempDirectory(String)
+  fullName: Egami.Video.MediaContext.WithTempDirectory(string)
+  fullName.vb: Egami.Video.MediaContext.WithTempDirectory(String)
+  nameWithType: MediaContext.WithTempDirectory(string)
+  nameWithType.vb: MediaContext.WithTempDirectory(String)
+- uid: Egami.Video.MediaContext.WithTempDirectory*
+  name: WithTempDirectory
+  href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_WithTempDirectory_
+  commentId: Overload:Egami.Video.MediaContext.WithTempDirectory
+  isSpec: "True"
+  fullName: Egami.Video.MediaContext.WithTempDirectory
+  nameWithType: MediaContext.WithTempDirectory
 - uid: Egami.Video.MediaFile
   name: MediaFile
   href: api/Egami.Video.MediaFile.html

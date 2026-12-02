@@ -273,7 +273,7 @@ MediaInfo info = MediaFile.Probe("in.mkv", context);</code></pre>
 
   <h3 id="Egami_Video_MediaContext_Default" data-uid="Egami.Video.MediaContext.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L55"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L66"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the shared default context, with AVI, Matroska, WebM, YUV4MPEG2, IVF, QuickTime (ahead of MP4, so .mov writes QuickTime), MP4, raw AV1 (OBU and Annex B), WAV, Wave64,
@@ -367,6 +367,50 @@ size limits checked on every frame.</p>
 
 
 
+  <a id="Egami_Video_MediaContext_TempDirectory_" data-uid="Egami.Video.MediaContext.TempDirectory*"></a>
+
+  <h3 id="Egami_Video_MediaContext_TempDirectory" data-uid="Egami.Video.MediaContext.TempDirectory">
+  TempDirectory
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the folder for the temporary files that writers and analysis stage data in, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the
+default) for <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.path.gettemppath">GetTempPath()</a>: the media of a flat MP4 or QuickTime file written to a stream that cannot seek
+and read back (<a class="xref" href="Egami.Video.Containers.Mp4NonSeekableLayout.html#Egami_Video_Containers_Mp4NonSeekableLayout_TempFile">TempFile</a>), AIFF and CAF written to a stream that cannot
+seek, and a stream copied for a second pass. Each file grows to the size of what it stages and is deleted when closed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? TempDirectory { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Video_MediaContext_TempDirectory_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Flat MP4 to an upload stream stages its media in a temporary file the size of the media; put it on a disk with room.
+MediaContext context = MediaContext.Default
+    .WithTempDirectory(scratchVolume)
+    .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+using Stream source = File.OpenRead("movie.webm");
+using Stream upload = new ForwardOnly(File.Create("movie.mp4"));
+MediaFile.Remux(source, upload, "mp4", context: context);</code></pre>
+
+
+
+
+
+
   <a id="Egami_Video_MediaContext_Warnings_" data-uid="Egami.Video.MediaContext.Warnings*"></a>
 
   <h3 id="Egami_Video_MediaContext_Warnings" data-uid="Egami.Video.MediaContext.Warnings">
@@ -408,7 +452,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_FindAudioCodec_Egami_Video_TrackInfo_" data-uid="Egami.Video.MediaContext.FindAudioCodec(Egami.Video.TrackInfo)">
   FindAudioCodec(TrackInfo)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L125"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finds the audio codec that decodes a track, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -447,7 +491,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_FindCodec_Egami_Video_TrackInfo_" data-uid="Egami.Video.MediaContext.FindCodec(Egami.Video.TrackInfo)">
   FindCodec(TrackInfo)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L105"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L134"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finds the codec for a codec id, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -486,7 +530,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_FindContainer_System_String_" data-uid="Egami.Video.MediaContext.FindContainer(System.String)">
   FindContainer(string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L143"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finds the container for a name or file extension (with or without the dot), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -525,7 +569,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_SetDefault_Egami_Video_MediaContext_" data-uid="Egami.Video.MediaContext.SetDefault(Egami.Video.MediaContext)">
   SetDefault(MediaContext)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L71"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces the shared default context.</p>
@@ -564,7 +608,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_WithCodec_Egami_Video_Audio_AudioCodec_" data-uid="Egami.Video.MediaContext.WithCodec(Egami.Video.Audio.AudioCodec)">
   WithCodec(AudioCodec)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L116"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a copy with an audio codec added in front of the others, or replacing one with the same codec id.</p>
@@ -603,7 +647,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_WithCodec_Egami_Video_Codecs_VideoCodec_" data-uid="Egami.Video.MediaContext.WithCodec(Egami.Video.Codecs.VideoCodec)">
   WithCodec(VideoCodec)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a copy with a codec added in front of the others, or replacing one with the same codec id.</p>
@@ -642,7 +686,7 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
   <h3 id="Egami_Video_MediaContext_WithContainer_Egami_Video_Containers_ContainerFormat_" data-uid="Egami.Video.MediaContext.WithContainer(Egami.Video.Containers.ContainerFormat)">
   WithContainer(ContainerFormat)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L69"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L80"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a copy with a container added in front of the others, or replacing one of the same name.</p>
@@ -674,6 +718,63 @@ rounding variable frame rate timestamps to its fixed frame grid, or <a href="htt
 
 
 
+
+
+
+  <a id="Egami_Video_MediaContext_WithTempDirectory_" data-uid="Egami.Video.MediaContext.WithTempDirectory*"></a>
+
+  <h3 id="Egami_Video_MediaContext_WithTempDirectory_System_String_" data-uid="Egami.Video.MediaContext.WithTempDirectory(System.String)">
+  WithTempDirectory(string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/MediaContext.cs/#L94"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a copy whose temporary files go in <code class="paramref">path</code> (see <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_TempDirectory">TempDirectory</a>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public MediaContext WithTempDirectory(string path)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>An existing folder, such as a large or fast disk, or a container's scratch volume.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The new context.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_MediaContext_WithTempDirectory_System_String__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Flat MP4 to an upload stream stages its media in a temporary file the size of the media; put it on a disk with room.
+MediaContext context = MediaContext.Default
+    .WithTempDirectory(scratchVolume)
+    .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+using Stream source = File.OpenRead("movie.webm");
+using Stream upload = new ForwardOnly(File.Create("movie.mp4"));
+MediaFile.Remux(source, upload, "mp4", context: context);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">path</code> is empty or white space.</p>
+</dd>
+  </dl>
 
 
 

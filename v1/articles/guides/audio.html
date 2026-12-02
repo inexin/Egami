@@ -333,7 +333,8 @@ decodes G.711 in WAV, AVI and MOV too). Other AIFF-C compressions, such as ima4,
 with an <code>X_AIFC/</code> codec id. NAME, AUTH, <code>(c) </code> and ANNO chunks and an ID3 chunk become tags, MARK markers become chapters,
 and a CHAN chunk gives the channel layout. The writer stores integer PCM as AIFF and float as AIFF-C, the title, artist,
 copyright and comment in text chunks, other tags and cover art in an ID3 chunk, and chapters as markers. AIFF's sizes come
-before the samples, so a non-seekable output is written through a temporary file; AIFF holds at most 4 GB.</p>
+before the samples, so a non-seekable output is written through a temporary file (in <code>MediaContext.TempDirectory</code> when it is
+set); AIFF holds at most 4 GB.</p>
 <pre><code class="lang-csharp">// AIFF holds big-endian PCM; remuxing turns WAV's samples around without decoding. Metadata goes into its text chunks.
 MediaFile.Remux(&quot;tone.wav&quot;, &quot;tone.aiff&quot;);
 using (AudioWriter writer = AudioWriter.Create(&quot;titled.aiff&quot;, new AudioWriterOptions

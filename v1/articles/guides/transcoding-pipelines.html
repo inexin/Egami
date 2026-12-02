@@ -322,8 +322,8 @@ Main 10 from frames other than 8-bit 4:2:0 planes keeps a 10-bit copy of each as
 <code>Lookahead</code> holds fewer, 0 to 25, and <code>LatencyMode.Realtime</code> holds none, at a cost in compression.</li>
 <li>An MP4 written with <code>TempFile</code> keeps its media in a temporary file and only the index in memory. AIFF and CAF written to a
 stream that cannot seek use a temporary file in the same way. The file is made in <code>Path.GetTempPath()</code> (<code>TMPDIR</code> on Linux and
-macOS, <code>TEMP</code> on Windows), grows to the size of the encoded media, and is deleted when it is closed; there is no setting for
-another folder.</li>
+macOS, <code>TEMP</code> on Windows), or in the folder <code>MediaContext.WithTempDirectory</code> sets for the job, grows to the size of the
+encoded media, and is deleted when it is closed.</li>
 <li><code>MediaFile.ProbeAsync(Stream)</code> and <code>VideoReader.OpenAsync(Stream)</code> copy a stream that is not a <code>FileStream</code> or
 <code>MemoryStream</code> whole into memory first. For large cloud inputs, run <code>MediaFile.Probe(Stream)</code>, <code>VideoReader.Open(Stream)</code> or
 <code>MediaFile.OpenDemuxer(Stream)</code> with <code>Task.Run</code>.</li>

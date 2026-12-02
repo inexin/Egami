@@ -129,8 +129,17 @@ so it is left out with an mp4-chapter-track warning.</li>
 <p>When the output cannot seek and read back and <code>Fragments</code> is not set, <code>Mp4Format</code> writes fragmented MP4 with the default
 options and an mp4-fragmented warning, so <code>MediaFile.Remux</code> and <code>MediaFile.Transcode</code> with a <code>Stream</code> output need no
 temporary file. <code>new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }</code> keeps flat MP4 there instead: the media waits
-in a temporary file and moov goes first. Register either format with <code>MediaContext.WithContainer</code>.</p>
-<h2 id="hls-and-dash-segments">HLS and DASH segments</h2>
+in a temporary file and moov goes first. Register either format with <code>MediaContext.WithContainer</code>. The temporary file grows
+to the size of the media and is deleted when the file is finished; it goes in <code>Path.GetTempPath()</code> unless
+<code>MediaContext.WithTempDirectory</code> names another folder.</p>
+<pre><code class="lang-csharp">// Flat MP4 to an upload stream stages its media in a temporary file the size of the media; put it on a disk with room.
+MediaContext context = MediaContext.Default
+    .WithTempDirectory(scratchVolume)
+    .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+using Stream source = File.OpenRead(&quot;movie.webm&quot;);
+using Stream upload = new ForwardOnly(File.Create(&quot;movie.mp4&quot;));
+MediaFile.Remux(source, upload, &quot;mp4&quot;, context: context);
+</code></pre><h2 id="hls-and-dash-segments">HLS and DASH segments</h2>
 <p><code>Mp4SegmentWriter</code> cuts the same fragments into files a web server or CDN serves as they are: for each track an init segment
 (<code>video1-init.mp4</code>) and numbered media segments (<code>video1-00001.m4s</code>, each styp, sidx, moof and mdat), as CMAF asks, plus the
 playlists <code>Mp4SegmentOptions.Playlists</code> names. A segment starts at the first video keyframe after
