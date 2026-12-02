@@ -56,3 +56,22 @@ static Egami.Formats.Eps.EpsFormat.Info.get -> Egami.Formats.FormatInfo!
 ~override Egami.Formats.Eps.EpsBoundingBox.Equals(object obj) -> bool
 ~override Egami.Formats.Eps.EpsBoundingBox.ToString() -> string
 Egami.Formats.Eps.EpsPreviewKind.PhotoshopImage = 4 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Operations.InpaintMethod
+Egami.Operations.InpaintMethod.Fast = 0 -> Egami.Operations.InpaintMethod
+Egami.Operations.InpaintOptions
+Egami.Operations.InpaintOptions.<Clone>$() -> Egami.Operations.InpaintOptions!
+Egami.Operations.InpaintOptions.Equals(Egami.Operations.InpaintOptions? other) -> bool
+Egami.Operations.InpaintOptions.Grow.get -> int
+Egami.Operations.InpaintOptions.Grow.init -> void
+Egami.Operations.InpaintOptions.InpaintOptions() -> void
+Egami.Operations.InpaintOptions.Method.get -> Egami.Operations.InpaintMethod
+Egami.Operations.InpaintOptions.Method.init -> void
+Egami.Operations.InpaintOptions.Radius.get -> int
+Egami.Operations.InpaintOptions.Radius.init -> void
+Egami.Operations.RasterOps.Inpaint(Egami.Operations.Mask mask, Egami.Operations.InpaintOptions? options = null) -> Egami.Operations.RasterOps!
+static Egami.Operations.InpaintOptions.Default.get -> Egami.Operations.InpaintOptions!
+override Egami.Operations.InpaintOptions.Equals(object? obj) -> bool
+override Egami.Operations.InpaintOptions.GetHashCode() -> int
+override Egami.Operations.InpaintOptions.ToString() -> string!
+static Egami.Operations.InpaintOptions.operator !=(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool
+static Egami.Operations.InpaintOptions.operator ==(Egami.Operations.InpaintOptions? left, Egami.Operations.InpaintOptions? right) -> bool

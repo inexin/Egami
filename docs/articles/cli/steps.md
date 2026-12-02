@@ -60,6 +60,7 @@ Positional values fill the parameters in order; `--name value` sets one by name.
 | [high-contrast](#high-contrast) | Skia's high-contrast accessibility filter. |
 | [hue-rotate](#hue-rotate) | Rotates hue around the luma axis. |
 | [inner-shadow](#inner-shadow) | Adds a shadow inside the image's alpha shape, as an editor's inner shadow layer style: everything outside the shape, moved by (dx, dy) rounded to whole pixels, blurred with Fast and filled with color, drawn on the image inside the shape only. |
+| [inpaint](#inpaint) | Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear (Telea's fast marching method). |
 | [invert](#invert) | Replaces red, green and blue with 1 − value, blended by amount. |
 | [kuwahara](#kuwahara) | Smooths while keeping edges, with the Kuwahara filter as ImageMagick's -kuwahara defines it: of the four (r + 1) squares that have the pixel as a corner, the one whose luma varies least gives the pixel its value, sampled at that square's middle. |
 | [lens-blur](#lens-blur) | Blurs as an out-of-focus lens does: each point spreads into the aperture's shape, a disc or a polygon of 5 to 12 blades, so small lights become discs, unlike a Gaussian's soft spots. |
@@ -867,6 +868,22 @@ inner-shadow: Adds a shadow inside the image's alpha shape, as an editor's inner
         The shadow's blur in pixels, from 0 (a hard shadow) to 1000.
     --color <color>, required
         The shadow's color, with its alpha as the shadow's opacity.
+```
+
+## inpaint
+
+```text
+inpaint: Fills the pixels a mask image covers from the pixels around them, so scratches, wires, text and blemishes disappear (Telea's fast marching method).
+
+  inpaint <mask> [--radius <int>] [--grow <int>] [--invert <bool>]
+    --mask <image>, required
+        The mask image, placed at the top-left corner: its gray value, or its alpha if it has alpha, is the coverage; any coverage above 0 is part of the hole.
+    --radius <int>, default 5
+        How far around each hole pixel, from 1 to 50 pixels, the known pixels it is filled from lie.
+    --grow <int>, default 0
+        How many pixels, 0 to 100, the hole grows by before it is filled.
+    --invert <bool>, default false
+        Fill what the mask leaves uncovered instead.
 ```
 
 ## invert

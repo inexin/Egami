@@ -17,6 +17,7 @@
 | `ZoomBlur(amount, center)` | Streaks along rays from a point |
 | `AddNoise(kind, amount, monochrome, seed)` | ImageMagick's six noise kinds, the same for a seed at any thread count |
 | `Despeckle()` | Crimmins' speckle removal, as ImageMagick's -despeckle |
+| `Inpaint(mask, options)` | Fills the pixels a mask covers from those around them: scratches, wires, text, blemishes |
 
 ## Large blurs
 
@@ -54,6 +55,22 @@ color difference is the root-mean-square difference of red, green and blue on 0.
 ImageMagick's `-bilateral-blur` means, with its intensity sigma 255 times `rangeSigma`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#bilateral)]
+
+## Inpainting
+
+`Inpaint` fills the pixels a `Mask` covers from the pixels around them, so a scratch, a wire, a date stamp or a blemish
+disappears and the lines and shading around it carry on through. `InpaintMethod.Fast` is Telea's fast marching method (2004): the
+hole fills from its edge inward, each pixel from the known pixels within `Radius`, weighted toward those nearest it and along the
+direction the fill travels. It suits thin holes best; on a wide one, textures give way to smooth shading.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#inpaint)]
+
+Any coverage above 0 makes a pixel part of the hole; once filled, each pixel is mixed with its original by its coverage, so a
+soft mask edge blends, and pixels the mask does not cover never change. `Grow` widens the hole first, to take in the fringe a
+mask drawn tight to an object leaves. Each connected part of the hole fills on its own from what is around it, so parts fill in
+parallel and the result is the same at any thread count. Filling works on premultiplied values, alpha included, so transparent
+surroundings don't bleed their hidden color in. A mask over the whole picture leaves it unchanged, as nothing is known to fill
+from. On the command line it is the `inpaint` step: `egami run in.jpg inpaint mask.png --radius 5 + save out.jpg`.
 
 ## Directional blurs
 
