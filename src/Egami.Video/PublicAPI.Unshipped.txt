@@ -59,3 +59,5 @@ Egami.Video.VideoWriterOptions.Duration.get -> Egami.Video.MediaTime?
 Egami.Video.VideoWriterOptions.Duration.init -> void
 Egami.Video.VideoWriterOptions.Progress.get -> System.IProgress<Egami.Video.MediaProgress>?
 Egami.Video.VideoWriterOptions.Progress.init -> void
+Egami.Video.VideoWriterOptions.Orientation.get -> Egami.Metadata.ImageOrientation
+Egami.Video.VideoWriterOptions.Orientation.init -> void

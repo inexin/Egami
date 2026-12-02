@@ -167,6 +167,59 @@ public class Mp4WriterTests
         Assert.Equal(orientation, MediaFile.Probe(new MemoryStream(output.ToArray())).VideoTrack!.Orientation);
     }
 
+    public static TheoryData<ImageOrientation, string, bool> WriterOrientations
+    {
+        get
+        {
+            TheoryData<ImageOrientation, string, bool> data = [];
+            foreach (ImageOrientation orientation in Enum.GetValues<ImageOrientation>().Where(o => o != ImageOrientation.Unknown))
+            {
+                data.Add(orientation, "mp4", false);
+                data.Add(orientation, "mp4", true);
+                data.Add(orientation, "mov", false);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(WriterOrientations))]
+    public void TheWritersOrientationIsTheDisplayMatrix(ImageOrientation orientation, string format, bool forwardOnly)
+    {
+        List<MediaWarning> warnings = [];
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+        MemoryStream output = new();
+        VideoWriterOptions options = new() { Orientation = orientation };
+        using (VideoWriter writer = VideoWriter.Create(forwardOnly ? new NonSeekableWriteStream(output) : output, format, options, context, leaveOpen: true))
+        {
+            using Raster<Egami.Pixels.Rgb8> image = Raster.Create(32, 16, new Egami.Pixels.Rgb8(40, 80, 120));
+            writer.WriteFrame(image);
+            writer.WriteFrame(image);
+        }
+
+        MediaInfo info = MediaFile.Probe(new MemoryStream(output.ToArray()));
+        Assert.Equal(orientation, info.VideoTrack!.Orientation);
+        Assert.Equal((32, 16), (info.VideoTrack.Width, info.VideoTrack.Height));
+        Assert.DoesNotContain(warnings, w => w.Code == "orientation-dropped");
+    }
+
+    [Fact]
+    public void AContainerWithoutOrientationWarns()
+    {
+        List<MediaWarning> warnings = [];
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+        MemoryStream output = new();
+        using (VideoWriter writer = VideoWriter.Create(output, "mkv", new VideoWriterOptions { Orientation = ImageOrientation.Rotate90 }, context, leaveOpen: true))
+        {
+            using Raster<Egami.Pixels.Rgb8> image = Raster.Create(32, 16, new Egami.Pixels.Rgb8(40, 80, 120));
+            writer.WriteFrame(image);
+        }
+
+        Assert.Single(warnings, w => w.Code == "orientation-dropped");
+        Assert.Equal(ImageOrientation.Normal, MediaFile.Probe(new MemoryStream(output.ToArray())).VideoTrack!.Orientation);
+    }
+
     [Fact]
     public void UnsupportedCodecsAreRefused()
     {

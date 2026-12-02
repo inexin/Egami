@@ -180,6 +180,9 @@ internal sealed record RawPreviewSource(int Width, int Height, bool Jpeg, long O
 /// <summary>Everything a RAW file says about its sensor data and how to develop it, whatever the format it came from.</summary>
 internal sealed class RawFrame
 {
+    /// <summary>Returns a shallow copy, whose settable values can change without touching this frame.</summary>
+    public RawFrame Clone() => (RawFrame)MemberwiseClone();
+
     public required RawSensor Sensor { get; init; }
 
     public string Make { get; set; } = "";

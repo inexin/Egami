@@ -49,7 +49,7 @@ public class RawBenchmarks
     }
 
     /// <summary>Writes the DNG: IFD0 with the camera tags, one raw sub-IFD, then the tiles.</summary>
-    private static byte[] Dng()
+    internal static byte[] Dng()
     {
         List<byte[]> tiles = [];
         ushort[] samples = new ushort[Tile * Tile];
