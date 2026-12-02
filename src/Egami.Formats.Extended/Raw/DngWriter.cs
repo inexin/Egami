@@ -697,9 +697,10 @@ internal static class DngWriter
     /// <summary>
     /// Returns the padded size of an axis of a 2 × 2 colour filter array, where the active area starts and the tile size: two
     /// fields of whole tiles, the multiple of 16 from 512 to 896 that leaves the least padding (the larger of equals), as
-    /// Adobe sizes them, or the asked tile size.
+    /// Adobe sizes them, or the asked tile size. A field of 897 to 992 pixels fits no such tile (one is too large, two too
+    /// small), so it takes two tiles under 512.
     /// </summary>
-    private static (int Size, int Offset, int Tile) Pad(int length, int? asked)
+    internal static (int Size, int Offset, int Tile) Pad(int length, int? asked)
     {
         int half = (length + 1) / 2;
         int bestTile = 16, bestSize = int.MaxValue;
@@ -712,7 +713,7 @@ internal static class DngWriter
             for (int n = 1; n <= half; n++)
             {
                 int tile = (((half + n - 1) / n) + 15) / 16 * 16;
-                if (tile < 512 && n > 1)
+                if (tile < 512 && n > 1 && bestSize != int.MaxValue)
                 {
                     break;
                 }

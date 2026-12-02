@@ -193,6 +193,23 @@ public class DngJxlWriterTests
     }
 
     [Theory]
+    [InlineData(1793, 464)]
+    [InlineData(1920, 480)]
+    [InlineData(1984, 496)]
+    [InlineData(1792, 896)]
+    [InlineData(4224, 704)]
+    public void LossyPaddingFindsATileForEveryAxis(int length, int tile)
+    {
+        // A field of 897 to 992 pixels fits no tile from 512 to 896, so it takes two smaller ones.
+        Assert.Equal(tile, DngWriter.Pad(length, null).Tile);
+        for (int n = 32; n <= 20000; n++)
+        {
+            (int size, int offset, int t) = DngWriter.Pad(n, null);
+            Assert.True(size >= n && size < int.MaxValue && t > 0 && size % (2 * t) == 0 && offset >= 0, $"Length {n}: size {size}, tile {t}.");
+        }
+    }
+
+    [Theory]
     [InlineData(0.05f)]
     [InlineData(-1f)]
     [InlineData(25.5f)]
