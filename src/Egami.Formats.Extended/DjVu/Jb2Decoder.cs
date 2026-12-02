@@ -198,12 +198,12 @@ internal sealed class Jb2Decoder
             switch (type)
             {
                 case 1:
-                {
-                    Jb2Shape shape = Direct();
-                    Place(shape);
-                    AddToLibrary(shape);
-                    break;
-                }
+                    {
+                        Jb2Shape shape = Direct();
+                        Place(shape);
+                        AddToLibrary(shape);
+                        break;
+                    }
 
                 case 2:
                     AddToLibrary(Direct());
@@ -212,12 +212,12 @@ internal sealed class Jb2Decoder
                     Place(Direct());
                     break;
                 case 4:
-                {
-                    Jb2Shape shape = Refined();
-                    Place(shape);
-                    AddToLibrary(shape);
-                    break;
-                }
+                    {
+                        Jb2Shape shape = Refined();
+                        Place(shape);
+                        AddToLibrary(shape);
+                        break;
+                    }
 
                 case 5:
                     AddToLibrary(Refined());
@@ -229,27 +229,27 @@ internal sealed class Jb2Decoder
                     Place(Library[Match()]);
                     break;
                 case 8:
-                {
-                    Jb2Shape shape = Direct();
-                    int left = Number(Jb2Context.ColumnNumber, 1, Math.Max(Width, 1));
-                    int top = Number(Jb2Context.RowNumber, 1, Math.Max(Height, 1));
-                    Blit(shape, left, top - shape.Height + 1);
-                    break;
-                }
+                    {
+                        Jb2Shape shape = Direct();
+                        int left = Number(Jb2Context.ColumnNumber, 1, Math.Max(Width, 1));
+                        int top = Number(Jb2Context.RowNumber, 1, Math.Max(Height, 1));
+                        Blit(shape, left, top - shape.Height + 1);
+                        break;
+                    }
 
                 case 9:
                     _numbers.Reset();
                     break;
                 case 10:
-                {
-                    int count = Number(Jb2Context.CommentLength, 0, MaxValue);
-                    for (int i = 0; i < count; i++)
                     {
-                        Number(Jb2Context.CommentOctet, 0, 255);
-                    }
+                        int count = Number(Jb2Context.CommentLength, 0, MaxValue);
+                        for (int i = 0; i < count; i++)
+                        {
+                            Number(Jb2Context.CommentOctet, 0, 255);
+                        }
 
-                    break;
-                }
+                        break;
+                    }
 
                 case 11:
                     return;
