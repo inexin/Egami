@@ -388,8 +388,9 @@ internal sealed class LayoutTableWriter
     private int MapLookup(int old) => _lookupMap.TryGetValue(old, out int now) ? now : -1;
 
     /// <summary>
-    /// How many PairPos format 2 subtables from <paramref name="i"/> write as one, where the font split them for the offsets of
-    /// its full glyph set's matrix and device tables: 1 when the one at i is written alone. A static instance's merged matrix
+    /// How many PairPos format 2 subtables from <paramref name="i"/> write as one in a variable face's static instance or
+    /// variable subset, where the font split them for the offsets of its full glyph set's matrix and device tables: 1 when the
+    /// one at i is written alone (always for a face without axes). A static instance's merged matrix
     /// stays within 32 KB; where the device tables stay, the matrix and at most what it places after it (coverage, classes and
     /// devices, counted as though none were shared) stay within the 16-bit offsets that reach them.
     /// </summary>
@@ -397,7 +398,7 @@ internal sealed class LayoutTableWriter
     {
         const int MaxMatrix = 0x8000;
         const int MaxSubtable = 0xFFFF;
-        if (!_gpos || lookup.SubtableTypes[i] != 2 || (!Static && !_mergeVariable))
+        if (!_gpos || lookup.SubtableTypes[i] != 2 || (!Static && (_devices is null || !_mergeVariable)))
         {
             return 1;
         }

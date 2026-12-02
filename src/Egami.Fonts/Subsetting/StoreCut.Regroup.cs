@@ -109,7 +109,7 @@ internal sealed partial class StoreCut
 
         // Rows by their columns' widths, 2 bits a column: 0 for no delta, 1 for a byte, 2 for 16 bits, 3 for 32.
         var groupOf = new int[count];
-        var byWidths = new Dictionary<ulong, int>();
+        Dictionary<ulong, int>? byWidths = null;
         var widths = new List<ulong>();
         var rows = new List<int>();
         for (int id = 0; id < count; id++)
@@ -123,12 +123,25 @@ internal sealed partial class StoreCut
                 key |= bits << (2 * c);
             }
 
-            if (!byWidths.TryGetValue(key, out int g))
+            // Few groups are looked for in order, many by their widths.
+            int g = byWidths is null ? widths.IndexOf(key) : byWidths.GetValueOrDefault(key, -1);
+            if (g < 0)
             {
                 g = widths.Count;
-                byWidths[key] = g;
                 widths.Add(key);
                 rows.Add(0);
+                if (byWidths is not null)
+                {
+                    byWidths[key] = g;
+                }
+                else if (widths.Count == 16)
+                {
+                    byWidths = [];
+                    for (int i = 0; i < widths.Count; i++)
+                    {
+                        byWidths[widths[i]] = i;
+                    }
+                }
             }
 
             groupOf[id] = g;
@@ -136,22 +149,32 @@ internal sealed partial class StoreCut
         }
 
         int[] into = Gather(widths, rows);
-        var kept = new List<int>();
+        int keptCount = 0;
         var keptAt = new int[widths.Count];
         for (int g = 0; g < into.Length; g++)
         {
             if (into[g] == g)
             {
-                keptAt[g] = kept.Count;
-                kept.Add(g);
+                keptAt[g] = keptCount++;
             }
         }
 
-        if (kept.Count <= MaxMergedGroups)
+        if (keptCount is > 1 and <= MaxMergedGroups)
         {
-            List<ulong> keptWidths = [.. kept.Select(g => widths[g])];
-            int[] merged = Merge(keptWidths, [.. kept.Select(g => rows[g])]);
-            for (int i = 0; i < kept.Count; i++)
+            var kept = new int[keptCount];
+            var keptWidths = new ulong[keptCount];
+            var keptRows = new int[keptCount];
+            for (int g = 0, i = 0; g < into.Length; g++)
+            {
+                if (into[g] == g)
+                {
+                    (kept[i], keptWidths[i], keptRows[i]) = (g, widths[g], rows[g]);
+                    i++;
+                }
+            }
+
+            int[] merged = Merge(keptWidths, keptRows);
+            for (int i = 0; i < keptCount; i++)
             {
                 widths[kept[i]] = keptWidths[i];
             }
@@ -274,13 +297,11 @@ internal sealed partial class StoreCut
     /// <summary>
     /// Merges the pair of groups whose merge saves the most bytes, again and again while one saves any: a merged group takes each
     /// column's wider width, so its rows may grow, but it has one set's header and region list instead of two. Returns the
-    /// group each group ends in; <paramref name="widthList"/> is updated for those.
+    /// group each group ends in; <paramref name="widths"/> is updated for those, and <paramref name="rows"/> is used up.
     /// </summary>
-    private static int[] Merge(List<ulong> widthList, List<int> rowList)
+    private static int[] Merge(ulong[] widths, int[] rows)
     {
-        int n = widthList.Count;
-        ulong[] widths = [.. widthList];
-        int[] rows = [.. rowList];
+        int n = widths.Length;
         var cost = new long[n];
         var into = new int[n];
         var alive = new bool[n];
@@ -389,7 +410,6 @@ internal sealed partial class StoreCut
             }
 
             into[g] = end;
-            widthList[g] = widths[g];
         }
 
         return into;
@@ -404,15 +424,20 @@ internal sealed partial class StoreCut
     private static int[] Gather(List<ulong> widths, List<int> rows)
     {
         int n = widths.Count;
+        var into = new int[n];
         if (n <= GatherAbove)
         {
-            return [.. Enumerable.Range(0, n)];
+            for (int g = 0; g < n; g++)
+            {
+                into[g] = g;
+            }
+
+            return into;
         }
 
         int[] order = [.. Enumerable.Range(0, n)];
         long[] byRows = [.. Enumerable.Range(0, n).Select(g => ((long)-rows[g] << 32) | (uint)g)];
         Array.Sort(byRows, order);
-        var into = new int[n];
         var kept = new List<int>();
         foreach (int g in order)
         {
@@ -504,9 +529,13 @@ internal sealed partial class StoreCut
 
         public int GetHashCode(int obj)
         {
-            var hash = default(HashCode);
-            hash.AddBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(dense.AsSpan(obj * width, width)));
-            return hash.ToHashCode();
+            uint hash = 2166136261;
+            foreach (int v in dense.AsSpan(obj * width, width))
+            {
+                hash = (hash ^ (uint)v) * 16777619;
+            }
+
+            return (int)(hash ^ (hash >> 15));
         }
     }
 }
