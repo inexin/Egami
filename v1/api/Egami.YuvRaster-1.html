@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_YuvRaster_1" data-uid="Egami.YuvRaster`1" class="text-break">
-Class YuvRaster&lt;TSample&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Operations.cs/#L83"><i class="bi bi-code-slash"></i></a>
+Class YuvRaster&lt;TSample&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -431,6 +431,57 @@ PixelPlane&lt;Gray8&gt; luma = yuv.Y.AsGray8();</code></pre>
 </h2>
 
 
+  <a id="Egami_YuvRaster_1_AutoOrient_" data-uid="Egami.YuvRaster`1.AutoOrient*"></a>
+
+  <h3 id="Egami_YuvRaster_1_AutoOrient_Egami_Metadata_ImageOrientation_" data-uid="Egami.YuvRaster`1.AutoOrient(Egami.Metadata.ImageOrientation)">
+  AutoOrient(ImageOrientation)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L108"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster upright from a picture stored as <code class="paramref">orientation</code> says. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_AutoOrient_Egami_Metadata_ImageOrientation_">AutoOrient(ImageOrientation)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster&lt;TSample&gt; AutoOrient(ImageOrientation orientation)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>orientation</code> <a class="xref" href="Egami.Metadata.ImageOrientation.html">ImageOrientation</a></dt>
+    <dd><p>How the picture is stored.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster-1.html">YuvRaster</a>&lt;TSample&gt;</dt>
+    <dd><p>The new raster. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">orientation</code> is not a defined value.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The new raster breaks the context's <a class="xref" href="Egami.SafetyLimits.html">SafetyLimits</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_YuvRaster_1_Crop_" data-uid="Egami.YuvRaster`1.Crop*"></a>
 
   <h3 id="Egami_YuvRaster_1_Crop_Egami_Rect_" data-uid="Egami.YuvRaster`1.Crop(Egami.Rect)">
@@ -475,6 +526,84 @@ PixelPlane&lt;Gray8&gt; luma = yuv.Y.AsGray8();</code></pre>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p>The rectangle's corner is not on a chroma sample.</p>
 </dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_YuvRaster_1_FlipHorizontal_" data-uid="Egami.YuvRaster`1.FlipHorizontal*"></a>
+
+  <h3 id="Egami_YuvRaster_1_FlipHorizontal" data-uid="Egami.YuvRaster`1.FlipHorizontal">
+  FlipHorizontal()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster mirrored left to right. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_FlipHorizontal">FlipHorizontal()</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster&lt;TSample&gt; FlipHorizontal()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster-1.html">YuvRaster</a>&lt;TSample&gt;</dt>
+    <dd><p>The new raster. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_YuvRaster_1_FlipVertical_" data-uid="Egami.YuvRaster`1.FlipVertical*"></a>
+
+  <h3 id="Egami_YuvRaster_1_FlipVertical" data-uid="Egami.YuvRaster`1.FlipVertical">
+  FlipVertical()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L100"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster mirrored top to bottom. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_FlipVertical">FlipVertical()</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster&lt;TSample&gt; FlipVertical()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster-1.html">YuvRaster</a>&lt;TSample&gt;</dt>
+    <dd><p>The new raster. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
     <dd><p>The raster has been disposed.</p>
 </dd>
@@ -539,11 +668,62 @@ PixelPlane&lt;Gray8&gt; luma = yuv.Y.AsGray8();</code></pre>
 
 
 
+  <a id="Egami_YuvRaster_1_Rotate_" data-uid="Egami.YuvRaster`1.Rotate*"></a>
+
+  <h3 id="Egami_YuvRaster_1_Rotate_System_Int32_" data-uid="Egami.YuvRaster`1.Rotate(System.Int32)">
+  Rotate(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster turned clockwise by a multiple of 90°. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_">Rotate(int)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster&lt;TSample&gt; Rotate(int degrees)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>degrees</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The turn, clockwise, a multiple of 90.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster-1.html">YuvRaster</a>&lt;TSample&gt;</dt>
+    <dd><p>The new raster. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">degrees</code> is not a multiple of 90.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The new raster breaks the context's <a class="xref" href="Egami.SafetyLimits.html">SafetyLimits</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Operations.cs/#L83" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L82" class="edit-link">Edit this page</a>
         </div>
 
 

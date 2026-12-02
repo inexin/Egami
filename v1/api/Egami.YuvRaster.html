@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_YuvRaster" data-uid="Egami.YuvRaster" class="text-break">
-Class YuvRaster  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Operations.cs/#L8"><i class="bi bi-code-slash"></i></a>
+Class YuvRaster  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L10"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -406,6 +406,72 @@ Console.WriteLine($"Chroma planes are {frame.U!.Width}×{frame.U.Height}");</cod
 
   <h2 class="section" id="methods">Methods
 </h2>
+
+
+  <a id="Egami_YuvRaster_AutoOrient_" data-uid="Egami.YuvRaster.AutoOrient*"></a>
+
+  <h3 id="Egami_YuvRaster_AutoOrient_Egami_Metadata_ImageOrientation_" data-uid="Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation)">
+  AutoOrient(ImageOrientation)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L53"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster turned and mirrored upright from a picture stored as <code class="paramref">orientation</code> says, as
+<a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_AutoOrient">AutoOrient()</a> does for a <a class="xref" href="Egami.Raster-1.html">Raster&lt;TPixel&gt;</a>: pass a video track's
+<a class="xref" href="Egami.Metadata.ImageOrientation.html">ImageOrientation</a> to turn a phone's sideways frames before encoding them. The five orientations that swap
+axes swap the width and height; see <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_">Rotate(int)</a> for what happens to the chroma.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster AutoOrient(ImageOrientation orientation)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>orientation</code> <a class="xref" href="Egami.Metadata.ImageOrientation.html">ImageOrientation</a></dt>
+    <dd><p>How the picture is stored. <a class="xref" href="Egami.Metadata.ImageOrientation.html#Egami_Metadata_ImageOrientation_Normal">Normal</a> and <a class="xref" href="Egami.Metadata.ImageOrientation.html#Egami_Metadata_ImageOrientation_Unknown">Unknown</a> copy it as it is.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster.html">YuvRaster</a></dt>
+    <dd><p>The new raster, with a copy of the metadata and EXIF orientation set to Normal. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_YuvRaster_AutoOrient_Egami_Metadata_ImageOrientation__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A phone recorded this frame sideways; its track says how to show it (Rotate90: turn it clockwise).
+using YuvRaster&lt;byte&gt; frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+ImageOrientation stored = ImageOrientation.Rotate90;
+
+// Turn the planes upright before encoding, with no conversion to RGB: 4:2:0 chroma turns exactly.
+using YuvRaster&lt;byte&gt; upright = frame.AutoOrient(stored);
+
+// Quarter turns and mirrors directly.
+using YuvRaster&lt;byte&gt; left = frame.Rotate(-90);
+using YuvRaster&lt;byte&gt; mirrored = frame.FlipHorizontal();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">orientation</code> is not a defined value.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The new raster breaks the context's <a class="xref" href="Egami.SafetyLimits.html">SafetyLimits</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
 
 
   <a id="Egami_YuvRaster_CopyFromPacked_" data-uid="Egami.YuvRaster.CopyFromPacked*"></a>
@@ -864,9 +930,9 @@ using YuvRaster&lt;byte&gt; center = small.Crop(new Rect(320, 180, 640, 360));
 using YuvRaster&lt;byte&gt; screen = YuvRaster.Create(960, 540, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
 frame.ResizeTo(screen);
 
-// Everything else (rotate, color adjustments, drawing) runs on a Raster after conversion.
+// Everything else (turns by any angle, color adjustments, drawing) runs on a Raster after conversion.
 using Raster&lt;Rgba8&gt; rgb = center.ToRaster&lt;Rgba8&gt;();
-rgb.Apply(ops =&gt; ops.Rotate(90));</code></pre>
+rgb.Apply(ops =&gt; ops.Rotate(30));</code></pre>
 
 
 
@@ -909,6 +975,84 @@ rgb.Apply(ops =&gt; ops.Rotate(90));</code></pre>
 
 
 
+
+
+
+  <a id="Egami_YuvRaster_FlipHorizontal_" data-uid="Egami.YuvRaster.FlipHorizontal*"></a>
+
+  <h3 id="Egami_YuvRaster_FlipHorizontal" data-uid="Egami.YuvRaster.FlipHorizontal">
+  FlipHorizontal()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster mirrored left to right, plane by plane. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_">Rotate(int)</a> for chroma siting.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster FlipHorizontal()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster.html">YuvRaster</a></dt>
+    <dd><p>The new raster, with a copy of the metadata and EXIF orientation set to Normal. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_YuvRaster_FlipVertical_" data-uid="Egami.YuvRaster.FlipVertical*"></a>
+
+  <h3 id="Egami_YuvRaster_FlipVertical" data-uid="Egami.YuvRaster.FlipVertical">
+  FlipVertical()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster mirrored top to bottom, plane by plane. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_">Rotate(int)</a> for chroma siting.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster FlipVertical()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster.html">YuvRaster</a></dt>
+    <dd><p>The new raster, with a copy of the metadata and EXIF orientation set to Normal. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
 
 
 
@@ -1521,9 +1665,9 @@ using YuvRaster&lt;byte&gt; center = small.Crop(new Rect(320, 180, 640, 360));
 using YuvRaster&lt;byte&gt; screen = YuvRaster.Create(960, 540, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
 frame.ResizeTo(screen);
 
-// Everything else (rotate, color adjustments, drawing) runs on a Raster after conversion.
+// Everything else (turns by any angle, color adjustments, drawing) runs on a Raster after conversion.
 using Raster&lt;Rgba8&gt; rgb = center.ToRaster&lt;Rgba8&gt;();
-rgb.Apply(ops =&gt; ops.Rotate(90));</code></pre>
+rgb.Apply(ops =&gt; ops.Rotate(30));</code></pre>
 
 
 
@@ -1587,9 +1731,9 @@ using YuvRaster&lt;byte&gt; center = small.Crop(new Rect(320, 180, 640, 360));
 using YuvRaster&lt;byte&gt; screen = YuvRaster.Create(960, 540, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
 frame.ResizeTo(screen);
 
-// Everything else (rotate, color adjustments, drawing) runs on a Raster after conversion.
+// Everything else (turns by any angle, color adjustments, drawing) runs on a Raster after conversion.
 using Raster&lt;Rgba8&gt; rgb = center.ToRaster&lt;Rgba8&gt;();
-rgb.Apply(ops =&gt; ops.Rotate(90));</code></pre>
+rgb.Apply(ops =&gt; ops.Rotate(30));</code></pre>
 
 
 
@@ -1603,6 +1747,73 @@ rgb.Apply(ops =&gt; ops.Rotate(90));</code></pre>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
     <dd><p>Either raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_YuvRaster_Rotate_" data-uid="Egami.YuvRaster.Rotate*"></a>
+
+  <h3 id="Egami_YuvRaster_Rotate_System_Int32_" data-uid="Egami.YuvRaster.Rotate(System.Int32)">
+  Rotate(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L27"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a new raster turned clockwise by a multiple of 90°, plane by plane, with no conversion and no filtering of luma or
+alpha. A quarter turn swaps the width and height. 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma turns exactly; 4:2:2 and 4:1:1
+chroma, subsampled across only, is turned and then resampled to the new raster's chroma size, since no chroma format
+subsamples down only. Chroma siting is kept as it is, so a picture with an odd width or height can shift its chroma by
+half a chroma sample.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public YuvRaster Rotate(int degrees)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>degrees</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The turn, clockwise: 0, 90, 180, 270 or any other multiple of 90, negative turning counter-clockwise.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.YuvRaster.html">YuvRaster</a></dt>
+    <dd><p>The new raster, with a copy of the metadata, EXIF orientation set to Normal and the stored size updated. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_YuvRaster_Rotate_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A phone recorded this frame sideways; its track says how to show it (Rotate90: turn it clockwise).
+using YuvRaster&lt;byte&gt; frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+ImageOrientation stored = ImageOrientation.Rotate90;
+
+// Turn the planes upright before encoding, with no conversion to RGB: 4:2:0 chroma turns exactly.
+using YuvRaster&lt;byte&gt; upright = frame.AutoOrient(stored);
+
+// Quarter turns and mirrors directly.
+using YuvRaster&lt;byte&gt; left = frame.Rotate(-90);
+using YuvRaster&lt;byte&gt; mirrored = frame.FlipHorizontal();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">degrees</code> is not a multiple of 90.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The new raster breaks the context's <a class="xref" href="Egami.SafetyLimits.html">SafetyLimits</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
 </dd>
   </dl>
 
@@ -2110,7 +2321,7 @@ using YuvRaster&lt;ushort&gt; wrapped = YuvRaster.Wrap&lt;ushort&gt;(
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Operations.cs/#L8" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L10" class="edit-link">Edit this page</a>
         </div>
 
 

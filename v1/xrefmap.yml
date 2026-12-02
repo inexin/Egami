@@ -146683,6 +146683,19 @@ references:
   commentId: T:Egami.YuvRaster
   fullName: Egami.YuvRaster
   nameWithType: YuvRaster
+- uid: Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation)
+  name: AutoOrient(ImageOrientation)
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_AutoOrient_Egami_Metadata_ImageOrientation_
+  commentId: M:Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation)
+  fullName: Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation)
+  nameWithType: YuvRaster.AutoOrient(ImageOrientation)
+- uid: Egami.YuvRaster.AutoOrient*
+  name: AutoOrient
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_AutoOrient_
+  commentId: Overload:Egami.YuvRaster.AutoOrient
+  isSpec: "True"
+  fullName: Egami.YuvRaster.AutoOrient
+  nameWithType: YuvRaster.AutoOrient
 - uid: Egami.YuvRaster.BitDepth
   name: BitDepth
   href: api/Egami.YuvRaster.html#Egami_YuvRaster_BitDepth
@@ -146837,6 +146850,32 @@ references:
   isSpec: "True"
   fullName: Egami.YuvRaster.Dispose
   nameWithType: YuvRaster.Dispose
+- uid: Egami.YuvRaster.FlipHorizontal
+  name: FlipHorizontal()
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_FlipHorizontal
+  commentId: M:Egami.YuvRaster.FlipHorizontal
+  fullName: Egami.YuvRaster.FlipHorizontal()
+  nameWithType: YuvRaster.FlipHorizontal()
+- uid: Egami.YuvRaster.FlipHorizontal*
+  name: FlipHorizontal
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_FlipHorizontal_
+  commentId: Overload:Egami.YuvRaster.FlipHorizontal
+  isSpec: "True"
+  fullName: Egami.YuvRaster.FlipHorizontal
+  nameWithType: YuvRaster.FlipHorizontal
+- uid: Egami.YuvRaster.FlipVertical
+  name: FlipVertical()
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_FlipVertical
+  commentId: M:Egami.YuvRaster.FlipVertical
+  fullName: Egami.YuvRaster.FlipVertical()
+  nameWithType: YuvRaster.FlipVertical()
+- uid: Egami.YuvRaster.FlipVertical*
+  name: FlipVertical
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_FlipVertical_
+  commentId: Overload:Egami.YuvRaster.FlipVertical
+  isSpec: "True"
+  fullName: Egami.YuvRaster.FlipVertical
+  nameWithType: YuvRaster.FlipVertical
 - uid: Egami.YuvRaster.FromRaster(Egami.Raster,Egami.Pixels.ChromaFormat,Egami.Pixels.YuvColor,System.Boolean,Egami.YuvConvertOptions)
   name: FromRaster(Raster, ChromaFormat, YuvColor, bool, YuvConvertOptions?)
   href: api/Egami.YuvRaster.html#Egami_YuvRaster_FromRaster_Egami_Raster_Egami_Pixels_ChromaFormat_Egami_Pixels_YuvColor_System_Boolean_Egami_YuvConvertOptions_
@@ -146998,6 +147037,22 @@ references:
   isSpec: "True"
   fullName: Egami.YuvRaster.ResizeTo
   nameWithType: YuvRaster.ResizeTo
+- uid: Egami.YuvRaster.Rotate(System.Int32)
+  name: Rotate(int)
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_
+  commentId: M:Egami.YuvRaster.Rotate(System.Int32)
+  name.vb: Rotate(Integer)
+  fullName: Egami.YuvRaster.Rotate(int)
+  fullName.vb: Egami.YuvRaster.Rotate(Integer)
+  nameWithType: YuvRaster.Rotate(int)
+  nameWithType.vb: YuvRaster.Rotate(Integer)
+- uid: Egami.YuvRaster.Rotate*
+  name: Rotate
+  href: api/Egami.YuvRaster.html#Egami_YuvRaster_Rotate_
+  commentId: Overload:Egami.YuvRaster.Rotate
+  isSpec: "True"
+  fullName: Egami.YuvRaster.Rotate
+  nameWithType: YuvRaster.Rotate
 - uid: Egami.YuvRaster.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)
   name: Save(Stream, FormatInfo, WriterOptions?)
   href: api/Egami.YuvRaster.html#Egami_YuvRaster_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_
@@ -147211,6 +147266,23 @@ references:
   fullName.vb: Egami.YuvRaster(Of TSample).A
   nameWithType: YuvRaster<TSample>.A
   nameWithType.vb: YuvRaster(Of TSample).A
+- uid: Egami.YuvRaster`1.AutoOrient(Egami.Metadata.ImageOrientation)
+  name: AutoOrient(ImageOrientation)
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_AutoOrient_Egami_Metadata_ImageOrientation_
+  commentId: M:Egami.YuvRaster`1.AutoOrient(Egami.Metadata.ImageOrientation)
+  fullName: Egami.YuvRaster<TSample>.AutoOrient(Egami.Metadata.ImageOrientation)
+  fullName.vb: Egami.YuvRaster(Of TSample).AutoOrient(Egami.Metadata.ImageOrientation)
+  nameWithType: YuvRaster<TSample>.AutoOrient(ImageOrientation)
+  nameWithType.vb: YuvRaster(Of TSample).AutoOrient(ImageOrientation)
+- uid: Egami.YuvRaster`1.AutoOrient*
+  name: AutoOrient
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_AutoOrient_
+  commentId: Overload:Egami.YuvRaster`1.AutoOrient
+  isSpec: "True"
+  fullName: Egami.YuvRaster<TSample>.AutoOrient
+  fullName.vb: Egami.YuvRaster(Of TSample).AutoOrient
+  nameWithType: YuvRaster<TSample>.AutoOrient
+  nameWithType.vb: YuvRaster(Of TSample).AutoOrient
 - uid: Egami.YuvRaster`1.Crop(Egami.Rect)
   name: Crop(Rect)
   href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_Crop_Egami_Rect_
@@ -147228,6 +147300,40 @@ references:
   fullName.vb: Egami.YuvRaster(Of TSample).Crop
   nameWithType: YuvRaster<TSample>.Crop
   nameWithType.vb: YuvRaster(Of TSample).Crop
+- uid: Egami.YuvRaster`1.FlipHorizontal
+  name: FlipHorizontal()
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_FlipHorizontal
+  commentId: M:Egami.YuvRaster`1.FlipHorizontal
+  fullName: Egami.YuvRaster<TSample>.FlipHorizontal()
+  fullName.vb: Egami.YuvRaster(Of TSample).FlipHorizontal()
+  nameWithType: YuvRaster<TSample>.FlipHorizontal()
+  nameWithType.vb: YuvRaster(Of TSample).FlipHorizontal()
+- uid: Egami.YuvRaster`1.FlipHorizontal*
+  name: FlipHorizontal
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_FlipHorizontal_
+  commentId: Overload:Egami.YuvRaster`1.FlipHorizontal
+  isSpec: "True"
+  fullName: Egami.YuvRaster<TSample>.FlipHorizontal
+  fullName.vb: Egami.YuvRaster(Of TSample).FlipHorizontal
+  nameWithType: YuvRaster<TSample>.FlipHorizontal
+  nameWithType.vb: YuvRaster(Of TSample).FlipHorizontal
+- uid: Egami.YuvRaster`1.FlipVertical
+  name: FlipVertical()
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_FlipVertical
+  commentId: M:Egami.YuvRaster`1.FlipVertical
+  fullName: Egami.YuvRaster<TSample>.FlipVertical()
+  fullName.vb: Egami.YuvRaster(Of TSample).FlipVertical()
+  nameWithType: YuvRaster<TSample>.FlipVertical()
+  nameWithType.vb: YuvRaster(Of TSample).FlipVertical()
+- uid: Egami.YuvRaster`1.FlipVertical*
+  name: FlipVertical
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_FlipVertical_
+  commentId: Overload:Egami.YuvRaster`1.FlipVertical
+  isSpec: "True"
+  fullName: Egami.YuvRaster<TSample>.FlipVertical
+  fullName.vb: Egami.YuvRaster(Of TSample).FlipVertical
+  nameWithType: YuvRaster<TSample>.FlipVertical
+  nameWithType.vb: YuvRaster(Of TSample).FlipVertical
 - uid: Egami.YuvRaster`1.HasAlpha
   name: HasAlpha
   href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_HasAlpha
@@ -147263,6 +147369,24 @@ references:
   fullName.vb: Egami.YuvRaster(Of TSample).Resize
   nameWithType: YuvRaster<TSample>.Resize
   nameWithType.vb: YuvRaster(Of TSample).Resize
+- uid: Egami.YuvRaster`1.Rotate(System.Int32)
+  name: Rotate(int)
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_Rotate_System_Int32_
+  commentId: M:Egami.YuvRaster`1.Rotate(System.Int32)
+  name.vb: Rotate(Integer)
+  fullName: Egami.YuvRaster<TSample>.Rotate(int)
+  fullName.vb: Egami.YuvRaster(Of TSample).Rotate(Integer)
+  nameWithType: YuvRaster<TSample>.Rotate(int)
+  nameWithType.vb: YuvRaster(Of TSample).Rotate(Integer)
+- uid: Egami.YuvRaster`1.Rotate*
+  name: Rotate
+  href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_Rotate_
+  commentId: Overload:Egami.YuvRaster`1.Rotate
+  isSpec: "True"
+  fullName: Egami.YuvRaster<TSample>.Rotate
+  fullName.vb: Egami.YuvRaster(Of TSample).Rotate
+  nameWithType: YuvRaster<TSample>.Rotate
+  nameWithType.vb: YuvRaster(Of TSample).Rotate
 - uid: Egami.YuvRaster`1.U
   name: U
   href: api/Egami.YuvRaster-1.html#Egami_YuvRaster_1_U

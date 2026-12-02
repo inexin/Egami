@@ -249,14 +249,36 @@ using YuvRaster&lt;byte&gt; center = small.Crop(new Rect(320, 180, 640, 360));
 using YuvRaster&lt;byte&gt; screen = YuvRaster.Create(960, 540, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
 frame.ResizeTo(screen);
 
-// Everything else (rotate, color adjustments, drawing) runs on a Raster after conversion.
+// Everything else (turns by any angle, color adjustments, drawing) runs on a Raster after conversion.
 using Raster&lt;Rgba8&gt; rgb = center.ToRaster&lt;Rgba8&gt;();
-rgb.Apply(ops =&gt; ops.Rotate(90));
+rgb.Apply(ops =&gt; ops.Rotate(30));
 </code></pre>
 <p><code>Resize</code> runs each plane through the same filters as <code>RasterOps.Resize</code> and clamps to the bit depth; the chroma format, siting and
 color stay. For now it is somewhat slower than resizing the same picture as <code>Rgba8</code>, whose resize has a faster horizontal
 pass. <code>ResizeTo</code> does the same into a raster you already have, so a player scales every frame into one raster. <code>Crop</code>
 must start on a chroma sample, so chroma is copied exactly.</p>
+<h2 id="turn-and-mirror">Turn and mirror</h2>
+<pre><code class="lang-csharp">// A phone recorded this frame sideways; its track says how to show it (Rotate90: turn it clockwise).
+using YuvRaster&lt;byte&gt; frame = YuvRaster.Create(1920, 1080, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+ImageOrientation stored = ImageOrientation.Rotate90;
+
+// Turn the planes upright before encoding, with no conversion to RGB: 4:2:0 chroma turns exactly.
+using YuvRaster&lt;byte&gt; upright = frame.AutoOrient(stored);
+
+// Quarter turns and mirrors directly.
+using YuvRaster&lt;byte&gt; left = frame.Rotate(-90);
+using YuvRaster&lt;byte&gt; mirrored = frame.FlipHorizontal();
+</code></pre>
+<p><code>Rotate</code> turns clockwise by multiples of 90° (negative turns counter-clockwise), <code>FlipHorizontal</code> and <code>FlipVertical</code> mirror,
+and <code>AutoOrient</code> turns a picture upright from the <code>ImageOrientation</code> it was stored with, as <code>RasterOps.AutoOrient</code> does for a
+<code>Raster</code>; pass a video track's <code>VideoTrackInfo.Orientation</code> to turn a phone's sideways frames before encoding. Each returns a
+new raster with the metadata's EXIF orientation set to Normal and its stored size updated.</p>
+<p>Luma and alpha move sample for sample, as do chroma for every flip and for quarter turns at 4:2:0, 4:4:4, 4:0:0 and 4:1:0.
+4:2:2 and 4:1:1 subsample across only, and no chroma format subsamples down only, so a quarter turn or transpose turns their
+chroma and then resamples it to the new size with <code>ResampleFilter.Bicubic</code>. Chroma siting is not changed, so at an odd width or
+height the chroma may shift by half a chroma sample. A 1080p 4:2:0 frame turns a quarter in about 1.1 ms on one machine, against
+about 6.5 ms to convert it to <code>Rgb8</code> and turn that; a 4:2:2 frame takes about 4.7 ms with the chroma resample, as long as the
+trip through <code>Rgb8</code> and back.</p>
 
 </article>
 
