@@ -1,3 +1,4 @@
+using Egami.Tracing;
 using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs;
 using Egami.Video.Containers;
@@ -23,8 +24,10 @@ public sealed class AudioWriter : IDisposable
     private IMuxer? _muxer;
     private Resampler? _resampler;
     private bool _finished;
+    private readonly PackageSession? _trace;
+    private long _framesWritten;
 
-    private AudioWriter(Func<IReadOnlyList<TrackInfo>, IMuxer> createMuxer, AudioCodec codec, AudioWriterOptions options, MediaContext context)
+    private AudioWriter(Func<IReadOnlyList<TrackInfo>, IMuxer> createMuxer, AudioCodec codec, AudioWriterOptions options, MediaContext context, string format)
     {
         if (!codec.CanEncode)
         {
@@ -35,6 +38,8 @@ public sealed class AudioWriter : IDisposable
         _codec = codec;
         _options = options;
         _context = context;
+        _trace = VideoTracer.Session(VideoTracer.AudioWrite);
+        _trace?.Tag("egami.format", format);
     }
 
     /// <summary>Gets the audio track, once the first frame has been written.</summary>
@@ -63,7 +68,7 @@ public sealed class AudioWriter : IDisposable
         ContainerFormat format = MediaFile.FormatForPath(path, context);
         options ??= new AudioWriterOptions();
         AudioCodec codec = options.Codec ?? DefaultCodec(format);
-        return new AudioWriter(tracks => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), codec, options, context);
+        return new AudioWriter(tracks => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), codec, options, context, format.Name);
     }
 
     /// <summary>Creates a writer to a stream in the named container.</summary>
@@ -84,7 +89,7 @@ public sealed class AudioWriter : IDisposable
         options ??= new AudioWriterOptions();
         ContainerFormat format = context.FindContainer(formatNameOrExtension) ?? throw new UnsupportedFormatException($"No registered container writes '{formatNameOrExtension}'.");
         AudioCodec codec = options.Codec ?? DefaultCodec(format);
-        return new AudioWriter(tracks => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), codec, options, context);
+        return new AudioWriter(tracks => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), codec, options, context, format.Name);
     }
 
     /// <summary>Writes a frame. Its samples follow the ones before; its timestamp is not used.</summary>
@@ -93,6 +98,26 @@ public sealed class AudioWriter : IDisposable
     public void Write(AudioFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        if (_trace is null)
+        {
+            WriteCore(frame);
+            return;
+        }
+
+        try
+        {
+            WriteCore(frame);
+        }
+        catch (Exception e) when (_trace.Fail(e))
+        {
+            throw;
+        }
+
+        _framesWritten++;
+    }
+
+    private void WriteCore(AudioFrame frame)
+    {
         ObjectDisposedException.ThrowIf(_finished, this);
         if (_encoder is null)
         {
@@ -159,11 +184,25 @@ public sealed class AudioWriter : IDisposable
         {
             Finish();
         }
+        catch (Exception e) when (_trace?.Fail(e) ?? false)
+        {
+            throw;
+        }
         finally
         {
+            if (_trace is not null && _encoder is not null)
+            {
+                VideoTracer.Tag(_trace.Recorded, _encoder.Track);
+            }
+
             _encoder?.Dispose();
             _resampler?.Dispose();
             _muxer?.Dispose();
+            if (_trace is not null)
+            {
+                _trace.Tag("egami.frames", _framesWritten);
+                _trace.End();
+            }
         }
     }
 

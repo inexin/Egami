@@ -53,3 +53,5 @@ static Egami.Svg.SvgFrame<TPixel>.operator ==(Egami.Svg.SvgFrame<TPixel> left, E
 ~override Egami.Svg.SvgFrame<TPixel>.ToString() -> string
 Egami.Svg.SvgDecodeOptions.Time.get -> System.TimeSpan?
 Egami.Svg.SvgDecodeOptions.Time.init -> void
+Egami.Svg.SvgTracing
+const Egami.Svg.SvgTracing.SourceName = "Egami.Svg" -> string!
