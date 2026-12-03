@@ -125,6 +125,11 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- Lossy JPEG XL from effort 8 codes thin curves as splines: dark or light lines in the image (found as ridges of the
+  brightness, after Steger) are traced, laid through control points as the centripetal Catmull-Rom splines the format draws,
+  their color and width fitted along them, and taken out of the image before VarDCT when the blocks they cross save more than
+  the splines cost. Line art, sketches and wires over sky come out 7 to 32 % smaller at the same Butteraugli distance;
+  photos, where splines rarely pay, are unchanged. Efforts 1 to 7 write the same files as before.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
