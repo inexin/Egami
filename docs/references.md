@@ -123,6 +123,12 @@ For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, fo
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in
 Docker to make the corpus (`tools/make-zstd-references.py`).
 
+For GeoTIFF (TIFF GeoTIFF stage A), the OGC GeoTIFF Standard 1.1 (OGC 19-008r4,
+https://docs.ogc.org/is/19-008r4/19-008r4.html), which also gives the 1.0 key names, and TIFF 6.0 are the references; GDAL's
+GTiff driver documentation (https://gdal.org/drivers/raster/gtiff.html) describes its GDAL_METADATA and GDAL_NODATA tags. GDAL
+(MIT) and libgeotiff's listgeo (MIT-style) may serve as black-box oracles for checking output; their sources are not read, nor
+PROJ's.
+
 For camera RAW, the Adobe DNG Specification 1.7.1 (with its opcode and camera profile chapters), TIFF 6.0, TIFF/EP (ISO
 12234-2), EXIF 3.0, ITU-T T.81 (lossless JPEG, process 14), ISO/IEC 14496-12 (ISO BMFF, for CR3) and published papers are the
 references: Malvar, He and Cutler, "High-quality linear interpolation for demosaicing of Bayer-patterned color images" (ICASSP
