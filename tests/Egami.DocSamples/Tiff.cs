@@ -1,4 +1,5 @@
 using Egami.Formats.Tiff;
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.DocSamples;
@@ -215,5 +216,50 @@ public class Tiff
         #endregion
 
         Assert.Equal(TiffCompression.None, tiff.Compression);
+    }
+
+    [Fact]
+    public void GeoTiff()
+    {
+        using SampleFiles files = new();
+
+        #region geotiff-write
+        // Place a new raster on the map: 30 m pixels, north up, in WGS 84 / UTM zone 33N, with -9999 marking no data.
+        using Raster<Gray16> elevation = Raster.Create<Gray16>(256, 256);
+        GeoReference placed = GeoReference.FromTransform(new GeoTransform(OriginX: 500000, OriginY: 6600000, PixelWidth: 30, PixelHeight: -30), GeoCrs.FromEpsg(32633));
+        placed.NoData = -9999;
+        elevation.Metadata.GeoReference = placed;
+        elevation.Save("dem.tif");
+        #endregion
+
+        #region geotiff-read
+        // Probe reads the reference from the header; Load keeps it in the metadata, and a TIFF save writes it back.
+        GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+        if (geo.Transform is GeoTransform t)
+        {
+            Console.WriteLine($"origin {t.OriginX}, {t.OriginY}; pixels {t.PixelWidth} × {t.PixelHeight}; north up: {t.IsNorthUp}");
+        }
+
+        GeoCrs crs = geo.Crs;
+        Console.WriteLine($"{crs.ModelType} EPSG:{crs.ProjectedCrs ?? crs.GeodeticCrs}, {geo.RasterSpace}, no data {geo.NoData}");
+
+        // Every GeoKey is kept, user-defined and private ones too; GDAL's metadata items come with them.
+        foreach (GeoKey key in geo.Keys)
+        {
+            Console.WriteLine(key.Id == GeoKeyIds.ProjectedCrs ? $"projected CRS {key.Code}" : key.ToString());
+        }
+
+        foreach (GdalMetadataItem item in geo.GdalMetadata)
+        {
+            Console.WriteLine($"{item.Name} = {item.Value} (band {item.Band})");
+        }
+
+        // Several tie points and no transform are ground control points.
+        Console.WriteLine($"{geo.TiePoints.Count} tie point(s): {string.Join("; ", geo.TiePoints.Select((GeoTiePoint p) => $"({p.I}, {p.J}) is ({p.X}, {p.Y})"))}");
+        #endregion
+
+        Assert.Equal(GeoModelType.Projected, crs.ModelType);
+        Assert.Equal(-9999, geo.NoData);
+        Assert.Equal(GeoKeyType.Short, geo.Find(GeoKeyIds.ProjectedCrs)!.Type);
     }
 }

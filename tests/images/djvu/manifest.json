@@ -9,7 +9,12 @@
    "sha256": "d20e7e4c8a9ae8d427f6034873152923899ee6358a1f20647b5bcb66e06132d1",
    "references": [
     "text1-p1.pbm.gz"
-   ]
+   ],
+   "layers": {
+    "mask": "text1-p1-mask.png",
+    "foreground": "text1-p1-foreground.png",
+    "background": "text1-p1-background.png"
+   }
   },
   "duck": {
    "commands": [
@@ -234,7 +239,12 @@
    "sha256": "f0a52b44f463a53b0ef63a69d0e5646b6131f6439e3d8fedf9d9014f200f319a",
    "references": [
     "photo-odd-p1.png"
-   ]
+   ],
+   "layers": {
+    "mask": "photo-odd-p1-mask.png",
+    "foreground": "photo-odd-p1-foreground.png",
+    "background": "photo-odd-p1-background.png"
+   }
   },
   "photo-gamma1": {
    "commands": [
@@ -288,7 +298,12 @@
    ],
    "backgrounds": [
     "compound-p1-background.png"
-   ]
+   ],
+   "layers": {
+    "mask": "compound-p1-mask.png",
+    "foreground": "compound-p1-foreground.png",
+    "background": "compound-p1-background.png"
+   }
   },
   "compound-iw44": {
    "commands": [
@@ -302,7 +317,12 @@
    ],
    "backgrounds": [
     "compound-iw44-p1-background.png"
-   ]
+   ],
+   "layers": {
+    "mask": "compound-iw44-p1-mask.png",
+    "foreground": "compound-iw44-p1-foreground.png",
+    "background": "compound-iw44-p1-background.png"
+   }
   },
   "background1": {
    "commands": [
@@ -332,7 +352,12 @@
    ],
    "backgrounds": [
     "background5-p1-background.png"
-   ]
+   ],
+   "layers": {
+    "mask": "background5-p1-mask.png",
+    "foreground": "background5-p1-foreground.png",
+    "background": "background5-p1-background.png"
+   }
   },
   "background7": {
    "commands": [
@@ -387,7 +412,12 @@
    ],
    "backgrounds": [
     "compound-jpeg-p1-background.png"
-   ]
+   ],
+   "layers": {
+    "mask": "compound-jpeg-p1-mask.png",
+    "foreground": "compound-jpeg-p1-foreground.png",
+    "background": "compound-jpeg-p1-background.png"
+   }
   },
   "jpeg2000": {
    "commands": [
@@ -418,6 +448,128 @@
     "colour-bundled-t2.png",
     "colour-bundled-t3.png"
    ]
+  }
+ },
+ "text": {
+  "text-zones": {
+   "commands": [
+    "cjb2 -dpi 300 text1.pbm text1.djvu (as text1)",
+    "djvused text-zones.djvu -e 'select 1; set-txt zones.txt; set-meta meta.txt' -s",
+    "zones.txt: tools/djvuref/djvucorpus.py zones(640, 420, 7)"
+   ],
+   "pages": 1,
+   "sha256": "c87acfd77fdf73070916ff52a6c9969afd82d0b8da319e5fc31264a1ab355257",
+   "text": [
+    "text-zones-p1.txt"
+   ],
+   "meta": [
+    "year\t\"2026\"\nnote\t\"two\\nlines\"\nsubject\t\"Quote \\\" and back \\\\\\\\ slash\"\nauthor\t\"\\303\\230ystein \\303\\206r\\303\\270\"\ntitle\t\"Hidden text\"\n"
+   ],
+   "xmp": [
+    ""
+   ],
+   "shared_meta": ""
+  },
+  "text-plain": {
+   "commands": [
+    "text-zones.djvu with its TXTz and ANTz chunks decoded by bzz -d and stored as TXTa and ANTa"
+   ],
+   "pages": 1,
+   "sha256": "055d3e9077e3a4d3386de1a98e6e83a5b472f50deff4711fc156f3a47ab933b7",
+   "text": [
+    "text-plain-p1.txt"
+   ],
+   "meta": [
+    "year\t\"2026\"\nnote\t\"two\\nlines\"\nsubject\t\"Quote \\\" and back \\\\\\\\ slash\"\nauthor\t\"\\303\\230ystein \\303\\206r\\303\\270\"\ntitle\t\"Hidden text\"\n"
+   ],
+   "xmp": [
+    ""
+   ],
+   "shared_meta": ""
+  },
+  "text-page": {
+   "commands": [
+    "cjb2 noise (as noise)",
+    "djvused text-page.djvu -e 'select 1; set-txt page.txt' -s",
+    "page.txt: (page 2 3 35 21 \"only the page\")"
+   ],
+   "pages": 1,
+   "sha256": "7e83dc4384c10620f6ec6183918ff85e3981e722955590476455dd7d5d8de439",
+   "text": [
+    "text-page-p1.txt"
+   ],
+   "meta": [
+    ""
+   ],
+   "xmp": [
+    ""
+   ],
+   "shared_meta": ""
+  },
+  "text-rotated": {
+   "commands": [
+    "noise-rotate90cw.djvu",
+    "djvused text-rotated.djvu -e 'select 1; set-txt rotated.txt' -s"
+   ],
+   "pages": 1,
+   "sha256": "dc95570e75d20e3faf46444ac826e3080d44efa0665d7872483726d19d145508",
+   "text": [
+    "text-rotated-p1.txt"
+   ],
+   "meta": [
+    ""
+   ],
+   "xmp": [
+    ""
+   ],
+   "shared_meta": ""
+  },
+  "text-bundled": {
+   "commands": [
+    "djvm -c text-bundled.djvu text-zones.djvu text1.djvu text-page.djvu",
+    "djvused text-bundled.djvu -e 'create-shared-ant; set-meta shared-meta.txt; select 1; set-meta page1-meta.txt; select 3; set-xmp x.xmp' -s"
+   ],
+   "pages": 3,
+   "sha256": "53be1465b093c60b29456269177335b258d6e3ed1901c460707e0b9f424a8f8a",
+   "text": [
+    "text-bundled-p1.txt",
+    "text-bundled-p2.txt",
+    "text-bundled-p3.txt"
+   ],
+   "meta": [
+    "title\t\"Page one title\"\n",
+    "",
+    ""
+   ],
+   "xmp": [
+    "",
+    "",
+    "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/></x:xmpmeta>\n"
+   ],
+   "shared_meta": "publisher\t\"Egami tests\"\ntitle\t\"Shared title\"\n"
+  },
+  "text-indirect": {
+   "commands": [
+    "djvmcvt -i text-bundled.djvu text-indirect index.djvu"
+   ],
+   "pages": 3,
+   "sha256": "0165b52d7f277fed2ce4c9708f3ce2f5c73fe938a480e1fa5fe8483586edf0d1",
+   "text": [
+    "text-indirect-p1.txt",
+    "text-indirect-p2.txt",
+    "text-indirect-p3.txt"
+   ],
+   "meta": [
+    "title\t\"Page one title\"\n",
+    "",
+    ""
+   ],
+   "xmp": [
+    "",
+    "",
+    "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/></x:xmpmeta>\n"
+   ],
+   "shared_meta": "publisher\t\"Egami tests\"\ntitle\t\"Shared title\"\n"
   }
  },
  "crafted": {
@@ -733,6 +885,84 @@
    "      INFO [10]         DjVu 512x300, v24, 300 dpi, gamma=2.2",
    "      INCL [9]          Indirection chunk --> {text1.iff}",
    "      Sjbz [2795]       JB2 bilevel data"
+  ],
+  "text-bundled.djvu": [
+   "  FORM:DJVM [5889] ",
+   "    DIRM [85]         Document directory (bundled, 4 files 3 pages)",
+   "    FORM:DJVU [3017] {text-zones.djvu} [P1]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      INCL [15]         Indirection chunk --> {shared_anno.iff}",
+   "      Sjbz [2229]       JB2 bilevel data",
+   "      ANTz [38]         Page annotation (hyperlinks, etc.)",
+   "      TXTz [679]        Hidden text (text, etc.)",
+   "    FORM:DJVI [69] {shared_anno.iff} [S]",
+   "      ANTz [57]         Page annotation (hyperlinks, etc.)",
+   "    FORM:DJVU [2283] {text1.djvu} [P2]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      INCL [15]         Indirection chunk --> {shared_anno.iff}",
+   "      Sjbz [2229]       JB2 bilevel data",
+   "    FORM:DJVU [387] {text-page.djvu} [P3]",
+   "      INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "      INCL [15]         Indirection chunk --> {shared_anno.iff}",
+   "      Sjbz [176]        JB2 bilevel data",
+   "      TXTz [33]         Hidden text (text, etc.)",
+   "      ANTz [107]        Page annotation (hyperlinks, etc.)"
+  ],
+  "text-indirect/index.djvu": [
+   "  FORM:DJVM [81] ",
+   "    DIRM [69]         Document directory (indirect, 4 files 3 pages)",
+   "      text-zones.djvu -> text-zones.djvu",
+   "      shared_anno.iff -> shared_anno.iff",
+   "      text1.djvu -> text1.djvu",
+   "      text-page.djvu -> text-page.djvu"
+  ],
+  "text-indirect/text-page.djvu": [
+   "  FORM:DJVU [387] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    INCL [15]         Indirection chunk --> {shared_anno.iff}",
+   "    Sjbz [176]        JB2 bilevel data",
+   "    TXTz [33]         Hidden text (text, etc.)",
+   "    ANTz [107]        Page annotation (hyperlinks, etc.)"
+  ],
+  "text-indirect/text-zones.djvu": [
+   "  FORM:DJVU [3017] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    INCL [15]         Indirection chunk --> {shared_anno.iff}",
+   "    Sjbz [2229]       JB2 bilevel data",
+   "    ANTz [38]         Page annotation (hyperlinks, etc.)",
+   "    TXTz [679]        Hidden text (text, etc.)"
+  ],
+  "text-indirect/text1.djvu": [
+   "  FORM:DJVU [2283] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    INCL [15]         Indirection chunk --> {shared_anno.iff}",
+   "    Sjbz [2229]       JB2 bilevel data"
+  ],
+  "text-page.djvu": [
+   "  FORM:DJVU [247] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [176]        JB2 bilevel data",
+   "    TXTz [33]         Hidden text (text, etc.)"
+  ],
+  "text-plain.djvu": [
+   "  FORM:DJVU [6238] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [2229]       JB2 bilevel data",
+   "    ANTa [140]        Page annotation (hyperlinks, etc.)",
+   "    TXTa [3822]       Hidden text (text, etc.)"
+  ],
+  "text-rotated.djvu": [
+   "  FORM:DJVU [272] ",
+   "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [176]        JB2 bilevel data",
+   "    TXTz [58]         Hidden text (text, etc.)"
+  ],
+  "text-zones.djvu": [
+   "  FORM:DJVU [3067] ",
+   "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [2229]       JB2 bilevel data",
+   "    ANTz [111]        Page annotation (hyperlinks, etc.)",
+   "    TXTz [679]        Hidden text (text, etc.)"
   ],
   "text1.djvu": [
    "  FORM:DJVU [2259] ",

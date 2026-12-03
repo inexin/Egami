@@ -13,6 +13,7 @@ using Egami.Formats.Extended.SunRaster;
 using Egami.Formats.Extended.Textures;
 using Egami.Formats.Extended.Xbm;
 using Egami.Metadata;
+using Egami.Ocr;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -916,6 +917,73 @@ public class FormatsExtended
 
         Assert.IsType<Raster<Rgb8>>(cover);
         Assert.True(((DjVuDetails)preview.Metadata.FormatDetails!).Thumbnail);
+    }
+
+    [Fact]
+    public void DjVuText()
+    {
+        using SampleFiles files = new();
+        EgamiContext context = EgamiContext.Default.WithDjVu();
+
+        #region djvu-text
+        // ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+        // left. A page without text gives an empty result.
+        IReadOnlyList<OcrResult> text = DjVuFormat.ReadText("scanned.djvu", context);
+        foreach (OcrWord word in text[0].Words.Take(3))
+        {
+            Console.WriteLine($"{word.Text} at {word.Box.Bounds}");
+        }
+
+        // The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+        using Raster page = Raster.Load("scanned.djvu", context);
+        foreach (TextEntry entry in page.Metadata.Text)
+        {
+            Console.WriteLine($"{entry.Key}: {entry.Value}");
+        }
+        #endregion
+
+        Assert.Equal((3, "by"), (text.Count, text[0].Words.First().Text));
+        Assert.Contains(page.Metadata.Text, entry => entry is { Key: "title", Value: "Page one title" });
+    }
+
+    [Fact]
+    public void DjVuTextRecipe()
+    {
+        using SampleFiles files = new();
+
+        #region djvu-text-recipe
+        // A scanned book's DjVu file often carries the text its OCR found. Save it as hOCR (or ALTO with Alto.Write) for a
+        // search index or a PDF text layer, without running OCR again.
+        IReadOnlyList<OcrResult> pages = DjVuFormat.ReadText("scanned.djvu", EgamiContext.Default.WithDjVu());
+        using (FileStream hocr = File.Create("scanned.hocr"))
+        {
+            Hocr.Write(hocr, pages);
+        }
+
+        File.WriteAllText("scanned.txt", string.Join("\n\f", pages.Select(page => page.Text)));
+        #endregion
+
+        using FileStream written = File.OpenRead("scanned.hocr");
+        Assert.Equal(3, Hocr.Read(written).Count);
+    }
+
+    [Fact]
+    public void DjVuLayers()
+    {
+        using SampleFiles files = new();
+        EgamiContext context = EgamiContext.Default.WithDjVu();
+
+        #region djvu-layers
+        // DjVuReaderOptions.Layer loads one layer of a page, scaled to the page's size as the page is: the mask (Gray8, the
+        // text black on white), the foreground (its colours where the mask is black, white elsewhere) or the background.
+        using Raster mask = Raster.Load("magazine.djvu", context, new DjVuReaderOptions { Layer = DjVuLayer.Mask });
+        using Raster background = Raster.Load("magazine.djvu", context, new DjVuReaderOptions { Layer = DjVuLayer.Background });
+        background.Save("background.png");
+        #endregion
+
+        using Raster whole = Raster.Load("magazine.djvu", context);
+        Assert.Equal((whole.Width, whole.Height, whole.Width), (mask.Width, mask.Height, background.Width));
+        Assert.IsType<Raster<Gray8>>(mask);
     }
 
     [Fact]

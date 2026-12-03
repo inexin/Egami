@@ -7,7 +7,7 @@ writes KTX 2 in all of them but ASTC HDR and UASTC HDR; `Texture` loads and save
 profiles, into sRGB or any RGB colour space. It also reads and writes DPX and Cineon film frames (1 to 16-bit integer and float
 samples, every packing, log to linear on request) and FITS images (BITPIX 8 to 64 and floats, tile-compressed images, stretched
 for viewing), reads DjVu documents (JB2 and MMR masks with IW44, palette, JPEG and JPEG 2000 colour layers; single, bundled and
-indirect documents), and has DICOM as a preview: datasets through `DicomFile` and frames as a viewer shows them, Secondary Capture and
+indirect documents; their hidden OCR text, metadata and each layer alone), and has DICOM as a preview: datasets through `DicomFile` and frames as a viewer shows them, Secondary Capture and
 transcoding on save, and anonymization by the PS3.15 confidentiality profile. Each is a plugin on core Egami's public format API, the same one your own formats use.
 
 - Register them all once with `WithExtendedFormats()`, for example

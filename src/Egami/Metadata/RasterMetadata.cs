@@ -251,6 +251,15 @@ public sealed class RasterMetadata
     /// </summary>
     public Colors.GainMap? GainMap { get; set; }
 
+    /// <summary>
+    /// Gets or sets where the raster lies on the Earth (a GeoTIFF's tags), or <see langword="null"/>. TIFF writes it back;
+    /// other formats report it as lost on save.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-read"/>
+    /// </example>
+    public GeoReference? GeoReference { get; set; }
+
     /// <summary>Gets or sets the name of the format the raster was read from, such as "PNG", or <see langword="null"/>.</summary>
     public string? FormatName { get; set; }
 
@@ -457,6 +466,7 @@ public sealed class RasterMetadata
             Primaries = Primaries,
             Hdr = Hdr,
             GainMap = GainMap,
+            GeoReference = GeoReference?.Copy(),
             FormatName = FormatName,
             FormatDetails = FormatDetails?.Copy(),
             LoopCount = LoopCount,
@@ -486,6 +496,7 @@ public sealed class RasterMetadata
         Primaries = source.Primaries;
         Hdr = source.Hdr;
         GainMap = source.GainMap;
+        GeoReference = source.GeoReference;
         FormatName = source.FormatName;
         FormatDetails = source.FormatDetails;
         LoopCount = source.LoopCount;

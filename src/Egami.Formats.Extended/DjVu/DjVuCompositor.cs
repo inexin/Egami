@@ -4,7 +4,7 @@ namespace Egami.Formats.Extended.DjVu;
 /// A colour layer of a page, bottom row first: the background or foreground image, each sample covering <see cref="Unit"/> by
 /// <see cref="Unit"/> page pixels (the layer's subsampling, times the scale it was rebuilt at).
 /// </summary>
-internal sealed class DjVuLayer(byte[] pixels, int width, int height, int channels, int unit)
+internal sealed class LayerImage(byte[] pixels, int width, int height, int channels, int unit)
 {
     public byte[] Pixels { get; } = pixels;
 
@@ -17,7 +17,7 @@ internal sealed class DjVuLayer(byte[] pixels, int width, int height, int channe
     public int Unit { get; } = unit;
 
     /// <summary>Returns the layer with three channels, a gray one's sample repeated.</summary>
-    public DjVuLayer ToRgb(DjVuBudget budget)
+    public LayerImage ToRgb(DjVuBudget budget)
     {
         if (Channels == 3)
         {
@@ -35,7 +35,7 @@ internal sealed class DjVuLayer(byte[] pixels, int width, int height, int channe
         }
 
         budget.Release(Pixels.Length);
-        return new DjVuLayer(rgb, Width, Height, 3, Unit);
+        return new LayerImage(rgb, Width, Height, 3, Unit);
     }
 }
 
@@ -53,8 +53,8 @@ internal sealed class DjVuCompositor
     private readonly int _pageHeight;
     private readonly int _scale;
     private readonly int _channels;
-    private readonly DjVuLayer? _background;
-    private readonly DjVuLayer? _foreground;
+    private readonly LayerImage? _background;
+    private readonly LayerImage? _foreground;
     private readonly byte[]? _mask;
     private readonly ushort[]? _ink;
     private readonly byte[]? _palette;
@@ -78,7 +78,7 @@ internal sealed class DjVuCompositor
     /// <param name="ink">Each mask pixel's palette entry plus 1, or null without a palette.</param>
     /// <param name="palette">The palette's colours, <paramref name="channels"/> bytes each.</param>
     /// <param name="gamma">The page's gamma correction, or null for none.</param>
-    public DjVuCompositor(int pageWidth, int pageHeight, int scale, int channels, DjVuLayer? background, DjVuLayer? foreground, byte[]? mask, ushort[]? ink, byte[]? palette, byte[]? gamma)
+    public DjVuCompositor(int pageWidth, int pageHeight, int scale, int channels, LayerImage? background, LayerImage? foreground, byte[]? mask, ushort[]? ink, byte[]? palette, byte[]? gamma)
     {
         _pageWidth = pageWidth;
         _pageHeight = pageHeight;
@@ -193,7 +193,7 @@ internal sealed class DjVuCompositor
     {
         int channels = _channels;
         int width = Width * channels;
-        if (_background is not DjVuLayer layer)
+        if (_background is not LayerImage layer)
         {
             target[..width].Fill(255);
             return;
@@ -311,7 +311,7 @@ internal sealed class DjVuCompositor
             return _palette.AsSpan((entry - 1) * _channels, _channels);
         }
 
-        if (_foreground is DjVuLayer layer)
+        if (_foreground is LayerImage layer)
         {
             return layer.Pixels.AsSpan(((foregroundRow * layer.Width) + foregroundColumn) * _channels, _channels);
         }

@@ -123,6 +123,12 @@ For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, fo
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in
 Docker to make the corpus (`tools/make-zstd-references.py`).
 
+For GeoTIFF (TIFF GeoTIFF stage A), the OGC GeoTIFF Standard 1.1 (OGC 19-008r4,
+https://docs.ogc.org/is/19-008r4/19-008r4.html), which also gives the 1.0 key names, and TIFF 6.0 are the references; GDAL's
+GTiff driver documentation (https://gdal.org/drivers/raster/gtiff.html) describes its GDAL_METADATA and GDAL_NODATA tags. GDAL
+(MIT) and libgeotiff's listgeo (MIT-style) may serve as black-box oracles for checking output; their sources are not read, nor
+PROJ's.
+
 For camera RAW, the Adobe DNG Specification 1.7.1 (with its opcode and camera profile chapters), TIFF 6.0, TIFF/EP (ISO
 12234-2), EXIF 3.0, ITU-T T.81 (lossless JPEG, process 14), ISO/IEC 14496-12 (ISO BMFF, for CR3) and published papers are the
 references: Malvar, He and Cutler, "High-quality linear interpolation for demosaicing of Bayer-patterned color images" (ICASSP
@@ -206,7 +212,9 @@ number coder's range decision is 0 for "in this range", and the first shape's co
 decoder departs from the specification's text in more places (the activation and refinement values, the contexts of the
 second and third passes, when the block-level bit is coded, the edge taps of the lifting, chroma reconstruction and the colour
 transform): each was found the same way, by matching ddjvu's rendering of c44's output bit for bit, and docs/articles/formats/
-djvu.md lists them. AT&T's DjVu
+djvu.md lists them. The hidden text's zone placement (which corner of the parent or previous sibling each box is measured
+from) and the annotations' string escapes were checked the same way, against djvutxt and djvused on djvused's own output.
+AT&T's DjVu
 patents, among them the Z-Coder family (US 6,188,334, 6,225,925, 6,281,817 and 6,476,740, from applications filed in 1997
 and 1998), were filed between 1996 and 2000 and have passed their 20-year terms (checked 2026-12-02). DjVuLibre (GPL) and its
 ports (djvu.js and others) are never read; its tools and minidjvu run only as black boxes, in Docker, to make the corpus and
@@ -337,5 +345,5 @@ LGPL code is never read.
 | web-platform-tests webvtt suite | BSD-3 | WebVTT parsing tests, fetched as data by `tools/video/fetch-webvtt-tests.py` |
 | libopus opus_demo and opus_compare, opus-tools | BSD-3 | Decode the Opus test vectors and make Ogg Opus clips, in Docker (`tools/video/opusref`) |
 | flac, SoX | GPL-2.0 | Make FLAC clips, check our FLAC files with flac -t, time resampling, in Docker (`tools/video/audioref`) |
-| DjVuLibre 3.5.28 (cjb2, c44, cpaldjvu, djvumake, djvm, djvmcvt, djvused, djvudump, ddjvu) | GPL-2.0 | Make the DjVu test corpus and give ddjvu's pages as references, in Docker (`tools/djvuref`); timed against Egami |
+| DjVuLibre 3.5.28 (cjb2, c44, cpaldjvu, djvumake, djvm, djvmcvt, djvused, djvudump, bzz, djvutxt, ddjvu) | GPL-2.0 | Make the DjVu test corpus and give ddjvu's pages, djvutxt's text and djvused's metadata as references, in Docker (`tools/djvuref`); timed against Egami |
 | minidjvu 0.8 | GPL-2.0 | Make DjVu documents with shared shape dictionaries for the corpus, in Docker (`tools/djvuref`) |

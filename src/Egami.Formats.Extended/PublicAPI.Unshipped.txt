@@ -113,3 +113,15 @@ Egami.Formats.Extended.DjVu.DjVuDetails.Foreground.get -> string?
 Egami.Formats.Extended.DjVu.DjVuDetails.Foreground.set -> void
 Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail.get -> bool
 Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Layer.get -> Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuDetails.Layer.set -> void
+Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuLayer.Background = 3 -> Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuLayer.Foreground = 2 -> Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuLayer.Mask = 1 -> Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuLayer.Page = 0 -> Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer.get -> Egami.Formats.Extended.DjVu.DjVuLayer
+Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer.init -> void
+static Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Ocr.OcrResult!>!
+static Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Ocr.OcrResult!>!
+static Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Ocr.OcrResult!>!
