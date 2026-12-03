@@ -13,6 +13,28 @@ public class CmxTests
 
     private static Raster<Rgba8> Draw(byte[] file) => CdrDrawTests.Draw(file);
 
+    /// <summary>A drawing with one of each thing the reader draws, for the fuzz seeds: two pages, a group, every fill, an outline and a lens.</summary>
+    internal static byte[] Sampler(CmxFiles w) => w.Document(
+        [w.Rgb(255, 0, 0), w.Rgb(0, 0, 255), w.Rgb(0, 160, 0)],
+        [
+            [
+                w.BeginPage(0, 0, 10, 5),
+                w.BeginGroup(),
+                w.Rectangle(w.Attributes(w.Solid(1), outline: 1), 1.5, 1.5, 2, 1),
+                w.Ellipse(w.Attributes(w.Fountain(1, 30, (1, 0), (2, 100)), lens: 600), 4, 1.5, 2, 1),
+                w.EndGroup(),
+                w.Square(w.Attributes(w.TwoColor(1, 0.25, 1, 3)), 6, 0.5, 1.5),
+                w.Polycurve(w.Attributes(w.Fountain(0, 0, (2, 0), (3, 50), (1, 100))), (1, 3, 0), (3, 4.5, 0x40), (5, 3, 0x48)),
+                w.Command(88, []),
+                w.EndPage(),
+            ],
+            [w.BeginPage(0, 0, 4, 3), w.Ellipse(w.Attributes(w.Solid(3)), 2, 1.5, 1, 1), w.EndPage()],
+        ],
+        pens: [w.Pen(0.05)],
+        lineStyles: [w.LineStyle(capJoin: 0x11)],
+        outlines: [w.Outline(1, 2, 1)],
+        patterns: [CmxFiles.Bmp(8, set: true)]);
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, false)]

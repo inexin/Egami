@@ -247,6 +247,11 @@ internal static class CdrText
 
         if ((b & 0x20) != 0)
         {
+            if (data.Remaining == 0)
+            {
+                throw new CdrTruncatedException("A run style ends before its fill.");
+            }
+
             if (data.All[data.Position] == 0)
             {
                 data.Skip(1);
