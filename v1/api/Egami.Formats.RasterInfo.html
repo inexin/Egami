@@ -228,7 +228,7 @@ public static class Raw8Format
 
   <h3 id="Egami_Formats_RasterInfo_Access" data-uid="Egami.Formats.RasterInfo.Access">
   Access
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L214"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L220"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a <a class="xref" href="Egami.RasterDecoder.html">RasterDecoder</a> streams this image's rows or decodes it into a buffer first. Set by
@@ -343,6 +343,39 @@ public static class Raw8Format
   <h4 class="section">Property Value</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_RasterInfo_GeoReference_" data-uid="Egami.Formats.RasterInfo.GeoReference*"></a>
+
+  <h3 id="Egami_Formats_RasterInfo_GeoReference" data-uid="Egami.Formats.RasterInfo.GeoReference">
+  GeoReference
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L214"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets where the image lies on the Earth, as <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GeoReference">GeoReference</a> would say (a GeoTIFF's
+tags), read from the header alone, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoReference? GeoReference { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a></dt>
     <dd></dd>
   </dl>
 
@@ -585,7 +618,7 @@ stored; apply this with <code>AutoOrient</code>. <a class="xref" href="Egami.Met
 
   <h3 id="Egami_Formats_RasterInfo_WorkingBytes" data-uid="Egami.Formats.RasterInfo.WorkingBytes">
   WorkingBytes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L220"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L226"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most bytes a <a class="xref" href="Egami.RasterDecoder.html">RasterDecoder</a> holds while decoding with the same options, besides the caller's band or

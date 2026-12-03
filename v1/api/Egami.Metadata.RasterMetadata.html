@@ -265,7 +265,7 @@ byte.</p>
 
   <h3 id="Egami_Metadata_RasterMetadata_FormatDetails" data-uid="Egami.Metadata.RasterMetadata.FormatDetails">
   FormatDetails
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L258"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L267"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets format-specific details from the reader.</p>
@@ -297,7 +297,7 @@ byte.</p>
 
   <h3 id="Egami_Metadata_RasterMetadata_FormatName" data-uid="Egami.Metadata.RasterMetadata.FormatName">
   FormatName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L264"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the name of the format the raster was read from, such as &quot;PNG&quot;, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -385,6 +385,64 @@ change pixel values drop it.</p>
   </dl>
 
 
+
+
+
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_GeoReference_" data-uid="Egami.Metadata.RasterMetadata.GeoReference*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_GeoReference" data-uid="Egami.Metadata.RasterMetadata.GeoReference">
+  GeoReference
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L261"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets where the raster lies on the Earth (a GeoTIFF's tags), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. TIFF writes it back;
+other formats report it as lost on save.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoReference? GeoReference { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_GeoReference_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Probe reads the reference from the header; Load keeps it in the metadata, and a TIFF save writes it back.
+GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+if (geo.Transform is GeoTransform t)
+{
+    Console.WriteLine($"origin {t.OriginX}, {t.OriginY}; pixels {t.PixelWidth} × {t.PixelHeight}; north up: {t.IsNorthUp}");
+}
+
+GeoCrs crs = geo.Crs;
+Console.WriteLine($"{crs.ModelType} EPSG:{crs.ProjectedCrs ?? crs.GeodeticCrs}, {geo.RasterSpace}, no data {geo.NoData}");
+
+// Every GeoKey is kept, user-defined and private ones too; GDAL's metadata items come with them.
+foreach (GeoKey key in geo.Keys)
+{
+    Console.WriteLine(key.Id == GeoKeyIds.ProjectedCrs ? $"projected CRS {key.Code}" : key.ToString());
+}
+
+foreach (GdalMetadataItem item in geo.GdalMetadata)
+{
+    Console.WriteLine($"{item.Name} = {item.Value} (band {item.Band})");
+}
+
+// Several tie points and no transform are ground control points.
+Console.WriteLine($"{geo.TiePoints.Count} tie point(s): {string.Join("; ", geo.TiePoints.Select((GeoTiePoint p) =&gt; $"({p.I}, {p.J}) is ({p.X}, {p.Y})"))}");</code></pre>
 
 
 
@@ -512,7 +570,7 @@ photo.Save("captioned.jpg");</code></pre>
 
   <h3 id="Egami_Metadata_RasterMetadata_LoopCount" data-uid="Egami.Metadata.RasterMetadata.LoopCount">
   LoopCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L261"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L270"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets how many times an animation plays. 0 means forever. Ignored for single-frame rasters.</p>
@@ -609,7 +667,7 @@ They apply with a gamma, linear or unspecified curve; an ICC profile or code poi
 
   <h3 id="Egami_Metadata_RasterMetadata_Text" data-uid="Egami.Metadata.RasterMetadata.Text">
   Text
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L264"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L273"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the text entries, in file order.</p>
@@ -641,7 +699,7 @@ They apply with a gamma, linear or unspecified curve; an ICC profile or code poi
 
   <h3 id="Egami_Metadata_RasterMetadata_Warnings" data-uid="Egami.Metadata.RasterMetadata.Warnings">
   Warnings
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L274"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L283"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the problems a lenient read recovered from, such as a bad checksum after valid pixel data, in the order found. Each has a
@@ -767,7 +825,7 @@ photo.Save("rated.png");</code></pre>
 
   <h3 id="Egami_Metadata_RasterMetadata_Copy" data-uid="Egami.Metadata.RasterMetadata.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L443"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L452"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>
@@ -800,7 +858,7 @@ photo.Save("rated.png");</code></pre>
 
   <h3 id="Egami_Metadata_RasterMetadata_GetColorProfile" data-uid="Egami.Metadata.RasterMetadata.GetColorProfile">
   GetColorProfile()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L306"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L315"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns what the raster's pixel values mean, resolved from everything the file said, in this order: the H.273

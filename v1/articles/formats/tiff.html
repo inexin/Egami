@@ -363,8 +363,9 @@ except for BigTIFF and tiled gray-with-alpha or 16-bit CMYK, which WIC does not 
 EXIF, GPS and Interoperability sub-IFDs become <code>RasterMetadata.Exif</code>, so converting a TIFF to JPEG keeps them. ICC profiles, XMP,
 IPTC (or the IPTC in Photoshop's resources) and the resolution are read too. <code>TiffDetails</code> describes each page: its
 <code>TiffCompression</code>, <code>TiffPredictor</code>, <code>TiffPhotometric</code>, <code>TiffSampleFormat</code>, <code>TiffByteOrder</code> and <code>TiffLayout</code>, strips or tiles, and
-<code>TiffExtraSample</code> kinds. Tags Egami does not map, such as GeoTIFF's and private ones, are kept as <code>TiffTag</code> values in <code>OtherTags</code>
-and written back by the TIFF writer, except tags that hold offsets to structures Egami cannot move.</p>
+<code>TiffExtraSample</code> kinds. GeoTIFF's tags become <code>RasterMetadata.GeoReference</code> (below). Tags Egami does not map, such as DNG's and
+private ones, are kept as <code>TiffTag</code> values in <code>OtherTags</code> and written back by the TIFF writer, except tags that hold offsets to
+structures Egami cannot move.</p>
 <pre><code class="lang-csharp">using Raster page = Raster.Load(&quot;scan.tif&quot;);
 TiffDetails tiff = (TiffDetails)page.Metadata.FormatDetails!;
 Console.WriteLine($&quot;page {tiff.PageIndex}: {tiff.Photometric}, {tiff.BitsPerSample}-bit, {tiff.Compression}, {tiff.ByteOrder}, {tiff.Layout}&quot;);
@@ -375,6 +376,55 @@ foreach (TiffTag tag in tiff.OtherTags)
 {
     Console.WriteLine($&quot;tag {tag.Id}: {tag.Count} × {tag.Type}&quot;);
 }
+</code></pre><h2 id="geotiff">GeoTIFF</h2>
+<p>A GeoTIFF says where the raster lies on the Earth. Egami reads it as OGC GeoTIFF 1.1 (OGC 19-008r4) defines it, 1.0 files
+included, into <code>RasterMetadata.GeoReference</code>, and <code>Raster.Probe</code> gives the same <code>GeoReference</code> in <code>RasterInfo</code> without decoding
+pixels. <code>GeoReference.Transform</code> is a <code>GeoTransform</code>, the six numbers that map a pixel's column and row to model X and Y: from a
+tie point and ModelPixelScale, or from ModelTransformation when the raster is rotated. <code>TiePoints</code> keeps every <code>GeoTiePoint</code> as
+read; several with no scale are ground control points and leave <code>Transform</code> empty. <code>GeoReference.Crs</code> is a <code>GeoCrs</code>: the
+<code>GeoModelType</code> and the EPSG codes of the projected, geodetic and vertical CRS, their citations and units. <code>RasterSpace</code> says
+whether a pixel is an area or a point (<code>GeoRasterSpace</code>). <code>Keys</code> holds every <code>GeoKey</code> (codes, numbers or text, by
+<code>GeoKeyType</code>), user-defined and private keys included, so nothing is lost; <code>GeoKeyIds</code> names the keys the standard defines, and
+<code>Crs</code> and <code>RasterSpace</code> read and write those keys. GDAL's <code>GDAL_NODATA</code> becomes <code>NoData</code> (NaN and infinities included), and
+<code>GDAL_METADATA</code> becomes <code>GdalMetadataItem</code> values in <code>GdalMetadata</code>.</p>
+<p>Egami has no EPSG database: codes are kept and written as they are, and <code>GeoCrs.FromEpsg</code> tells geographic codes (4001 to 4999)
+from projected ones by range; <code>GeoCrs.Geographic</code> and <code>GeoCrs.Projected</code> say it outright. A reduced-resolution page or COG
+overview without tags of its own gets its full page's reference, scaled to its size.</p>
+<p>The TIFF writer writes the reference back: a tie point and pixel scale when north is up, ModelTransformation otherwise, the
+keys sorted by id with their double and ASCII pools, and GDAL's tags. A loaded file keeps its GeoKey version, and its tags'
+values come back byte for byte; a new one is written as 1.0, or 1.1 when it has a vertical CRS. Saving to a format without geo
+support reports the loss as <code>Save.MetadataDropped</code>. Damaged geo tags are a warning that skips the damaged part
+(<code>RecoveryMode.Strict</code> throws), and they count against <code>SafetyLimits.MaxMetadataBytes</code>. Operations keep the reference as it was
+for now: a crop or resize does not yet move it.</p>
+<pre><code class="lang-csharp">// Place a new raster on the map: 30 m pixels, north up, in WGS 84 / UTM zone 33N, with -9999 marking no data.
+using Raster&lt;Gray16&gt; elevation = Raster.Create&lt;Gray16&gt;(256, 256);
+GeoReference placed = GeoReference.FromTransform(new GeoTransform(OriginX: 500000, OriginY: 6600000, PixelWidth: 30, PixelHeight: -30), GeoCrs.FromEpsg(32633));
+placed.NoData = -9999;
+elevation.Metadata.GeoReference = placed;
+elevation.Save(&quot;dem.tif&quot;);
+</code></pre><pre><code class="lang-csharp">// Probe reads the reference from the header; Load keeps it in the metadata, and a TIFF save writes it back.
+GeoReference geo = Raster.Probe(&quot;dem.tif&quot;).GeoReference!;
+if (geo.Transform is GeoTransform t)
+{
+    Console.WriteLine($&quot;origin {t.OriginX}, {t.OriginY}; pixels {t.PixelWidth} × {t.PixelHeight}; north up: {t.IsNorthUp}&quot;);
+}
+
+GeoCrs crs = geo.Crs;
+Console.WriteLine($&quot;{crs.ModelType} EPSG:{crs.ProjectedCrs ?? crs.GeodeticCrs}, {geo.RasterSpace}, no data {geo.NoData}&quot;);
+
+// Every GeoKey is kept, user-defined and private ones too; GDAL's metadata items come with them.
+foreach (GeoKey key in geo.Keys)
+{
+    Console.WriteLine(key.Id == GeoKeyIds.ProjectedCrs ? $&quot;projected CRS {key.Code}&quot; : key.ToString());
+}
+
+foreach (GdalMetadataItem item in geo.GdalMetadata)
+{
+    Console.WriteLine($&quot;{item.Name} = {item.Value} (band {item.Band})&quot;);
+}
+
+// Several tie points and no transform are ground control points.
+Console.WriteLine($&quot;{geo.TiePoints.Count} tie point(s): {string.Join(&quot;; &quot;, geo.TiePoints.Select((GeoTiePoint p) =&gt; $&quot;({p.I}, {p.J}) is ({p.X}, {p.Y})&quot;))}&quot;);
 </code></pre><h2 id="memory-and-damaged-files">Memory and damaged files</h2>
 <p>Only the strips or tiles a read touches are decoded, a band at a time, and rows are converted from the band as they are asked
 for, so a region or a reduced decode of a large tiled file reads only the tiles it needs. Uncompressed strips in memory are read

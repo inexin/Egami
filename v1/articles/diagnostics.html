@@ -2171,6 +2171,66 @@ alive now; rasters from another <code>MemorySource</code> are not in it.</li>
 <td>64-bit floating-point samples were read as 32-bit</td>
 </tr>
 <tr>
+<td><code>Tiff.GdalMetadataDamaged</code></td>
+<td>Warning</td>
+<td>GDAL_METADATA is not well-formed XML; it was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GdalNoDataDamaged</code></td>
+<td>Warning</td>
+<td>GDAL_NODATA is not a number; it was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoKeyDamaged</code></td>
+<td>Warning</td>
+<td>A GeoKey's value lies outside its pool; the key was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoKeyRepeated</code></td>
+<td>Warning</td>
+<td>A GeoKey appears twice; the first was kept</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoKeysDamaged</code></td>
+<td>Warning</td>
+<td>The GeoKey directory is damaged; the keys it holds were read, or none</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoScaleDamaged</code></td>
+<td>Warning</td>
+<td>ModelPixelScale does not have 3 values; it was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoTagDamaged</code></td>
+<td>Warning</td>
+<td>A GeoTIFF or GDAL tag has the wrong type or count, or lies outside the file; it was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoTagsConflict</code></td>
+<td>Warning</td>
+<td>A page has both ModelTransformation and ModelPixelScale; the transformation was used</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoTiepointDamaged</code></td>
+<td>Warning</td>
+<td>ModelTiepoint's values are not whole tie points; the whole ones were kept</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoTiepointMissing</code></td>
+<td>Warning</td>
+<td>ModelPixelScale has no tie point to anchor it; it was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoTransformationDamaged</code></td>
+<td>Warning</td>
+<td>ModelTransformation does not have 16 values; it was skipped</td>
+</tr>
+<tr>
+<td><code>Tiff.GeoTransformInvalid</code></td>
+<td>Warning</td>
+<td>The geo tags give a transform that is not finite; it was skipped</td>
+</tr>
+<tr>
 <td><code>Tiff.IfdDamaged</code></td>
 <td>Warning</td>
 <td>An IFD in the chain is damaged; the pages before it were read</td>

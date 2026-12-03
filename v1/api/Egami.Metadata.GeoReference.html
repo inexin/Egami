@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class GeoReference | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class GeoReference | Egami ">
+      
+      <meta name="description" content="Where a raster lies on the Earth: the map from pixels to model coordinates, the coordinate reference system, and the GeoKeys and GDAL tags that came with it. TIFF reads and writes it as GeoTIFF; formats without geo support report it as lost on save.  holds every GeoKey;  and  read and write their keys there, so the keys are the one record a save writes.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Metadata_GeoReference.md&amp;value=---%0Auid%3A%20Egami.Metadata.GeoReference%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Metadata.GeoReference">
+
+
+
+  <h1 id="Egami_Metadata_GeoReference" data-uid="Egami.Metadata.GeoReference" class="text-break">
+Class GeoReference  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Metadata.html">Metadata</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Where a raster lies on the Earth: the map from pixels to model coordinates, the coordinate reference system, and the GeoKeys
+and GDAL tags that came with it. TIFF reads and writes it as GeoTIFF; formats without geo support report it as lost on save.
+<a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Keys">Keys</a> holds every GeoKey; <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_RasterSpace">RasterSpace</a> and <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Crs">Crs</a> read and write their keys there, so the
+keys are the one record a save writes.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class GeoReference</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">GeoReference</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Metadata_GeoReference_examples">Examples</h2>
+  <pre><code class="lang-csharp">// Probe reads the reference from the header; Load keeps it in the metadata, and a TIFF save writes it back.
+GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+if (geo.Transform is GeoTransform t)
+{
+    Console.WriteLine($"origin {t.OriginX}, {t.OriginY}; pixels {t.PixelWidth} × {t.PixelHeight}; north up: {t.IsNorthUp}");
+}
+
+GeoCrs crs = geo.Crs;
+Console.WriteLine($"{crs.ModelType} EPSG:{crs.ProjectedCrs ?? crs.GeodeticCrs}, {geo.RasterSpace}, no data {geo.NoData}");
+
+// Every GeoKey is kept, user-defined and private ones too; GDAL's metadata items come with them.
+foreach (GeoKey key in geo.Keys)
+{
+    Console.WriteLine(key.Id == GeoKeyIds.ProjectedCrs ? $"projected CRS {key.Code}" : key.ToString());
+}
+
+foreach (GdalMetadataItem item in geo.GdalMetadata)
+{
+    Console.WriteLine($"{item.Name} = {item.Value} (band {item.Band})");
+}
+
+// Several tie points and no transform are ground control points.
+Console.WriteLine($"{geo.TiePoints.Count} tie point(s): {string.Join("; ", geo.TiePoints.Select((GeoTiePoint p) =&gt; $"({p.I}, {p.J}) is ({p.X}, {p.Y})"))}");</code></pre>
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Metadata_GeoReference_Crs_" data-uid="Egami.Metadata.GeoReference.Crs*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_Crs" data-uid="Egami.Metadata.GeoReference.Crs">
+  Crs
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the coordinate reference system, read from <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Keys">Keys</a>. Setting it changes only the keys whose value
+differs; a new projected, geodetic or vertical CRS code also drops the keys that defined the old one (projection
+parameters, datum, ellipsoid, prime meridian), while other keys stay.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoCrs Crs { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoCrs.html">GeoCrs</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_GdalMetadata_" data-uid="Egami.Metadata.GeoReference.GdalMetadata*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_GdalMetadata" data-uid="Egami.Metadata.GeoReference.GdalMetadata">
+  GdalMetadata
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets GDAL's metadata items (GDAL_METADATA), in file order.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IList&lt;GdalMetadataItem&gt; GdalMetadata { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ilist-1">IList</a>&lt;<a class="xref" href="Egami.Metadata.GdalMetadataItem.html">GdalMetadataItem</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_Keys_" data-uid="Egami.Metadata.GeoReference.Keys*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_Keys" data-uid="Egami.Metadata.GeoReference.Keys">
+  Keys
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets every GeoKey, private and unknown keys included. A save writes them sorted by id.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IList&lt;GeoKey&gt; Keys { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ilist-1">IList</a>&lt;<a class="xref" href="Egami.Metadata.GeoKey.html">GeoKey</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_NoData_" data-uid="Egami.Metadata.GeoReference.NoData*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_NoData" data-uid="Egami.Metadata.GeoReference.NoData">
+  NoData
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the value that marks pixels with no data (GDAL_NODATA), NaN and infinities included, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double? NoData { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_RasterSpace_" data-uid="Egami.Metadata.GeoReference.RasterSpace*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_RasterSpace" data-uid="Egami.Metadata.GeoReference.RasterSpace">
+  RasterSpace
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets whether a pixel is an area or a point, from GTRasterTypeGeoKey; <a class="xref" href="Egami.Metadata.GeoRasterSpace.html#Egami_Metadata_GeoRasterSpace_PixelIsArea">PixelIsArea</a> when the key is missing.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoRasterSpace RasterSpace { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoRasterSpace.html">GeoRasterSpace</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_TiePoints_" data-uid="Egami.Metadata.GeoReference.TiePoints*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_TiePoints" data-uid="Egami.Metadata.GeoReference.TiePoints">
+  TiePoints
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L21"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the tie points as read. With a <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Transform">Transform</a>, a save writes the transform and keeps only the first tie point's
+raster position; without one, every tie point is written as a ground control point.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IList&lt;GeoTiePoint&gt; TiePoints { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ilist-1">IList</a>&lt;<a class="xref" href="Egami.Metadata.GeoTiePoint.html">GeoTiePoint</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_Transform_" data-uid="Egami.Metadata.GeoReference.Transform*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_Transform" data-uid="Egami.Metadata.GeoReference.Transform">
+  Transform
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L15"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the map from raster space to model space, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when there is none, as with ground control points only.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoTransform? Transform { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoTransform.html">GeoTransform</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_Version_" data-uid="Egami.Metadata.GeoReference.Version*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_Version" data-uid="Egami.Metadata.GeoReference.Version">
+  Version
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L30"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the GeoKey version, as GeoTIFF's KeyRevision and MinorRevision: 1.0 or 1.1. A loaded file keeps its own;
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> writes 1.0, or 1.1 when there is a vertical CRS.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Version? Version { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.version">Version</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Metadata_GeoReference_Copy_" data-uid="Egami.Metadata.GeoReference.Copy*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_Copy" data-uid="Egami.Metadata.GeoReference.Copy">
+  Copy()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L210"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a deep copy.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoReference Copy()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a></dt>
+    <dd><p>The copy.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_Find_" data-uid="Egami.Metadata.GeoReference.Find*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_Find_System_Int32_" data-uid="Egami.Metadata.GeoReference.Find(System.Int32)">
+  Find(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L161"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the key with an id, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoKey? Find(int id)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>id</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The key's id, such as <a class="xref" href="Egami.Metadata.GeoKeyIds.html#Egami_Metadata_GeoKeyIds_ProjectedCrs">ProjectedCrs</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoKey.html">GeoKey</a></dt>
+    <dd><p>The key.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_FromTransform_" data-uid="Egami.Metadata.GeoReference.FromTransform*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_FromTransform_Egami_Metadata_GeoTransform_Egami_Metadata_GeoCrs_" data-uid="Egami.Metadata.GeoReference.FromTransform(Egami.Metadata.GeoTransform,Egami.Metadata.GeoCrs)">
+  FromTransform(GeoTransform, GeoCrs)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L150"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a reference for a new file: a transform, a CRS and <a class="xref" href="Egami.Metadata.GeoRasterSpace.html#Egami_Metadata_GeoRasterSpace_PixelIsArea">PixelIsArea</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static GeoReference FromTransform(GeoTransform transform, GeoCrs crs)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>transform</code> <a class="xref" href="Egami.Metadata.GeoTransform.html">GeoTransform</a></dt>
+    <dd><p>The map from pixels to model coordinates.</p>
+</dd>
+    <dt><code>crs</code> <a class="xref" href="Egami.Metadata.GeoCrs.html">GeoCrs</a></dt>
+    <dd><p>The coordinate reference system, such as <code>GeoCrs.FromEpsg(32633)</code>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a></dt>
+    <dd><p>The reference.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_SetKey_" data-uid="Egami.Metadata.GeoReference.SetKey*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_SetKey_Egami_Metadata_GeoKey_" data-uid="Egami.Metadata.GeoReference.SetKey(Egami.Metadata.GeoKey)">
+  SetKey(GeoKey)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L176"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Puts a key in place of the one with its id, or adds it in id order.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetKey(GeoKey key)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>key</code> <a class="xref" href="Egami.Metadata.GeoKey.html">GeoKey</a></dt>
+    <dd><p>The key.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L12" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

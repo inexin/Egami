@@ -117,6 +117,37 @@ laid out again, keeping the maker note at its old offset when it fits, since mak
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GdalMetadataItem.html">GdalMetadataItem</a></dt>
+      <dd><p>One item of GDAL's metadata (the GDAL_METADATA TIFF tag), such as a band's statistics, scale or offset.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoCrs.html">GeoCrs</a></dt>
+      <dd><p>The coordinate reference system of a geo-referenced raster, as its GeoKeys give it: the model type, the EPSG codes of the
+projected, geodetic and vertical CRS, their citations and units. A code of 32767 means the CRS is user-defined by further keys,
+which stay in <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Keys">Keys</a>. Egami has no EPSG database: codes are kept and written as they are.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoKey.html">GeoKey</a></dt>
+      <dd><p>One GeoKey of a geo-referenced raster: its id (see <a class="xref" href="Egami.Metadata.GeoKeyIds.html">GeoKeyIds</a>) and its values, which are codes, numbers or text.
+Keys Egami does not name, private keys included, are kept as read so a save writes them back.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoKeyIds.html">GeoKeyIds</a></dt>
+      <dd><p>The ids of the GeoKeys OGC GeoTIFF 1.1 (OGC 19-008r4) defines, named as 1.1 names them; the 1.0 name follows where it differs.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a></dt>
+      <dd><p>Where a raster lies on the Earth: the map from pixels to model coordinates, the coordinate reference system, and the GeoKeys
+and GDAL tags that came with it. TIFF reads and writes it as GeoTIFF; formats without geo support report it as lost on save.
+<a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Keys">Keys</a> holds every GeoKey; <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_RasterSpace">RasterSpace</a> and <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Crs">Crs</a> read and write their keys there, so the
+keys are the one record a save writes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metadata.IptcData.html">IptcData</a></dt>
       <dd><p>Parsed IPTC-IIM datasets (IPTC-IIM 4.2), as news agencies, stock libraries and Lightroom write them next to XMP, with typed
 getters for the common ones. Shaped like <a class="xref" href="Egami.Metadata.ExifData.html">ExifData</a>: an unedited block writes back byte for byte; after an edit
@@ -185,6 +216,20 @@ Structs
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoTiePoint.html">GeoTiePoint</a></dt>
+      <dd><p>A GeoTIFF tie point: raster position (I, J, K) is model position (X, Y, Z). One tie point and a pixel scale give a transform;
+several without a scale are ground control points.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoTransform.html">GeoTransform</a></dt>
+      <dd><p>The affine map from raster space (column, row) to model space (X, Y), in the six numbers GDAL uses: model X is
+<code>OriginX + column * PixelWidth + row * RowRotation</code> and model Y is <code>OriginY + column * ColumnRotation + row * PixelHeight</code>.
+A north-up raster has no rotation and a negative <a class="xref" href="Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_PixelHeight">PixelHeight</a>. Raster space is as the file defines it: with
+<a class="xref" href="Egami.Metadata.GeoRasterSpace.html#Egami_Metadata_GeoRasterSpace_PixelIsPoint">PixelIsPoint</a>, (0, 0) is the first pixel's centre.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metadata.IptcKey.html">IptcKey</a></dt>
       <dd><p>An IPTC-IIM dataset: its record and dataset numbers, as &quot;2:25&quot; for keywords. The named keys cover the datasets news, stock and
 photo software read and write; any other pair works too.</p>
@@ -227,6 +272,22 @@ Enums
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metadata.FrameDisposal.html">FrameDisposal</a></dt>
       <dd><p>What happens to a frame's area before the next frame is drawn.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoKeyType.html">GeoKeyType</a></dt>
+      <dd><p>What kind of values a <a class="xref" href="Egami.Metadata.GeoKey.html">GeoKey</a> holds, which decides where GeoTIFF stores it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoModelType.html">GeoModelType</a></dt>
+      <dd><p>The kind of model space a geo-referenced raster maps to (GeoTIFF's GTModelTypeGeoKey).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoRasterSpace.html">GeoRasterSpace</a></dt>
+      <dd><p>What a pixel is in a geo-referenced raster (GeoTIFF's GTRasterTypeGeoKey): an area, so raster position (0, 0) is the outer
+corner of the first pixel, or a point, so (0, 0) is the first pixel's centre.</p>
 </dd>
     </dl>
     <dl class="jumplist">

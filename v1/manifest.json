@@ -11851,6 +11851,90 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GdalMetadataItem.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GdalMetadataItem.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GdalMetadataItem",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GdalMetadataItem.yml\" sourcestartlinenumber=\"1\">One item of GDAL's metadata (the GDAL_METADATA TIFF tag), such as a band's statistics, scale or offset.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoCrs.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoCrs.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoCrs",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoCrs.yml\" sourcestartlinenumber=\"1\">The coordinate reference system of a geo-referenced raster, as its GeoKeys give it: the model type, the EPSG codes of the\nprojected, geodetic and vertical CRS, their citations and units. A code of 32767 means the CRS is user-defined by further keys,\nwhich stay in <xref href=\"Egami.Metadata.GeoReference.Keys\" data-throw-if-not-resolved=\"false\"></xref>. Egami has no EPSG database: codes are kept and written as they are.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoKey.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoKey.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoKey",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoKey.yml\" sourcestartlinenumber=\"1\">One GeoKey of a geo-referenced raster: its id (see <xref href=\"Egami.Metadata.GeoKeyIds\" data-throw-if-not-resolved=\"false\"></xref>) and its values, which are codes, numbers or text.\nKeys Egami does not name, private keys included, are kept as read so a save writes them back.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoKeyIds.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoKeyIds.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoKeyIds",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoKeyIds.yml\" sourcestartlinenumber=\"1\">The ids of the GeoKeys OGC GeoTIFF 1.1 (OGC 19-008r4) defines, named as 1.1 names them; the 1.0 name follows where it differs.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoKeyType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoKeyType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoKeyType",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoKeyType.yml\" sourcestartlinenumber=\"1\">What kind of values a <xref href=\"Egami.Metadata.GeoKey\" data-throw-if-not-resolved=\"false\"></xref> holds, which decides where GeoTIFF stores it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoModelType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoModelType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoModelType",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoModelType.yml\" sourcestartlinenumber=\"1\">The kind of model space a geo-referenced raster maps to (GeoTIFF's GTModelTypeGeoKey).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Metadata.GeoPosition.yml",
       "output": {
         ".html": {
@@ -11862,6 +11946,62 @@
       "IsMRef": true,
       "Title": "Egami.Metadata.GeoPosition",
       "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoPosition.yml\" sourcestartlinenumber=\"1\">A position from the GPS tags of an EXIF block.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoRasterSpace.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoRasterSpace.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoRasterSpace",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoRasterSpace.yml\" sourcestartlinenumber=\"1\">What a pixel is in a geo-referenced raster (GeoTIFF's GTRasterTypeGeoKey): an area, so raster position (0, 0) is the outer\ncorner of the first pixel, or a point, so (0, 0) is the first pixel's centre.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoReference.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoReference.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoReference",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoReference.yml\" sourcestartlinenumber=\"1\">Where a raster lies on the Earth: the map from pixels to model coordinates, the coordinate reference system, and the GeoKeys\nand GDAL tags that came with it. TIFF reads and writes it as GeoTIFF; formats without geo support report it as lost on save.\n<xref href=\"Egami.Metadata.GeoReference.Keys\" data-throw-if-not-resolved=\"false\"></xref> holds every GeoKey; <xref href=\"Egami.Metadata.GeoReference.RasterSpace\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Egami.Metadata.GeoReference.Crs\" data-throw-if-not-resolved=\"false\"></xref> read and write their keys there, so the\nkeys are the one record a save writes.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoTiePoint.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoTiePoint.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoTiePoint",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoTiePoint.yml\" sourcestartlinenumber=\"1\">A GeoTIFF tie point: raster position (I, J, K) is model position (X, Y, Z). One tie point and a pixel scale give a transform;\nseveral without a scale are ground control points.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoTransform.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoTransform.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoTransform",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoTransform.yml\" sourcestartlinenumber=\"1\">The affine map from raster space (column, row) to model space (X, Y), in the six numbers GDAL uses: model X is\n<code>OriginX + column * PixelWidth + row * RowRotation</code> and model Y is <code>OriginY + column * ColumnRotation + row * PixelHeight</code>.\nA north-up raster has no rotation and a negative <xref href=\"Egami.Metadata.GeoTransform.PixelHeight\" data-throw-if-not-resolved=\"false\"></xref>. Raster space is as the file defines it: with\n<xref href=\"Egami.Metadata.GeoRasterSpace.PixelIsPoint\" data-throw-if-not-resolved=\"false\"></xref>, (0, 0) is the first pixel's centre.</p>\n"
     },
     {
       "type": "ManagedReference",
