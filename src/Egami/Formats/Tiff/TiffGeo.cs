@@ -54,7 +54,7 @@ internal static class TiffGeo
         Reader reader = new(file, ifd, warnings, strict, kept);
         GeoReference geo = reader.Read();
         kept = reader.Kept;
-        return geo;
+        return Reader.Holds(geo) ? geo : null;
     }
 
     private sealed class Reader(TiffFile file, TiffIfd ifd, WarningList warnings, bool strict, long kept)
@@ -127,6 +127,10 @@ internal static class TiffGeo
             return geo;
         }
 
+        /// <summary>Gets whether a read kept anything: a reference whose every tag was damaged is no reference.</summary>
+        public static bool Holds(GeoReference geo) => geo.Transform is not null || geo.TiePoints.Count > 0 || geo.Keys.Count > 0
+            || geo.NoData is not null || geo.GdalMetadata.Count > 0;
+
         private bool Finite(GeoTransform t, int tag)
         {
             if (t.IsFinite)
@@ -184,6 +188,12 @@ internal static class TiffGeo
                 int location = dir[at + 1];
                 int n = dir[at + 2];
                 int offset = dir[at + 3];
+                if (id == 0)
+                {
+                    Problem("Tiff.GeoKeyDamaged", GeoKeyDirectory, "A GeoKey has id 0; it was skipped.");
+                    continue;
+                }
+
                 if (geo.Find(id) is not null)
                 {
                     Problem("Tiff.GeoKeyRepeated", GeoKeyDirectory, $"GeoKey {id} appears twice; the first was kept.");

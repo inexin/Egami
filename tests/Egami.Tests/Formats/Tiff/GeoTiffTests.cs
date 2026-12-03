@@ -173,6 +173,7 @@ public class GeoTiffTests
             ("Tiff.GeoKeysDamaged", [GeoTag.Shorts(KeyDir, 1, 1, 0, 5, 1024, 0, 1, 1)]),
             ("Tiff.GeoKeyDamaged", [GeoTag.Shorts(KeyDir, GeoTiffFiles.Directory(1, 0, (1024, 0, 1, 1), (3082, DoubleParams, 1, 9))), GeoTag.Doubles(DoubleParams, 1.0)]),
             ("Tiff.GeoKeyDamaged", [GeoTag.Shorts(KeyDir, GeoTiffFiles.Directory(1, 0, (1026, AsciiParams, 5, 0)))]),
+            ("Tiff.GeoKeyDamaged", [GeoTag.Shorts(KeyDir, GeoTiffFiles.Directory(1, 0, (0, 0, 1, 1)))]),
             ("Tiff.GeoKeyRepeated", [GeoTag.Shorts(KeyDir, GeoTiffFiles.Directory(1, 0, (1024, 0, 1, 1), (1024, 0, 1, 2)))]),
             ("Tiff.GeoScaleDamaged", [GeoTag.Doubles(Scale, 1), GeoTag.Doubles(Tiepoint, 0, 0, 0, 0, 0, 0)]),
             ("Tiff.GeoTiepointMissing", [GeoTag.Doubles(Scale, 1, 1, 0)]),
@@ -189,7 +190,6 @@ public class GeoTiffTests
             byte[] file = GeoTiffFiles.Build(tags);
             using Raster raster = Raster.Load(file);
             Assert.Contains(raster.Metadata.Warnings, w => w.Id == id);
-            Assert.NotNull(raster.Metadata.GeoReference);
             Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: new TiffReaderOptions { Recovery = RecoveryMode.Strict }).Dispose());
         }
     }

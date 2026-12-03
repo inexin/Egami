@@ -80,7 +80,7 @@ internal static class GeoTiffFuzzTarget
             return a is null && b is null;
         }
 
-        return a.Transform == b.Transform && a.Keys.DistinctBy(k => k.Id).OrderBy(k => k.Id).SequenceEqual(b.Keys)
+        return a.Transform == b.Transform && a.Keys.OrderBy(k => k.Id).SequenceEqual(b.Keys.OrderBy(k => k.Id))
             && BitConverter.DoubleToInt64Bits(a.NoData ?? 0) == BitConverter.DoubleToInt64Bits(b.NoData ?? 0) && a.NoData.HasValue == b.NoData.HasValue
             && a.GdalMetadata.SequenceEqual(b.GdalMetadata) && (a.Transform is not null || a.TiePoints.SequenceEqual(b.TiePoints));
     }

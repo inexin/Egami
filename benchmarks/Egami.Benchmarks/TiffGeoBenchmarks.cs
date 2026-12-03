@@ -56,5 +56,5 @@ public class TiffGeoBenchmarks
     private static TiffTag Doubles(int id, params double[] values) =>
         new(id, ExifType.Double, values.Length, values.SelectMany(BitConverter.GetBytes).ToArray());
 
-    private static TiffTag Ascii(int id, string text) => new(id, ExifType.Ascii, text.Length + 1, [.. Encoding.ASCII.GetBytes(text), 0]);
+    private static TiffTag Ascii(int id, string text) => new(id, ExifType.Ascii, text.Length + 1, Encoding.ASCII.GetBytes(text + "\0"));
 }
