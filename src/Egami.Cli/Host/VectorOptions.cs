@@ -8,7 +8,7 @@ using Egami.VectorFormats;
 namespace Egami.Cli.Host;
 
 /// <summary>
-/// The drawing options every command shares: <c>--page N</c> picks the page of an OpenDocument drawing (.odg, .otg, .fodg) and
+/// The drawing options every command shares: <c>--page N</c> picks the page of a drawing (OpenDocument .odg, .otg, .fodg, or CorelDRAW .cdr) and
 /// <c>--dpi</c> the resolution it is drawn at (Egami.VectorFormats' <see cref="VectorDecodeOptions"/>). They change nothing for
 /// other inputs.
 /// </summary>
@@ -23,14 +23,14 @@ internal sealed class VectorOptions
 
     private readonly Option<string?> _page = new("--page")
     {
-        Description = "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).",
+        Description = "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default).",
         HelpName = "n",
         Recursive = true,
     };
 
     private readonly Option<string?> _dpi = new("--dpi")
     {
-        Description = "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).",
+        Description = "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).",
         HelpName = "dpi",
         Recursive = true,
     };
@@ -85,12 +85,14 @@ internal sealed class VectorOptions
     /// <summary>Gets the <c>--dpi</c> a parse result gives, or <see langword="null"/>.</summary>
     public float? DpiOf(ParseResult result) => ParseDpi(result.GetValue(_dpi));
 
-    /// <summary>Whether a path names an OpenDocument drawing by its extension.</summary>
+    /// <summary>Whether a path names an OpenDocument or CorelDRAW drawing by its extension.</summary>
     public static bool IsDrawing(string path)
     {
         return path.EndsWith(".odg", StringComparison.OrdinalIgnoreCase)
             || path.EndsWith(".otg", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith(".fodg", StringComparison.OrdinalIgnoreCase);
+            || path.EndsWith(".fodg", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".cdr", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".cdt", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

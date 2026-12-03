@@ -33,11 +33,26 @@ public static class VectorFormat
         Extensions = ["odg", "otg", "fodg"],
         SignatureLength = HeaderLength,
         Matches = VectorDrawing.Matches,
-        Reader = new DrawingReader(),
+        Reader = new DrawingReader(() => Odg!),
+    };
+
+    /// <summary>
+    /// Gets the CorelDRAW format: .cdr drawings and .cdt templates of CorelDRAW 7 and later, told by their RIFF header or by
+    /// the ZIP container's content stream. Files of CorelDRAW 1 to 6 are recognised and fail with an
+    /// <see cref="UnsupportedFormatException"/>.
+    /// </summary>
+    public static FormatInfo Cdr { get; } = new()
+    {
+        Name = "CDR",
+        MimeTypes = ["application/vnd.corel-draw", "application/x-cdr", "image/x-cdr"],
+        Extensions = ["cdr", "cdt"],
+        SignatureLength = HeaderLength,
+        Matches = Egami.VectorFormats.Cdr.CdrReader.Matches,
+        Reader = new DrawingReader(() => Cdr!),
     };
 
     /// <summary>Reads drawings through Egami.VectorFormats: the file is loaded from the input and a page drawn at its size.</summary>
-    private sealed class DrawingReader : IFormatReader
+    private sealed class DrawingReader(Func<FormatInfo> format) : IFormatReader
     {
         public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
         {
@@ -46,7 +61,7 @@ public static class VectorFormat
             (int width, int height) = page.PixelSize(RenderOptions(options, input));
             return new RasterInfo
             {
-                Format = Odg,
+                Format = format(),
                 Width = width,
                 Height = height,
                 Layout = Rgba8.Layout,

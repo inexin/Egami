@@ -3,6 +3,7 @@ using System.Diagnostics;
 
 using Egami.Formats;
 using Egami.Formats.Png;
+using Egami.Pixels;
 
 namespace Egami.DocSamples;
 
@@ -177,6 +178,41 @@ public class Diagnostics
 
         using Raster image = Raster.Load(SampleFiles.Damaged());
         Assert.Contains(spans, span => span.StartsWith("Egami.Load PNG", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TracingSessions()
+    {
+        using SampleFiles files = new();
+        ConcurrentQueue<string> lines = new();
+
+        #region tracing-sessions
+        // A decoder's activity runs from Open to Dispose; each frame read adds an egami.frame event with its time.
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name == EgamiTracing.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                foreach (ActivityEvent frame in activity.Events.Where(e => e.Name == "egami.frame"))
+                {
+                    lines.Enqueue($"{activity.OperationName} frame {frame.Tags.First(t => t.Key == "egami.frame.index").Value}");
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using (RasterDecoder decoder = RasterDecoder.Open("pan.gif"))
+        {
+            while (decoder.ReadFrame<Rgba8>() is Raster<Rgba8> frame)
+            {
+                frame.Dispose();
+            }
+        }
+        #endregion
+
+        Assert.Contains("Egami.Decode frame 0", lines);
+        Assert.Contains("Egami.Decode frame 1", lines);
     }
 
     [Fact]

@@ -211,23 +211,83 @@ public sealed class DjVuReaderTests
     }
 
     [Fact]
-    public void ColourLayersAreNotReadYet()
+    public void ColourPagesLoadAsRgbAndGrayPagesAsGray()
     {
-        string photo = Path.Combine(Images, "photo-iw44.djvu");
-        Assert.Throws<UnsupportedFormatException>(() => Raster.Load(photo, TestImages.Context));
-        Assert.Throws<UnsupportedFormatException>(() => Raster.Load(photo, TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Lenient }));
+        using Raster photo = Raster.Load(Path.Combine(Images, "photo-iw44.djvu"), TestImages.Context);
+        Assert.IsType<Raster<Rgb8>>(photo);
+        DjVuDetails details = Assert.IsType<DjVuDetails>(photo.Metadata.FormatDetails);
+        Assert.Equal(("IW44", null, null), (details.Background, details.Foreground, details.Mask));
 
-        // A compound page: strict refuses it; a lenient read gives the mask, which matches ddjvu's -mode=mask.
-        string compound = Path.Combine(Images, "compound.djvu");
-        Assert.Throws<UnsupportedFormatException>(() => Raster.Load(compound, TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Strict }));
-        using Raster page = Raster.Load(compound, TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Lenient });
-        Assert.Contains(page.Metadata.Warnings, w => w.Id == "DjVu.ColorLayersSkipped");
-        using Raster<Gray8> gray = page.As<Gray8>();
-        using Raster<Gray8> expected = DjVuCorpusTests.Pbm(Path.Combine(AppContext.BaseDirectory, "reference", "djvu", "compound-p1.pbm.gz"));
-        for (int y = 0; y < expected.Height; y++)
+        using Raster gray = Raster.Load(Path.Combine(Images, "photo-gray.djvu"), TestImages.Context);
+        Assert.IsType<Raster<Gray8>>(gray);
+
+        using Raster compound = Raster.Load(Path.Combine(Images, "compound.djvu"), TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Strict });
+        details = Assert.IsType<DjVuDetails>(compound.Metadata.FormatDetails);
+        Assert.Equal(("IW44", "Palette", "JB2"), (details.Background, details.Foreground, details.Mask));
+
+        using Raster jpeg = Raster.Load(Path.Combine(Images, "compound-jpeg.djvu"), TestImages.Context);
+        details = Assert.IsType<DjVuDetails>(jpeg.Metadata.FormatDetails);
+        Assert.Equal(("JPEG", "JPEG"), (details.Background, details.Foreground));
+    }
+
+    [Fact]
+    public void MinimumSizePaintsThePageReduced()
+    {
+        // 320 x 240 with a minimum of 70 x 50: painted at a quarter (80 x 60) by the reader, then reduced no further.
+        string path = Path.Combine(Images, "compound-iw44.djvu");
+        using Raster full = Raster.Load(path, TestImages.Context);
+        using Raster small = Raster.Load(path, TestImages.Context, new ReaderOptions { MinimumSize = new Size(70, 50) });
+        Assert.Equal((80, 60), (small.Width, small.Height));
+
+        // Close to the full page reduced by averaging: the layers are rebuilt short of full size and the mask is averaged.
+        using Raster<Rgb8> reduced = full.As<Rgb8>().Derive(ops => ops.Resize(80, 60, Operations.ResampleFilter.Box), TestContext.Current.CancellationToken);
+        using Raster<Rgb8> got = small.As<Rgb8>();
+        double error = 0;
+        for (int y = 0; y < 60; y++)
         {
-            Assert.True(expected.Row(y).SequenceEqual(gray.Row(y)), $"row {y}");
+            ReadOnlySpan<byte> a = System.Runtime.InteropServices.MemoryMarshal.AsBytes(reduced.Row(y));
+            ReadOnlySpan<byte> b = System.Runtime.InteropServices.MemoryMarshal.AsBytes(got.Row(y));
+            for (int x = 0; x < a.Length; x++)
+            {
+                error += (a[x] - b[x]) * (a[x] - b[x]);
+            }
         }
+
+        double psnr = 10 * Math.Log10(255.0 * 255 / (error / (80 * 60 * 3)));
+        Assert.True(psnr > 25, $"{psnr:F1} dB");
+    }
+
+    [Fact]
+    public void ADamagedLayerIsLeftOutWhenLenient()
+    {
+        // The background's first chunk with a bad serial number: strict refuses the page, lenient paints it without the layer.
+        byte[] file = File("compound-iw44.djvu");
+        (int offset, _) = Chunk(file, "BG44");
+        file[offset] = 5;
+        Assert.ThrowsAny<EgamiException>(() => Raster.Load(new MemoryStream(file), TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Strict }));
+        using Raster page = Raster.Load(new MemoryStream(file), TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Lenient });
+        Assert.Contains(page.Metadata.Warnings, w => w.Id == "DjVu.LayerDamaged");
+        Assert.Equal((320, 240), (page.Width, page.Height));
+    }
+
+    [Fact]
+    public void ALayerOfTheWrongSizeIsStretchedWhenLenient()
+    {
+        // INFO says 330 wide: no subsampling of it gives the 320-wide background.
+        byte[] file = File("photo-iw44.djvu");
+        (int offset, _) = Chunk(file, "INFO");
+        BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(offset), 330);
+        Assert.ThrowsAny<EgamiException>(() => Raster.Load(new MemoryStream(file), TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Strict }));
+        using Raster page = Raster.Load(new MemoryStream(file), TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Lenient });
+        Assert.Contains(page.Metadata.Warnings, w => w.Id == "DjVu.LayerSize");
+        Assert.Equal(330, page.Width);
+    }
+
+    [Fact]
+    public void IwLayersCountAgainstTheMemoryBudget()
+    {
+        EgamiContext tight = TestImages.Context with { Limits = TestImages.Context.Limits with { MaxTotalBytes = 400_000 } };
+        Assert.Throws<LimitExceededException>(() => Raster.Load(Path.Combine(Images, "photo-iw44.djvu"), tight));
     }
 
     [Fact]

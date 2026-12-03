@@ -42,6 +42,22 @@ internal static partial class OdgPainter
                     return;
                 }
 
+            case "conical":
+                {
+                    // CorelDRAW's conical fountain: the first colour along the angle (counter-clockwise from the x axis), the
+                    // last opposite it, the same both ways round.
+                    GradientStop[] around = new GradientStop[stops.Length * 2];
+                    for (int i = 0; i < stops.Length; i++)
+                    {
+                        around[i] = new GradientStop(stops[i].Offset / 2, stops[i].Color);
+                        around[^(i + 1)] = new GradientStop(1 - (stops[i].Offset / 2), stops[i].Color);
+                    }
+
+                    float start = -gradient.Angle;
+                    canvas.FillPath(path, new SweepGradient(centre, start, start + 360, around) { Opacity = opacity });
+                    return;
+                }
+
             case "radial":
                 {
                     float radius = MathF.Sqrt((box.Width * box.Width) + (box.Height * box.Height)) / 2;

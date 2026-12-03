@@ -264,7 +264,7 @@ internal sealed class OdfPackage
     }
 
     /// <summary>Inflates one entry, refusing more than <paramref name="room"/> bytes whatever its header claims.</summary>
-    private static byte[] ReadEntry(ZipArchiveEntry entry, long room)
+    internal static byte[] ReadEntry(ZipArchiveEntry entry, long room)
     {
         if (entry.Length > room)
         {

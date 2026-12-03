@@ -32,11 +32,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           }
         },
         "required": [
@@ -145,11 +145,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -287,11 +287,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -434,11 +434,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -556,11 +556,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -691,11 +691,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -818,11 +818,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -937,11 +937,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1040,11 +1040,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1192,11 +1192,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1252,11 +1252,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           }
         },
         "required": [
@@ -1310,11 +1310,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1397,11 +1397,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1446,11 +1446,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1498,11 +1498,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           }
         },
         "required": [
@@ -1611,11 +1611,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1733,11 +1733,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -1872,11 +1872,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2035,11 +2035,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2182,11 +2182,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2281,11 +2281,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2409,11 +2409,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2480,11 +2480,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2596,11 +2596,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2647,11 +2647,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           }
         },
         "required": [
@@ -2738,11 +2738,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           },
           "preview": {
             "type": "boolean",
@@ -2782,11 +2782,11 @@
           },
           "page": {
             "type": "string",
-            "description": "The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default)."
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default)."
           },
           "dpi": {
             "type": "string",
-            "description": "The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
           }
         },
         "additionalProperties": false

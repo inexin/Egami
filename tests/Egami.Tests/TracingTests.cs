@@ -253,6 +253,253 @@ public sealed partial class TracingTests : IDisposable
     }
 
     [Fact]
+    public void DecoderIsOneActivityFromOpenToDisposeAndNeverCurrent()
+    {
+        byte[] png = Png(10, 6);
+        Activity? inside;
+        using (RasterDecoder decoder = RasterDecoder.Open(png))
+        {
+            Assert.Same(_parent, Activity.Current);
+            using (Activity? app = TestSource.StartActivity("App"))
+            {
+                Assert.Equal(3, decoder.SkipRows(3));
+                using Raster<Rgba8> band = Raster.Create<Rgba8>(10, 2);
+                Assert.Equal(2, decoder.ReadRows(band));
+                inside = Activity.Current;
+            }
+
+            Assert.Equal("App", inside?.OperationName);
+            Assert.Empty(Ours());
+        }
+
+        Assert.Same(_parent, Activity.Current);
+        Activity decode = Assert.Single(Ours());
+        Assert.Equal("Egami.Decode", decode.OperationName);
+        Assert.Equal(_parent.SpanId, decode.ParentSpanId);
+        Assert.Equal("PNG", decode.GetTagItem("egami.format"));
+        Assert.Equal(10, decode.GetTagItem("egami.width"));
+        Assert.Equal(6, decode.GetTagItem("egami.height"));
+        Assert.Equal(1, decode.GetTagItem("egami.frames"));
+        Assert.Equal(5L, decode.GetTagItem("egami.rows"));
+        Assert.Equal(false, decode.GetTagItem("egami.incremental"));
+        Assert.Equal((long)png.Length, decode.GetTagItem("egami.bytes"));
+        Assert.Equal(ActivityStatusCode.Unset, decode.Status);
+    }
+
+    [Fact]
+    public void DecoderOfAPathCountsTheFileBytes()
+    {
+        byte[] png = Png(5, 5);
+        string path = Path.Combine(Path.GetTempPath(), $"egami-tracing-{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(path, png);
+        try
+        {
+            using RasterDecoder decoder = RasterDecoder.Open(path);
+            using Raster<Rgba8>? frame = decoder.ReadFrame<Rgba8>();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Activity decode = Assert.Single(Ours());
+        Assert.Equal((long)png.Length, decode.GetTagItem("egami.bytes"));
+        Assert.Equal(5L, decode.GetTagItem("egami.rows"));
+        Assert.Single(decode.Events, e => e.Name == "egami.frame");
+    }
+
+    [Fact]
+    public void EachFrameIsAnEventUpToTheCap()
+    {
+        const int frames = TraceSession.MaxFrameEvents + 5;
+        byte[] gif = Gif(frames);
+        using (RasterDecoder decoder = RasterDecoder.Open(gif))
+        {
+            using Raster<Rgba8> target = Raster.Create<Rgba8>(2, 2);
+            while (decoder.ReadFrame(target) is not null)
+            {
+            }
+        }
+
+        Activity decode = Assert.Single(Ours());
+        Assert.Equal(frames, decode.GetTagItem("egami.frames"));
+        Assert.Equal(frames * 2L, decode.GetTagItem("egami.rows"));
+        List<ActivityEvent> events = [.. decode.Events.Where(e => e.Name == "egami.frame")];
+        Assert.Equal(TraceSession.MaxFrameEvents, events.Count);
+        for (int i = 0; i < events.Count; i++)
+        {
+            Assert.Equal(i, Tag(events[i], "egami.frame.index"));
+            Assert.IsType<double>(Tag(events[i], "egami.frame.seconds"));
+        }
+    }
+
+    [Fact]
+    public async Task IncrementalAndAsyncDecodersAreSessionsToo()
+    {
+        byte[] png = Png(7, 3);
+        using (RasterDecoder incremental = RasterDecoder.OpenIncremental())
+        {
+            incremental.Append(png);
+            incremental.EndOfInput();
+            using Raster<Rgba8>? frame = incremental.ReadFrame<Rgba8>();
+        }
+
+        using (RasterDecoder decoder = await RasterDecoder.OpenAsync(new MemoryStream(png), cancellationToken: Ct))
+        {
+            using Raster<Rgba8> target = Raster.Create<Rgba8>(7, 3);
+            await decoder.ReadFrameAsync(target, Ct);
+        }
+
+        List<Activity> decodes = Ours();
+        Assert.Equal(2, decodes.Count);
+        Assert.All(decodes, decode =>
+        {
+            Assert.Equal("Egami.Decode", decode.OperationName);
+            Assert.Equal(_parent.SpanId, decode.ParentSpanId);
+            Assert.Equal("PNG", decode.GetTagItem("egami.format"));
+            Assert.Equal(1, decode.GetTagItem("egami.frames"));
+            Assert.Equal(3L, decode.GetTagItem("egami.rows"));
+        });
+        Assert.Equal(true, decodes[0].GetTagItem("egami.incremental"));
+        Assert.Equal((long)png.Length, decodes[0].GetTagItem("egami.bytes"));
+        Assert.Equal(false, decodes[1].GetTagItem("egami.incremental"));
+        Assert.Equal((long)png.Length, decodes[1].GetTagItem("egami.bytes"));
+    }
+
+    [Fact]
+    public void AReadThatThrowsMarksTheDecoder()
+    {
+        using (RasterDecoder decoder = RasterDecoder.Open(Png(8, 8)))
+        {
+            using Raster<Rgba8> target = Raster.Create<Rgba8>(9, 8);
+            Assert.Throws<ArgumentException>(() => decoder.ReadFrame(target));
+        }
+
+        Activity decode = Assert.Single(Ours());
+        Assert.Equal(ActivityStatusCode.Error, decode.Status);
+        Assert.Equal(typeof(ArgumentException).FullName, decode.GetTagItem("error.type"));
+        Assert.Single(decode.Events, e => e.Name == "exception");
+    }
+
+    [Fact]
+    public void AnOpenThatFailsIsAFailedDecodeActivity()
+    {
+        Assert.ThrowsAny<Exception>(() => RasterDecoder.Open(new byte[] { 1, 2, 3, 4 }));
+
+        Activity decode = Assert.Single(Ours());
+        Assert.Equal("Egami.Decode", decode.OperationName);
+        Assert.Equal(ActivityStatusCode.Error, decode.Status);
+    }
+
+    [Fact]
+    public void ADecoderNeverDisposedEndsAsNotDisposed()
+    {
+        OpenAndDrop(Png(4, 4));
+        for (int i = 0; i < 10 && Ours().Count == 0; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Activity decode = Assert.Single(Ours());
+        Assert.Equal(ActivityStatusCode.Error, decode.Status);
+        Assert.Equal(TraceSession.NotDisposed, decode.GetTagItem("error.type"));
+    }
+
+    [Fact]
+    public void EncoderIsOneActivityWithRowsAndBytes()
+    {
+        using MemoryStream stream = new();
+        using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(stream, PngFormat.Info, 12, 8))
+        {
+            Assert.Same(_parent, Activity.Current);
+            using Raster<Rgba8> band = Raster.Create<Rgba8>(12, 4);
+            encoder.WriteRows(band);
+            encoder.WriteRows(band);
+            encoder.Complete();
+        }
+
+        Assert.Same(_parent, Activity.Current);
+        Activity encode = Assert.Single(Ours());
+        Assert.Equal("Egami.Encode", encode.OperationName);
+        Assert.Equal(_parent.SpanId, encode.ParentSpanId);
+        Assert.Equal("PNG", encode.GetTagItem("egami.format"));
+        Assert.Equal(12, encode.GetTagItem("egami.width"));
+        Assert.Equal(8, encode.GetTagItem("egami.height"));
+        Assert.Equal(1, encode.GetTagItem("egami.frames"));
+        Assert.Equal(8L, encode.GetTagItem("egami.rows"));
+        Assert.Equal(stream.Length, encode.GetTagItem("egami.bytes"));
+        Assert.Single(encode.Events, e => e.Name == "egami.frame");
+    }
+
+    [Fact]
+    public async Task EncoderFramesAreEvents()
+    {
+        using MemoryStream stream = new();
+        using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(stream, GifFormat.Info, 3, 3))
+        {
+            using Raster<Rgba8> frame = Raster.Create<Rgba8>(3, 3);
+            encoder.WriteFrame(frame);
+            await encoder.WriteFrameAsync(frame, cancellationToken: Ct);
+            encoder.WriteFrame(frame);
+            await encoder.CompleteAsync(Ct);
+        }
+
+        Activity encode = Assert.Single(Ours());
+        Assert.Equal(3, encode.GetTagItem("egami.frames"));
+        Assert.Equal(0L, encode.GetTagItem("egami.rows"));
+        Assert.Equal([0, 1, 2], encode.Events.Where(e => e.Name == "egami.frame").Select(e => (int)Tag(e, "egami.frame.index")!));
+    }
+
+    [Fact]
+    public void AWriteThatThrowsMarksTheEncoder()
+    {
+        using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(new MemoryStream(), PngFormat.Info, 4, 4))
+        {
+            using Raster<Rgba8> wrong = Raster.Create<Rgba8>(5, 1);
+            Assert.Throws<ArgumentException>(() => encoder.WriteRows(wrong));
+        }
+
+        Activity encode = Assert.Single(Ours());
+        Assert.Equal(ActivityStatusCode.Error, encode.Status);
+        Assert.Equal(typeof(ArgumentException).FullName, encode.GetTagItem("error.type"));
+    }
+
+    [Fact]
+    public async Task LoadsSavesAndTranscodesStartNoSessionsOfTheirOwn()
+    {
+        byte[] png = Png(9, 9);
+        using (Raster<Rgba8> target = Raster.Create<Rgba8>(9, 9))
+        {
+            Raster.LoadInto(new MemoryStream(png), target);
+        }
+
+        using (MemoryStream output = new())
+        {
+            Raster.Transcode(new MemoryStream(png), output, PngFormat.Info, ops => ops.Resize(4, 4));
+        }
+
+        using (MemoryStream output = new())
+        {
+            await Raster.TranscodeAsync(new MemoryStream(png), output, PngFormat.Info, ops => ops.Resize(4, 4), cancellationToken: Ct);
+        }
+
+        Assert.Equal(["Egami.Load", "Egami.Transcode", "Egami.Transcode"], Ours().Select(x => x.OperationName));
+    }
+
+    [Fact]
+    public void NobodyListeningStartsNothing()
+    {
+        // With no listener for "Egami", a session holds no activity and allocates nothing for tracing.
+        _listener.Dispose();
+        byte[] png = Png(4, 4);
+        using RasterDecoder decoder = RasterDecoder.Open(png);
+        Assert.Null(typeof(RasterDecoder).GetField("_trace", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(decoder));
+        using RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(new MemoryStream(), PngFormat.Info, 4, 4);
+        Assert.Null(typeof(RasterEncoder<Rgba8>).GetField("_trace", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(encoder));
+    }
+
+    [Fact]
     public void TheDocsListEveryNameOnce()
     {
         string root = RepoRoot();
@@ -322,6 +569,13 @@ public sealed partial class TracingTests : IDisposable
             where TPixel : unmanaged, IPixelType<TPixel> => throw new InvalidOperationException("Step failed.");
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void OpenAndDrop(byte[] png)
+    {
+        RasterDecoder decoder = RasterDecoder.Open(png);
+        GC.KeepAlive(decoder.Info);
+    }
+
     /// <summary>Encodes a test input outside the test's trace, so its save is not one of the activities checked.</summary>
     private static byte[] Png(int width, int height)
     {
@@ -332,6 +586,34 @@ public sealed partial class TracingTests : IDisposable
             using Raster<Rgba8> raster = Raster.Create<Rgba8>(width, height);
             using MemoryStream stream = new();
             raster.Save(stream, PngFormat.Info);
+            return stream.ToArray();
+        }
+        finally
+        {
+            Activity.Current = current;
+        }
+    }
+
+    /// <summary>Encodes a 2×2 GIF of <paramref name="frames"/> frames outside the test's trace.</summary>
+    private static byte[] Gif(int frames)
+    {
+        Activity? current = Activity.Current;
+        Activity.Current = null;
+        try
+        {
+            using MemoryStream stream = new();
+            using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(stream, GifFormat.Info, 2, 2))
+            {
+                using Raster<Rgba8> frame = Raster.Create<Rgba8>(2, 2);
+                for (int i = 0; i < frames; i++)
+                {
+                    frame.Row(0)[0] = new Rgba8((byte)i, 0, 0, 255);
+                    encoder.WriteFrame(frame);
+                }
+
+                encoder.Complete();
+            }
+
             return stream.ToArray();
         }
         finally

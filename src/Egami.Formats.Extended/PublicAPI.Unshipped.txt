@@ -107,3 +107,9 @@ static Egami.Formats.Extended.DjVu.DjVuReaderOptions.Default.get -> Egami.Format
 static Egami.Formats.Extended.DjVu.DjVuReaderOptions.operator !=(Egami.Formats.Extended.DjVu.DjVuReaderOptions? left, Egami.Formats.Extended.DjVu.DjVuReaderOptions? right) -> bool
 static Egami.Formats.Extended.DjVu.DjVuReaderOptions.operator ==(Egami.Formats.Extended.DjVu.DjVuReaderOptions? left, Egami.Formats.Extended.DjVu.DjVuReaderOptions? right) -> bool
 static Egami.Formats.Extended.ExtendedContextExtensions.WithDjVu(this Egami.EgamiContext! context) -> Egami.EgamiContext!
+Egami.Formats.Extended.DjVu.DjVuDetails.Background.get -> string?
+Egami.Formats.Extended.DjVu.DjVuDetails.Background.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Foreground.get -> string?
+Egami.Formats.Extended.DjVu.DjVuDetails.Foreground.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail.get -> bool
+Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail.set -> void

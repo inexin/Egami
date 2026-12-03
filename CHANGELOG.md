@@ -5,7 +5,8 @@ changes that break code come only in a new major version.
 
 ## Egami.VectorFormats 0.1.0-preview.1 (unreleased)
 
-A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument drawings.
+A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument and
+CorelDRAW drawings.
 
 - `VectorDrawing.Load` reads LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files (ODF 1.3 Part 3):
   pages with their names and sizes, master pages, layers and the package's thumbnail. Anything left out or drawn differently
@@ -19,7 +20,16 @@ A new package for vector drawings from other programs (roadmap step 2.6.7). The 
   `VectorPasswordException`.
 - `VectorFormat.Odg` registers drawings as an image format: `Raster.Load` draws the page `Frames` picks at
   `VectorDecodeOptions.Dpi`.
-- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
+- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 7 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
+  X5 ZIPs and the X6 and later ZIPs with their data streams, compressed lists inflated (`VectorDrawingKind.Cdr`). Pages draw
+  their layers, groups and transforms; rectangles with corners, ellipses, arcs, pies, curves, polygons, stars and B-splines;
+  uniform, fountain (linear, radial, conical, square), two-colour and bitmap pattern fills and uniform transparency;
+  outlines with dashes, caps, joins and arrowheads; bitmaps clipped to their outline; and the thumbnail. Colours convert from
+  RGB, CMYK (through colour management, the file's profile or FOGRA39), grey, HSB, HLS, YIQ and Lab; a palette colour without
+  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 1 to 6 files throw an
+  `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
+- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls, CorelDRAW text and writing
+  drawings.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 
@@ -161,6 +171,12 @@ Variable subsets.
   before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+- Tracing covers decoder and encoder sessions: `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental` start an
+  `Egami.Decode` activity and `RasterEncoder.Create` an `Egami.Encode` activity on the "Egami" source, each running to
+  `Dispose` with the format, size, frames, rows and bytes as tags and one `egami.frame` event per frame (up to 100). A session's
+  activity never becomes `Activity.Current`; a call that throws marks it failed, and a session never disposed ends as
+  `egami.not_disposed`. The decoders and encoders inside `Load`, `Save` and `Transcode` start none, and nothing is started or
+  allocated while nobody listens.
 - Tracing covers operation chains: `Apply` and `Derive` start one `Egami.Apply` or `Egami.Derive` activity on the "Egami"
   source per chain, tagged with the planned steps (`egami.steps`, and `egami.chain` such as `Resize Flip`), the size before and
   after, the frames and the pixel type, with an `egami.step` event giving each step's time over every frame. A transcode tags
@@ -171,12 +187,15 @@ Variable subsets.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
-- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents and indirect ones
-  loaded from a path load as `Gray8` (black 0, white 255), from bilevel masks coded by JB2 (with refinement and shared shape
-  dictionaries through INCL) or MMR. `Raster.Probe` gives the page count, resolution and orientation; `DjVuReaderOptions.Page`
-  picks a page and `DjVuDetails` describes it. Colour layers (IW44, JPEG, JPEG 2000) are not read yet: such pages throw
-  `UnsupportedFormatException`, or a lenient read loads the mask with a `DjVu.ColorLayersSkipped` warning. Every page of the
-  test corpus matches DjVuLibre's ddjvu bit for bit.
+- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents, indirect ones loaded
+  from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44). Masks coded by JB2 (with refinement and shared shape
+  dictionaries through INCL) or MMR; IW44 backgrounds and foregrounds (gray or colour, progressive, any chroma delay, half
+  chroma), FGbz palettes, and JPEG and JPEG 2000 layers through Egami's own decoders, composited and gamma-corrected as ddjvu
+  paints them. A page with a colour layer loads as `Rgb8`, one whose layers are all gray or bilevel as `Gray8`.
+  `ReaderOptions.MinimumSize` paints the page reduced (up to 1/16, the wavelet stopped short), or reads the document's
+  thumbnail when it is big enough. `Raster.Probe` gives the page count, resolution, orientation and pixel type;
+  `DjVuReaderOptions.Page` picks a page and `DjVuDetails` describes it and how its layers are coded. Every page of the test
+  corpus matches DjVuLibre's ddjvu bit for bit, colour pages, backgrounds on their own and thumbnails included.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and

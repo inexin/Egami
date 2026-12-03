@@ -15,7 +15,7 @@ namespace Egami.Cli.Host;
 internal sealed class CliSession : CliHostSession
 {
     /// <summary>Gets the formats every command reads and writes.</summary>
-    internal static EgamiContext Base { get; } = EgamiContext.Default.WithFormat(SvgFormat.Info).WithFormat(MetafileFormat.Info).WithFormat(VectorFormat.Odg).WithExtendedFormats();
+    internal static EgamiContext Base { get; } = EgamiContext.Default.WithFormat(SvgFormat.Info).WithFormat(MetafileFormat.Info).WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr).WithExtendedFormats();
 
     public CliSession(CliConsole console, string workingDirectory, Func<string, string?> environment)
         : base("egami", console, workingDirectory, environment)
