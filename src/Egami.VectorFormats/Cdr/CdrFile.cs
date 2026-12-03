@@ -113,7 +113,7 @@ internal sealed class CdrFile
 
     /// <summary>Returns whether bytes start a CorelDRAW RIFF file: <c>RIFF</c>, a length, then <c>CDR</c> in either case.</summary>
     public static bool IsRiff(ReadOnlySpan<byte> head) =>
-        head.Length >= 12 && head[..4].SequenceEqual("RIFF"u8) && (head[8..11].SequenceEqual("CDR"u8) || head[8..11].SequenceEqual("cdr"u8));
+        head.Length >= 12 && head[..4].SequenceEqual("RIFF"u8) && (head[8..11].SequenceEqual("CDR"u8) || head[8..11].SequenceEqual("cdr"u8) || head[8..11].SequenceEqual("CDT"u8) || head[8..11].SequenceEqual("cdt"u8));
 
     /// <summary>Returns whether bytes start a CorelDRAW 1 or 2 file.</summary>
     public static bool IsWl(ReadOnlySpan<byte> head) => head is [(byte)'W', (byte)'L', ..];
@@ -162,11 +162,6 @@ internal sealed class CdrFile
         if (file.Version == 0)
         {
             throw Corrupt($"the RIFF header names an unknown CorelDRAW version (0x{riff[11]:X2}).");
-        }
-
-        if (file.Version < 700)
-        {
-            throw new UnsupportedFormatException($"The file is a CorelDRAW {file.Version / 100} drawing; drawings from CorelDRAW 3 to 6 are not read yet.");
         }
 
         uint length = BinaryPrimitives.ReadUInt32LittleEndian(riff.AsSpan(4));
@@ -305,7 +300,7 @@ internal sealed class CdrFile
                 {
                     Inflate(list, depth);
                 }
-                else if (type is not "stlt")
+                else if (type is not "stlt" || Version < 700)
                 {
                     Parse(buffer, data + 4, next, list, blocks, depth + 1);
                 }

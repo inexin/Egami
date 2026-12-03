@@ -166,7 +166,9 @@ internal sealed partial class CdrReader
     /// <summary>The document's default page size in inches (<c>mcfg</c>, 3.2).</summary>
     private Vector2 DefaultSize()
     {
-        if (File.Root.Records("mcfg", "page", "sytr").FirstOrDefault() is not { } mcfg)
+        // Version 3 keeps it inside the first page (cdr-v3-v6-note.md, 3).
+        CdrNode? holder = _version < 400 ? Lists(File.Root, "page").FirstOrDefault() : File.Root;
+        if (holder?.Records("mcfg", "page", "sytr").FirstOrDefault() is not { } mcfg)
         {
             return DefaultPage;
         }
@@ -175,8 +177,17 @@ internal sealed partial class CdrReader
         {
             CdrData data = new(mcfg.Data.Span, _version);
             int v = _version;
+            Vector2 size;
+            if (v < 400)
+            {
+                data.Skip(2);
+                double x0 = data.Coord(), y0 = data.Coord(), x1 = data.Coord(), y1 = data.Coord();
+                size = new Vector2((float)Math.Abs(x1 - x0), (float)Math.Abs(y1 - y0));
+                return Usable(size) ? size : DefaultPage;
+            }
+
             data.Skip(v >= 1300 ? 12 : v >= 900 ? 4 : v >= 700 ? 0 : v >= 600 ? 0x1C : 0);
-            Vector2 size = new((float)data.Coord(), (float)data.Coord());
+            size = new((float)data.Coord(), (float)data.Coord());
             return Usable(size) ? size : DefaultPage;
         }
         catch (CdrTruncatedException)
