@@ -3,7 +3,10 @@ using Egami.Video.Codecs.Vp9;
 
 namespace Egami.Video.Tests.Codecs;
 
-/// <summary>The VP9 decoder's vector kernels against its scalar ones: the 128-bit forms that run on Arm64 and on x86 without AVX2.</summary>
+/// <summary>
+/// The VP9 codec's vector kernels against its scalar ones: the 128-bit forms that run on Arm64 and on x86 without AVX2, and the
+/// AVX-512 forms where the CPU has it (Intel SDE runs them on machines without).
+/// </summary>
 public class Vp9SimdTests
 {
     public static TheoryData<int, int> Transforms => new()
@@ -13,6 +16,22 @@ public class Vp9SimdTests
         { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 },
         { 3, 0 },
     };
+
+    /// <summary>The vector forms here: 128-bit, 256-bit and, with AVX-512, 512-bit for the 16x16 and 32x32 sizes.</summary>
+    private static (bool UseWide, bool Use512)[] Modes()
+    {
+        List<(bool, bool)> modes = [(false, false)];
+        if (Vp9TransformSimd.IsSupported)
+        {
+            modes.Add((true, false));
+            if (System.Runtime.Intrinsics.X86.Avx512BW.IsSupported && System.Runtime.Intrinsics.Vector512.IsHardwareAccelerated)
+            {
+                modes.Add((true, true));
+            }
+        }
+
+        return [.. modes];
+    }
 
     [Theory]
     [MemberData(nameof(Transforms))]
@@ -24,6 +43,7 @@ public class Vp9SimdTests
         byte[] prediction = new byte[n * n];
         uint seed = (uint)((txSize * 4) + txType + 1);
         bool wide = Vp9TransformSimd.UseWide;
+        bool wide512 = Vp9TransformSimd.Use512;
         try
         {
             for (int round = 0; round < 60; round++)
@@ -46,9 +66,10 @@ public class Vp9SimdTests
                 int eob = round % 3 == 2 ? 1 : n * n;
                 ushort[] expected = [.. prediction.Select(p => (ushort)p)];
                 Vp9Transform.InverseAdd<ushort>(coefficients, expected, n, txSize, txType, eob, 8);
-                foreach (bool useWide in Vp9TransformSimd.IsSupported ? new[] { false, true } : [false])
+                foreach ((bool useWide, bool use512) in Modes())
                 {
                     Vp9TransformSimd.UseWide = useWide;
+                    Vp9TransformSimd.Use512 = use512;
                     byte[] actual = [.. prediction];
                     Vp9Transform.InverseAdd<byte>(coefficients, actual, n, txSize, txType, eob, 8);
                     Assert.Equal(expected.Select(v => (byte)v), actual);
@@ -58,6 +79,7 @@ public class Vp9SimdTests
         finally
         {
             Vp9TransformSimd.UseWide = wide;
+            Vp9TransformSimd.Use512 = wide512;
         }
     }
 
@@ -71,6 +93,7 @@ public class Vp9SimdTests
         int[] expected = new int[n * n], actual = new int[n * n];
         Random random = new((txSize * 4) + txType);
         bool wide = Vp9TransformSimd.UseWide;
+        bool wide512 = Vp9TransformSimd.Use512;
         try
         {
             for (int round = 0; round < 60; round++)
@@ -86,9 +109,10 @@ public class Vp9SimdTests
                 }
 
                 Vp9Transform.Forward(residual, n, expected, txSize, txType, txSize == Vp9Tables.Tx32x32);
-                foreach (bool useWide in Vp9TransformSimd.IsSupported ? new[] { false, true } : [false])
+                foreach ((bool useWide, bool use512) in Modes())
                 {
                     Vp9TransformSimd.UseWide = useWide;
+                    Vp9TransformSimd.Use512 = use512;
                     Vp9TransformSimd.Forward(residual, n, actual, txSize, txType);
                     Assert.Equal(expected, actual);
                 }
@@ -97,6 +121,7 @@ public class Vp9SimdTests
         finally
         {
             Vp9TransformSimd.UseWide = wide;
+            Vp9TransformSimd.Use512 = wide512;
         }
     }
 
