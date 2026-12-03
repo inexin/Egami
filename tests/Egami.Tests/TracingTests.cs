@@ -212,7 +212,7 @@ public sealed partial class TracingTests : IDisposable
     [Fact]
     public void AnimationStepsAndEveryFrameAreTimed()
     {
-        using Raster<Rgba8> animation = Gif(3);
+        using Raster<Rgba8> animation = GifRaster(3);
         animation.Apply(ops => ops.Reverse().Invert(), Ct);
 
         Activity apply = Assert.Single(Ours());
@@ -533,27 +533,15 @@ public sealed partial class TracingTests : IDisposable
 
     private static object? Tag(ActivityEvent e, string name) => e.Tags.FirstOrDefault(t => t.Key == name).Value;
 
-    /// <summary>Makes a 2×2 animation of <paramref name="frames"/> frames outside the test's trace.</summary>
-    private static Raster<Rgba8> Gif(int frames)
+    /// <summary>Loads a 2×2 animation of <paramref name="frames"/> frames outside the test's trace.</summary>
+    private static Raster<Rgba8> GifRaster(int frames)
     {
+        byte[] gif = Gif(frames);
         Activity? current = Activity.Current;
         Activity.Current = null;
         try
         {
-            using MemoryStream stream = new();
-            using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(stream, GifFormat.Info, 2, 2))
-            {
-                using Raster<Rgba8> frame = Raster.Create<Rgba8>(2, 2);
-                for (int i = 0; i < frames; i++)
-                {
-                    frame.Row(0)[0] = new Rgba8((byte)i, 0, 0, 255);
-                    encoder.WriteFrame(frame);
-                }
-
-                encoder.Complete();
-            }
-
-            return Raster.Load<Rgba8>(stream.ToArray());
+            return Raster.Load<Rgba8>(gif);
         }
         finally
         {
