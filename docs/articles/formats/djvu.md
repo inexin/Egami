@@ -8,7 +8,8 @@ the Egami.Formats.Extended package: register it with `WithDjVu()` or `WithExtend
 | | |
 | --- | --- |
 | Reads | DjVu v3: single-page files (FORM:DJVU), bundled multi-page documents (FORM:DJVM with its DIRM directory) and indirect ones read from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44); masks coded by JB2, with refinement and shared shape dictionaries (Djbz, through INCL), or by MMR (Smmr, whole or striped); IW44 backgrounds and foregrounds (BG44, FG44: gray or colour, progressive across chunks, any chroma delay, half-resolution chroma); FGbz palettes with a colour per shape; JPEG and JPEG 2000 layers (BGjp, FGjp, BG2k, FG2k); thumbnails (TH44) |
-| Skipped | Text (TXTa, TXTz) and annotations (ANTa, ANTz) |
+| Also reads | Hidden text (TXTa, TXTz) as `OcrResult`s with `DjVuFormat.ReadText`; the metadata and XMP packet of annotations (ANTa, ANTz, shared ones through INCL); one layer alone (`DjVuReaderOptions.Layer`) |
+| Skipped | Annotations other than metadata: hyperlinks and other mapareas, highlights, background colour, zoom, mode, alignment, printed headers and footers |
 | Writes | Nothing: DjVu is read only |
 | Natural pixel type | `Rgb8` for a page with a colour layer; `Gray8` when every layer is gray or bilevel (black 0, white 255) |
 | `FormatInfo` | `DjVuFormat.Info`: name `DjVu`, extensions `.djvu` and `.djv`, MIME types `image/vnd.djvu` and `image/x-djvu` |
@@ -47,6 +48,36 @@ foreground is black. JPEG layers decode with Egami's own JPEG decoder and JPEG 2
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-colour)]
 
+## Hidden text and metadata
+
+A scanned book's DjVu file often carries the text its OCR found, hidden under the page: a tree of zones (page, column,
+region, paragraph, line, word, character), each a box and a run of the page's text. `DjVuFormat.ReadText` reads it without
+decoding the image, one `OcrResult` per page: the page's lines and their words, boxed in the page's pixels with the origin at
+the top left, as Egami's OCR types are (DjVu measures from the bottom left). A line without word zones is one word; zones
+that hold no line (a paragraph with only its text) become lines of their own; text with no zones is boxed by the whole page.
+`OcrResult.Rotation` is the page's quarter turns from the INFO chunk, and the boxes are on the page as stored, as ddjvu draws
+it. So the text can be saved as hOCR or ALTO ([Text recognition](../guides/ocr.md)), or laid over the page as a PDF's text
+layer.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-text)]
+
+The annotations' `(metadata ...)` pairs (title, author, year and whatever keys the file holds, as written) are in
+`RasterMetadata.Text`, and an `(xmp ...)` packet is in `RasterMetadata.Xmp`. A bundled document's shared annotations come
+first and a page's own replace them key by key. The rest of the annotations (hyperlinks and other mapareas, highlights,
+background colour, zoom, mode, alignment, printed headers and footers) describe how a viewer shows the page, not the image,
+and are skipped. `ReaderOptions.ReadMetadata = false` skips the metadata too. A damaged text chunk throws
+`CorruptDataException` when strict and keeps what read when lenient; damaged annotations warn (`DjVu.AnnotationsDamaged`).
+
+## Layers
+
+`DjVuReaderOptions.Layer` loads one layer of a page instead of the whole: `Mask` (the text, black on white, as `Gray8`),
+`Foreground` (the foreground's colour where the mask is black, white elsewhere) or `Background`. Each is painted at the
+page's size, as ddjvu's `-mode` option paints it, so it lines up with the page and with its text boxes, and `MinimumSize` and
+`Region` work on it as on the page. A layer the page lacks is white (a mask without a foreground is black). The layer's own
+resolution is in the page: a background stored at a third of the page's size is scaled up three times.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-layers)]
+
 ## Smaller pages and thumbnails
 
 With `ReaderOptions.MinimumSize` the page is painted at the largest power-of-two reduction (up to 16) that keeps it at least
@@ -66,8 +97,9 @@ points a page outside the file leaves that page out and warns; strict reads thro
 
 ## Conformance
 
-Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it, colour pages, backgrounds on their own and
-thumbnails included. The corpus is made from Egami's own test images by DjVuLibre's cjb2 (lossless and lossy), c44, cpaldjvu,
+Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it, colour pages, each layer on its own
+(`ddjvu -mode`) and thumbnails included. Every word's text and box matches `djvutxt -detail=word`, and the metadata matches
+`djvused print-meta` and `print-xmp`. The corpus is made from Egami's own test images by DjVuLibre's cjb2 (lossless and lossy), c44, cpaldjvu,
 djvumake, djvm, djvmcvt and djvused and by minidjvu (shared dictionaries), run as black-box tools;
 `tools/make-djvu-references.py` makes it again. Where the DjVu v3 specification differs from what those encoders write, or
 leaves the arithmetic open, Egami follows the files:

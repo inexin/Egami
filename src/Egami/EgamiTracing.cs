@@ -24,4 +24,15 @@ public static class EgamiTracing
 {
     /// <summary>The name of Egami's activity source, "Egami": pass it to OpenTelemetry's <c>AddSource</c>.</summary>
     public const string SourceName = "Egami";
+
+    /// <summary>
+    /// The name of Egami's <see cref="System.Diagnostics.Metrics.Meter"/>, "Egami": pass it to OpenTelemetry's <c>AddMeter</c>. Its
+    /// instruments are <c>egami.operation.duration</c>, <c>egami.io.bytes</c>, <c>egami.io.images</c> and
+    /// <c>egami.memory.pixels</c>; nothing is recorded or allocated while no <see cref="System.Diagnostics.Metrics.MeterListener"/>
+    /// listens to them.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Diagnostics.cs" region="metrics"/>
+    /// </example>
+    public const string MeterName = "Egami";
 }
