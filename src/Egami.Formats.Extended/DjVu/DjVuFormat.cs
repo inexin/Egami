@@ -78,6 +78,24 @@ public sealed class DjVuDetails : FormatDetails
     /// <summary>Gets or sets how the page's mask is coded: <c>"JB2"</c>, <c>"MMR"</c>, or <see langword="null"/> for a page without one.</summary>
     public string? Mask { get; set; }
 
+    /// <summary>
+    /// Gets or sets how the page's background is coded: <c>"IW44"</c>, <c>"JPEG"</c>, <c>"JPEG 2000"</c>, or
+    /// <see langword="null"/> for a page without one (painted white).
+    /// </summary>
+    public string? Background { get; set; }
+
+    /// <summary>
+    /// Gets or sets how the colour of the mask's black pixels is coded: <c>"IW44"</c>, <c>"JPEG"</c> or <c>"JPEG 2000"</c> for
+    /// a foreground image, <c>"Palette"</c> for an FGbz chunk's colour per shape, or <see langword="null"/> for black.
+    /// </summary>
+    public string? Foreground { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the image is the page's thumbnail from the document's thumbnail file, read instead of the page
+    /// because it is at least <see cref="ReaderOptions.MinimumSize"/>.
+    /// </summary>
+    public bool Thumbnail { get; set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy() => (DjVuDetails)MemberwiseClone();
 }

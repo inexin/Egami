@@ -4,7 +4,8 @@ Sources are drawn here (text set with Pillow's bundled font, tests/images/ops/du
 encoded with DjVuLibre 3.5.28's cjb2 (lossless and lossy), joined with djvm (bundled) and djvmcvt (indirect), and by minidjvu
 (multi-page files with shared shape dictionaries, bundled and indirect). The MMR page is a G4 strip Pillow writes, wrapped in
 the Smmr header of the DjVu v3 specification (8.3.15) and put in a page by djvumake. Each page is decoded by ddjvu to PBM: the
-reference. Two colour pages (c44, cpaldjvu) test the not-yet-read IW44 layers, and a
+reference. Colour pages (c44 photos, PM44 and BM44 photos, cpaldjvu, djvumake compound pages with IW44, JPEG and JPEG 2000
+layers, a bundled document with djvused thumbnails) are rendered by ddjvu to PNG, and their backgrounds with -mode=background. A
 crafted indirect index whose 4000 entries all name one file tests that the reader keeps no copy per entry. manifest.json records each file's command line, its pages and its references.
 
 Usage (in the container, repo mounted at /w): python3 /w/tools/djvuref/djvucorpus.py
@@ -86,6 +87,37 @@ def references(name, path, pages, mode=None):
             target.write(source.read())
         refs.append(ref)
     return refs
+
+
+def png_reference(path, ref, page, mode=None, gray=False):
+    """Renders one page of <path> with ddjvu (PPM, or PGM for a gray page) and keeps it as tests/reference/djvu/<ref>, a PNG."""
+    out = f"{WORK}/ref.{'pgm' if gray else 'ppm'}"
+    run("ddjvu", f"-format={'pgm' if gray else 'ppm'}", f"-page={page}", *([f"-mode={mode}"] if mode else []), path, out)
+    Image.open(out).save(f"{TARGET}/{ref}", optimize=True)
+    return ref
+
+
+def iff_chunks(data, start=16, end=None):
+    """Lists the chunks of an IFF body from <start>, going into FORM chunks: (id, data) each, a FORM's id its FORM type."""
+    end = len(data) if end is None else end
+    chunks = []
+    at = start
+    while at + 8 <= end:
+        cid = data[at:at + 4]
+        length = struct.unpack(">I", data[at + 4:at + 8])[0]
+        if cid == b"FORM":
+            chunks.append((data[at + 8:at + 12], b""))
+            chunks.extend(iff_chunks(data, at + 12, at + 8 + length))
+        else:
+            chunks.append((cid, data[at + 8:at + 8 + length]))
+        at += 8 + length + (length & 1)
+    return chunks
+
+
+def write_form(path, form, chunks):
+    """Writes a single-FORM file: AT&T, FORM:<form>, and the chunks."""
+    body = form + b"".join(cid + struct.pack(">I", len(data)) + data + (b"\0" if len(data) & 1 else b"") for cid, data in chunks)
+    open(path, "wb").write(b"AT&TFORM" + struct.pack(">I", len(body)) + body)
 
 
 def record(name, commands, pages, path=None, into=None, mode=None):
@@ -179,13 +211,53 @@ def main():
     shutil.copy(f"{WORK}/shared-lossy.djvu", f"{CORPUS}/shared-lossy.djvu")
     record("shared-lossy", ["minidjvu -d 300 -m -p 3 text1.pbm text2.pbm text3.pbm shared-lossy.djvu"], 3)
 
-    # Colour pages, which stage A does not read: an IW44 photo by c44 (no mask) and a compound page by cpaldjvu (a JB2 mask over
-    # a colour background), whose mask ddjvu gives with -mode=mask.
-    colour = {}
-    Image.open(f"{REPO}/tests/images/ops/duck.png").convert("RGB").save(f"{WORK}/duck.ppm")
-    run("c44", "-dpi", "100", "duck.ppm", "photo-iw44.djvu")
-    shutil.copy(f"{WORK}/photo-iw44.djvu", f"{CORPUS}/photo-iw44.djvu")
-    record("photo-iw44", ["c44 -dpi 100 duck.ppm photo-iw44.djvu (duck.png as RGB)"], 0, into=colour)
+    # Colour pages. The sources are tests/images/ops/duck.png at half size (320 x 240) and a 201 x 147 crop of it (no side a
+    # multiple of 32); every page's reference is ddjvu's rendering as PNG (RGB, or gray for a gray page), and each compound page
+    # also has ddjvu's -mode=background rendering, the background layer alone. Pages that render the same share a reference.
+    duck_rgb = Image.open(f"{REPO}/tests/images/ops/duck.png").convert("RGB").resize((320, 240), Image.LANCZOS)
+    duck_rgb.save(f"{WORK}/duck.ppm")
+    duck_rgb.convert("L").save(f"{WORK}/duck.pgm")
+    duck_rgb.crop((85, 70, 286, 217)).save(f"{WORK}/crop.ppm")
+    duck_rgb.convert("1").save(f"{WORK}/duckmask.pbm")
+    run("cjb2", "-dpi", "100", "duckmask.pbm", "duckmask.djvu")
+
+    def colour_page(name, commands, background=False, gray=False, same_as=None):
+        """Copies <name>.djvu from the work folder to the corpus and records it with PNG references (another page's, if given)."""
+        shutil.copy(f"{WORK}/{name}.djvu", f"{CORPUS}/{name}.djvu")
+        path = f"{CORPUS}/{name}.djvu"
+        manifest[name] = {
+            "commands": commands,
+            "pages": 1,
+            "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest(),
+            "references": [f"{same_as}-p1.png" if same_as else png_reference(path, f"{name}-p1.png", 1, gray=gray)],
+        }
+        if background:
+            manifest[name]["backgrounds"] = [png_reference(path, f"{name}-p1-background.png", 1, mode="background")]
+
+    # IW44 photos by c44: colour at its default settings, gray, progressive chunks, full and half chroma, a short chroma delay,
+    # an odd size, and gamma corrections ddjvu applies when it renders.
+    for name, flags, source in (
+            ("photo-iw44", [], "duck.ppm"),
+            ("photo-gray", [], "duck.pgm"),
+            ("photo-slices", ["-slice", "74+90+100"], "duck.ppm"),
+            ("photo-crcbfull", ["-crcbfull"], "duck.ppm"),
+            ("photo-crcbhalf", ["-crcbhalf"], "duck.ppm"),
+            ("photo-delay2", ["-crcbdelay", "2"], "duck.ppm"),
+            ("photo-odd", [], "crop.ppm"),
+            ("photo-gamma1", ["-gamma", "1.0"], "crop.ppm"),
+            ("photo-gamma3", ["-gamma", "3.0"], "crop.ppm")):
+        run("c44", "-dpi", "100", *flags, source, f"{name}.djvu")
+        colour_page(name, [" ".join(["c44 -dpi 100", *flags, source, f"{name}.djvu"])], gray=source.endswith(".pgm"))
+
+    # The same IW44 data as FORM:PM44 and FORM:BM44 photos: c44's BG44 chunks renamed (8.3.1.5 and 8.3.1.6).
+    for name, source, form in (("pm44", "photo-iw44", b"PM44"), ("bm44", "photo-gray", b"BM44")):
+        chunks = [(cid, data) for cid, data in iff_chunks(open(f"{WORK}/{source}.djvu", "rb").read()) if cid == b"BG44"]
+        write_form(f"{WORK}/{name}.djvu", form, [(form, data) for _, data in chunks])
+        colour_page(name, [f"{source}.djvu's BG44 chunks as {form.decode()} chunks of a FORM:{form.decode()}"], gray=form == b"BM44",
+                    same_as=source)
+
+    # Compound pages: cpaldjvu (a JB2 mask coloured by an FGbz palette over an IW44 background, made from a poster), djvumake's
+    # PPM= (FG44 and BG44 made from duck.png under its own mask), and backgrounds subsampled 1 to 12.
     poster = Image.new("RGB", (320, 200), (255, 255, 240))
     draw = ImageDraw.Draw(poster)
     draw.rectangle((20, 120, 300, 180), fill=(40, 90, 200))
@@ -193,9 +265,69 @@ def main():
     draw.text((20, 70), "mask over a background", font=ImageFont.load_default(18), fill=(0, 0, 0))
     poster.save(f"{WORK}/poster.ppm")
     run("cpaldjvu", "-dpi", "150", "poster.ppm", "compound.djvu")
-    shutil.copy(f"{WORK}/compound.djvu", f"{CORPUS}/compound.djvu")
-    record("compound", ["Pillow: 320x200 poster, red and black text, a blue band", "cpaldjvu -dpi 150 poster.ppm compound.djvu"], 1,
-           into=colour, mode="mask")
+    colour_page("compound", ["Pillow: 320x200 poster, red and black text, a blue band", "cpaldjvu -dpi 150 poster.ppm compound.djvu"],
+                background=True)
+    run("djvumake", "compound-iw44.djvu", "Sjbz=duckmask.djvu", "PPM=duck.ppm")
+    colour_page("compound-iw44", ["cjb2 -dpi 100 duckmask.pbm duckmask.djvu (duck.png thresholded)",
+                                  "djvumake compound-iw44.djvu Sjbz=duckmask.djvu PPM=duck.ppm"], background=True)
+    width, height = duck_rgb.size
+    for k in (1, 5, 7, 12):
+        small = duck_rgb.resize(((width + k - 1) // k, (height + k - 1) // k), Image.LANCZOS)
+        small.save(f"{WORK}/bg{k}.ppm")
+        run("c44", f"bg{k}.ppm", f"bg{k}.djvu")
+        chunks = [(b"PM44", data) for cid, data in iff_chunks(open(f"{WORK}/bg{k}.djvu", "rb").read()) if cid == b"BG44"]
+        write_form(f"{WORK}/bg{k}.pm44", b"PM44", chunks)
+        run("djvumake", f"background{k}.djvu", f"INFO={width},{height},100", "Sjbz=duckmask.djvu", f"BG44=bg{k}.pm44")
+        colour_page(f"background{k}", [f"Pillow: duck.png resized to 1/{k}", f"c44 bg{k}.ppm bg{k}.djvu, its BG44 chunks as a FORM:PM44",
+                                       f"djvumake background{k}.djvu INFO={width},{height},100 Sjbz=duckmask.djvu BG44=bg{k}.pm44"],
+                    background=True)
+
+    # JPEG layers: a full-size BGjp, and a compound page with BGjp and FGjp subsampled by 3. JPEG 2000: ddjvu 3.5.28 draws a
+    # BG2k layer white, so that page's reference is its source, which the lossless JP2 holds exactly.
+    duck_rgb.save(f"{WORK}/duck.jpg", quality=85)
+    third = duck_rgb.resize(((width + 2) // 3, (height + 2) // 3), Image.LANCZOS)
+    third.save(f"{WORK}/third.jpg", quality=85)
+    run("djvumake", "jpeg.djvu", f"INFO={width},{height},100", "BGjp=duck.jpg")
+    colour_page("jpeg", ["Pillow: duck.png as JPEG, quality 85", f"djvumake jpeg.djvu INFO={width},{height},100 BGjp=duck.jpg"])
+    run("djvumake", "compound-jpeg.djvu", f"INFO={width},{height},100", "Sjbz=duckmask.djvu", "BGjp=third.jpg", "FGjp=third.jpg")
+    colour_page("compound-jpeg", ["Pillow: duck.png resized to 1/3 as JPEG, quality 85",
+                                  f"djvumake compound-jpeg.djvu INFO={width},{height},100 Sjbz=duckmask.djvu BGjp=third.jpg FGjp=third.jpg"],
+                background=True)
+    crop = Image.open(f"{WORK}/crop.ppm")
+    crop.save(f"{WORK}/crop.jp2", irreversible=False)
+    run("djvumake", "jpeg2000.djvu", f"INFO={crop.width},{crop.height},100", "BG2k=crop.jp2")
+    shutil.copy(f"{WORK}/jpeg2000.djvu", f"{CORPUS}/jpeg2000.djvu")
+    crop.save(f"{TARGET}/jpeg2000-p1.png")
+    manifest["jpeg2000"] = {
+        "commands": ["Pillow: crop.ppm as lossless JPEG 2000 (irreversible=False)", f"djvumake jpeg2000.djvu INFO={crop.width},{crop.height},100 BG2k=crop.jp2"],
+        "pages": 1,
+        "sha256": hashlib.sha256(open(f"{CORPUS}/jpeg2000.djvu", "rb").read()).hexdigest(),
+        "references": ["jpeg2000-p1.png"],
+        "note": "ddjvu 3.5.28 renders BG2k white; the reference is the lossless source",
+    }
+
+    # A bundled colour document with thumbnails (djvused set-thumbnails): each thumbnail's reference is ddjvu's rendering of its
+    # TH44 chunk as a FORM:PM44 photo.
+    run("djvm", "-c", "colour-bundled.djvu", "photo-iw44.djvu", "compound.djvu", "photo-gray.djvu")
+    run("djvused", "-e", "set-thumbnails 64", "-s", "colour-bundled.djvu")
+    shutil.copy(f"{WORK}/colour-bundled.djvu", f"{CORPUS}/colour-bundled.djvu")
+    path = f"{CORPUS}/colour-bundled.djvu"
+    manifest["colour-bundled"] = {
+        "commands": ["djvm -c colour-bundled.djvu photo-iw44.djvu compound.djvu photo-gray.djvu",
+                     "djvused -e 'set-thumbnails 64' -s colour-bundled.djvu"],
+        "pages": 3,
+        "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest(),
+        "references": ["photo-iw44-p1.png", "compound-p1.png", "photo-gray-p1.png"],
+        "thumbnails": [],
+    }
+    for page, ref in enumerate(manifest["colour-bundled"]["references"], 1):
+        png_reference(path, "check.png", page, gray=page == 3)
+        assert open(f"{TARGET}/check.png", "rb").read() == open(f"{TARGET}/{ref}", "rb").read(), ref
+    os.remove(f"{TARGET}/check.png")
+    thumbs = [data for cid, data in iff_chunks(open(path, "rb").read()) if cid == b"TH44"]
+    for i, chunk in enumerate(thumbs):
+        write_form(f"{WORK}/thumb{i}.djvu", b"PM44", [(b"PM44", chunk)])
+        manifest["colour-bundled"]["thumbnails"].append(png_reference(f"{WORK}/thumb{i}.djvu", f"colour-bundled-t{i + 1}.png", 1))
 
     # Crafted: an indirect index of 4000 pages that all name one file (text1.djvu beside it), its DIRM table written here and
     # BZZ-coded by DjVuLibre's bzz. A reader must not hold a copy of the file per entry.
@@ -223,7 +355,7 @@ def main():
         dumps[os.path.relpath(path, CORPUS).replace(os.sep, "/")] = run("djvudump", path).splitlines()
     with open(f"{CORPUS}/manifest.json", "w") as f:
         json.dump({"tools": "DjVuLibre 3.5.28 (Debian trixie djvulibre-bin 3.5.28-2.2), minidjvu 0.8 (Debian), Pillow",
-                   "files": manifest, "colour": colour, "crafted": crafted, "djvudump": dumps}, f, indent=1)
+                   "files": manifest, "crafted": crafted, "djvudump": dumps}, f, indent=1)
     print(json.dumps({k: v["references"] for k, v in manifest.items()}, indent=1))
 
 
