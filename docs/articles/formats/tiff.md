@@ -155,12 +155,26 @@ The TIFF writer writes the reference back: a tie point and pixel scale when nort
 keys sorted by id with their double and ASCII pools, and GDAL's tags. A loaded file keeps its GeoKey version, and its tags'
 values come back byte for byte; a new one is written as 1.0, or 1.1 when it has a vertical CRS. Saving to a format without geo
 support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warning that skips the damaged part
-(`RecoveryMode.Strict` throws), and they count against `SafetyLimits.MaxMetadataBytes`. Operations keep the reference as it was
-for now: a crop or resize does not yet move it.
+(`RecoveryMode.Strict` throws), and they count against `SafetyLimits.MaxMetadataBytes`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-write)]
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-read)]
+
+### What operations do to the placement
+
+Operations keep every pixel where it lies on the Earth. A step that keeps rows and columns along the axes changes the transform
+to match: a crop or `ReaderOptions.Region` moves the origin to the new first pixel, a pad moves it out by the anchor's offset,
+a resize, `Fit`, `Cover` or `ReaderOptions.MinimumSize` (a reduced or pyramid decode) scales the pixel size while the image's
+outer edges stay on the same ground, and flips, quarter turns, transposes and `AutoOrient` turn or mirror the transform. A
+PixelIsPoint raster's first pixel centre moves by the half pixel a resize brings. Ground control points move to their pixels'
+new raster positions. A turned or mirrored image is no longer north up, so the TIFF writer stores it as ModelTransformation.
+
+A free-angle `Rotate`, `Skew`, `Transform` other than a scale, `QuadDistort`, `Warp`, `Offset`, `Tile` and your own operations
+that change the size cannot be followed: the reference is dropped and the chain reports `Operation.GeoReferenceDropped`. Color,
+tone and filter operations leave it as it is. Each page of `LoadAll` has its own reference and moves it with its own pixels.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-operations)]
 
 ## Memory and damaged files
 
