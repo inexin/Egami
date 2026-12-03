@@ -217,7 +217,7 @@ egami-video encode clip.mkv -o clip.mp4 --trace encode.json
 
 `egami-video` takes the same switch, and so does the MCP server (`egami mcp --trace server.json`), which then traces every
 call until it stops. A tool call cannot ask for a trace of its own. The trace holds formats, sizes, counts and step names, never
-file names or metadata. See [Diagnostics](../diagnostics.md#tracing) for every name.
+file names or metadata, though an exception's message may name a file. See [Diagnostics](../diagnostics.md#tracing) for every name.
 
 ## JSON output
 
