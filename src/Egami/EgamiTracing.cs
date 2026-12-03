@@ -1,15 +1,18 @@
 namespace Egami;
 
 /// <summary>
-/// Names the <see cref="System.Diagnostics.ActivitySource"/> through which Egami times its loads, probes, saves and transcodes,
-/// for OpenTelemetry or any other <see cref="System.Diagnostics.ActivityListener"/>. Nothing is started, timed or allocated while
-/// nobody listens to it.
+/// Names the <see cref="System.Diagnostics.ActivitySource"/> through which Egami times its loads, probes, saves, transcodes and
+/// decoder and encoder sessions, for OpenTelemetry or any other <see cref="System.Diagnostics.ActivityListener"/>. Nothing is
+/// started, timed or allocated while nobody listens to it.
 /// </summary>
 /// <remarks>
 /// The activities are <c>Egami.Load</c>, <c>Egami.Probe</c>, <c>Egami.Save</c> and <c>Egami.Transcode</c>, with the tags
 /// <c>egami.format</c>, <c>egami.width</c>, <c>egami.height</c>, <c>egami.frames</c>, <c>egami.images</c> and <c>egami.bytes</c>
-/// where they are known. A call that fails sets the activity's status to <see cref="System.Diagnostics.ActivityStatusCode.Error"/>
-/// and its <c>error.type</c> tag to the exception's type. The names and tags are never renamed once shipped, like the public API.
+/// where they are known; and <c>Egami.Decode</c> and <c>Egami.Encode</c>, which run from a <see cref="RasterDecoder"/>'s open or a
+/// <see cref="RasterEncoder"/>'s create to <c>Dispose</c>, add <c>egami.rows</c> and <c>egami.incremental</c> and record each frame as an <c>egami.frame</c> event. A
+/// session's activity never becomes <see cref="System.Diagnostics.Activity.Current"/>. A call that fails sets the activity's status
+/// to <see cref="System.Diagnostics.ActivityStatusCode.Error"/> and its <c>error.type</c> tag to the exception's type. The names
+/// and tags are never renamed once shipped, like the public API; docs/articles/diagnostics.md lists them all.
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Diagnostics.cs" region="tracing"/>

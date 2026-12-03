@@ -26,7 +26,7 @@ internal sealed class PathTarget(string path, WriterOptions? options) : ITransco
     public RasterEncoder<TPixel> Create<TPixel>(int width, int height, RasterMetadata metadata, EgamiContext context)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        return RasterEncoder.Create<TPixel>(path, width, height, options, metadata, context);
+        return RasterEncoder.Create<TPixel>(path, width, height, options, metadata, context, traced: false);
     }
 
     public Task Save(Raster raster, bool async, CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ internal sealed class StreamTarget(Stream stream, FormatInfo format, WriterOptio
     public RasterEncoder<TPixel> Create<TPixel>(int width, int height, RasterMetadata metadata, EgamiContext context)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        return RasterEncoder.Create<TPixel>(stream, format, width, height, options, metadata, context);
+        return RasterEncoder.Create<TPixel>(stream, format, width, height, options, metadata, context, traced: false);
     }
 
     public Task Save(Raster raster, bool async, CancellationToken cancellationToken)
@@ -220,7 +220,7 @@ internal static class Transcoder
         long start = input.CanSeek ? input.Position : 0;
         TranscodePlan plan;
         FormatInfo inputFormat;
-        using (RasterDecoder probe = RasterDecoder.Open(source, context, options))
+        using (RasterDecoder probe = RasterDecoder.Open(source, context, options, owned: null))
         {
             probe.Quiet = true;
             span.Tag(probe.Info);
@@ -241,7 +241,7 @@ internal static class Transcoder
             return;
         }
 
-        using RasterDecoder decoder = RasterDecoder.Open(source, context, plan.Options);
+        using RasterDecoder decoder = RasterDecoder.Open(source, context, plan.Options, owned: null);
         decoder.WithNaturalType(new Work(decoder, plan, target, context, cancellationToken));
     }
 
@@ -265,7 +265,7 @@ internal static class Transcoder
         long start = input.CanSeek ? input.Position : 0;
         TranscodePlan plan;
         FormatInfo inputFormat;
-        using (RasterDecoder probe = await RasterDecoder.OpenAsync(source, context, options, cancellationToken).ConfigureAwait(false))
+        using (RasterDecoder probe = await RasterDecoder.OpenAsyncCore(source, context, options, trace: null, cancellationToken).ConfigureAwait(false))
         {
             probe.Quiet = true;
             span.Tag(probe.Info);
@@ -286,7 +286,7 @@ internal static class Transcoder
             return;
         }
 
-        using RasterDecoder decoder = await RasterDecoder.OpenAsync(source, context, plan.Options, cancellationToken).ConfigureAwait(false);
+        using RasterDecoder decoder = await RasterDecoder.OpenAsyncCore(source, context, plan.Options, trace: null, cancellationToken).ConfigureAwait(false);
         await decoder.WithNaturalType(new AsyncWork(decoder, plan, target, context, cancellationToken)).ConfigureAwait(false);
     }
 
