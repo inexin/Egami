@@ -179,6 +179,36 @@ public class Diagnostics
         Assert.Contains(spans, span => span.StartsWith("Egami.Load PNG", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void TracingChains()
+    {
+        using SampleFiles files = new();
+        ConcurrentQueue<string> lines = new();
+
+        #region tracing-chains
+        // An Apply or Derive is one activity; each planned step adds an egami.step event with the seconds it took.
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name == EgamiTracing.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                foreach (ActivityEvent step in activity.Events.Where(e => e.Name == "egami.step"))
+                {
+                    lines.Enqueue($"{activity.OperationName} {step.Tags.First(t => t.Key == "egami.step.name").Value}");
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using Raster photo = Raster.Load("duck.jpg");
+        using Raster thumbnail = photo.Derive(ops => ops.Resize(200, 0).FlipHorizontal());
+        #endregion
+
+        Assert.Contains("Egami.Derive Resize", lines);
+        Assert.Contains("Egami.Derive Flip", lines);
+    }
+
     // Stand-ins with the shape of Microsoft.Extensions.Logging and Serilog, which the samples do not reference.
     private sealed class FakeLogger
     {

@@ -94,9 +94,15 @@ internal static class OperationPipeline
                 bool sameSize = size.Width == current.Width && size.Height == current.Height;
                 bool mayWriteCurrent = inPlace || ownsCurrent;
                 PixelPlane<TPixel> destination = sameSize && mayWriteCurrent && !NeedsNewPlane(plan.Steps[i], size) ? current : Allocate<TPixel>(size, memory);
+                long[]? ticks = plan.StepTicks;
+                long started = ticks is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
                     plan.Steps[i].Run(new OperationInput<TPixel>(current, destination, context, frameIndex, cancellationToken) { Memory = memory });
+                    if (ticks is not null)
+                    {
+                        ticks[i] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+                    }
                 }
                 catch
                 {
@@ -239,7 +245,13 @@ internal static class OperationPipeline
                 continue;
             }
 
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             frames = ((Animation.IFrameStep)plan.Steps[to]).Apply(frames, metadata, context, memory, cancellationToken);
+            if (plan.StepTicks is long[] ticks)
+            {
+                ticks[to] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            }
+
             from = to + 1;
         }
     }
@@ -252,6 +264,9 @@ internal static class OperationPipeline
 
         /// <summary>Gets what the planner changed in the chain, when asked to describe it and it changed something.</summary>
         internal string? Notes { get; init; }
+
+        /// <summary>Gets or sets the <see cref="System.Diagnostics.Stopwatch"/> ticks each step took, while a listener records them.</summary>
+        internal long[]? StepTicks { get; set; }
 
         /// <summary>
         /// Gets the index of the first measured step still to measure, or the step count when there is none: the sizes of that
@@ -296,7 +311,13 @@ internal static class OperationPipeline
         {
             int index = Pending;
             IMeasuredStep measured = (IMeasuredStep)Steps[index];
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             ((List<IRasterOperation>)Steps)[index] = measured.Measure(frames, context, cancellationToken);
+            if (StepTicks is long[] ticks)
+            {
+                ticks[index] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            }
+
             ComputeSizes(index);
             long largest = 0;
             for (int i = index; i < Pending; i++)

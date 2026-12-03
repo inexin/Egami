@@ -78,9 +78,9 @@ are found on the finalizer thread after the call has ended; see [Memory and thre
 
 ## Tracing
 
-Egami times its loads, probes, saves and transcodes as `System.Diagnostics.Activity` spans on the activity source named by
-`EgamiTracing.SourceName` ("Egami"), so they show up in OpenTelemetry traces and in any `ActivityListener`. While nobody listens,
-nothing is started or allocated.
+Egami times its loads, probes, saves, transcodes and operation chains as `System.Diagnostics.Activity` spans on the activity
+source named by `EgamiTracing.SourceName` ("Egami"), so they show up in OpenTelemetry traces and in any `ActivityListener`. While
+nobody listens, nothing is started or allocated.
 
 [!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing)]
 
@@ -89,7 +89,9 @@ nothing is started or allocated.
 | `Load`, `LoadAsync`, `LoadInto`, `LoadAll` and `LoadAllAsync` | `Egami.Load` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `LoadAll` |
 | `Probe` and `ProbeAsync` | `Egami.Probe` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
 | `Save`, `SaveAsync`, `SaveAll` and `SaveAllAsync` | `Egami.Save` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `SaveAll` |
-| `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
+| `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says; `egami.steps` and `egami.chain` |
+| `Apply` | `Egami.Apply` | `egami.steps`, `egami.chain`, `egami.width` and `egami.height` before, `egami.output.width` and `egami.output.height` after, `egami.frames`, `egami.pixel_type` |
+| `Derive` | `Egami.Derive` | As `Egami.Apply` |
 
 - **Bytes.** `egami.bytes` is the bytes read (loads, probes, transcodes) or written (saves), when the stream can seek.
 - **Errors.** A call that throws sets the activity's status to `Error`, its `error.type` tag to the exception's type and adds the
@@ -97,10 +99,46 @@ nothing is started or allocated.
 - **One span per call.** A call that runs another of the same kind (a `Load` of a path loading its stream, a `LoadAll` loading
   each page, a `ConvertColorTo` load) is one activity. A transcode that has to load the whole image (for `Trim`, say) holds an
   `Egami.Load` and an `Egami.Save` inside its `Egami.Transcode`.
-- **Not traced.** `RasterDecoder` and `RasterEncoder` sessions, which the caller drives row by row, and operations (`Apply`,
-  `Derive`) start no activity; time them in your own span.
+- **Chains.** `egami.chain` names the steps as planned, space-separated, such as `AutoOrient Resize Sharpen`: after the planner
+  has merged, dropped or moved steps, so a crop and the resize after it show as one `Resize`. Each planned step adds an
+  `egami.step` event with its `egami.step.index`, `egami.step.name` and `egami.step.seconds`, the time it took over every frame
+  (up to 100 events). A chain that Egami runs inside another call (an operation's own chain, a `ConvertColorTo` load's conversion, a transcode
+  that needs the whole image) is part of that call's activity.
+  A transcode tags the chain on its `Egami.Transcode`, including the crop or resize the decoder takes over; its rows run inside
+  it, so it records no step events.
+- **Not traced.** `RasterDecoder` and `RasterEncoder` sessions, which the caller drives row by row, start no activity. Neither do
+  the methods that run no chain: `Raster.Append`, `Grid`, `Stack`, `CombineChannels`, `ExtractChannel`, `ColorMask`,
+  `FloodMask`, `ToIndexed`, `DominantColors`, `As` and `ConvertColor<TTo>` on a raster, the measures and analyses (`Histogram`,
+  `Statistics`, `Compare`, `TrimBounds` and the like) and `Compositor.Blend`, which works on spans. Time them in your own span.
 
-The activity and tag names are never renamed once shipped, like the diagnostic ids.
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-chains)]
+
+These are all the names, never renamed once shipped, like the diagnostic ids:
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Load` | A load |
+| Activity | `Egami.Probe` | A probe |
+| Activity | `Egami.Save` | A save |
+| Activity | `Egami.Transcode` | A transcode |
+| Activity | `Egami.Apply` | An `Apply` chain |
+| Activity | `Egami.Derive` | A `Derive` chain |
+| Tag | `egami.format` | The format's name, such as `PNG` |
+| Tag | `egami.width` | The width in pixels (before a chain) |
+| Tag | `egami.height` | The height in pixels (before a chain) |
+| Tag | `egami.frames` | The frames loaded, saved or after a chain |
+| Tag | `egami.images` | The images of a `LoadAll` or `SaveAll` |
+| Tag | `egami.bytes` | The bytes read or written |
+| Tag | `egami.steps` | The steps of a chain, as planned |
+| Tag | `egami.chain` | The steps' names, space-separated |
+| Tag | `egami.output.width` | The width after a chain |
+| Tag | `egami.output.height` | The height after a chain |
+| Tag | `egami.pixel_type` | The pixel type a chain ran on, such as `Rgba8` |
+| Tag | `error.type` | The exception's type |
+| Event | `egami.step` | A step of a chain ran |
+| Event tag | `egami.step.index` | The step's index, from 0 |
+| Event tag | `egami.step.name` | The step's name |
+| Event tag | `egami.step.seconds` | The seconds the step took over every frame |
 
 ## Catalog
 

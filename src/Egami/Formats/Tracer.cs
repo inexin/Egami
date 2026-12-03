@@ -12,6 +12,13 @@ internal static class Tracer
     public const string Probe = "Egami.Probe";
     public const string Save = "Egami.Save";
     public const string Transcode = "Egami.Transcode";
+    public const string Apply = "Egami.Apply";
+    public const string Derive = "Egami.Derive";
+
+    /// <summary>The most <c>egami.step</c> events one chain records.</summary>
+    public const int MaxStepEvents = 100;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, string> StepNames = new();
 
     internal static readonly ActivitySource Source = new(EgamiTracing.SourceName, typeof(Tracer).Assembly.GetName().Version?.ToString(3));
 
@@ -29,6 +36,38 @@ internal static class Tracer
         }
 
         return new TraceSpan(Source.StartActivity(name, ActivityKind.Internal), stream);
+    }
+
+    /// <summary>
+    /// Starts an <see cref="Apply"/> or <see cref="Derive"/>, or returns an empty span when nobody listens or another Egami call
+    /// already runs on this flow (an operation that runs a chain of its own, a load that converts its colors with one).
+    /// </summary>
+    public static TraceSpan StartChain(string name)
+    {
+        if (!Source.HasListeners() || (Activity.Current is { } current && current.Source == Source))
+        {
+            return default;
+        }
+
+        return new TraceSpan(Source.StartActivity(name, ActivityKind.Internal), null);
+    }
+
+    /// <summary>Gets a step's name: its type's name without <c>Operation</c> at the end, such as <c>Resize</c>.</summary>
+    public static string StepName(Operations.IRasterOperation step)
+    {
+        return StepNames.GetOrAdd(step.GetType(), static type =>
+        {
+            string name = type.Name;
+            int tick = name.IndexOf('`', StringComparison.Ordinal);
+            name = tick > 0 ? name[..tick] : name;
+            return name.Length > "Operation".Length && name.EndsWith("Operation", StringComparison.Ordinal) ? name[..^"Operation".Length] : name;
+        });
+    }
+
+    /// <summary>Gets the steps' names, space-separated.</summary>
+    public static string ChainName(IReadOnlyList<Operations.IRasterOperation> steps)
+    {
+        return string.Join(' ', steps.Select(StepName));
     }
 }
 
@@ -85,6 +124,60 @@ internal readonly struct TraceSpan : IDisposable
         {
             activity.SetTag("egami.format", format);
             activity.SetTag("egami.images", images);
+        }
+    }
+
+    /// <summary>Returns a counter of the time each of <paramref name="steps"/> steps takes, or <see langword="null"/> when nothing is recorded.</summary>
+    public long[]? StepTimes(int steps) => Recorded is null ? null : new long[steps];
+
+    /// <summary>Returns the steps' names, or <see langword="null"/> when nothing is recorded.</summary>
+    public string[]? Names(IReadOnlyList<Operations.IRasterOperation> steps) => Recorded is null ? null : [.. steps.Select(Tracer.StepName)];
+
+    /// <summary>Tags the planned chain, as names, and its step count.</summary>
+    public void Tag(IReadOnlyList<Operations.IRasterOperation> steps)
+    {
+        if (Recorded is Activity activity)
+        {
+            activity.SetTag("egami.steps", steps.Count);
+            activity.SetTag("egami.chain", Tracer.ChainName(steps));
+        }
+    }
+
+    /// <summary>Tags what a chain ran on and made, and adds an <c>egami.step</c> event with each step's time.</summary>
+    /// <param name="names">The planned steps' names.</param>
+    /// <param name="ticks">The <see cref="Stopwatch"/> ticks each step took, over every frame.</param>
+    /// <param name="input">The size before the chain.</param>
+    /// <param name="output">The size after it.</param>
+    /// <param name="frames">The frames after it.</param>
+    /// <param name="pixelType">The pixel type's name.</param>
+    public void Chain(string[]? names, long[]? ticks, Size input, Size output, int frames, string pixelType)
+    {
+        if (Recorded is not Activity activity || names is null)
+        {
+            return;
+        }
+
+        activity.SetTag("egami.steps", names.Length);
+        activity.SetTag("egami.chain", string.Join(' ', names));
+        activity.SetTag("egami.width", input.Width);
+        activity.SetTag("egami.height", input.Height);
+        activity.SetTag("egami.output.width", output.Width);
+        activity.SetTag("egami.output.height", output.Height);
+        activity.SetTag("egami.frames", frames);
+        activity.SetTag("egami.pixel_type", pixelType);
+        if (ticks is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < names.Length && i < Tracer.MaxStepEvents; i++)
+        {
+            activity.AddEvent(new ActivityEvent("egami.step", tags: new ActivityTagsCollection
+            {
+                { "egami.step.index", i },
+                { "egami.step.name", names[i] },
+                { "egami.step.seconds", (double)ticks[i] / Stopwatch.Frequency },
+            }));
         }
     }
 

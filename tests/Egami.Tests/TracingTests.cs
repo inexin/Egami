@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 
 using Egami.Formats;
+using Egami.Formats.Gif;
 using Egami.Formats.Png;
 using Egami.Formats.Tiff;
 using Egami.Pixels;
@@ -13,7 +14,7 @@ namespace Egami.Tests;
 /// size and bytes, and a failing call marks its activity as an error. Each test runs under a parent activity of its own and keeps
 /// only the activities of that trace, so tests running at the same time do not mix.
 /// </summary>
-public sealed class TracingTests : IDisposable
+public sealed partial class TracingTests : IDisposable
 {
     private const string TestSourceName = "Egami.Tests.Tracing";
 
@@ -164,6 +165,161 @@ public sealed class TracingTests : IDisposable
         Assert.Equal(ActivityStatusCode.Error, load.Status);
         Assert.Equal(e.GetType().FullName, load.GetTagItem("error.type"));
         Assert.Contains(load.Events, e => e.Name == "exception");
+    }
+
+    [Fact]
+    public void ApplyIsOneActivityWithTheChainAndAStepEventEach()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(40, 30);
+        raster.Apply(ops => ops.Resize(20, 15).FlipHorizontal(), Ct);
+
+        Activity apply = Assert.Single(Ours());
+        Assert.Equal("Egami.Apply", apply.OperationName);
+        Assert.Equal(_parent.SpanId, apply.ParentSpanId);
+        Assert.Equal(2, apply.GetTagItem("egami.steps"));
+        Assert.Equal("Resize Flip", apply.GetTagItem("egami.chain"));
+        Assert.Equal(40, apply.GetTagItem("egami.width"));
+        Assert.Equal(30, apply.GetTagItem("egami.height"));
+        Assert.Equal(20, apply.GetTagItem("egami.output.width"));
+        Assert.Equal(15, apply.GetTagItem("egami.output.height"));
+        Assert.Equal(1, apply.GetTagItem("egami.frames"));
+        Assert.Equal("Rgba8", apply.GetTagItem("egami.pixel_type"));
+        List<ActivityEvent> steps = [.. apply.Events.Where(e => e.Name == "egami.step")];
+        Assert.Equal(["Resize", "Flip"], steps.Select(e => (string)Tag(e, "egami.step.name")!));
+        Assert.Equal([0, 1], steps.Select(e => (int)Tag(e, "egami.step.index")!));
+        Assert.All(steps, e => Assert.True((double)Tag(e, "egami.step.seconds")! >= 0));
+    }
+
+    [Fact]
+    public void DeriveTagsTheRasterItMade()
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(16, 16);
+        using Raster<Rgb8> derived = raster.Derive(ops => ops.Crop(new Rect(0, 0, 8, 4)), Ct);
+        using Raster copy = raster.Derive(_ => { }, Ct);
+
+        List<Activity> activities = Ours();
+        Assert.Equal(2, activities.Count);
+        Activity derive = activities[0];
+        Assert.Equal("Egami.Derive", derive.OperationName);
+        Assert.Equal("Crop", derive.GetTagItem("egami.chain"));
+        Assert.Equal(8, derive.GetTagItem("egami.output.width"));
+        Assert.Equal(4, derive.GetTagItem("egami.output.height"));
+        Assert.Equal("Rgb8", derive.GetTagItem("egami.pixel_type"));
+        Assert.Equal(0, activities[1].GetTagItem("egami.steps"));
+        Assert.Equal(string.Empty, activities[1].GetTagItem("egami.chain"));
+    }
+
+    [Fact]
+    public void AnimationStepsAndEveryFrameAreTimed()
+    {
+        using Raster<Rgba8> animation = Gif(3);
+        animation.Apply(ops => ops.Reverse().Invert(), Ct);
+
+        Activity apply = Assert.Single(Ours());
+        Assert.Equal(3, apply.GetTagItem("egami.frames"));
+        Assert.Equal(2, apply.Events.Count(e => e.Name == "egami.step"));
+    }
+
+    [Fact]
+    public void AStepThatThrowsMarksTheChain()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(4, 4);
+        Assert.Throws<InvalidOperationException>(() => raster.Apply(ops => ops.Add(new Throwing()), Ct));
+
+        Activity apply = Assert.Single(Ours());
+        Assert.Equal(ActivityStatusCode.Error, apply.Status);
+        Assert.Equal(typeof(InvalidOperationException).FullName, apply.GetTagItem("error.type"));
+    }
+
+    [Fact]
+    public void TranscodeTagsItsChain()
+    {
+        using MemoryStream output = new();
+        Raster.Transcode(new MemoryStream(Png(16, 9)), output, PngFormat.Info, ops => ops.Resize(8, 4).Invert());
+
+        Activity transcode = Assert.Single(Ours());
+        Assert.Equal("Resize ColorMatrix", transcode.GetTagItem("egami.chain"));
+        Assert.Equal(2, transcode.GetTagItem("egami.steps"));
+    }
+
+    [Fact]
+    public void NobodyListeningLeavesTheChainUntimed()
+    {
+        _listener.Dispose();
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(4, 4);
+        raster.Apply(ops => ops.FlipHorizontal(), Ct);
+        Assert.Empty(Ours());
+        Assert.Null(Tracer.StartChain(Tracer.Apply).StepTimes(1));
+    }
+
+    [Fact]
+    public void TheDocsListEveryNameOnce()
+    {
+        string root = RepoRoot();
+        string code = File.ReadAllText(Path.Combine(root, "src", "Egami", "Formats", "Tracer.cs"));
+        SortedSet<string> inCode = new(NameInCode().Matches(code).Select(m => m.Groups[1].Value), StringComparer.Ordinal);
+
+        string docs = File.ReadAllText(Path.Combine(root, "docs", "articles", "diagnostics.md"));
+        docs = docs[docs.IndexOf("## Tracing", StringComparison.Ordinal)..docs.IndexOf("## Catalog", StringComparison.Ordinal)];
+        List<string> inDocs = [.. NameInDocs().Matches(docs).Select(m => m.Groups[1].Value)];
+
+        Assert.Equal(inDocs.Count, inDocs.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(inCode, new SortedSet<string>(inDocs, StringComparer.Ordinal));
+    }
+
+    private static string RepoRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Egami.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"""(Egami\.[A-Z][A-Za-z]+|egami\.[a-z_.]+|error\.type)""")]
+    private static partial System.Text.RegularExpressions.Regex NameInCode();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?m)^\| (?:Activity|Tag|Event|Event tag|Value) \| `([^`]+)` \|")]
+    private static partial System.Text.RegularExpressions.Regex NameInDocs();
+
+    private static object? Tag(ActivityEvent e, string name) => e.Tags.FirstOrDefault(t => t.Key == name).Value;
+
+    /// <summary>Makes a 2×2 animation of <paramref name="frames"/> frames outside the test's trace.</summary>
+    private static Raster<Rgba8> Gif(int frames)
+    {
+        Activity? current = Activity.Current;
+        Activity.Current = null;
+        try
+        {
+            using MemoryStream stream = new();
+            using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(stream, GifFormat.Info, 2, 2))
+            {
+                using Raster<Rgba8> frame = Raster.Create<Rgba8>(2, 2);
+                for (int i = 0; i < frames; i++)
+                {
+                    frame.Row(0)[0] = new Rgba8((byte)i, 0, 0, 255);
+                    encoder.WriteFrame(frame);
+                }
+
+                encoder.Complete();
+            }
+
+            return Raster.Load<Rgba8>(stream.ToArray());
+        }
+        finally
+        {
+            Activity.Current = current;
+        }
+    }
+
+    private sealed class Throwing : global::Egami.Operations.IRasterOperation
+    {
+        public Size OutputSize(Size input) => input;
+
+        public void Run<TPixel>(global::Egami.Operations.OperationInput<TPixel> input)
+            where TPixel : unmanaged, IPixelType<TPixel> => throw new InvalidOperationException("Step failed.");
     }
 
     /// <summary>Encodes a test input outside the test's trace, so its save is not one of the activities checked.</summary>
