@@ -48,6 +48,8 @@
       href: formats/eps.md
     - name: Extended formats
       href: formats/extended.md
+    - name: DjVu
+      href: formats/djvu.md
     - name: Farbfeld
       href: formats/farbfeld.md
     - name: FITS

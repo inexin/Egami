@@ -20,7 +20,7 @@ public class ExtendedFormatsTests
         // RAW goes first, ahead of TIFF (a DNG is a TIFF file), and JPEG-LS ahead of JPEG; the others after the context's own.
         Assert.Equal(["RAW", "JPEG-LS"], context.Formats.Take(2).Select(f => f.Name));
         Assert.Equal(core.Formats, context.Formats.Skip(2).Take(core.Formats.Count));
-        Assert.Equal(["PCX", "SGI", "Sun raster", "XBM", "XPM", "WBMP", "Farbfeld", "DDS", "KTX", "KTX2", "DPX", "Cineon", "FITS"], context.Formats.Skip(core.Formats.Count + 2).Select(f => f.Name));
+        Assert.Equal(["PCX", "SGI", "Sun raster", "XBM", "XPM", "WBMP", "Farbfeld", "DDS", "KTX", "KTX2", "DPX", "Cineon", "FITS", "DjVu"], context.Formats.Skip(core.Formats.Count + 2).Select(f => f.Name));
 
         // Registering again replaces in place.
         Assert.Equal(context.Formats.Count, context.WithExtendedFormats().WithPcx().Formats.Count);

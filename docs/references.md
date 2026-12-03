@@ -90,6 +90,13 @@ patent on the method (US 7,551,181) expired in 2023. Its patch search is Egami's
 known area on the smallest level, then a small window around the match one level up. PatchMatch (Barnes et al., 2009), with its
 propagation of neighbours' matches and random search, is deliberately not used, as its patents are still in force.
 
+For deblurring (hub item 2.5.10), N. Wiener, "Extrapolation, Interpolation, and Smoothing of Stationary Time Series" (1949),
+in its textbook form, is the reference for the Wiener filter, and J. Immerkær, "Fast Noise Variance Estimation" (Computer Vision
+and Image Understanding 64(2), 1996) for the noise estimate; W. H. Richardson, "Bayesian-Based Iterative Method of Image
+Restoration" (JOSA 62(1), 1972), L. B. Lucy, "An iterative technique for the rectification of observed distributions" (AJ 79(6),
+1974) and R. L. White, "Image restoration using the damped Richardson-Lucy method" (SPIE 2198, 1994) for Richardson-Lucy. The code is written from these alone; scikit-image and OpenCV run
+only as black boxes in egami-compare's gates, and ImageSharp and GPL or LGPL deconvolution code are never read.
+
 For DDS textures, Microsoft's DDS programming guide, the Direct3D 11 BC6H and BC7 format pages and the Khronos Data Format
 Specification (its S3TC, RGTC and BPTC chapters) are the references, with DirectXTex, Pfim, bcdec, stb_dxt and bc7enc_rdo as
 the listed libraries. ImageSharp.Textures and GIMP's DDS plug-in (GPL) are never read. Code under GPL, LGPL or AGPL, and code with no license, is never used.
@@ -188,6 +195,18 @@ White, "Lossless astronomical image compression and the effects of noise", PASP 
 convention 2.3, with its Rice, PLIO and subtractive dither descriptions) and IRAF's documented zscale algorithm are the
 references. CFITSIO and astropy (BSD-3) are not read; ImageMagick runs only as a black-box tool to compare values, orientation
 and speed.
+
+For DjVu, the DjVu v3 specification (LizardTech, 2005; https://www.epapyrus.jp/docs/techinfo/DjVu3Spec.pdf, sha256
+de2c8e745ac6bff3b04293133d95350de5784011c2df805dab2e95bbae580f6b) and three papers are the references: Bottou, Howard and
+Bengio, "The Z-Coder Adaptive Binary Coder" (DCC 1998); Haffner, Bottou, Howard and others, "DjVu: Analyzing and Compressing
+Scanned Documents for Internet Distribution" (ICDAR 1999); and Howard, "Text image compression using soft pattern matching"
+(The Computer Journal, 1997). Three details of the specification differ from what DjVuLibre's encoders write, found by
+decoding their output: the ZP-coder's MPS branch takes a code value equal to Z and adapts only when it renormalizes, the JB2
+number coder's range decision is 0 for "in this range", and the first shape's column offset counts from 0. AT&T's DjVu
+patents, among them the Z-Coder family (US 6,188,334, 6,225,925, 6,281,817 and 6,476,740, from applications filed in 1997
+and 1998), were filed between 1996 and 2000 and have passed their 20-year terms (checked 2026-12-02). DjVuLibre (GPL) and its
+ports (djvu.js and others) are never read; its tools and minidjvu run only as black boxes, in Docker, to make the corpus and
+its references.
 
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
@@ -314,3 +333,5 @@ LGPL code is never read.
 | web-platform-tests webvtt suite | BSD-3 | WebVTT parsing tests, fetched as data by `tools/video/fetch-webvtt-tests.py` |
 | libopus opus_demo and opus_compare, opus-tools | BSD-3 | Decode the Opus test vectors and make Ogg Opus clips, in Docker (`tools/video/opusref`) |
 | flac, SoX | GPL-2.0 | Make FLAC clips, check our FLAC files with flac -t, time resampling, in Docker (`tools/video/audioref`) |
+| DjVuLibre 3.5.28 (cjb2, c44, cpaldjvu, djvumake, djvm, djvmcvt, djvudump, ddjvu) | GPL-2.0 | Make the DjVu test corpus and give ddjvu's pages as references, in Docker (`tools/djvuref`); timed against Egami |
+| minidjvu 0.8 | GPL-2.0 | Make DjVu documents with shared shape dictionaries for the corpus, in Docker (`tools/djvuref`) |

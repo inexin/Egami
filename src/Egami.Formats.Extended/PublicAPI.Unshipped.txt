@@ -78,3 +78,32 @@ Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance.get -> float
 Egami.Formats.Extended.Raw.DngWriterOptions.JxlDistance.init -> void
 Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort.get -> int
 Egami.Formats.Extended.Raw.DngWriterOptions.JxlEffort.init -> void
+Egami.Formats.Extended.DjVu.DjVuDetails
+Egami.Formats.Extended.DjVu.DjVuDetails.DjVuDetails() -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Gamma.get -> double
+Egami.Formats.Extended.DjVu.DjVuDetails.Gamma.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Mask.get -> string?
+Egami.Formats.Extended.DjVu.DjVuDetails.Mask.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Page.get -> int
+Egami.Formats.Extended.DjVu.DjVuDetails.Page.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.PageId.get -> string!
+Egami.Formats.Extended.DjVu.DjVuDetails.PageId.set -> void
+Egami.Formats.Extended.DjVu.DjVuDetails.Version.get -> int
+Egami.Formats.Extended.DjVu.DjVuDetails.Version.set -> void
+Egami.Formats.Extended.DjVu.DjVuFormat
+Egami.Formats.Extended.DjVu.DjVuReaderOptions
+Egami.Formats.Extended.DjVu.DjVuReaderOptions.DjVuReaderOptions() -> void
+Egami.Formats.Extended.DjVu.DjVuReaderOptions.Equals(Egami.Formats.Extended.DjVu.DjVuReaderOptions? other) -> bool
+Egami.Formats.Extended.DjVu.DjVuReaderOptions.Page.get -> int?
+Egami.Formats.Extended.DjVu.DjVuReaderOptions.Page.init -> void
+override Egami.Formats.Extended.DjVu.DjVuDetails.Copy() -> Egami.Metadata.FormatDetails!
+override Egami.Formats.Extended.DjVu.DjVuReaderOptions.<Clone>$() -> Egami.Formats.Extended.DjVu.DjVuReaderOptions!
+override Egami.Formats.Extended.DjVu.DjVuReaderOptions.Equals(object? obj) -> bool
+override Egami.Formats.Extended.DjVu.DjVuReaderOptions.GetHashCode() -> int
+override Egami.Formats.Extended.DjVu.DjVuReaderOptions.ToString() -> string!
+override sealed Egami.Formats.Extended.DjVu.DjVuReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
+static Egami.Formats.Extended.DjVu.DjVuFormat.Info.get -> Egami.Formats.FormatInfo!
+static Egami.Formats.Extended.DjVu.DjVuReaderOptions.Default.get -> Egami.Formats.Extended.DjVu.DjVuReaderOptions!
+static Egami.Formats.Extended.DjVu.DjVuReaderOptions.operator !=(Egami.Formats.Extended.DjVu.DjVuReaderOptions? left, Egami.Formats.Extended.DjVu.DjVuReaderOptions? right) -> bool
+static Egami.Formats.Extended.DjVu.DjVuReaderOptions.operator ==(Egami.Formats.Extended.DjVu.DjVuReaderOptions? left, Egami.Formats.Extended.DjVu.DjVuReaderOptions? right) -> bool
+static Egami.Formats.Extended.ExtendedContextExtensions.WithDjVu(this Egami.EgamiContext! context) -> Egami.EgamiContext!

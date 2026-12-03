@@ -107,6 +107,57 @@ public sealed partial class RasterOps
     }
 
     /// <summary>
+    /// Undoes a blur whose point spread is known: soft focus, an out-of-focus lens, camera shake along a line, or a blur Egami
+    /// applied itself. <see cref="DeblurMethod.Wiener"/> divides the picture's spectrum by the blur's, holding back where the
+    /// blur left less detail than there is noise, so noise is not amplified without bound; the noise is measured from the
+    /// picture unless <see cref="DeblurOptions.Noise"/> gives it. Its cost does not grow with the blur: it runs by FFT on
+    /// tiles, and past the image's edges it reads the image mirrored and tapers, so edges do not ring.
+    /// <see cref="DeblurMethod.RichardsonLucy"/> instead corrects an estimate over <see cref="DeblurOptions.Iterations"/> steps,
+    /// slower, its cost growing with the blur, and with less ringing at hard edges. Works in linear light by default, as lenses
+    /// and moving cameras blur light. The result is the same on one thread and many. Works on premultiplied values, alpha
+    /// included, and clamps what overshoots.
+    /// </summary>
+    /// <param name="psf">The blur to undo: where one point's light landed.</param>
+    /// <param name="options">The method, noise, steps and color space, or <see langword="null"/> for Wiener's filter in linear light with the noise measured.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="psf"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The method or color space is not defined, the noise is not from 0 to 1, or the iterations are not from 1 to 1000.</exception>
+    /// <remarks>
+    /// Wiener's filter (N. Wiener, 1949) is conj(H) / (|H|² + Sn / Sx), with H the blur's spectrum, Sn the noise's and Sx the
+    /// sharp picture's. The picture's spectrum is taken to fall as 1 / f², as natural pictures' do, scaled to the blurred
+    /// picture's own gradient energy; the noise is white, its standard deviation given or measured by J. Immerkær's "Fast Noise
+    /// Variance Estimation" (1996). Richardson-Lucy (W. H. Richardson, 1972; L. B. Lucy, 1974) multiplies the estimate u by
+    /// h̃ ⊛ (d / (h ⊛ u)) each step, from the picture d, damped after R. L. White (1994) toward 1 where the picture and the blurred
+    /// estimate agree within the noise. Neither finds the blur itself: the point spread must be known or guessed. A blur that varies
+    /// across the picture is undone as one blur everywhere.
+    /// </remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Filters.cs" region="deblur"/>
+    /// </example>
+    public RasterOps Deblur(PointSpread psf, DeblurOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(psf);
+        options ??= DeblurOptions.Default;
+        if (!Enum.IsDefined(options.Method))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Method, "The deblur method is not defined.");
+        }
+
+        if (options.Iterations is < 1 or > 1000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Iterations, "The iterations must be from 1 to 1000.");
+        }
+
+        if (options.Noise is float noise && !(noise >= 0 && noise <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), noise, "The noise must be from 0 to 1.");
+        }
+
+        CheckFilter(ResampleFilter.Bicubic, options.ColorSpace);
+        return psf.IsPoint ? this : Add(new DeblurOperation(psf, options));
+    }
+
+    /// <summary>
     /// Fills the pixels a mask covers from the pixels around them, so a scratch, a wire, a date stamp or a blemish disappears and
     /// the lines and shading around it carry on through. Every pixel with coverage above 0 is part of the hole; once filled, a
     /// pixel is mixed with its original by its coverage, so a soft mask edge blends. Pixels the mask does not cover never change.

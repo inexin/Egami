@@ -400,6 +400,12 @@ public sealed class EgamiInput : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Gets the path of the file the image is read from, when the stream is a <see cref="FileStream"/>, for formats whose
+    /// documents reference other files beside it (indirect DjVu); otherwise <see langword="null"/>.
+    /// </summary>
+    internal string? FilePath => Append is null ? (_stream as FileStream)?.Name : null;
+
     /// <summary>Gets the length of the data from the start of the image, or <see langword="null"/> if the stream cannot seek.</summary>
     internal long? Length => _origin >= 0 ? _stream.Length - _origin : null;
 
