@@ -2,9 +2,9 @@
 <html>
   <head>
     <meta charset="utf-8">
-      <title>Vector drawings (ODG, CDR) | Egami </title>
+      <title>Vector drawings (ODG, CDR, CMX) | Egami </title>
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <meta name="title" content="Vector drawings (ODG, CDR) | Egami ">
+      <meta name="title" content="Vector drawings (ODG, CDR, CMX) | Egami ">
       
       
       <link rel="icon" href="../../images/favicon.ico">
@@ -85,16 +85,17 @@
         </div>
 
         <article data-uid="">
-<h1 id="vector-drawings-odg-cdr">Vector drawings (ODG, CDR)</h1>
+<h1 id="vector-drawings-odg-cdr-cmx">Vector drawings (ODG, CDR, CMX)</h1>
 
 <p>Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays
 vector on a PDF page or in SVG output and rasterizes the same on any OS. This preview reads OpenDocument drawings, the files
 LibreOffice Draw writes: <code>.odg</code> packages, <code>.otg</code> templates and flat <code>.fodg</code> XML files (ODF 1.3 Part 3), and CorelDRAW drawings
-from CorelDRAW 7 to 2024 (see <a href="#coreldraw-drawings">CorelDRAW drawings</a>). It only reads and draws:
+from CorelDRAW 7 to 2024 and Corel Presentation Exchange (CMX) files (see <a href="#coreldraw-drawings">CorelDRAW drawings</a> and
+<a href="#cmx-drawings">CMX drawings</a>). It only reads and draws:
 it does not write drawings. It is fully managed.</p>
 <h2 id="loading">Loading</h2>
 <p><code>VectorDrawing.Load</code> reads a file, a stream or bytes in memory and finds the kind from the bytes, never from the extension.
-<code>Kind</code> says what it holds (a <code>VectorDrawingKind</code>: <code>Odg</code>, <code>Otg</code>, <code>Fodg</code> or <code>Cdr</code>), <code>Pages</code> lists the pages in order, and each
+<code>Kind</code> says what it holds (a <code>VectorDrawingKind</code>: <code>Odg</code>, <code>Otg</code>, <code>Fodg</code>, <code>Cdr</code> or <code>Cmx</code>), <code>Pages</code> lists the pages in order, and each
 <code>VectorPage</code> gives its <code>Name</code> and its <code>Size</code> in points, 72 to the inch. <code>Thumbnail</code> is the small preview packages carry, when
 there is one.</p>
 <pre><code class="lang-csharp">// .odg and .otg packages and flat .fodg files alike; the format is found from the bytes.
@@ -112,7 +113,7 @@ foreach (EgamiDiagnostic warning in drawing.Warnings)
     Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;);
 }
 </code></pre>
-<p>Loading is lenient. Anything the reader leaves out or draws differently is a warning in <code>Warnings</code>, with an <code>Odg.*</code> id, or a <code>Cdr.*</code> id for CorelDRAW (the
+<p>Loading is lenient. Anything the reader leaves out or draws differently is a warning in <code>Warnings</code>, with an <code>Odg.*</code> id, or a <code>Cdr.*</code> id for CorelDRAW and CMX (the
 <a href="../diagnostics.html">diagnostics catalog</a> lists them): a linked picture, an embedded chart with no replacement picture, a 3D scene,
 a form control. A file that is not a drawing or is broken past reading throws an <code>EgamiException</code>, and a file of any size or
 shape finishes: <code>VectorLoadOptions.Context</code> sets the limits (the package's size, what its parts inflate to) and the diagnostics
@@ -197,7 +198,7 @@ Console.WriteLine($&quot;{drawing.Kind}: {drawing.Pages.Count} page, {drawing.Pa
 using Raster&lt;Rgba8&gt; raster = drawing.Pages[0].Rasterize&lt;Rgba8&gt;(new VectorRenderOptions { Dpi = 150 });
 
 // Registered in a context, they load like any image, as OpenDocument drawings do.
-EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr);
+EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr).WithFormat(VectorFormat.Cmx);
 using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 72 });
 </code></pre>
 <p>What a page draws:</p>
@@ -213,12 +214,31 @@ full-colour bitmap patterns and textures, tiled at their size; uniform transpare
 and Lab. A palette colour, such as Pantone, is drawn from the value the file stores; one with no stored value is drawn black
 with a <code>Cdr.PaletteColor</code> warning, as Corel's palette tables are not shipped.</li>
 <li>Bitmaps, in colour, grey or 1-bit, clipped to their outline.</li>
+<li>Artistic and paragraph text through Egami.Fonts: fonts with their charsets (8-bit text in its code page, the Symbol font
+as Greek and signs), sizes, bold and italic, colours, character outlines, raised and lowered runs, alignment, line and
+paragraph spacing and indents, from the runs and the style table. Paragraph text wraps in its frame, and linked frames
+draw their text in the last one; text fitted to a path keeps each character's place and angle.</li>
 <li>The thumbnail the file keeps, as <code>Thumbnail</code>.</li>
 </ul>
-<p>Not drawn in this preview: text (stage C), symbols, envelopes and perspective (drawn undistorted), vector patterns, PostScript
-fills, fountain transparency and OLE objects; each is a warning.</p>
+<p>Not drawn in this preview: symbols, envelopes and perspective (drawn undistorted, text too), vector patterns, PostScript
+fills, fountain transparency, text filled with a fountain (drawn in its first colour) and OLE objects; each is a warning.</p>
+<h2 id="cmx-drawings">CMX drawings</h2>
+<p><code>VectorDrawing.Load</code> reads Corel Presentation Exchange files (<code>.cmx</code>), which CorelDRAW 5 and later export and which clip-art
+collections ship: 16-bit and 32-bit files, little-endian (<code>RIFF</code>) and big-endian (<code>RIFX</code>), and CorelDRAW 7's packed clip art,
+<code>.cdr</code> files whose <code>CDRX</code> body is a deflated CMX file. <code>Kind</code> is <code>Cmx</code>.</p>
+<p>What a page draws:</p>
+<ul>
+<li>Its layers and groups, back to front, with the page's own size.</li>
+<li>Rectangles with round corners, ellipses, arcs and pies, and curves.</li>
+<li>Fills: uniform colours; linear, radial, conical and square fountains with their stops, pad and centre; two-colour bitmap
+patterns and full-colour bitmap fills, tiled at their size; a uniform transparency lens.</li>
+<li>Outlines with widths, dashes, caps and joins; colours as in CorelDRAW files.</li>
+<li>Bitmaps, in colour, grey or 1-bit, and the thumbnail the file keeps.</li>
+</ul>
+<p>Not drawn in this preview: text, clipping regions and PowerClip containers (what they clip is drawn whole), and lenses other
+than a uniform transparency; each is a warning.</p>
 <h2 id="as-an-image-format">As an image format</h2>
-<p><code>VectorFormat.Odg</code> and <code>VectorFormat.Cdr</code> register drawings as image formats, so <code>Raster.Load</code>, <code>Raster.Probe</code> and every tool that reads images
+<p><code>VectorFormat.Odg</code>, <code>VectorFormat.Cdr</code> and <code>VectorFormat.Cmx</code> register drawings as image formats, so <code>Raster.Load</code>, <code>Raster.Probe</code> and every tool that reads images
 read them: a page drawn at <code>VectorDecodeOptions.Dpi</code>, picked with <code>Frames</code> (page 1 by default). <code>Probe</code> reports the page
 count as the frame count. <code>VectorDecodeOptions.Password</code> opens an encrypted drawing.</p>
 <pre><code class="lang-csharp">// Registered in a context, drawings load like any image: page 2 at 200 DPI here.

@@ -1101,6 +1101,11 @@ are one activity each.</p>
 <td>The CCITT data ends before the rows its parameters give; the rest are white</td>
 </tr>
 <tr>
+<td><code>Cdr.ClipSkipped</code></td>
+<td>Warning</td>
+<td>A CMX drawing has clipping regions; they are not applied, so what they clip is drawn whole (Egami.VectorFormats)</td>
+</tr>
+<tr>
 <td><code>Cdr.ColorModel</code></td>
 <td>Warning</td>
 <td>A CorelDRAW colour uses a colour model the reader does not know; it is drawn black (Egami.VectorFormats)</td>
@@ -1118,7 +1123,7 @@ are one activity each.</p>
 <tr>
 <td><code>Cdr.Envelope</code></td>
 <td>Warning</td>
-<td>A CorelDRAW object has an envelope, perspective or distortion transform; it is drawn undistorted (Egami.VectorFormats)</td>
+<td>A CorelDRAW object has an envelope, perspective or distortion transform; a shape is drawn undistorted and an enveloped paragraph frame is laid out as its rectangle (Egami.VectorFormats)</td>
 </tr>
 <tr>
 <td><code>Cdr.FillSkipped</code></td>
@@ -1131,9 +1136,14 @@ are one activity each.</p>
 <td>A CorelDRAW bitmap object's image is not in the file; the object was left out (Egami.VectorFormats)</td>
 </tr>
 <tr>
+<td><code>Cdr.LensSkipped</code></td>
+<td>Warning</td>
+<td>A CMX object has a lens other than a uniform transparency (magnify, fish-eye, wireframe or a non-uniform tint); it is drawn without it (Egami.VectorFormats)</td>
+</tr>
+<tr>
 <td><code>Cdr.ObjectSkipped</code></td>
 <td>Warning</td>
-<td>A CorelDRAW object is of an unknown kind; it was left out (Egami.VectorFormats)</td>
+<td>A CorelDRAW object is of an unknown kind and was left out, or a CMX object's canvas or container part (presumably PowerClip) is not drawn (Egami.VectorFormats)</td>
 </tr>
 <tr>
 <td><code>Cdr.OleSkipped</code></td>
@@ -1143,7 +1153,7 @@ are one activity each.</p>
 <tr>
 <td><code>Cdr.PageSkipped</code></td>
 <td>Warning</td>
-<td>A CorelDRAW page other than the master page is marked as special; it was left out (Egami.VectorFormats)</td>
+<td>A CorelDRAW or CMX page other than the master page is marked as special; it was left out (Egami.VectorFormats)</td>
 </tr>
 <tr>
 <td><code>Cdr.PaletteColor</code></td>
@@ -1171,9 +1181,19 @@ are one activity each.</p>
 <td>A CorelDRAW drawing holds symbols; their definitions and instances are not drawn (Egami.VectorFormats)</td>
 </tr>
 <tr>
+<td><code>Cdr.TextFill</code></td>
+<td>Warning</td>
+<td>CorelDRAW text is filled with a fountain or pattern; it is drawn in one colour, the fountain's first (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.TextOutline</code></td>
+<td>Warning</td>
+<td>The runs of one CorelDRAW paragraph have different character outlines; all are drawn with the first run's (Egami.VectorFormats)</td>
+</tr>
+<tr>
 <td><code>Cdr.TextSkipped</code></td>
 <td>Warning</td>
-<td>A CorelDRAW drawing holds text; text is not drawn yet (Egami.VectorFormats)</td>
+<td>A CMX drawing holds text; CMX text is not drawn and was left out (Egami.VectorFormats)</td>
 </tr>
 <tr>
 <td><code>Cdr.ThumbnailSkipped</code></td>
@@ -1188,7 +1208,7 @@ are one activity each.</p>
 <tr>
 <td><code>Cdr.TooDeep</code></td>
 <td>Warning</td>
-<td>A CorelDRAW drawing nests lists or groups deeper than 96; what is below was left out (Egami.VectorFormats)</td>
+<td>A CorelDRAW drawing nests lists or groups deeper than 96 (64 in CMX); what is below was left out (Egami.VectorFormats)</td>
 </tr>
 <tr>
 <td><code>Cdr.Truncated</code></td>
