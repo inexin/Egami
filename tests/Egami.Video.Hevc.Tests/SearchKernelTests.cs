@@ -12,6 +12,8 @@ public sealed class SearchKernelTests
     [InlineData(8, 16)]
     [InlineData(16, 16)]
     [InlineData(32, 16)]
+    [InlineData(32, 32)]
+    [InlineData(64, 16)]
     [InlineData(64, 64)]
     [InlineData(8, 4)]
     [InlineData(4, 8)]

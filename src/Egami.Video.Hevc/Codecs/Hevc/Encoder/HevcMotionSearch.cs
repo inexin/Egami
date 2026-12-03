@@ -244,6 +244,27 @@ internal sealed class HevcMotionSearch
     {
         ref ushort a0 = ref MemoryMarshal.GetArrayDataReference(a);
         ref ushort b0 = ref MemoryMarshal.GetArrayDataReference(b);
+        if (Vector512.IsHardwareAccelerated && (w & 31) == 0)
+        {
+            Vector512<uint> total = Vector512<uint>.Zero;
+            for (int r = 0; r < h; r++)
+            {
+                ref ushort pa = ref Unsafe.Add(ref a0, atA + (r * strideA));
+                ref ushort pb = ref Unsafe.Add(ref b0, atB + (r * strideB));
+                Vector512<ushort> acc = Vector512<ushort>.Zero;
+                for (int k = 0; k < w; k += 32)
+                {
+                    Vector512<ushort> va = Vector512.LoadUnsafe(ref pa, (nuint)k), vb = Vector512.LoadUnsafe(ref pb, (nuint)k);
+                    acc += Vector512.Max(va, vb) - Vector512.Min(va, vb);
+                }
+
+                (Vector512<uint> lo, Vector512<uint> hi) = Vector512.Widen(acc);
+                total += lo + hi;
+            }
+
+            return Vector512.Sum(total);
+        }
+
         if (Vector256.IsHardwareAccelerated && (w & 15) == 0)
         {
             Vector256<uint> total = Vector256<uint>.Zero;
@@ -341,6 +362,37 @@ internal sealed class HevcMotionSearch
     {
         ref byte a0 = ref MemoryMarshal.GetArrayDataReference(a);
         ref byte b0 = ref MemoryMarshal.GetArrayDataReference(b);
+        if (Avx512BW.IsSupported && Vector512.IsHardwareAccelerated && (w & 31) == 0 && ((w & 63) == 0 || (h & 1) == 0))
+        {
+            // 64 bytes a step: a row at a time, or two rows of a 32-wide block.
+            Vector512<ulong> total = Vector512<ulong>.Zero;
+            if ((w & 63) == 0)
+            {
+                for (int r = 0; r < h; r++)
+                {
+                    ref byte pa = ref Unsafe.Add(ref a0, atA + (r * strideA));
+                    ref byte pb = ref Unsafe.Add(ref b0, atB + (r * strideB));
+                    for (int k = 0; k < w; k += 64)
+                    {
+                        total += Avx512BW.SumAbsoluteDifferences(Vector512.LoadUnsafe(ref pa, (nuint)k), Vector512.LoadUnsafe(ref pb, (nuint)k)).AsUInt64();
+                    }
+                }
+            }
+            else
+            {
+                for (int r = 0; r < h; r += 2)
+                {
+                    ref byte pa = ref Unsafe.Add(ref a0, atA + (r * strideA));
+                    ref byte pb = ref Unsafe.Add(ref b0, atB + (r * strideB));
+                    Vector512<byte> va = Vector512.Create(Vector256.LoadUnsafe(ref pa), Vector256.LoadUnsafe(ref Unsafe.Add(ref pa, strideA)));
+                    Vector512<byte> vb = Vector512.Create(Vector256.LoadUnsafe(ref pb), Vector256.LoadUnsafe(ref Unsafe.Add(ref pb, strideB)));
+                    total += Avx512BW.SumAbsoluteDifferences(va, vb).AsUInt64();
+                }
+            }
+
+            return (long)Vector512.Sum(total);
+        }
+
         if (Avx2.IsSupported && (w & 31) == 0)
         {
             Vector256<ulong> total = Vector256<ulong>.Zero;
