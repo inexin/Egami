@@ -37,13 +37,16 @@ internal static class Tracer
         Meter meter = new(EgamiTracing.MeterName, typeof(Tracer).Assembly.GetName().Version?.ToString(3));
         Duration = meter.CreateHistogram<double>("egami.operation.duration", "s", "How long an Egami call took.");
         IoBytes = meter.CreateCounter<long>("egami.io.bytes", "By", "The bytes Egami's calls read and wrote.");
-        Images = meter.CreateCounter<long>("egami.images", "{image}", "The images Egami's calls loaded, saved and transcoded.");
+        Images = meter.CreateCounter<long>("egami.io.images", "{image}", "The images Egami's calls read and wrote.");
         meter.CreateObservableGauge("egami.memory.pixels", static () => PooledPixelMemorySource.Shared.Usage.LiveBytes, "By", "The bytes of pixel memory PooledPixelMemorySource.Shared has handed out and not had back.");
     }
 #pragma warning restore CA1810
 
     /// <summary>Gets whether a <see cref="MeterListener"/> listens to any instrument a call records.</summary>
-    private static bool Measuring => Duration.Enabled || IoBytes.Enabled || Images.Enabled;
+    internal static bool Measuring => Duration.Enabled || IoBytes.Enabled || Images.Enabled;
+
+    /// <summary>Gets whether no Egami call's metrics are running on this flow, so a new one is the outermost.</summary>
+    internal static bool Outermost => Running.Value is null;
 
     /// <summary>
     /// Starts an activity, or returns an empty span when nobody listens or the same operation already runs on this flow (a
@@ -76,18 +79,28 @@ internal static class Tracer
     }
 
     /// <summary>Gets the <c>egami.operation</c> value of an activity name.</summary>
-    private static string OperationOf(string name) => name switch
+    internal static string OperationOf(string name) => name switch
     {
         Load => "load",
         Probe => "probe",
         Save => "save",
+        Decode => "decode",
+        Encode => "encode",
         _ => "transcode",
     };
 
     /// <summary>Ends the metrics span of the outermost call, recording its duration, bytes and images.</summary>
-    internal static void Record(SpanMetrics metrics, long bytes, string? error)
+    /// <param name="metrics">What the call saw.</param>
+    /// <param name="bytes">The bytes it read or wrote.</param>
+    /// <param name="error">The <c>error.type</c> it failed with, or <see langword="null"/>.</param>
+    /// <param name="outermost">Whether the call held <see cref="Outermost"/>, which ends with it; a session does not.</param>
+    internal static void Record(SpanMetrics metrics, long bytes, string? error, bool outermost = true)
     {
-        Running.Value = null;
+        if (outermost)
+        {
+            Running.Value = null;
+        }
+
         KeyValuePair<string, object?> operation = new("egami.operation", metrics.Operation);
         KeyValuePair<string, object?> format = new("egami.format", metrics.Format);
         if (Duration.Enabled)
@@ -105,7 +118,7 @@ internal static class Tracer
 
         if (bytes > 0 && IoBytes.Enabled)
         {
-            IoBytes.Add(bytes, operation, format, new KeyValuePair<string, object?>("egami.direction", metrics.Operation == "save" ? "written" : "read"));
+            IoBytes.Add(bytes, operation, format, new KeyValuePair<string, object?>("egami.direction", metrics.Operation is "save" or "encode" ? "written" : "read"));
         }
 
         if (error is null && metrics.Images > 0 && Images.Enabled)
@@ -255,7 +268,8 @@ internal sealed class TraceSession
     /// <summary>The <c>error.type</c> of a session that was collected without being disposed.</summary>
     public const string NotDisposed = "egami.not_disposed";
 
-    private readonly Activity _activity;
+    private readonly Activity? _activity;
+    private readonly SpanMetrics? _metrics;
     private Stream? _stream;
     private long _start;
     private long _last;
@@ -267,51 +281,57 @@ internal sealed class TraceSession
     private bool _ended;
     private Exception? _failed;
 
-    private TraceSession(Activity activity)
+    private TraceSession(Activity? activity, SpanMetrics? metrics)
     {
         _activity = activity;
+        _metrics = metrics;
         _last = Stopwatch.GetTimestamp();
     }
 
     /// <summary>
-    /// Starts a session's activity, or returns <see langword="null"/> when nobody listens or the session is part of a traced call
-    /// (a Load or Transcode that runs a decoder of its own).
+    /// Starts a session's activity and metrics, or returns <see langword="null"/> when nobody listens to either or the session is
+    /// part of another Egami call (a Load or Transcode that runs a decoder of its own).
     /// </summary>
     /// <param name="name">The activity's name.</param>
     /// <param name="stream">The stream read or written, whose position counts <c>egami.bytes</c> when it can seek.</param>
     /// <param name="incremental">Tags <c>egami.incremental</c>, for a decoder.</param>
     public static TraceSession? Start(string name, Stream? stream, bool? incremental = null)
     {
-        if (!Tracer.Source.HasListeners())
+        bool tracing = Tracer.Source.HasListeners();
+        if (!tracing && !Tracer.Measuring)
         {
             return null;
         }
 
         Activity? previous = Activity.Current;
-        if (previous is not null && previous.Source == Tracer.Source)
+        if ((previous is not null && previous.Source == Tracer.Source) || !Tracer.Outermost)
         {
             return null;
         }
 
-        Activity? activity = Tracer.Source.StartActivity(name, ActivityKind.Internal);
-        if (activity is null)
+        Activity? activity = tracing ? Tracer.Source.StartActivity(name, ActivityKind.Internal) : null;
+        if (activity is not null)
+        {
+            // The session outlives this call: it must not become the parent of whatever the caller starts next.
+            Activity.Current = previous;
+            if (incremental is bool value && activity.IsAllDataRequested)
+            {
+                activity.SetTag("egami.incremental", value);
+            }
+        }
+
+        SpanMetrics? metrics = Tracer.Measuring ? new SpanMetrics(Tracer.OperationOf(name)) : null;
+        if (activity is null && metrics is null)
         {
             return null;
         }
 
-        // The session outlives this call: it must not become the parent of whatever the caller starts next.
-        Activity.Current = previous;
-        TraceSession session = new(activity);
+        TraceSession session = new(activity, metrics);
         session.Watch(stream);
-        if (incremental is bool value && activity.IsAllDataRequested)
-        {
-            activity.SetTag("egami.incremental", value);
-        }
-
         return session;
     }
 
-    private Activity? Recorded => _activity.IsAllDataRequested ? _activity : null;
+    private Activity? Recorded => _activity is { IsAllDataRequested: true } activity ? activity : null;
 
     /// <summary>Counts <c>egami.bytes</c> from the stream's position from now on, when it can seek.</summary>
     public void Watch(Stream? stream)
@@ -326,6 +346,7 @@ internal sealed class TraceSession
     /// <summary>Tags the format and size, once known.</summary>
     public void Header(string? format, int width, int height)
     {
+        _metrics?.Format = format;
         if (Recorded is Activity activity)
         {
             activity.SetTag("egami.format", format);
@@ -372,11 +393,15 @@ internal sealed class TraceSession
         if (!_ended && !ReferenceEquals(exception, _failed))
         {
             _failed = exception;
-            _activity.SetStatus(ActivityStatusCode.Error, exception.Message);
-            if (_activity.IsAllDataRequested)
+            _metrics?.Error = exception.GetType().FullName;
+            if (_activity is Activity activity)
             {
-                _activity.SetTag("error.type", exception.GetType().FullName);
-                _activity.AddException(exception);
+                activity.SetStatus(ActivityStatusCode.Error, exception.Message);
+                if (activity.IsAllDataRequested)
+                {
+                    activity.SetTag("error.type", exception.GetType().FullName);
+                    activity.AddException(exception);
+                }
             }
         }
 
@@ -401,17 +426,25 @@ internal sealed class TraceSession
 
     private void Stop(int frames)
     {
-        if (Recorded is Activity activity)
+        long bytes = _stream is { CanSeek: true } stream ? Math.Abs(stream.Position - _start) : _bytes;
+        if (_metrics is SpanMetrics metrics)
         {
-            activity.SetTag("egami.frames", frames);
-            activity.SetTag("egami.rows", _rows);
-            if (_stream is { CanSeek: true } stream)
+            metrics.Images = frames;
+            Tracer.Record(metrics, bytes, metrics.Error, outermost: false);
+        }
+
+        if (_activity is null)
+        {
+            return;
+        }
+
+        if (_activity.IsAllDataRequested)
+        {
+            _activity.SetTag("egami.frames", frames);
+            _activity.SetTag("egami.rows", _rows);
+            if (_stream is { CanSeek: true } || _bytes > 0)
             {
-                activity.SetTag("egami.bytes", Math.Abs(stream.Position - _start));
-            }
-            else if (_bytes > 0)
-            {
-                activity.SetTag("egami.bytes", _bytes);
+                _activity.SetTag("egami.bytes", bytes);
             }
         }
 
@@ -430,8 +463,9 @@ internal sealed class TraceSession
         _ended = true;
         try
         {
-            _activity.SetStatus(ActivityStatusCode.Error, "The session was not disposed.");
-            if (_activity.IsAllDataRequested)
+            _metrics?.Error = NotDisposed;
+            _activity?.SetStatus(ActivityStatusCode.Error, "The session was not disposed.");
+            if (_activity is { IsAllDataRequested: true })
             {
                 _activity.SetTag("error.type", NotDisposed);
             }

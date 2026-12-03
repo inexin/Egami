@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 using Egami.Formats;
 using Egami.Formats.Png;
@@ -213,6 +214,36 @@ public class Diagnostics
 
         Assert.Contains("Egami.Decode frame 0", lines);
         Assert.Contains("Egami.Decode frame 1", lines);
+    }
+
+    [Fact]
+    public void Metrics()
+    {
+        ConcurrentQueue<string> lines = new();
+
+        #region metrics
+        // With OpenTelemetry: builder.Services.AddOpenTelemetry().WithMetrics(m => m.AddMeter(EgamiTracing.MeterName)).
+        // Without it, a MeterListener hears the same measurements.
+        using MeterListener listener = new()
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == EgamiTracing.MeterName)
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<double>((instrument, seconds, tags, _) =>
+        {
+            Dictionary<string, object?> tag = new(tags.ToArray());
+            lines.Enqueue($"{instrument.Name} {tag["egami.operation"]} {tag["egami.format"]} {seconds * 1000:F1} ms");
+        });
+        listener.Start();
+        #endregion
+
+        using Raster image = Raster.Load(SampleFiles.Damaged());
+        Assert.Contains(lines, line => line.StartsWith("egami.operation.duration load PNG", StringComparison.Ordinal));
     }
 
     // Stand-ins with the shape of Microsoft.Extensions.Logging and Serilog, which the samples do not reference.

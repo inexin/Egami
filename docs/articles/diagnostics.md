@@ -134,6 +134,36 @@ These are all the names, never renamed once shipped, like the diagnostic ids:
 | Event tag | `egami.frame.index` | The frame's index, from 0 |
 | Event tag | `egami.frame.seconds` | The seconds since the session opened or the last frame ended |
 | Value | `egami.not_disposed` | The `error.type` of a session never disposed |
+| Instrument | `egami.operation.duration` | Histogram of the seconds an outermost call took |
+| Instrument | `egami.io.bytes` | Counter of the bytes calls read and wrote |
+| Instrument | `egami.io.images` | Counter of the images calls read and wrote |
+| Instrument | `egami.memory.pixels` | Gauge of the pixel bytes `PooledPixelMemorySource.Shared` has out |
+| Metric tag | `egami.operation` | `load`, `probe`, `save`, `transcode`, `decode` or `encode` |
+| Metric tag | `egami.direction` | `read` or `written` |
+
+The metrics also carry `egami.format`, and a failed call's duration `error.type`, as the activities do.
+
+## Metrics
+
+Egami records what its calls cost on the meter named by `EgamiTracing.MeterName` ("Egami"), for OpenTelemetry's metrics or any
+`MeterListener`. While nobody listens to an instrument, nothing is measured or allocated.
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#metrics)]
+
+| Instrument | Kind | Unit | Tags | Recorded |
+| --- | --- | --- | --- | --- |
+| `egami.operation.duration` | Histogram | s | `egami.operation`, `egami.format`, `error.type` on failure | When a call or session ends |
+| `egami.io.bytes` | Counter | By | `egami.operation`, `egami.format`, `egami.direction` | When a call or session ends, if the bytes are known |
+| `egami.io.images` | Counter | {image} | `egami.operation`, `egami.format` | When a call or session ends without failing |
+| `egami.memory.pixels` | Gauge | By | none | Whenever the listener collects |
+
+- **Operations.** Loads, probes, saves and transcodes are measured as they return; `RasterDecoder` and `RasterEncoder` sessions
+  at `Dispose`, as `decode` and `encode`. A probe reads no image; a session counts the frames it decoded or wrote.
+- **Outermost call only.** A call made inside another Egami call (a `Load` of a path loading its stream, the decoder inside a
+  `Transcode`) is part of that call's measurements, so the bytes and images are counted once.
+- **Bytes.** As for `egami.bytes`: when the stream can seek, or the bytes appended to an incremental decoder.
+- **Pixel memory.** `egami.memory.pixels` is `PooledPixelMemorySource.Shared.Usage.LiveBytes`, the pixel memory of the rasters
+  alive now; rasters from another `MemorySource` are not in it.
 
 ## Catalog
 
