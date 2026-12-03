@@ -112,10 +112,9 @@ OpenTelemetry traces and in any `ActivityListener`. While nobody listens, nothin
 - **Chains.** `egami.chain` names the steps as planned, space-separated, such as `AutoOrient Resize Sharpen`: after the planner
   has merged, dropped or moved steps, so a crop and the resize after it show as one `Resize`. Each planned step adds an
   `egami.step` event with its `egami.step.index`, `egami.step.name` and `egami.step.seconds`, the time it took over every frame
-  (up to 100 events). A chain that Egami runs inside another call (an operation's own chain, a `ConvertColorTo` load's conversion, a transcode
-  that needs the whole image) is part of that call's activity.
-  A transcode tags the chain on its `Egami.Transcode`, including the crop or resize the decoder takes over; its rows run inside
-  it, so it records no step events.
+  (up to 100 events). A chain that Egami runs inside another call (an operation's own chain, a `ConvertColorTo` load's
+  conversion, a transcode that needs the whole image) is part of that call's activity. A transcode tags the chain on its
+  `Egami.Transcode`, including the crop or resize the decoder takes over; its rows run inside it, so it records no step events.
 - **Not traced.** The methods that run no chain start no activity: `Raster.Append`, `Grid`, `Stack`, `CombineChannels`,
   `ExtractChannel`, `ColorMask`, `FloodMask`, `ToIndexed`, `DominantColors`, `As` and `ConvertColor<TTo>` on a raster, the
   measures and analyses (`Histogram`, `Statistics`, `Compare`, `TrimBounds` and the like) and `Compositor.Blend`, which works on
