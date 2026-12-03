@@ -21,6 +21,9 @@ internal static partial class OdgPainter
     /// </summary>
     private const float Units = 16;
 
+    /// <summary>How many default tab stops a paragraph with a tab interval gets.</summary>
+    private const int TabStopCount = 64;
+
     /// <summary>The features of text set without pair kerning.</summary>
     private static readonly FontFeature[] s_noKerning = [new(new FontTag("kern"), 0)];
 
@@ -254,6 +257,7 @@ internal static partial class OdgPainter
             Align = paragraph.Align,
             DefaultStyle = Style(root, paragraph, styles, render),
             Fallback = render.Fonts.Fallback,
+            TabStops = paragraph.TabInterval is > 0 and float interval ? [.. Enumerable.Range(1, TabStopCount).Select(i => new TabStop(i * interval * Units))] : null,
         });
     }
 
@@ -279,11 +283,16 @@ internal static partial class OdgPainter
             return cached;
         }
 
-        IReadOnlyList<FontFamily> families = render.Fonts.Families(run.Family, run.Weight, run.Italic);
-        FontStyle fontStyle = new(run.Weight, 5, run.Italic ? FontSlant.Italic : FontSlant.Upright);
+        int weight = render.Fonts.Weight(run.Family, run.Weight);
+        IReadOnlyList<FontFamily> families = render.Fonts.Families(run.Family, weight, run.Italic);
+        FontStyle fontStyle = new(weight, 5, run.Italic ? FontSlant.Italic : FontSlant.Upright);
 
-        // LibreOffice sets a line as tall as its font's ascent and descent, with no line gap.
-        if (lineHeight is null && families.Count > 0 && families[0].Match(fontStyle).Typeface is { UnitsPerEm: > 0 } face)
+        // LibreOffice sets a line as tall as its font's ascent and descent, with no line gap. When the weight came from the name
+        // of a face that is not installed, the stand-in for its regular weight gives the line height: a black stand-in (Arial
+        // Black) is far taller than the family the face belongs to.
+        IReadOnlyList<FontFamily> metrics = weight == run.Weight ? families : render.Fonts.Families(run.Family, run.Weight, run.Italic);
+        FontStyle metricStyle = weight == run.Weight ? fontStyle : new(run.Weight, 5, fontStyle.Slant);
+        if (lineHeight is null && metrics.Count > 0 && metrics[0].Match(metricStyle).Typeface is { UnitsPerEm: > 0 } face)
         {
             FontExtents extents = face.Extents;
             lineHeight = LineHeight.Multiple(Math.Max(0, extents.Ascent - extents.Descent) / face.UnitsPerEm * (paragraph.LineProportional ?? 1));

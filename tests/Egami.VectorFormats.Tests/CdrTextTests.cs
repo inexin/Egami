@@ -145,7 +145,20 @@ public class CdrTextTests
         List<OdgParagraph> paragraphs = Assert.Single(texts).Text!.Paragraphs;
         Assert.Equal(3, paragraphs.Count);
         Assert.Equal(" ", Assert.Single(paragraphs[1].Runs).Text);
+        Assert.Equal(18, paragraphs[1].Style.Size, 0.01);
         Assert.Equal("	Two", Assert.Single(paragraphs[2].Runs).Text);
+        Assert.Equal(36, paragraphs[2].TabInterval);
+    }
+
+    [Fact]
+    public void ALineIsAsTallAsItsOwnRunsNotTheLargestOne()
+    {
+        CdrFiles w = new(V);
+        byte[] body = Txsm(V, [9], [Paragraph(V, 0, [Run(V, points: 30), Run(V, points: 10)], "Big\rsmall", runs: [0, 0, 0, 0, 1])]);
+        (List<OdgShape> texts, _) = Texts(File(w, [Font(V, 1, "Arial"), body], TextObject(w, 9, w.Trfd(), paragraph: (3, 1.5))));
+
+        OdgParagraph paragraph = Assert.Single(Assert.Single(texts).Text!.Paragraphs);
+        Assert.Equal(10, paragraph.Style.Size, 0.01);
     }
 
     [Fact]

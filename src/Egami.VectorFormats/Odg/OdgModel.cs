@@ -189,6 +189,9 @@ internal sealed class OdgParagraph
     /// </summary>
     public float? LineProportional { get; set; }
 
+    /// <summary>Gets or sets the distance between default tab stops in points, or null for tabs of eight spaces.</summary>
+    public float? TabInterval { get; set; }
+
     /// <summary>Gets or sets a minimum line height in points, or null.</summary>
     public float? LineAtLeast { get; set; }
 

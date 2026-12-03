@@ -191,13 +191,13 @@ internal sealed partial class CdrReader
         OdgRunStyle paragraphStyle = RunStyle(baseStyle, opacity);
         CdrStyleLayout layout = LayoutOf(paragraph.StyleId, baseStyle);
         // A paragraph's line breaks (0x0D) break lines within it, as LibreOffice reads them; one at its very start makes none (9.2).
-        OdgParagraph? current = null;
+        List<OdgRun> runs = [];
         bool atStart = true;
         foreach (CdrTextRun run in paragraph.Runs)
         {
             CdrRunStyle style = baseStyle.Over(run.Style);
             OdgRunStyle runStyle = RunStyle(style, opacity);
-            if (current is not null && current.Runs.Count > 0 && current.Runs[0].Style.Outline != runStyle.Outline)
+            if (runs.Count > 0 && runs[0].Style.Outline != runStyle.Outline)
             {
                 _report.Warn("Cdr.TextOutline", "Runs of one paragraph with different character outlines are all drawn with the first run's outline.");
             }
@@ -211,17 +211,30 @@ internal sealed partial class CdrReader
             atStart &= value.Length == 0;
             if (value.Length > 0)
             {
-                current ??= NewParagraph(text, paragraphStyle, layout);
-                current.Runs.Add(new OdgRun(value.Replace('\r', '\n'), runStyle));
+                runs.Add(new OdgRun(value.Replace('\r', '\n'), runStyle));
             }
         }
 
-        // An empty paragraph still takes a line, as tall as one of its style's.
-        if (current is null)
+        if (runs.Count == 0)
         {
-            NewParagraph(text, paragraphStyle, layout).Runs.Add(new OdgRun(" ", paragraphStyle));
+            // A paragraph with no characters still takes a line, as tall as one of 18 pt in its style's font: the files'
+            // thumbnails and LibreOffice agree on that height, whatever the paragraph's own size.
+            OdgRunStyle empty = paragraphStyle with { Size = EmptyParagraphSize };
+            NewParagraph(text, empty, layout).Runs.Add(new OdgRun(" ", empty));
+            return;
         }
+
+        // Each line is as tall as its own characters: the smallest run's style is the strut, so a large paragraph style does
+        // not stretch lines of smaller text (artistic text whose lines differ in size).
+        OdgRunStyle strut = runs.MinBy(r => r.Style.Size)!.Style;
+        NewParagraph(text, strut, layout).Runs.AddRange(runs);
     }
+
+    /// <summary>CorelDRAW's default tab stops, every half inch, in points; a style's own tab stops are not read (9.3).</summary>
+    private const float DefaultTabInterval = 36;
+
+    /// <summary>The size, in points, of the line an empty CorelDRAW paragraph takes.</summary>
+    private const float EmptyParagraphSize = 18;
 
     private static OdgParagraph NewParagraph(OdgText text, OdgRunStyle style, CdrStyleLayout layout)
     {
@@ -237,6 +250,7 @@ internal sealed partial class CdrReader
             SpaceAfter = layout.After,
             LineFixed = layout.Line,
             LineProportional = layout.Multiple,
+            TabInterval = DefaultTabInterval,
         };
         text.Paragraphs.Add(paragraph);
         return paragraph;
