@@ -1070,6 +1070,171 @@ each page, a <code>ConvertColorTo</code> load) is one activity. A transcode that
 <td>A record claims more bytes than the file or its EMF+ comment holds; reading stops there and the records before it are played (Egami.Metafiles)</td>
 </tr>
 <tr>
+<td><code>Odg.ConnectorRoute</code></td>
+<td>Warning</td>
+<td>A connector stores no route (<code>svg:d</code>); it is drawn as a straight line between its ends (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ControlSkipped</code></td>
+<td>Warning</td>
+<td>A form control is not drawn; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.CustomShapeFallback</code></td>
+<td>Warning</td>
+<td>A custom shape's enhanced geometry has no path that can be evaluated; it is drawn as its box (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.EmptyShape</code></td>
+<td>Warning</td>
+<td>A polyline, polygon or path has too few points or no path data that reads; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ExternalPicture</code></td>
+<td>Warning</td>
+<td>A picture is linked from outside the drawing; linked files are never read, so it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ExtrusionSkipped</code></td>
+<td>Warning</td>
+<td>A custom shape's 3D extrusion is not drawn; the shape is drawn flat (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.FillFallback</code></td>
+<td>Warning</td>
+<td>A gradient, hatch or bitmap fill names a definition that is missing or broken; the shape is filled with its fill colour (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.FillUnknown</code></td>
+<td>Warning</td>
+<td>A fill kind (<code>draw:fill</code>) is not one ODF defines; the shape is not filled (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.FloatingFrameSkipped</code></td>
+<td>Warning</td>
+<td>A floating frame (a linked document) is not drawn; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.FontSubstituted</code></td>
+<td>Warning</td>
+<td>A font face is not installed; a metric-compatible or generic face was used, or, with no font at all, its text was not drawn (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.FontworkSkipped</code></td>
+<td>Warning</td>
+<td>Fontwork (text set on a custom shape's path) is laid out as ordinary text (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.FormsSkipped</code></td>
+<td>Warning</td>
+<td>A page's form definitions are not drawn; their controls were left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ImageBullet</code></td>
+<td>Warning</td>
+<td>A list uses picture bullets; they are drawn as round bullets (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.MarkerMissing</code></td>
+<td>Warning</td>
+<td>A line end (<code>draw:marker</code>) is not in the styles or cannot be read; the line has no end there (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.MediaSkipped</code></td>
+<td>Warning</td>
+<td>Media (<code>draw:plugin</code>) without a picture of it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.MonoPicture</code></td>
+<td>Warning</td>
+<td>A black and white picture (<code>draw:color-mode</code> mono) is drawn in greys (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ObjectSkipped</code></td>
+<td>Warning</td>
+<td>An embedded object (a chart, a formula) has no replacement picture in the file; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.PageSize</code></td>
+<td>Warning</td>
+<td>A page layout gives no usable page size; the page is A4 (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.PictureAdjustment</code></td>
+<td>Warning</td>
+<td>A picture's luminance, contrast, colour or gamma adjustment is not applied; the picture is drawn as stored (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.PictureMissing</code></td>
+<td>Warning</td>
+<td>A picture the drawing names is not in the package; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.PictureSkipped</code></td>
+<td>Warning</td>
+<td>A picture could not be read (broken data, an unknown format); it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.Scene3dSkipped</code></td>
+<td>Warning</td>
+<td>A 3D scene is not drawn, as the file stores no picture of it; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ShapeSkipped</code></td>
+<td>Warning</td>
+<td>A shape of a kind this package does not draw was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.SoftEdgeSkipped</code></td>
+<td>Warning</td>
+<td>A soft edge (<code>loext:softedge-radius</code>) is not drawn; the shape keeps its hard edge (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.StyleMissing</code></td>
+<td>Warning</td>
+<td>A dash or transparency gradient a style names is not in the styles; the line is drawn solid, or the fill without it (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.TableSkipped</code></td>
+<td>Warning</td>
+<td>A table in a drawing is not drawn; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.TextOutline</code></td>
+<td>Warning</td>
+<td>Outlined text (<code>style:text-outline</code>) is drawn filled (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.TextScale</code></td>
+<td>Warning</td>
+<td>Runs of one paragraph with different character widths (<code>style:text-scale</code>) are drawn at the first run's width (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ThumbnailShapeSkipped</code></td>
+<td>Warning</td>
+<td>A page thumbnail shape (handout and notes views) was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.ThumbnailSkipped</code></td>
+<td>Warning</td>
+<td>The package's thumbnail could not be read; <code>VectorDrawing.Thumbnail</code> is null (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.TileOffset</code></td>
+<td>Warning</td>
+<td>A bitmap fill's offset rows or columns (<code>draw:tile-repeat-offset</code>) are tiled in a plain grid (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.TooDeep</code></td>
+<td>Warning</td>
+<td>Groups nest deeper than 64; the shapes below were left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Odg.VerticalText</code></td>
+<td>Warning</td>
+<td>Vertical text (<code>style:writing-mode</code> tb-rl) is laid out horizontally (Egami.VectorFormats)</td>
+</tr>
+<tr>
 <td><code>Operation.ChainPlanned</code></td>
 <td>Info</td>
 <td>The planner changed a chain: a crop fused into a resize, color steps fused, a no-op draw dropped</td>

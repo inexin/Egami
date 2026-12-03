@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Vector drawings (ODG) | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Vector drawings (ODG) | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/vector-formats.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="vector-drawings-odg">Vector drawings (ODG)</h1>
+
+<p>Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays
+vector on a PDF page or in SVG output and rasterizes the same on any OS. This preview reads OpenDocument drawings, the files
+LibreOffice Draw writes: <code>.odg</code> packages, <code>.otg</code> templates and flat <code>.fodg</code> XML files (ODF 1.3 Part 3). It only reads and draws:
+it does not write drawings. It is fully managed.</p>
+<h2 id="loading">Loading</h2>
+<p><code>VectorDrawing.Load</code> reads a file, a stream or bytes in memory and finds the kind from the bytes, never from the extension.
+<code>Kind</code> says what it holds (a <code>VectorDrawingKind</code>: <code>Odg</code>, <code>Otg</code> or <code>Fodg</code>), <code>Pages</code> lists the pages in order, and each
+<code>VectorPage</code> gives its <code>Name</code> and its <code>Size</code> in points, 72 to the inch. <code>Thumbnail</code> is the small preview packages carry, when
+there is one.</p>
+<pre><code class="lang-csharp">// .odg and .otg packages and flat .fodg files alike; the format is found from the bytes.
+VectorDrawing drawing = VectorDrawing.Load(path);
+Console.WriteLine($&quot;{drawing.Kind}, {drawing.Pages.Count} pages&quot;);
+foreach (VectorPage page in drawing.Pages)
+{
+    // Sizes are in points, 72 to the inch.
+    Console.WriteLine($&quot;{page.Name}: {page.Size.X} by {page.Size.Y} points&quot;);
+}
+
+// Anything the reader skipped or drew differently, such as a linked picture or a 3D scene.
+foreach (EgamiDiagnostic warning in drawing.Warnings)
+{
+    Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;);
+}
+</code></pre>
+<p>Loading is lenient. Anything the reader leaves out or draws differently is a warning in <code>Warnings</code>, with an <code>Odg.*</code> id (the
+<a href="../diagnostics.html">diagnostics catalog</a> lists them): a linked picture, an embedded chart with no replacement picture, a 3D scene,
+a form control. A file that is not a drawing or is broken past reading throws an <code>EgamiException</code>, and a file of any size or
+shape finishes: <code>VectorLoadOptions.Context</code> sets the limits (the package's size, what its parts inflate to) and the diagnostics
+handler.</p>
+<h2 id="drawing">Drawing</h2>
+<p><code>VectorPage.Rasterize</code> draws a page into a new raster at a DPI (96 by default), or at a <code>Width</code> or <code>Height</code>, over a
+<code>Background</code> (white by default, as the page is white in Draw):</p>
+<pre><code class="lang-csharp">VectorDrawing drawing = VectorDrawing.Load(path);
+
+// At 150 DPI over white (the default background); text uses the installed fonts.
+using Raster&lt;Rgba8&gt; image = drawing.Pages[0].Rasterize&lt;Rgba8&gt;(new VectorRenderOptions { Dpi = 150 });
+image.Save(output);
+</code></pre>
+<p><code>VectorPage.Draw</code> draws it on any canvas: in points from the canvas's origin, or stretched to a box. On a PDF page or an SVG
+canvas it stays vector.</p>
+<pre><code class="lang-csharp">VectorPage page = VectorDrawing.Load(path).Pages[1];
+
+// The page is stretched to the box. The same call draws on a PDF page, where it stays vector.
+using Raster&lt;Rgba8&gt; sheet = Raster.Create&lt;Rgba8&gt;(600, 400);
+using RasterCanvas&lt;Rgba8&gt; canvas = sheet.CreateCanvas();
+canvas.Clear(new RgbaF32(1, 1, 1, 1));
+page.Draw(canvas, new RectF(20, 20, 280, 200));
+</code></pre>
+<p>What a page draws:</p>
+<ul>
+<li>Its master page's shapes first, then its own, in the file's order, clipped to the page.</li>
+<li>Rectangles, ellipses, circles, arcs and segments, lines, polylines, polygons, paths, connectors, measure lines, custom
+shapes (their enhanced geometry evaluated), groups, captions and frames, each with its <code>draw:transform</code>.</li>
+<li>Styles with inheritance, from the default style down to the shape's own.</li>
+<li>Fills: solid colours, linear, axial, radial, ellipsoid, square and rectangular gradients (with steps and LibreOffice's
+multi-colour stops), hatches, tiled or stretched bitmaps, opacity and transparency gradients.</li>
+<li>Lines with widths, dashes, joins, caps and line ends (markers); shadows, blurred or not; glow.</li>
+<li>Text in shapes and text boxes: paragraphs, lists with bullets and numbers, spans with fonts, sizes, weights, colours,
+underlines, strike-through, superscript and subscript, set through Egami.Fonts with wrapping and alignment.</li>
+<li>Pictures: PNG, JPEG and every raster format Egami reads, SVG, EMF and WMF, in the package or as <code>office:binary-data</code>, with
+cropping, mirroring, opacity and greyscale; an object's replacement picture where the object itself is not drawn.</li>
+</ul>
+<p>Not drawn in this preview: Fontwork (laid out as ordinary text), real 3D scenes, tables, form controls and media; each is a
+warning.</p>
+<h2 id="text-and-fonts">Text and fonts</h2>
+<p>Text names a face, which is looked up in <code>VectorRenderOptions.Fonts</code> (the installed fonts by default). A face the fonts lack is
+replaced by a metric-compatible open font where one exists (Arial by Liberation Sans or Arimo, Times New Roman by Liberation
+Serif or Tinos, Courier New by Liberation Mono or Cousine, Calibri by Carlito, Cambria by Caladea), then by your
+<code>FontSubstitutions</code>, then by the generic family; each substitution is an <code>Odg.FontSubstituted</code> warning. Drawings from
+LibreOffice name Liberation and DejaVu faces, which Windows lacks: add Egami.Fonts.Substitutes to <code>Fonts</code> on a server.</p>
+<h2 id="layers">Layers</h2>
+<p>A drawing's layers (<code>VectorDrawing.Layers</code>, the same list on every <code>VectorPage.Layers</code>) say whether their shapes are
+shown, printed and locked. Shapes draw as their layer says unless <code>LayerVisibility</code> names it:</p>
+<pre><code class="lang-csharp">VectorDrawing drawing = VectorDrawing.Load(path);
+foreach (VectorLayer layer in drawing.Layers)
+{
+    Console.WriteLine($&quot;{layer.Name}: {(layer.Visible ? &quot;shown&quot; : &quot;hidden&quot;)}{(layer.Printable ? &quot;&quot; : &quot;, not printed&quot;)}&quot;);
+}
+
+// Layers draw as the file says unless named here: show the hidden notes, hide the background.
+using Raster&lt;Rgba8&gt; image = drawing.Pages[0].Rasterize&lt;Rgba8&gt;(new VectorRenderOptions
+{
+    LayerVisibility = new Dictionary&lt;string, bool&gt; { [&quot;Notes&quot;] = true, [&quot;background&quot;] = false },
+});
+</code></pre><h2 id="encrypted-drawings">Encrypted drawings</h2>
+<p>A drawing saved with a password loads with <code>VectorLoadOptions.Password</code>. Every cipher LibreOffice and OpenOffice write is
+read: AES-256 in CBC mode with PBKDF2 (the ODF 1.2 default), Blowfish in CFB mode (OpenOffice and older LibreOffice), and
+AES-256-GCM with an Argon2id key (newer LibreOffice versions, which encrypt the whole package). Without a password, or with the
+wrong one, <code>Load</code> throws a <code>VectorPasswordException</code>, whose <code>WrongPassword</code> says which.</p>
+<pre><code class="lang-csharp">VectorDrawing drawing;
+try
+{
+    drawing = VectorDrawing.Load(path);
+}
+catch (VectorPasswordException error) when (!error.WrongPassword)
+{
+    // Encrypted with a password (AES or the older Blowfish): ask for it and load again.
+    drawing = VectorDrawing.Load(path, new VectorLoadOptions { Password = &quot;fuzz&quot; });
+}
+</code></pre><h2 id="as-an-image-format">As an image format</h2>
+<p><code>VectorFormat.Odg</code> registers drawings as an image format, so <code>Raster.Load</code>, <code>Raster.Probe</code> and every tool that reads images
+read them: a page drawn at <code>VectorDecodeOptions.Dpi</code>, picked with <code>Frames</code> (page 1 by default). <code>Probe</code> reports the page
+count as the frame count. <code>VectorDecodeOptions.Password</code> opens an encrypted drawing.</p>
+<pre><code class="lang-csharp">// Registered in a context, drawings load like any image: page 2 at 200 DPI here.
+EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg);
+RasterInfo info = Raster.Probe(path, context);
+Console.WriteLine($&quot;{info.Format.Name}: {info.FrameCount} pages&quot;);
+
+using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 200, Frames = 1..2 });
+</code></pre>
+<p>The <code>egami</code> command reads drawings the same way: <code>egami convert drawing.odg --page 2 --dpi 150 -o page2.png</code>.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/vector-formats.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

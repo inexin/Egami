@@ -123,6 +123,16 @@
     },
     {
       "type": "Resource",
+      "source_relative_path": "agents/Egami.VectorFormats.md",
+      "output": {
+        "resource": {
+          "relative_path": "agents/Egami.VectorFormats.md"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Resource",
       "source_relative_path": "agents/Egami.Video.Cli.md",
       "output": {
         "resource": {
@@ -22472,6 +22482,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/unicode-text.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/vector-formats.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/vector-formats.html"
         }
       },
       "version": ""
