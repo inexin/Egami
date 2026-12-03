@@ -422,7 +422,7 @@ public sealed partial class TracingTests : IDisposable
         SortedSet<string> inCode = new(NameInCode().Matches(code).Select(m => m.Groups[1].Value), StringComparer.Ordinal);
 
         string docs = File.ReadAllText(Path.Combine(root, "docs", "articles", "diagnostics.md"));
-        docs = docs[docs.IndexOf("## Tracing", StringComparison.Ordinal)..docs.IndexOf("## Catalog", StringComparison.Ordinal)];
+        docs = docs[docs.IndexOf("## Tracing", StringComparison.Ordinal)..docs.IndexOf("## Tracing in other packages", StringComparison.Ordinal)];
         List<string> inDocs = [.. NameInDocs().Matches(docs).Select(m => m.Groups[1].Value)];
 
         Assert.Equal(inDocs.Count, inDocs.Distinct(StringComparer.Ordinal).Count());

@@ -1,5 +1,6 @@
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Tracing;
 using Egami.Video.Codecs;
 using Egami.Video.Containers;
 
@@ -35,8 +36,10 @@ public sealed class VideoReader : IDisposable
     private MediaTime? _seekTarget;
     private YuvVideoFrame? _ahead;
     private readonly HashSet<MediaTime> _discard = [];
+    private readonly PackageSession? _trace;
+    private long _framesRead;
 
-    private VideoReader(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context)
+    private VideoReader(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context, PackageSession? trace)
     {
         _demuxer = demuxer;
         _context = context;
@@ -47,6 +50,12 @@ public sealed class VideoReader : IDisposable
                 : demuxer.Info.VideoTrack)
             ?? throw new UnsupportedFormatException("The file has no video track.");
         _decoder = VideoCodecs.CreateDecoder(Track, (_options.Decoder ?? VideoDecoderOptions.Default) with { Errors = _options.Errors }, context);
+        _trace = trace;
+        if (trace?.Recorded is { } activity)
+        {
+            activity.SetTag("egami.format", demuxer.Info.FormatName);
+            VideoTracer.Tag(activity, Track);
+        }
     }
 
     /// <summary>Gets what the file holds.</summary>
@@ -71,8 +80,18 @@ public sealed class VideoReader : IDisposable
     public static VideoReader Open(string path, VideoReaderOptions? options = null, MediaContext? context = null)
     {
         context ??= MediaContext.Default;
-        IDemuxer demuxer = MediaFile.OpenDemuxer(path, context);
-        return Create(demuxer, options, context);
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenDemuxer(path, context);
+            return Create(demuxer, options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Opens a video from a stream, seekable or not.</summary>
@@ -89,8 +108,18 @@ public sealed class VideoReader : IDisposable
     public static VideoReader Open(Stream stream, VideoReaderOptions? options = null, MediaContext? context = null, bool leaveOpen = false)
     {
         context ??= MediaContext.Default;
-        IDemuxer demuxer = MediaFile.OpenDemuxer(stream, context, leaveOpen);
-        return Create(demuxer, options, context);
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenDemuxer(stream, context, leaveOpen);
+            return Create(demuxer, options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Opens a video file on the thread pool. See <see cref="Open(string, VideoReaderOptions?, MediaContext?)"/>.</summary>
@@ -140,6 +169,40 @@ public sealed class VideoReader : IDisposable
     /// <returns>The frame, which the caller must dispose, or <see langword="null"/>.</returns>
     /// <exception cref="CorruptDataException">A frame cannot be decoded and <see cref="VideoReaderOptions.Errors"/> is <see cref="DecodeErrorMode.Throw"/>.</exception>
     public YuvVideoFrame? ReadFrame()
+    {
+        if (_trace is null)
+        {
+            return ReadFrameCore();
+        }
+
+        YuvVideoFrame? frame;
+        try
+        {
+            frame = ReadFrameCore();
+        }
+        catch (Exception e) when (_trace.Fail(e))
+        {
+            throw;
+        }
+
+        if (frame is not null)
+        {
+            if (_trace.NextEvent(out System.Diagnostics.Activity? activity, out double seconds))
+            {
+                activity.AddEvent(new System.Diagnostics.ActivityEvent("egami.frame", tags: new System.Diagnostics.ActivityTagsCollection
+                {
+                    ["egami.frame.index"] = _framesRead,
+                    ["egami.frame.seconds"] = seconds,
+                }));
+            }
+
+            _framesRead++;
+        }
+
+        return frame;
+    }
+
+    private YuvVideoFrame? ReadFrameCore()
     {
         if (_ahead is { } ahead)
         {
@@ -307,13 +370,18 @@ public sealed class VideoReader : IDisposable
         _decoder.Dispose();
         _demuxer.Dispose();
         _diagnostics?.Dispose();
+        if (_trace is not null)
+        {
+            _trace.Tag("egami.frames", _framesRead);
+            _trace.End();
+        }
     }
 
-    internal static VideoReader Create(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context)
+    internal static VideoReader Create(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context, PackageSession? trace = null)
     {
         try
         {
-            return new VideoReader(demuxer, options, context);
+            return new VideoReader(demuxer, options, context, trace);
         }
         catch
         {

@@ -215,6 +215,30 @@ public class Diagnostics
         Assert.Contains("Egami.Decode frame 1", lines);
     }
 
+    [Fact]
+    public void TracingPackages()
+    {
+        ConcurrentQueue<string> spans = new();
+
+        #region tracing-packages
+        // Each package has a source of its own: turn on the ones you want, with OpenTelemetry's AddSource or a listener.
+        string[] sources = [EgamiTracing.SourceName, Egami.Video.VideoTracing.SourceName, Egami.Svg.SvgTracing.SourceName, Egami.Drawing.DrawingTracing.SourceName, Egami.Fonts.FontsTracing.SourceName];
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => sources.Contains(source.Name),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity => spans.Enqueue($"{activity.OperationName} {activity.GetTagItem("egami.width")}x{activity.GetTagItem("egami.height")}"),
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        Egami.Svg.SvgDocument logo = Egami.Svg.SvgDocument.Parse("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='32'><circle cx='16' cy='16' r='12'/></svg>");
+        using Raster<Rgba8> image = logo.Rasterize<Rgba8>();
+        #endregion
+
+        Assert.Contains("Egami.Svg.Render 64x32", spans);
+        Assert.Contains("Egami.Drawing.Canvas 64x32", spans);
+    }
+
     // Stand-ins with the shape of Microsoft.Extensions.Logging and Serilog, which the samples do not reference.
     private sealed class FakeLogger
     {

@@ -135,6 +135,93 @@ These are all the names, never renamed once shipped, like the diagnostic ids:
 | Event tag | `egami.frame.seconds` | The seconds since the session opened or the last frame ended |
 | Value | `egami.not_disposed` | The `error.type` of a session never disposed |
 
+## Tracing in other packages
+
+Egami.Video, Egami.Svg, Egami.Drawing and Egami.Fonts each trace on a source of their own, so a service turns each on alone:
+add `VideoTracing.SourceName`, `SvgTracing.SourceName`, `DrawingTracing.SourceName` or `FontsTracing.SourceName` beside
+`EgamiTracing.SourceName`. They follow the same rules: nothing is started or allocated while nobody listens, a call made inside
+another call of the same source is part of it, sessions never become `Activity.Current`, a failure sets status `Error`,
+`error.type` and an exception event, and a session never disposed ends as `egami.not_disposed`. An Egami activity started
+inside one of theirs (the `Egami.Apply` of a frame, say) is its child.
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-packages)]
+
+### Egami.Video
+
+`VideoReader`, `VideoWriter`, `AudioReader` and `AudioWriter` are sessions from `Open` or `Create` to `Dispose`. `MediaFile.Remux`
+and `Transcode` (the audio filters' jobs included) and `VideoEdit.Render` are one activity each, with an `egami.track` event per
+track; the readers and writers they use inside start none. Packet events are recorded only when the listener asks for all data,
+up to 100 per writer.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Video.Read` | A `VideoReader` session |
+| Activity | `Egami.Video.Write` | A `VideoWriter` session |
+| Activity | `Egami.Video.AudioRead` | An `AudioReader` session |
+| Activity | `Egami.Video.AudioWrite` | An `AudioWriter` session |
+| Activity | `Egami.Video.Remux` | A `MediaFile.Remux` |
+| Activity | `Egami.Video.Transcode` | A `MediaFile.Transcode` or audio filter job |
+| Activity | `Egami.Video.Render` | A `VideoEdit.Render` |
+| Tag | `egami.format` | The container's name, such as `Matroska` (the input's, for a remux or transcode) |
+| Tag | `egami.codec` | The codec id of the track read or written |
+| Tag | `egami.width` | The picture's width in pixels |
+| Tag | `egami.height` | The picture's height in pixels |
+| Tag | `egami.sample_rate` | The audio's samples per second |
+| Tag | `egami.channels` | The audio's channels |
+| Tag | `egami.frames` | The frames read or written |
+| Tag | `egami.packets` | The packets a remux or transcode wrote; on an `egami.track` event, the packets of that track |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Event | `egami.frame` | A `VideoReader` handed out a frame |
+| Event tag | `egami.frame.index` | The frame's index, from 0 |
+| Event tag | `egami.frame.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.packet` | A `VideoWriter`'s encoder made a video packet |
+| Event tag | `egami.packet.index` | The packet's index, from 0 |
+| Event tag | `egami.packet.bytes` | The packet's size |
+| Event tag | `egami.packet.keyframe` | Whether the packet starts a keyframe |
+| Event tag | `egami.packet.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.track` | One track of a remux, transcode or render |
+| Event tag | `egami.track.number` | The track's number |
+| Event tag | `egami.track.kind` | `video`, `audio`, `subtitle` or `other` |
+| Value | `egami.not_disposed` | The `error.type` of a session never disposed |
+
+### Egami.Svg
+
+`SvgDocument.Draw` (both overloads) and `Rasterize` are one activity each.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Svg.Render` | A document or element drawn or rasterized |
+| Tag | `egami.width` | The canvas's or raster's width in pixels |
+| Tag | `egami.height` | The canvas's or raster's height in pixels |
+| Tag | `error.type` | The exception's type |
+
+### Egami.Drawing
+
+A `RasterCanvas` is a session from its creation to `Dispose`; draws that throw do not mark it. `Raster.Trace` and `TraceAsync`
+are one activity each.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Drawing.Canvas` | A `RasterCanvas` session |
+| Activity | `Egami.Drawing.Trace` | A bitmap trace |
+| Tag | `egami.width` | The canvas's or raster's width in pixels |
+| Tag | `egami.height` | The canvas's or raster's height in pixels |
+| Tag | `egami.trace.mode` | The `TraceMode`, such as `Color` |
+| Tag | `egami.shapes` | The shapes a trace made |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Value | `egami.not_disposed` | The `error.type` of a canvas never disposed |
+
+### Egami.Fonts
+
+Each `Paragraph.Layout` is one activity; shaping and single glyphs are not traced.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Fonts.Layout` | A paragraph laid out |
+| Tag | `egami.characters` | The paragraph's length in UTF-16 characters |
+| Tag | `egami.lines` | The lines laid out |
+| Tag | `error.type` | The exception's type |
+
 ## Catalog
 
 <!-- tests/Egami.Tests/DiagnosticsCatalogTests.cs checks this table against the ids in src/Egami, one to one. -->

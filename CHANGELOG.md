@@ -33,6 +33,9 @@ CorelDRAW drawings.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 
+- Tracing on an activity source of its own, "Egami.Fonts" (`FontsTracing.SourceName`): each `Paragraph.Layout` is one
+  `Egami.Fonts.Layout` activity, tagged with `egami.characters` and `egami.lines`. Nothing is started or allocated while nobody
+  listens.
 - `ParagraphStyle.EllipsisPosition` says where the ellipsis cuts the last line kept by `MaxLines` or `MaxHeight`: at its
   `End` (the default, unchanged), at its `Start`, in its `Middle`, or before a path's file name (`Path`, as Windows
   `DT_PATH_ELLIPSIS` cuts). The last three show the end of the text, back to the last hard break at most, and fill the width
@@ -122,6 +125,14 @@ Variable subsets.
   it. TrueType subsets, static, variable or pinned, are a byte per glyph or so smaller as TTF (Noto Serif's variable subset for Latin-1:
   89,888 bytes, was 90,156; pyftsubset with `--notdef-outline` 90,020); WOFF2 transforms glyf and is unchanged by the
   padding.
+
+## Egami.Drawing and Egami.Svg 1.6.0 (unreleased)
+
+- Tracing on activity sources of their own, "Egami.Drawing" (`DrawingTracing.SourceName`) and "Egami.Svg"
+  (`SvgTracing.SourceName`). A `RasterCanvas` is an `Egami.Drawing.Canvas` session from its creation to `Dispose`, tagged with
+  its size, which never becomes `Activity.Current`; `Raster.Trace` and `TraceAsync` are one `Egami.Drawing.Trace` activity
+  each, tagged with the size, `egami.trace.mode` and `egami.shapes`; `SvgDocument.Draw` and `Rasterize` are one
+  `Egami.Svg.Render` activity each, tagged with the size. Nothing is started or allocated while nobody listens.
 
 ## Egami 1.6.0 (unreleased)
 
@@ -827,6 +838,13 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
 
 An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
+- Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
+  `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
+  `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`
+  event per frame and a writer an `egami.packet` event per video packet, up to 100, when the listener asks for all data.
+  `MediaFile.Remux` and `Transcode` and `VideoEdit.Render` are one activity each (`Egami.Video.Remux`, `Transcode`, `Render`)
+  with an `egami.track` event per track giving its packets. Sessions never become `Activity.Current`; a failure marks the
+  activity, and a session never disposed ends as `egami.not_disposed`. Nothing is started or allocated while nobody listens.
 - **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
   prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
   there, with the same pictures.

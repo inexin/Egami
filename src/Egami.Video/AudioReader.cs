@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
+using Egami.Tracing;
 using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs;
 using Egami.Video.Containers;
@@ -28,8 +29,10 @@ public sealed class AudioReader : IDisposable
     private MediaTime? _emittedEnd;
     private bool _endOfStream;
     private bool _flushed;
+    private readonly PackageSession? _trace;
+    private long _framesRead;
 
-    private AudioReader(IDemuxer demuxer, AudioReaderOptions? options, MediaContext context)
+    private AudioReader(IDemuxer demuxer, AudioReaderOptions? options, MediaContext context, PackageSession? trace)
     {
         _demuxer = demuxer;
         _context = context;
@@ -60,6 +63,12 @@ public sealed class AudioReader : IDisposable
         _decoder = AudioCodecs.CreateDecoder(Track, decoderOptions, context);
         SampleRate = _options.SampleRate ?? Track.SampleRate;
         Layout = _options.Layout ?? downmix ?? Track.EffectiveLayout;
+        _trace = trace;
+        if (trace?.Recorded is { } activity)
+        {
+            activity.SetTag("egami.format", demuxer.Info.FormatName);
+            VideoTracer.Tag(activity, Track);
+        }
     }
 
     /// <summary>Gets what the file holds.</summary>
@@ -90,7 +99,17 @@ public sealed class AudioReader : IDisposable
     public static AudioReader Open(string path, AudioReaderOptions? options = null, MediaContext? context = null)
     {
         context ??= MediaContext.Default;
-        return Create(MediaFile.OpenDemuxer(path, context), options, context);
+        PackageSession? trace = VideoTracer.Session(VideoTracer.AudioRead);
+        try
+        {
+            return Create(MediaFile.OpenDemuxer(path, context), options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Opens audio from a stream, seekable or not.</summary>
@@ -105,7 +124,17 @@ public sealed class AudioReader : IDisposable
     public static AudioReader Open(Stream stream, AudioReaderOptions? options = null, MediaContext? context = null, bool leaveOpen = false)
     {
         context ??= MediaContext.Default;
-        return Create(MediaFile.OpenDemuxer(stream, context, leaveOpen), options, context);
+        PackageSession? trace = VideoTracer.Session(VideoTracer.AudioRead);
+        try
+        {
+            return Create(MediaFile.OpenDemuxer(stream, context, leaveOpen), options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Reads the next frame, or returns <see langword="null"/> at the end.</summary>
@@ -117,6 +146,29 @@ public sealed class AudioReader : IDisposable
     /// <param name="frame">The frame, which the caller must dispose.</param>
     /// <returns>Whether a frame was read; <see langword="false"/> at the end.</returns>
     public bool TryRead([NotNullWhen(true)] out AudioFrame? frame)
+    {
+        if (_trace is null)
+        {
+            return TryReadCore(out frame);
+        }
+
+        try
+        {
+            if (!TryReadCore(out frame))
+            {
+                return false;
+            }
+        }
+        catch (Exception e) when (_trace.Fail(e))
+        {
+            throw;
+        }
+
+        _framesRead++;
+        return true;
+    }
+
+    private bool TryReadCore([NotNullWhen(true)] out AudioFrame? frame)
     {
         while (true)
         {
@@ -183,13 +235,18 @@ public sealed class AudioReader : IDisposable
         _resampler?.Dispose();
         _demuxer.Dispose();
         _diagnostics?.Dispose();
+        if (_trace is not null)
+        {
+            _trace.Tag("egami.frames", _framesRead);
+            _trace.End();
+        }
     }
 
-    internal static AudioReader Create(IDemuxer demuxer, AudioReaderOptions? options, MediaContext context)
+    internal static AudioReader Create(IDemuxer demuxer, AudioReaderOptions? options, MediaContext context, PackageSession? trace = null)
     {
         try
         {
-            return new AudioReader(demuxer, options, context);
+            return new AudioReader(demuxer, options, context, trace);
         }
         catch
         {
