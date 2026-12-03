@@ -605,7 +605,7 @@ internal sealed class CmxReader
         int width = BinaryPrimitives.ReadInt32LittleEndian(span[18..]), height = BinaryPrimitives.ReadInt32LittleEndian(span[22..]);
         int bpp = BinaryPrimitives.ReadUInt16LittleEndian(span[28..]);
         int imageSize = BinaryPrimitives.ReadInt32LittleEndian(span[34..]);
-        int rows = Math.Abs(height);
+        int rows = height == int.MinValue ? 0 : Math.Abs(height);
         if (bpp != 1 || width <= 0 || rows == 0 || width > 4096 || rows > 4096)
         {
             return null;

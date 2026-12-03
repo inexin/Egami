@@ -266,7 +266,7 @@ internal sealed class CdrImage
         int bpp = data.U16();
         data.Skip(4);
         uint size = data.U32();
-        height = Math.Abs(height);
+        height = height == int.MinValue ? 0 : Math.Abs(height);
         if (bpp != 1 || width <= 0 || height <= 0 || width > 4096 || height > 4096)
         {
             throw new NotSupportedException("the pattern is not a 1-bit image of a sensible size");
