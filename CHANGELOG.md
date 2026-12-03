@@ -171,6 +171,12 @@ Variable subsets.
   before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+- Tracing covers decoder and encoder sessions: `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental` start an
+  `Egami.Decode` activity and `RasterEncoder.Create` an `Egami.Encode` activity on the "Egami" source, each running to
+  `Dispose` with the format, size, frames, rows and bytes as tags and one `egami.frame` event per frame (up to 100). A session's
+  activity never becomes `Activity.Current`; a call that throws marks it failed, and a session never disposed ends as
+  `egami.not_disposed`. The decoders and encoders inside `Load`, `Save` and `Transcode` start none, and nothing is started or
+  allocated while nobody listens.
 - Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
   chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
   affected.

@@ -78,9 +78,9 @@ are found on the finalizer thread after the call has ended; see [Memory and thre
 
 ## Tracing
 
-Egami times its loads, probes, saves and transcodes as `System.Diagnostics.Activity` spans on the activity source named by
-`EgamiTracing.SourceName` ("Egami"), so they show up in OpenTelemetry traces and in any `ActivityListener`. While nobody listens,
-nothing is started or allocated.
+Egami times its loads, probes, saves, transcodes and decoder and encoder sessions as `System.Diagnostics.Activity` spans on the
+activity source named by `EgamiTracing.SourceName` ("Egami"), so they show up in OpenTelemetry traces and in any
+`ActivityListener`. While nobody listens, nothing is started or allocated.
 
 [!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing)]
 
@@ -90,17 +90,50 @@ nothing is started or allocated.
 | `Probe` and `ProbeAsync` | `Egami.Probe` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
 | `Save`, `SaveAsync`, `SaveAll` and `SaveAllAsync` | `Egami.Save` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `SaveAll` |
 | `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
+| `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental`, until `Dispose` | `Egami.Decode` | `egami.format`, `egami.width`, `egami.height` (as decoded), `egami.frames` started, `egami.rows` read or skipped, `egami.incremental` |
+| `RasterEncoder.Create`, until `Dispose` | `Egami.Encode` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` and `egami.rows` written |
 
-- **Bytes.** `egami.bytes` is the bytes read (loads, probes, transcodes) or written (saves), when the stream can seek.
+- **Bytes.** `egami.bytes` is the bytes read (loads, probes, transcodes, decoders) or written (saves, encoders), when the stream
+  can seek; for an incremental decoder, the bytes appended.
 - **Errors.** A call that throws sets the activity's status to `Error`, its `error.type` tag to the exception's type and adds the
-  exception as an event, as OpenTelemetry's conventions ask.
+  exception as an event, as OpenTelemetry's conventions ask. In a session, any call that throws (a `ReadRows`, an `Append`, a
+  `WriteFrame`) marks the session's activity.
 - **One span per call.** A call that runs another of the same kind (a `Load` of a path loading its stream, a `LoadAll` loading
   each page, a `ConvertColorTo` load) is one activity. A transcode that has to load the whole image (for `Trim`, say) holds an
-  `Egami.Load` and an `Egami.Save` inside its `Egami.Transcode`.
-- **Not traced.** `RasterDecoder` and `RasterEncoder` sessions, which the caller drives row by row, and operations (`Apply`,
-  `Derive`) start no activity; time them in your own span.
+  `Egami.Load` and an `Egami.Save` inside its `Egami.Transcode`. The decoders and encoders that `Load`, `Save` and `Transcode`
+  use inside start no `Egami.Decode` or `Egami.Encode` of their own.
+- **Sessions.** A decoder's or encoder's activity starts at `Open` or `Create`, under the activity current then, and stops at
+  `Dispose`. It never becomes `Activity.Current`, so what the app starts while the session is open is not nested in it. Each
+  frame finished adds an `egami.frame` event with its `egami.frame.index` and `egami.frame.seconds` (the time since the session
+  opened or the last frame ended), up to 100 events per session; `egami.frames` still counts them all. A session that is never
+  disposed is ended when the garbage collector finds it, with status `Error` and `error.type` `egami.not_disposed`.
+- **Not traced.** Operations (`Apply`, `Derive`) start no activity; time them in your own span.
 
-The activity and tag names are never renamed once shipped, like the diagnostic ids.
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-sessions)]
+
+These are all the names, never renamed once shipped, like the diagnostic ids:
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Load` | A load |
+| Activity | `Egami.Probe` | A probe |
+| Activity | `Egami.Save` | A save |
+| Activity | `Egami.Transcode` | A transcode |
+| Activity | `Egami.Decode` | A `RasterDecoder` session |
+| Activity | `Egami.Encode` | A `RasterEncoder` session |
+| Tag | `egami.format` | The format's name, such as `PNG` |
+| Tag | `egami.width` | The width in pixels |
+| Tag | `egami.height` | The height in pixels |
+| Tag | `egami.frames` | The frames loaded, saved, started or written |
+| Tag | `egami.images` | The images of a `LoadAll` or `SaveAll` |
+| Tag | `egami.bytes` | The bytes read or written |
+| Tag | `egami.rows` | The rows a session read, skipped or wrote |
+| Tag | `egami.incremental` | Whether a decoder takes its bytes by `Append` |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Event | `egami.frame` | A session's frame ended |
+| Event tag | `egami.frame.index` | The frame's index, from 0 |
+| Event tag | `egami.frame.seconds` | The seconds since the session opened or the last frame ended |
+| Value | `egami.not_disposed` | The `error.type` of a session never disposed |
 
 ## Catalog
 
