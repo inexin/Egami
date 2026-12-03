@@ -180,6 +180,10 @@
   items:
     - name: Windows metafiles
       href: guides/metafiles.md
+- name: Egami.VectorFormats
+  items:
+    - name: Vector drawings (ODG)
+      href: guides/vector-formats.md
 - name: Egami.Formats.Extended
   items:
     - name: Developing camera RAW

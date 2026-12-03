@@ -262,6 +262,39 @@ The activity and tag names are never renamed once shipped, like the diagnostic i
 | `Metafile.TextApproximated` | Warning | An EMF+ DrawString has no layout width; its text is aligned from its origin instead (Egami.Metafiles) |
 | `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels; it is not drawn (design question 12) (Egami.Metafiles) |
 | `Metafile.TruncatedRecord` | Warning | A record claims more bytes than the file or its EMF+ comment holds; reading stops there and the records before it are played (Egami.Metafiles) |
+| `Odg.ConnectorRoute` | Warning | A connector stores no route (`svg:d`); it is drawn as a straight line between its ends (Egami.VectorFormats) |
+| `Odg.ControlSkipped` | Warning | A form control is not drawn; it was left out (Egami.VectorFormats) |
+| `Odg.CustomShapeFallback` | Warning | A custom shape's enhanced geometry has no path that can be evaluated; it is drawn as its box (Egami.VectorFormats) |
+| `Odg.EmptyShape` | Warning | A polyline, polygon or path has too few points or no path data that reads; it was left out (Egami.VectorFormats) |
+| `Odg.ExternalPicture` | Warning | A picture is linked from outside the drawing; linked files are never read, so it was left out (Egami.VectorFormats) |
+| `Odg.ExtrusionSkipped` | Warning | A custom shape's 3D extrusion is not drawn; the shape is drawn flat (Egami.VectorFormats) |
+| `Odg.FillFallback` | Warning | A gradient, hatch or bitmap fill names a definition that is missing or broken; the shape is filled with its fill colour (Egami.VectorFormats) |
+| `Odg.FillUnknown` | Warning | A fill kind (`draw:fill`) is not one ODF defines; the shape is not filled (Egami.VectorFormats) |
+| `Odg.FloatingFrameSkipped` | Warning | A floating frame (a linked document) is not drawn; it was left out (Egami.VectorFormats) |
+| `Odg.FontSubstituted` | Warning | A font face is not installed; a metric-compatible or generic face was used, or, with no font at all, its text was not drawn (Egami.VectorFormats) |
+| `Odg.FontworkSkipped` | Warning | Fontwork (text set on a custom shape's path) is laid out as ordinary text (Egami.VectorFormats) |
+| `Odg.FormsSkipped` | Warning | A page's form definitions are not drawn; their controls were left out (Egami.VectorFormats) |
+| `Odg.ImageBullet` | Warning | A list uses picture bullets; they are drawn as round bullets (Egami.VectorFormats) |
+| `Odg.MarkerMissing` | Warning | A line end (`draw:marker`) is not in the styles or cannot be read; the line has no end there (Egami.VectorFormats) |
+| `Odg.MediaSkipped` | Warning | Media (`draw:plugin`) without a picture of it was left out (Egami.VectorFormats) |
+| `Odg.MonoPicture` | Warning | A black and white picture (`draw:color-mode` mono) is drawn in greys (Egami.VectorFormats) |
+| `Odg.ObjectSkipped` | Warning | An embedded object (a chart, a formula) has no replacement picture in the file; it was left out (Egami.VectorFormats) |
+| `Odg.PageSize` | Warning | A page layout gives no usable page size; the page is A4 (Egami.VectorFormats) |
+| `Odg.PictureAdjustment` | Warning | A picture's luminance, contrast, colour or gamma adjustment is not applied; the picture is drawn as stored (Egami.VectorFormats) |
+| `Odg.PictureMissing` | Warning | A picture the drawing names is not in the package; it was left out (Egami.VectorFormats) |
+| `Odg.PictureSkipped` | Warning | A picture could not be read (broken data, an unknown format); it was left out (Egami.VectorFormats) |
+| `Odg.Scene3dSkipped` | Warning | A 3D scene is not drawn, as the file stores no picture of it; it was left out (Egami.VectorFormats) |
+| `Odg.ShapeSkipped` | Warning | A shape of a kind this package does not draw was left out (Egami.VectorFormats) |
+| `Odg.SoftEdgeSkipped` | Warning | A soft edge (`loext:softedge-radius`) is not drawn; the shape keeps its hard edge (Egami.VectorFormats) |
+| `Odg.StyleMissing` | Warning | A dash or transparency gradient a style names is not in the styles; the line is drawn solid, or the fill without it (Egami.VectorFormats) |
+| `Odg.TableSkipped` | Warning | A table in a drawing is not drawn; it was left out (Egami.VectorFormats) |
+| `Odg.TextOutline` | Warning | Outlined text (`style:text-outline`) is drawn filled (Egami.VectorFormats) |
+| `Odg.TextScale` | Warning | Runs of one paragraph with different character widths (`style:text-scale`) are drawn at the first run's width (Egami.VectorFormats) |
+| `Odg.ThumbnailShapeSkipped` | Warning | A page thumbnail shape (handout and notes views) was left out (Egami.VectorFormats) |
+| `Odg.ThumbnailSkipped` | Warning | The package's thumbnail could not be read; `VectorDrawing.Thumbnail` is null (Egami.VectorFormats) |
+| `Odg.TileOffset` | Warning | A bitmap fill's offset rows or columns (`draw:tile-repeat-offset`) are tiled in a plain grid (Egami.VectorFormats) |
+| `Odg.TooDeep` | Warning | Groups nest deeper than 64; the shapes below were left out (Egami.VectorFormats) |
+| `Odg.VerticalText` | Warning | Vertical text (`style:writing-mode` tb-rl) is laid out horizontally (Egami.VectorFormats) |
 | `Operation.ChainPlanned` | Info | The planner changed a chain: a crop fused into a resize, color steps fused, a no-op draw dropped |
 | `Operation.GainMapDropped` | Warning | A step changed pixel values, or moved them in a way the gain map cannot follow; the gain map was dropped and the image saves as SDR only |
 | `Parallel.Bands` | Debug | How many bands and threads a parallel decode or encode uses |

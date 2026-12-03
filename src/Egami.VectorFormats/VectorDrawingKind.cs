@@ -1,0 +1,17 @@
+namespace Egami.VectorFormats;
+
+/// <summary>What kind of file a <see cref="VectorDrawing"/> was read from.</summary>
+/// <example>
+/// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="load"/>
+/// </example>
+public enum VectorDrawingKind
+{
+    /// <summary>An OpenDocument drawing (.odg), a ZIP package.</summary>
+    Odg = 0,
+
+    /// <summary>An OpenDocument drawing template (.otg), a ZIP package.</summary>
+    Otg = 1,
+
+    /// <summary>A flat OpenDocument drawing (.fodg), one XML file.</summary>
+    Fodg = 2,
+}

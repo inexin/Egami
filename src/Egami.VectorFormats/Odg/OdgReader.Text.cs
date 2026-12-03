@@ -1,0 +1,576 @@
+using System.Globalization;
+using System.Text;
+using System.Xml.Linq;
+
+using Egami.Drawing;
+using Egami.Fonts.Layout;
+using Egami.Pixels;
+using Egami.VectorFormats.Odf;
+
+using static Egami.VectorFormats.Odf.OdfNames;
+
+namespace Egami.VectorFormats.Odg;
+
+/// <summary>Text in shapes (ODF 1.3 Part 3, 5 and 6): paragraphs, headings, lists, spans, links, spaces, tabs, breaks and fields.</summary>
+internal sealed partial class OdgReader
+{
+    /// <summary>The font size when no style gives one, as LibreOffice Draw's default.</summary>
+    private const float DefaultFontSize = 18;
+
+    /// <summary>The deepest lists and spans may nest.</summary>
+    private const int MaxTextDepth = 32;
+
+    /// <summary>
+    /// The text of a shape, laid out in <paramref name="area"/> of its box less the style's padding; null when it holds no text.
+    /// The style is <paramref name="owner"/>'s (a frame holding a text box) or <paramref name="element"/>'s own.
+    /// </summary>
+    private OdgText? Text(XElement element, int scope, RectF area, XElement? owner = null)
+    {
+        if (!element.Elements().Any(e => e.Name.Namespace == TextNs))
+        {
+            return null;
+        }
+
+        (string family, string? styleName) = StyleOf(owner ?? element);
+        IReadOnlyDictionary<XName, string> graphic = _styles.Properties(scope, family, styleName, StyleNs + "graphic-properties");
+        TextScope text = new(
+            scope,
+            _styles.Properties(scope, family, styleName, StyleNs + "text-properties"),
+            _styles.Properties(scope, family, styleName, StyleNs + "paragraph-properties"),
+            _styles.StyleElement(scope, family, styleName, TextNs + "list-style"));
+
+        OdgText result = new();
+        Walk(element, text, result.Paragraphs, level: -1, listStyle: null, depth: 0);
+        if (!result.Paragraphs.Exists(p => p.Runs.Exists(r => !string.IsNullOrWhiteSpace(r.Text)) || p.Label is not null))
+        {
+            return null;
+        }
+
+        float Padding(string side) => (float)Math.Max(0, graphic.Length(FoNs, "padding-" + side) ?? graphic.Length(FoNs, "padding") ?? 0);
+        float left = Padding("left"), top = Padding("top"), right = Padding("right"), bottom = Padding("bottom");
+        result.Area = new RectF(area.X + left, area.Y + top, Math.Max(0, area.Width - left - right), Math.Max(0, area.Height - top - bottom));
+        result.VerticalAlign = graphic.Get(DrawNs, "textarea-vertical-align") ?? "top";
+        result.HorizontalAlign = graphic.Get(DrawNs, "textarea-horizontal-align") ?? "justify";
+        result.Wrap = graphic.Get(DrawNs, "auto-grow-width") != "true" && graphic.Get(FoNs, "wrap-option") != "no-wrap";
+        if (graphic.Get(StyleNs, "writing-mode") is "tb-rl" or "tb-lr" or "tb")
+        {
+            _report.Warn("Odg.VerticalText", "Vertical text (style:writing-mode tb-rl) is laid out horizontally.");
+        }
+
+        return result;
+    }
+
+    /// <summary>The text defaults of a shape: its style's text and paragraph properties and its list style.</summary>
+    private sealed record TextScope(int Scope, IReadOnlyDictionary<XName, string> Text, IReadOnlyDictionary<XName, string> Paragraph, XElement? ListStyle);
+
+    private void Walk(XElement container, TextScope shape, List<OdgParagraph> paragraphs, int level, XElement? listStyle, int depth)
+    {
+        if (depth > MaxTextDepth)
+        {
+            return;
+        }
+
+        foreach (XElement child in container.Elements())
+        {
+            Count();
+            if (child.Name == TextNs + "p" || child.Name == TextNs + "h")
+            {
+                paragraphs.Add(Paragraph(child, shape, level, listStyle, number: null));
+            }
+            else if (child.Name == TextNs + "list")
+            {
+                List(child, shape, paragraphs, level, listStyle, depth + 1);
+            }
+            else if (child.Name == TextNs + "section" || child.Name == TextNs + "soft-page-break")
+            {
+                Walk(child, shape, paragraphs, level, listStyle, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>A list's items, one level deeper, in its own list style or the one around it.</summary>
+    private void List(XElement list, TextScope shape, List<OdgParagraph> paragraphs, int level, XElement? listStyle, int depth)
+    {
+        if (depth > MaxTextDepth)
+        {
+            return;
+        }
+
+        XElement? style = _styles.ListStyle(shape.Scope, list.Attr(TextNs, "style-name")) ?? listStyle ?? shape.ListStyle;
+        int itemLevel = level + 1;
+        int number = 0;
+        foreach (XElement item in list.Elements())
+        {
+            bool header = item.Name == TextNs + "list-header";
+            if (!header && item.Name != TextNs + "list-item")
+            {
+                continue;
+            }
+
+            if (!header)
+            {
+                number = OdfUnits.Int(item.Attr(TextNs, "start-value")) is { } start ? start : number + 1;
+            }
+
+            bool first = true;
+            foreach (XElement inner in item.Elements())
+            {
+                Count();
+                if (inner.Name == TextNs + "p" || inner.Name == TextNs + "h")
+                {
+                    paragraphs.Add(Paragraph(inner, shape, itemLevel, style, first && !header ? number : null));
+                    first = false;
+                }
+                else if (inner.Name == TextNs + "list")
+                {
+                    List(inner, shape, paragraphs, itemLevel, style, depth + 1);
+                    first = false;
+                }
+            }
+        }
+    }
+
+    private OdgParagraph Paragraph(XElement p, TextScope shape, int level, XElement? listStyle, int? number)
+    {
+        string? styleName = p.Attr(TextNs, "style-name");
+        Dictionary<XName, string> paragraphProps = new(shape.Paragraph);
+        foreach ((XName key, string value) in _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "paragraph-properties"))
+        {
+            paragraphProps[key] = value;
+        }
+
+        Dictionary<XName, string> textProps = new(shape.Text);
+        foreach ((XName key, string value) in _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "text-properties"))
+        {
+            textProps[key] = value;
+        }
+
+        OdgRunStyle style = RunStyle(textProps, DefaultFontSize);
+        OdgParagraph paragraph = new()
+        {
+            Style = style,
+            Align = paragraphProps.Get(FoNs, "text-align") switch
+            {
+                "center" => TextAlign.Center,
+                "end" => TextAlign.End,
+                "right" => TextAlign.Right,
+                "left" => TextAlign.Left,
+                "justify" => TextAlign.Justify,
+                _ => TextAlign.Start,
+            },
+            MarginLeft = (float)(paragraphProps.Length(FoNs, "margin-left") ?? 0),
+            MarginRight = (float)(paragraphProps.Length(FoNs, "margin-right") ?? 0),
+            Indent = (float)(paragraphProps.Length(FoNs, "text-indent") ?? 0),
+            SpaceBefore = (float)Math.Max(0, paragraphProps.Length(FoNs, "margin-top") ?? 0),
+            SpaceAfter = (float)Math.Max(0, paragraphProps.Length(FoNs, "margin-bottom") ?? 0),
+            LineSpacing = (float)(paragraphProps.Length(StyleNs, "line-spacing") ?? 0),
+            LineAtLeast = (float?)paragraphProps.Length(StyleNs, "line-height-at-least"),
+        };
+
+        if (paragraphProps.Get(FoNs, "line-height") is { } lineHeight)
+        {
+            if (lineHeight.EndsWith('%'))
+            {
+                paragraph.LineMultiple = OdfUnits.Percent(lineHeight) is { } percent && percent > 0 ? (float)(percent / 100) : null;
+            }
+            else if (OdfUnits.Length(lineHeight) is { } fixedHeight && fixedHeight > 0)
+            {
+                paragraph.LineFixed = (float)fixedHeight;
+            }
+        }
+
+        if (level >= 0)
+        {
+            ListLabel(paragraph, listStyle, level, number, textProps, paragraphProps);
+        }
+
+        Runs(p, shape.Scope, textProps, style.Size, paragraph.Runs, 0);
+        return paragraph;
+    }
+
+    /// <summary>A list item's bullet or number, its style and where it goes, from the list style's level.</summary>
+    private void ListLabel(OdgParagraph paragraph, XElement? listStyle, int level, int? number, Dictionary<XName, string> textProps, Dictionary<XName, string> paragraphProps)
+    {
+        XElement? levelStyle = listStyle?.Elements().FirstOrDefault(e => (OdfUnits.Int(e.Attr(TextNs, "level")) ?? 1) == level + 1)
+            ?? listStyle?.Elements().LastOrDefault();
+        if (levelStyle is null)
+        {
+            return;
+        }
+
+        // Where the label and the text start: the level's label alignment (ODF 1.2 and later) or its space-before.
+        XElement? properties = levelStyle.Element(StyleNs + "list-level-properties");
+        XElement? alignment = properties?.Element(StyleNs + "list-level-label-alignment");
+        bool ownMargin = paragraphProps.ContainsKey(FoNs + "margin-left");
+        if (alignment is not null)
+        {
+            float margin = (float)(OdfUnits.Length(alignment.Attr(FoNs, "margin-left")) ?? 0);
+            float indent = (float)(OdfUnits.Length(alignment.Attr(FoNs, "text-indent")) ?? 0);
+            if (!ownMargin)
+            {
+                paragraph.MarginLeft = margin;
+                paragraph.Indent = 0;
+                paragraph.LabelIndent = margin + indent;
+            }
+            else
+            {
+                paragraph.LabelIndent = paragraph.MarginLeft + paragraph.Indent;
+                paragraph.Indent = 0;
+            }
+        }
+        else if (properties is not null)
+        {
+            float before = (float)(OdfUnits.Length(properties.Attr(TextNs, "space-before")) ?? 0);
+            float width = (float)(OdfUnits.Length(properties.Attr(TextNs, "min-label-width")) ?? 0);
+            paragraph.LabelIndent = paragraph.MarginLeft + before;
+            if (!ownMargin)
+            {
+                paragraph.MarginLeft += before + width;
+            }
+        }
+        else
+        {
+            paragraph.LabelIndent = paragraph.MarginLeft + paragraph.Indent;
+        }
+
+        if (number is null)
+        {
+            return;
+        }
+
+        Dictionary<XName, string> labelProps = new(textProps);
+        OdgStyles.Merge(labelProps, levelStyle.Element(StyleNs + "text-properties"));
+        float size = RunStyle(textProps, DefaultFontSize).Size;
+        if (levelStyle.Name.LocalName == "list-level-style-bullet")
+        {
+            string bullet = levelStyle.Attr(TextNs, "bullet-char") ?? "\u2022";
+            if (bullet.Length == 0)
+            {
+                return;
+            }
+
+            // A bullet's size is a share of the text's (text:bullet-relative-size).
+            if (OdfUnits.Percent(levelStyle.Attr(TextNs, "bullet-relative-size")) is { } relative && relative > 0)
+            {
+                labelProps[FoNs + "font-size"] = (size * relative / 100).ToString("0.###", CultureInfo.InvariantCulture) + "pt";
+            }
+
+            paragraph.Label = bullet;
+        }
+        else if (levelStyle.Name.LocalName == "list-level-style-number")
+        {
+            string format = levelStyle.Attr(StyleNs, "num-format") ?? "1";
+            if (format.Length == 0)
+            {
+                return;
+            }
+
+            paragraph.Label = levelStyle.Attr(StyleNs, "num-prefix") + Numeral(number.Value, format) + levelStyle.Attr(StyleNs, "num-suffix");
+        }
+        else
+        {
+            if (levelStyle.Name.LocalName == "list-level-style-image")
+            {
+                _report.Warn("Odg.ImageBullet", "Picture bullets are drawn as round bullets.");
+                paragraph.Label = "\u2022";
+            }
+            else
+            {
+                return;
+            }
+        }
+
+        paragraph.LabelStyle = RunStyle(labelProps, size);
+    }
+
+    /// <summary>A list number in a style:num-format: 1, a, A, i or I.</summary>
+    private static string Numeral(int value, string format)
+    {
+        switch (format)
+        {
+            case "a" or "A":
+                {
+                    if (value <= 0)
+                    {
+                        return value.ToString(CultureInfo.InvariantCulture);
+                    }
+
+                    StringBuilder letters = new();
+                    int n = value;
+                    while (n > 0 && letters.Length < 16)
+                    {
+                        n--;
+                        letters.Insert(0, (char)((format == "a" ? 'a' : 'A') + (n % 26)));
+                        n /= 26;
+                    }
+
+                    return letters.ToString();
+                }
+
+            case "i" or "I":
+                {
+                    if (value is <= 0 or >= 4000)
+                    {
+                        return value.ToString(CultureInfo.InvariantCulture);
+                    }
+
+                    ReadOnlySpan<int> values = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+                    string[] numerals = ["m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"];
+                    StringBuilder roman = new();
+                    int n = value;
+                    for (int i = 0; i < values.Length; i++)
+                    {
+                        while (n >= values[i])
+                        {
+                            roman.Append(numerals[i]);
+                            n -= values[i];
+                        }
+                    }
+
+                    return format == "I" ? roman.ToString().ToUpperInvariant() : roman.ToString();
+                }
+
+            default:
+                return value.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>The runs of a paragraph or span: text, spaces, tabs, breaks, spans, links and fields, each in its resolved style.</summary>
+    private void Runs(XElement container, int scope, Dictionary<XName, string> props, float parentSize, List<OdgRun> runs, int depth)
+    {
+        if (depth > MaxTextDepth)
+        {
+            return;
+        }
+
+        OdgRunStyle style = RunStyle(props, parentSize);
+        foreach (XNode node in container.Nodes())
+        {
+            if (node is XText text)
+            {
+                // Runs of white space in ODF text collapse to one space (ODF 1.3 Part 3, 6.1.2).
+                Add(Collapse(text.Value), style);
+                continue;
+            }
+
+            if (node is not XElement child)
+            {
+                continue;
+            }
+
+            Count();
+            if (child.Name.Namespace != TextNs)
+            {
+                continue;
+            }
+
+            switch (child.Name.LocalName)
+            {
+                case "s":
+                    Add(new string(' ', Math.Clamp(OdfUnits.Int(child.Attr(TextNs, "c")) ?? 1, 1, 1000)), style);
+                    break;
+                case "tab":
+                    Add("\t", style);
+                    break;
+                case "line-break":
+                    Add("\u2028", style);
+                    break;
+                case "span":
+                case "a":
+                    {
+                        Dictionary<XName, string> spanProps = props;
+                        if (child.Attr(TextNs, "style-name") is { } spanStyle)
+                        {
+                            spanProps = new Dictionary<XName, string>(props);
+                            foreach ((XName key, string value) in _styles.Own(scope, "text", spanStyle, StyleNs + "text-properties"))
+                            {
+                                spanProps[key] = value;
+                            }
+                        }
+
+                        Runs(child, scope, spanProps, style.Size, runs, depth + 1);
+                        break;
+                    }
+
+                case "note":
+                case "annotation":
+                case "annotation-end":
+                case "bookmark":
+                case "bookmark-start":
+                case "bookmark-end":
+                case "reference-mark":
+                case "reference-mark-start":
+                case "reference-mark-end":
+                case "soft-page-break":
+                case "change":
+                case "change-start":
+                case "change-end":
+                    break;
+                default:
+                    // A field (page number, date, author and the like) shows the text it was saved with.
+                    Add(Collapse(child.Value), style);
+                    break;
+            }
+        }
+
+        void Add(string value, OdgRunStyle runStyle)
+        {
+            if (value.Length == 0)
+            {
+                return;
+            }
+
+            if (runs.Count > 0 && ReferenceEquals(runs[^1].Style, runStyle))
+            {
+                runs[^1] = runs[^1] with { Text = runs[^1].Text + value };
+            }
+            else
+            {
+                runs.Add(new OdgRun(value, runStyle));
+            }
+        }
+    }
+
+    private static string Collapse(string text)
+    {
+        if (!text.AsSpan().ContainsAny(" \t\r\n"))
+        {
+            return text;
+        }
+
+        StringBuilder builder = new(text.Length);
+        bool space = false;
+        foreach (char c in text)
+        {
+            if (c is ' ' or '\t' or '\r' or '\n')
+            {
+                if (!space)
+                {
+                    builder.Append(' ');
+                }
+
+                space = true;
+            }
+            else
+            {
+                builder.Append(c);
+                space = false;
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>A run's formatting from text properties (style:text-properties), a percentage font size taken of <paramref name="parentSize"/>.</summary>
+    private OdgRunStyle RunStyle(IReadOnlyDictionary<XName, string> props, float parentSize)
+    {
+        string family = props.Get(StyleNs, "font-name") is { } fontName ? _styles.FontFamily(fontName)
+            : props.Get(FoNs, "font-family") is { } fontFamily ? OdgStyles.Unquote(fontFamily) : "Liberation Sans";
+
+        float size = parentSize;
+        if (props.Get(FoNs, "font-size") is { } sizeText)
+        {
+            size = sizeText.EndsWith('%') ? (float)(parentSize * (OdfUnits.Percent(sizeText) ?? 100) / 100) : (float)(OdfUnits.Length(sizeText) ?? parentSize);
+        }
+
+        if (!(size > 0) || !float.IsFinite(size))
+        {
+            size = DefaultFontSize;
+        }
+
+        size = Math.Min(size, 4000);
+
+        int weight = props.Get(FoNs, "font-weight") switch
+        {
+            "bold" => 700,
+            "normal" or null => 400,
+            { } w => Math.Clamp(OdfUnits.Int(w) ?? 400, 1, 1000),
+        };
+
+        bool italic = props.Get(FoNs, "font-style") is "italic" or "oblique";
+        RgbaF32 color = Color(props.Get(FoNs, "color"), new Rgba8(0, 0, 0, 255));
+        if (OdfUnits.Percent(props.Get(LoExtNs, "opacity")) is { } opacity)
+        {
+            color.A *= (float)Math.Clamp(opacity / 100, 0, 1);
+        }
+
+        TextDecorationLines lines = TextDecorationLines.None;
+        TextDecorationStyle lineStyle = TextDecorationStyle.Solid;
+        if (Decoration(props, "underline") is { } underline)
+        {
+            lines |= TextDecorationLines.Underline;
+            lineStyle = underline;
+        }
+
+        if (Decoration(props, "overline") is { } overline)
+        {
+            lines |= TextDecorationLines.Overline;
+            lineStyle = lines == TextDecorationLines.Overline ? overline : lineStyle;
+        }
+
+        if (Decoration(props, "line-through") is { } through)
+        {
+            lines |= TextDecorationLines.LineThrough;
+            lineStyle = lines == TextDecorationLines.LineThrough ? through : lineStyle;
+        }
+
+        // style:text-position: "super", "sub" or a percentage raise, then the relative font size.
+        float rise = 0;
+        if (props.Get(StyleNs, "text-position") is { } position)
+        {
+            string[] parts = position.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 0)
+            {
+                double raise = parts[0] switch
+                {
+                    "super" => 33,
+                    "sub" => -33,
+                    _ => OdfUnits.Percent(parts[0]) ?? 0,
+                };
+
+                double scale = parts.Length > 1 ? OdfUnits.Percent(parts[1]) ?? 100 : 58;
+                rise = (float)(size * raise / 100);
+                if (raise != 0)
+                {
+                    size = (float)Math.Max(1, size * scale / 100);
+                }
+            }
+        }
+
+        float letterSpacing = props.Get(FoNs, "letter-spacing") is { } spacing && spacing != "normal" ? (float)(OdfUnits.Length(spacing) ?? 0) : 0;
+        RgbaF32? highlight = props.Get(FoNs, "background-color") is { } background && OdfUnits.Color(background) is { } bg ? RgbaF32.FromRgba8(bg) : null;
+        bool shadow = props.Get(FoNs, "text-shadow") is { } textShadow && textShadow != "none";
+        if (props.Get(StyleNs, "text-outline") == "true")
+        {
+            _report.Warn("Odg.TextOutline", "Outlined text (style:text-outline) is drawn filled.");
+        }
+
+        // Pair kerning only where the style asks for it: LibreOffice writes style:letter-kerning="true" when it is on.
+        bool kerning = props.Get(StyleNs, "letter-kerning") == "true";
+        float widthScale = props.Get(StyleNs, "text-scale") is { } textScale && OdfUnits.Percent(textScale) is { } percent && percent is > 0 and <= 1000
+            ? (float)(percent / 100) : 1;
+        return new OdgRunStyle(family, size, weight, italic, color, lines, lineStyle, rise, letterSpacing, highlight, shadow, kerning, widthScale);
+    }
+
+    private static TextDecorationStyle? Decoration(IReadOnlyDictionary<XName, string> props, string kind)
+    {
+        string? style = props.Get(StyleNs, "text-" + kind + "-style");
+        if (style is null or "none")
+        {
+            return null;
+        }
+
+        if (props.Get(StyleNs, "text-" + kind + "-type") == "double")
+        {
+            return TextDecorationStyle.Double;
+        }
+
+        return style switch
+        {
+            "dotted" => TextDecorationStyle.Dotted,
+            "dash" or "long-dash" or "dot-dash" or "dot-dot-dash" => TextDecorationStyle.Dashed,
+            "wave" => TextDecorationStyle.Wavy,
+            _ => TextDecorationStyle.Solid,
+        };
+    }
+}

@@ -1,0 +1,105 @@
+using Egami.Cli.Host;
+using Egami.Pixels;
+
+namespace Egami.Cli.Tests;
+
+/// <summary>OpenDocument drawings as inputs: <c>--page N</c> picks the page and <c>--dpi</c> the resolution.</summary>
+public sealed class VectorDrawingTests : IDisposable
+{
+    // Two 100 mm x 50 mm pages: the first red, the second blue.
+    private const string Drawing =
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        + "<office:document xmlns:office='urn:oasis:names:tc:opendocument:xmlns:office:1.0' xmlns:style='urn:oasis:names:tc:opendocument:xmlns:style:1.0' "
+        + "xmlns:draw='urn:oasis:names:tc:opendocument:xmlns:drawing:1.0' xmlns:fo='urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0' "
+        + "xmlns:svg='urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0' office:version='1.3' office:mimetype='application/vnd.oasis.opendocument.graphics'>"
+        + "<office:automatic-styles><style:page-layout style:name='PM1'><style:page-layout-properties fo:page-width='100mm' fo:page-height='50mm'/></style:page-layout>"
+        + "<style:style style:name='red' style:family='graphic'><style:graphic-properties draw:fill='solid' draw:fill-color='#ff0000' draw:stroke='none'/></style:style>"
+        + "<style:style style:name='blue' style:family='graphic'><style:graphic-properties draw:fill='solid' draw:fill-color='#0000ff' draw:stroke='none'/></style:style>"
+        + "</office:automatic-styles>"
+        + "<office:master-styles><style:master-page style:name='Default' style:page-layout-name='PM1'/></office:master-styles>"
+        + "<office:body><office:drawing>"
+        + "<draw:page draw:name='one' draw:master-page-name='Default'><draw:rect draw:style-name='red' svg:width='100mm' svg:height='50mm'/></draw:page>"
+        + "<draw:page draw:name='two' draw:master-page-name='Default'><draw:rect draw:style-name='blue' svg:width='100mm' svg:height='50mm'/></draw:page>"
+        + "</office:drawing></office:body></office:document>";
+
+    private readonly Tool _tool = new();
+
+    public VectorDrawingTests() => File.WriteAllText(_tool.PathOf("two.fodg"), Drawing);
+
+    public void Dispose() => _tool.Dispose();
+
+    private static void Expect(int code, ToolRun run) => Assert.True(run.Code == code, $"exit {run.Code}: {run.Error}");
+
+    [Theory]
+    [InlineData("convert", "two.fodg", "-o", "out.png")]
+    [InlineData("run", "two.fodg", "save", "out.png")]
+    public void ADrawingConvertsAtNinetySixDpi(params string[] args)
+    {
+        Expect(0, _tool.Run(args));
+        using Raster<Rgba8> png = Raster.Load<Rgba8>(_tool.PathOf("out.png"));
+        Assert.Equal(378, png.Width);
+        Assert.Equal(189, png.Height);
+        Assert.Equal(new Rgba8(255, 0, 0, 255), png.GetPixel(100, 100));
+    }
+
+    [Theory]
+    [InlineData("convert", "two.fodg", "--page", "2", "--dpi", "25.4", "-o", "out.png")]
+    [InlineData("convert", "--dpi=25.4", "two.fodg", "--page=2", "-o", "out.png")]
+    [InlineData("run", "two.fodg", "--page", "2", "--dpi", "25.4", "save", "out.png")]
+    public void PageAndDpiPickThePageAndItsSize(params string[] args)
+    {
+        Expect(0, _tool.Run(args));
+        using Raster<Rgba8> png = Raster.Load<Rgba8>(_tool.PathOf("out.png"));
+        Assert.Equal(100, png.Width);
+        Assert.Equal(50, png.Height);
+        Assert.Equal(new Rgba8(0, 0, 255, 255), png.GetPixel(50, 25));
+    }
+
+    [Fact]
+    public void InfoNamesTheFormat()
+    {
+        ToolRun run = _tool.Run("info", "two.fodg");
+        Expect(0, run);
+        Assert.Contains("ODG", run.Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--page", "0")]
+    [InlineData("--page", "x")]
+    [InlineData("--dpi", "0")]
+    [InlineData("--dpi", "lots")]
+    public void BadValuesAreUsageErrors(params string[] options)
+    {
+        Expect(ExitCodes.Usage, _tool.Run(["convert", "two.fodg", .. options, "-o", "x.png"]));
+        Expect(ExitCodes.Usage, _tool.Run(["run", "two.fodg", .. options, "save", "x.png"]));
+    }
+
+    [Fact]
+    public void APagePastTheEndFails()
+    {
+        ToolRun run = _tool.Run("convert", "two.fodg", "--page", "3", "-o", "x.png");
+        Assert.NotEqual(0, run.Code);
+        Assert.False(File.Exists(_tool.PathOf("x.png")));
+    }
+
+    [Fact]
+    public void OtherInputsIgnoreTheOptions()
+    {
+        using (Raster<Rgba8> png = Raster.Create(4, 4, Rgba8.White))
+        {
+            png.Save(_tool.PathOf("white.png"));
+        }
+
+        Expect(0, _tool.Run("convert", "white.png", "--page", "2", "--dpi", "300", "-o", "white.bmp"));
+        using Raster bmp = Raster.Load(_tool.PathOf("white.bmp"));
+        Assert.Equal(4, bmp.Width);
+    }
+
+    [Fact]
+    public void BuiltOptions()
+    {
+        Assert.Null(VectorOptions.Build(null, null));
+        Assert.Equal(1..2, VectorOptions.Build("2", null)!.Frames);
+        Assert.Equal(150f, VectorOptions.Build(null, "150")!.Dpi);
+    }
+}

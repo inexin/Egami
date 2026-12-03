@@ -33,6 +33,8 @@ Options:
   --raw-no-profile                     Leave out the camera profile's look (HueSatMap, LookTable and tone curve).
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
   -?, -h, --help                       Show help and usage information
   --version                            Show version information
 
@@ -83,6 +85,8 @@ Options:
   --json                               Write JSON (schema 1, see the command reference) instead of text.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## convert
@@ -119,6 +123,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## resize
@@ -161,6 +167,8 @@ Options:
   --background <color>                 The color --fit pad fills with (transparent by default).
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## thumbnail
@@ -204,6 +212,8 @@ Options:
   --keep-metadata                      Keep EXIF, XMP, IPTC and text, which thumbnails leave out by default.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## crop
@@ -241,6 +251,8 @@ Options:
   --rect <x,y,w,h> (REQUIRED)          The area to keep: x,y,width,height in pixels.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## rotate
@@ -281,6 +293,8 @@ Options:
   --reencode                           Decode and encode a JPEG even when a lossless rotation is possible.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## flip
@@ -319,6 +333,8 @@ Options:
   --reencode                           Decode and encode a JPEG even when a lossless flip is possible.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## auto-orient
@@ -355,6 +371,8 @@ Options:
   --reencode                           Decode and encode a JPEG even when a lossless turn is possible.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## run
@@ -382,6 +400,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Additional Arguments:
   Arguments passed to the application that is being run.
@@ -409,6 +429,8 @@ Options:
   --json                               Write every metric per channel as JSON.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## stats
@@ -432,6 +454,8 @@ Options:
   -a, --all                            Also count the colors and give perceptual hashes and the pixel signature.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## ocr
@@ -451,13 +475,14 @@ Options:
   -o, --output <path>                    Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - (the default) for standard output.
   --as <text|hocr|alto>                  text, hocr or alto; by default from -o's extension (.txt, .hocr or .html, .xml), else text.
   -l, --lang <languages>                 The languages to read, as the program names them, joined by + or commas, such as eng+nor.
-  --dpi <dpi>                            The image's resolution, which programs use to judge text size; by default the image's own, else 300.
   --engine-timeout <seconds>             Seconds one run of the program may take; 300 by default.
   -r, --recursive                        Take every image in folders given as inputs, at any depth.
   -j, --jobs <count>                     How many files to work on at once; 0 (the default) for one per processor.
   --fail-fast                            Stop at the first file that fails.
   --animate <fps>                        Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                            Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                             The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                            The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## frames
@@ -472,6 +497,8 @@ Usage:
 Options:
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
   split <input>  Write every frame of an animation as its own image, each a full picture as the animation shows it.
@@ -497,6 +524,8 @@ Options:
   --delays <path>                      Also write each frame's delay in milliseconds, one per line, to this file, so 'frames join --delays' can restore the timing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ### frames join
@@ -523,6 +552,8 @@ Options:
   --lossless                           Lossless WebP.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## layers
@@ -541,6 +572,8 @@ Arguments:
 Options:
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## metadata
@@ -555,6 +588,8 @@ Usage:
 Options:
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
   show <inputs>   Show every piece of metadata an image holds.
@@ -581,6 +616,8 @@ Options:
   --json                               Write JSON, with every EXIF entry, IPTC dataset, text entry and the XMP packet.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ### metadata strip
@@ -617,6 +654,8 @@ Options:
   --reencode                           Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ### metadata copy
@@ -654,6 +693,8 @@ Options:
   --reencode                           Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## color
@@ -695,6 +736,8 @@ Options:
   --reference-white <nits>             The brightness of SDR white in nits (203 by default).
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## text
@@ -742,6 +785,8 @@ Options:
   --shadow <color>                     A drop shadow in this color, offset by a tenth of the size.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## overlay
@@ -785,6 +830,8 @@ Options:
   -s, --size <size>                    Resize the overlay first, in the size syntax (W, xH, WxH, P%).
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## montage
@@ -814,6 +861,8 @@ Options:
   --quality <0-100>                      Lossy quality from 0 to 100.
   --animate <fps>                        Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                            Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                             The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                            The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## trace
@@ -853,6 +902,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## font
@@ -867,6 +918,8 @@ Usage:
 Options:
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
   convert <inputs>  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only.
@@ -897,6 +950,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ### font subset
@@ -931,6 +986,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ### font info
@@ -952,6 +1009,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## dicom
@@ -966,6 +1025,8 @@ Usage:
 Options:
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
   anonymize <inputs>  De-identify DICOM files under the PS3.15 Basic Application Level Confidentiality Profile and the options asked for: identifying attributes go or get dummy values, UIDs map to new ones from the key, and the file records what was done. Text in descriptions and burned into pixels is not read: give --region for burned-in text.
@@ -998,6 +1059,8 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## formats
@@ -1016,6 +1079,8 @@ Options:
   --json                               Write JSON instead of text.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## mcp
@@ -1032,4 +1097,6 @@ Options:
   --max-inputs <count>                 The most files one tool call may take; 1000 by default. [default: 1000]
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```

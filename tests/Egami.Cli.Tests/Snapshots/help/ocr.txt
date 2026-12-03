@@ -12,7 +12,6 @@ Options:
   -o, --output <path>                    Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - (the default) for standard output.
   --as <text|hocr|alto>                  text, hocr or alto; by default from -o's extension (.txt, .hocr or .html, .xml), else text.
   -l, --lang <languages>                 The languages to read, as the program names them, joined by + or commas, such as eng+nor.
-  --dpi <dpi>                            The image's resolution, which programs use to judge text size; by default the image's own, else 300.
   --engine-timeout <seconds>             Seconds one run of the program may take; 300 by default.
   -r, --recursive                        Take every image in folders given as inputs, at any depth.
   -j, --jobs <count>                     How many files to work on at once; 0 (the default) for one per processor.
@@ -40,4 +39,6 @@ Options:
   --raw-no-profile                       Leave out the camera profile's look (HueSatMap, LookTable and tone curve).
   --animate <fps>                        Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                            Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                             The page of a drawing input (.odg, .otg, .fodg) to draw, from 1 (the first by default).
+  --dpi <dpi>                            The resolution a drawing input (.odg, .otg, .fodg) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 

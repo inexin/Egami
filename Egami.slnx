@@ -37,6 +37,7 @@
     <Project Path="src/Egami.Metafiles/Egami.Metafiles.csproj" />
     <Project Path="src/Egami.Svg/Egami.Svg.csproj" />
     <Project Path="src/Egami.SystemDrawing/Egami.SystemDrawing.csproj" />
+    <Project Path="src/Egami.VectorFormats/Egami.VectorFormats.csproj" />
     <Project Path="src/Egami.Video/Egami.Video.csproj" />
     <Project Path="src/Egami.Video.Cli/Egami.Video.Cli.csproj" />
     <Project Path="src/Egami.Video.Drawing/Egami.Video.Drawing.csproj" />
@@ -62,6 +63,7 @@
     <Project Path="tests/Egami.Svg.Tests/Egami.Svg.Tests.csproj" />
     <Project Path="tests/Egami.SystemDrawing.Tests/Egami.SystemDrawing.Tests.csproj" />
     <Project Path="tests/Egami.Tests/Egami.Tests.csproj" />
+    <Project Path="tests/Egami.VectorFormats.Tests/Egami.VectorFormats.Tests.csproj" />
     <Project Path="tests/Egami.Video.Fuzz/Egami.Video.Fuzz.csproj" />
     <Project Path="tests/Egami.Video.Cli.Tests/Egami.Video.Cli.Tests.csproj" />
     <Project Path="tests/Egami.Video.Drawing.Tests/Egami.Video.Drawing.Tests.csproj" />

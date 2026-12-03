@@ -3,6 +3,24 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Egami.VectorFormats 0.1.0-preview.1 (unreleased)
+
+A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument drawings.
+
+- `VectorDrawing.Load` reads LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files (ODF 1.3 Part 3):
+  pages with their names and sizes, master pages, layers and the package's thumbnail. Anything left out or drawn differently
+  is a warning with an `Odg.*` id; broken files throw Egami's usual exceptions.
+- `VectorPage.Draw` and `Rasterize` draw a page: every ODF shape with its transform, styles with inheritance, solid,
+  gradient (with steps and multi-colour stops), hatch and bitmap fills, opacity and transparency gradients, dashed lines with
+  line ends, blurred shadows and glow, text in shapes and text boxes through Egami.Fonts (lists, spans, fields as stored), and
+  raster, SVG, EMF and WMF pictures, in the package or inline. `LayerVisibility` shows and hides layers.
+- Encrypted drawings open with `VectorLoadOptions.Password`: AES-256-CBC with PBKDF2 (SHA-1 and SHA-256 start keys),
+  Blowfish CFB, and AES-256-GCM with Argon2id over the whole package; a missing or wrong password is a
+  `VectorPasswordException`.
+- `VectorFormat.Odg` registers drawings as an image format: `Raster.Load` draws the page `Frames` picks at
+  `VectorDecodeOptions.Dpi`.
+- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
+
 ## Egami.Fonts 1.6.0 (unreleased)
 
 - `ParagraphStyle.EllipsisPosition` says where the ellipsis cuts the last line kept by `MaxLines` or `MaxHeight`: at its
@@ -169,6 +187,8 @@ Variable subsets.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
+  1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
 - `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
   with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
   from the rest of the picture instead, with `--patch-size` and `--search-radius`.

@@ -51,8 +51,8 @@ internal static class EgamiTools
             Needed = new HashSet<(string, string)> { ("rotate", "angle"), ("flip", "direction"), ("text", "text"), ("overlay", "image") },
             Checks = new HashSet<string>(StringComparer.Ordinal) { "compare" },
 
-            // How an animated SVG input is read: every tool reads inputs the same way.
-            Shared = new HashSet<string>(StringComparer.Ordinal) { "--animate", "--at" },
+            // How an animated SVG input or a drawing is read: every tool reads inputs the same way.
+            Shared = new HashSet<string>(StringComparer.Ordinal) { "--animate", "--at", "--page", "--dpi" },
             Workflow = new McpWorkflow(
                 "Image files, globs (*, ?, **) or folders with recursive.",
                 "The steps, as a workflow object: { \"egami\": 1, \"steps\": [ { \"op\": \"resize\", \"size\": \"1200x\" }, { \"op\": \"save\", \"path\": \"out/{name}.webp\", \"quality\": 82 } ] }. list_steps lists the steps and their options.",
