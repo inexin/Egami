@@ -97,6 +97,17 @@ def png_reference(path, ref, page, mode=None, gray=False):
     return ref
 
 
+def layer_reference(path, ref, mode):
+    """Renders the first page's <mode> layer alone with ddjvu and keeps it as tests/reference/djvu/<ref>, a PNG: gray when
+    every pixel is."""
+    run("ddjvu", "-format=ppm", f"-mode={mode}", path, f"{WORK}/layer.ppm")
+    image = Image.open(f"{WORK}/layer.ppm")
+    if all(r == g == b for r, g, b in image.getdata()):
+        image = image.convert("L")
+    image.save(f"{TARGET}/{ref}", optimize=True)
+    return ref
+
+
 def iff_chunks(data, start=16, end=None):
     """Lists the chunks of an IFF body from <start>, going into FORM chunks: (id, data) each, a FORM's id its FORM type."""
     end = len(data) if end is None else end
@@ -329,6 +340,134 @@ def main():
         write_form(f"{WORK}/thumb{i}.djvu", b"PM44", [(b"PM44", chunk)])
         manifest["colour-bundled"]["thumbnails"].append(png_reference(f"{WORK}/thumb{i}.djvu", f"colour-bundled-t{i + 1}.png", 1))
 
+    # Layers alone: ddjvu's -mode=mask, -mode=foreground and -mode=background renderings of compound pages (an FGbz palette,
+    # FG44, FGjp at 1/3, a one-colour palette), a bilevel page and a photo, as PNG (gray when every pixel is).
+    for name in ("compound", "compound-iw44", "compound-jpeg", "background5", "text1", "photo-odd"):
+        path = f"{CORPUS}/{name}.djvu"
+        manifest[name]["layers"] = {mode: layer_reference(path, f"{name}-p1-{mode}.png", mode) for mode in ("mask", "foreground", "background")}
+
+    # Hidden text and metadata, set by djvused (set-txt, set-meta, set-xmp, create-shared-ant) on copies of corpus pages. Each
+    # page's text reference is djvutxt -detail=word's S-expression; its metadata djvused's print-meta (the shared annotation
+    # file's apart) and print-xmp, non-ASCII escaped as octal UTF-8 bytes.
+    text = {}
+
+    def zones(width, height, seed):
+        """A page's hidden text for djvused: two columns of two regions of two paragraphs of three lines, each of two to five
+        words, some words split into characters, one line without words; every box inside its parent, from the bottom left."""
+        rng = random.Random(seed)
+        vocabulary = WORDS + ["blåbærsyltetøy", "Ærø", "naïve", "日本語", "e=mc²", "\"quoted\"", "back\\slash"]
+        out = [f"(page 0 0 {width} {height}"]
+        column_width = (width - 30) // 2
+        for c in range(2):
+            x0 = 10 + c * (column_width + 10)
+            out.append(f" (column {x0} 10 {x0 + column_width} {height - 10}")
+            region_height = (height - 20) // 2
+            for r in range(2):
+                top = height - 10 - r * region_height
+                out.append(f"  (region {x0} {top - region_height + 2} {x0 + column_width} {top}")
+                para_height = region_height // 2
+                for p in range(2):
+                    ptop = top - p * para_height
+                    out.append(f"   (para {x0} {ptop - para_height + 2} {x0 + column_width} {ptop}")
+                    line_height = para_height // 3
+                    for l in range(3):
+                        ltop = ptop - l * line_height
+                        lbottom = ltop - line_height + 3
+                        if c == 1 and r == 1 and p == 1 and l == 2:
+                            out.append(f"    (line {x0} {lbottom} {x0 + 40} {ltop} \"wordless\")")
+                            continue
+                        out.append(f"    (line {x0} {lbottom} {x0 + column_width - 5} {ltop}")
+                        x = x0
+                        for w in range(rng.randint(2, 5)):
+                            word = rng.choice(vocabulary)
+                            span = 4 + 3 * len(word)
+                            if x + span > x0 + column_width - 5:
+                                break
+                            if rng.random() < 0.2 and word.isalpha():
+                                chars = []
+                                cx = x
+                                step = span // len(word)
+                                for ch in word:
+                                    chars.append(f"(char {cx} {lbottom} {cx + step} {ltop} \"{ch}\")")
+                                    cx += step
+                                out.append(f"     (word {x} {lbottom} {cx} {ltop} " + " ".join(chars) + ")")
+                                x = cx + 3
+                            else:
+                                quoted = word.replace("\\", "\\\\").replace('"', '\\"')
+                                out.append(f"     (word {x} {lbottom} {x + span} {ltop} \"{quoted}\")")
+                                x += span + 3
+                        out.append("    )")
+                    out.append("   )")
+                out.append("  )")
+            out.append(" )")
+        out.append(")")
+        return "\n".join(out) + "\n"
+
+    def text_file(name, commands, pages, path=None):
+        """Records <name>.djvu (or <path>): djvutxt -detail=word per page, print-meta and print-xmp per page, and the shared
+        annotation file's print-meta."""
+        path = path or f"{CORPUS}/{name}.djvu"
+        entry = {"commands": commands, "pages": pages, "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest(), "text": [], "meta": [], "xmp": []}
+        for page in range(1, pages + 1):
+            ref = f"{name}-p{page}.txt"
+            with open(f"{TARGET}/{ref}", "w", encoding="utf-8", newline="\n") as f:
+                f.write(run("djvutxt", "-detail=word", f"-page={page}", path))
+            entry["text"].append(ref)
+            entry["meta"].append(run("djvused", path, "-e", f"select {page}; print-meta"))
+            entry["xmp"].append(run("djvused", path, "-e", f"select {page}; print-xmp"))
+        shared = subprocess.run(["djvused", path, "-e", "select-shared-ant; print-meta"], cwd=WORK, capture_output=True, text=True)
+        entry["shared_meta"] = shared.stdout if shared.returncode == 0 else ""
+        text[name] = entry
+
+    # One page with the whole zone hierarchy and metadata in an ANTz chunk; the same as TXTa and ANTa (their BZZ data decoded
+    # by DjVuLibre's bzz, the chunks renamed); text with no zone below the page; and a page turned a quarter (the text in the
+    # page as stored).
+    shutil.copy(f"{CORPUS}/text1.djvu", f"{WORK}/text-zones.djvu")
+    open(f"{WORK}/zones.txt", "w", encoding="utf-8").write(zones(640, 420, 7))
+    open(f"{WORK}/meta.txt", "w", encoding="utf-8").write('title\t"Hidden text"\nauthor\t"Øystein Ærø"\nsubject\t"Quote \\" and back \\\\\\\\ slash"\nnote\t"two\\nlines"\nyear\t"2026"\n')
+    run("djvused", "text-zones.djvu", "-e", "select 1; set-txt zones.txt; set-meta meta.txt", "-s")
+    shutil.copy(f"{WORK}/text-zones.djvu", f"{CORPUS}/text-zones.djvu")
+    text_file("text-zones", ["cjb2 -dpi 300 text1.pbm text1.djvu (as text1)", "djvused text-zones.djvu -e 'select 1; set-txt zones.txt; set-meta meta.txt' -s",
+                             "zones.txt: tools/djvuref/djvucorpus.py zones(640, 420, 7)"], 1)
+
+    chunks = iff_chunks(open(f"{WORK}/text-zones.djvu", "rb").read())
+    plain = []
+    for cid, data in chunks:
+        if cid in (b"TXTz", b"ANTz"):
+            open(f"{WORK}/chunk.bzz", "wb").write(data)
+            run("bzz", "-d", "chunk.bzz", "chunk.bin")
+            plain.append((cid[:3] + b"a", open(f"{WORK}/chunk.bin", "rb").read()))
+        else:
+            plain.append((cid, data))
+    write_form(f"{CORPUS}/text-plain.djvu", b"DJVU", plain)
+    text_file("text-plain", ["text-zones.djvu with its TXTz and ANTz chunks decoded by bzz -d and stored as TXTa and ANTa"], 1)
+
+    shutil.copy(f"{CORPUS}/noise.djvu", f"{WORK}/text-page.djvu")
+    open(f"{WORK}/page.txt", "w", encoding="utf-8").write('(page 2 3 35 21 "only the page")\n')
+    run("djvused", "text-page.djvu", "-e", "select 1; set-txt page.txt", "-s")
+    shutil.copy(f"{WORK}/text-page.djvu", f"{CORPUS}/text-page.djvu")
+    text_file("text-page", ["cjb2 noise (as noise)", "djvused text-page.djvu -e 'select 1; set-txt page.txt' -s", "page.txt: (page 2 3 35 21 \"only the page\")"], 1)
+
+    shutil.copy(f"{CORPUS}/noise-rotate90cw.djvu", f"{WORK}/text-rotated.djvu")
+    open(f"{WORK}/rotated.txt", "w", encoding="utf-8").write('(page 0 0 37 23 (line 1 12 30 20 (word 1 12 14 20 "turned") (word 16 12 30 20 "page")))\n')
+    run("djvused", "text-rotated.djvu", "-e", "select 1; set-txt rotated.txt", "-s")
+    shutil.copy(f"{WORK}/text-rotated.djvu", f"{CORPUS}/text-rotated.djvu")
+    text_file("text-rotated", ["noise-rotate90cw.djvu", "djvused text-rotated.djvu -e 'select 1; set-txt rotated.txt' -s"], 1)
+
+    # A bundled document of three pages, text on the first and third, shared annotations with metadata that the first page's
+    # own metadata partly overrides, and an XMP packet on the third; and the same saved indirect.
+    run("djvm", "-c", "text-bundled.djvu", "text-zones.djvu", "text1.djvu", "text-page.djvu")
+    open(f"{WORK}/shared-meta.txt", "w", encoding="utf-8").write('title\t"Shared title"\npublisher\t"Egami tests"\n')
+    open(f"{WORK}/page1-meta.txt", "w", encoding="utf-8").write('title\t"Page one title"\n')
+    open(f"{WORK}/x.xmp", "w", encoding="utf-8").write('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>')
+    run("djvused", "text-bundled.djvu", "-e", "create-shared-ant; set-meta shared-meta.txt; select 1; set-meta page1-meta.txt; select 3; set-xmp x.xmp", "-s")
+    shutil.copy(f"{WORK}/text-bundled.djvu", f"{CORPUS}/text-bundled.djvu")
+    text_file("text-bundled", ["djvm -c text-bundled.djvu text-zones.djvu text1.djvu text-page.djvu",
+                               "djvused text-bundled.djvu -e 'create-shared-ant; set-meta shared-meta.txt; select 1; set-meta page1-meta.txt; select 3; set-xmp x.xmp' -s"], 3)
+    os.makedirs(f"{CORPUS}/text-indirect", exist_ok=True)
+    run("djvmcvt", "-i", "text-bundled.djvu", f"{CORPUS}/text-indirect", "index.djvu")
+    text_file("text-indirect", ["djvmcvt -i text-bundled.djvu text-indirect index.djvu"], 3, f"{CORPUS}/text-indirect/index.djvu")
+
     # Crafted: an indirect index of 4000 pages that all name one file (text1.djvu beside it), its DIRM table written here and
     # BZZ-coded by DjVuLibre's bzz. A reader must not hold a copy of the file per entry.
     crafted = {}
@@ -355,7 +494,7 @@ def main():
         dumps[os.path.relpath(path, CORPUS).replace(os.sep, "/")] = run("djvudump", path).splitlines()
     with open(f"{CORPUS}/manifest.json", "w") as f:
         json.dump({"tools": "DjVuLibre 3.5.28 (Debian trixie djvulibre-bin 3.5.28-2.2), minidjvu 0.8 (Debian), Pillow",
-                   "files": manifest, "crafted": crafted, "djvudump": dumps}, f, indent=1)
+                   "files": manifest, "text": text, "crafted": crafted, "djvudump": dumps}, f, indent=1)
     print(json.dumps({k: v["references"] for k, v in manifest.items()}, indent=1))
 
 

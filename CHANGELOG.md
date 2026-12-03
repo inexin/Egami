@@ -136,6 +136,15 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- GeoTIFF: TIFF reads and writes the GeoTIFF tags (OGC GeoTIFF 1.1 and 1.0) into the new `RasterMetadata.GeoReference`, and
+  `RasterInfo.GeoReference` gives it from `Raster.Probe` without decoding pixels. `GeoReference` holds the `GeoTransform` (from
+  a tie point and pixel scale, or ModelTransformation), the `GeoTiePoint`s, the `GeoCrs` (model type, EPSG codes, citations,
+  units), the `GeoRasterSpace`, every `GeoKey` (private ones too, named by `GeoKeyIds`), the GeoKey version, GDAL_NODATA as
+  `NoData` and GDAL_METADATA as `GdalMetadataItem`s. A load then save keeps the geo tags' values byte for byte; a new file gets
+  a tie point and scale when north is up, ModelTransformation otherwise. Reduced-resolution pages and COG overviews without their
+  own tags get the full page's reference scaled. Damaged tags are warnings (errors with `RecoveryMode.Strict`). The geo tags no
+  longer appear in `TiffDetails.OtherTags`. Saving a geo-referenced raster to another format reports the loss, and
+  `SaveKeeps.GeoReference` lets a writer say it keeps it. Operations do not move the reference yet. New `geotiff` fuzz target.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
@@ -192,6 +201,11 @@ Variable subsets.
   source per chain, tagged with the planned steps (`egami.steps`, and `egami.chain` such as `Resize Flip`), the size before and
   after, the frames and the pixel type, with an `egami.step` event giving each step's time over every frame. A transcode tags
   its chain on its `Egami.Transcode`. Nothing is timed or allocated while nobody listens.
+- Metrics on the "Egami" meter (`EgamiTracing.MeterName`), for OpenTelemetry or any `MeterListener`: the histogram
+  `egami.operation.duration` and the counters `egami.io.bytes` and `egami.io.images` for loads, probes, saves, transcodes,
+  `Apply` and `Derive` chains and decoder and encoder sessions, tagged with `egami.operation` and `egami.format` (and `error.type` when a call fails), and the
+  gauge `egami.memory.pixels` of the pixel memory `PooledPixelMemorySource.Shared` has handed out. Only the outermost call is
+  measured, and nothing is measured or allocated while nobody listens.
 - Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
   chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
   affected.
@@ -207,6 +221,13 @@ Variable subsets.
   thumbnail when it is big enough. `Raster.Probe` gives the page count, resolution, orientation and pixel type;
   `DjVuReaderOptions.Page` picks a page and `DjVuDetails` describes it and how its layers are coded. Every page of the test
   corpus matches DjVuLibre's ddjvu bit for bit, colour pages, backgrounds on their own and thumbnails included.
+- DjVu hidden text, metadata and layers: `DjVuFormat.ReadText` reads each page's text (TXTa, TXTz) as an `OcrResult`, its
+  lines and words boxed in page pixels, ready for `Hocr.Write` or `Alto.Write`; every word matches `djvutxt -detail=word`.
+  The annotations' metadata (title, author and the rest, shared and per page) loads into `RasterMetadata.Text` and their
+  XMP packet into `RasterMetadata.Xmp`, as `djvused print-meta` and `print-xmp` give them; hyperlinks, highlights and view
+  settings are skipped. `DjVuReaderOptions.Layer` loads the mask, foreground or background alone at the page's size,
+  bit for bit as `ddjvu -mode` paints it.
+- Fixed: `Raster.LoadAll` of a multi-image extended format now keeps each image's text metadata and XMP packet.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
@@ -242,6 +263,8 @@ Variable subsets.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `egami ocr` without `--engine-command` reads a DjVu file's hidden text, every page, as plain text, hOCR or ALTO, with no
+  OCR program run.
 - `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
   1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
 - `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture

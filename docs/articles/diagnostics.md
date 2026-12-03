@@ -158,6 +158,37 @@ These are all the names, never renamed once shipped, like the diagnostic ids:
 | Event tag | `egami.step.name` | The step's name |
 | Event tag | `egami.step.seconds` | The seconds the step took over every frame |
 | Value | `egami.not_disposed` | The `error.type` of a session never disposed |
+| Instrument | `egami.operation.duration` | Histogram of the seconds an outermost call took |
+| Instrument | `egami.io.bytes` | Counter of the bytes calls read and wrote |
+| Instrument | `egami.io.images` | Counter of the images calls read and wrote |
+| Instrument | `egami.memory.pixels` | Gauge of the pixel bytes `PooledPixelMemorySource.Shared` has out |
+| Metric tag | `egami.operation` | `load`, `probe`, `save`, `transcode`, `decode`, `encode`, `apply` or `derive` |
+| Metric tag | `egami.direction` | `read` or `written` |
+
+The metrics also carry `egami.format`, and a failed call's duration `error.type`, as the activities do.
+
+## Metrics
+
+Egami records what its calls cost on the meter named by `EgamiTracing.MeterName` ("Egami"), for OpenTelemetry's metrics or any
+`MeterListener`. While nobody listens to an instrument, nothing is measured or allocated.
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#metrics)]
+
+| Instrument | Kind | Unit | Tags | Recorded |
+| --- | --- | --- | --- | --- |
+| `egami.operation.duration` | Histogram | s | `egami.operation`, `egami.format`, `error.type` on failure | When a call or session ends |
+| `egami.io.bytes` | Counter | By | `egami.operation`, `egami.format`, `egami.direction` | When a call or session ends, if the bytes are known |
+| `egami.io.images` | Counter | {image} | `egami.operation`, `egami.format` | When a call or session ends without failing |
+| `egami.memory.pixels` | Gauge | By | none | Whenever the listener collects |
+
+- **Operations.** Loads, probes, saves, transcodes and `Apply` and `Derive` chains are measured as they return; `RasterDecoder`
+  and `RasterEncoder` sessions at `Dispose`, as `decode` and `encode`. A probe or a chain reads no image; a session counts the
+  frames it decoded or wrote.
+- **Outermost call only.** A call made inside another Egami call (a `Load` of a path loading its stream, the decoder inside a
+  `Transcode`) is part of that call's measurements, so the bytes and images are counted once.
+- **Bytes.** As for `egami.bytes`: when the stream can seek, or the bytes appended to an incremental decoder.
+- **Pixel memory.** `egami.memory.pixels` is `PooledPixelMemorySource.Shared.Usage.LiveBytes`, the pixel memory of the rasters
+  alive now; rasters from another `MemorySource` are not in it.
 
 ## Tracing in other packages
 
@@ -558,6 +589,18 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Tiff.ByteCountsMissing` | Warning | A page has no usable byte counts; they were worked out |
 | `Tiff.ExtraSamplesDropped` | Warning | Extra samples that are not alpha were dropped |
 | `Tiff.Float64Narrowed` | Warning | 64-bit floating-point samples were read as 32-bit |
+| `Tiff.GdalMetadataDamaged` | Warning | GDAL_METADATA is not well-formed XML; it was skipped |
+| `Tiff.GdalNoDataDamaged` | Warning | GDAL_NODATA is not a number; it was skipped |
+| `Tiff.GeoKeyDamaged` | Warning | A GeoKey's value lies outside its pool; the key was skipped |
+| `Tiff.GeoKeyRepeated` | Warning | A GeoKey appears twice; the first was kept |
+| `Tiff.GeoKeysDamaged` | Warning | The GeoKey directory is damaged; the keys it holds were read, or none |
+| `Tiff.GeoScaleDamaged` | Warning | ModelPixelScale does not have 3 values; it was skipped |
+| `Tiff.GeoTagDamaged` | Warning | A GeoTIFF or GDAL tag has the wrong type or count, or lies outside the file; it was skipped |
+| `Tiff.GeoTagsConflict` | Warning | A page has both ModelTransformation and ModelPixelScale; the transformation was used |
+| `Tiff.GeoTiepointDamaged` | Warning | ModelTiepoint's values are not whole tie points; the whole ones were kept |
+| `Tiff.GeoTiepointMissing` | Warning | ModelPixelScale has no tie point to anchor it; it was skipped |
+| `Tiff.GeoTransformationDamaged` | Warning | ModelTransformation does not have 16 values; it was skipped |
+| `Tiff.GeoTransformInvalid` | Warning | The geo tags give a transform that is not finite; it was skipped |
 | `Tiff.IfdDamaged` | Warning | An IFD in the chain is damaged; the pages before it were read |
 | `Tiff.IfdLoop` | Warning | The IFD chain loops; it was read up to there |
 | `Tiff.IfdOutside` | Warning | The next IFD lies outside the file; the pages before it were read |

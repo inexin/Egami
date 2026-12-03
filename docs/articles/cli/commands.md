@@ -50,7 +50,7 @@ Commands:
   run <inputs-and-steps>            Run steps over images, separated by +: 'egami run in.jpg auto-orient + resize 1200x + sharpen 0.6 + save out.webp --quality 82'. Every Egami operation is a step ('egami run --list'); save writes, and may come more than once.
   compare <image> <other>           Compare two images: print a metric and exit with 1 when they differ more than --threshold.
   stats <inputs>                    Measure images: per-channel minimum, maximum, mean, deviation, skewness, kurtosis and entropy, as ImageMagick's identify -verbose.
-  ocr <inputs>                      Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), as plain text, hOCR or ALTO.
+  ocr <inputs>                      Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), or a DjVu file's hidden text, as plain text, hOCR or ALTO.
   frames                            Split an animation (GIF, APNG, WebP) into still images, or join stills into one.
   layers <input> <folder>           Write each layer of a PSD or PSB file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode, opacity, visibility and group.
   metadata                          Show, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
@@ -462,7 +462,7 @@ Options:
 
 ```text
 Description:
-  Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), as plain text, hOCR or ALTO.
+  Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), or a DjVu file's hidden text, as plain text, hOCR or ALTO.
 
 Usage:
   egami ocr <inputs>... [options]
@@ -471,18 +471,18 @@ Arguments:
   <inputs>  Image files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  --engine-command <command> (REQUIRED)  The OCR program and its arguments, run once per image: {image} is the image (PNG), {output} the result file without extension, {langs} the languages, {dpi} the resolution. It must write hOCR or ALTO, such as "tesseract {image} {output} -l {langs} --dpi {dpi} hocr".
-  -o, --output <path>                    Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - (the default) for standard output.
-  --as <text|hocr|alto>                  text, hocr or alto; by default from -o's extension (.txt, .hocr or .html, .xml), else text.
-  -l, --lang <languages>                 The languages to read, as the program names them, joined by + or commas, such as eng+nor.
-  --engine-timeout <seconds>             Seconds one run of the program may take; 300 by default.
-  -r, --recursive                        Take every image in folders given as inputs, at any depth.
-  -j, --jobs <count>                     How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                            Stop at the first file that fails.
-  --animate <fps>                        Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
-  --at <time>                            Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
-  --page <n>                             The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default).
-  --dpi <dpi>                            The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+  --engine-command <command>           The OCR program and its arguments, run once per image: {image} is the image (PNG), {output} the result file without extension, {langs} the languages, {dpi} the resolution. It must write hOCR or ALTO, such as "tesseract {image} {output} -l {langs} --dpi {dpi} hocr". Without it, DjVu files give the text they hide under their pages.
+  -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - (the default) for standard output.
+  --as <text|hocr|alto>                text, hocr or alto; by default from -o's extension (.txt, .hocr or .html, .xml), else text.
+  -l, --lang <languages>               The languages to read, as the program names them, joined by + or commas, such as eng+nor.
+  --engine-timeout <seconds>           Seconds one run of the program may take; 300 by default.
+  -r, --recursive                      Take every image in folders given as inputs, at any depth.
+  -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                          Stop at the first file that fails.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
 ## frames

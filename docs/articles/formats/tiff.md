@@ -128,10 +128,39 @@ The tags EXIF defines (ImageDescription, Make, Model, Orientation, Software, Dat
 EXIF, GPS and Interoperability sub-IFDs become `RasterMetadata.Exif`, so converting a TIFF to JPEG keeps them. ICC profiles, XMP,
 IPTC (or the IPTC in Photoshop's resources) and the resolution are read too. `TiffDetails` describes each page: its
 `TiffCompression`, `TiffPredictor`, `TiffPhotometric`, `TiffSampleFormat`, `TiffByteOrder` and `TiffLayout`, strips or tiles, and
-`TiffExtraSample` kinds. Tags Egami does not map, such as GeoTIFF's and private ones, are kept as `TiffTag` values in `OtherTags`
-and written back by the TIFF writer, except tags that hold offsets to structures Egami cannot move.
+`TiffExtraSample` kinds. GeoTIFF's tags become `RasterMetadata.GeoReference` (below). Tags Egami does not map, such as DNG's and
+private ones, are kept as `TiffTag` values in `OtherTags` and written back by the TIFF writer, except tags that hold offsets to
+structures Egami cannot move.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-details)]
+
+## GeoTIFF
+
+A GeoTIFF says where the raster lies on the Earth. Egami reads it as OGC GeoTIFF 1.1 (OGC 19-008r4) defines it, 1.0 files
+included, into `RasterMetadata.GeoReference`, and `Raster.Probe` gives the same `GeoReference` in `RasterInfo` without decoding
+pixels. `GeoReference.Transform` is a `GeoTransform`, the six numbers that map a pixel's column and row to model X and Y: from a
+tie point and ModelPixelScale, or from ModelTransformation when the raster is rotated. `TiePoints` keeps every `GeoTiePoint` as
+read; several with no scale are ground control points and leave `Transform` empty. `GeoReference.Crs` is a `GeoCrs`: the
+`GeoModelType` and the EPSG codes of the projected, geodetic and vertical CRS, their citations and units. `RasterSpace` says
+whether a pixel is an area or a point (`GeoRasterSpace`). `Keys` holds every `GeoKey` (codes, numbers or text, by
+`GeoKeyType`), user-defined and private keys included, so nothing is lost; `GeoKeyIds` names the keys the standard defines, and
+`Crs` and `RasterSpace` read and write those keys. GDAL's `GDAL_NODATA` becomes `NoData` (NaN and infinities included), and
+`GDAL_METADATA` becomes `GdalMetadataItem` values in `GdalMetadata`.
+
+Egami has no EPSG database: codes are kept and written as they are, and `GeoCrs.FromEpsg` tells geographic codes (4001 to 4999)
+from projected ones by range; `GeoCrs.Geographic` and `GeoCrs.Projected` say it outright. A reduced-resolution page or COG
+overview without tags of its own gets its full page's reference, scaled to its size.
+
+The TIFF writer writes the reference back: a tie point and pixel scale when north is up, ModelTransformation otherwise, the
+keys sorted by id with their double and ASCII pools, and GDAL's tags. A loaded file keeps its GeoKey version, and its tags'
+values come back byte for byte; a new one is written as 1.0, or 1.1 when it has a vertical CRS. Saving to a format without geo
+support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warning that skips the damaged part
+(`RecoveryMode.Strict` throws), and they count against `SafetyLimits.MaxMetadataBytes`. Operations keep the reference as it was
+for now: a crop or resize does not yet move it.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-write)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-read)]
 
 ## Memory and damaged files
 

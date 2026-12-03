@@ -66,7 +66,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         SaveKeeps depth = _plan.Compression == TiffCodes.Jpeg && _plan.Lossless ? SaveKeeps.Wide
             : _plan.Compression is TiffCodes.Jpeg or TiffCodes.Webp ? SaveKeeps.None : SaveKeeps.Wide | SaveKeeps.FloatingPoint;
         SaveKeeps pages = pageCount > 1 ? SaveKeeps.Frames : SaveKeeps.None;
-        SaveLosses.Report(start, "TIFF", depth | pages | SaveKeeps.Alpha | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Iptc | SaveKeeps.Icc | SaveKeeps.Resolution);
+        SaveLosses.Report(start, "TIFF", depth | pages | SaveKeeps.Alpha | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Iptc | SaveKeeps.Icc | SaveKeeps.Resolution | SaveKeeps.GeoReference);
         _rowBytes = _plan.RowBytes(_width);
         int tile = _plan.TileSize;
         if (tile > 0)

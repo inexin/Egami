@@ -55,6 +55,9 @@ format infos and options), with `Egami` and `Egami.Formats`.
   `DjVuReaderOptions.Page` picks one; `DjVuDetails` says which page, its directory id, and the mask, background and foreground
   coding. `MinimumSize` paints the page reduced, or reads its thumbnail (`DjVuDetails.Thumbnail`) when that is big enough.
   Bundled documents read from anywhere; indirect ones only from a path, with their page files in the same folder.
+  `DjVuFormat.ReadText` gives each page's hidden OCR text as an `OcrResult` (boxes in page pixels, top left origin), for
+  `Hocr.Write` or `Alto.Write`; annotation metadata is in `RasterMetadata.Text`, XMP in `Xmp` (hyperlinks and view settings
+  skipped). `DjVuReaderOptions.Layer` loads the mask, foreground or background alone, at the page's size.
 - RAW: Load develops a DNG into `Rgb16` sRGB (or straight into the RGB space `ConvertColorTo` names); `RawReaderOptions`
   (`Output` = `Developed`, `HalfSize`, `Preview` or `Mosaic`; `WhiteBalance`, `Temperature`, `Tint`, `Exposure`, `Demosaic`,
   `Highlights`, `LuminanceNoiseReduction`, `ColorNoiseReduction`, `LensCorrections`, `ApplyProfile`) sets it; `RawDetails`
@@ -103,6 +106,10 @@ DjVu pages:
 DjVu colour pages and previews:
 
 {{sample FormatsExtended.cs#djvu-colour}}
+
+DjVu hidden text and metadata:
+
+{{sample FormatsExtended.cs#djvu-text}}
 
 JPEG-LS, near-lossless:
 

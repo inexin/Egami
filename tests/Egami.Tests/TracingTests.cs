@@ -528,7 +528,7 @@ public sealed partial class TracingTests : IDisposable
     [System.Text.RegularExpressions.GeneratedRegex(@"""(Egami\.[A-Z][A-Za-z]+|egami\.[a-z_.]+|error\.type)""")]
     private static partial System.Text.RegularExpressions.Regex NameInCode();
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"(?m)^\| (?:Activity|Tag|Event|Event tag|Value) \| `([^`]+)` \|")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?m)^\| (?:Activity|Tag|Event|Event tag|Value|Instrument|Metric tag) \| `([^`]+)` \|")]
     private static partial System.Text.RegularExpressions.Regex NameInDocs();
 
     private static object? Tag(ActivityEvent e, string name) => e.Tags.FirstOrDefault(t => t.Key == name).Value;
