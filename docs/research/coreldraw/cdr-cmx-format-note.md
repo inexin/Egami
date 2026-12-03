@@ -21,6 +21,7 @@
 | `cdr-format-note.md` | CDR version 7 to 2025 (X4/X5 ZIP and X6+ multi-stream ZIP included): containers, structure, units, geometry, fills, outlines, colours, bitmaps and text |
 | `cmx-format-note.md` | CMX (Corel Presentation Exchange), 16-bit and 32-bit |
 | `cdr-v3-v6-note.md` | What differs in CDR versions 3 to 6, and how to detect versions 1 and 2 (WL) |
+| `cdr-effects-note.md` | Addendum (libcdr master 2026-12-03): envelope, perspective, distortion (`trfd` kind 0x10), uniform and fountain transparency, PowerClip: what libcdr reads, test plans, mapping models |
 
 ## Conventions used in all notes
 
