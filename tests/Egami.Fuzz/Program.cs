@@ -93,6 +93,8 @@ using DrawingPath = Egami.Drawing.Path;
 // (SVG animation stage A) builds an animated document's SMIL timeline and draws it at a few times.
 // The trace target (Bitmap Tracing PR F, TraceFuzzTarget.cs) reads options from its first eight bytes and an image of at most
 // 256 by 256 pixels from the rest, and traces it in every mode; every point must be finite and on the image.
+// The odg target (Phase 2.6.7, VectorFormatsFuzzTarget.cs) loads an OpenDocument drawing (.odg, .otg or .fodg, encrypted ones
+// with the password "fuzz"), draws its first pages small and records them, then probes and loads it through VectorFormat.Odg.
 // The hocr and alto targets (Egami 2.12, OcrFuzzTarget.cs) read OCR results, which must write back in both formats and read
 // again to the same words.
 // The cli-size, cli-template, cli-workflow, cli-run and cli-mcp targets (Roadmap 2.0 and 2.0.1, CliFuzzTarget.cs) read the egami
@@ -257,6 +259,7 @@ static Action<Stream> Target(string name) => name switch
     "svg-timeline" => stream => Egami.Fuzz.SvgFuzzTarget.Timeline(ReadAll(stream)),
     "trace" => stream => Egami.Fuzz.TraceFuzzTarget.Run(ReadAll(stream)),
     "eps" => stream => Egami.Fuzz.EpsFuzzTarget.Run(stream, Context()),
+    "odg" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
     "wmf" or "emf" => stream => Egami.Fuzz.MetafileFuzzTarget.Run(ReadAll(stream)),
     "emfplus" => stream => Egami.Fuzz.MetafileFuzzTarget.RunPlus(ReadAll(stream)),
     "emf-resave" => stream => Egami.Fuzz.MetafileFuzzTarget.RunResave(ReadAll(stream)),
@@ -269,7 +272,7 @@ static Action<Stream> Target(string name) => name switch
     "barcode-micropdf417-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MicroPdf417Read(ReadAll(stream)),
     "barcode-maxicode-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MaxiCodeRead(ReadAll(stream)),
     "paragraph" => stream => Egami.Fuzz.ParagraphFuzzTarget.Run(ReadAll(stream), ParagraphFaces(), DrawParagraph),
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
 };
 
 static EgamiContext Context()

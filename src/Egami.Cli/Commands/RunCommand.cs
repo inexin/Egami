@@ -93,6 +93,8 @@ internal static class RunCommand
         session.Configure(verbosity, parsed.Value("--limit"), 0, parsed.Flags.Contains("--preview-formats"));
         session.Raw = RawOptions.Build(parsed.Value, parsed.Flags.Contains);
         session.Svg = SvgOptions.Build(parsed.Flags.Contains("--animate"), parsed.Value("--animate"), parsed.Value("--at"));
+        session.Vector = VectorOptions.Build(parsed.Value("--page"), parsed.Value("--dpi"));
+        session.Dpi = VectorOptions.ParseDpi(parsed.Value("--dpi"));
         session.InPlace = parsed.Flags.Contains("--in-place");
 
         List<PipelineItem> items;
@@ -177,6 +179,8 @@ internal static class RunCommand
         session.Configure(verbosity, parsed.Value("--limit"), inputs.Count > 1 && jobs != 1 ? 1 : 0, parsed.Flags.Contains("--preview-formats"));
         session.Raw = RawOptions.Build(parsed.Value, parsed.Flags.Contains);
         session.Svg = SvgOptions.Build(parsed.Flags.Contains("--animate"), parsed.Value("--animate"), parsed.Value("--at"));
+        session.Vector = VectorOptions.Build(parsed.Value("--page"), parsed.Value("--dpi"));
+        session.Dpi = VectorOptions.ParseDpi(parsed.Value("--dpi"));
         OutputTemplate? output = parsed.Value("-o") is { } outputText ? OutputTemplate.Parse(outputText) : null;
         if (output is { IsStdout: true } && inputs.Count > 1)
         {
@@ -291,7 +295,7 @@ internal static class RunCommand
                     continue;
                 }
 
-                if (RunOptions.TryGetValue(name, out bool runTakesValue) || RawOptions.Names.TryGetValue(name, out runTakesValue) || SvgOptions.Names.TryGetValue(name, out runTakesValue))
+                if (RunOptions.TryGetValue(name, out bool runTakesValue) || RawOptions.Names.TryGetValue(name, out runTakesValue) || SvgOptions.Names.TryGetValue(name, out runTakesValue) || VectorOptions.Names.TryGetValue(name, out runTakesValue))
                 {
                     if (runTakesValue)
                     {

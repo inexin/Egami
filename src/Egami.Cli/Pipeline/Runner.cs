@@ -39,7 +39,7 @@ internal static class Runner
             ConvertColorTo = plan.Read.ConvertTo,
             Frames = plan.Read.FirstFrameOnly ? ..1 : ..,
             MinimumSize = DecodeSize(work, info),
-        })!;
+        }, input.File.Path)!;
 
         if (CanStream(work))
         {

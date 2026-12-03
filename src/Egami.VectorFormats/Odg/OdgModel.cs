@@ -1,0 +1,198 @@
+using System.Numerics;
+
+using Egami.Drawing;
+using Egami.Fonts.Layout;
+using Egami.Pixels;
+
+namespace Egami.VectorFormats.Odg;
+
+/// <summary>Something a page draws: a shape or a group, on a layer.</summary>
+internal abstract class OdgItem
+{
+    /// <summary>Gets or sets the layer the item is on (draw:layer), or null for the default layer.</summary>
+    public string? Layer { get; set; }
+}
+
+/// <summary>A group of items (draw:g, draw:a), drawn in order.</summary>
+internal sealed class OdgGroup : OdgItem
+{
+    public List<OdgItem> Items { get; } = [];
+}
+
+/// <summary>
+/// A shape read and resolved: its outline in its own box, the transform that places the box on the page, how it is filled,
+/// stroked and shadowed, and its picture and text. Drawing it needs no more of the file.
+/// </summary>
+internal sealed class OdgShape : OdgItem
+{
+    /// <summary>Gets or sets the transform from the shape's box (from (0, 0)) to the page, in points.</summary>
+    public Matrix3x2 Transform { get; set; } = Matrix3x2.Identity;
+
+    /// <summary>Gets or sets the shape's box: (0, 0) to its width and height in points.</summary>
+    public RectF Box { get; set; }
+
+    /// <summary>Gets the parts of the outline.</summary>
+    public List<OdgOutline> Outlines { get; } = [];
+
+    /// <summary>Gets or sets a value indicating whether the outline is an open line, which markers end.</summary>
+    public bool Open { get; set; }
+
+    /// <summary>Gets or sets the fill, or null for none.</summary>
+    public OdgFillLook? Fill { get; set; }
+
+    /// <summary>Gets or sets the stroke, or null for none.</summary>
+    public OdgStroke? Stroke { get; set; }
+
+    /// <summary>Gets or sets the shadow, or null for none.</summary>
+    public OdgShadow? Shadow { get; set; }
+
+    /// <summary>Gets or sets the glow (LibreOffice's extension), or null for none.</summary>
+    public OdgGlow? Glow { get; set; }
+
+    /// <summary>Gets or sets the picture the shape shows, or null.</summary>
+    public OdgPictureLook? Picture { get; set; }
+
+    /// <summary>Gets or sets the text, or null.</summary>
+    public OdgText? Text { get; set; }
+
+    /// <summary>Gets or sets extra lines drawn with the stroke but never filled, such as a measure's guides.</summary>
+    public List<Path>? Guides { get; set; }
+}
+
+/// <summary>A fill and its opacity: uniform, or a transparency gradient.</summary>
+internal sealed record OdgFillLook(OdgFill Fill, float Opacity, OdgGradient? Transparency);
+
+/// <summary>What fills a shape.</summary>
+internal abstract record OdgFill;
+
+/// <summary>A solid colour.</summary>
+internal sealed record OdgSolidFill(RgbaF32 Color) : OdgFill;
+
+/// <summary>A gradient (draw:gradient).</summary>
+internal sealed record OdgGradientFill(OdgGradient Gradient) : OdgFill;
+
+/// <summary>A hatch (draw:hatch): lines of a colour at a distance and angle, one, two or three directions, over an optional background.</summary>
+internal sealed record OdgHatchFill(RgbaF32 Color, float Distance, float Angle, int Directions, RgbaF32? Background) : OdgFill;
+
+/// <summary>A bitmap fill: a picture stretched, tiled or placed once.</summary>
+internal sealed record OdgBitmapFill(OdgPicture Picture, OdgBitmapMode Mode, Vector2? Size, bool SizeIsPercent, Vector2 RefPoint, Vector2 Offset, Vector2 TileOffset) : OdgFill;
+
+/// <summary>How a bitmap fill is laid out (style:repeat).</summary>
+internal enum OdgBitmapMode
+{
+    Repeat,
+    Stretch,
+    NoRepeat,
+}
+
+/// <summary>
+/// A gradient as ODF gives it: its style (linear, axial, radial, ellipsoid, square, rectangular), the stops from start to
+/// end (two, or more with ODF 1.3's and LibreOffice's multi-colour stops), the angle in degrees, the border and centre as
+/// shares of the box, and the number of steps (0 for smooth).
+/// </summary>
+internal sealed record OdgGradient(string Style, GradientStop[] Stops, float Angle, float Border, float CenterX, float CenterY, int Steps);
+
+/// <summary>A stroke.</summary>
+internal sealed record OdgStroke(RgbaF32 Color, float Width, LineCap Cap, LineJoin Join, DashPattern? Dash, OdgMarker? Start, OdgMarker? End);
+
+/// <summary>A line end (draw:marker): its outline with the tip at (0, 0) pointing towards negative y, its width, and whether its centre sits on the line's end.</summary>
+internal sealed record OdgMarker(Path Shape, float Width, float Length, bool Center);
+
+/// <summary>A shadow: its offset, colour (with its opacity) and blur radius in points.</summary>
+internal sealed record OdgShadow(Vector2 Offset, RgbaF32 Color, float Blur);
+
+/// <summary>A glow around the outline: its radius in points and colour (with its opacity).</summary>
+internal sealed record OdgGlow(float Radius, RgbaF32 Color);
+
+/// <summary>A picture in a shape: where it goes in the box, the part of the picture shown, and how it is drawn.</summary>
+internal sealed record OdgPictureLook(OdgPicture Picture, RectF Destination, RectF? Crop, float Opacity, bool MirrorX, bool MirrorY, OdgColorMode Mode);
+
+/// <summary>A picture's colour mode (draw:color-mode).</summary>
+internal enum OdgColorMode
+{
+    Standard,
+    Greyscale,
+    Mono,
+    Watermark,
+}
+
+/// <summary>The text of a shape, and where it goes.</summary>
+internal sealed class OdgText
+{
+    public List<OdgParagraph> Paragraphs { get; } = [];
+
+    /// <summary>Gets or sets the text area in the shape's box, padding taken off.</summary>
+    public RectF Area { get; set; }
+
+    /// <summary>Gets or sets the vertical anchor: top, middle, bottom or justify.</summary>
+    public string VerticalAlign { get; set; } = "top";
+
+    /// <summary>Gets or sets the horizontal anchor of the text block: left, center, right or justify (the whole width).</summary>
+    public string HorizontalAlign { get; set; } = "justify";
+
+    /// <summary>Gets or sets a value indicating whether lines wrap at the area's width.</summary>
+    public bool Wrap { get; set; } = true;
+
+    /// <summary>Gets or sets the clockwise rotation of the text about the area's centre, in degrees.</summary>
+    public float Rotation { get; set; }
+}
+
+/// <summary>A paragraph: its runs and its layout.</summary>
+internal sealed class OdgParagraph
+{
+    public List<OdgRun> Runs { get; } = [];
+
+    public required OdgRunStyle Style { get; init; }
+
+    public TextAlign Align { get; set; } = TextAlign.Start;
+
+    public float MarginLeft { get; set; }
+
+    public float MarginRight { get; set; }
+
+    public float Indent { get; set; }
+
+    public float SpaceBefore { get; set; }
+
+    public float SpaceAfter { get; set; }
+
+    /// <summary>Gets or sets the line height: a multiple of the font's (proportional), or null for normal.</summary>
+    public float? LineMultiple { get; set; }
+
+    /// <summary>Gets or sets a fixed line height in points, or null.</summary>
+    public float? LineFixed { get; set; }
+
+    /// <summary>Gets or sets a minimum line height in points, or null.</summary>
+    public float? LineAtLeast { get; set; }
+
+    /// <summary>Gets or sets extra space between lines in points (style:line-spacing).</summary>
+    public float LineSpacing { get; set; }
+
+    /// <summary>Gets or sets the bullet or number of a list item, or null.</summary>
+    public string? Label { get; set; }
+
+    /// <summary>Gets or sets the style of the label.</summary>
+    public OdgRunStyle? LabelStyle { get; set; }
+
+    /// <summary>Gets or sets where the label starts, from the area's left edge.</summary>
+    public float LabelIndent { get; set; }
+}
+
+/// <summary>A run of text in one style.</summary>
+internal sealed record OdgRun(string Text, OdgRunStyle Style);
+
+/// <summary>A run's formatting, resolved.</summary>
+internal sealed record OdgRunStyle(
+    string Family,
+    float Size,
+    int Weight,
+    bool Italic,
+    RgbaF32 Color,
+    TextDecorationLines Lines,
+    TextDecorationStyle LineStyle,
+    float Rise,
+    float LetterSpacing,
+    RgbaF32? Highlight,
+    bool Shadow,
+    bool Kerning = false,
+    float TextScale = 1);

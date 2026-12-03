@@ -1,0 +1,130 @@
+using Egami.Drawing;
+using Egami.Formats;
+using Egami.Pixels;
+using Egami.VectorFormats;
+
+namespace Egami.DocSamples;
+
+[Collection("Samples")]
+public class VectorFormats
+{
+    private static string Sample => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "drawing.fodg");
+
+    private static string Locked => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "locked.odg");
+
+    [Fact]
+    public void LoadADrawing()
+    {
+        string path = Sample;
+        #region load
+        // .odg and .otg packages and flat .fodg files alike; the format is found from the bytes.
+        VectorDrawing drawing = VectorDrawing.Load(path);
+        Console.WriteLine($"{drawing.Kind}, {drawing.Pages.Count} pages");
+        foreach (VectorPage page in drawing.Pages)
+        {
+            // Sizes are in points, 72 to the inch.
+            Console.WriteLine($"{page.Name}: {page.Size.X} by {page.Size.Y} points");
+        }
+
+        // Anything the reader skipped or drew differently, such as a linked picture or a 3D scene.
+        foreach (EgamiDiagnostic warning in drawing.Warnings)
+        {
+            Console.WriteLine($"{warning.Id}: {warning.Message}");
+        }
+        #endregion
+        Assert.Equal(2, drawing.Pages.Count);
+    }
+
+    [Fact]
+    public void RasterizeAPage()
+    {
+        string output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"egami-doc-{Guid.NewGuid():N}.png");
+        string path = Sample;
+        try
+        {
+            #region rasterize
+            VectorDrawing drawing = VectorDrawing.Load(path);
+
+            // At 150 DPI over white (the default background); text uses the installed fonts.
+            using Raster<Rgba8> image = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 150 });
+            image.Save(output);
+            #endregion
+            Assert.Equal(874, image.Width);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    [Fact]
+    public void DrawOntoACanvas()
+    {
+        string path = Sample;
+        #region draw
+        VectorPage page = VectorDrawing.Load(path).Pages[1];
+
+        // The page is stretched to the box. The same call draws on a PDF page, where it stays vector.
+        using Raster<Rgba8> sheet = Raster.Create<Rgba8>(600, 400);
+        using RasterCanvas<Rgba8> canvas = sheet.CreateCanvas();
+        canvas.Clear(new RgbaF32(1, 1, 1, 1));
+        page.Draw(canvas, new RectF(20, 20, 280, 200));
+        #endregion
+        Assert.Equal(new Rgba8(255, 255, 255, 255), sheet.GetPixel(400, 300));
+    }
+
+    [Fact]
+    public void ReadThroughTheFormat()
+    {
+        string path = Sample;
+        #region format
+        // Registered in a context, drawings load like any image: page 2 at 200 DPI here.
+        EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg);
+        RasterInfo info = Raster.Probe(path, context);
+        Console.WriteLine($"{info.Format.Name}: {info.FrameCount} pages");
+
+        using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 200, Frames = 1..2 });
+        #endregion
+        Assert.Equal(2, info.FrameCount);
+        Assert.Equal(1165, image.Width);
+    }
+
+    [Fact]
+    public void OpenAnEncryptedDrawing()
+    {
+        string path = Locked;
+        #region password
+        VectorDrawing drawing;
+        try
+        {
+            drawing = VectorDrawing.Load(path);
+        }
+        catch (VectorPasswordException error) when (!error.WrongPassword)
+        {
+            // Encrypted with a password (AES or the older Blowfish): ask for it and load again.
+            drawing = VectorDrawing.Load(path, new VectorLoadOptions { Password = "fuzz" });
+        }
+        #endregion
+        Assert.NotEmpty(drawing.Pages);
+    }
+
+    [Fact]
+    public void ShowAndHideLayers()
+    {
+        string path = Sample;
+        #region layers
+        VectorDrawing drawing = VectorDrawing.Load(path);
+        foreach (VectorLayer layer in drawing.Layers)
+        {
+            Console.WriteLine($"{layer.Name}: {(layer.Visible ? "shown" : "hidden")}{(layer.Printable ? "" : ", not printed")}");
+        }
+
+        // Layers draw as the file says unless named here: show the hidden notes, hide the background.
+        using Raster<Rgba8> image = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions
+        {
+            LayerVisibility = new Dictionary<string, bool> { ["Notes"] = true, ["background"] = false },
+        });
+        #endregion
+        Assert.Contains(drawing.Layers, l => l is { Name: "Notes", Visible: false });
+    }
+}

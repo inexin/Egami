@@ -31,7 +31,6 @@ internal static class OcrCommand
         };
         Option<string?> asFormat = new("--as") { Description = "text, hocr or alto; by default from -o's extension (.txt, .hocr or .html, .xml), else text.", HelpName = "text|hocr|alto" };
         Option<string?> languages = new("--lang", "-l") { Description = "The languages to read, as the program names them, joined by + or commas, such as eng+nor.", HelpName = "languages" };
-        Option<double?> dpi = new("--dpi") { Description = "The image's resolution, which programs use to judge text size; by default the image's own, else 300.", HelpName = "dpi" };
         Option<int?> timeout = new("--engine-timeout") { Description = "Seconds one run of the program may take; 300 by default.", HelpName = "seconds" };
         Command command = new("ocr", "Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), as plain text, hOCR or ALTO.");
         command.Arguments.Add(options.Inputs);
@@ -39,7 +38,6 @@ internal static class OcrCommand
         command.Options.Add(output);
         command.Options.Add(asFormat);
         command.Options.Add(languages);
-        command.Options.Add(dpi);
         command.Options.Add(timeout);
         command.Options.Add(options.Recursive);
         command.Options.Add(options.Jobs);
@@ -54,11 +52,6 @@ internal static class OcrCommand
             if (seconds <= 0)
             {
                 throw new UsageException("--engine-timeout must be more than 0 seconds.");
-            }
-
-            if (result.GetValue(dpi) is double given && !(given > 0 && double.IsFinite(given)))
-            {
-                throw new UsageException("--dpi must be more than 0.");
             }
 
             List<InputFile> inputs = options.ExpandInputs(session, result);
@@ -86,7 +79,8 @@ internal static class OcrCommand
             {
                 using Raster image = input.Load(session);
                 using Raster<Rgba8> pixels = image.As<Rgba8>();
-                double resolution = result.GetValue(dpi) ?? Dpi(image.Metadata.Resolution) ?? 300;
+                // The shared --dpi (CommonOptions), which also draws a drawing input at that resolution.
+                double resolution = session.Dpi ?? Dpi(image.Metadata.Resolution) ?? 300;
                 OcrRequest request = new(pixels) { Dpi = resolution, Languages = langs };
                 OcrResult read = ocr.RecognizeAsync(request, session.Cancellation).GetAwaiter().GetResult();
                 if (read.ImageSize.Width == 0)
