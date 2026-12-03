@@ -17,6 +17,7 @@
 | `ZoomBlur(amount, center)` | Streaks along rays from a point |
 | `AddNoise(kind, amount, monochrome, seed)` | ImageMagick's six noise kinds, the same for a seed at any thread count |
 | `Despeckle()` | Crimmins' speckle removal, as ImageMagick's -despeckle |
+| `Deblur(psf, options)` | Undoes a blur of known shape: soft focus, an out-of-focus lens, camera shake, or a blur Egami applied |
 | `Inpaint(mask, options)` | Fills the pixels a mask covers from those around them (scratches, wires, text, blemishes), or with patches of the picture (objects) |
 
 ## Large blurs
@@ -55,6 +56,40 @@ color difference is the root-mean-square difference of red, green and blue on 0.
 ImageMagick's `-bilateral-blur` means, with its intensity sigma 255 times `rangeSigma`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#bilateral)]
+
+## Deblurring
+
+`Deblur` undoes a blur whose shape is known: its `PointSpread`, where the light of one point landed. `PointSpread.Gaussian(sigma)`
+is soft focus and the very kernel `Blur(sigma)` uses; `Disc(radius, blades, rotation)` is an out-of-focus lens, the aperture
+`LensBlur` uses; `Motion(length, angle)` is camera shake along a line, a streak through the point with `MotionBlur`'s angles
+(clockwise from the x axis, y down); and `FromMotionBlur` and `FromKernel` give exactly what `MotionBlur` and `Convolve` did, so
+Egami can undo its own blurs. A spread reaches at most 40 pixels from its point. Deblurring does not find the blur for you, and a
+blur that changes across the picture is undone as one blur everywhere.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#deblur)]
+
+`DeblurMethod.Wiener` is Wiener's filter (1949): it divides the picture's spectrum by the blur's, and holds back where the blur
+left less detail than there is noise, so noise is not amplified without bound. It takes the sharp picture's spectrum to fall as
+1 / f², as photographs' do, at the level the blurred picture's own gradients imply, and the noise as even across frequencies, its
+standard deviation `DeblurOptions.Noise` on the 0..1 scale of the stored values, or measured from the picture by Immerkær's
+method (1996) when left `null`. Giving more noise than there is holds the result back toward the blurred picture's own detail;
+giving less sharpens more and lets noise and ringing through.
+
+`DeblurMethod.RichardsonLucy` is Richardson's (1972) and Lucy's (1974) method: from the picture itself as the first estimate,
+each step blurs the estimate by the spread, divides the picture by it, and multiplies the estimate by that ratio blurred back by
+the spread turned around, so the estimate stays non-negative and keeps the picture's sum. `DeblurOptions.Iterations` steps it
+takes, 30 by default; more sharpen further and, past a point, fit the noise. After White (1994) each step holds the ratio toward
+1 where the picture and the blurred estimate already agree within half the noise. It rings less than Wiener's filter at hard
+edges. It runs the blurs directly, in two passes for a spread that is a row times a column such as a Gaussian, so its cost grows
+with the spread's size and the steps: on a 12 MP photo, 30 steps of a Gaussian of σ 2 take about 1.6 s on 24 threads.
+
+Wiener's filter runs by FFT on tiles of 64 to 1024 values, laid out from the picture's corner, so its cost does not grow with the blur and the
+result is the same on any number of threads. Past the picture's edges each tile reads the picture mirrored; for a spread that is
+not its own mirror image, such as a slanted streak, the band along the edges blends toward the picture blurred once more, so the
+edges don't ring. Like `LensBlur` it works in linear light by default, as lenses and moving cameras blur light; use
+`ColorSpace.Encoded` to undo a blur that was applied to stored values, such as `Blur`'s default. Values are premultiplied, alpha
+included, and the result is clamped. On the command line it is the `deblur` step: `egami run in.jpg deblur --motion 15,30 + save
+out.jpg`, with `--gaussian`, `--disc`, or `--kernel` and a picture or text file of the spread, `--noise` in levels of 255, and `--method richardson-lucy --iterations 30`.
 
 ## Inpainting
 

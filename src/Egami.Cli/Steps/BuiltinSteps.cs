@@ -1,11 +1,12 @@
+using Egami.Cli.Host;
 using Egami.Operations;
 using Egami.Pixels;
 
 namespace Egami.Cli.Steps;
 
 /// <summary>
-/// The tool's own steps: <c>resize</c> with the size syntax and fit modes (Q7), <c>flip</c> with a direction, and
-/// <c>inpaint</c>, which takes its mask as an image file.
+/// The tool's own steps: <c>resize</c> with the size syntax and fit modes (Q7), <c>flip</c> with a direction,
+/// <c>inpaint</c>, which takes its mask as an image file, and <c>deblur</c>, which builds its point spread from options.
 /// </summary>
 internal static class BuiltinSteps
 {
@@ -21,6 +22,7 @@ internal static class BuiltinSteps
         yield return Resize();
         yield return Flip();
         yield return Inpaint();
+        yield return Deblur();
     }
 
     /// <summary>The parameters of <c>resize</c>, shared with the resize and thumbnail commands.</summary>
@@ -146,5 +148,110 @@ internal static class BuiltinSteps
         {
             KeepsSize = true,
         };
+    }
+
+    private static StepInfo Deblur()
+    {
+        static ParamInfo[] Overload(ParamInfo spread) =>
+        [
+            spread,
+            new("noise", "number", ValueParsers.Float, false, null, "The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.", null),
+            new("method", "choice", static text => ValueParsers.Enum<DeblurMethod>(text), false, "wiener", "How the blur is undone: wiener divides by the blur's spectrum in one pass, holding back where noise would be amplified; richardson-lucy corrects an estimate step by step, slower and with less ringing at hard edges.", Enum.GetNames<DeblurMethod>().Select(ValueParsers.Kebab).ToArray()),
+            new("iterations", "int", ValueParsers.Int, false, "30", "The steps richardson-lucy takes, from 1 to 1000; more sharpen further and take longer.", null),
+            new("color-space", "choice", static text => ValueParsers.Enum<ColorSpace>(text), false, "linear", "Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.", Enum.GetNames<ColorSpace>().Select(ValueParsers.Kebab).ToArray()),
+        ];
+
+        return new StepInfo(
+            "deblur",
+            "Deblur",
+            "Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter or the Richardson-Lucy method, with the noise measured or given.",
+            [
+                new OverloadInfo(Overload(new("gaussian", "number", ValueParsers.Float, true, null, "The Gaussian's standard deviation in pixels, above 0 and at most 13.", null))),
+                new OverloadInfo(Overload(new("disc", "number", ValueParsers.Float, true, null, "The out-of-focus disc's radius in pixels, above 0 and at most 40.", null))),
+                new OverloadInfo(Overload(new("motion", "length,angle", static text => ParseMotion(text), true, null, "The streak's length in pixels (0 to 80) and its angle in degrees, clockwise from the x axis, such as 15,30.", null))),
+                new OverloadInfo(Overload(new("kernel", "file", static text => ParseSpread(text), true, null, "A point spread file: a picture of one point's light, odd width and height up to 81, its gray levels the shares; or a text file of weights, one row per line, laid out as a convolution kernel applies them.", null))),
+            ],
+            static (ops, overload, args) =>
+            {
+                PointSpread psf = overload switch
+                {
+                    0 => PointSpread.Gaussian((float)args[0]!),
+                    1 => PointSpread.Disc((float)args[0]!),
+                    2 => PointSpread.Motion(((System.Numerics.Vector2)args[0]!).X, ((System.Numerics.Vector2)args[0]!).Y),
+                    _ => (PointSpread)args[0]!,
+                };
+                ops.Deblur(psf, new DeblurOptions
+                {
+                    Noise = args[1] is float noise ? noise / 255 : null,
+                    Method = args[2] is DeblurMethod method ? method : DeblurMethod.Wiener,
+                    Iterations = args[3] is int iterations ? iterations : 30,
+                    ColorSpace = args[4] is ColorSpace space ? space : ColorSpace.Linear,
+                });
+            })
+        {
+            KeepsSize = true,
+        };
+    }
+
+    /// <summary>A streak as <c>length,angle</c>.</summary>
+    private static System.Numerics.Vector2 ParseMotion(string text)
+    {
+        string[] parts = text.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2)
+        {
+            throw new UsageException($"'{text}' is not a streak; write it as length,angle, such as 15,30.");
+        }
+
+        return new System.Numerics.Vector2((float)ValueParsers.ParseDouble(parts[0]), (float)ValueParsers.ParseDouble(parts[1]));
+    }
+
+    /// <summary>
+    /// A point spread file: numbers in a .txt, .csv or .tsv file are a convolution kernel's weights, row by row
+    /// (<c>PointSpread.FromKernel</c>); any other file is a picture of the spread itself, its gray levels the shares.
+    /// </summary>
+    private static PointSpread ParseSpread(string text)
+    {
+        CliSession session = ValueParsers.Session ?? throw new InvalidOperationException("No session to read files with.");
+        string path = session.ResolvePath(text);
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        try
+        {
+            if (extension is ".txt" or ".csv" or ".tsv")
+            {
+                string[] lines = [.. File.ReadAllLines(path).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#'))];
+                float[][] rows = [.. lines.Select(l => l.Split([' ', '\t', ',', ';'], StringSplitOptions.RemoveEmptyEntries).Select(v => (float)ValueParsers.ParseDouble(v)).ToArray())];
+                int width = rows.Length == 0 ? 0 : rows[0].Length;
+                if (width == 0 || rows.Any(r => r.Length != width) || width % 2 == 0 || rows.Length % 2 == 0)
+                {
+                    throw new UsageException($"{text}: a kernel needs rows of the same odd count of numbers, and an odd count of rows.");
+                }
+
+                return PointSpread.FromKernel(new ConvolutionKernel(width, rows.Length, [.. rows.SelectMany(r => r)]));
+            }
+
+            using Raster picture = session.LoadImage(text);
+            using Raster<Gray16> gray = picture.As<Gray16>();
+            if (gray.Width % 2 == 0 || gray.Height % 2 == 0)
+            {
+                throw new UsageException($"{text}: a point spread picture needs an odd width and height, the point in the middle.");
+            }
+
+            // The picture shows where the light lands; a kernel reads the other way, so the weights go in turned half around.
+            float[] weights = new float[gray.Width * gray.Height];
+            for (int y = 0; y < gray.Height; y++)
+            {
+                ReadOnlySpan<Gray16> row = gray.Row(y);
+                for (int x = 0; x < gray.Width; x++)
+                {
+                    weights[((gray.Height - 1 - y) * gray.Width) + gray.Width - 1 - x] = row[x].L;
+                }
+            }
+
+            return PointSpread.FromKernel(new ConvolutionKernel(gray.Width, gray.Height, weights));
+        }
+        catch (ArgumentException error)
+        {
+            throw new UsageException($"{text}: {error.Message}");
+        }
     }
 }

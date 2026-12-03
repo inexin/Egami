@@ -288,6 +288,14 @@ public sealed class McpTests : IAsyncDisposable
 
         CallToolResult steps = await client.CallToolAsync("run", new Dictionary<string, object?> { ["list_steps"] = true }, cancellationToken: Token);
         Assert.Contains("adaptive-threshold", Text(steps), StringComparison.Ordinal);
+        Assert.Contains("deblur", Text(steps), StringComparison.Ordinal);
+
+        // The tool's own steps run from a workflow too, with their options by name.
+        using JsonDocument deblur = JsonDocument.Parse("""{ "egami": 1, "steps": [ { "op": "deblur", "motion": "9,30", "noise": 2 }, { "op": "save", "path": "run/deblurred.png" } ] }""");
+        CallToolResult deblurred = await client.CallToolAsync("run", new Dictionary<string, object?> { ["inputs"] = new[] { jpeg }, ["workflow"] = deblur.RootElement }, cancellationToken: Token);
+        Assert.False(deblurred.IsError, Text(deblurred));
+        Assert.Equal(0, _tool.Run("run", jpeg, "deblur", "--motion", "9,30", "--noise", "2", "+", "save", "cli-deblurred.png").Code);
+        Assert.Equal(File.ReadAllBytes(_tool.PathOf("cli-deblurred.png")), File.ReadAllBytes(_tool.PathOf("run/deblurred.png")));
     }
 
     [Fact]

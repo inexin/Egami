@@ -195,8 +195,9 @@ internal static class Vp8Dsp
                 bool hasLeft = mode is BlockMode.Dc or BlockMode.DcNoTop;
                 if (hasTop && Simd128.IsSupported)
                 {
-                    // psadbw against zero sums each 8 bytes into its 64-bit half.
-                    Vector128<byte> row = size == 16 ? Vector128.LoadUnsafe(ref top) : Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(ref top)).AsByte();
+                    // psadbw against zero sums each 8 bytes into its 64-bit half. An 8-byte row needs its upper half zeroed, so
+                    // CreateScalar, not CreateScalarUnsafe: on Arm64 the unsafe form leaves whatever the register held there.
+                    Vector128<byte> row = size == 16 ? Vector128.LoadUnsafe(ref top) : Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(ref top)).AsByte();
                     Vector128<ulong> sums = Simd128.SumAbsoluteDifferences(row, Vector128<byte>.Zero).AsUInt64();
                     sum = (int)(sums.ToScalar() + sums.GetElement(1));
                 }

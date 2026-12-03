@@ -115,6 +115,18 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
+  soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
+  `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
+  of the picture and white noise, its level given in `DeblurOptions.Noise` or measured by Immerkær's method. It runs by FFT on
+  tiles whose cost does not grow with the blur, with the same result at any thread count; past the image it reads the image
+  mirrored and tapers the edges of a slanted blur, so they don't ring. Linear light by default, on premultiplied values. A
+  12 MP photo takes 0.1 to 0.5 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
+  columns from 1024 values up, so large tiles stay in cache; results are unchanged.
+- `DeblurMethod.RichardsonLucy` and `DeblurOptions.Iterations` (30 by default): Richardson and Lucy's iterative method, damped
+  after White where the picture and the blurred estimate agree within the noise. The blurs run directly, a row times a column in
+  two passes, row by row through each tile so a step reads each plane once; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24
+  threads.
 - `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
@@ -149,9 +161,18 @@ Variable subsets.
   before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+- Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
+  chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
+  affected.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
+- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents and indirect ones
+  loaded from a path load as `Gray8` (black 0, white 255), from bilevel masks coded by JB2 (with refinement and shared shape
+  dictionaries through INCL) or MMR. `Raster.Probe` gives the page count, resolution and orientation; `DjVuReaderOptions.Page`
+  picks a page and `DjVuDetails` describes it. Colour layers (IW44, JPEG, JPEG 2000) are not read yet: such pages throw
+  `UnsupportedFormatException`, or a lenient read loads the mask with a `DjVu.ColorLayersSkipped` warning. Every page of the
+  test corpus matches DjVuLibre's ddjvu bit for bit.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
@@ -189,6 +210,10 @@ Variable subsets.
 
 - `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
   1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
+- `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
+  of the spread, or a text file of kernel weights) undoes that blur with `RasterOps.Deblur`, with `--noise` in levels of 255
+  and `--color-space`, and `--method richardson-lucy` with `--iterations`; `egami mcp`'s run tool lists and runs it with the
+  other steps.
 - `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
   with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
   from the rest of the picture instead, with `--patch-size` and `--search-radius`.
