@@ -17,7 +17,10 @@ namespace Egami.Metadata;
 /// </example>
 public readonly record struct GeoTransform(double OriginX, double OriginY, double PixelWidth, double PixelHeight, double RowRotation = 0, double ColumnRotation = 0)
 {
-    /// <summary>Gets whether the map has no rotation, so GeoTIFF stores it as a tie point and a pixel scale.</summary>
+    /// <summary>
+    /// Gets whether the map has no rotation, so GeoTIFF stores it as a tie point and a pixel scale (when it is not also mirrored:
+    /// a positive <see cref="PixelWidth"/> and a negative <see cref="PixelHeight"/>).
+    /// </summary>
     public bool IsNorthUp => RowRotation == 0 && ColumnRotation == 0;
 
     /// <summary>Gets whether every number is finite.</summary>

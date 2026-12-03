@@ -404,6 +404,7 @@ Egami records what its calls cost on the meter named by `EgamiTracing.MeterName`
 | `Odg.VerticalText` | Warning | Vertical text (`style:writing-mode` tb-rl) is laid out horizontally (Egami.VectorFormats) |
 | `Operation.ChainPlanned` | Info | The planner changed a chain: a crop fused into a resize, color steps fused, a no-op draw dropped |
 | `Operation.GainMapDropped` | Warning | A step changed pixel values, or moved them in a way the gain map cannot follow; the gain map was dropped and the image saves as SDR only |
+| `Operation.GeoReferenceDropped` | Warning | A step moved pixels in a way the geo-reference cannot follow (a free-angle rotation, skew, perspective transform, warp or custom step that changes the size); the `GeoReference` was dropped |
 | `Parallel.Bands` | Debug | How many bands and threads a parallel decode or encode uses |
 | `Png.ActlAfterData` | Warning | The acTL chunk comes after the image data; the file is read as a still PNG |
 | `Png.ActlFrameCount` | Warning | The acTL chunk gives an impossible frame count; the file is read as a still PNG |

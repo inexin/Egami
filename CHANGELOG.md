@@ -133,7 +133,13 @@ Variable subsets.
   a tie point and scale when north is up, ModelTransformation otherwise. Reduced-resolution pages and COG overviews without their
   own tags get the full page's reference scaled. Damaged tags are warnings (errors with `RecoveryMode.Strict`). The geo tags no
   longer appear in `TiffDetails.OtherTags`. Saving a geo-referenced raster to another format reports the loss, and
-  `SaveKeeps.GeoReference` lets a writer say it keeps it. Operations do not move the reference yet. New `geotiff` fuzz target.
+  `SaveKeeps.GeoReference` lets a writer say it keeps it. New `geotiff` fuzz target.
+- GeoTIFF placement through operations: crops, pads, resizes (`Fit` and `Cover` too), flips, quarter turns, transposes and
+  `AutoOrient` move `RasterMetadata.GeoReference` with the pixels, as do `ReaderOptions.Region` and `MinimumSize` (reduced and
+  pyramid decodes): the transform is composed with the step, PixelIsArea keeping the image's outer edges on the same ground and
+  PixelIsPoint shifting by the half pixel, and ground control points move to their pixels' new positions. Free-angle rotations,
+  skews, perspective transforms, warps, `Offset`, `Tile` and custom steps that change the size drop it with a new
+  `Operation.GeoReferenceDropped` warning. A turned or mirrored transform is written as ModelTransformation.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model

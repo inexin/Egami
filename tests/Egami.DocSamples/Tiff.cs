@@ -1,3 +1,4 @@
+using Egami.Formats;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -261,5 +262,36 @@ public class Tiff
         Assert.Equal(GeoModelType.Projected, crs.ModelType);
         Assert.Equal(-9999, geo.NoData);
         Assert.Equal(GeoKeyType.Short, geo.Find(GeoKeyIds.ProjectedCrs)!.Type);
+    }
+
+    [Fact]
+    public void GeoTiffOperations()
+    {
+        using SampleFiles files = new();
+        using (Raster<Gray16> elevation = Raster.Create<Gray16>(256, 256))
+        {
+            elevation.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+            elevation.Save("dem.tif");
+        }
+
+        #region geotiff-operations
+        // A crop, pad, resize, flip or quarter turn moves the reference with the pixels, so the result still lies where it did.
+        using Raster dem = Raster.Load("dem.tif");
+        using Raster tile = dem.Derive(x => x.Crop(64, 32, 128, 128).Resize(64, 64));
+        GeoTransform moved = tile.Metadata.GeoReference!.Transform!.Value;
+        Console.WriteLine($"origin {moved.OriginX}, {moved.OriginY}; pixels {moved.PixelWidth} × {moved.PixelHeight}");
+        tile.Save("tile.tif");
+
+        // A region or reduced load places the pixels it returns the same way.
+        using Raster preview = Raster.Load("dem.tif", options: new ReaderOptions { Region = new Rect(64, 32, 128, 128), MinimumSize = new Size(64, 64) });
+
+        // A free-angle turn, skew or warp cannot be followed: the reference is dropped with Operation.GeoReferenceDropped.
+        using Raster turned = dem.Derive(x => x.Rotate(10));
+        Console.WriteLine(turned.Metadata.GeoReference is null ? "no longer placed" : "placed");
+        #endregion
+
+        Assert.Equal(new GeoTransform(501920, 6599040, 60, -60), moved);
+        Assert.Equal(moved, preview.Metadata.GeoReference!.Transform);
+        Assert.Null(turned.Metadata.GeoReference);
     }
 }

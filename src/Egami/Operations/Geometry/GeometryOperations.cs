@@ -58,11 +58,15 @@ internal static class ExifUpkeep
         Dimension(exif, ExifKey.PixelYDimension, size.Height);
     }
 
-    /// <summary>Moves SubjectArea and SubjectLocation, in EXIF and XMP, as <paramref name="map"/> moves the picture; null drops them.</summary>
+    /// <summary>
+    /// Moves SubjectArea and SubjectLocation (in EXIF and XMP), the gain map and the geo-reference as <paramref name="map"/>
+    /// moves the picture; null drops them.
+    /// </summary>
     internal static void Subject(RasterMetadata metadata, SubjectMap? map, Size input)
     {
         SubjectUpkeep.Apply(metadata, map);
         GainMapUpkeep.Apply(metadata, map, input);
+        GeoUpkeep.Apply(metadata, map, input);
     }
 
     /// <summary>Drops the thumbnail, which no longer shows the image.</summary>

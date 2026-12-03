@@ -253,10 +253,11 @@ public sealed class RasterMetadata
 
     /// <summary>
     /// Gets or sets where the raster lies on the Earth (a GeoTIFF's tags), or <see langword="null"/>. TIFF writes it back;
-    /// other formats report it as lost on save.
+    /// other formats report it as lost on save. Crops, pads, resizes, flips and quarter turns move it with the pixels; a
+    /// free-angle rotation, skew, perspective transform or warp drops it, reported as Operation.GeoReferenceDropped.
     /// </summary>
     /// <example>
-    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-read"/>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-operations"/>
     /// </example>
     public GeoReference? GeoReference { get; set; }
 
