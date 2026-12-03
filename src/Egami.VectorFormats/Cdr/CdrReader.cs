@@ -100,11 +100,17 @@ internal sealed partial class CdrReader
         OdgDocument document = new() { Kind = VectorDrawingKind.Cdr, Thumbnail = _thumbnail ?? ZipThumbnail() };
         Vector2 size = DefaultSize();
         bool first = true;
+        Dictionary<uint, CdrNode> masterLayers = [];
         foreach (CdrNode page in Lists(File.Root, "page"))
         {
-            uint flags = page.Record("flgs") is { } f && f.Data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(f.Data.Span) : 0;
+            uint flags = Flags(page);
             bool master = first && (flags & 0x00FF0000) != 0;
             first = false;
+            if (master)
+            {
+                masterLayers = MasterLayers(page);
+            }
+
             if ((flags & 0x00FF0000) != 0)
             {
                 if (!master)
@@ -121,7 +127,7 @@ internal sealed partial class CdrReader
             }
 
             _report.Page = document.Pages.Count;
-            document.Pages.Add(ReadPage(page, size));
+            document.Pages.Add(ReadPage(page, size, masterLayers));
         }
 
         _report.Page = null;
@@ -198,7 +204,31 @@ internal sealed partial class CdrReader
 
     private static bool Usable(Vector2 size) => size.X > 0.01f && size.Y > 0.01f && size.X < 2000 && size.Y < 2000;
 
-    private OdgPage ReadPage(CdrNode page, Vector2 size)
+    /// <summary>A list's first <c>flgs</c> value, or 0.</summary>
+    private static uint Flags(CdrNode list) =>
+        list.Record("flgs") is { } f && f.Data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(f.Data.Span) : 0;
+
+    /// <summary>
+    /// The master page's content layers by their flags. Master layers carry a bit of 0x00FF0000; the guides, grid and desktop
+    /// layers also carry 0x08 or 0x0A, and the desktop 0x100 (seen in files of versions 6 to X7). A page shows a content layer
+    /// where it lists an empty layer with the same flags.
+    /// </summary>
+    private static Dictionary<uint, CdrNode> MasterLayers(CdrNode master)
+    {
+        Dictionary<uint, CdrNode> layers = [];
+        foreach (CdrNode layer in Lists(master, "layr"))
+        {
+            uint flags = Flags(layer);
+            if ((flags & 0x00FF0000) != 0 && (flags & 0x10F) == 0)
+            {
+                layers.TryAdd(flags, layer);
+            }
+        }
+
+        return layers;
+    }
+
+    private OdgPage ReadPage(CdrNode page, Vector2 size, Dictionary<uint, CdrNode> masterLayers)
     {
         foreach (CdrNode loda in page.Records("loda", "layr", "obj ", "grp ", "lnkg"))
         {
@@ -226,14 +256,17 @@ internal sealed partial class CdrReader
         OdgPage result = new() { Size = size * 72 };
         foreach (CdrNode layer in Lists(page, "layr"))
         {
-            uint flags = layer.Record("flgs") is { } f && f.Data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(f.Data.Span) : 0;
+            uint flags = Flags(layer);
             if ((flags & 0x00FF0000) == 0 && (flags & 0x100) != 0)
             {
                 continue;
             }
 
+            // A master layer: the master page holds its objects (2.3).
+            CdrNode source = (flags & 0x00FF0000) != 0 && masterLayers.TryGetValue(flags, out CdrNode? shared) ? shared : layer;
+
             List<OdgItem> items = [];
-            ReadItems(layer, place, items, 0);
+            ReadItems(source, place, items, 0);
             result.Items.InsertRange(0, items);
         }
 

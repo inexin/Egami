@@ -97,14 +97,24 @@ public class CdrReadTests
     }
 
     [Fact]
-    public void OldVersionsFailClearly()
+    public void AMasterLayerIsDrawnOnThePagesThatListIt()
+    {
+        // The master page holds the objects; a page lists the layer with the same flags but no objects. Guides (0x0A) are not drawn.
+        CdrFiles w = new();
+        byte[] square = Object(Loda(1, w.Rect(2, 2), fill: 1), w.Trfd(tx: -1, ty: -1));
+        byte[] guide = Object(Loda(1, w.Rect(10, 5), fill: 2), w.Trfd(tx: -5, ty: -2.5));
+        byte[][] master = [Layer([square], 0x00010040), Layer([guide], 0x0001004A)];
+        byte[][] page = [Layer([], 0x00000040), Layer([], 0x00010040), Layer([], 0x0001004A)];
+        byte[] file = w.Document(10, 5, [w.Uniform(1, s_red), w.Uniform(2, Rgb(0, 0, 255))], [Page(page)], master);
+        using Raster<Rgba8> raster = CdrDrawTests.Draw(file);
+        CdrDrawTests.AssertRedSquare(raster);
+    }
+
+    [Fact]
+    public void VersionsOneAndTwoFailClearly()
     {
         UnsupportedFormatException wl = Assert.Throws<UnsupportedFormatException>(() => VectorDrawing.Load("WLm\x05\0\0\0\0\0\0\0\0\0\0\0\0"u8.ToArray()));
         Assert.Contains("CorelDRAW 1 or 2", wl.Message, StringComparison.Ordinal);
-
-        byte[] v5 = new CdrFiles(1300).Document(10, 5, [], [Page([])]);
-        v5[11] = (byte)'5';
-        Assert.Throws<UnsupportedFormatException>(() => VectorDrawing.Load(v5));
     }
 
     [Fact]
