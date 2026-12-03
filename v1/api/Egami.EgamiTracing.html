@@ -179,6 +179,60 @@ them all.</p>
 
 
 
+  <h3 id="Egami_EgamiTracing_MeterName" data-uid="Egami.EgamiTracing.MeterName">
+  MeterName
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The name of Egami's <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.metrics.meter">Meter</a>, &quot;Egami&quot;: pass it to OpenTelemetry's <code>AddMeter</code>. Its
+instruments are <code>egami.operation.duration</code>, <code>egami.io.bytes</code>, <code>egami.io.images</code> and
+<code>egami.memory.pixels</code>; nothing is recorded or allocated while no <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.metrics.meterlistener">MeterListener</a>
+listens to them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public const string MeterName = &quot;Egami&quot;</code></pre>
+  </div>
+
+
+
+
+  <h4 class="section">Field Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Egami_EgamiTracing_MeterName_examples">Examples</h4>
+  <pre><code class="lang-csharp">// With OpenTelemetry: builder.Services.AddOpenTelemetry().WithMetrics(m =&gt; m.AddMeter(EgamiTracing.MeterName)).
+// Without it, a MeterListener hears the same measurements.
+using MeterListener listener = new()
+{
+    InstrumentPublished = (instrument, l) =&gt;
+    {
+        if (instrument.Meter.Name == EgamiTracing.MeterName)
+        {
+            l.EnableMeasurementEvents(instrument);
+        }
+    },
+};
+listener.SetMeasurementEventCallback&lt;double&gt;((instrument, seconds, tags, _) =&gt;
+{
+    Dictionary&lt;string, object?&gt; tag = new(tags.ToArray());
+    lines.Enqueue($"{instrument.Name} {tag["egami.operation"]} {tag["egami.format"]} {seconds * 1000:F1} ms");
+});
+listener.Start();</code></pre>
+
+
+
+
+
+
+
   <h3 id="Egami_EgamiTracing_SourceName" data-uid="Egami.EgamiTracing.SourceName">
   SourceName
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L26"><i class="bi bi-code-slash"></i></a>

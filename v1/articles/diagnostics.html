@@ -523,8 +523,112 @@ using Raster thumbnail = photo.Derive(ops =&gt; ops.Resize(200, 0).FlipHorizonta
 <td><code>egami.not_disposed</code></td>
 <td>The <code>error.type</code> of a session never disposed</td>
 </tr>
+<tr>
+<td>Instrument</td>
+<td><code>egami.operation.duration</code></td>
+<td>Histogram of the seconds an outermost call took</td>
+</tr>
+<tr>
+<td>Instrument</td>
+<td><code>egami.io.bytes</code></td>
+<td>Counter of the bytes calls read and wrote</td>
+</tr>
+<tr>
+<td>Instrument</td>
+<td><code>egami.io.images</code></td>
+<td>Counter of the images calls read and wrote</td>
+</tr>
+<tr>
+<td>Instrument</td>
+<td><code>egami.memory.pixels</code></td>
+<td>Gauge of the pixel bytes <code>PooledPixelMemorySource.Shared</code> has out</td>
+</tr>
+<tr>
+<td>Metric tag</td>
+<td><code>egami.operation</code></td>
+<td><code>load</code>, <code>probe</code>, <code>save</code>, <code>transcode</code>, <code>decode</code>, <code>encode</code>, <code>apply</code> or <code>derive</code></td>
+</tr>
+<tr>
+<td>Metric tag</td>
+<td><code>egami.direction</code></td>
+<td><code>read</code> or <code>written</code></td>
+</tr>
 </tbody>
 </table>
+<p>The metrics also carry <code>egami.format</code>, and a failed call's duration <code>error.type</code>, as the activities do.</p>
+<h2 id="metrics">Metrics</h2>
+<p>Egami records what its calls cost on the meter named by <code>EgamiTracing.MeterName</code> (&quot;Egami&quot;), for OpenTelemetry's metrics or any
+<code>MeterListener</code>. While nobody listens to an instrument, nothing is measured or allocated.</p>
+<pre><code class="lang-csharp">// With OpenTelemetry: builder.Services.AddOpenTelemetry().WithMetrics(m =&gt; m.AddMeter(EgamiTracing.MeterName)).
+// Without it, a MeterListener hears the same measurements.
+using MeterListener listener = new()
+{
+    InstrumentPublished = (instrument, l) =&gt;
+    {
+        if (instrument.Meter.Name == EgamiTracing.MeterName)
+        {
+            l.EnableMeasurementEvents(instrument);
+        }
+    },
+};
+listener.SetMeasurementEventCallback&lt;double&gt;((instrument, seconds, tags, _) =&gt;
+{
+    Dictionary&lt;string, object?&gt; tag = new(tags.ToArray());
+    lines.Enqueue($&quot;{instrument.Name} {tag[&quot;egami.operation&quot;]} {tag[&quot;egami.format&quot;]} {seconds * 1000:F1} ms&quot;);
+});
+listener.Start();
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Instrument</th>
+<th>Kind</th>
+<th>Unit</th>
+<th>Tags</th>
+<th>Recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>egami.operation.duration</code></td>
+<td>Histogram</td>
+<td>s</td>
+<td><code>egami.operation</code>, <code>egami.format</code>, <code>error.type</code> on failure</td>
+<td>When a call or session ends</td>
+</tr>
+<tr>
+<td><code>egami.io.bytes</code></td>
+<td>Counter</td>
+<td>By</td>
+<td><code>egami.operation</code>, <code>egami.format</code>, <code>egami.direction</code></td>
+<td>When a call or session ends, if the bytes are known</td>
+</tr>
+<tr>
+<td><code>egami.io.images</code></td>
+<td>Counter</td>
+<td>{image}</td>
+<td><code>egami.operation</code>, <code>egami.format</code></td>
+<td>When a call or session ends without failing</td>
+</tr>
+<tr>
+<td><code>egami.memory.pixels</code></td>
+<td>Gauge</td>
+<td>By</td>
+<td>none</td>
+<td>Whenever the listener collects</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Operations.</strong> Loads, probes, saves, transcodes and <code>Apply</code> and <code>Derive</code> chains are measured as they return; <code>RasterDecoder</code>
+and <code>RasterEncoder</code> sessions at <code>Dispose</code>, as <code>decode</code> and <code>encode</code>. A probe or a chain reads no image; a session counts the
+frames it decoded or wrote.</li>
+<li><strong>Outermost call only.</strong> A call made inside another Egami call (a <code>Load</code> of a path loading its stream, the decoder inside a
+<code>Transcode</code>) is part of that call's measurements, so the bytes and images are counted once.</li>
+<li><strong>Bytes.</strong> As for <code>egami.bytes</code>: when the stream can seek, or the bytes appended to an incremental decoder.</li>
+<li><strong>Pixel memory.</strong> <code>egami.memory.pixels</code> is <code>PooledPixelMemorySource.Shared.Usage.LiveBytes</code>, the pixel memory of the rasters
+alive now; rasters from another <code>MemorySource</code> are not in it.</li>
+</ul>
 <h2 id="catalog">Catalog</h2>
 <!-- tests/Egami.Tests/DiagnosticsCatalogTests.cs checks this table against the ids in src/Egami, one to one. -->
 <table>

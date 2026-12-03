@@ -26289,6 +26289,12 @@ references:
   commentId: T:Egami.EgamiTracing
   fullName: Egami.EgamiTracing
   nameWithType: EgamiTracing
+- uid: Egami.EgamiTracing.MeterName
+  name: MeterName
+  href: api/Egami.EgamiTracing.html#Egami_EgamiTracing_MeterName
+  commentId: F:Egami.EgamiTracing.MeterName
+  fullName: Egami.EgamiTracing.MeterName
+  nameWithType: EgamiTracing.MeterName
 - uid: Egami.EgamiTracing.SourceName
   name: SourceName
   href: api/Egami.EgamiTracing.html#Egami_EgamiTracing_SourceName
