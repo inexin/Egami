@@ -127,3 +127,4 @@ static Egami.Operations.PointSpread.Motion(float length, float angle) -> Egami.O
 Egami.Operations.DeblurMethod.RichardsonLucy = 1 -> Egami.Operations.DeblurMethod
 Egami.Operations.DeblurOptions.Iterations.get -> int
 Egami.Operations.DeblurOptions.Iterations.init -> void
+const Egami.EgamiTracing.MeterName = "Egami" -> string!

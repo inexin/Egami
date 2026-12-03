@@ -181,6 +181,11 @@ Variable subsets.
   source per chain, tagged with the planned steps (`egami.steps`, and `egami.chain` such as `Resize Flip`), the size before and
   after, the frames and the pixel type, with an `egami.step` event giving each step's time over every frame. A transcode tags
   its chain on its `Egami.Transcode`. Nothing is timed or allocated while nobody listens.
+- Metrics on the "Egami" meter (`EgamiTracing.MeterName`), for OpenTelemetry or any `MeterListener`: the histogram
+  `egami.operation.duration` and the counters `egami.io.bytes` and `egami.io.images` for loads, probes, saves, transcodes,
+  `Apply` and `Derive` chains and decoder and encoder sessions, tagged with `egami.operation` and `egami.format` (and `error.type` when a call fails), and the
+  gauge `egami.memory.pixels` of the pixel memory `PooledPixelMemorySource.Shared` has handed out. Only the outermost call is
+  measured, and nothing is measured or allocated while nobody listens.
 - Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
   chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
   affected.
