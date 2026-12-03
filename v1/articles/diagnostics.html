@@ -465,6 +465,101 @@ each page, a <code>ConvertColorTo</code> load) is one activity. A transcode that
 <td>The CCITT data ends before the rows its parameters give; the rest are white</td>
 </tr>
 <tr>
+<td><code>Cdr.ColorModel</code></td>
+<td>Warning</td>
+<td>A CorelDRAW colour uses a colour model the reader does not know; it is drawn black (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.ColorProfile</code></td>
+<td>Warning</td>
+<td>A CorelDRAW drawing's CMYK profile cannot be read or cannot convert; FOGRA39, or the plain formula, converts CMYK instead (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.CompressedSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW compressed list (<code>cmpr</code>) is too short or does not inflate; what it held was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.Envelope</code></td>
+<td>Warning</td>
+<td>A CorelDRAW object has an envelope, perspective or distortion transform; it is drawn undistorted (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.FillSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW fill is a PostScript fill or of an unknown kind; the object is left unfilled (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.ImageMissing</code></td>
+<td>Warning</td>
+<td>A CorelDRAW bitmap object's image is not in the file; the object was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.ObjectSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW object is of an unknown kind; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.OleSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW drawing embeds an OLE object; it is not drawn (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.PageSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW page other than the master page is marked as special; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.PaletteColor</code></td>
+<td>Warning</td>
+<td>A CorelDRAW colour comes from a palette (such as Pantone) and the file stores no value for it; it is drawn black, as Corel's palette tables are not shipped (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.PatternSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW pattern or texture fill has no image or drawing in the file, or is a vector pattern; the object is left unfilled (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.RecordSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW record ends early or holds values out of range; the record, or the object it belongs to, was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.StreamMissing</code></td>
+<td>Warning</td>
+<td>A record of a CorelDRAW X6 or later file points into a data stream that is missing or too short; what is there was read (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.SymbolSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW drawing holds symbols; their definitions and instances are not drawn (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.TextSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW drawing holds text; text is not drawn yet (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.ThumbnailSkipped</code></td>
+<td>Warning</td>
+<td>A CorelDRAW drawing's thumbnail (<code>DISP</code>) cannot be read; the drawing has no thumbnail (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.TileOffset</code></td>
+<td>Warning</td>
+<td>A CorelDRAW pattern fill's offset rows or columns are tiled in a plain grid (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.TooDeep</code></td>
+<td>Warning</td>
+<td>A CorelDRAW drawing nests lists or groups deeper than 96; what is below was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Cdr.Truncated</code></td>
+<td>Warning</td>
+<td>A CorelDRAW file ends inside a chunk; the chunk was read as far as it goes (Egami.VectorFormats)</td>
+</tr>
+<tr>
 <td><code>Color.ConvertedOnLoad</code></td>
 <td>Info</td>
 <td><code>ReaderOptions.ConvertColorTo</code> converted the pixels; from which encoding to which</td>
