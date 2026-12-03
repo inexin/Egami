@@ -71,6 +71,9 @@ and no `Configuration`.
   `DjVuReaderOptions.Page` picks one; `DjVuDetails` says which page, its directory id, and the mask, background and foreground
   coding. `MinimumSize` paints the page reduced, or reads its thumbnail (`DjVuDetails.Thumbnail`) when that is big enough.
   Bundled documents read from anywhere; indirect ones only from a path, with their page files in the same folder.
+  `DjVuFormat.ReadText` gives each page's hidden OCR text as an `OcrResult` (boxes in page pixels, top left origin), for
+  `Hocr.Write` or `Alto.Write`; annotation metadata is in `RasterMetadata.Text`, XMP in `Xmp` (hyperlinks and view settings
+  skipped). `DjVuReaderOptions.Layer` loads the mask, foreground or background alone, at the page's size.
 - RAW: Load develops a DNG into `Rgb16` sRGB (or straight into the RGB space `ConvertColorTo` names); `RawReaderOptions`
   (`Output` = `Developed`, `HalfSize`, `Preview` or `Mosaic`; `WhiteBalance`, `Temperature`, `Tint`, `Exposure`, `Demosaic`,
   `Highlights`, `LuminanceNoiseReduction`, `ColorNoiseReduction`, `LensCorrections`, `ApplyProfile`) sets it; `RawDetails`
@@ -219,6 +222,25 @@ Console.WriteLine($"{cover.Layout.ChannelOrder}: background {details.Background}
 // With a minimum size the page is painted smaller, or the document's own thumbnail is read when it is big enough.
 using Raster preview = Raster.Load("magazine.djvu", context, new ReaderOptions { MinimumSize = new Size(48, 32) });
 Console.WriteLine($"{preview.Width}×{preview.Height}, thumbnail: {((DjVuDetails)preview.Metadata.FormatDetails!).Thumbnail}");
+```
+
+DjVu hidden text and metadata:
+
+```csharp
+// ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+// left. A page without text gives an empty result.
+IReadOnlyList<OcrResult> text = DjVuFormat.ReadText("scanned.djvu", context);
+foreach (OcrWord word in text[0].Words.Take(3))
+{
+    Console.WriteLine($"{word.Text} at {word.Box.Bounds}");
+}
+
+// The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+using Raster page = Raster.Load("scanned.djvu", context);
+foreach (TextEntry entry in page.Metadata.Text)
+{
+    Console.WriteLine($"{entry.Key}: {entry.Value}");
+}
 ```
 
 JPEG-LS, near-lossless:

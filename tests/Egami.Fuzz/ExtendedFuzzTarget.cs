@@ -109,6 +109,14 @@ internal static class ExtendedFuzzTarget
                     {
                         using Raster one = Raster.Load(data, format, context, new DjVuReaderOptions { Recovery = recovery, Page = page });
                     }
+
+                    // Each layer alone, and the hidden text of every page.
+                    foreach (DjVuLayer layer in (DjVuLayer[])[DjVuLayer.Mask, DjVuLayer.Foreground, DjVuLayer.Background])
+                    {
+                        using Raster alone = Raster.Load(data, format, context, new DjVuReaderOptions { Recovery = recovery, Layer = layer });
+                    }
+
+                    _ = DjVuFormat.ReadText(data, context, options);
                 }
 
                 if (format == RawFormat.Info)

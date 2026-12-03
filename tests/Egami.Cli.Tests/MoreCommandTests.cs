@@ -62,6 +62,24 @@ public sealed class MoreCommandTests : IDisposable
     }
 
     [Fact]
+    public void OcrReadsADjVuFilesHiddenTextWithoutAnEngine()
+    {
+        _tool.Copy("djvu/text-bundled.djvu", "book.djvu");
+        ToolRun text = _tool.Run("ocr", "book.djvu");
+        Assert.True(text.Code == 0, text.Error);
+        Assert.StartsWith("by pages bilevel The", text.Text);
+
+        Expect(0, _tool.Run("ocr", "book.djvu", "-o", "book.hocr"));
+        using (FileStream read = File.OpenRead(_tool.PathOf("book.hocr")))
+        {
+            Assert.Equal(3, Ocr.Hocr.Read(read).Count);
+        }
+
+        _tool.Copy(Png, "page.png");
+        Expect(ExitCodes.Usage, _tool.Run("ocr", "book.djvu", "page.png"));
+    }
+
+    [Fact]
     public void CompareExitsWithOneOnADifference()
     {
         string duck = _tool.Copy(Duck);

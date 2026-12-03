@@ -149,6 +149,13 @@ previews draw too, and fall back to the bounding box for files with only PostScr
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Eps.cs#eps-recipe)]
 
+### Get the text layer of a scanned DjVu book
+
+Scanned books in DjVu usually keep their OCR text under the page. Read it as Egami's OCR results and save it as hOCR, ALTO
+or plain text, with no OCR engine. [DjVu](djvu.md#hidden-text-and-metadata) has the details.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-text-recipe)]
+
 ## Run it
 
 [`samples/Formats`](https://github.com/inexin/Egami/tree/main/samples/Formats) is a console app that does what this guide shows on the bundled

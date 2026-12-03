@@ -192,6 +192,13 @@ Variable subsets.
   thumbnail when it is big enough. `Raster.Probe` gives the page count, resolution, orientation and pixel type;
   `DjVuReaderOptions.Page` picks a page and `DjVuDetails` describes it and how its layers are coded. Every page of the test
   corpus matches DjVuLibre's ddjvu bit for bit, colour pages, backgrounds on their own and thumbnails included.
+- DjVu hidden text, metadata and layers: `DjVuFormat.ReadText` reads each page's text (TXTa, TXTz) as an `OcrResult`, its
+  lines and words boxed in page pixels, ready for `Hocr.Write` or `Alto.Write`; every word matches `djvutxt -detail=word`.
+  The annotations' metadata (title, author and the rest, shared and per page) loads into `RasterMetadata.Text` and their
+  XMP packet into `RasterMetadata.Xmp`, as `djvused print-meta` and `print-xmp` give them; hyperlinks, highlights and view
+  settings are skipped. `DjVuReaderOptions.Layer` loads the mask, foreground or background alone at the page's size,
+  bit for bit as `ddjvu -mode` paints it.
+- Fixed: `Raster.LoadAll` of a multi-image extended format now keeps each image's text metadata and XMP packet.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
@@ -227,6 +234,8 @@ Variable subsets.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `egami ocr` without `--engine-command` reads a DjVu file's hidden text, every page, as plain text, hOCR or ALTO, with no
+  OCR program run.
 - `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
   1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
 - `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
