@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>DjVu | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="DjVu | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/formats/djvu.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="djvu">DjVu</h1>
+
+<p>DjVu is the format of scanned books and documents. A page keeps its text as a bilevel mask, coded by JB2 (which matches each
+mark against a library of shapes it has seen) or by MMR (fax Group 4), over colour layers coded by IW44 wavelets. A document
+is one page, a bundle of pages in one file, or an index file whose pages are files of their own beside it. DjVu reads through
+the Egami.Formats.Extended package: register it with <code>WithDjVu()</code> or <code>WithExtendedFormats()</code> (<a href="extended.html">Extended formats</a>).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reads</td>
+<td>DjVu v3: single-page files (FORM:DJVU), bundled multi-page documents (FORM:DJVM with its DIRM directory) and indirect ones read from a path; bilevel pages coded by JB2, with refinement and shared shape dictionaries (Djbz, through INCL), or by MMR (Smmr, whole or striped)</td>
+</tr>
+<tr>
+<td>Not yet</td>
+<td>The colour layers: IW44 (BG44, FG44), JPEG and JPEG 2000 backgrounds and foregrounds, and the FGbz palette. Text (TXTa, TXTz) and annotations (ANTa, ANTz) are skipped</td>
+</tr>
+<tr>
+<td>Writes</td>
+<td>Nothing: DjVu is read only</td>
+</tr>
+<tr>
+<td>Natural pixel type</td>
+<td><code>Gray8</code>: black 0, white 255</td>
+</tr>
+<tr>
+<td><code>FormatInfo</code></td>
+<td><code>DjVuFormat.Info</code>: name <code>DjVu</code>, extensions <code>.djvu</code> and <code>.djv</code>, MIME types <code>image/vnd.djvu</code> and <code>image/x-djvu</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">// A DjVu page loads as Gray8, black text on white; Probe gives the page count, and the page's rotation as Orientation.
+EgamiContext context = EgamiContext.Default.WithDjVu();
+RasterInfo info = Raster.Probe(&quot;book.djvu&quot;, context);
+Console.WriteLine($&quot;{info.Width}×{info.Height}, {info.ImageCount} pages&quot;);
+using Raster page = Raster.Load(&quot;book.djvu&quot;, context);
+page.Apply(ops =&gt; ops.AutoOrient());
+page.Save(&quot;page1.png&quot;);
+</code></pre><h2 id="pages">Pages</h2>
+<p><code>RasterInfo.ImageCount</code> is the document's page count, LoadAll reads every page, and <code>DjVuReaderOptions.Page</code> picks one, from 0
+in the document's order. <code>DjVuDetails</code>, in <code>RasterMetadata.FormatDetails</code>, says which page a raster is, its id in the
+directory (often the page file's name), the INFO chunk's version and gamma, and whether its mask was coded by JB2 or MMR. The
+page's resolution is in <code>RasterMetadata.Resolution</code>.</p>
+<pre><code class="lang-csharp">// DjVuReaderOptions.Page picks a page, from 0; LoadAll reads them all. DjVuDetails says which page each is and how its
+// mask was coded.
+using Raster second = Raster.Load(&quot;book.djvu&quot;, context, new DjVuReaderOptions { Page = 1 });
+using RasterList pages = Raster.LoadAll(&quot;book.djvu&quot;, context);
+foreach (Raster page in pages)
+{
+    DjVuDetails details = (DjVuDetails)page.Metadata.FormatDetails!;
+    Console.WriteLine($&quot;page {details.Page + 1}: {details.PageId}, {details.Mask}, {page.Metadata.Resolution?.X} dpi&quot;);
+}
+</code></pre>
+<p>An indirect document's pages are files beside its index. Load the index from its path and Egami reads them from the same
+folder (only from that folder: a name with a path in it is not followed). From a stream there is no folder, and the load
+throws <code>UnsupportedFormatException</code> naming the page files; from a path whose page files are gone, it throws
+<code>FileNotFoundException</code> naming them. A page file is read when its page is asked for, and never held, however many
+directory entries name it.</p>
+<h2 id="rotation">Rotation</h2>
+<p>The INFO chunk can say the page is turned a quarter or half turn. Egami reports that as <code>RasterInfo.Orientation</code> and keeps it
+in the metadata, but does not turn the pixels: <code>AutoOrient</code> does, as it does for a JPEG's EXIF orientation. That is what
+ddjvu shows.</p>
+<h2 id="colour-pages">Colour pages</h2>
+<p>Stage A of DjVu reading reads the mask. A page with colour layers throws <code>UnsupportedFormatException</code>; a lenient read
+(<code>RecoveryMode.Lenient</code>) of a page that also has a mask loads the mask, black on white, with a <code>DjVu.ColorLayersSkipped</code>
+warning. A photo page with no mask throws in either mode.</p>
+<h2 id="damaged-files-and-limits">Damaged files and limits</h2>
+<p>Every size, shape, dictionary, chunk length, directory offset and INCL depth is checked against the context's
+<code>SafetyLimits</code> before anything is allocated. A lenient read of a damaged page keeps the shapes that decoded and warns
+(<code>DjVu.MaskDamaged</code>); a bundled document whose directory points a page outside the file leaves that page out and warns; strict
+reads throw <code>CorruptDataException</code>.</p>
+<h2 id="conformance">Conformance</h2>
+<p>Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it. The corpus is made from Egami's own test
+images by DjVuLibre's cjb2 (lossless and lossy), djvumake, djvm and djvmcvt and by minidjvu (shared dictionaries), run as
+black-box tools; <code>tools/make-djvu-references.py</code> makes it again. Three details of the DjVu v3 specification differ from what
+those encoders write, and Egami follows the files: the ZP-coder's MPS branch takes a code value equal to Z and adapts its
+state only when it renormalizes, the JB2 number coder's range decision is 0 for &quot;in this range&quot;, and the first shape's column
+offset counts from 0.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/formats/djvu.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

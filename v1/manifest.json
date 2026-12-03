@@ -7865,6 +7865,62 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuDetails.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuDetails.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuDetails",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuDetails.yml\" sourcestartlinenumber=\"1\">Details only DjVu has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>: which page this is and what its INFO chunk says.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuFormat.yml\" sourcestartlinenumber=\"1\">DjVu (DjVu v3), the format of scanned books and documents: pages whose text is a bilevel mask coded by JB2 or MMR, over\ncolour layers. Load reads a page (<xref href=\"Egami.Formats.Extended.DjVu.DjVuReaderOptions.Page\" data-throw-if-not-resolved=\"false\"></xref>, the first by default) and LoadAll every page; a\nbilevel page loads as <xref href=\"Egami.Pixels.Gray8\" data-throw-if-not-resolved=\"false\"></xref>, black 0 and white 255. Single-page files, bundled multi-page documents and\nindirect ones (each page a file of its own beside the index, read when the index is loaded from a path) are read; shared\nshape dictionaries are followed. The page's rotation is reported as <xref href=\"Egami.Formats.RasterInfo.Orientation\" data-throw-if-not-resolved=\"false\"></xref> and kept in the\nmetadata, not applied: AutoOrient turns the page. Registered with <xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithDjVu(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuReaderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.yml\" sourcestartlinenumber=\"1\">Options for reading DjVu.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Dpx.CineonDetails.yml",
       "output": {
         ".html": {
@@ -21546,6 +21602,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/dicom.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/djvu.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/djvu.html"
         }
       },
       "version": ""
