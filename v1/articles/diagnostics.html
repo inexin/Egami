@@ -233,9 +233,9 @@ EgamiContext context = EgamiContext.Default with
 <p>Memory leaks are reported by <code>PixelMemoryUsage.LeakDetected</code> instead, because they belong to a memory source rather than a call and
 are found on the finalizer thread after the call has ended; see <a href="guides/memory-and-threading.html#finding-leaks">Memory and threading</a>.</p>
 <h2 id="tracing">Tracing</h2>
-<p>Egami times its loads, probes, saves, transcodes and decoder and encoder sessions as <code>System.Diagnostics.Activity</code> spans on the
-activity source named by <code>EgamiTracing.SourceName</code> (&quot;Egami&quot;), so they show up in OpenTelemetry traces and in any
-<code>ActivityListener</code>. While nobody listens, nothing is started or allocated.</p>
+<p>Egami times its loads, probes, saves, transcodes, decoder and encoder sessions and operation chains as
+<code>System.Diagnostics.Activity</code> spans on the activity source named by <code>EgamiTracing.SourceName</code> (&quot;Egami&quot;), so they show up in
+OpenTelemetry traces and in any <code>ActivityListener</code>. While nobody listens, nothing is started or allocated.</p>
 <pre><code class="lang-csharp">// With OpenTelemetry, one line at startup: builder.Services.AddOpenTelemetry().WithTracing(t =&gt; t.AddSource(EgamiTracing.SourceName)).
 // Without it, any ActivityListener hears the same activities. With neither, Egami starts none.
 using ActivityListener listener = new()
@@ -273,7 +273,17 @@ ActivitySource.AddActivityListener(listener);
 <tr>
 <td><code>Transcode</code> and <code>TranscodeAsync</code></td>
 <td><code>Egami.Transcode</code></td>
-<td>The input's <code>egami.format</code>, <code>egami.width</code>, <code>egami.height</code>, <code>egami.frames</code> when the header says</td>
+<td>The input's <code>egami.format</code>, <code>egami.width</code>, <code>egami.height</code>, <code>egami.frames</code> when the header says; <code>egami.steps</code> and <code>egami.chain</code></td>
+</tr>
+<tr>
+<td><code>Apply</code></td>
+<td><code>Egami.Apply</code></td>
+<td><code>egami.steps</code>, <code>egami.chain</code>, <code>egami.width</code> and <code>egami.height</code> before, <code>egami.output.width</code> and <code>egami.output.height</code> after, <code>egami.frames</code>, <code>egami.pixel_type</code></td>
+</tr>
+<tr>
+<td><code>Derive</code></td>
+<td><code>Egami.Derive</code></td>
+<td>As <code>Egami.Apply</code></td>
 </tr>
 <tr>
 <td><code>RasterDecoder.Open</code>, <code>OpenAsync</code> and <code>OpenIncremental</code>, until <code>Dispose</code></td>
@@ -302,7 +312,16 @@ use inside start no <code>Egami.Decode</code> or <code>Egami.Encode</code> of th
 frame finished adds an <code>egami.frame</code> event with its <code>egami.frame.index</code> and <code>egami.frame.seconds</code> (the time since the session
 opened or the last frame ended), up to 100 events per session; <code>egami.frames</code> still counts them all. A session that is never
 disposed is ended when the garbage collector finds it, with status <code>Error</code> and <code>error.type</code> <code>egami.not_disposed</code>.</li>
-<li><strong>Not traced.</strong> Operations (<code>Apply</code>, <code>Derive</code>) start no activity; time them in your own span.</li>
+<li><strong>Chains.</strong> <code>egami.chain</code> names the steps as planned, space-separated, such as <code>AutoOrient Resize Sharpen</code>: after the planner
+has merged, dropped or moved steps, so a crop and the resize after it show as one <code>Resize</code>. Each planned step adds an
+<code>egami.step</code> event with its <code>egami.step.index</code>, <code>egami.step.name</code> and <code>egami.step.seconds</code>, the time it took over every frame
+(up to 100 events). A chain that Egami runs inside another call (an operation's own chain, a <code>ConvertColorTo</code> load's
+conversion, a transcode that needs the whole image) is part of that call's activity. A transcode tags the chain on its
+<code>Egami.Transcode</code>, including the crop or resize the decoder takes over; its rows run inside it, so it records no step events.</li>
+<li><strong>Not traced.</strong> The methods that run no chain start no activity: <code>Raster.Append</code>, <code>Grid</code>, <code>Stack</code>, <code>CombineChannels</code>,
+<code>ExtractChannel</code>, <code>ColorMask</code>, <code>FloodMask</code>, <code>ToIndexed</code>, <code>DominantColors</code>, <code>As</code> and <code>ConvertColor&lt;TTo&gt;</code> on a raster, the
+measures and analyses (<code>Histogram</code>, <code>Statistics</code>, <code>Compare</code>, <code>TrimBounds</code> and the like) and <code>Compositor.Blend</code>, which works on
+spans. Time them in your own span.</li>
 </ul>
 <pre><code class="lang-csharp">// A decoder's activity runs from Open to Dispose; each frame read adds an egami.frame event with its time.
 using ActivityListener listener = new()
@@ -326,6 +345,23 @@ using (RasterDecoder decoder = RasterDecoder.Open(&quot;pan.gif&quot;))
         frame.Dispose();
     }
 }
+</code></pre><pre><code class="lang-csharp">// An Apply or Derive is one activity; each planned step adds an egami.step event with the seconds it took.
+using ActivityListener listener = new()
+{
+    ShouldListenTo = source =&gt; source.Name == EgamiTracing.SourceName,
+    Sample = (ref ActivityCreationOptions&lt;ActivityContext&gt; _) =&gt; ActivitySamplingResult.AllDataAndRecorded,
+    ActivityStopped = activity =&gt;
+    {
+        foreach (ActivityEvent step in activity.Events.Where(e =&gt; e.Name == &quot;egami.step&quot;))
+        {
+            lines.Enqueue($&quot;{activity.OperationName} {step.Tags.First(t =&gt; t.Key == &quot;egami.step.name&quot;).Value}&quot;);
+        }
+    },
+};
+ActivitySource.AddActivityListener(listener);
+
+using Raster photo = Raster.Load(&quot;duck.jpg&quot;);
+using Raster thumbnail = photo.Derive(ops =&gt; ops.Resize(200, 0).FlipHorizontal());
 </code></pre>
 <p>These are all the names, never renamed once shipped, like the diagnostic ids:</p>
 <table>
@@ -368,6 +404,16 @@ using (RasterDecoder decoder = RasterDecoder.Open(&quot;pan.gif&quot;))
 <td>A <code>RasterEncoder</code> session</td>
 </tr>
 <tr>
+<td>Activity</td>
+<td><code>Egami.Apply</code></td>
+<td>An <code>Apply</code> chain</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Derive</code></td>
+<td>A <code>Derive</code> chain</td>
+</tr>
+<tr>
 <td>Tag</td>
 <td><code>egami.format</code></td>
 <td>The format's name, such as <code>PNG</code></td>
@@ -375,17 +421,17 @@ using (RasterDecoder decoder = RasterDecoder.Open(&quot;pan.gif&quot;))
 <tr>
 <td>Tag</td>
 <td><code>egami.width</code></td>
-<td>The width in pixels</td>
+<td>The width in pixels (before a chain)</td>
 </tr>
 <tr>
 <td>Tag</td>
 <td><code>egami.height</code></td>
-<td>The height in pixels</td>
+<td>The height in pixels (before a chain)</td>
 </tr>
 <tr>
 <td>Tag</td>
 <td><code>egami.frames</code></td>
-<td>The frames loaded, saved, started or written</td>
+<td>The frames loaded, saved, started, written or after a chain</td>
 </tr>
 <tr>
 <td>Tag</td>
@@ -413,9 +459,39 @@ using (RasterDecoder decoder = RasterDecoder.Open(&quot;pan.gif&quot;))
 <td>The exception's type, or <code>egami.not_disposed</code></td>
 </tr>
 <tr>
+<td>Tag</td>
+<td><code>egami.steps</code></td>
+<td>The steps of a chain, as planned</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.chain</code></td>
+<td>The steps' names, space-separated</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.output.width</code></td>
+<td>The width after a chain</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.output.height</code></td>
+<td>The height after a chain</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.pixel_type</code></td>
+<td>The pixel type a chain ran on, such as <code>Rgba8</code></td>
+</tr>
+<tr>
 <td>Event</td>
 <td><code>egami.frame</code></td>
 <td>A session's frame ended</td>
+</tr>
+<tr>
+<td>Event</td>
+<td><code>egami.step</code></td>
+<td>A step of a chain ran</td>
 </tr>
 <tr>
 <td>Event tag</td>
@@ -426,6 +502,21 @@ using (RasterDecoder decoder = RasterDecoder.Open(&quot;pan.gif&quot;))
 <td>Event tag</td>
 <td><code>egami.frame.seconds</code></td>
 <td>The seconds since the session opened or the last frame ended</td>
+</tr>
+<tr>
+<td>Event tag</td>
+<td><code>egami.step.index</code></td>
+<td>The step's index, from 0</td>
+</tr>
+<tr>
+<td>Event tag</td>
+<td><code>egami.step.name</code></td>
+<td>The step's name</td>
+</tr>
+<tr>
+<td>Event tag</td>
+<td><code>egami.step.seconds</code></td>
+<td>The seconds the step took over every frame</td>
 </tr>
 <tr>
 <td>Value</td>

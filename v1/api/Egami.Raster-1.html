@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Raster_1" data-uid="Egami.Raster`1" class="text-break">
-Class Raster&lt;TPixel&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L15"><i class="bi bi-code-slash"></i></a>
+Class Raster&lt;TPixel&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -528,7 +528,7 @@ gray.Save("duck-gray.png");</code></pre>
 
   <h3 id="Egami_Raster_1_FrameCount" data-uid="Egami.Raster`1.FrameCount">
   FrameCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the number of frames. Always at least 1.</p>
@@ -560,7 +560,7 @@ gray.Save("duck-gray.png");</code></pre>
 
   <h3 id="Egami_Raster_1_Frames" data-uid="Egami.Raster`1.Frames">
   Frames
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L41"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the frames. <code>Frames[0]</code> always exists.</p>
@@ -592,7 +592,7 @@ gray.Save("duck-gray.png");</code></pre>
 
   <h3 id="Egami_Raster_1_Layout" data-uid="Egami.Raster`1.Layout">
   Layout
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L34"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the memory layout of the pixel type.</p>
@@ -628,7 +628,7 @@ gray.Save("duck-gray.png");</code></pre>
 
   <h3 id="Egami_Raster_1_Apply_System_Action_Egami_Operations_RasterOps__System_Threading_CancellationToken_" data-uid="Egami.Raster`1.Apply(System.Action{Egami.Operations.RasterOps},System.Threading.CancellationToken)">
   Apply(Action&lt;RasterOps&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L99"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs a chain of operations on every frame, changing this raster in place. Steps that keep the size work on the existing
@@ -681,7 +681,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_Copy" data-uid="Egami.Raster`1.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L414"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L456"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy of the raster: every frame and all metadata.</p>
@@ -720,7 +720,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_CopyFrame_System_Int32_" data-uid="Egami.Raster`1.CopyFrame(System.Int32)">
   CopyFrame(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L393"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L435"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new one-frame raster with a copy of frame <code class="paramref">index</code> and of the raster's metadata.</p>
@@ -768,7 +768,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_CopyPixelsFrom_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Raster`1.CopyPixelsFrom(System.ReadOnlySpan{System.Byte})">
   CopyPixelsFrom(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L383"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L425"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Overwrites the first frame's pixels from raw bytes laid out row by row with no gaps.</p>
@@ -810,7 +810,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_CopyPixelsFrom_System_ReadOnlySpan__0__" data-uid="Egami.Raster`1.CopyPixelsFrom(System.ReadOnlySpan{`0})">
   CopyPixelsFrom(ReadOnlySpan&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L369"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L411"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Overwrites the first frame's pixels from <code class="paramref">source</code>, which holds them row by row with no gaps.</p>
@@ -852,7 +852,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_CopyPixelsTo_System_Span_System_Byte__" data-uid="Egami.Raster`1.CopyPixelsTo(System.Span{System.Byte})">
   CopyPixelsTo(Span&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L360"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L402"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies the first frame's pixels as raw bytes, row by row with no gaps, to <code class="paramref">destination</code>.</p>
@@ -894,7 +894,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_CopyPixelsTo_System_Span__0__" data-uid="Egami.Raster`1.CopyPixelsTo(System.Span{`0})">
   CopyPixelsTo(Span&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L346"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L388"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies the first frame's pixels, row by row with no gaps, to <code class="paramref">destination</code>.</p>
@@ -936,7 +936,7 @@ part way, the raster may be left partly changed. Spans from <a class="xref" href
 
   <h3 id="Egami_Raster_1_Derive_System_Action_Egami_Operations_RasterOps__System_Threading_CancellationToken_" data-uid="Egami.Raster`1.Derive(System.Action{Egami.Operations.RasterOps},System.Threading.CancellationToken)">
   Derive(Action&lt;RasterOps&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L181"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L202"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs a chain of operations and returns the result as a new raster, leaving this one untouched. The first step reads this
@@ -991,7 +991,7 @@ raster directly, so no full-size copy is made first.</p>
 
   <h3 id="Egami_Raster_1_Dispose_System_Boolean_" data-uid="Egami.Raster`1.Dispose(System.Boolean)">
   Dispose(bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L535"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L577"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the frames' memory.</p>
@@ -1024,7 +1024,7 @@ raster directly, so no full-size copy is made first.</p>
 
   <h3 id="Egami_Raster_1_ForEachRow_Egami_RowAction__0__System_Threading_CancellationToken_" data-uid="Egami.Raster`1.ForEachRow(Egami.RowAction{`0},System.Threading.CancellationToken)">
   ForEachRow(RowAction&lt;TPixel&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Calls <code class="paramref">action</code> once for every row of the first frame. Large rasters are processed in bands of rows on several
@@ -1071,7 +1071,7 @@ different rows.</p>
 
   <h3 id="Egami_Raster_1_GetPixel_System_Int32_System_Int32_" data-uid="Egami.Raster`1.GetPixel(System.Int32,System.Int32)">
   GetPixel(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L324"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L366"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads one pixel of the first frame. This is slow; use <a class="xref" href="Egami.Raster-1.html#Egami_Raster_1_Row_System_Int32_">Row(int)</a> for bulk access.</p>
@@ -1122,7 +1122,7 @@ different rows.</p>
 
   <h3 id="Egami_Raster_1_Row_System_Int32_" data-uid="Egami.Raster`1.Row(System.Int32)">
   Row(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L48"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns one row of the first frame. Do not use the span after the raster is disposed or resized.</p>
@@ -1170,7 +1170,7 @@ different rows.</p>
 
   <h3 id="Egami_Raster_1_SetPixel_System_Int32_System_Int32__0_" data-uid="Egami.Raster`1.SetPixel(System.Int32,System.Int32,`0)">
   SetPixel(int, int, TPixel)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L336"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L378"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes one pixel of the first frame. This is slow; use <a class="xref" href="Egami.Raster-1.html#Egami_Raster_1_Row_System_Int32_">Row(int)</a> for bulk access.</p>
@@ -1218,7 +1218,7 @@ different rows.</p>
 
   <h3 id="Egami_Raster_1_TryGetContiguous_System_Span__0___" data-uid="Egami.Raster`1.TryGetContiguous(System.Span{`0}@)">
   TryGetContiguous(out Span&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets all pixels of the first frame as one span, if they are contiguous in memory.</p>
@@ -1263,7 +1263,7 @@ different rows.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L15" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/RasterOfT.cs/#L16" class="edit-link">Edit this page</a>
         </div>
 
 
