@@ -414,5 +414,10 @@ internal sealed class CdrFile
         {
             return null;
         }
+        catch (IOException)
+        {
+            // ZLibStream reports some broken streams as a plain IOException (ZLibException).
+            return null;
+        }
     }
 }

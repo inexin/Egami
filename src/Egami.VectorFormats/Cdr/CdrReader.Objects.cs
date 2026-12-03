@@ -379,7 +379,8 @@ internal sealed partial class CdrReader
             width *= outline.Stretch;
         }
 
-        float points = (float)(width * 72);
+        // A width read from a broken file may be negative or past what a float holds; a stroke wider than a mile is drawn as one.
+        float points = double.IsFinite(width) ? (float)Math.Min(Math.Abs(width) * 72, 100_000) : 0;
         DashPattern? dash = null;
         if ((outline.Flags & 0x04) != 0 && outline.Dashes.Length > 0 && outline.Dashes.Any(d => d > 0))
         {
@@ -392,7 +393,7 @@ internal sealed partial class CdrReader
 
         LineCap cap = outline.Cap switch { 1 => LineCap.Round, 2 => LineCap.Square, _ => LineCap.Butt };
         LineJoin join = outline.Join switch { 1 => LineJoin.Round, 2 => LineJoin.Bevel, _ => LineJoin.Miter };
-        double arrowUnit = Math.Max(2 * width, MinArrowUnit) * 72;
+        double arrowUnit = Math.Max(2 * points, MinArrowUnit * 72);
         return new OdgStroke(_colors.ToRgb(outline.Color), points, cap, join, dash, Arrow(outline.StartArrow, arrowUnit), Arrow(outline.EndArrow, arrowUnit));
     }
 
