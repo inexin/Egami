@@ -202,7 +202,7 @@ These are all the names, never renamed once shipped, like the diagnostic ids:
 | `Cdr.ColorModel` | Warning | A CorelDRAW colour uses a colour model the reader does not know; it is drawn black (Egami.VectorFormats) |
 | `Cdr.ColorProfile` | Warning | A CorelDRAW drawing's CMYK profile cannot be read or cannot convert; FOGRA39, or the plain formula, converts CMYK instead (Egami.VectorFormats) |
 | `Cdr.CompressedSkipped` | Warning | A CorelDRAW compressed list (`cmpr`) is too short or does not inflate; what it held was left out (Egami.VectorFormats) |
-| `Cdr.Envelope` | Warning | A CorelDRAW object has an envelope, perspective or distortion transform; it is drawn undistorted (Egami.VectorFormats) |
+| `Cdr.Envelope` | Warning | A CorelDRAW object has an envelope, perspective or distortion transform; a shape is drawn undistorted and an enveloped paragraph frame is laid out as its rectangle (Egami.VectorFormats) |
 | `Cdr.FillSkipped` | Warning | A CorelDRAW fill is a PostScript fill or of an unknown kind; the object is left unfilled (Egami.VectorFormats) |
 | `Cdr.ImageMissing` | Warning | A CorelDRAW bitmap object's image is not in the file; the object was left out (Egami.VectorFormats) |
 | `Cdr.LensSkipped` | Warning | A CMX object has a lens other than a uniform transparency (magnify, fish-eye, wireframe or a non-uniform tint); it is drawn without it (Egami.VectorFormats) |

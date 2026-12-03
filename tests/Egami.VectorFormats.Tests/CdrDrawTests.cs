@@ -219,4 +219,14 @@ public class CdrDrawTests
         using Raster<Rgba8> raster = DrawObjects(w, [w.Outline(1, 0.3, s_blue, flags: 1)], line);
         Assert.True(Near(raster.GetPixel(50, 25), 255, 255, 255));
     }
+
+    [Fact]
+    public void AnOutlineThinnerThanAThousandthOfAnInchIsAHairline()
+    {
+        CdrFiles w = new();
+        byte[] line = Object(Loda(3, Curve((-3, 0, 0), (3, 0, 0x40)), outline: 1), w.Trfd());
+        using Raster<Rgba8> raster = DrawObjects(w, [w.Outline(1, 0.0005, s_blue)], line);
+        Rgba8 a = raster.GetPixel(50, 24), b = raster.GetPixel(50, 25);
+        Assert.True(Math.Min(a.R, b.R) < 128, $"{a} {b}");
+    }
 }

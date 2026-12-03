@@ -349,7 +349,7 @@ internal sealed partial class CdrReader
 
                     if (data.U16() != 0x08)
                     {
-                        _report.Warn("Cdr.Envelope", "Envelopes, perspective and distortion (transform kind 0x10) are not applied; such objects are drawn undistorted.");
+                        _report.Warn("Cdr.Envelope", "Envelopes, perspective and distortion are not applied: such shapes are drawn undistorted, and an enveloped paragraph frame is laid out as its rectangle.");
                         continue;
                     }
 

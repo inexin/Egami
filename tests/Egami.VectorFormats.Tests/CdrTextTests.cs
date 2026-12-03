@@ -110,7 +110,7 @@ public class CdrTextTests
             fills: [(10, 2)],
             fonts: [(20, 1, 0, 24, 0x40), (21, 3, 0, 36, 0x1000)],
             aligns: [(30, 1), (31, 2)],
-            spacings: [(40, 1_500_000, 500_000, 250_000, 0)],
+            spacings: [(40, 1_500_000, 2_000_000, 250_000, 0)],
             indents: [(50, 0.25, 0.5, 0.125)]);
         byte[] body = Txsm(V, [5], [Paragraph(V, 101, [Run(V), Run(V, points: 18)], "ab", runs: [0, 1])]);
         (List<OdgShape> texts, _) = Texts(File(w, [w.Uniform(2, s_blue), Font(V, 1, "Arial"), Font(V, 3, "Courier New"), stlt, body], TextObject(w, 5, w.Trfd(), paragraph: (4, 2))));
@@ -118,18 +118,34 @@ public class CdrTextTests
         OdgParagraph paragraph = Assert.Single(Assert.Single(texts).Text!.Paragraphs);
         Assert.Equal(TextAlign.Center, paragraph.Align);
 
-        // The child's font and size; its parent's fill, spacing (shares of the 36-point size) and indents.
+        // The child's font and size; its parent's fill, spacing and indents. Line spacing in percent is a share of the font's
+        // own line height; the space before is the distance from the last line's baseline, past the line spacing, in shares
+        // of the 36-point size (200 % - 150 % = 18 points); the space after is a share of the size.
         Assert.Equal("Courier New", paragraph.Runs[0].Style.Family);
         Assert.Equal(36, paragraph.Runs[0].Style.Size, 0.01);
         Assert.Equal(700, paragraph.Runs[0].Style.Weight);
         Assert.Equal(1, paragraph.Runs[0].Style.Color.B, 0.01);
         Assert.Equal(18, paragraph.Runs[1].Style.Size, 0.01);
-        Assert.Equal(54, paragraph.LineFixed!.Value, 0.01);
+        Assert.Null(paragraph.LineFixed);
+        Assert.Equal(1.5, paragraph.LineProportional!.Value, 0.001);
         Assert.Equal(18, paragraph.SpaceBefore, 0.01);
         Assert.Equal(9, paragraph.SpaceAfter, 0.01);
         Assert.Equal(9, paragraph.MarginLeft, 0.01);
         Assert.Equal(18, paragraph.MarginRight, 0.01);
         Assert.Equal(27, paragraph.Indent, 0.01);
+    }
+
+    [Fact]
+    public void AnEmptyParagraphTakesALineAndTabsAreKept()
+    {
+        CdrFiles w = new(V);
+        byte[] body = Txsm(V, [9], [Paragraph(V, 0, [Run(V, points: 12)], "One"), Paragraph(V, 0, [Run(V, points: 12)], ""), Paragraph(V, 0, [Run(V, points: 12)], "	Two")]);
+        (List<OdgShape> texts, _) = Texts(File(w, [Font(V, 1, "Arial"), body], TextObject(w, 9, w.Trfd(), paragraph: (3, 1.5))));
+
+        List<OdgParagraph> paragraphs = Assert.Single(texts).Text!.Paragraphs;
+        Assert.Equal(3, paragraphs.Count);
+        Assert.Equal(" ", Assert.Single(paragraphs[1].Runs).Text);
+        Assert.Equal("	Two", Assert.Single(paragraphs[2].Runs).Text);
     }
 
     [Fact]

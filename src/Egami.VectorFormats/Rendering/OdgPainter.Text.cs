@@ -274,7 +274,7 @@ internal static partial class OdgPainter
         LineHeight? lineHeight = paragraph.LineFixed is { } fixedHeight ? LineHeight.Absolute(fixedHeight * Units)
             : paragraph.LineMultiple is { } multiple ? LineHeight.Multiple(multiple)
             : null;
-        if (lineHeight is null && paragraph.LineAtLeast is null && paragraph.LineSpacing == 0 && styles.TryGetValue(run, out TextStyle? cached))
+        if (lineHeight is null && paragraph.LineProportional is null && paragraph.LineAtLeast is null && paragraph.LineSpacing == 0 && styles.TryGetValue(run, out TextStyle? cached))
         {
             return cached;
         }
@@ -286,7 +286,7 @@ internal static partial class OdgPainter
         if (lineHeight is null && families.Count > 0 && families[0].Match(fontStyle).Typeface is { UnitsPerEm: > 0 } face)
         {
             FontExtents extents = face.Extents;
-            lineHeight = LineHeight.Multiple(Math.Max(0, extents.Ascent - extents.Descent) / face.UnitsPerEm);
+            lineHeight = LineHeight.Multiple(Math.Max(0, extents.Ascent - extents.Descent) / face.UnitsPerEm * (paragraph.LineProportional ?? 1));
         }
 
         TextStyle style = new()
@@ -304,7 +304,7 @@ internal static partial class OdgPainter
             Features = run.Kerning ? null : s_noKerning,
         };
 
-        if (paragraph.LineFixed is null && paragraph.LineMultiple is null)
+        if (paragraph.LineFixed is null && paragraph.LineMultiple is null && paragraph.LineProportional is null)
         {
             styles[run] = style;
         }

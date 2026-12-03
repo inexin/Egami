@@ -14,6 +14,9 @@ internal sealed partial class CdrReader
     /// <summary>The smallest arrowhead unit, in inches (6.3).</summary>
     private const double MinArrowUnit = 0.028;
 
+    /// <summary>The thinnest line drawn at its width, in points (a thousandth of an inch); thinner ones are hairlines.</summary>
+    private const float MinLineWidth = 0.072f;
+
     /// <summary>
     /// Pass 1: the resources scattered over the file, wherever they are: fills, outlines, arrowheads, images, pattern bits,
     /// vector patterns, palette colours, colour profiles, the style table and the thumbnail. The first of an id wins.
@@ -388,6 +391,13 @@ internal sealed partial class CdrReader
 
         // A width read from a broken file may be negative or past what a float holds; a stroke wider than a mile is drawn as one.
         float points = double.IsFinite(width) ? (float)Math.Min(Math.Abs(width) * 72, 100_000) : 0;
+
+        // Lines thinner than a thousandth of an inch (laser cutters' cut lines) show as hairlines, one device pixel wide, as
+        // CorelDRAW's own thumbnails show them; drawn at their width they would vanish.
+        if (points < MinLineWidth)
+        {
+            points = 0;
+        }
         DashPattern? dash = null;
         if ((outline.Flags & 0x04) != 0 && outline.Dashes.Length > 0 && outline.Dashes.Any(d => d > 0))
         {

@@ -183,6 +183,12 @@ internal sealed class OdgParagraph
     /// <summary>Gets or sets a fixed line height in points, or null.</summary>
     public float? LineFixed { get; set; }
 
+    /// <summary>
+    /// Gets or sets the line height as a multiple of the font's own line height (its ascent and descent), or null; used when
+    /// neither <see cref="LineFixed"/> nor <see cref="LineMultiple"/> is set.
+    /// </summary>
+    public float? LineProportional { get; set; }
+
     /// <summary>Gets or sets a minimum line height in points, or null.</summary>
     public float? LineAtLeast { get; set; }
 

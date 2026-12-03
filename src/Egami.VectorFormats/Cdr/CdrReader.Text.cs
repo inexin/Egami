@@ -202,7 +202,7 @@ internal sealed partial class CdrReader
                 _report.Warn("Cdr.TextOutline", "Runs of one paragraph with different character outlines are all drawn with the first run's outline.");
             }
 
-            string value = run.Text.Replace('\t', ' ').Replace('\n', ' ');
+            string value = run.Text.Replace('\n', ' ');
             if (atStart && value.StartsWith('\r'))
             {
                 value = value[1..];
@@ -214,6 +214,12 @@ internal sealed partial class CdrReader
                 current ??= NewParagraph(text, paragraphStyle, layout);
                 current.Runs.Add(new OdgRun(value.Replace('\r', '\n'), runStyle));
             }
+        }
+
+        // An empty paragraph still takes a line, as tall as one of its style's.
+        if (current is null)
+        {
+            NewParagraph(text, paragraphStyle, layout).Runs.Add(new OdgRun(" ", paragraphStyle));
         }
     }
 
@@ -230,13 +236,14 @@ internal sealed partial class CdrReader
             SpaceBefore = layout.Before,
             SpaceAfter = layout.After,
             LineFixed = layout.Line,
+            LineProportional = layout.Multiple,
         };
         text.Paragraphs.Add(paragraph);
         return paragraph;
     }
 
     /// <summary>A paragraph's layout from its style: alignment, indents, spacing (9.3), in points.</summary>
-    private readonly record struct CdrStyleLayout(TextAlign Align, float Left, float Right, float FirstLine, float Before, float After, float? Line);
+    private readonly record struct CdrStyleLayout(TextAlign Align, float Left, float Right, float FirstLine, float Before, float After, float? Line, float? Multiple);
 
     private CdrStyleLayout LayoutOf(uint style, CdrRunStyle baseStyle)
     {
@@ -244,13 +251,25 @@ internal sealed partial class CdrReader
         CdrIndent indent = _styles.Resolve<CdrIndent>(style, s => s.IndentRef != 0 && _styles.Indents.TryGetValue(s.IndentRef, out CdrIndent i) ? i : null) ?? default;
         CdrSpacing? spacing = _styles.Resolve<CdrSpacing>(style, s => s.SpacingRef != 0 && _styles.Spacings.TryGetValue(s.SpacingRef, out CdrSpacing sp) ? sp : null);
         float size = (float)((baseStyle.Size ?? DefaultTextSize) * 72);
-        float? line = null;
+        float? line = null, multiple = null;
         float before = 0, after = 0;
         if (spacing is { Unit: <= 1 } sp && sp.Line > 0 && sp.Before >= 0 && sp.After >= 0)
         {
             float Length(int value) => sp.Unit == 1 ? value / 254000f * 72 : value / 1_000_000f * size;
-            line = Length(sp.Line);
-            before = Length(sp.Before);
+            if (sp.Unit == 1)
+            {
+                line = Length(sp.Line);
+                before = Length(sp.Before);
+            }
+            else
+            {
+                // In percent, line spacing is a share of the font's own line height (100 % is single spacing), and the space
+                // before a paragraph is the distance from the last baseline before it, as line spacing is: CorelDRAW's
+                // default of 100 % adds nothing past the line spacing.
+                multiple = sp.Line / 1_000_000f;
+                before = Math.Max(0, Length(sp.Before - sp.Line));
+            }
+
             after = Length(sp.After);
         }
 
@@ -262,7 +281,7 @@ internal sealed partial class CdrReader
             _ => TextAlign.Left,
         };
         static float Points(double inches) => double.IsFinite(inches) ? (float)Math.Clamp(inches * 72, -1e6, 1e6) : 0;
-        return new CdrStyleLayout(textAlign, Points(indent.Left), Points(indent.Right), Points(indent.FirstLine), before, after, line);
+        return new CdrStyleLayout(textAlign, Points(indent.Left), Points(indent.Right), Points(indent.FirstLine), before, after, line, multiple);
     }
 
     /// <summary>The character formatting a style gives (9.3), following its parents, then the object's style for what it leaves.</summary>
