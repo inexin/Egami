@@ -3,7 +3,7 @@ using Egami.Pixels;
 
 namespace Egami.Cli.Tests;
 
-/// <summary>OpenDocument drawings as inputs: <c>--page N</c> picks the page and <c>--dpi</c> the resolution.</summary>
+/// <summary>OpenDocument and CorelDRAW drawings as inputs: <c>--page N</c> picks the page and <c>--dpi</c> the resolution.</summary>
 public sealed class VectorDrawingTests : IDisposable
 {
     // Two 100 mm x 50 mm pages: the first red, the second blue.
@@ -22,11 +22,26 @@ public sealed class VectorDrawingTests : IDisposable
         + "<draw:page draw:name='two' draw:master-page-name='Default'><draw:rect draw:style-name='blue' svg:width='100mm' svg:height='50mm'/></draw:page>"
         + "</office:drawing></office:body></office:document>";
 
+    // A CorelDRAW X3 drawing of one 1 x 0.5 inch page, all red.
+    private const string CorelDrawing =
+        "UklGRrIBAABDRFJEdnJzbgIAAAAUBUxJU1SQAAAAZG9jIG1jZmdUAAAAAAAAAAAAAAAAAAAAMOADABjwAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZmlsZCcAAAABAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAFAAAAAAAAAAAA/wAATElTVBAAAABwYWdlZmxncwQAAAAAAAEATElTVOwAAABwYWdlZmxncwQAAAAAAAAATElTVNQAAABsYXlyZmxncwQAAAAAAAAATElTVLwAAABsZ29iTElTVLAAAABvYmogbG9kYUAAAABAAAAAAgAAADAAAAA4AAAAAQAAADDgAwDoD/7/AAAAAAAAAAAAAAAAAAAAAAEAAAAUAAAALAAAABQAAAAeAAAATElTVFwAAAB0cmZsdHJmZFAAAABQAAAAAQAAAEwAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAACAAf/AAAAAAAAAAAAAAAAAAADwPwAAAACAAe9ADAAAAA==";
+
     private readonly Tool _tool = new();
 
     public VectorDrawingTests() => File.WriteAllText(_tool.PathOf("two.fodg"), Drawing);
 
     public void Dispose() => _tool.Dispose();
+
+    [Fact]
+    public void ACorelDrawDrawingConverts()
+    {
+        File.WriteAllBytes(_tool.PathOf("red.cdr"), Convert.FromBase64String(CorelDrawing));
+        Expect(0, _tool.Run("convert", "red.cdr", "--dpi", "100", "-o", "out.png"));
+        using Raster<Rgba8> png = Raster.Load<Rgba8>(_tool.PathOf("out.png"));
+        Assert.Equal((100, 50), (png.Width, png.Height));
+        Assert.Equal(255, png.GetPixel(50, 25).R);
+        Assert.Equal(0, png.GetPixel(50, 25).G);
+    }
 
     private static void Expect(int code, ToolRun run) => Assert.True(run.Code == code, $"exit {run.Code}: {run.Error}");
 

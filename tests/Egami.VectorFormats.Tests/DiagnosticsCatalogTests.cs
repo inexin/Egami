@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Egami.VectorFormats.Tests;
 
-/// <summary>Every Odg.* diagnostic id in Egami.VectorFormats is in docs/articles/diagnostics.md, and every Odg.* id there is in the source.</summary>
+/// <summary>Every Odg.* and Cdr.* diagnostic id in Egami.VectorFormats is in docs/articles/diagnostics.md, and every such id there is in the source.</summary>
 public partial class DiagnosticsCatalogTests
 {
     [Fact]
@@ -46,9 +46,9 @@ public partial class DiagnosticsCatalogTests
         return dir?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
     }
 
-    [GeneratedRegex(@"""(Odg\.[A-Z][A-Za-z0-9]+)""")]
+    [GeneratedRegex(@"""((?:Odg|Cdr)\.[A-Z][A-Za-z0-9]+)""")]
     private static partial Regex SourceId();
 
-    [GeneratedRegex(@"^\| `(Odg\.[A-Za-z0-9]+)` \|")]
+    [GeneratedRegex(@"^\| `((?:Odg|Cdr)\.[A-Za-z0-9]+)` \|")]
     private static partial Regex DocsId();
 }

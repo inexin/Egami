@@ -113,7 +113,9 @@ public sealed class VectorDrawing
     {
         EgamiContext context = options.EffectiveContext;
         OdgReport report = new();
-        OdgDocument document = OdgReader.Read(data, options.Password, context, report);
+        OdgDocument document = Cdr.CdrReader.Matches(data) && !OdfPackage.IsDrawing(OdfPackage.MediaTypeOfZip(data))
+            ? Cdr.CdrReader.Read(data, context, report)
+            : OdgReader.Read(data, options.Password, context, report);
         if (deliver)
         {
             report.Deliver(context);
@@ -151,7 +153,7 @@ public sealed class VectorDrawing
         return buffer.ToArray();
     }
 
-    /// <summary>Returns whether bytes start like a drawing this package reads: an ODF graphics package or a flat ODF drawing.</summary>
+    /// <summary>Returns whether bytes start like an OpenDocument drawing: an ODF graphics package or a flat ODF drawing.</summary>
     internal static bool Matches(ReadOnlySpan<byte> head) =>
         OdfPackage.IsZip(head) ? OdfPackage.IsDrawing(OdfPackage.MediaTypeOfZip(head)) : OdfPackage.IsFlatDrawing(head);
 }

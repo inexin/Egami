@@ -164,6 +164,31 @@ internal abstract class OdgPicture
             DrawVector(canvas, destination, crop, paint, (c, box) => metafile.Draw(c, box, render.MetafileOptions));
     }
 
+    /// <summary>A picture of a raster already decoded, such as a CorelDRAW bitmap.</summary>
+    public static OdgPicture FromRaster(Raster<Rgba8> raster) => new RasterPicture(raster);
+
+    /// <summary>A picture drawn from items, whose page points <paramref name="bounds"/> covers, such as a CorelDRAW vector pattern.</summary>
+    public static OdgPicture FromItems(IReadOnlyList<OdgItem> items, RectF bounds) => new ItemsPicture(items, bounds);
+
+    /// <summary>Items drawn into the destination: their bounds stretched to it, and clipped to it.</summary>
+    private sealed class ItemsPicture(IReadOnlyList<OdgItem> items, RectF bounds) : OdgPicture
+    {
+        public override Vector2 Size => new(bounds.Width, bounds.Height);
+
+        public override void Draw(Canvas canvas, RectF destination, RectF? crop, Paint? paint, OdgRenderContext render) =>
+            DrawVector(canvas, destination, crop, paint, (c, box) =>
+            {
+                if (!(bounds.Width > 0 && bounds.Height > 0))
+                {
+                    return;
+                }
+
+                c.ClipRect(box);
+                c.Concat(Matrix3x2.CreateTranslation(-bounds.X, -bounds.Y) * Matrix3x2.CreateScale(box.Width / bounds.Width, box.Height / bounds.Height) * Matrix3x2.CreateTranslation(box.X, box.Y));
+                OdgPainter.PaintItems(c, items, render, 1);
+            });
+    }
+
     /// <summary>Gets the raster of a raster picture, for bitmap fills; null for vector pictures.</summary>
     public Raster<Rgba8>? AsRaster() => (this as RasterPicture)?.Raster;
 }

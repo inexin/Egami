@@ -17,6 +17,9 @@ internal abstract class OdgItem
 internal sealed class OdgGroup : OdgItem
 {
     public List<OdgItem> Items { get; } = [];
+
+    /// <summary>Gets or sets the area the group's items are clipped to, in page points, or null.</summary>
+    public Path? Clip { get; set; }
 }
 
 /// <summary>
@@ -54,6 +57,9 @@ internal sealed class OdgShape : OdgItem
 
     /// <summary>Gets or sets the text, or null.</summary>
     public OdgText? Text { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the stroke is drawn behind the fill (CorelDRAW's behind fill).</summary>
+    public bool StrokeBehind { get; set; }
 
     /// <summary>Gets or sets extra lines drawn with the stroke but never filled, such as a measure's guides.</summary>
     public List<Path>? Guides { get; set; }
