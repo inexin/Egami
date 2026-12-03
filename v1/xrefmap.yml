@@ -76253,6 +76253,12 @@ references:
   commentId: T:Egami.Operations.DeblurMethod
   fullName: Egami.Operations.DeblurMethod
   nameWithType: DeblurMethod
+- uid: Egami.Operations.DeblurMethod.RichardsonLucy
+  name: RichardsonLucy
+  href: api/Egami.Operations.DeblurMethod.html#Egami_Operations_DeblurMethod_RichardsonLucy
+  commentId: F:Egami.Operations.DeblurMethod.RichardsonLucy
+  fullName: Egami.Operations.DeblurMethod.RichardsonLucy
+  nameWithType: DeblurMethod.RichardsonLucy
 - uid: Egami.Operations.DeblurMethod.Wiener
   name: Wiener
   href: api/Egami.Operations.DeblurMethod.html#Egami_Operations_DeblurMethod_Wiener
@@ -76291,6 +76297,19 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.DeblurOptions.Default
   nameWithType: DeblurOptions.Default
+- uid: Egami.Operations.DeblurOptions.Iterations
+  name: Iterations
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Iterations
+  commentId: P:Egami.Operations.DeblurOptions.Iterations
+  fullName: Egami.Operations.DeblurOptions.Iterations
+  nameWithType: DeblurOptions.Iterations
+- uid: Egami.Operations.DeblurOptions.Iterations*
+  name: Iterations
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Iterations_
+  commentId: Overload:Egami.Operations.DeblurOptions.Iterations
+  isSpec: "True"
+  fullName: Egami.Operations.DeblurOptions.Iterations
+  nameWithType: DeblurOptions.Iterations
 - uid: Egami.Operations.DeblurOptions.Method
   name: Method
   href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Method

@@ -200,7 +200,7 @@ Positional values fill the parameters in order; <code>--name value</code> sets o
 </tr>
 <tr>
 <td><a href="#deblur">deblur</a></td>
-<td>Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter with the noise measured or given.</td>
+<td>Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter or the Richardson-Lucy method, with the noise measured or given.</td>
 </tr>
 <tr>
 <td><a href="#deskew">deskew</a></td>
@@ -766,45 +766,53 @@ Positional values fill the parameters in order; <code>--name value</code> sets o
         The rectangle to keep.
 </code></pre>
 <h2 id="deblur">deblur</h2>
-<pre><code class="lang-text">deblur: Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter with the noise measured or given.
+<pre><code class="lang-text">deblur: Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter or the Richardson-Lucy method, with the noise measured or given.
 
-  deblur &lt;gaussian&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--color-space &lt;choice&gt;]
+  deblur &lt;gaussian&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--iterations &lt;int&gt;] [--color-space &lt;choice&gt;]
     --gaussian &lt;number&gt;, required
         The Gaussian's standard deviation in pixels, above 0 and at most 13.
     --noise &lt;number&gt;
         The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
-    --method &lt;wiener&gt;, default wiener
-        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --method &lt;wiener|richardson-lucy&gt;, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum in one pass, holding back where noise would be amplified; richardson-lucy corrects an estimate step by step, slower and with less ringing at hard edges.
+    --iterations &lt;int&gt;, default 30
+        The steps richardson-lucy takes, from 1 to 1000; more sharpen further and take longer.
     --color-space &lt;encoded|linear&gt;, default linear
         Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
 
-  deblur &lt;disc&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--color-space &lt;choice&gt;]
+  deblur &lt;disc&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--iterations &lt;int&gt;] [--color-space &lt;choice&gt;]
     --disc &lt;number&gt;, required
         The out-of-focus disc's radius in pixels, above 0 and at most 40.
     --noise &lt;number&gt;
         The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
-    --method &lt;wiener&gt;, default wiener
-        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --method &lt;wiener|richardson-lucy&gt;, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum in one pass, holding back where noise would be amplified; richardson-lucy corrects an estimate step by step, slower and with less ringing at hard edges.
+    --iterations &lt;int&gt;, default 30
+        The steps richardson-lucy takes, from 1 to 1000; more sharpen further and take longer.
     --color-space &lt;encoded|linear&gt;, default linear
         Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
 
-  deblur &lt;motion&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--color-space &lt;choice&gt;]
+  deblur &lt;motion&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--iterations &lt;int&gt;] [--color-space &lt;choice&gt;]
     --motion &lt;length,angle&gt;, required
         The streak's length in pixels (0 to 80) and its angle in degrees, clockwise from the x axis, such as 15,30.
     --noise &lt;number&gt;
         The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
-    --method &lt;wiener&gt;, default wiener
-        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --method &lt;wiener|richardson-lucy&gt;, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum in one pass, holding back where noise would be amplified; richardson-lucy corrects an estimate step by step, slower and with less ringing at hard edges.
+    --iterations &lt;int&gt;, default 30
+        The steps richardson-lucy takes, from 1 to 1000; more sharpen further and take longer.
     --color-space &lt;encoded|linear&gt;, default linear
         Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
 
-  deblur &lt;kernel&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--color-space &lt;choice&gt;]
+  deblur &lt;kernel&gt; [--noise &lt;number&gt;] [--method &lt;choice&gt;] [--iterations &lt;int&gt;] [--color-space &lt;choice&gt;]
     --kernel &lt;file&gt;, required
         A point spread file: a picture of one point's light, odd width and height up to 81, its gray levels the shares; or a text file of weights, one row per line, laid out as a convolution kernel applies them.
     --noise &lt;number&gt;
         The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
-    --method &lt;wiener&gt;, default wiener
-        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --method &lt;wiener|richardson-lucy&gt;, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum in one pass, holding back where noise would be amplified; richardson-lucy corrects an estimate step by step, slower and with less ringing at hard edges.
+    --iterations &lt;int&gt;, default 30
+        The steps richardson-lucy takes, from 1 to 1000; more sharpen further and take longer.
     --color-space &lt;encoded|linear&gt;, default linear
         Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
 </code></pre>

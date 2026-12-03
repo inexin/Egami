@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class DeblurOptions | Egami ">
       
-      <meta name="description" content="The method and noise of . The defaults run Wiener&#39;s filter in linear light with the noise measured from the picture.">
+      <meta name="description" content="The method, noise and steps of . The defaults run Wiener&#39;s filter in linear light with the noise measured from the picture.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -97,7 +97,7 @@ Class DeblurOptions  <a class="header-action link-secondary" title="View source"
   <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>The method and noise of <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_">Deblur(PointSpread, DeblurOptions?)</a>. The defaults run Wiener's filter in
+  <div class="markdown summary"><p>The method, noise and steps of <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_">Deblur(PointSpread, DeblurOptions?)</a>. The defaults run Wiener's filter in
 linear light with the noise measured from the picture.</p>
 </div>
   <div class="markdown conceptual"></div>
@@ -156,7 +156,10 @@ photo.Apply(ops =&gt; ops.Deblur(PointSpread.Motion(15, 30)), Ct);
 
 // Undo a blur Egami applied itself, with its own spread, the noise given and in the blur's own color space.
 using Raster soft = photo.Derive(ops =&gt; ops.Blur(2), Ct);
-soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);</code></pre>
+soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);
+
+// An out-of-focus lens by Richardson-Lucy: 30 steps, less ringing round hard edges than Wiener's filter.
+photo.Apply(ops =&gt; ops.Deblur(PointSpread.Disc(3), new DeblurOptions { Method = DeblurMethod.RichardsonLucy, Iterations = 30 }), Ct);</code></pre>
 
 
 
@@ -169,7 +172,7 @@ soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noi
 
   <h3 id="Egami_Operations_DeblurOptions_ColorSpace" data-uid="Egami.Operations.DeblurOptions.ColorSpace">
   ColorSpace
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/DeblurOptions.cs/#L29"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/DeblurOptions.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets where the blur is undone. Defaults to <a class="xref" href="Egami.Operations.ColorSpace.html#Egami_Operations_ColorSpace_Linear">Linear</a>, as a lens or a moving camera blurs light; use
@@ -220,6 +223,39 @@ soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noi
   <h4 class="section">Property Value</h4>
   <dl class="parameters">
     <dt><a class="xref" href="Egami.Operations.DeblurOptions.html">DeblurOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Operations_DeblurOptions_Iterations_" data-uid="Egami.Operations.DeblurOptions.Iterations*"></a>
+
+  <h3 id="Egami_Operations_DeblurOptions_Iterations" data-uid="Egami.Operations.DeblurOptions.Iterations">
+  Iterations
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/DeblurOptions.cs/#L29"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how many steps <a class="xref" href="Egami.Operations.DeblurMethod.html#Egami_Operations_DeblurMethod_RichardsonLucy">RichardsonLucy</a> takes, from 1 to 1000; the default is 30. More steps sharpen
+further and take longer; Wiener's filter ignores it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Iterations { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
     <dd></dd>
   </dl>
 

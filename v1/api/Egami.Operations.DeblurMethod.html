@@ -117,6 +117,12 @@ Enum DeblurMethod  <a class="header-action link-secondary" title="View source" h
   <h2 id="fields">Fields
 </h2>
   <dl class="parameters">
+    <dt id="Egami_Operations_DeblurMethod_RichardsonLucy"><code>RichardsonLucy = 1</code></dt>
+  
+  <dd><p>The Richardson-Lucy method, damped after White: <a class="xref" href="Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Iterations">Iterations</a> steps that each blur the estimate,
+compare it with the picture and correct it, keeping it non-negative and holding back where the two agree within the noise.
+Slower than Wiener's filter, its cost growing with the blur's size and the steps, and it rings less at hard edges.</p>
+</dd>
     <dt id="Egami_Operations_DeblurMethod_Wiener"><code>Wiener = 0</code></dt>
   
   <dd><p>Wiener's filter: one pass that divides the picture's spectrum by the blur's, holding back where the blur left less detail
@@ -130,7 +136,10 @@ photo.Apply(ops =&gt; ops.Deblur(PointSpread.Motion(15, 30)), Ct);
 
 // Undo a blur Egami applied itself, with its own spread, the noise given and in the blur's own color space.
 using Raster soft = photo.Derive(ops =&gt; ops.Blur(2), Ct);
-soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);</code></pre>
+soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);
+
+// An out-of-focus lens by Richardson-Lucy: 30 steps, less ringing round hard edges than Wiener's filter.
+photo.Apply(ops =&gt; ops.Deblur(PointSpread.Disc(3), new DeblurOptions { Method = DeblurMethod.RichardsonLucy, Iterations = 30 }), Ct);</code></pre>
 
 
 

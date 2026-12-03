@@ -12691,7 +12691,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Operations.DeblurOptions",
-      "Summary": "<p sourcefile=\"api/Egami.Operations.DeblurOptions.yml\" sourcestartlinenumber=\"1\">The method and noise of <xref href=\"Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread%2cEgami.Operations.DeblurOptions)\" data-throw-if-not-resolved=\"false\"></xref>. The defaults run Wiener's filter in\nlinear light with the noise measured from the picture.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Operations.DeblurOptions.yml\" sourcestartlinenumber=\"1\">The method, noise and steps of <xref href=\"Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread%2cEgami.Operations.DeblurOptions)\" data-throw-if-not-resolved=\"false\"></xref>. The defaults run Wiener's filter in\nlinear light with the noise measured from the picture.</p>\n"
     },
     {
       "type": "ManagedReference",
