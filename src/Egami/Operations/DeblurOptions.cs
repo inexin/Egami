@@ -1,7 +1,7 @@
 namespace Egami.Operations;
 
 /// <summary>
-/// The method and noise of <see cref="RasterOps.Deblur(PointSpread, DeblurOptions?)"/>. The defaults run Wiener's filter in
+/// The method, noise and steps of <see cref="RasterOps.Deblur(PointSpread, DeblurOptions?)"/>. The defaults run Wiener's filter in
 /// linear light with the noise measured from the picture.
 /// </summary>
 /// <example>
@@ -21,6 +21,12 @@ public sealed record class DeblurOptions
     /// further; 0 asks for the least holding back, which suits a picture with no noise but its rounding.
     /// </summary>
     public float? Noise { get; init; }
+
+    /// <summary>
+    /// Gets how many steps <see cref="DeblurMethod.RichardsonLucy"/> takes, from 1 to 1000; the default is 30. More steps sharpen
+    /// further and take longer; Wiener's filter ignores it.
+    /// </summary>
+    public int Iterations { get; init; } = 30;
 
     /// <summary>
     /// Gets where the blur is undone. Defaults to <see cref="ColorSpace.Linear"/>, as a lens or a moving camera blurs light; use

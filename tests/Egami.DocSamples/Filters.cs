@@ -103,6 +103,9 @@ public class Filters
         // Undo a blur Egami applied itself, with its own spread, the noise given and in the blur's own color space.
         using Raster soft = photo.Derive(ops => ops.Blur(2), Ct);
         soft.Apply(ops => ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);
+
+        // An out-of-focus lens by Richardson-Lucy: 30 steps, less ringing round hard edges than Wiener's filter.
+        photo.Apply(ops => ops.Deblur(PointSpread.Disc(3), new DeblurOptions { Method = DeblurMethod.RichardsonLucy, Iterations = 30 }), Ct);
         #endregion
 
         Assert.True(photo.Width > 0);

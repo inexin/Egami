@@ -6,7 +6,7 @@ using static Egami.Tests.Operations.Filters.FilterAssert;
 
 namespace Egami.Tests.Operations.Filters;
 
-/// <summary>Hub step 2.5.10 stage A: point spreads, Wiener deconvolution, its tiles and edges, and its noise estimate.</summary>
+/// <summary>Hub step 2.5.10: point spreads, Wiener deconvolution, its tiles and edges, its noise estimate, and Richardson-Lucy.</summary>
 public class DeblurTests
 {
     public static TheoryData<string> Spreads => ["gaussian", "disc", "hexagon", "motion", "motion-blur", "kernel"];
@@ -124,6 +124,90 @@ public class DeblurTests
         Assert.True(after >= before + gain, $"{blur}: {before:F2} dB blurred, {after:F2} dB restored");
     }
 
+    [Theory]
+    [MemberData(nameof(Restorations))]
+    public void RichardsonLucyUndoesEgamisOwnBlurs(string blur, double gain)
+    {
+        // As Wiener's filter, with 30 steps, which sharpen less than Wiener's filter does on these: half its gain at least.
+        using Raster<Rgba8> sharp = Load("duck");
+        (Action<RasterOps> apply, PointSpread psf, ColorSpace space) = blur switch
+        {
+            "blur" => ((Action<RasterOps>)(ops => ops.Blur(2)), PointSpread.Gaussian(2), ColorSpace.Encoded),
+            "lens-blur" => (ops => ops.LensBlur(4), PointSpread.Disc(4), ColorSpace.Linear),
+            "motion-blur" => (ops => ops.MotionBlur(6, 100, 0, centered: true), PointSpread.FromMotionBlur(6, 100, 0, centered: true), ColorSpace.Encoded),
+            "motion-blur-slanted" => (ops => ops.MotionBlur(7, 100, 30), PointSpread.FromMotionBlur(7, 100, 30), ColorSpace.Encoded),
+            _ => (ops => ops.Convolve(Box(5)), PointSpread.FromKernel(Box(5)), ColorSpace.Encoded),
+        };
+
+        using Raster<Rgba8> blurred = sharp.Derive(apply, Ct);
+        using Raster<Rgba8> restored = blurred.Derive(ops => ops.Deblur(psf, new DeblurOptions { Method = DeblurMethod.RichardsonLucy, ColorSpace = space }), Ct);
+        double before = Psnr(sharp, blurred), after = Psnr(sharp, restored);
+        Assert.True(after >= before + (gain / 2), $"{blur}: {before:F2} dB blurred, {after:F2} dB restored");
+    }
+
+    [Fact]
+    public void MoreStepsSharpenFurther()
+    {
+        using Raster<Rgba8> sharp = Load("duck");
+        using Raster<Rgba8> blurred = sharp.Derive(ops => ops.Blur(2), Ct);
+        double Change(int iterations)
+        {
+            using Raster<Rgba8> r = blurred.Derive(ops => ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Method = DeblurMethod.RichardsonLucy, Iterations = iterations, ColorSpace = ColorSpace.Encoded }), Ct);
+            return Psnr(blurred, r);
+        }
+
+        double few = Change(3), some = Change(10), many = Change(40);
+        Assert.True(few > some && some > many, $"{few:F2}, {some:F2}, {many:F2} dB from the blurred picture");
+    }
+
+    [Fact]
+    public void RichardsonLucyKeepsRowAndColumnSpreadsApart()
+    {
+        // A Gaussian and a box blur in two passes; a disc, a slanted streak and a level one (one row: as cheap) by their shares.
+        Assert.NotNull(DeblurOperation.Kernel.For(PointSpread.Gaussian(2)).Row);
+        Assert.NotNull(DeblurOperation.Kernel.For(PointSpread.FromKernel(Box(5))).Row);
+        Assert.Null(DeblurOperation.Kernel.For(PointSpread.Motion(31, 0)).Row);
+        Assert.Null(DeblurOperation.Kernel.For(PointSpread.Disc(4)).Row);
+        Assert.Null(DeblurOperation.Kernel.For(PointSpread.Motion(15, 30)).Row);
+        DeblurOperation.Kernel disc = DeblurOperation.Kernel.For(PointSpread.Disc(4));
+        Assert.Equal(1, disc.Taps.Sum(t => t.Weight), 4);
+    }
+
+    [Fact]
+    public void RichardsonLucyTilesDoNotShow()
+    {
+        // A streak long enough for the widest margin, so the duck takes two tiles across: the same on one thread and many, and
+        // where the tiles meet no further from the sharp picture than elsewhere.
+        PointSpread psf = PointSpread.Motion(70, 0);
+        DeblurOptions options = new() { Method = DeblurMethod.RichardsonLucy, Iterations = 10, ColorSpace = ColorSpace.Encoded };
+        SameOnOneThread("duck", ops => ops.Deblur(psf, options));
+        SameOnOneThread("egret", ops => ops.Deblur(PointSpread.Motion(11, 30), options with { Noise = 1f / 255 }));
+
+        using Raster<Rgba8> sharp = Load("duck");
+        using Raster<Rgba8> blurred = sharp.Derive(ops => ops.MotionBlur(35, 100, 0, centered: true), Ct);
+        using Raster<Rgba8> restored = blurred.Derive(ops => ops.Deblur(PointSpread.FromMotionBlur(35, 100, 0, centered: true), options), Ct);
+        int step = DeblurOperation.LucySide - (2 * DeblurOperation.MaxMargin);
+        Assert.True(step < sharp.Width, "the duck takes two tiles across");
+        double seam = 0, all = 0;
+        int seams = 0, count = 0;
+        for (int y = 40; y < sharp.Height - 40; y++)
+        {
+            for (int x = 40; x < sharp.Width - 40; x++)
+            {
+                double e = Math.Abs(sharp.Row(y)[x].G - restored.Row(y)[x].G);
+                all += e;
+                count++;
+                if (x % step is 0 or 1 || x % step == step - 1)
+                {
+                    seam += e;
+                    seams++;
+                }
+            }
+        }
+
+        Assert.True(seam / seams < 1.25 * all / count, $"{seam / seams:F2} levels at seams, {all / count:F2} overall");
+    }
+
     [Fact]
     public void GivenNoiseHoldsBackMore()
     {
@@ -214,6 +298,7 @@ public class DeblurTests
         }
 
         flat.Apply(ops => ops.Deblur(PointSpread.Motion(15, 30)), Ct);
+        flat.Apply(ops => ops.Deblur(PointSpread.Disc(3), new DeblurOptions { Method = DeblurMethod.RichardsonLucy }), Ct);
         for (int y = 0; y < flat.Height; y++)
         {
             foreach (Rgba8 p in flat.Row(y))
@@ -237,12 +322,15 @@ public class DeblurTests
             }
         }
 
-        image.Apply(ops => ops.Deblur(PointSpread.Gaussian(1)), Ct);
-        for (int y = 0; y < 80; y++)
+        foreach (DeblurMethod method in Enum.GetValues<DeblurMethod>())
         {
-            foreach (Rgba8 p in image.Row(y))
+            using Raster<Rgba8> result = image.Derive(ops => ops.Deblur(PointSpread.Gaussian(1), new DeblurOptions { Method = method }), Ct);
+            for (int y = 0; y < 80; y++)
             {
-                Assert.True(p.A < 8 || p.R < 16, $"{p}");
+                foreach (Rgba8 p in result.Row(y))
+                {
+                    Assert.True(p.A < 8 || p.R < 16, $"{method}: {p}");
+                }
             }
         }
     }
@@ -288,6 +376,8 @@ public class DeblurTests
         Assert.Throws<ArgumentOutOfRangeException>(() => image.Apply(ops => ops.Deblur(PointSpread.Gaussian(1), new DeblurOptions { Noise = 1.5f }), Ct));
         Assert.Throws<ArgumentOutOfRangeException>(() => image.Apply(ops => ops.Deblur(PointSpread.Gaussian(1), new DeblurOptions { Method = (DeblurMethod)99 }), Ct));
         Assert.Throws<ArgumentOutOfRangeException>(() => image.Apply(ops => ops.Deblur(PointSpread.Gaussian(1), new DeblurOptions { ColorSpace = (ColorSpace)99 }), Ct));
+        Assert.Throws<ArgumentOutOfRangeException>(() => image.Apply(ops => ops.Deblur(PointSpread.Gaussian(1), new DeblurOptions { Iterations = 0 }), Ct));
+        Assert.Throws<ArgumentOutOfRangeException>(() => image.Apply(ops => ops.Deblur(PointSpread.Gaussian(1), new DeblurOptions { Iterations = 1001 }), Ct));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => PointSpread.Gaussian(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => PointSpread.Gaussian(13.5f));

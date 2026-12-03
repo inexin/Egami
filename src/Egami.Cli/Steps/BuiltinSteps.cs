@@ -156,14 +156,15 @@ internal static class BuiltinSteps
         [
             spread,
             new("noise", "number", ValueParsers.Float, false, null, "The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.", null),
-            new("method", "choice", static text => ValueParsers.Enum<DeblurMethod>(text), false, "wiener", "How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.", Enum.GetNames<DeblurMethod>().Select(ValueParsers.Kebab).ToArray()),
+            new("method", "choice", static text => ValueParsers.Enum<DeblurMethod>(text), false, "wiener", "How the blur is undone: wiener divides by the blur's spectrum in one pass, holding back where noise would be amplified; richardson-lucy corrects an estimate step by step, slower and with less ringing at hard edges.", Enum.GetNames<DeblurMethod>().Select(ValueParsers.Kebab).ToArray()),
+            new("iterations", "int", ValueParsers.Int, false, "30", "The steps richardson-lucy takes, from 1 to 1000; more sharpen further and take longer.", null),
             new("color-space", "choice", static text => ValueParsers.Enum<ColorSpace>(text), false, "linear", "Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.", Enum.GetNames<ColorSpace>().Select(ValueParsers.Kebab).ToArray()),
         ];
 
         return new StepInfo(
             "deblur",
             "Deblur",
-            "Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter with the noise measured or given.",
+            "Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter or the Richardson-Lucy method, with the noise measured or given.",
             [
                 new OverloadInfo(Overload(new("gaussian", "number", ValueParsers.Float, true, null, "The Gaussian's standard deviation in pixels, above 0 and at most 13.", null))),
                 new OverloadInfo(Overload(new("disc", "number", ValueParsers.Float, true, null, "The out-of-focus disc's radius in pixels, above 0 and at most 40.", null))),
@@ -183,7 +184,8 @@ internal static class BuiltinSteps
                 {
                     Noise = args[1] is float noise ? noise / 255 : null,
                     Method = args[2] is DeblurMethod method ? method : DeblurMethod.Wiener,
-                    ColorSpace = args[3] is ColorSpace space ? space : ColorSpace.Linear,
+                    Iterations = args[3] is int iterations ? iterations : 30,
+                    ColorSpace = args[4] is ColorSpace space ? space : ColorSpace.Linear,
                 });
             })
         {

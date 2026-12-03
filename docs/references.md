@@ -92,7 +92,9 @@ propagation of neighbours' matches and random search, is deliberately not used, 
 
 For deblurring (hub item 2.5.10), N. Wiener, "Extrapolation, Interpolation, and Smoothing of Stationary Time Series" (1949),
 in its textbook form, is the reference for the Wiener filter, and J. Immerkær, "Fast Noise Variance Estimation" (Computer Vision
-and Image Understanding 64(2), 1996) for the noise estimate. The code is written from these alone; scikit-image and OpenCV run
+and Image Understanding 64(2), 1996) for the noise estimate; W. H. Richardson, "Bayesian-Based Iterative Method of Image
+Restoration" (JOSA 62(1), 1972), L. B. Lucy, "An iterative technique for the rectification of observed distributions" (AJ 79(6),
+1974) and R. L. White, "Image restoration using the damped Richardson-Lucy method" (SPIE 2198, 1994) for Richardson-Lucy. The code is written from these alone; scikit-image and OpenCV run
 only as black boxes in egami-compare's gates, and ImageSharp and GPL or LGPL deconvolution code are never read.
 
 For DDS textures, Microsoft's DDS programming guide, the Direct3D 11 BC6H and BC7 format pages and the Khronos Data Format

@@ -34,7 +34,7 @@ namespace Egami.Operations.Filters;
 /// premultiplied values.
 /// </para>
 /// </remarks>
-internal sealed class DeblurOperation : IRasterOperation, INeedsNewPlane, ILinearLight, Scopes.INeighbourhoodStep
+internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane, ILinearLight, Scopes.INeighbourhoodStep
 {
     /// <summary>The largest tile: 1024 values on a side, four planes, 16 MB per thread.</summary>
     internal const int MaxTile = 1024;
@@ -92,11 +92,16 @@ internal sealed class DeblurOperation : IRasterOperation, INeedsNewPlane, ILinea
         Colors.LinearCurve? curve = UsesLinearLight ? _curve ?? Colors.LinearCurve.Srgb : null;
         RowConverter<TPixel> converter = new(curve);
         int width = input.Source.Width, height = input.Source.Height;
-        TileLayout layout = TileLayout.For(_psf.Radius, width, height);
         Statistics stats = Statistics.Measure(input, converter, curve, measureNoise: _options.Noise is null);
-
         double sigma = _options.Noise is float given ? given * stats.NoiseScale : stats.Noise;
         sigma = Math.Max(sigma, NoiseFloor);
+        if (_options.Method == DeblurMethod.RichardsonLucy)
+        {
+            RunRichardsonLucy(input, converter, sigma);
+            return;
+        }
+
+        TileLayout layout = TileLayout.For(_psf.Radius, width, height);
         double squares = 0;
         foreach (float c in _psf.Cells)
         {
