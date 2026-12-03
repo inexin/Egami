@@ -135,7 +135,15 @@ Variable subsets.
   as `HdrDecode.Headroom` drops, and keeps the alternate color encoding as `GainMapInfo.AlternateProfile`. A gain map from an
   HDR base saved again as JPEG XL is written the same way (before, its ISO 21496-1 metadata carried Egami's own order).
 - `GainMap.Apply` on an HDR base gives the HDR metadata's peak from the base's boost, not 203 cd/m², at full headroom.
-
+- GeoTIFF: TIFF reads and writes the GeoTIFF tags (OGC GeoTIFF 1.1 and 1.0) into the new `RasterMetadata.GeoReference`, and
+  `RasterInfo.GeoReference` gives it from `Raster.Probe` without decoding pixels. `GeoReference` holds the `GeoTransform` (from
+  a tie point and pixel scale, or ModelTransformation), the `GeoTiePoint`s, the `GeoCrs` (model type, EPSG codes, citations,
+  units), the `GeoRasterSpace`, every `GeoKey` (private ones too, named by `GeoKeyIds`), the GeoKey version, GDAL_NODATA as
+  `NoData` and GDAL_METADATA as `GdalMetadataItem`s. A load then save keeps the geo tags' values byte for byte; a new file gets
+  a tie point and scale when north is up, ModelTransformation otherwise. Reduced-resolution pages and COG overviews without their
+  own tags get the full page's reference scaled. Damaged tags are warnings (errors with `RecoveryMode.Strict`). The geo tags no
+  longer appear in `TiffDetails.OtherTags`. Saving a geo-referenced raster to another format reports the loss, and
+  `SaveKeeps.GeoReference` lets a writer say it keeps it. Operations do not move the reference yet. New `geotiff` fuzz target.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model

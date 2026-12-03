@@ -208,6 +208,12 @@ public sealed record RasterInfo
     public int? LoopCount { get; init; }
 
     /// <summary>
+    /// Gets where the image lies on the Earth, as <see cref="Metadata.RasterMetadata.GeoReference"/> would say (a GeoTIFF's
+    /// tags), read from the header alone, or <see langword="null"/>.
+    /// </summary>
+    public Metadata.GeoReference? GeoReference { get; init; }
+
+    /// <summary>
     /// Gets whether a <see cref="RasterDecoder"/> streams this image's rows or decodes it into a buffer first. Set by
     /// <see cref="Raster.Probe(Stream, EgamiContext?, ReaderOptions?)"/> and the decoder; formats need not set it.
     /// </summary>
