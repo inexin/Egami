@@ -26,6 +26,12 @@ internal static partial class OdgPainter
 
     private static void DrawText(Canvas canvas, OdgText text, OdgRenderContext render)
     {
+        if (text.Places is { } places)
+        {
+            DrawPlaced(canvas, text, places, render);
+            return;
+        }
+
         RectF area = text.Area;
         bool wrap = text.Wrap && area.Width >= 1;
         Dictionary<OdgRunStyle, TextStyle> styles = [];
@@ -77,6 +83,7 @@ internal static partial class OdgPainter
         {
             "middle" => area.Y + ((area.Height - height) / 2),
             "bottom" => area.Bottom - height,
+            "baseline" when laid.Count > 0 => area.Y - laid[0].Paragraph.SpaceBefore - (laid[0].Layout.FirstBaseline / Units),
             _ => area.Y,
         };
 
@@ -99,6 +106,7 @@ internal static partial class OdgPainter
             {
                 y += paragraph.SpaceBefore;
                 Draw(canvas, layout, new Vector2(x + paragraph.MarginLeft, y), scales[paragraph]);
+                StrokeText(canvas, layout, paragraph, new Vector2(x + paragraph.MarginLeft, y), scales[paragraph]);
                 if (label is not null && layout.Lines.Count > 0)
                 {
                     Draw(canvas, label, new Vector2(x + paragraph.LabelIndent, y + ((layout.FirstBaseline - label.FirstBaseline) / Units)), scales[paragraph]);
@@ -110,6 +118,54 @@ internal static partial class OdgPainter
         finally
         {
             canvas.RestoreToCount(count);
+        }
+    }
+
+    /// <summary>
+    /// Fitted text (CorelDRAW): each character on its own, along one line from the area's top left (the first baseline), moved by
+    /// its shift and turned about its own origin.
+    /// </summary>
+    private static void DrawPlaced(Canvas canvas, OdgText text, List<OdgCharacterPlace> places, OdgRenderContext render)
+    {
+        Dictionary<OdgRunStyle, TextStyle> styles = [];
+        float pen = 0;
+        int index = 0;
+        foreach (OdgParagraph paragraph in text.Paragraphs)
+        {
+            foreach (OdgRun run in paragraph.Runs)
+            {
+                TextStyle style = Style(run.Style, paragraph, styles, render);
+                for (int i = 0; i < run.Text.Length; i++)
+                {
+                    int length = char.IsHighSurrogate(run.Text[i]) && i + 1 < run.Text.Length ? 2 : 1;
+                    string character = run.Text.Substring(i, length);
+                    i += length - 1;
+                    OdgCharacterPlace place = index < places.Count ? places[index] : default;
+                    index += length;
+                    TextLayout layout = Paragraph.Create(new RichText(character), new ParagraphStyle { DefaultStyle = style, Fallback = render.Fonts.Fallback }).Layout(NoWrapWidth);
+                    int count = canvas.Save();
+                    try
+                    {
+                        canvas.Translate(text.Area.X + pen + place.X, text.Area.Y - place.Y);
+                        if (place.Rotation != 0 && float.IsFinite(place.Rotation))
+                        {
+                            canvas.Rotate(-place.Rotation * 180 / MathF.PI, Vector2.Zero);
+                        }
+
+                        Draw(canvas, layout, new Vector2(0, -layout.FirstBaseline / Units), 1);
+                        if (run.Style.Outline is { } outline)
+                        {
+                            Stroke(canvas, layout, new Vector2(0, -layout.FirstBaseline / Units), 1, outline);
+                        }
+                    }
+                    finally
+                    {
+                        canvas.RestoreToCount(count);
+                    }
+
+                    pen += layout.LongestLine / Units;
+                }
+            }
         }
     }
 
@@ -126,6 +182,38 @@ internal static partial class OdgPainter
         }
 
         return scale;
+    }
+
+    /// <summary>
+    /// Strokes the outlines of a paragraph's characters (CorelDRAW's character outline): the first outline its runs have, for the
+    /// whole paragraph.
+    /// </summary>
+    private static void StrokeText(Canvas canvas, TextLayout layout, OdgParagraph paragraph, Vector2 at, float scale)
+    {
+        if (paragraph.Runs.Select(r => r.Style.Outline).FirstOrDefault(o => o is not null) is { } outline)
+        {
+            Stroke(canvas, layout, at, scale, outline);
+        }
+    }
+
+    private static void Stroke(Canvas canvas, TextLayout layout, Vector2 at, float scale, OdgStroke outline)
+    {
+        if (outline.Width <= 0 || !float.IsFinite(outline.Width))
+        {
+            return;
+        }
+
+        int count = canvas.Save();
+        try
+        {
+            canvas.Translate(at.X, at.Y);
+            canvas.Scale(scale / Units, 1 / Units);
+            canvas.StrokePath(layout.ToPath(Vector2.Zero), ToStroke(outline with { Width = outline.Width * Units }), new SolidPaint(outline.Color));
+        }
+        finally
+        {
+            canvas.RestoreToCount(count);
+        }
     }
 
     /// <summary>Draws a layout made in <see cref="Units"/> at a point on the page, narrowed or widened by a horizontal scale.</summary>
@@ -160,7 +248,7 @@ internal static partial class OdgPainter
 
         // The paragraph's own style sizes only an empty paragraph's line: as in LibreOffice, a line is as tall as its runs, so
         // the runs' first style stands in for it (the default style is also the line's strut in Egami.Fonts).
-        OdgRunStyle root = paragraph.Runs.Count > 0 ? paragraph.Runs[0].Style : paragraph.Style;
+        OdgRunStyle root = paragraph.Runs.Count > 0 && !paragraph.StyleSetsLines ? paragraph.Runs[0].Style : paragraph.Style;
         return Paragraph.Create(builder.ToRichText(), new ParagraphStyle
         {
             Align = paragraph.Align,
@@ -208,7 +296,7 @@ internal static partial class OdgPainter
             FontStyle = fontStyle,
             Color = run.Color.ToRgba8(),
             Decoration = run.Lines != TextDecorationLines.None ? new TextDecoration { Lines = run.Lines, Style = run.LineStyle } : null,
-            BaselineShift = run.Rise != 0 ? run.Rise * Units : null,
+            BaselineShift = run.Rise != 0 ? -run.Rise * Units : null,
             LetterSpacing = run.LetterSpacing != 0 ? run.LetterSpacing * Units : null,
             Background = run.Highlight?.ToRgba8(),
             Shadows = run.Shadow ? [new TextShadow(new Vector2(run.Size * Units / 18), 0, new Rgba8(0x80, 0x80, 0x80, 255))] : null,

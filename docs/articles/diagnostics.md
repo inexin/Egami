@@ -212,7 +212,8 @@ These are all the names, never renamed once shipped, like the diagnostic ids:
 | `Cdr.RecordSkipped` | Warning | A CorelDRAW record ends early or holds values out of range; the record, or the object it belongs to, was left out (Egami.VectorFormats) |
 | `Cdr.StreamMissing` | Warning | A record of a CorelDRAW X6 or later file points into a data stream that is missing or too short; what is there was read (Egami.VectorFormats) |
 | `Cdr.SymbolSkipped` | Warning | A CorelDRAW drawing holds symbols; their definitions and instances are not drawn (Egami.VectorFormats) |
-| `Cdr.TextSkipped` | Warning | A CorelDRAW drawing holds text; text is not drawn yet (Egami.VectorFormats) |
+| `Cdr.TextFill` | Warning | CorelDRAW text is filled with a fountain or pattern; it is drawn in one colour, the fountain's first (Egami.VectorFormats) |
+| `Cdr.TextOutline` | Warning | The runs of one CorelDRAW paragraph have different character outlines; all are drawn with the first run's (Egami.VectorFormats) |
 | `Cdr.ThumbnailSkipped` | Warning | A CorelDRAW drawing's thumbnail (`DISP`) cannot be read; the drawing has no thumbnail (Egami.VectorFormats) |
 | `Cdr.TileOffset` | Warning | A CorelDRAW pattern fill's offset rows or columns are tiled in a plain grid (Egami.VectorFormats) |
 | `Cdr.TooDeep` | Warning | A CorelDRAW drawing nests lists or groups deeper than 96; what is below was left out (Egami.VectorFormats) |

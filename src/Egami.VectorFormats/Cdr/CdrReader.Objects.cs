@@ -104,6 +104,17 @@ internal sealed partial class CdrReader
                         _colors.Palette.TryAdd(index & 0xFFFF, CdrColor.Read(ref data));
                     });
                     break;
+                case "font":
+                    Guard("font", node, n =>
+                    {
+                        CdrData data = new(n.Data.Span, _version);
+                        (ushort id, CdrFont font) = CdrText.ReadFont(ref data);
+                        _fonts.TryAdd(id, font);
+                    });
+                    break;
+                case "txsm":
+                    Guard("text", node, ReadTextBody);
+                    break;
                 case "DISP" when _thumbnail is null:
                     _thumbnail = Thumbnail(node.Data.Span);
                     break;
@@ -243,8 +254,7 @@ internal sealed partial class CdrReader
                     case 0x05:
                         return Bitmap(ref data, arguments, record, obj, matrix, place);
                     case 0x04 or 0x06:
-                        _report.Warn("Cdr.TextSkipped", "Text objects are not drawn yet; they are left out.");
-                        return null;
+                        return TextObject(objectType, ref data, arguments, record, obj, full);
                     case 0x0A:
                         _report.Warn("Cdr.OleSkipped", "Embedded OLE objects are not drawn; they are left out.");
                         return null;

@@ -95,10 +95,14 @@ What a page draws:
   and Lab. A palette colour, such as Pantone, is drawn from the value the file stores; one with no stored value is drawn black
   with a `Cdr.PaletteColor` warning, as Corel's palette tables are not shipped.
 - Bitmaps, in colour, grey or 1-bit, clipped to their outline.
+- Artistic and paragraph text through Egami.Fonts: fonts with their charsets (8-bit text in its code page, the Symbol font
+  as Greek and signs), sizes, bold and italic, colours, character outlines, raised and lowered runs, alignment, line and
+  paragraph spacing and indents, from the runs and the style table. Paragraph text wraps in its frame, and linked frames
+  draw their text in the last one; text fitted to a path keeps each character's place and angle.
 - The thumbnail the file keeps, as `Thumbnail`.
 
-Not drawn in this preview: text (stage C), symbols, envelopes and perspective (drawn undistorted), vector patterns, PostScript
-fills, fountain transparency and OLE objects; each is a warning.
+Not drawn in this preview: symbols, envelopes and perspective (drawn undistorted, text too), vector patterns, PostScript
+fills, fountain transparency, text filled with a fountain (drawn in its first colour) and OLE objects; each is a warning.
 
 ## As an image format
 

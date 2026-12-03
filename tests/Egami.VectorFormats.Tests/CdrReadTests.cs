@@ -184,11 +184,9 @@ public class CdrReadTests
     public void SkippedObjectsAreWarnedAbout()
     {
         CdrFiles w = new();
-        byte[] text = Object(Loda(4, Zeros(8)));
         byte[] unknown = Object(Loda(0x7F, Zeros(8)));
-        VectorDrawing drawing = VectorDrawing.Load(w.Document(10, 5, [], [Page([Layer([text, unknown])])]));
+        VectorDrawing drawing = VectorDrawing.Load(w.Document(10, 5, [], [Page([Layer([unknown])])]));
 
-        Assert.Contains(drawing.Warnings, d => d.Id == "Cdr.TextSkipped");
         Assert.Contains(drawing.Warnings, d => d.Id == "Cdr.ObjectSkipped");
         Assert.All(drawing.Warnings, d => Assert.Equal("Cdr", d.Source));
     }
