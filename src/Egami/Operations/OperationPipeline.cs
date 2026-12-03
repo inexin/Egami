@@ -94,7 +94,7 @@ internal static class OperationPipeline
                 bool sameSize = size.Width == current.Width && size.Height == current.Height;
                 bool mayWriteCurrent = inPlace || ownsCurrent;
                 PixelPlane<TPixel> destination = sameSize && mayWriteCurrent && !NeedsNewPlane(plan.Steps[i], size) ? current : Allocate<TPixel>(size, memory);
-                long[]? ticks = plan.StepTicks;
+                long[]? ticks = TicksOf(plan);
                 long started = ticks is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
@@ -137,6 +137,46 @@ internal static class OperationPipeline
             }
 
             throw;
+        }
+    }
+
+    // The chain whose steps are being timed on this thread, and their ticks. Thread-static rather than a field of Plan, so a
+    // chain nobody listens to allocates nothing more; a chain runs its steps on the thread that called it.
+    [ThreadStatic]
+    private static Plan? t_timedPlan;
+
+    [ThreadStatic]
+    private static long[]? t_timedTicks;
+
+    /// <summary>
+    /// Times each step of <paramref name="plan"/> into <paramref name="ticks"/> (<see cref="System.Diagnostics.Stopwatch"/> ticks,
+    /// summed over every frame) until disposed; with <paramref name="ticks"/> <see langword="null"/>, does nothing.
+    /// </summary>
+    internal static StepTiming TimeSteps(Plan plan, long[]? ticks)
+    {
+        if (ticks is null)
+        {
+            return default;
+        }
+
+        StepTiming previous = new(t_timedPlan, t_timedTicks, restore: true);
+        t_timedPlan = plan;
+        t_timedTicks = ticks;
+        return previous;
+    }
+
+    private static long[]? TicksOf(Plan plan) => t_timedTicks is not null && ReferenceEquals(t_timedPlan, plan) ? t_timedTicks : null;
+
+    /// <summary>Puts back the chain timed before, when disposed.</summary>
+    internal readonly struct StepTiming(Plan? plan, long[]? ticks, bool restore) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (restore)
+            {
+                t_timedPlan = plan;
+                t_timedTicks = ticks;
+            }
         }
     }
 
@@ -247,7 +287,7 @@ internal static class OperationPipeline
 
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             frames = ((Animation.IFrameStep)plan.Steps[to]).Apply(frames, metadata, context, memory, cancellationToken);
-            if (plan.StepTicks is long[] ticks)
+            if (TicksOf(plan) is long[] ticks)
             {
                 ticks[to] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
             }
@@ -264,9 +304,6 @@ internal static class OperationPipeline
 
         /// <summary>Gets what the planner changed in the chain, when asked to describe it and it changed something.</summary>
         internal string? Notes { get; init; }
-
-        /// <summary>Gets or sets the <see cref="System.Diagnostics.Stopwatch"/> ticks each step took, while a listener records them.</summary>
-        internal long[]? StepTicks { get; set; }
 
         /// <summary>
         /// Gets the index of the first measured step still to measure, or the step count when there is none: the sizes of that
@@ -313,7 +350,7 @@ internal static class OperationPipeline
             IMeasuredStep measured = (IMeasuredStep)Steps[index];
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             ((List<IRasterOperation>)Steps)[index] = measured.Measure(frames, context, cancellationToken);
-            if (StepTicks is long[] ticks)
+            if (TicksOf(this) is long[] ticks)
             {
                 ticks[index] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
             }

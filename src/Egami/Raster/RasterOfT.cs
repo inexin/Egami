@@ -128,7 +128,8 @@ public sealed class Raster<TPixel> : Raster
             return;
         }
 
-        plan.StepTicks = span.StepTimes(plan.Steps.Count);
+        long[]? ticks = span.StepTimes(plan.Steps.Count);
+        using OperationPipeline.StepTiming timing = OperationPipeline.TimeSteps(plan, ticks);
 
         BudgetedMemorySource memory = new(Context.Memory, Context.Limits.MaxTotalBytes);
         if (plan.HasFrameSteps)
@@ -185,7 +186,7 @@ public sealed class Raster<TPixel> : Raster
         Size size = plan.FinalSize(new Size(Width, Height));
         Width = size.Width;
         Height = size.Height;
-        span.Chain(names, plan.StepTicks, input, size, _frames.Count, typeof(TPixel).Name);
+        span.Chain(names, ticks, input, size, _frames.Count, typeof(TPixel).Name);
     }
 
     /// <summary>
@@ -229,7 +230,8 @@ public sealed class Raster<TPixel> : Raster
             return Copy();
         }
 
-        plan.StepTicks = span.StepTimes(plan.Steps.Count);
+        long[]? ticks = span.StepTimes(plan.Steps.Count);
+        using OperationPipeline.StepTiming timing = OperationPipeline.TimeSteps(plan, ticks);
 
         BudgetedMemorySource memory = new(Context.Memory, Context.Limits.MaxTotalBytes);
         List<Frame<TPixel>> frames = new(_frames.Count);
@@ -341,7 +343,7 @@ public sealed class Raster<TPixel> : Raster
         }
 
         Raster<TPixel> made = new(frames, metadata, Context);
-        span.Chain(names, plan.StepTicks, input, new Size(made.Width, made.Height), frames.Count, typeof(TPixel).Name);
+        span.Chain(names, ticks, input, new Size(made.Width, made.Height), frames.Count, typeof(TPixel).Name);
         return made;
     }
 
