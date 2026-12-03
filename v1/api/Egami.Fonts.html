@@ -232,6 +232,13 @@ with composite glyphs and seac accents closed over and unused CFF subroutines dr
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.FontsTracing.html">FontsTracing</a></dt>
+      <dd><p>Names the <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitysource">ActivitySource</a> through which Egami.Fonts times its paragraph layouts, for OpenTelemetry or any other
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitylistener">ActivityListener</a>. It is apart from Egami's own source (<a class="xref" href="Egami.EgamiTracing.html#Egami_EgamiTracing_SourceName">SourceName</a>), so a service turns
+each on alone. Nothing is started, timed or allocated while nobody listens to it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.GlyphRun.html">GlyphRun</a></dt>
       <dd><p>Positioned glyphs of one font, ready to draw: glyph ids, one position per glyph relative to the run's origin (the first
 baseline's left end, y down, in canvas units), and optionally the source text with the UTF-16 index each glyph came from, which

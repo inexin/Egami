@@ -256,6 +256,14 @@ long files.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.VideoTracing.html">VideoTracing</a></dt>
+      <dd><p>Names the <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitysource">ActivitySource</a> through which Egami.Video times its readers, writers, transcodes and edit renders, for
+OpenTelemetry or any other <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitylistener">ActivityListener</a>. It is apart from Egami's own source
+(<a class="xref" href="Egami.EgamiTracing.html#Egami_EgamiTracing_SourceName">SourceName</a>), so a service turns each on alone. Nothing is started, timed or allocated while nobody
+listens to it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.VideoTrackInfo.html">VideoTrackInfo</a></dt>
       <dd><p>A video track: a <a class="xref" href="Egami.Video.TrackInfo.html">TrackInfo</a> with the picture size, frame rate and color.</p>
 </dd>

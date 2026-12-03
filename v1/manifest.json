@@ -2877,6 +2877,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.DrawingTracing.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.DrawingTracing.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.DrawingTracing",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.DrawingTracing.yml\" sourcestartlinenumber=\"1\">Names the <xref href=\"System.Diagnostics.ActivitySource\" data-throw-if-not-resolved=\"false\"></xref> through which Egami.Drawing times its canvases and bitmap tracing, for OpenTelemetry or\nany other <xref href=\"System.Diagnostics.ActivityListener\" data-throw-if-not-resolved=\"false\"></xref>. It is apart from Egami's own source (<xref href=\"Egami.EgamiTracing.SourceName\" data-throw-if-not-resolved=\"false\"></xref>), so a\nservice turns each on alone. Nothing is started, timed or allocated while nobody listens to it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Drawing.EncodedImage.yml",
       "output": {
         ".html": {
@@ -4694,6 +4708,20 @@
       "IsMRef": true,
       "Title": "Egami.Fonts.FontVariation",
       "Summary": "<p sourcefile=\"api/Egami.Fonts.FontVariation.yml\" sourcestartlinenumber=\"1\">A position on one axis of a variable font, in the axis's own units, such as weight 650.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.FontsTracing.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.FontsTracing.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.FontsTracing",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.FontsTracing.yml\" sourcestartlinenumber=\"1\">Names the <xref href=\"System.Diagnostics.ActivitySource\" data-throw-if-not-resolved=\"false\"></xref> through which Egami.Fonts times its paragraph layouts, for OpenTelemetry or any other\n<xref href=\"System.Diagnostics.ActivityListener\" data-throw-if-not-resolved=\"false\"></xref>. It is apart from Egami's own source (<xref href=\"Egami.EgamiTracing.SourceName\" data-throw-if-not-resolved=\"false\"></xref>), so a service turns\neach on alone. Nothing is started, timed or allocated while nobody listens to it.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -14875,6 +14903,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Svg.SvgTracing.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Svg.SvgTracing.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Svg.SvgTracing",
+      "Summary": "<p sourcefile=\"api/Egami.Svg.SvgTracing.yml\" sourcestartlinenumber=\"1\">Names the <xref href=\"System.Diagnostics.ActivitySource\" data-throw-if-not-resolved=\"false\"></xref> through which Egami.Svg times its document renders, for OpenTelemetry or any other\n<xref href=\"System.Diagnostics.ActivityListener\" data-throw-if-not-resolved=\"false\"></xref>. It is apart from Egami's own source (<xref href=\"Egami.EgamiTracing.SourceName\" data-throw-if-not-resolved=\"false\"></xref>), so a service\nturns each on alone. Nothing is started, timed or allocated while nobody listens to it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Svg.SvgWriteOptions.yml",
       "output": {
         ".html": {
@@ -21452,6 +21494,20 @@
       "IsMRef": true,
       "Title": "Egami.Video.VideoReaderOptions",
       "Summary": "<p sourcefile=\"api/Egami.Video.VideoReaderOptions.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Egami.Video.VideoReader\" data-throw-if-not-resolved=\"false\"></xref> reads.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.VideoTracing.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.VideoTracing.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.VideoTracing",
+      "Summary": "<p sourcefile=\"api/Egami.Video.VideoTracing.yml\" sourcestartlinenumber=\"1\">Names the <xref href=\"System.Diagnostics.ActivitySource\" data-throw-if-not-resolved=\"false\"></xref> through which Egami.Video times its readers, writers, transcodes and edit renders, for\nOpenTelemetry or any other <xref href=\"System.Diagnostics.ActivityListener\" data-throw-if-not-resolved=\"false\"></xref>. It is apart from Egami's own source\n(<xref href=\"Egami.EgamiTracing.SourceName\" data-throw-if-not-resolved=\"false\"></xref>), so a service turns each on alone. Nothing is started, timed or allocated while nobody\nlistens to it.</p>\n"
     },
     {
       "type": "ManagedReference",

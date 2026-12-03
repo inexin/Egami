@@ -18760,6 +18760,18 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.DrawingExtensions.Draw
   nameWithType: DrawingExtensions.Draw
+- uid: Egami.Drawing.DrawingTracing
+  name: DrawingTracing
+  href: api/Egami.Drawing.DrawingTracing.html
+  commentId: T:Egami.Drawing.DrawingTracing
+  fullName: Egami.Drawing.DrawingTracing
+  nameWithType: DrawingTracing
+- uid: Egami.Drawing.DrawingTracing.SourceName
+  name: SourceName
+  href: api/Egami.Drawing.DrawingTracing.html#Egami_Drawing_DrawingTracing_SourceName
+  commentId: F:Egami.Drawing.DrawingTracing.SourceName
+  fullName: Egami.Drawing.DrawingTracing.SourceName
+  nameWithType: DrawingTracing.SourceName
 - uid: Egami.Drawing.EncodedImage
   name: EncodedImage
   href: api/Egami.Drawing.EncodedImage.html
@@ -29949,6 +29961,18 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.FontVariation.WidthAxis
   nameWithType: FontVariation.WidthAxis
+- uid: Egami.Fonts.FontsTracing
+  name: FontsTracing
+  href: api/Egami.Fonts.FontsTracing.html
+  commentId: T:Egami.Fonts.FontsTracing
+  fullName: Egami.Fonts.FontsTracing
+  nameWithType: FontsTracing
+- uid: Egami.Fonts.FontsTracing.SourceName
+  name: SourceName
+  href: api/Egami.Fonts.FontsTracing.html#Egami_Fonts_FontsTracing_SourceName
+  commentId: F:Egami.Fonts.FontsTracing.SourceName
+  fullName: Egami.Fonts.FontsTracing.SourceName
+  nameWithType: FontsTracing.SourceName
 - uid: Egami.Fonts.GenericFamily
   name: GenericFamily
   href: api/Egami.Fonts.GenericFamily.html
@@ -95780,6 +95804,18 @@ references:
   isSpec: "True"
   fullName: Egami.Svg.SvgTraceExtensions.ToSvg
   nameWithType: SvgTraceExtensions.ToSvg
+- uid: Egami.Svg.SvgTracing
+  name: SvgTracing
+  href: api/Egami.Svg.SvgTracing.html
+  commentId: T:Egami.Svg.SvgTracing
+  fullName: Egami.Svg.SvgTracing
+  nameWithType: SvgTracing
+- uid: Egami.Svg.SvgTracing.SourceName
+  name: SourceName
+  href: api/Egami.Svg.SvgTracing.html#Egami_Svg_SvgTracing_SourceName
+  commentId: F:Egami.Svg.SvgTracing.SourceName
+  fullName: Egami.Svg.SvgTracing.SourceName
+  nameWithType: SvgTracing.SourceName
 - uid: Egami.Svg.SvgWriteOptions
   name: SvgWriteOptions
   href: api/Egami.Svg.SvgWriteOptions.html
@@ -147493,6 +147529,18 @@ references:
   isSpec: "True"
   fullName: Egami.Video.VideoReaderOptions.TrackNumber
   nameWithType: VideoReaderOptions.TrackNumber
+- uid: Egami.Video.VideoTracing
+  name: VideoTracing
+  href: api/Egami.Video.VideoTracing.html
+  commentId: T:Egami.Video.VideoTracing
+  fullName: Egami.Video.VideoTracing
+  nameWithType: VideoTracing
+- uid: Egami.Video.VideoTracing.SourceName
+  name: SourceName
+  href: api/Egami.Video.VideoTracing.html#Egami_Video_VideoTracing_SourceName
+  commentId: F:Egami.Video.VideoTracing.SourceName
+  fullName: Egami.Video.VideoTracing.SourceName
+  nameWithType: VideoTracing.SourceName
 - uid: Egami.Video.VideoTrackInfo
   name: VideoTrackInfo
   href: api/Egami.Video.VideoTrackInfo.html
