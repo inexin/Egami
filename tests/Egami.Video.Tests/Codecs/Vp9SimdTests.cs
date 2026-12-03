@@ -106,6 +106,8 @@ public class Vp9SimdTests
     [InlineData(8, 16)]
     [InlineData(16, 16)]
     [InlineData(32, 8)]
+    [InlineData(32, 32)]
+    [InlineData(64, 32)]
     [InlineData(64, 64)]
     public void EncoderKernelsMatchTheScalarOnes(int w, int h)
     {
@@ -140,6 +142,75 @@ public class Vp9SimdTests
             }
 
             Assert.Equal(squares, Vp9EncoderSimd.SumSquares(residual));
+        }
+    }
+
+    [Theory]
+    [InlineData(4, 8)]
+    [InlineData(8, 8)]
+    [InlineData(16, 16)]
+    [InlineData(32, 16)]
+    [InlineData(32, 32)]
+    [InlineData(64, 32)]
+    [InlineData(64, 64)]
+    public void ConvolutionMatchesTheFilterDefinition(int w, int h)
+    {
+        Assert.SkipUnless(Vp9ConvolveSimd.IsSupported, "No 128-bit SIMD here.");
+        const int Stride = 96;
+        Random random = new((w * 100) + h);
+        byte[] src = new byte[Stride * 80];
+        byte[] mid = new byte[64 * 80 * 4], temp = new byte[64 * 64];
+        short[][] tables = [Vp9Tables.SubPelFilters8, Vp9Tables.SubPelFilters8S, Vp9Tables.SubPelFilters8Lp, Vp9Tables.BilinearFilters];
+        for (int round = 0; round < 24; round++)
+        {
+            random.NextBytes(src);
+            short[] kernel = tables[round % tables.Length];
+            int x0Q4 = random.Next(16), y0Q4 = round % 5 == 0 ? 0 : random.Next(16);
+            bool average = (round & 1) == 1;
+            int at = (4 * Stride) + 4 + random.Next(8);
+            byte[] start = new byte[64 * 64];
+            random.NextBytes(start);
+            byte[] expected = [.. start], actual = [.. start];
+            Reference(src, at, Stride, expected, 64, x0Q4, y0Q4, w, h, average, kernel);
+            Vp9ConvolveSimd.Predict(src, at, Stride, actual, 0, 64, x0Q4, y0Q4, w, h, average, kernel, mid, temp);
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    /// <summary>The 8-tap filter as the VP9 spec states it: horizontal then vertical, each rounded by 7 bits and clamped.</summary>
+    private static void Reference(byte[] src, int at, int stride, byte[] dst, int dstStride, int x0Q4, int y0Q4, int w, int h, bool average,
+        short[] kernel)
+    {
+        int[] mid = new int[(h + 7) * w];
+        for (int y = 0; y < h + 7; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int p = at + ((y - 3) * stride) + x;
+                int sum = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    sum += kernel[(x0Q4 * 8) + k] * src[p - 3 + k];
+                }
+
+                mid[(y * w) + x] = x0Q4 == 0 ? src[p] : Math.Clamp((sum + 64) >> 7, 0, 255);
+            }
+        }
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int sum = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    sum += kernel[(y0Q4 * 8) + k] * mid[((y + k) * w) + x];
+                }
+
+                int value = y0Q4 == 0 ? mid[((y + 3) * w) + x] : Math.Clamp((sum + 64) >> 7, 0, 255);
+                ref byte d = ref dst[(y * dstStride) + x];
+                d = average ? (byte)((d + value + 1) >> 1) : (byte)value;
+            }
         }
     }
 }
