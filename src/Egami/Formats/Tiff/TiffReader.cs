@@ -62,7 +62,8 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
         TiffPage page = image.Page(index, sub);
         input.Limits.CheckFrameSize(page.Width, page.Height);
         RasterMetadata metadata = image.Metadata(page, options);
-        bool hasMetadata = metadata.Exif is not null || !metadata.IccProfile.IsEmpty || !metadata.Xmp.IsEmpty || metadata.HasIptc;
+        bool hasMetadata = metadata.Exif is not null || !metadata.IccProfile.IsEmpty || !metadata.Xmp.IsEmpty || metadata.HasIptc
+            || metadata.GeoReference is not null;
         return new RasterInfo
         {
             Format = TiffFormat.Info,
@@ -74,6 +75,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
             HasMetadata = hasMetadata,
             EstimatedBytes = (long)page.Width * page.Height * page.Layout.BytesPerPixel,
             Orientation = metadata.Exif?.Orientation ?? ImageOrientation.Normal,
+            GeoReference = metadata.GeoReference,
             Access = image.Source.Buffered ? RasterAccess.Buffered : RasterAccess.Streamed,
             WorkingBytes = TiffRows<Rgba8>.WorkingBytesOf(image, page),
         };

@@ -58,6 +58,9 @@ public enum SaveKeeps
 
     /// <summary>An HDR gain map (HDR Design question 11), or the caller's choice to leave it out.</summary>
     GainMap = 1 << 12,
+
+    /// <summary>Where the raster lies on the Earth: its <see cref="Metadata.RasterMetadata.GeoReference"/>.</summary>
+    GeoReference = 1 << 13,
 }
 
 /// <summary>
@@ -179,6 +182,11 @@ internal static class SaveLosses
         if (metadata.Resolution is not null && (keeps & SaveKeeps.Resolution) == 0)
         {
             Add("the resolution");
+        }
+
+        if (metadata.GeoReference is not null && (keeps & SaveKeeps.GeoReference) == 0)
+        {
+            Add("the geo-reference");
         }
 
         return kinds is null ? null : kinds.Count == 1 ? kinds[0] : $"{string.Join(", ", kinds.GetRange(0, kinds.Count - 1))} or {kinds[^1]}";
