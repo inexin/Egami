@@ -3,10 +3,10 @@
   <PropertyGroup>
     <RootNamespace>Egami.VectorFormats</RootNamespace>
     <PackageId>Egami.VectorFormats</PackageId>
-    <!-- Its own version line, as Egami.Metafiles has (step 2.6.7). Stage A reads OpenDocument drawings; CorelDRAW follows. -->
+    <!-- Its own version line, as Egami.Metafiles has (step 2.6.7). Stage A reads OpenDocument drawings, stage B CorelDRAW 7 and later. -->
     <Version>0.1.0-preview.1</Version>
-    <Description>Vector drawing files for Egami: reads OpenDocument drawings (ODG, OTG and flat FODG, password-protected ones too) and plays their pages onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG output and rasterize on any OS, in managed code.</Description>
-    <PackageTags>$(EgamiPackageTags);odg;fodg;otg;opendocument;libreoffice;vector;drawing</PackageTags>
+    <Description>Vector drawing files for Egami: reads OpenDocument drawings (ODG, OTG and flat FODG, password-protected ones too) and CorelDRAW drawings (CDR, CorelDRAW 7 to 2024) and plays their pages onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG output and rasterize on any OS, in managed code.</Description>
+    <PackageTags>$(EgamiPackageTags);odg;fodg;otg;opendocument;libreoffice;cdr;coreldraw;vector;drawing</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>

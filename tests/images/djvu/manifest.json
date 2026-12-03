@@ -165,16 +165,116 @@
     "shared-lossy-p2.pbm.gz",
     "shared-lossy-p3.pbm.gz"
    ]
-  }
- },
- "colour": {
+  },
   "photo-iw44": {
    "commands": [
-    "c44 -dpi 100 duck.ppm photo-iw44.djvu (duck.png as RGB)"
+    "c44 -dpi 100 duck.ppm photo-iw44.djvu"
    ],
-   "pages": 0,
-   "sha256": "b027d0c81ade54268a9a21d36d2023d972a424931f504a3e7a32d90c11e34c42",
-   "references": []
+   "pages": 1,
+   "sha256": "8ae43cbdbb73e05890304544f9cf0a202b182a4c748a06f9df25b700c5921246",
+   "references": [
+    "photo-iw44-p1.png"
+   ]
+  },
+  "photo-gray": {
+   "commands": [
+    "c44 -dpi 100 duck.pgm photo-gray.djvu"
+   ],
+   "pages": 1,
+   "sha256": "60ca1407124c37190045cf55f88834f7adae23ab138d01c9a62b6e3242a8ec37",
+   "references": [
+    "photo-gray-p1.png"
+   ]
+  },
+  "photo-slices": {
+   "commands": [
+    "c44 -dpi 100 -slice 74+90+100 duck.ppm photo-slices.djvu"
+   ],
+   "pages": 1,
+   "sha256": "c0f35e1d5ec1bed201058c12e812e6555a63c62c5bcc13b293d89eac272cfbde",
+   "references": [
+    "photo-slices-p1.png"
+   ]
+  },
+  "photo-crcbfull": {
+   "commands": [
+    "c44 -dpi 100 -crcbfull duck.ppm photo-crcbfull.djvu"
+   ],
+   "pages": 1,
+   "sha256": "31e381159822c7cd379f85b2ff4041ca51bb9b8d537a579b622bbf24b3ed60fe",
+   "references": [
+    "photo-crcbfull-p1.png"
+   ]
+  },
+  "photo-crcbhalf": {
+   "commands": [
+    "c44 -dpi 100 -crcbhalf duck.ppm photo-crcbhalf.djvu"
+   ],
+   "pages": 1,
+   "sha256": "2c4bde0fb183e684e01ee7ca4e07b8bdcbd54a9143b7d7aa7f935dce6ea6045b",
+   "references": [
+    "photo-crcbhalf-p1.png"
+   ]
+  },
+  "photo-delay2": {
+   "commands": [
+    "c44 -dpi 100 -crcbdelay 2 duck.ppm photo-delay2.djvu"
+   ],
+   "pages": 1,
+   "sha256": "4bbc1979457b648f822d0df05693ff2abc74f048077821d745a3311ac5d65628",
+   "references": [
+    "photo-delay2-p1.png"
+   ]
+  },
+  "photo-odd": {
+   "commands": [
+    "c44 -dpi 100 crop.ppm photo-odd.djvu"
+   ],
+   "pages": 1,
+   "sha256": "f0a52b44f463a53b0ef63a69d0e5646b6131f6439e3d8fedf9d9014f200f319a",
+   "references": [
+    "photo-odd-p1.png"
+   ]
+  },
+  "photo-gamma1": {
+   "commands": [
+    "c44 -dpi 100 -gamma 1.0 crop.ppm photo-gamma1.djvu"
+   ],
+   "pages": 1,
+   "sha256": "4e0ef62d2827125f0ba795fee0fc172de8c04161c7e503b21411ad2ca8f84189",
+   "references": [
+    "photo-gamma1-p1.png"
+   ]
+  },
+  "photo-gamma3": {
+   "commands": [
+    "c44 -dpi 100 -gamma 3.0 crop.ppm photo-gamma3.djvu"
+   ],
+   "pages": 1,
+   "sha256": "f3366780df2542940d056191b647347d7535fb62ecfb7452b69cfab51d8a8d4f",
+   "references": [
+    "photo-gamma3-p1.png"
+   ]
+  },
+  "pm44": {
+   "commands": [
+    "photo-iw44.djvu's BG44 chunks as PM44 chunks of a FORM:PM44"
+   ],
+   "pages": 1,
+   "sha256": "08ca78cdb112fed2e99ae44839f0b8e2978198b69cbbcaf38f310a6d9ac180e3",
+   "references": [
+    "photo-iw44-p1.png"
+   ]
+  },
+  "bm44": {
+   "commands": [
+    "photo-gray.djvu's BG44 chunks as BM44 chunks of a FORM:BM44"
+   ],
+   "pages": 1,
+   "sha256": "7d78dfd2b0f79965d14ad20a1074753af7446056931d33bf36099a1fdd55afcf",
+   "references": [
+    "photo-gray-p1.png"
+   ]
   },
   "compound": {
    "commands": [
@@ -184,7 +284,139 @@
    "pages": 1,
    "sha256": "d78882188e5b2079d4d002cfefa620971401585cf0c7806b2fbe8c292a4004fb",
    "references": [
-    "compound-p1.pbm.gz"
+    "compound-p1.png"
+   ],
+   "backgrounds": [
+    "compound-p1-background.png"
+   ]
+  },
+  "compound-iw44": {
+   "commands": [
+    "cjb2 -dpi 100 duckmask.pbm duckmask.djvu (duck.png thresholded)",
+    "djvumake compound-iw44.djvu Sjbz=duckmask.djvu PPM=duck.ppm"
+   ],
+   "pages": 1,
+   "sha256": "2a7c06c072a551c8c7909f6d337a74b7fe2f4ad921e570484693d08628e198a3",
+   "references": [
+    "compound-iw44-p1.png"
+   ],
+   "backgrounds": [
+    "compound-iw44-p1-background.png"
+   ]
+  },
+  "background1": {
+   "commands": [
+    "Pillow: duck.png resized to 1/1",
+    "c44 bg1.ppm bg1.djvu, its BG44 chunks as a FORM:PM44",
+    "djvumake background1.djvu INFO=320,240,100 Sjbz=duckmask.djvu BG44=bg1.pm44"
+   ],
+   "pages": 1,
+   "sha256": "6297adbd9dcefa70f18db1dc8de313e9e08f6bb856832d50e4b0727b55ac6324",
+   "references": [
+    "background1-p1.png"
+   ],
+   "backgrounds": [
+    "background1-p1-background.png"
+   ]
+  },
+  "background5": {
+   "commands": [
+    "Pillow: duck.png resized to 1/5",
+    "c44 bg5.ppm bg5.djvu, its BG44 chunks as a FORM:PM44",
+    "djvumake background5.djvu INFO=320,240,100 Sjbz=duckmask.djvu BG44=bg5.pm44"
+   ],
+   "pages": 1,
+   "sha256": "7d05b63c9bf4814919d97148d8b78ea95c2ca04969826123f5e7cbcf66360c22",
+   "references": [
+    "background5-p1.png"
+   ],
+   "backgrounds": [
+    "background5-p1-background.png"
+   ]
+  },
+  "background7": {
+   "commands": [
+    "Pillow: duck.png resized to 1/7",
+    "c44 bg7.ppm bg7.djvu, its BG44 chunks as a FORM:PM44",
+    "djvumake background7.djvu INFO=320,240,100 Sjbz=duckmask.djvu BG44=bg7.pm44"
+   ],
+   "pages": 1,
+   "sha256": "83a7fae64c6c5fab315b025871aad5b22667541673acf5d7e451f99f9e6fab1c",
+   "references": [
+    "background7-p1.png"
+   ],
+   "backgrounds": [
+    "background7-p1-background.png"
+   ]
+  },
+  "background12": {
+   "commands": [
+    "Pillow: duck.png resized to 1/12",
+    "c44 bg12.ppm bg12.djvu, its BG44 chunks as a FORM:PM44",
+    "djvumake background12.djvu INFO=320,240,100 Sjbz=duckmask.djvu BG44=bg12.pm44"
+   ],
+   "pages": 1,
+   "sha256": "8da3bb562687e42a483b927a97acac531a81bb70524e5c6cb8a4493e3076e3d1",
+   "references": [
+    "background12-p1.png"
+   ],
+   "backgrounds": [
+    "background12-p1-background.png"
+   ]
+  },
+  "jpeg": {
+   "commands": [
+    "Pillow: duck.png as JPEG, quality 85",
+    "djvumake jpeg.djvu INFO=320,240,100 BGjp=duck.jpg"
+   ],
+   "pages": 1,
+   "sha256": "eb24808d791a1c7f6c72cd553c94db6d2d9357a229dbd2817b910796ab88d39f",
+   "references": [
+    "jpeg-p1.png"
+   ]
+  },
+  "compound-jpeg": {
+   "commands": [
+    "Pillow: duck.png resized to 1/3 as JPEG, quality 85",
+    "djvumake compound-jpeg.djvu INFO=320,240,100 Sjbz=duckmask.djvu BGjp=third.jpg FGjp=third.jpg"
+   ],
+   "pages": 1,
+   "sha256": "85230bf926cb19fd4d1cb93d1c7690a435fe0784115ce4959097421155e742c8",
+   "references": [
+    "compound-jpeg-p1.png"
+   ],
+   "backgrounds": [
+    "compound-jpeg-p1-background.png"
+   ]
+  },
+  "jpeg2000": {
+   "commands": [
+    "Pillow: crop.ppm as lossless JPEG 2000 (irreversible=False)",
+    "djvumake jpeg2000.djvu INFO=201,147,100 BG2k=crop.jp2"
+   ],
+   "pages": 1,
+   "sha256": "a468d6bc3665dd449d9f094d30d289c5d6b9a766488a5f31ec07e1a7ac61ca92",
+   "references": [
+    "jpeg2000-p1.png"
+   ],
+   "note": "ddjvu 3.5.28 renders BG2k white; the reference is the lossless source"
+  },
+  "colour-bundled": {
+   "commands": [
+    "djvm -c colour-bundled.djvu photo-iw44.djvu compound.djvu photo-gray.djvu",
+    "djvused -e 'set-thumbnails 64' -s colour-bundled.djvu"
+   ],
+   "pages": 3,
+   "sha256": "a50ba307c1b3247af65c706d8bdb1b2181d98210794cb6e2c855b29814d7d8be",
+   "references": [
+    "photo-iw44-p1.png",
+    "compound-p1.png",
+    "photo-gray-p1.png"
+   ],
+   "thumbnails": [
+    "colour-bundled-t1.png",
+    "colour-bundled-t2.png",
+    "colour-bundled-t3.png"
    ]
   }
  },
@@ -200,6 +432,48 @@
   }
  },
  "djvudump": {
+  "background1.djvu": [
+   "  FORM:DJVU [16045] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    Sjbz [5474]       JB2 bilevel data",
+   "    BG44 [1606]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    BG44 [4031]       IW4 data #2, 15 slices",
+   "    BG44 [4856]       IW4 data #3, 10 slices",
+   "    FGbz [15]         JB2 colors data, v0, 1 colors"
+  ],
+  "background12.djvu": [
+   "  FORM:DJVU [5851] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    Sjbz [5474]       JB2 bilevel data",
+   "    BG44 [56]         IW4 data #1, 74 slices, v1.2 (color), 27x20",
+   "    BG44 [117]        IW4 data #2, 15 slices",
+   "    BG44 [126]        IW4 data #3, 10 slices",
+   "    FGbz [15]         JB2 colors data, v0, 1 colors"
+  ],
+  "background5.djvu": [
+   "  FORM:DJVU [6567] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    Sjbz [5474]       JB2 bilevel data",
+   "    BG44 [165]        IW4 data #1, 74 slices, v1.2 (color), 64x48",
+   "    BG44 [390]        IW4 data #2, 15 slices",
+   "    BG44 [460]        IW4 data #3, 10 slices",
+   "    FGbz [15]         JB2 colors data, v0, 1 colors"
+  ],
+  "background7.djvu": [
+   "  FORM:DJVU [6205] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    Sjbz [5474]       JB2 bilevel data",
+   "    BG44 [106]        IW4 data #1, 74 slices, v1.2 (color), 46x35",
+   "    BG44 [245]        IW4 data #2, 15 slices",
+   "    BG44 [301]        IW4 data #3, 10 slices",
+   "    FGbz [15]         JB2 colors data, v0, 1 colors"
+  ],
+  "bm44.djvu": [
+   "  FORM:BM44 [8858] ",
+   "    BM44 [1387]       IW4 data #1, 74 slices, v1.2 (b&w), 320x240",
+   "    BM44 [3663]       IW4 data #2, 15 slices",
+   "    BM44 [3778]       IW4 data #3, 10 slices"
+  ],
   "bundled.djvu": [
    "  FORM:DJVM [24173] ",
    "    DIRM [53]         Document directory (bundled, 3 files 3 pages)",
@@ -212,6 +486,47 @@
    "    FORM:DJVU [2005] {text2.djvu} [P3]",
    "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
    "      Sjbz [1975]       JB2 bilevel data"
+  ],
+  "colour-bundled.djvu": [
+   "  FORM:DJVM [26104] ",
+   "    DIRM [90]         Document directory (bundled, 5 files 3 pages)",
+   "    FORM:THUM [761] {photo-iw44.thumb} [T]",
+   "      TH44 [749]        Thumbnail icon for page 1",
+   "    FORM:DJVU [10540] {photo-iw44.djvu} [P1]",
+   "      INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "      BG44 [1606]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "      BG44 [4031]       IW4 data #2, 15 slices",
+   "      BG44 [4856]       IW4 data #3, 10 slices",
+   "    FORM:THUM [1363] {photo-gray.thumb} [T]",
+   "      TH44 [735]        Thumbnail icon for page 2",
+   "      TH44 [607]        Thumbnail icon for page 3",
+   "    FORM:DJVU [4420] {compound.djvu} [P2]",
+   "      INFO [10]         DjVu 320x200, v24, 150 dpi, gamma=2.2",
+   "      Sjbz [3165]       JB2 bilevel data",
+   "      FGbz [1185]       JB2 colors data, v0, 256 colors",
+   "      BG44 [22]         IW4 data #1, 97 slices, v1.2 (color), 27x17",
+   "    FORM:DJVU [8876] {photo-gray.djvu} [P3]",
+   "      INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "      BG44 [1387]       IW4 data #1, 74 slices, v1.2 (b&w), 320x240",
+   "      BG44 [3663]       IW4 data #2, 15 slices",
+   "      BG44 [3778]       IW4 data #3, 10 slices"
+  ],
+  "compound-iw44.djvu": [
+   "  FORM:DJVU [5806] ",
+   "    INFO [10]         DjVu 320x240, v24, 300 dpi, gamma=2.2",
+   "    Sjbz [5474]       JB2 bilevel data",
+   "    FG44 [184]        IW4 data #1, 100 slices, v1.2 (color), 54x40",
+   "    BG44 [39]         IW4 data #1, 74 slices, v1.2 (color), 107x80",
+   "    BG44 [13]         IW4 data #2, 10 slices",
+   "    BG44 [2]          IW4 data #3, 6 slices",
+   "    BG44 [22]         IW4 data #4, 7 slices"
+  ],
+  "compound-jpeg.djvu": [
+   "  FORM:DJVU [12323] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    Sjbz [5474]       JB2 bilevel data",
+   "    BGjp [3401] ",
+   "    FGjp [3401] "
   ],
   "compound.djvu": [
    "  FORM:DJVU [4420] ",
@@ -247,6 +562,16 @@
    "    INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
    "    Sjbz [1975]       JB2 bilevel data"
   ],
+  "jpeg.djvu": [
+   "  FORM:DJVU [17905] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BGjp [17875] "
+  ],
+  "jpeg2000.djvu": [
+   "  FORM:DJVU [57887] ",
+   "    INFO [10]         DjVu 201x147, v24, 100 dpi, gamma=2.2",
+   "    BG2k [57857] "
+  ],
   "letter-lossy.djvu": [
    "  FORM:DJVU [16695] ",
    "    INFO [10]         DjVu 2550x3300, v24, 300 dpi, gamma=2.2",
@@ -277,12 +602,74 @@
    "    INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
    "    Sjbz [176]        JB2 bilevel data"
   ],
+  "photo-crcbfull.djvu": [
+   "  FORM:DJVU [12968] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1840]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    BG44 [4843]       IW4 data #2, 15 slices",
+   "    BG44 [6238]       IW4 data #3, 10 slices"
+  ],
+  "photo-crcbhalf.djvu": [
+   "  FORM:DJVU [10191] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1606]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    BG44 [3985]       IW4 data #2, 15 slices",
+   "    BG44 [4553]       IW4 data #3, 10 slices"
+  ],
+  "photo-delay2.djvu": [
+   "  FORM:DJVU [11871] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1798]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    BG44 [4586]       IW4 data #2, 15 slices",
+   "    BG44 [5441]       IW4 data #3, 10 slices"
+  ],
+  "photo-gamma1.djvu": [
+   "  FORM:DJVU [6975] ",
+   "    INFO [10]         DjVu 201x147, v24, 100 dpi, gamma=1.0",
+   "    BG44 [1097]       IW4 data #1, 74 slices, v1.2 (color), 201x147",
+   "    BG44 [2641]       IW4 data #2, 15 slices",
+   "    BG44 [3189]       IW4 data #3, 10 slices"
+  ],
+  "photo-gamma3.djvu": [
+   "  FORM:DJVU [6975] ",
+   "    INFO [10]         DjVu 201x147, v24, 100 dpi, gamma=3.0",
+   "    BG44 [1097]       IW4 data #1, 74 slices, v1.2 (color), 201x147",
+   "    BG44 [2641]       IW4 data #2, 15 slices",
+   "    BG44 [3189]       IW4 data #3, 10 slices"
+  ],
+  "photo-gray.djvu": [
+   "  FORM:DJVU [8876] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1387]       IW4 data #1, 74 slices, v1.2 (b&w), 320x240",
+   "    BG44 [3663]       IW4 data #2, 15 slices",
+   "    BG44 [3778]       IW4 data #3, 10 slices"
+  ],
   "photo-iw44.djvu": [
-   "  FORM:DJVU [32695] ",
-   "    INFO [10]         DjVu 640x480, v24, 100 dpi, gamma=2.2",
-   "    BG44 [4880]       IW4 data #1, 74 slices, v1.2 (color), 640x480",
-   "    BG44 [12611]      IW4 data #2, 15 slices",
-   "    BG44 [15157]      IW4 data #3, 10 slices"
+   "  FORM:DJVU [10540] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1606]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    BG44 [4031]       IW4 data #2, 15 slices",
+   "    BG44 [4856]       IW4 data #3, 10 slices"
+  ],
+  "photo-odd.djvu": [
+   "  FORM:DJVU [6975] ",
+   "    INFO [10]         DjVu 201x147, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1097]       IW4 data #1, 74 slices, v1.2 (color), 201x147",
+   "    BG44 [2641]       IW4 data #2, 15 slices",
+   "    BG44 [3189]       IW4 data #3, 10 slices"
+  ],
+  "photo-slices.djvu": [
+   "  FORM:DJVU [275803] ",
+   "    INFO [10]         DjVu 320x240, v24, 100 dpi, gamma=2.2",
+   "    BG44 [1606]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    BG44 [156755]     IW4 data #2, 90 slices",
+   "    BG44 [117395]     IW4 data #3, 46 slices"
+  ],
+  "pm44.djvu": [
+   "  FORM:PM44 [10522] ",
+   "    PM44 [1606]       IW4 data #1, 74 slices, v1.2 (color), 320x240",
+   "    PM44 [4031]       IW4 data #2, 15 slices",
+   "    PM44 [4856]       IW4 data #3, 10 slices"
   ],
   "shared-indirect/index.djvu": [
    "  FORM:DJVM [67] ",

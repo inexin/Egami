@@ -38,20 +38,38 @@ public static class RasterEncoder
     public static RasterEncoder<TPixel> Create<TPixel>(string path, int width, int height, WriterOptions? options = null, RasterMetadata? metadata = null, EgamiContext? context = null)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        return Create<TPixel>(path, width, height, options, metadata, context, traced: true);
+    }
+
+    // Starts writing a file, in a session of its own when `traced` and somebody listens.
+    internal static RasterEncoder<TPixel> Create<TPixel>(string path, int width, int height, WriterOptions? options, RasterMetadata? metadata, EgamiContext? context, bool traced)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
         ArgumentNullException.ThrowIfNull(path);
-        context ??= EgamiContext.Default;
-        FormatInfo format = FormatPipeline.FormatForPath(context, path);
-        options = FormatPipeline.OptionsForPath(format, path, options);
-        CheckSize(width, height);
-        FileStream stream = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        TraceSession? trace = traced ? TraceSession.Start(Tracer.Encode, null) : null;
         try
         {
-            return new RasterEncoder<TPixel>(stream, format, width, height, options ?? WriterOptions.Default, metadata, context, path);
+            context ??= EgamiContext.Default;
+            FormatInfo format = FormatPipeline.FormatForPath(context, path);
+            options = FormatPipeline.OptionsForPath(format, path, options);
+            CheckSize(width, height);
+            FileStream stream = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            try
+            {
+                trace?.Watch(stream);
+                return new RasterEncoder<TPixel>(stream, format, width, height, options ?? WriterOptions.Default, metadata, context, path, trace);
+            }
+            catch
+            {
+                stream.Dispose();
+                File.Delete(path);
+                throw;
+            }
         }
-        catch
+        catch (Exception e) when (trace is not null)
         {
-            stream.Dispose();
-            File.Delete(path);
+            trace.Fail(e);
+            trace.End();
             throw;
         }
     }
@@ -80,10 +98,27 @@ public static class RasterEncoder
     public static RasterEncoder<TPixel> Create<TPixel>(Stream stream, FormatInfo format, int width, int height, WriterOptions? options = null, RasterMetadata? metadata = null, EgamiContext? context = null)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        return Create<TPixel>(stream, format, width, height, options, metadata, context, traced: true);
+    }
+
+    // Starts writing an image to a stream, in a session of its own when `traced` and somebody listens.
+    internal static RasterEncoder<TPixel> Create<TPixel>(Stream stream, FormatInfo format, int width, int height, WriterOptions? options, RasterMetadata? metadata, EgamiContext? context, bool traced)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(format);
-        CheckSize(width, height);
-        return new RasterEncoder<TPixel>(stream, format, width, height, options ?? WriterOptions.Default, metadata, context ?? EgamiContext.Default, null);
+        TraceSession? trace = traced ? TraceSession.Start(Tracer.Encode, stream) : null;
+        try
+        {
+            CheckSize(width, height);
+            return new RasterEncoder<TPixel>(stream, format, width, height, options ?? WriterOptions.Default, metadata, context ?? EgamiContext.Default, null, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     private static void CheckSize(int width, int height)
@@ -124,9 +159,12 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     private bool _frames;
     private bool _completed;
     private bool _disposed;
+    private TraceSession? _trace;
 
-    internal RasterEncoder(Stream target, FormatInfo format, int width, int height, WriterOptions options, RasterMetadata? metadata, EgamiContext context, string? path)
+    internal RasterEncoder(Stream target, FormatInfo format, int width, int height, WriterOptions options, RasterMetadata? metadata, EgamiContext context, string? path, TraceSession? trace = null)
     {
+        _trace = trace;
+        trace?.Header(format.Name, width, height);
         IFormatWriter writer = format.Writer ?? throw new UnsupportedFormatException($"The {format.Name} format has no writer.");
         _target = target;
         _path = path;
@@ -199,8 +237,15 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     /// </example>
     public void WriteRows(Raster<TPixel> band, int rows)
     {
-        CheckRows(band, rows);
-        WriteRowsCore(band, rows);
+        try
+        {
+            CheckRows(band, rows);
+            WriteRowsCore(band, rows);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>Writes every row of <paramref name="band"/>'s first frame as the next rows of the still image.</summary>
@@ -234,8 +279,15 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     /// </example>
     public void WriteFrame(Raster<TPixel> frame, FrameMetadata? metadata = null)
     {
-        Frame<TPixel> view = CheckFrame(frame, metadata);
-        WriteFrameCore(view, frame);
+        try
+        {
+            Frame<TPixel> view = CheckFrame(frame, metadata);
+            WriteFrameCore(view, frame);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>
@@ -246,8 +298,15 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     /// <exception cref="ObjectDisposedException">The encoder has been disposed.</exception>
     public void Complete()
     {
-        CompleteCore();
-        _output.Flush();
+        try
+        {
+            CompleteCore();
+            _output.Flush();
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>
@@ -269,19 +328,26 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     /// </example>
     public async ValueTask WriteRowsAsync(Raster<TPixel> band, int rows, CancellationToken cancellationToken = default)
     {
-        CheckRows(band, rows);
-        cancellationToken.ThrowIfCancellationRequested();
-        _output.Hold = true;
         try
         {
-            WriteRowsCore(band, rows);
-        }
-        finally
-        {
-            _output.Hold = false;
-        }
+            CheckRows(band, rows);
+            cancellationToken.ThrowIfCancellationRequested();
+            _output.Hold = true;
+            try
+            {
+                WriteRowsCore(band, rows);
+            }
+            finally
+            {
+                _output.Hold = false;
+            }
 
-        await _output.WriteOutAsync(cancellationToken).ConfigureAwait(false);
+            await _output.WriteOutAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>Writes the next frame as <see cref="WriteFrame"/> does, then writes the encoded bytes asynchronously.</summary>
@@ -296,19 +362,26 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public async ValueTask WriteFrameAsync(Raster<TPixel> frame, FrameMetadata? metadata = null, CancellationToken cancellationToken = default)
     {
-        Frame<TPixel> view = CheckFrame(frame, metadata);
-        cancellationToken.ThrowIfCancellationRequested();
-        _output.Hold = true;
         try
         {
-            WriteFrameCore(view, frame);
-        }
-        finally
-        {
-            _output.Hold = false;
-        }
+            Frame<TPixel> view = CheckFrame(frame, metadata);
+            cancellationToken.ThrowIfCancellationRequested();
+            _output.Hold = true;
+            try
+            {
+                WriteFrameCore(view, frame);
+            }
+            finally
+            {
+                _output.Hold = false;
+            }
 
-        await _output.WriteOutAsync(cancellationToken).ConfigureAwait(false);
+            await _output.WriteOutAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>Completes the image as <see cref="Complete"/> does, writing the last bytes asynchronously.</summary>
@@ -319,18 +392,25 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public async ValueTask CompleteAsync(CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        _output.Hold = true;
         try
         {
-            CompleteCore();
-        }
-        finally
-        {
-            _output.Hold = false;
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            _output.Hold = true;
+            try
+            {
+                CompleteCore();
+            }
+            finally
+            {
+                _output.Hold = false;
+            }
 
-        await _output.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await _output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>
@@ -345,6 +425,14 @@ public sealed class RasterEncoder<TPixel> : IDisposable
         }
 
         _disposed = true;
+        if (_trace is TraceSession trace)
+        {
+            // Before the file closes: its position counts the bytes written.
+            _trace = null;
+            trace.AddRows(RowsWritten);
+            trace.End(FramesWritten > 0 ? FramesWritten : RowsWritten > 0 ? 1 : 0);
+        }
+
         _encoder?.Dispose();
         foreach (Frame<TPixel> frame in _gathered)
         {
@@ -366,6 +454,9 @@ public sealed class RasterEncoder<TPixel> : IDisposable
             _output.Dispose();
         }
     }
+
+    /// <summary>Marks the session's activity failed; returns <see langword="false"/>, for an exception filter.</summary>
+    private bool Fail(Exception exception) => _trace is TraceSession trace && trace.Fail(exception);
 
     private void CheckRows(Raster<TPixel> band, int rows)
     {
@@ -440,6 +531,12 @@ public sealed class RasterEncoder<TPixel> : IDisposable
         }
 
         RowsWritten += rows;
+        if (_trace is TraceSession trace && RowsWritten == Height && rows > 0)
+        {
+            trace.FrameStarted();
+            trace.FrameEnded();
+        }
+
         SaveReporter.Current?.Rows(RowsWritten, Height);
     }
 
@@ -469,6 +566,12 @@ public sealed class RasterEncoder<TPixel> : IDisposable
         }
 
         FramesWritten++;
+        if (_trace is TraceSession trace)
+        {
+            trace.FrameStarted();
+            trace.FrameEnded();
+        }
+
         SaveReporter.Current?.Frames(FramesWritten, 0);
     }
 

@@ -164,7 +164,7 @@ public abstract partial class Raster
     private static void LoadIntoCore<TPixel>(Stream stream, Raster<TPixel> target, EgamiContext? context, ReaderOptions? options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        using RasterDecoder decoder = RasterDecoder.Open(stream, context, options);
+        using RasterDecoder decoder = RasterDecoder.Open(stream, context, options, owned: null);
         decoder.CheckSize(target, nameof(target));
         Metadata.FrameMetadata frame = decoder.ReadFrame(target) ?? throw new ArgumentException("The options select no frame.", nameof(options));
         target.Metadata.ReplaceWith(decoder.Metadata.Copy());

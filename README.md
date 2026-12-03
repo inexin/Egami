@@ -62,7 +62,7 @@ Add only the packages you use. Each one has its own guides, and its name links t
 | [Egami.Svg](src/Egami.Svg) | Reads, edits, saves and draws SVG | [Guide](https://inexin.github.io/Egami/v1/articles/guides/svg.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Svg.svg)](https://www.nuget.org/packages/Egami.Svg) |
 | [Egami.Css](src/Egami.Css) | CSS parsing, selectors and the cascade | [Guide](https://inexin.github.io/Egami/v1/articles/guides/css.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Css.svg)](https://www.nuget.org/packages/Egami.Css) |
 | [Egami.Metafiles](src/Egami.Metafiles) | Plays WMF, EMF and EMF+ pictures | [Guide](https://inexin.github.io/Egami/v1/articles/guides/metafiles.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Metafiles.svg)](https://www.nuget.org/packages/Egami.Metafiles) |
-| [Egami.VectorFormats](src/Egami.VectorFormats) | Reads OpenDocument drawings (ODG) | [Guide](https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html) | [![NuGet](https://img.shields.io/nuget/vpre/Egami.VectorFormats.svg)](https://www.nuget.org/packages/Egami.VectorFormats) |
+| [Egami.VectorFormats](src/Egami.VectorFormats) | Reads OpenDocument (ODG) and CorelDRAW (CDR) drawings | [Guide](https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html) | [![NuGet](https://img.shields.io/nuget/vpre/Egami.VectorFormats.svg)](https://www.nuget.org/packages/Egami.VectorFormats) |
 
 ### Compatibility
 

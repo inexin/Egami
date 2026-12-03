@@ -38,3 +38,53 @@ public class DjVuBenchmarks
         return pages.Count;
     }
 }
+
+/// <summary>
+/// DjVu colour and gray pages (tests/images/djvu): every such file of the corpus, one thread, loaded in its natural pixel type.
+/// tools/djvuref/time-ddjvu.py --colour times DjVuLibre's ddjvu on the same files.
+/// </summary>
+[MemoryDiagnoser]
+public class DjVuColourBenchmarks
+{
+    private readonly EgamiContext _context = EgamiContext.Default.WithDjVu() with { MaxParallelism = 1 };
+    private byte[] _file = [];
+
+    [ParamsSource(nameof(Files))]
+    public string File { get; set; } = string.Empty;
+
+    public static IEnumerable<string> Files()
+    {
+        using System.Text.Json.JsonDocument manifest = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(Root(), "tests", "images", "djvu", "manifest.json")));
+        foreach (System.Text.Json.JsonProperty file in manifest.RootElement.GetProperty("files").EnumerateObject())
+        {
+            if (file.Value.GetProperty("references")[0].GetString()!.EndsWith(".png", StringComparison.Ordinal))
+            {
+                yield return file.Name + ".djvu";
+            }
+        }
+    }
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        _file = System.IO.File.ReadAllBytes(Path.Combine(Root(), "tests", "images", "djvu", File));
+    }
+
+    [Benchmark]
+    public int LoadAll()
+    {
+        using RasterList pages = Raster.LoadAll(_file, _context);
+        return pages.Count;
+    }
+
+    private static string Root()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(root, "tests", "images", "djvu")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+
+        return root;
+    }
+}

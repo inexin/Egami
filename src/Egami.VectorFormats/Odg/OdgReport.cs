@@ -1,7 +1,7 @@
 namespace Egami.VectorFormats.Odg;
 
 /// <summary>
-/// Collects what a load or a drawing skipped or assumed, as warnings with Odg.* ids, each message once, and hands them to the
+/// Collects what a load or a drawing skipped or assumed, as warnings with Odg.* or Cdr.* ids, their source the id's prefix, each message once, and hands them to the
 /// context.
 /// </summary>
 internal sealed class OdgReport
@@ -25,7 +25,7 @@ internal sealed class OdgReport
     {
         if (_warnings.Count < MaxWarnings && _seen.Add(id + "\n" + message))
         {
-            _warnings.Add(new EgamiDiagnostic(DiagnosticLevel.Warning, "Odg", id, message, null, Page));
+            _warnings.Add(new EgamiDiagnostic(DiagnosticLevel.Warning, id[..Math.Max(0, id.IndexOf('.'))], id, message, null, Page));
         }
     }
 

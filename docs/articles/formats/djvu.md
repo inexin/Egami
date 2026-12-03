@@ -7,10 +7,10 @@ the Egami.Formats.Extended package: register it with `WithDjVu()` or `WithExtend
 
 | | |
 | --- | --- |
-| Reads | DjVu v3: single-page files (FORM:DJVU), bundled multi-page documents (FORM:DJVM with its DIRM directory) and indirect ones read from a path; bilevel pages coded by JB2, with refinement and shared shape dictionaries (Djbz, through INCL), or by MMR (Smmr, whole or striped) |
-| Not yet | The colour layers: IW44 (BG44, FG44), JPEG and JPEG 2000 backgrounds and foregrounds, and the FGbz palette. Text (TXTa, TXTz) and annotations (ANTa, ANTz) are skipped |
+| Reads | DjVu v3: single-page files (FORM:DJVU), bundled multi-page documents (FORM:DJVM with its DIRM directory) and indirect ones read from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44); masks coded by JB2, with refinement and shared shape dictionaries (Djbz, through INCL), or by MMR (Smmr, whole or striped); IW44 backgrounds and foregrounds (BG44, FG44: gray or colour, progressive across chunks, any chroma delay, half-resolution chroma); FGbz palettes with a colour per shape; JPEG and JPEG 2000 layers (BGjp, FGjp, BG2k, FG2k); thumbnails (TH44) |
+| Skipped | Text (TXTa, TXTz) and annotations (ANTa, ANTz) |
 | Writes | Nothing: DjVu is read only |
-| Natural pixel type | `Gray8`: black 0, white 255 |
+| Natural pixel type | `Rgb8` for a page with a colour layer; `Gray8` when every layer is gray or bilevel (black 0, white 255) |
 | `FormatInfo` | `DjVuFormat.Info`: name `DjVu`, extensions `.djvu` and `.djv`, MIME types `image/vnd.djvu` and `image/x-djvu` |
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-load)]
@@ -19,7 +19,8 @@ the Egami.Formats.Extended package: register it with `WithDjVu()` or `WithExtend
 
 `RasterInfo.ImageCount` is the document's page count, LoadAll reads every page, and `DjVuReaderOptions.Page` picks one, from 0
 in the document's order. `DjVuDetails`, in `RasterMetadata.FormatDetails`, says which page a raster is, its id in the
-directory (often the page file's name), the INFO chunk's version and gamma, and whether its mask was coded by JB2 or MMR. The
+directory (often the page file's name), the INFO chunk's version and gamma, whether its mask was coded by JB2 or MMR, and how
+its background and foreground were coded (IW44, JPEG, JPEG 2000, or an FGbz palette). The
 page's resolution is in `RasterMetadata.Resolution`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-pages)]
@@ -38,22 +39,47 @@ ddjvu shows.
 
 ## Colour pages
 
-Stage A of DjVu reading reads the mask. A page with colour layers throws `UnsupportedFormatException`; a lenient read
-(`RecoveryMode.Lenient`) of a page that also has a mask loads the mask, black on white, with a `DjVu.ColorLayersSkipped`
-warning. A photo page with no mask throws in either mode.
+A compound page is painted as ddjvu paints it: the background, scaled up to the page from its subsampled size (1 to 12), then
+the foreground's colour wherever the mask is black (the foreground image's nearest sample, or the colour the FGbz palette gives
+the shape), then the gamma correction the INFO chunk asks for. A page without a background is white, and a mask without a
+foreground is black. JPEG layers decode with Egami's own JPEG decoder and JPEG 2000 layers with its JPEG 2000 decoder; ddjvu
+3.5.28 itself draws a JPEG 2000 layer white.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-colour)]
+
+## Smaller pages and thumbnails
+
+With `ReaderOptions.MinimumSize` the page is painted at the largest power-of-two reduction (up to 16) that keeps it at least
+that size: the IW44 layers stop their inverse wavelet that many steps short, and each output pixel mixes the foreground and
+background by how much of its square the mask covers. When the document holds thumbnails (FORM:THUM, as `djvused
+set-thumbnails` makes them) and the page's thumbnail is at least the minimum size, the thumbnail is read instead and
+`DjVuDetails.Thumbnail` says so. `Region` turns thumbnails off.
 
 ## Damaged files and limits
 
 Every size, shape, dictionary, chunk length, directory offset and INCL depth is checked against the context's
-`SafetyLimits` before anything is allocated. A lenient read of a damaged page keeps the shapes that decoded and warns
-(`DjVu.MaskDamaged`); a bundled document whose directory points a page outside the file leaves that page out and warns; strict
-reads throw `CorruptDataException`.
+`SafetyLimits` before anything is allocated, and everything a page's decode holds at once (chunks, shapes, wavelet
+coefficients and layers) counts against `SafetyLimits.MaxTotalBytes`. A lenient read of a damaged page keeps the shapes that
+decoded and warns (`DjVu.MaskDamaged`); a damaged colour layer keeps what decoded, or is left out (`DjVu.LayerDamaged`), and a
+layer whose size no subsampling of the page gives is stretched over it (`DjVu.LayerSize`); a bundled document whose directory
+points a page outside the file leaves that page out and warns; strict reads throw `CorruptDataException`.
 
 ## Conformance
 
-Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it. The corpus is made from Egami's own test
-images by DjVuLibre's cjb2 (lossless and lossy), djvumake, djvm and djvmcvt and by minidjvu (shared dictionaries), run as
-black-box tools; `tools/make-djvu-references.py` makes it again. Three details of the DjVu v3 specification differ from what
-those encoders write, and Egami follows the files: the ZP-coder's MPS branch takes a code value equal to Z and adapts its
-state only when it renormalizes, the JB2 number coder's range decision is 0 for "in this range", and the first shape's column
-offset counts from 0.
+Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it, colour pages, backgrounds on their own and
+thumbnails included. The corpus is made from Egami's own test images by DjVuLibre's cjb2 (lossless and lossy), c44, cpaldjvu,
+djvumake, djvm, djvmcvt and djvused and by minidjvu (shared dictionaries), run as black-box tools;
+`tools/make-djvu-references.py` makes it again. Where the DjVu v3 specification differs from what those encoders write, or
+leaves the arithmetic open, Egami follows the files:
+
+- The ZP-coder's MPS branch takes a code value equal to Z and adapts its state only when it renormalizes, and its
+  pass-through mode splits the interval at 0x8000 + 3A/8.
+- The JB2 number coder's range decision is 0 for "in this range", and the first shape's column offset counts from 0.
+- IW44: a coefficient that becomes active takes 1.375 times its step (not 1.5); a refined one keeps its bits above the step,
+  then adds the step for a 1 and half the step; the bucket context counts the parent coefficients that are not 0; the
+  activation context is split by whether the bucket, not the band, has active coefficients; the four-tap prediction divides by
+  16; and in the rows (not the columns) a missing right-hand update tap 5 or 7 takes the row's last odd sample.
+- A gray IW44 image is stored as 127 less the sample; colour converts from YCbCr with the shifts
+  R = Y + Cr + Cr/2, G = Y − Cb/4 − 3Cr/4, B = Y + 2Cb − Cb/4.
+- The background is scaled up in sixteenths, the columns then the rows, each rounded, from the page's bottom; the foreground
+  image is taken from its nearest sample; gamma g maps v to 255 (v / 255)^(g / 2.2).

@@ -103,6 +103,8 @@ internal sealed class Jb2Decoder
     private int _previousRight;
     private readonly int[] _bottoms = new int[3];
     private int _lineCount;
+    private ushort[]? _blitColors;
+    private int _blits;
 
     private Jb2Decoder(byte[] data, int offset, int length, DjVuBudget budget)
     {
@@ -124,6 +126,12 @@ internal sealed class Jb2Decoder
     /// <summary>Gets the number of library shapes the stream asked of a shared dictionary (record 9 before the start).</summary>
     public int Required { get; private set; }
 
+    /// <summary>
+    /// Gets each page pixel's colour, when the decode was given the blits' colours: the colour of the last blit that drew it
+    /// black, plus 1, row by row from the top; null otherwise.
+    /// </summary>
+    public ushort[]? Ink { get; private set; }
+
     /// <summary>Gets what was wrong when the stream did not decode to its end, or null.</summary>
     public string? Problem { get; private set; }
 
@@ -136,11 +144,13 @@ internal sealed class Jb2Decoder
 
     /// <summary>
     /// Decodes a JB2 stream, counting its page, shapes and contexts in <paramref name="budget"/> with whatever else the page's
-    /// decode holds (a shared dictionary's shapes are counted when that dictionary decodes into the same budget).
+    /// decode holds (a shared dictionary's shapes are counted when that dictionary decodes into the same budget). With
+    /// <c>blitColors</c>, an FGbz chunk's colour of each blit plus 1 in the order the stream draws shapes (8.3.10),
+    /// <see cref="Ink"/> is filled too.
     /// </summary>
-    public static Jb2Decoder Decode(byte[] data, int offset, int length, bool isDictionary, Func<int, IReadOnlyList<Jb2Shape>?> dictionary, DjVuBudget budget)
+    public static Jb2Decoder Decode(byte[] data, int offset, int length, bool isDictionary, Func<int, IReadOnlyList<Jb2Shape>?> dictionary, DjVuBudget budget, ushort[]? blitColors = null)
     {
-        Jb2Decoder decoder = new(data, offset, length, budget);
+        Jb2Decoder decoder = new(data, offset, length, budget) { _blitColors = blitColors };
         try
         {
             decoder.Run(isDictionary, dictionary);
@@ -186,6 +196,11 @@ internal sealed class Jb2Decoder
             _budget.Input.CheckFrameSize(Math.Max(Width, 1), Math.Max(Height, 1));
             _budget.Take((long)Width * Height);
             Page = new byte[(long)Width * Height];
+            if (_blitColors is not null)
+            {
+                _budget.Take((long)Width * Height * sizeof(ushort));
+                Ink = new ushort[(long)Width * Height];
+            }
         }
 
         // The first shape is placed as if after a shape whose bottom left is the page's top left corner (11.5.8). Encoders take
@@ -449,10 +464,14 @@ internal sealed class Jb2Decoder
     /// <summary>Draws a shape's black pixels with its left column at <paramref name="left"/> and bottom row at <paramref name="bottom"/>.</summary>
     private void Blit(Jb2Shape shape, int left, int bottom)
     {
+        // Every blit counts towards the FGbz chunk's colours, drawn or not; a blit past the colours' end has none.
+        int blit = _blits++;
         if (Page is not byte[] page || shape.Width == 0 || shape.Height == 0)
         {
             return;
         }
+
+        ushort ink = _blitColors is ushort[] colors && blit < colors.Length ? colors[blit] : (ushort)0;
 
         int x0 = left - 1;
         int top = bottom + shape.Height - 1;
@@ -476,6 +495,18 @@ internal sealed class Jb2Decoder
             for (int i = 0; i < source.Length; i++)
             {
                 target[i] |= source[i];
+            }
+
+            if (Ink is ushort[] inks && ink != 0)
+            {
+                Span<ushort> colored = inks.AsSpan((pageRow * Width) + x0 + sx0, sx1 - sx0);
+                for (int i = 0; i < source.Length; i++)
+                {
+                    if (source[i] != 0)
+                    {
+                        colored[i] = ink;
+                    }
+                }
             }
         }
     }

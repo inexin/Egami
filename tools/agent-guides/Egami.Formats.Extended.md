@@ -1,7 +1,7 @@
 # Egami.Formats.Extended: guide for coding agents
 
 Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster, XBM,
-XPM, WBMP, Farbfeld, JPEG-LS, FITS and DDS textures (BC1 to BC7, mips, cube maps, arrays and volumes), reads KTX and KTX 2 textures and writes KTX 2 (BC1 to BC7, ETC1, ETC2, EAC, 2D ASTC LDR and HDR, Basis Universal ETC1S and UASTC, and uncompressed; Zstandard and zlib supercompressed), reads and writes DPX and Cineon film frames, reads DjVu documents (bilevel pages), and reads camera RAW (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF; CR3 previews and metadata), developed on
+XPM, WBMP, Farbfeld, JPEG-LS, FITS and DDS textures (BC1 to BC7, mips, cube maps, arrays and volumes), reads KTX and KTX 2 textures and writes KTX 2 (BC1 to BC7, ETC1, ETC2, EAC, 2D ASTC LDR and HDR, Basis Universal ETC1S and UASTC, and uncompressed; Zstandard and zlib supercompressed), reads and writes DPX and Cineon film frames, reads DjVu documents (masks and colour layers), and reads camera RAW (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF; CR3 previews and metadata), developed on
 load. Each is a plugin on core Egami's public format API.
 
 Namespaces: `Egami.Formats.Extended` (the `With...` methods), `Egami.Formats.Extended.<Format>` (`PcxFormat` and the other
@@ -49,11 +49,12 @@ format infos and options), with `Egami` and `Egami.Formats`.
   three-plane cube as `RgbF32`); `FitsDetails.Header` keeps every card. `FitsFile.Load` lists every HDU and reads values.
   Tile-compressed images (RICE_1, GZIP_1, GZIP_2, PLIO_1) read; HCOMPRESS throws. Save writes BITPIX 8, 16 or -32
   (`FitsWriterOptions.Bitpix`, `Cards`).
-- DjVu (`Egami.Formats.Extended.DjVu`): Load gives a page's bilevel mask (JB2 or MMR) as `Gray8`, black 0 and white 255;
-  `RasterInfo.ImageCount` is the page count, LoadAll reads every page and `DjVuReaderOptions.Page` picks one; `DjVuDetails`
-  says which page, its directory id and the mask coding. Bundled documents read from anywhere; indirect ones only from a
-  path, with their page files in the same folder. Colour layers (IW44, JPEG, JPEG 2000) are not read: such pages throw
-  `UnsupportedFormatException`, or a lenient read gives the mask with a `DjVu.ColorLayersSkipped` warning.
+- DjVu (`Egami.Formats.Extended.DjVu`): Load paints a page as ddjvu does (background, foreground through the JB2 or MMR
+  mask, gamma) as `Rgb8`, or `Gray8` when every layer is gray or bilevel (black 0, white 255). IW44, FGbz palette, JPEG and
+  JPEG 2000 layers and FORM:PM44/BM44 photos read. `RasterInfo.ImageCount` is the page count, LoadAll reads every page and
+  `DjVuReaderOptions.Page` picks one; `DjVuDetails` says which page, its directory id, and the mask, background and foreground
+  coding. `MinimumSize` paints the page reduced, or reads its thumbnail (`DjVuDetails.Thumbnail`) when that is big enough.
+  Bundled documents read from anywhere; indirect ones only from a path, with their page files in the same folder.
 - RAW: Load develops a DNG into `Rgb16` sRGB (or straight into the RGB space `ConvertColorTo` names); `RawReaderOptions`
   (`Output` = `Developed`, `HalfSize`, `Preview` or `Mosaic`; `WhiteBalance`, `Temperature`, `Tint`, `Exposure`, `Demosaic`,
   `Highlights`, `LuminanceNoiseReduction`, `ColorNoiseReduction`, `LensCorrections`, `ApplyProfile`) sets it; `RawDetails`
@@ -98,6 +99,10 @@ A RAW develop:
 DjVu pages:
 
 {{sample FormatsExtended.cs#djvu-pages}}
+
+DjVu colour pages and previews:
+
+{{sample FormatsExtended.cs#djvu-colour}}
 
 JPEG-LS, near-lossless:
 
