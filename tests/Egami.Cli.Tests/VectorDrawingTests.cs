@@ -96,6 +96,21 @@ public sealed class VectorDrawingTests : IDisposable
     }
 
     [Fact]
+    public void PageLeavesOtherInputsOfARunWhole()
+    {
+        // --page picks the drawing's page; an animation run beside it keeps every frame.
+        string gif = _tool.Copy("gif/loop-3.gif", "anim.gif");
+        using Raster source = Raster.Load(_tool.PathOf(gif));
+        Expect(0, _tool.Run("run", "anim.gif", "two.fodg", "--page", "2", "save", "out/{name}.gif"));
+        using Raster animation = Raster.Load(_tool.PathOf("out/anim.gif"));
+        Assert.Equal(source.FrameCount, animation.FrameCount);
+        using Raster<Rgba8> page = Raster.Load<Rgba8>(_tool.PathOf("out/two.gif"));
+        Assert.Equal(1, page.FrameCount);
+        Rgba8 middle = page.Row(25)[50];
+        Assert.True(middle.B > 200 && middle.R < 50, $"page 2 is blue: {middle}");
+    }
+
+    [Fact]
     public void BuiltOptions()
     {
         Assert.Null(VectorOptions.Build(null, null));

@@ -50,13 +50,14 @@ internal sealed class CliSession : CliHostSession
     /// <summary>
     /// Gets the reader options of an input: <paramref name="read"/> with the <c>--raw-*</c> options, or with <c>--animate</c>
     /// and <c>--at</c>, or with <c>--page</c> and <c>--dpi</c>. One read takes one kind: an input named .odg, .otg or .fodg takes
-    /// the drawing ones; given both of the others, an input named .svg or .svgz takes the SVG ones.
+    /// the drawing ones; given both of the others, an input named .svg or .svgz takes the SVG ones. With no path the input could be
+    /// anything, so <c>--page</c> does not narrow the frames read.
     /// </summary>
     public ReaderOptions? Reading(ReaderOptions? read, string? path = null)
     {
         if (Vector is not null && (path is null ? Svg is null && Raw is null : VectorOptions.IsDrawing(path)))
         {
-            return VectorOptions.Merge(Vector, read);
+            return VectorOptions.Merge(Vector, read, page: path is not null);
         }
 
         if (Svg is null)

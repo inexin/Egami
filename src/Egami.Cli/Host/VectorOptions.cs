@@ -93,8 +93,11 @@ internal sealed class VectorOptions
             || path.EndsWith(".fodg", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Gives a read the drawing options, keeping everything the read itself sets but the page <c>--page</c> picks.</summary>
-    public static ReaderOptions? Merge(VectorDecodeOptions? vector, ReaderOptions? read)
+    /// <summary>
+    /// Gives a read the drawing options, keeping everything the read itself sets but the page <c>--page</c> picks; with
+    /// <paramref name="page"/> false, the read's own frames too.
+    /// </summary>
+    public static ReaderOptions? Merge(VectorDecodeOptions? vector, ReaderOptions? read, bool page = true)
     {
         if (vector is null)
         {
@@ -108,7 +111,7 @@ internal sealed class VectorOptions
             ReadMetadata = read.ReadMetadata,
             ConvertColorTo = read.ConvertColorTo,
             Hdr = read.Hdr,
-            Frames = vector.Frames.Equals(Range.All) ? read.Frames : vector.Frames,
+            Frames = !page || vector.Frames.Equals(Range.All) ? read.Frames : vector.Frames,
             MinimumSize = read.MinimumSize,
             Region = read.Region,
         };
