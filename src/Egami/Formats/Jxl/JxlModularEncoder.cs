@@ -208,6 +208,55 @@ internal sealed class JxlModularEncoder
         return e.WriteFrame(tree, lfGroups);
     }
 
+    // enc_modular's squeeze table for the chroma of YCoCg (Co and Cg): for 8-bit samples about 4:2:0.
+    private static readonly float[] ChromaTable = [1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f];
+
+    /// <summary>
+    /// Encodes a lossy Modular frame without XYB (<see cref="JxlLossyMode.Modular"/>), as libjxl does for cjxl -m with
+    /// uses_original_profile: the color through YCoCg, then every channel squeezed and quantized at <paramref name="distance"/>
+    /// (luma on the luma table, Co and Cg on the chroma table, each scaled for its bit depth), the extra channels at
+    /// <paramref name="extraDistance"/> (0 keeps them exact); gives the sections in TOC order.
+    /// </summary>
+    internal static List<byte[]> EncodeLossy(List<JxlChannel> channels, int colorChannels, int[] bits, float distance, float extraDistance, int effort, int width, int height, int groupShift, int parallelism)
+    {
+        int groupDim = 128 << groupShift;
+        int groups = Ceil(width, groupDim) * Ceil(height, groupDim);
+        int lfGroups = Ceil(width, groupDim * 8) * Ceil(height, groupDim * 8);
+        JxlModularEncoder e = new(effort, width, height, groupShift, 1 + (3 * lfGroups) + 17 + groups, colorChannels == 3, parallelism);
+        for (int i = 0; i < e._streams.Length; i++)
+        {
+            e._streams[i] = new JxlEncodeImage(bits[0]);
+        }
+
+        JxlEncodeImage gi = e._streams[0];
+        gi.Channels.AddRange(channels);
+        bool ycocg = colorChannels == 3 && bits[0] + 1 < 32;
+        if (ycocg)
+        {
+            ForwardRct(gi, 0, 6, e._parallel, inPlace: true);
+        }
+
+        // enc_modular's quantizers: 0.25 · d^1.2 for color, 0.25 · d for extra channels, times maxval / 255.
+        float[] quantizers = new float[channels.Count];
+        for (int c = 0; c < channels.Count; c++)
+        {
+            float correction = (float)(((1L << bits[c]) - 1) / 255.0);
+            quantizers[c] = c < colorChannels ? 0.25f * MathF.Pow(distance, 1.2f) * correction : 0.25f * extraDistance * correction;
+        }
+
+        (_, List<JxlTreeNode> fixedTree) = e.PrepareLossy(gi, (comp, shift) =>
+        {
+            float q = ycocg && comp is 1 or 2
+                ? quantizers[comp] * 0.35f * ChromaTable[shift]
+                : quantizers[comp] * 0.35f * 1.1f * LumaTable[shift];
+            return (int)q;
+        }, lfGroups);
+
+        // From effort 4 the tree is learned, as libjxl learns it below its Falcon tier.
+        List<JxlTreeNode> tree = effort >= 4 ? e.LearnLossyTree() : fixedTree;
+        return e.WriteFrame(tree, lfGroups);
+    }
+
     /// <summary>Codes the streams under <paramref name="tree"/> and gives the frame's sections: LF global, LF groups, HF global, groups.</summary>
     private List<byte[]> WriteFrame(List<JxlTreeNode> tree, int lfGroups)
     {
@@ -470,8 +519,153 @@ internal sealed class JxlModularEncoder
         }
 
         Build(0, ids.Length - 1, k => ids[k], StreamLeaf, 1);
+        _lossyChannels = channelsOf;
+        _lossyQuant = quant;
         return (_streams, tree);
     }
+
+    // After PrepareLossy: each stream's channels by their index in the squeezed image, and each such channel's quantizer.
+    private Dictionary<int, List<int>>? _lossyChannels;
+    private int[]? _lossyQuant;
+
+    // libjxl's property order for squeezed residuals (enc_modular, responsive): the stream and channel come first.
+    private static readonly int[] SqueezePropertyOrder = [0, 1, 4, 5, 6, 7, 8, 15, 9, 10, 11, 12, 13, 14, 2, 3];
+
+    /// <summary>
+    /// Learns the tree for lossy Modular after <see cref="PrepareLossy"/>, as libjxl's ComputeTree does with its multiplier
+    /// ranges: the streams and channels fall into regions of one quantizer each (a run of channels with the same quantizer,
+    /// over a run of streams laid out alike); each region's tree is learned on its samples divided by the quantizer, with the
+    /// zero predictor, and its leaves take the quantizer as their multiplier; a tree on the stream and channel picks the region.
+    /// </summary>
+    private List<JxlTreeNode> LearnLossyTree()
+    {
+        Dictionary<int, List<int>> channelsOf = _lossyChannels!;
+        int[] quant = _lossyQuant!;
+
+        // Each stream's channel runs: (first, end, quantizer).
+        SortedDictionary<int, List<(int Lo, int Hi, int Q)>> runs = [];
+        foreach ((int id, List<int> list) in channelsOf)
+        {
+            if (_streams[id].Channels.Count == 0)
+            {
+                continue;
+            }
+
+            List<(int Lo, int Hi, int Q)> r = [];
+            for (int i = 0; i < list.Count; i++)
+            {
+                int q = quant[list[i]];
+                if (r.Count > 0 && r[^1].Q == q)
+                {
+                    r[^1] = (r[^1].Lo, i + 1, q);
+                }
+                else
+                {
+                    r.Add((i, i + 1, q));
+                }
+            }
+
+            runs[id] = r;
+        }
+
+        if (runs.Count == 0)
+        {
+            return [JxlTreeNode.Leaf(0)];
+        }
+
+        // Consecutive streams with the same runs share their regions.
+        List<(int Lo, int Hi, List<(int Lo, int Hi, int Q)> Runs)> spans = [];
+        foreach ((int id, List<(int Lo, int Hi, int Q)> r) in runs)
+        {
+            if (spans.Count > 0 && spans[^1].Runs.SequenceEqual(r))
+            {
+                spans[^1] = (spans[^1].Lo, id + 1, spans[^1].Runs);
+            }
+            else
+            {
+                spans.Add((id, id + 1, r));
+            }
+        }
+
+        // libjxl's properties for the speed tier, less the stream and channel the regions already fix.
+        int count = _effort switch { >= 9 => 16, 8 => 10, 7 => 7, 6 => 5, 5 => 4, _ => 3 };
+        int[] properties = [.. SqueezePropertyOrder.Take(count).Where(p => p >= 2)];
+        List<JxlTreeNode>[][] subtrees = new List<JxlTreeNode>[spans.Count][];
+        for (int sp = 0; sp < spans.Count; sp++)
+        {
+            (int lo, int hi, List<(int Lo, int Hi, int Q)> r) = spans[sp];
+            subtrees[sp] = new List<JxlTreeNode>[r.Count];
+            for (int k = 0; k < r.Count; k++)
+            {
+                (int cLo, int cHi, int q) = r[k];
+                JxlModularEncoder region = new(_effort, _width, _height, GroupShiftOf(_groupDim), _streams.Length, _color, _parallel.MaxDegreeOfParallelism);
+                for (int i = 0; i < region._streams.Length; i++)
+                {
+                    region._streams[i] = new JxlEncodeImage(_streams[0].BitDepth);
+                }
+
+                for (int id = lo; id < hi; id++)
+                {
+                    for (int c = cLo; c < cHi && c < _streams[id].Channels.Count; c++)
+                    {
+                        JxlChannel ch = _streams[id].Channels[c];
+                        JxlChannel copy = new(ch.Width, ch.Height, ch.HShift, ch.VShift);
+                        for (int i = 0; i < ch.Data.Length; i++)
+                        {
+                            copy.Data[i] = ch.Data[i] / q;
+                        }
+
+                        region._streams[id].Channels.Add(copy);
+                    }
+                }
+
+                List<JxlTreeNode> sub = region.LearnTree([.. Enumerable.Range(lo, hi - lo)], predictorSet: [0], propertySet: properties);
+                for (int i = 0; i < sub.Count; i++)
+                {
+                    if (sub[i].Property < 0)
+                    {
+                        sub[i] = sub[i] with { Multiplier = q };
+                    }
+                }
+
+                subtrees[sp][k] = sub;
+            }
+        }
+
+        // The router: stream spans (property 1), then channel runs (property 0), each leaf a copy of its region's tree.
+        List<JxlTreeNode> tree = [];
+        int Append(List<JxlTreeNode> sub)
+        {
+            int offset = tree.Count;
+            foreach (JxlTreeNode n in sub)
+            {
+                tree.Add(n.Property < 0 ? n : n with { Left = n.Left + offset, Right = n.Right + offset });
+            }
+
+            return offset;
+        }
+
+        int Route(int lo, int hi, Func<int, int> lower, Func<int, int> leaf, int property)
+        {
+            if (lo == hi)
+            {
+                return leaf(lo);
+            }
+
+            int at = tree.Count;
+            tree.Add(default);
+            int mid = (lo + hi + 1) / 2;
+            int left = Route(mid, hi, lower, leaf, property);
+            int right = Route(lo, mid - 1, lower, leaf, property);
+            tree[at] = new JxlTreeNode { Property = property, SplitValue = lower(mid) - 1, Left = left, Right = right };
+            return at;
+        }
+
+        Route(0, spans.Count - 1, sp => spans[sp].Lo, sp => Route(0, spans[sp].Runs.Count - 1, k => spans[sp].Runs[k].Lo, k => Append(subtrees[sp][k]), 0), 1);
+        return tree;
+    }
+
+    private static int GroupShiftOf(int groupDim) => System.Numerics.BitOperations.Log2((uint)(groupDim / 128));
 
     /// <summary>libjxl's FwdHSqueeze: averages of pairs, and their differences less the smooth tendency.</summary>
     private static (JxlChannel Average, JxlChannel Residual) SqueezeHorizontal(JxlChannel input)
@@ -2221,7 +2415,9 @@ internal sealed class JxlModularEncoder
     /// <summary>Learns one tree from samples of the given streams, or of every stream.</summary>
     /// <param name="only">The streams to learn from, or <see langword="null"/> for all.</param>
     /// <param name="sequential">Whether to learn on one thread, as each group does when the groups learn side by side.</param>
-    private List<JxlTreeNode> LearnTree(int[]? only = null, bool sequential = false)
+    /// <param name="predictorSet">The predictors to try, or <see langword="null"/> for the effort's.</param>
+    /// <param name="propertySet">The properties to split on, or <see langword="null"/> for the effort's.</param>
+    private List<JxlTreeNode> LearnTree(int[]? only = null, bool sequential = false, int[]? predictorSet = null, int[]? propertySet = null)
     {
         ParallelOptions parallel = sequential ? new ParallelOptions { MaxDegreeOfParallelism = 1 } : _parallel;
         // enc_modular's settings by speed tier: e8 (kitten) 10 properties, e9 and e10 (tortoise, glacier) all 16.
@@ -2236,10 +2432,10 @@ internal sealed class JxlModularEncoder
             order.RemoveAt(1);
         }
 
-        int[] properties = [.. order.Take(count)];
+        int[] properties = propertySet ?? [.. order.Take(count)];
 
         // Weighted and gradient (libjxl's Best) up to e9; every predictor (Variable) at e10.
-        int[] predictors = _effort >= 10 ? [.. Enumerable.Range(0, 14)] : [6, 5];
+        int[] predictors = predictorSet ?? (_effort >= 10 ? [.. Enumerable.Range(0, 14)] : [6, 5]);
 
         List<long> groupPixels = [];
         List<long> channelPixels = [];
@@ -2341,7 +2537,7 @@ internal sealed class JxlModularEncoder
 
         if (learner.SampleCount == 0)
         {
-            return [JxlTreeNode.Leaf(6)];
+            return [JxlTreeNode.Leaf(predictors[0])];
         }
 
         float fraction = learner.SampleCount * 1f / totalPixels;

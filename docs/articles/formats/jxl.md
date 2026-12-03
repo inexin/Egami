@@ -97,6 +97,7 @@ orientation. `JxlWriterOptions` follows cjxl's own knobs, so the same numbers gi
 | `AlphaDistance` | 0 | Lossy files: 0 keeps alpha exact, larger values code it lossy |
 | `KeepTransparentColors` | `true` | Lossy files keep the color under fully transparent pixels; `false` gives smaller files |
 | `Progressive` | `false` | Lossy files as cjxl `-p` makes them: a coarse image first that sharpens |
+| `LossyMode` | `Perceptual` | Lossy files: `Perceptual` (VarDCT in XYB), `Rgb` (VarDCT in the image's own colors) or `Modular` (lossy Modular in the image's own colors); see [lossy without XYB](#lossy-without-xyb) |
 | `PhotonNoiseIso` | `null` | Film-like noise the decoder adds, as cjxl's `--photon_noise_iso` |
 | `FirstFrameOnly` | `false` | Writes only the first frame of a multi-frame raster, as a still |
 | `ExtraChannels` | `null` | Extra channels to write beside the pixels: depth, masks, thermal data, spot colors |
@@ -137,6 +138,26 @@ encoder replace it, as libjxl does by default, for a smaller file.
 A frame of more than eight groups (256-pixel squares) is coded group by group at lossless efforts 2, 8 and 9, each group with
 its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way), and
 then without patches, as with libjxl; effort 10 always codes the whole frame at once.
+
+### Lossy without XYB
+
+`Perceptual`, the default, codes in XYB and tunes everything for the eye: errors go where Butteraugli says they show least.
+That suits photos, but not data whose values matter as numbers, such as scientific, medical or print images, or images
+compared by PSNR. `LossyMode` picks one of two other ways, both coding the samples in the image's own color space, with its
+ICC profile kept as it is, gray as gray and CMYK with its black as an extra channel:
+
+- `Rgb` writes VarDCT without XYB and without a color transform, tuned for the mean squared error as cjxl's
+  `--disable_perceptual_optimizations` is: flat quantization, no Gaborish or edge-preserving filter, and quantization weights
+  that grow with the block size. It reads floating-point rasters too. It is not written progressive.
+- `Modular` writes lossy Modular, as cjxl `-m 1` does: a YCoCg color transform, the squeeze transform and quantized residuals,
+  with the context tree learned from effort 4. Its files are always progressive: a partial file shows the image at lower
+  resolution. It codes integer samples, 8 or 16 bits, so floating-point rasters are refused.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save-lossy-rgb)]
+
+`Distance` and `Quality` mean what they do for `Perceptual`, but the files of the three modes differ in size at one distance;
+compare them by the measure you care about. Both modes write still images only (an animation throws
+`NotSupportedException`; set `FirstFrameOnly` for its first frame) and read the whole raster at once rather than row by row.
 
 ### Animations
 

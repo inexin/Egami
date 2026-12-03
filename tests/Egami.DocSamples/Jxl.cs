@@ -213,6 +213,26 @@ public class Jxl
     }
 
     [Fact]
+    public void SaveLossyWithoutXyb()
+    {
+        using SampleFiles files = new();
+
+        #region save-lossy-rgb
+        // Lossy, but in the image's own colors rather than XYB: errors measured as plain sample differences (PSNR), for
+        // scientific, medical or print data. Gray stays gray and CMYK keeps its inks and ICC profile.
+        using Raster scan = Raster.Load("duck.png");
+        scan.Save("scan-rgb.jxl", new JxlWriterOptions { Lossless = false, LossyMode = JxlLossyMode.Rgb, Distance = 0.5f });
+
+        // Lossy Modular: the same colors coded with the squeeze transform, the format's own lossy Modular path.
+        scan.Save("scan-modular.jxl", new JxlWriterOptions { Lossless = false, LossyMode = JxlLossyMode.Modular, Distance = 1 });
+        #endregion
+
+        using Raster rgb = Raster.Load("scan-rgb.jxl");
+        Assert.False(((JxlDetails)rgb.Metadata.FormatDetails!).IsXybEncoded);
+        Assert.True(new FileInfo("scan-modular.jxl").Length < new FileInfo("duck.png").Length);
+    }
+
+    [Fact]
     public void WriteAnimation()
     {
         using SampleFiles files = new();

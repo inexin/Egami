@@ -29,6 +29,12 @@ internal sealed record JxlLossySettings
 
     /// <summary>Gets whether the color of fully transparent pixels may be replaced by that of their neighbours (libjxl's SimplifyInvisible).</summary>
     internal bool SimplifyInvisible { get; init; }
+
+    /// <summary>
+    /// Gets whether the frame codes the image's own samples, not XYB, with libjxl's disable_perceptual_optimizations
+    /// (<see cref="JxlLossyMode.Rgb"/>): the MSE matrices, one quantization value everywhere, no Gaborish, EPF or patches.
+    /// </summary>
+    internal bool Original { get; init; }
 }
 
 /// <summary>
@@ -58,6 +64,9 @@ internal sealed partial class JxlVarDctEncoder
 
     private static readonly float[] InvDcQuant = [4096f, 512f, 256f];
 
+    // With the image's own samples: libjxl's DequantMatricesSetCustomDC at 1000 a channel, as the decoder reads it back (binary16).
+    private static readonly float[] MseInvDcQuant = [.. Enumerable.Repeat(128f / (float)BitConverter.UInt16BitsToHalf(JxlBitWriter.F16Bits(128f / 1000)), 3)];
+
     // Dequantization biases for the round trip of Y (kDefaultQuantBias): X, Y and B for ±1, and the numerator above.
     private static readonly float[] QuantBias = [1 - 0.05465007330715401f, 1 - 0.07005449891748593f, 1 - 0.049935103337343655f, 0.145f];
 
@@ -83,6 +92,11 @@ internal sealed partial class JxlVarDctEncoder
 
     private readonly JxlLossySettings _settings;
     private readonly ParallelOptions _parallel;
+
+    // Whether the frame codes the image's own samples (JxlLossyMode.Rgb), and the matrices and LF weights that go with it.
+    private readonly bool _rgb;
+    private readonly JxlDequantMatrices _matrices;
+    private readonly float[] _invDcQuant;
     private readonly int _width;
     private readonly int _height;
     private readonly int _blocksX;
@@ -174,20 +188,23 @@ internal sealed partial class JxlVarDctEncoder
     {
         _settings = settings;
         _parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, settings.Parallelism) };
+        _rgb = settings.Original;
+        _matrices = _rgb ? JxlDequantMatrices.Mse : JxlDequantMatrices.Defaults;
+        _invDcQuant = _rgb ? MseInvDcQuant : InvDcQuant;
         _upsampling = upsampling;
         _originalDistance = originalDistance;
         _intensityTarget = intensityTarget;
         _frame = frame;
         // A frame coded at half size takes part only far beyond libjxl's resampling distances.
-        if (settings.Effort >= 8 && frame is null && (upsampling == 1 || originalDistance > 4 * upsampling))
+        if (settings.Effort >= 8 && frame is null && !_rgb && (upsampling == 1 || originalDistance > 4 * upsampling))
         {
             _linear = image.Color;
         }
 
         _chunk = chunk;
         int fullWidth = Ceil(image.Width, 8) * 8, fullHeight = Ceil(image.Height, 8) * 8;
-        float[][] xyb = Pad(image, intensityTarget, fullWidth, fullHeight, _parallel);
-        if (alpha is not null && settings.SimplifyInvisible)
+        float[][] xyb = Pad(image, intensityTarget, fullWidth, fullHeight, _parallel, toXyb: !_rgb);
+        if (alpha is not null && settings.SimplifyInvisible && !_rgb)
         {
             SimplifyInvisible(xyb, alpha, image.Width, image.Height, fullWidth, fullHeight);
         }
@@ -215,7 +232,7 @@ internal sealed partial class JxlVarDctEncoder
             (fullWidth, fullHeight) = (iw, ih);
         }
 
-        if (Speed >= 7)
+        if (Speed >= 7 && !_rgb)
         {
             _pixelStats = PixelStats(xyb, fullWidth, fullHeight);
         }
@@ -700,14 +717,14 @@ internal sealed partial class JxlVarDctEncoder
     internal static byte[] Encode(JxlLinearImage image, JxlEncodeInput header, JxlLossySettings settings, float intensityTarget = 255)
     {
         JxlBitWriter w = new();
-        WriteHeaders(w, header);
+        WriteHeaders(w, header, xyb: !settings.Original);
         return EncodeFrame(w, image, header, settings, JxlFrameInfo.Still, intensityTarget);
     }
 
-    /// <summary>Writes the image header of an XYB image and the ICC profile, if any, padded to a whole byte.</summary>
-    internal static void WriteHeaders(JxlBitWriter w, JxlEncodeInput header)
+    /// <summary>Writes the image header of an XYB image (or, with <paramref name="xyb"/> false, of its own samples) and the ICC profile, if any, padded to a whole byte.</summary>
+    internal static void WriteHeaders(JxlBitWriter w, JxlEncodeInput header, bool xyb = true)
     {
-        JxlLosslessEncoder.WriteImageHeader(w, header with { Xyb = true });
+        JxlLosslessEncoder.WriteImageHeader(w, header with { Xyb = xyb });
         if (header.Icc is not null)
         {
             JxlIccEncoder.Write(w, header.Icc);
@@ -812,7 +829,7 @@ internal sealed partial class JxlVarDctEncoder
         try
         {
             JxlBitWriter w = new();
-            WriteHeaders(w, still);
+            WriteHeaders(w, still, xyb: !_rgb);
             WriteFrame(w, still);
             return w.ToArray();
         }
@@ -919,8 +936,8 @@ internal sealed partial class JxlVarDctEncoder
 
     private static int CeilLog2(long x) => x <= 1 ? 0 : 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)(x - 1));
 
-    /// <summary>Converts the linear planes to XYB and pads them to whole blocks, repeating the last column and row.</summary>
-    private static float[][] Pad(JxlLinearImage image, float intensityTarget, int width, int height, ParallelOptions parallel)
+    /// <summary>Converts the linear planes to XYB (unless <paramref name="toXyb"/> is false) and pads them to whole blocks, repeating the last column and row.</summary>
+    private static float[][] Pad(JxlLinearImage image, float intensityTarget, int width, int height, ParallelOptions parallel, bool toXyb = true)
     {
         int w = image.Width;
         int h = image.Height;
@@ -939,7 +956,11 @@ internal sealed partial class JxlVarDctEncoder
                 image.Color[c].AsSpan(y * w, w).CopyTo(xyb[c].AsSpan(y * width, w));
             }
 
-            JxlXyb.LinearToXyb(xyb, y * width, (y * width) + w, intensityTarget);
+            if (toXyb)
+            {
+                JxlXyb.LinearToXyb(xyb, y * width, (y * width) + w, intensityTarget);
+            }
+
             for (int c = 0; c < 3; c++)
             {
                 Span<float> dst = xyb[c].AsSpan(y * width, width);
@@ -968,8 +989,9 @@ internal sealed partial class JxlVarDctEncoder
         float d = _settings.Distance;
         float quantDc = InitialQuantDc(d);
         // Gaborish from effort 5 above distance 0.5, as libjxl's LoopFilterFromParams.
-        _gaborish = Speed >= 5 && d > 0.5f;
-        if (Speed >= 6 && d >= 0.5f && _epfIterationsFor(d) > 0)
+        // With the image's own samples (disable_perceptual_optimizations) neither Gaborish, the EPF nor patches.
+        _gaborish = Speed >= 5 && d > 0.5f && !_rgb;
+        if (Speed >= 6 && d >= 0.5f && _epfIterationsFor(d) > 0 && !_rgb)
         {
             _original = new float[3][];
             for (int c = 0; c < 3; c++)
@@ -982,7 +1004,7 @@ internal sealed partial class JxlVarDctEncoder
             }
         }
 
-        if (Speed >= 7 && _frame is null)
+        if (Speed >= 7 && _frame is null && !_rgb)
         {
             // Patches need the whole image: libjxl looks for none in chunks.
             FindPatches();
@@ -990,7 +1012,18 @@ internal sealed partial class JxlVarDctEncoder
 
         JxlStageTimes.Lap(JxlStage.Patches);
 
-        if (Speed >= 5)
+        if (Speed >= 5 && _rgb)
+        {
+            // disable_perceptual_optimizations: one quantization value, 0.79 / d as below effort 5, and its masking everywhere.
+            float q = 0.79f / d;
+            float[] flat = new float[_blocksX * _blocksY];
+            Array.Fill(flat, q);
+            float[] mask1x1 = new float[_blocksX * 8 * _blocksY * 8];
+            Array.Fill(mask1x1, 1.0f / (q + 0.001f));
+            ComputeGlobalScaleAndQuant(quantDc, q, 0);
+            SearchTiles(flat, mask1x1, d);
+        }
+        else if (Speed >= 5)
         {
             // InitialQuantField on the image before Gaborish, at a lower distance when Gaborish is off.
             float iqfDistance = _gaborish ? d : d * 0.62f;
@@ -1023,36 +1056,7 @@ internal sealed partial class JxlVarDctEncoder
                 JxlAdaptiveQuantization.GaborishInverse(_xyb, _blocksX * 8, _blocksY * 8, _parallel);
             }
 
-            // Per 64×64 tile, as libjxl's process_tile: the chroma-from-luma factors on DCT8 first at effort 7, the block
-            // sizes, the quantization field over them, then the factors again for the chosen blocks.
-            float inv = (float)(1.0 * GlobalScaleDenom / _globalScale);
-            float[] field = (float[])_aq.QuantField.Clone();
-            JxlAcStrategySearch search = new(_xyb, _blocksX, _blocksY, _aq.QuantField, _aq.Mask1x1, d, Effort, _strategy, _isFirst);
-            Parallel.For(0, _tilesX * _tilesY, _parallel, tile =>
-            {
-                int tx = tile % _tilesX;
-                int ty = tile / _tilesX;
-                int x0 = tx * TileBlocks, y0 = ty * TileBlocks;
-                int w = Math.Min(TileBlocks, _blocksX - x0), h = Math.Min(TileBlocks, _blocksY - y0);
-                if (Speed >= 7)
-                {
-                    ChromaFromLumaTile(tx, ty, useDct8: true);
-                }
-
-                search.ProcessTile(x0, y0, w, h, _yToX[tile] / (float)ColorFactor, 1f + (_yToB[tile] / (float)ColorFactor));
-                AdjustQuantField(field, d, x0, y0, w, h);
-                for (int y = y0; y < y0 + h; y++)
-                {
-                    for (int x = x0; x < x0 + w; x++)
-                    {
-                        int at = (y * _blocksX) + x;
-                        _quantField[at] = ClampQuant((field[at] * inv) + 0.5f);
-                    }
-                }
-
-                ChromaFromLumaTile(tx, ty, useDct8: false);
-            });
-            _field = field;
+            SearchTiles(_aq.QuantField, _aq.Mask1x1, d);
         }
         else
         {
@@ -1066,10 +1070,11 @@ internal sealed partial class JxlVarDctEncoder
         Array.Fill(_epfSharpness, (byte)4);
 
         // ComputeChromacityAdjustments: the X scale from the distance asked for, both raised for pixelized chroma at effort 7.
-        _xQmScale = 3;
+        // Without XYB the frame header carries no scales: the decoder takes 2 for both, a multiplier of 1.
+        _xQmScale = _rgb ? 2 : 3;
         foreach (float step in (ReadOnlySpan<float>)[2.5f, 5.5f, 9.5f])
         {
-            if (_originalDistance > step)
+            if (_originalDistance > step && !_rgb)
             {
                 _xQmScale++;
             }
@@ -1080,8 +1085,44 @@ internal sealed partial class JxlVarDctEncoder
         int bAdd = exposedBlue >= 0.13f ? 1 : 0;
         _xQmScale = Math.Max(_xQmScale, 2 + xAdd);
         _bQmScale = 2 + (db > 0.38f ? 2 + bAdd : db > 0.33f ? 1 + bAdd : db > 0.28f ? bAdd : 0);
-        _epfIterations = _epfIterationsFor(d);
+        _epfIterations = _rgb ? 0 : _epfIterationsFor(d);
         JxlStageTimes.Lap(JxlStage.AcStrategy);
+    }
+
+    /// <summary>
+    /// Per 64×64 tile, as libjxl's process_tile: the chroma-from-luma factors on DCT8 first at effort 7, the block sizes, the
+    /// quantization field over them, then the factors again for the chosen blocks.
+    /// </summary>
+    private void SearchTiles(float[] quantField, float[] mask1x1, float d)
+    {
+        float inv = (float)(1.0 * GlobalScaleDenom / _globalScale);
+        float[] field = (float[])quantField.Clone();
+        JxlAcStrategySearch search = new(_xyb, _blocksX, _blocksY, quantField, mask1x1, d, Effort, _strategy, _isFirst, _matrices);
+        Parallel.For(0, _tilesX * _tilesY, _parallel, tile =>
+        {
+            int tx = tile % _tilesX;
+            int ty = tile / _tilesX;
+            int x0 = tx * TileBlocks, y0 = ty * TileBlocks;
+            int w = Math.Min(TileBlocks, _blocksX - x0), h = Math.Min(TileBlocks, _blocksY - y0);
+            if (Speed >= 7)
+            {
+                ChromaFromLumaTile(tx, ty, useDct8: true);
+            }
+
+            search.ProcessTile(x0, y0, w, h, _yToX[tile] / (float)ColorFactor, 1f + (_yToB[tile] / (float)ColorFactor));
+            AdjustQuantField(field, d, x0, y0, w, h);
+            for (int y = y0; y < y0 + h; y++)
+            {
+                for (int x = x0; x < x0 + w; x++)
+                {
+                    int at = (y * _blocksX) + x;
+                    _quantField[at] = ClampQuant((field[at] * inv) + 0.5f);
+                }
+            }
+
+            ChromaFromLumaTile(tx, ty, useDct8: false);
+        });
+        _field = field;
     }
 
     /// <summary>
@@ -1152,7 +1193,7 @@ internal sealed partial class JxlVarDctEncoder
     /// </summary>
     private void ChromaFromLumaTile(int tx, int ty, bool useDct8)
     {
-        JxlDequantMatrices matrices = JxlDequantMatrices.Defaults;
+        JxlDequantMatrices matrices = _matrices;
         bool fast = !useDct8 && Speed <= 6;
         int stride = _blocksX * 8;
         int x0 = tx * TileBlocks, y0 = ty * TileBlocks;
@@ -2043,10 +2084,10 @@ internal sealed partial class JxlVarDctEncoder
     private float Scale => (float)(_globalScale * (1.0 / GlobalScaleDenom));
 
     /// <summary>Gets the LF step of a channel (GetDcStep): what one quantized LF unit is worth.</summary>
-    private float DcStep(int c) => (float)(1.0 * GlobalScaleDenom / _globalScale) / _quantDc * (1f / InvDcQuant[c]);
+    private float DcStep(int c) => (float)(1.0 * GlobalScaleDenom / _globalScale) / _quantDc * (1f / _invDcQuant[c]);
 
     /// <summary>Gets the reciprocal LF step of a channel (GetInvDcStep).</summary>
-    private float InvDcStep(int c) => InvDcQuant[c] * (Scale * _quantDc);
+    private float InvDcStep(int c) => _invDcQuant[c] * (Scale * _quantDc);
 
     /// <summary>Gets a pass group's place and size in blocks.</summary>
     private (int X0, int Y0, int W, int H) GroupRect(int g)
@@ -2071,7 +2112,7 @@ internal sealed partial class JxlVarDctEncoder
     /// </summary>
     private void ComputeCoefficients()
     {
-        JxlDequantMatrices matrices = JxlDequantMatrices.Defaults;
+        JxlDequantMatrices matrices = _matrices;
         float xQmMul = MathF.Pow(1.25f, _xQmScale - 2.0f);
         float bQmMul = MathF.Pow(1.25f, _bQmScale - 2.0f);
         float[] qmMul = [xQmMul, 1f, bQmMul];
@@ -3085,6 +3126,11 @@ internal sealed partial class JxlVarDctEncoder
         w.Write(0, 2); // regular frame
         w.Write(0, 1); // VarDCT
         w.WriteU64((_patches is null ? 0UL : 2UL) | (_noise is null ? 0UL : 1UL) | (_lfFrame is null ? 0UL : 0x20UL)); // patches, noise, LF frame
+        if (_rgb)
+        {
+            w.WriteBool(false); // not YCbCr
+        }
+
         if (_lfFrame is null)
         {
             w.WriteU32(new JxlU32(1, 0, 2, 0, 4, 0, 8, 0), (uint)_upsampling);
@@ -3094,8 +3140,12 @@ internal sealed partial class JxlVarDctEncoder
             }
         }
 
-        w.Write((ulong)_xQmScale, 3);
-        w.Write((ulong)_bQmScale, 3);
+        if (!_rgb)
+        {
+            w.Write((ulong)_xQmScale, 3);
+            w.Write((ulong)_bQmScale, 3);
+        }
+
         w.WriteU32(new JxlU32(1, 0, 2, 0, 3, 0, 4, 3), (uint)_passes);
         if (_passes == 3)
         {
@@ -3275,11 +3325,28 @@ internal sealed partial class JxlVarDctEncoder
             global.Write((ulong)Math.Round(v * 1024.0f, MidpointRounding.AwayFromZero), 10);
         }
 
-        global.WriteBool(true); // default LF dequantization
+        global.WriteBool(!_rgb); // default LF dequantization, or the MSE one (times 128)
+        if (_rgb)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                global.WriteF16(128f / 1000);
+            }
+        }
+
         global.WriteU32(new JxlU32(1, 11, 2049, 11, 4097, 12, 8193, 16), (uint)_globalScale);
         global.WriteU32(new JxlU32(16, 0, 1, 5, 1, 8, 1, 16), (uint)_quantDc);
         WriteBlockContexts(global);
-        global.WriteBool(true); // default chroma from luma
+        global.WriteBool(!_rgb); // default chroma from luma
+        if (_rgb)
+        {
+            // Written out without XYB: libjxl's decoder then takes a base of 0 for B from the defaults, the specification 1.
+            global.WriteU32(new JxlU32(84, 0, 256, 0, 2, 8, 258, 16), ColorFactor);
+            global.WriteF16(0);
+            global.WriteF16(1);
+            global.Write(128, 8);
+            global.Write(128, 8);
+        }
         global.WriteBool(true); // global tree
         // HistogramParams::ForModular for VarDCT data: up to effort 7 fast clustering, approximate ANS histograms, and a hybrid
         // integer search when the LF image has extra precision; from effort 8 the defaults (best clustering and hybrid integers,
@@ -3345,7 +3412,15 @@ internal sealed partial class JxlVarDctEncoder
 
         // HF global: the default matrices, one HF preset, then per pass the orders and the HF distributions.
         JxlBitWriter hf = new();
-        hf.WriteBool(true);
+        if (_rgb)
+        {
+            JxlDequantMatrices.WriteMse(hf);
+        }
+        else
+        {
+            hf.WriteBool(true);
+        }
+
         hf.Write(0, CeilLog2(_groups));
 
         // HistogramParams for the HF tokens: at most four clusters above effort 3 (libjxl's kFastest), then fast clustering;

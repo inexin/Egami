@@ -29,7 +29,9 @@ internal sealed class JxlAcStrategySearch
     private static readonly float[] ChannelMul = [(float)Math.Pow(8.2, 8.0), (float)Math.Pow(1.0, 8.0), (float)Math.Pow(1.03, 8.0)];
 
     // Per channel and order of transform: the inverse weights, with zeros where the LF image carries the coefficients.
-    private static readonly float[][][] Inverse = BuildInverse();
+    private static readonly float[][][] Inverse = BuildInverse(JxlDequantMatrices.Defaults);
+
+    private static readonly Lazy<float[][][]> MseInverse = new(() => BuildInverse(JxlDequantMatrices.Mse));
     private static readonly float[] MaskOffset = [12.0f, 0.0f, 4.0f];
 
     // (type, priority, entropy multiplier) of the merges into larger transforms, in libjxl's order.
@@ -59,11 +61,14 @@ internal sealed class JxlAcStrategySearch
     private readonly float _costDelta;
     private readonly sbyte[] _strategy;
     private readonly bool[] _first;
-    private readonly JxlDequantMatrices _matrices = JxlDequantMatrices.Defaults;
+    private readonly JxlDequantMatrices _matrices;
+    private readonly float[][][] _inverse;
 
     /// <summary>Prepares the search over XYB planes (after Gaborish), the initial quantization field and the 1×1 mask.</summary>
-    internal JxlAcStrategySearch(float[][] xyb, int blocksX, int blocksY, float[] quant, float[] mask1x1, float distance, int effort, sbyte[] strategy, bool[] first)
+    internal JxlAcStrategySearch(float[][] xyb, int blocksX, int blocksY, float[] quant, float[] mask1x1, float distance, int effort, sbyte[] strategy, bool[] first, JxlDequantMatrices? matrices = null)
     {
+        _matrices = matrices ?? JxlDequantMatrices.Defaults;
+        _inverse = ReferenceEquals(_matrices, JxlDequantMatrices.Defaults) ? Inverse : ReferenceEquals(_matrices, JxlDequantMatrices.Mse) ? MseInverse.Value : BuildInverse(_matrices);
         _xyb = xyb;
         _stride = blocksX * 8;
         _blocksX = blocksX;
@@ -412,7 +417,7 @@ internal sealed class JxlAcStrategySearch
             float[] matrix = _matrices.GetWide(c, t);
 
             // libjxl's inverse weights, which are zero at the lowest frequencies the LF image carries.
-            float[] inv = InverseWeights(c, t);
+            float[] inv = _inverse[(int)t][c];
             float[] block = s.Block[c];
             float[] blockY = s.Block[1];
             Vector256<float> factor = Vector256.Create(cmap[c]);
@@ -561,11 +566,8 @@ internal sealed class JxlAcStrategySearch
         return p.GetElement(0) + p.GetElement(1);
     }
 
-    private static float[] InverseWeights(int c, JxlTransformType t) => Inverse[(int)t][c];
-
-    private static float[][][] BuildInverse()
+    private static float[][][] BuildInverse(JxlDequantMatrices m)
     {
-        JxlDequantMatrices m = JxlDequantMatrices.Defaults;
         float[][][] all = new float[(int)JxlTransformType.Dct128x256 + 1][][];
         for (int ti = 0; ti < all.Length; ti++)
         {
