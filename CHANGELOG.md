@@ -231,6 +231,9 @@ Variable subsets.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `--trace <file.json>` writes a timing trace of the command, from an in-process listener on Egami's activity sources, as
+  Chrome Trace Event JSON for Perfetto or `chrome://tracing`, whatever the exit code. Every command takes it, `run` included;
+  `egami mcp --trace` traces every call until the server stops, and a tool call cannot ask for a trace of its own.
 - `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
   1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
 - `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
@@ -993,6 +996,8 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
+  command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
 - Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the
   planes; a full-range source encoded to FFV1 came out untagged. They now reach the encoder.
 - `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the
