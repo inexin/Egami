@@ -46,6 +46,9 @@ internal sealed class DirectionalBlurOperation : IRasterOperation, INeedsNewPlan
         Zoom,
     }
 
+    /// <summary>Gets a motion streak's whole-pixel taps: the output at p is the sum of each weight times the input at p + (dx, dy).</summary>
+    internal (int Dx, int Dy, float Weight)[] Taps => _taps;
+
     /// <summary>Gets a motion streak's reach; rotational and zoom blurs follow the image's center, so a scope runs them on the whole image.</summary>
     public (int X, int Y)? Reach
     {

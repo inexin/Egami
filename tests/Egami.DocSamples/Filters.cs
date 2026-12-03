@@ -90,6 +90,25 @@ public class Filters
     }
 
     [Fact]
+    public void Deblur()
+    {
+        using SampleFiles files = new();
+        using Raster photo = Raster.Load("duck.png");
+        photo.Apply(ops => ops.MotionBlur(radius: 7, sigma: 3, angle: 30), Ct);
+
+        #region deblur
+        // Undo camera shake: a 15-pixel streak at 30°, clockwise from the x axis. The noise is measured from the picture.
+        photo.Apply(ops => ops.Deblur(PointSpread.Motion(15, 30)), Ct);
+
+        // Undo a blur Egami applied itself, with its own spread, the noise given and in the blur's own color space.
+        using Raster soft = photo.Derive(ops => ops.Blur(2), Ct);
+        soft.Apply(ops => ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);
+        #endregion
+
+        Assert.True(photo.Width > 0);
+    }
+
+    [Fact]
     public void Bilateral()
     {
         using SampleFiles files = new();

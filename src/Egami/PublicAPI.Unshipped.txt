@@ -96,3 +96,31 @@ Egami.YuvRaster.ToneMap(Egami.Colors.ColorCodePoints? source = null, Egami.Color
 Egami.YuvRaster.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster!
 Egami.YuvRaster<TSample>.Fit(int width, int height, Egami.Operations.ResampleFilter filter = Egami.Operations.ResampleFilter.Bicubic, bool enlarge = true, int divisibleBy = 1) -> Egami.YuvRaster<TSample>!
 static Egami.YuvRaster.FitSize(Egami.Size source, int width, int height, bool enlarge = true, int divisibleBy = 1) -> Egami.Size
+Egami.Operations.DeblurMethod
+Egami.Operations.DeblurMethod.Wiener = 0 -> Egami.Operations.DeblurMethod
+Egami.Operations.DeblurOptions
+Egami.Operations.DeblurOptions.<Clone>$() -> Egami.Operations.DeblurOptions!
+Egami.Operations.DeblurOptions.ColorSpace.get -> Egami.Operations.ColorSpace
+Egami.Operations.DeblurOptions.ColorSpace.init -> void
+Egami.Operations.DeblurOptions.DeblurOptions() -> void
+Egami.Operations.DeblurOptions.Equals(Egami.Operations.DeblurOptions? other) -> bool
+Egami.Operations.DeblurOptions.Method.get -> Egami.Operations.DeblurMethod
+Egami.Operations.DeblurOptions.Method.init -> void
+Egami.Operations.DeblurOptions.Noise.get -> float?
+Egami.Operations.DeblurOptions.Noise.init -> void
+Egami.Operations.PointSpread
+Egami.Operations.PointSpread.Radius.get -> int
+Egami.Operations.PointSpread.this[int x, int y].get -> float
+Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread! psf, Egami.Operations.DeblurOptions? options = null) -> Egami.Operations.RasterOps!
+const Egami.Operations.PointSpread.MaxRadius = 40 -> int
+override Egami.Operations.DeblurOptions.Equals(object? obj) -> bool
+override Egami.Operations.DeblurOptions.GetHashCode() -> int
+override Egami.Operations.DeblurOptions.ToString() -> string!
+static Egami.Operations.DeblurOptions.Default.get -> Egami.Operations.DeblurOptions!
+static Egami.Operations.DeblurOptions.operator !=(Egami.Operations.DeblurOptions? left, Egami.Operations.DeblurOptions? right) -> bool
+static Egami.Operations.DeblurOptions.operator ==(Egami.Operations.DeblurOptions? left, Egami.Operations.DeblurOptions? right) -> bool
+static Egami.Operations.PointSpread.Disc(float radius, int blades = 0, float rotation = 0) -> Egami.Operations.PointSpread!
+static Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKernel! kernel) -> Egami.Operations.PointSpread!
+static Egami.Operations.PointSpread.FromMotionBlur(float radius, float sigma, float angle, bool centered = false) -> Egami.Operations.PointSpread!
+static Egami.Operations.PointSpread.Gaussian(float sigma) -> Egami.Operations.PointSpread!
+static Egami.Operations.PointSpread.Motion(float length, float angle) -> Egami.Operations.PointSpread!

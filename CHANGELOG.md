@@ -97,6 +97,14 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
+  soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
+  `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
+  of the picture and white noise, its level given in `DeblurOptions.Noise` or measured by Immerkær's method. It runs by FFT on
+  tiles whose cost does not grow with the blur, with the same result at any thread count; past the image it reads the image
+  mirrored and tapers the edges of a slanted blur, so they don't ring. Linear light by default, on premultiplied values. A
+  12 MP photo takes 0.1 to 0.5 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
+  columns from 1024 values up, so large tiles stay in cache; results are unchanged.
 - `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
@@ -172,6 +180,9 @@ Variable subsets.
 
 ## Egami.Cli 1.6.0 (unreleased)
 
+- `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
+  of the spread, or a text file of kernel weights) undoes that blur with `RasterOps.Deblur`, with `--noise` in levels of 255
+  and `--color-space`; `egami mcp`'s run tool lists and runs it with the other steps.
 - `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
   with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
   from the rest of the picture instead, with `--patch-size` and `--search-radius`.

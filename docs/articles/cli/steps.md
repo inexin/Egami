@@ -31,6 +31,7 @@ Positional values fill the parameters in order; `--name value` sets one by name.
 | [convert-color](#convert-color) | Converts the pixels from the encoding the raster is in (GetColorProfile, or the target of an earlier ConvertColor in the chain) to target, in place, and records the new encoding in the metadata: no profile for sRGB, the target's ICC profile otherwise. |
 | [cover](#cover) | Scales the image to cover width × height with its aspect ratio kept, keeping the part at anchor. |
 | [crop](#crop) | Keeps one rectangle of the image. |
+| [deblur](#deblur) | Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter with the noise measured or given. |
 | [deskew](#deskew) | Straightens a scanned or photographed page: detects the tilt of its text lines (see DetectSkew) and turns the image back by it. |
 | [despeckle](#despeckle) | Removes specks while keeping edges, by Crimmins' complementary hulling exactly as ImageMagick's -despeckle runs it: each color channel is nudged, a level at a time, toward neighbours that differ by two levels or more, in 16 passes along four directions. |
 | [despill](#despill) | Removes the colored cast a green or blue screen leaves on edges, hair and see-through pixels: the screen's channel is held down to a limit taken from the other two channels. |
@@ -444,6 +445,52 @@ crop: Keeps one rectangle of the image.
   crop <rect>
     --rect <x,y,w,h>, required
         The rectangle to keep.
+```
+
+## deblur
+
+```text
+deblur: Undoes a blur whose shape is known: soft focus (a Gaussian), an out-of-focus lens (a disc), camera shake along a line (a streak), or any point spread given as a file, by Wiener's filter with the noise measured or given.
+
+  deblur <gaussian> [--noise <number>] [--method <choice>] [--color-space <choice>]
+    --gaussian <number>, required
+        The Gaussian's standard deviation in pixels, above 0 and at most 13.
+    --noise <number>
+        The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
+    --method <wiener>, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --color-space <encoded|linear>, default linear
+        Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
+
+  deblur <disc> [--noise <number>] [--method <choice>] [--color-space <choice>]
+    --disc <number>, required
+        The out-of-focus disc's radius in pixels, above 0 and at most 40.
+    --noise <number>
+        The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
+    --method <wiener>, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --color-space <encoded|linear>, default linear
+        Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
+
+  deblur <motion> [--noise <number>] [--method <choice>] [--color-space <choice>]
+    --motion <length,angle>, required
+        The streak's length in pixels (0 to 80) and its angle in degrees, clockwise from the x axis, such as 15,30.
+    --noise <number>
+        The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
+    --method <wiener>, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --color-space <encoded|linear>, default linear
+        Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
+
+  deblur <kernel> [--noise <number>] [--method <choice>] [--color-space <choice>]
+    --kernel <file>, required
+        A point spread file: a picture of one point's light, odd width and height up to 81, its gray levels the shares; or a text file of weights, one row per line, laid out as a convolution kernel applies them.
+    --noise <number>
+        The noise's standard deviation in levels of 255, such as 2; measured from the picture when left out.
+    --method <wiener>, default wiener
+        How the blur is undone: wiener divides by the blur's spectrum, holding back where noise would be amplified.
+    --color-space <encoded|linear>, default linear
+        Where the blur is undone: linear for a lens or a moving camera, encoded for a blur applied to stored values.
 ```
 
 ## deskew
