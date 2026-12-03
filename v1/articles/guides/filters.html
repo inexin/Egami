@@ -156,6 +156,10 @@ using Raster embossed = photo.Derive(ops =&gt; ops.Convolve(emboss, EdgeMode.Cla
 <td>Crimmins' speckle removal, as ImageMagick's -despeckle</td>
 </tr>
 <tr>
+<td><code>Deblur(psf, options)</code></td>
+<td>Undoes a blur of known shape: soft focus, an out-of-focus lens, camera shake, or a blur Egami applied</td>
+</tr>
+<tr>
 <td><code>Inpaint(mask, options)</code></td>
 <td>Fills the pixels a mask covers from those around them (scratches, wires, text, blemishes), or with patches of the picture (objects)</td>
 </tr>
@@ -192,7 +196,33 @@ color difference is the root-mean-square difference of red, green and blue on 0.
 ImageMagick's <code>-bilateral-blur</code> means, with its intensity sigma 255 times <code>rangeSigma</code>.</p>
 <pre><code class="lang-csharp">// Smooth skin or sky while keeping edges: neighbours count less the more their color differs (0.1 on the 0..1 scale).
 using Raster smooth = photo.Derive(ops =&gt; ops.BilateralBlur(spatialSigma: 4, rangeSigma: 0.1f), Ct);
-</code></pre><h2 id="inpainting">Inpainting</h2>
+</code></pre><h2 id="deblurring">Deblurring</h2>
+<p><code>Deblur</code> undoes a blur whose shape is known: its <code>PointSpread</code>, where the light of one point landed. <code>PointSpread.Gaussian(sigma)</code>
+is soft focus and the very kernel <code>Blur(sigma)</code> uses; <code>Disc(radius, blades, rotation)</code> is an out-of-focus lens, the aperture
+<code>LensBlur</code> uses; <code>Motion(length, angle)</code> is camera shake along a line, a streak through the point with <code>MotionBlur</code>'s angles
+(clockwise from the x axis, y down); and <code>FromMotionBlur</code> and <code>FromKernel</code> give exactly what <code>MotionBlur</code> and <code>Convolve</code> did, so
+Egami can undo its own blurs. A spread reaches at most 40 pixels from its point. Deblurring does not find the blur for you, and a
+blur that changes across the picture is undone as one blur everywhere.</p>
+<pre><code class="lang-csharp">// Undo camera shake: a 15-pixel streak at 30°, clockwise from the x axis. The noise is measured from the picture.
+photo.Apply(ops =&gt; ops.Deblur(PointSpread.Motion(15, 30)), Ct);
+
+// Undo a blur Egami applied itself, with its own spread, the noise given and in the blur's own color space.
+using Raster soft = photo.Derive(ops =&gt; ops.Blur(2), Ct);
+soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);
+</code></pre>
+<p><code>DeblurMethod.Wiener</code> is Wiener's filter (1949): it divides the picture's spectrum by the blur's, and holds back where the blur
+left less detail than there is noise, so noise is not amplified without bound. It takes the sharp picture's spectrum to fall as
+1 / f², as photographs' do, at the level the blurred picture's own gradients imply, and the noise as even across frequencies, its
+standard deviation <code>DeblurOptions.Noise</code> on the 0..1 scale of the stored values, or measured from the picture by Immerkær's
+method (1996) when left <code>null</code>. Giving more noise than there is holds the result back toward the blurred picture's own detail;
+giving less sharpens more and lets noise and ringing through.</p>
+<p>It runs by FFT on tiles of 64 to 1024 values, laid out from the picture's corner, so its cost does not grow with the blur and the
+result is the same on any number of threads. Past the picture's edges each tile reads the picture mirrored; for a spread that is
+not its own mirror image, such as a slanted streak, the band along the edges blends toward the picture blurred once more, so the
+edges don't ring. Like <code>LensBlur</code> it works in linear light by default, as lenses and moving cameras blur light; use
+<code>ColorSpace.Encoded</code> to undo a blur that was applied to stored values, such as <code>Blur</code>'s default. Values are premultiplied, alpha
+included, and the result is clamped. On the command line it is the <code>deblur</code> step: <code>egami run in.jpg deblur --motion 15,30 + save out.jpg</code>, with <code>--gaussian</code>, <code>--disc</code>, or <code>--kernel</code> and a picture or text file of the spread, and <code>--noise</code> in levels of 255.</p>
+<h2 id="inpainting">Inpainting</h2>
 <p><code>Inpaint</code> fills the pixels a <code>Mask</code> covers from the pixels around them, so a scratch, a wire, a date stamp or a blemish
 disappears and the lines and shading around it carry on through. <code>InpaintMethod.Fast</code> is Telea's fast marching method (2004): the
 hole fills from its edge inward, each pixel from the known pixels within <code>Radius</code>, weighted toward those nearest it and along the

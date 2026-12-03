@@ -130,6 +130,12 @@ DOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table 
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Operations.DeblurOptions.html">DeblurOptions</a></dt>
+      <dd><p>The method and noise of <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_">Deblur(PointSpread, DeblurOptions?)</a>. The defaults run Wiener's filter in
+linear light with the noise measured from the picture.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Operations.DistantLight.html">DistantLight</a></dt>
       <dd><p>A light infinitely far away, shining from one direction on every pixel, as SVG's feDistantLight. The direction toward the light
 is (cos <a class="xref" href="Egami.Operations.DistantLight.html#Egami_Operations_DistantLight_Azimuth">Azimuth</a> · cos <a class="xref" href="Egami.Operations.DistantLight.html#Egami_Operations_DistantLight_Elevation">Elevation</a>, sin <a class="xref" href="Egami.Operations.DistantLight.html#Egami_Operations_DistantLight_Azimuth">Azimuth</a> · cos <a class="xref" href="Egami.Operations.DistantLight.html#Egami_Operations_DistantLight_Elevation">Elevation</a>,
@@ -182,6 +188,15 @@ one with <a class="xref" href="Egami.Operations.CubeFile.html#Egami_Operations_C
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Operations.PointLight.html">PointLight</a></dt>
       <dd><p>A light at one point, shining in every direction, as SVG's fePointLight and Skia's PointLit factories.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Operations.PointSpread.html">PointSpread</a></dt>
+      <dd><p>A point spread function: where the light of one point lands once a picture is blurred, as shares of the point's light around
+it that add up to 1. <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_">Deblur(PointSpread, DeblurOptions?)</a> undoes the blur it describes. Make one for
+the blur a picture went through: <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Gaussian_System_Single_">Gaussian(float)</a> for soft focus, <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Disc_System_Single_System_Int32_System_Single_">Disc(float, int, float)</a> for an
+out-of-focus lens, <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Motion_System_Single_System_Single_">Motion(float, float)</a> for camera shake along a line, or <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromMotionBlur_System_Single_System_Single_System_Single_System_Boolean_">FromMotionBlur(float, float, float, bool)</a> and
+<a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromKernel_Egami_Operations_ConvolutionKernel_">FromKernel(ConvolutionKernel)</a> for exactly what Egami's own <code>MotionBlur</code> and <code>Convolve</code> did.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -350,6 +365,11 @@ The values are fixed: they never change between releases.</p>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Operations.ContrastInvert.html">ContrastInvert</a></dt>
       <dd><p>How <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_HighContrast_System_Boolean_Egami_Operations_ContrastInvert_System_Single_">HighContrast(bool, ContrastInvert, float)</a> inverts, as Skia's high-contrast filter does.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Operations.DeblurMethod.html">DeblurMethod</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_">Deblur(PointSpread, DeblurOptions?)</a> undoes a blur.</p>
 </dd>
     </dl>
     <dl class="jumplist">

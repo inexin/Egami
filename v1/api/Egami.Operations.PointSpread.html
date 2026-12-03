@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class PointSpread | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class PointSpread | Egami ">
+      
+      <meta name="description" content="A point spread function: where the light of one point lands once a picture is blurred, as shares of the point&#39;s light around it that add up to 1.  undoes the blur it describes. Make one for the blur a picture went through:  for soft focus,  for an out-of-focus lens,  for camera shake along a line, or  and  for exactly what Egami&#39;s own MotionBlur and Convolve did.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Operations_PointSpread.md&amp;value=---%0Auid%3A%20Egami.Operations.PointSpread%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Operations.PointSpread">
+
+
+
+  <h1 id="Egami_Operations_PointSpread" data-uid="Egami.Operations.PointSpread" class="text-break">
+Class PointSpread  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L15"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Operations.html">Operations</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A point spread function: where the light of one point lands once a picture is blurred, as shares of the point's light around
+it that add up to 1. <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_">Deblur(PointSpread, DeblurOptions?)</a> undoes the blur it describes. Make one for
+the blur a picture went through: <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Gaussian_System_Single_">Gaussian(float)</a> for soft focus, <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Disc_System_Single_System_Int32_System_Single_">Disc(float, int, float)</a> for an
+out-of-focus lens, <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Motion_System_Single_System_Single_">Motion(float, float)</a> for camera shake along a line, or <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromMotionBlur_System_Single_System_Single_System_Single_System_Boolean_">FromMotionBlur(float, float, float, bool)</a> and
+<a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromKernel_Egami_Operations_ConvolutionKernel_">FromKernel(ConvolutionKernel)</a> for exactly what Egami's own <code>MotionBlur</code> and <code>Convolve</code> did.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class PointSpread</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">PointSpread</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Operations_PointSpread_examples">Examples</h2>
+  <pre><code class="lang-csharp">// Undo camera shake: a 15-pixel streak at 30°, clockwise from the x axis. The noise is measured from the picture.
+photo.Apply(ops =&gt; ops.Deblur(PointSpread.Motion(15, 30)), Ct);
+
+// Undo a blur Egami applied itself, with its own spread, the noise given and in the blur's own color space.
+using Raster soft = photo.Derive(ops =&gt; ops.Blur(2), Ct);
+soft.Apply(ops =&gt; ops.Deblur(PointSpread.Gaussian(2), new DeblurOptions { Noise = 1f / 255, ColorSpace = ColorSpace.Encoded }), Ct);</code></pre>
+
+
+
+
+  <h2 class="section" id="fields">Fields
+</h2>
+
+
+
+  <h3 id="Egami_Operations_PointSpread_MaxRadius" data-uid="Egami.Operations.PointSpread.MaxRadius">
+  MaxRadius
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L18"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>How far, in pixels across or down, a point may spread: <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Radius">Radius</a> is at most this.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public const int MaxRadius = 40</code></pre>
+  </div>
+
+
+
+
+  <h4 class="section">Field Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Operations_PointSpread_Item_" data-uid="Egami.Operations.PointSpread.Item*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_Item_System_Int32_System_Int32_" data-uid="Egami.Operations.PointSpread.Item(System.Int32,System.Int32)">
+  this[int, int]
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L41"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the share of the point's light that lands <code class="paramref">x</code> pixels right of it and <code class="paramref">y</code> pixels below it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float this[int x, int y] { get; }</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>x</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The offset across, positive to the right.</p>
+</dd>
+    <dt><code>y</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The offset down, positive downward.</p>
+</dd>
+  </dl>
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The share, 0 beyond <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Radius">Radius</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Operations_PointSpread_Radius_" data-uid="Egami.Operations.PointSpread.Radius*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_Radius" data-uid="Egami.Operations.PointSpread.Radius">
+  Radius
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L29"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how far from the point its light reaches, in pixels across or down; the spread fits a (2 · radius + 1) square.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Radius { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Operations_PointSpread_Disc_" data-uid="Egami.Operations.PointSpread.Disc*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_Disc_System_Single_System_Int32_System_Single_" data-uid="Egami.Operations.PointSpread.Disc(System.Single,System.Int32,System.Single)">
+  Disc(float, int, float)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L91"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The spread of an out-of-focus lens: an antialiased disc, or a regular polygon of 5 to 12 blades, of radius
+<code class="paramref">radius</code> pixels, the same aperture <code>RasterOps.LensBlur</code> uses.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PointSpread Disc(float radius, int blades = 0, float rotation = 0)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>radius</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The aperture's radius in pixels, above 0 and at most 40.</p>
+</dd>
+    <dt><code>blades</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>0 for a disc, or 5 to 12 for a polygon.</p>
+</dd>
+    <dt><code>rotation</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The polygon's turn in degrees, clockwise; at 0 one corner points straight up.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Operations.PointSpread.html">PointSpread</a></dt>
+    <dd><p>The spread.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The radius is not above 0 or is above 40, the blades are not 0 or 5 to 12, or the rotation is not finite.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Operations_PointSpread_FromKernel_" data-uid="Egami.Operations.PointSpread.FromKernel*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_FromKernel_Egami_Operations_ConvolutionKernel_" data-uid="Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKernel)">
+  FromKernel(ConvolutionKernel)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L231"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The spread of <code>RasterOps.Convolve(kernel)</code>: each weight divided by the kernel's divisor, so Egami can undo a blur
+it applied with a kernel. The weights must not be negative; they are scaled to add up to 1, so a kernel that also brightens
+or darkens is undone as a blur only. The kernel's offset is ignored.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PointSpread FromKernel(ConvolutionKernel kernel)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>kernel</code> <a class="xref" href="Egami.Operations.ConvolutionKernel.html">ConvolutionKernel</a></dt>
+    <dd><p>The kernel, at most 81 on a side.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Operations.PointSpread.html">PointSpread</a></dt>
+    <dd><p>The spread.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">kernel</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The kernel is wider or taller than 81, or a weight over the divisor is negative, or they add up to 0.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Operations_PointSpread_FromMotionBlur_" data-uid="Egami.Operations.PointSpread.FromMotionBlur*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_FromMotionBlur_System_Single_System_Single_System_Single_System_Boolean_" data-uid="Egami.Operations.PointSpread.FromMotionBlur(System.Single,System.Single,System.Single,System.Boolean)">
+  FromMotionBlur(float, float, float, bool)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L182"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The spread of <code>RasterOps.MotionBlur(radius, sigma, angle, centered)</code>: the same samples and weights, so Egami can undo
+its own motion blur. Its streak, 2⌈radius⌉ pixels long, must stay within <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_MaxRadius">MaxRadius</a> of the point.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PointSpread FromMotionBlur(float radius, float sigma, float angle, bool centered = false)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>radius</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>MotionBlur's radius: half the streak's length in pixels, from 0 (no blur).</p>
+</dd>
+    <dt><code>sigma</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>How fast the weights fall along the streak, above 0.</p>
+</dd>
+    <dt><code>angle</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The direction in degrees, clockwise from the x axis (y points down).</p>
+</dd>
+    <dt><code>centered</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether the streak runs both ways from the pixel.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Operations.PointSpread.html">PointSpread</a></dt>
+    <dd><p>The spread.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>An argument is not finite or out of range, or the streak reaches past 40 pixels.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Operations_PointSpread_Gaussian_" data-uid="Egami.Operations.PointSpread.Gaussian*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_Gaussian_System_Single_" data-uid="Egami.Operations.PointSpread.Gaussian(System.Single)">
+  Gaussian(float)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The spread of a Gaussian blur of standard deviation <code class="paramref">sigma</code> pixels: the same weights, to 3σ, that
+<code>RasterOps.Blur(sigma)</code> uses, so a picture blurred with <code>Blur</code> is undone with this.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PointSpread Gaussian(float sigma)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>sigma</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The standard deviation in pixels, above 0 and at most 13 (3σ within <a class="xref" href="Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_MaxRadius">MaxRadius</a>).</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Operations.PointSpread.html">PointSpread</a></dt>
+    <dd><p>The spread.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">sigma</code> is not above 0 or is above 13.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Operations_PointSpread_Motion_" data-uid="Egami.Operations.PointSpread.Motion*"></a>
+
+  <h3 id="Egami_Operations_PointSpread_Motion_System_Single_System_Single_" data-uid="Egami.Operations.PointSpread.Motion(System.Single,System.Single)">
+  Motion(float, float)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The spread of a camera moving in a straight line during the exposure: a streak <code class="paramref">length</code> pixels long
+through the point, centered on it, along <code class="paramref">angle</code>, its light spread evenly and antialiased.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PointSpread Motion(float length, float angle)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>length</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The streak's length in pixels, from 0 (no blur) to 80.</p>
+</dd>
+    <dt><code>angle</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The direction in degrees, clockwise from the x axis (y points down), as <code>RasterOps.MotionBlur</code> takes it.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Operations.PointSpread.html">PointSpread</a></dt>
+    <dd><p>The spread.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The length is negative or above 80, or the angle is not finite.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/PointSpread.cs/#L15" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

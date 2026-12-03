@@ -12611,6 +12611,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Operations.DeblurMethod.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Operations.DeblurMethod.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Operations.DeblurMethod",
+      "Summary": "<p sourcefile=\"api/Egami.Operations.DeblurMethod.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread%2cEgami.Operations.DeblurOptions)\" data-throw-if-not-resolved=\"false\"></xref> undoes a blur.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Operations.DeblurOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Operations.DeblurOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Operations.DeblurOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Operations.DeblurOptions.yml\" sourcestartlinenumber=\"1\">The method and noise of <xref href=\"Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread%2cEgami.Operations.DeblurOptions)\" data-throw-if-not-resolved=\"false\"></xref>. The defaults run Wiener's filter in\nlinear light with the noise measured from the picture.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Operations.DespillColor.yml",
       "output": {
         ".html": {
@@ -12986,6 +13014,20 @@
       "IsMRef": true,
       "Title": "Egami.Operations.PointLight",
       "Summary": "<p sourcefile=\"api/Egami.Operations.PointLight.yml\" sourcestartlinenumber=\"1\">A light at one point, shining in every direction, as SVG's fePointLight and Skia's PointLit factories.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Operations.PointSpread.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Operations.PointSpread.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Operations.PointSpread",
+      "Summary": "<p sourcefile=\"api/Egami.Operations.PointSpread.yml\" sourcestartlinenumber=\"1\">A point spread function: where the light of one point lands once a picture is blurred, as shares of the point's light around\nit that add up to 1. <xref href=\"Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread%2cEgami.Operations.DeblurOptions)\" data-throw-if-not-resolved=\"false\"></xref> undoes the blur it describes. Make one for\nthe blur a picture went through: <xref href=\"Egami.Operations.PointSpread.Gaussian(System.Single)\" data-throw-if-not-resolved=\"false\"></xref> for soft focus, <xref href=\"Egami.Operations.PointSpread.Disc(System.Single%2cSystem.Int32%2cSystem.Single)\" data-throw-if-not-resolved=\"false\"></xref> for an\nout-of-focus lens, <xref href=\"Egami.Operations.PointSpread.Motion(System.Single%2cSystem.Single)\" data-throw-if-not-resolved=\"false\"></xref> for camera shake along a line, or <xref href=\"Egami.Operations.PointSpread.FromMotionBlur(System.Single%2cSystem.Single%2cSystem.Single%2cSystem.Boolean)\" data-throw-if-not-resolved=\"false\"></xref> and\n<xref href=\"Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKernel)\" data-throw-if-not-resolved=\"false\"></xref> for exactly what Egami's own <code>MotionBlur</code> and <code>Convolve</code> did.</p>\n"
     },
     {
       "type": "ManagedReference",

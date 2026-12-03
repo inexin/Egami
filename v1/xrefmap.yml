@@ -76093,6 +76093,76 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.CubeFile.Write
   nameWithType: CubeFile.Write
+- uid: Egami.Operations.DeblurMethod
+  name: DeblurMethod
+  href: api/Egami.Operations.DeblurMethod.html
+  commentId: T:Egami.Operations.DeblurMethod
+  fullName: Egami.Operations.DeblurMethod
+  nameWithType: DeblurMethod
+- uid: Egami.Operations.DeblurMethod.Wiener
+  name: Wiener
+  href: api/Egami.Operations.DeblurMethod.html#Egami_Operations_DeblurMethod_Wiener
+  commentId: F:Egami.Operations.DeblurMethod.Wiener
+  fullName: Egami.Operations.DeblurMethod.Wiener
+  nameWithType: DeblurMethod.Wiener
+- uid: Egami.Operations.DeblurOptions
+  name: DeblurOptions
+  href: api/Egami.Operations.DeblurOptions.html
+  commentId: T:Egami.Operations.DeblurOptions
+  fullName: Egami.Operations.DeblurOptions
+  nameWithType: DeblurOptions
+- uid: Egami.Operations.DeblurOptions.ColorSpace
+  name: ColorSpace
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_ColorSpace
+  commentId: P:Egami.Operations.DeblurOptions.ColorSpace
+  fullName: Egami.Operations.DeblurOptions.ColorSpace
+  nameWithType: DeblurOptions.ColorSpace
+- uid: Egami.Operations.DeblurOptions.ColorSpace*
+  name: ColorSpace
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_ColorSpace_
+  commentId: Overload:Egami.Operations.DeblurOptions.ColorSpace
+  isSpec: "True"
+  fullName: Egami.Operations.DeblurOptions.ColorSpace
+  nameWithType: DeblurOptions.ColorSpace
+- uid: Egami.Operations.DeblurOptions.Default
+  name: Default
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Default
+  commentId: P:Egami.Operations.DeblurOptions.Default
+  fullName: Egami.Operations.DeblurOptions.Default
+  nameWithType: DeblurOptions.Default
+- uid: Egami.Operations.DeblurOptions.Default*
+  name: Default
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Default_
+  commentId: Overload:Egami.Operations.DeblurOptions.Default
+  isSpec: "True"
+  fullName: Egami.Operations.DeblurOptions.Default
+  nameWithType: DeblurOptions.Default
+- uid: Egami.Operations.DeblurOptions.Method
+  name: Method
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Method
+  commentId: P:Egami.Operations.DeblurOptions.Method
+  fullName: Egami.Operations.DeblurOptions.Method
+  nameWithType: DeblurOptions.Method
+- uid: Egami.Operations.DeblurOptions.Method*
+  name: Method
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Method_
+  commentId: Overload:Egami.Operations.DeblurOptions.Method
+  isSpec: "True"
+  fullName: Egami.Operations.DeblurOptions.Method
+  nameWithType: DeblurOptions.Method
+- uid: Egami.Operations.DeblurOptions.Noise
+  name: Noise
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Noise
+  commentId: P:Egami.Operations.DeblurOptions.Noise
+  fullName: Egami.Operations.DeblurOptions.Noise
+  nameWithType: DeblurOptions.Noise
+- uid: Egami.Operations.DeblurOptions.Noise*
+  name: Noise
+  href: api/Egami.Operations.DeblurOptions.html#Egami_Operations_DeblurOptions_Noise_
+  commentId: Overload:Egami.Operations.DeblurOptions.Noise
+  isSpec: "True"
+  fullName: Egami.Operations.DeblurOptions.Noise
+  nameWithType: DeblurOptions.Noise
 - uid: Egami.Operations.DespillColor
   name: DespillColor
   href: api/Egami.Operations.DespillColor.html
@@ -77930,6 +78000,127 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.PointLight.Position
   nameWithType: PointLight.Position
+- uid: Egami.Operations.PointSpread
+  name: PointSpread
+  href: api/Egami.Operations.PointSpread.html
+  commentId: T:Egami.Operations.PointSpread
+  fullName: Egami.Operations.PointSpread
+  nameWithType: PointSpread
+- uid: Egami.Operations.PointSpread.Disc(System.Single,System.Int32,System.Single)
+  name: Disc(float, int, float)
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Disc_System_Single_System_Int32_System_Single_
+  commentId: M:Egami.Operations.PointSpread.Disc(System.Single,System.Int32,System.Single)
+  name.vb: Disc(Single, Integer, Single)
+  fullName: Egami.Operations.PointSpread.Disc(float, int, float)
+  fullName.vb: Egami.Operations.PointSpread.Disc(Single, Integer, Single)
+  nameWithType: PointSpread.Disc(float, int, float)
+  nameWithType.vb: PointSpread.Disc(Single, Integer, Single)
+- uid: Egami.Operations.PointSpread.Disc*
+  name: Disc
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Disc_
+  commentId: Overload:Egami.Operations.PointSpread.Disc
+  isSpec: "True"
+  fullName: Egami.Operations.PointSpread.Disc
+  nameWithType: PointSpread.Disc
+- uid: Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKernel)
+  name: FromKernel(ConvolutionKernel)
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromKernel_Egami_Operations_ConvolutionKernel_
+  commentId: M:Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKernel)
+  fullName: Egami.Operations.PointSpread.FromKernel(Egami.Operations.ConvolutionKernel)
+  nameWithType: PointSpread.FromKernel(ConvolutionKernel)
+- uid: Egami.Operations.PointSpread.FromKernel*
+  name: FromKernel
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromKernel_
+  commentId: Overload:Egami.Operations.PointSpread.FromKernel
+  isSpec: "True"
+  fullName: Egami.Operations.PointSpread.FromKernel
+  nameWithType: PointSpread.FromKernel
+- uid: Egami.Operations.PointSpread.FromMotionBlur(System.Single,System.Single,System.Single,System.Boolean)
+  name: FromMotionBlur(float, float, float, bool)
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromMotionBlur_System_Single_System_Single_System_Single_System_Boolean_
+  commentId: M:Egami.Operations.PointSpread.FromMotionBlur(System.Single,System.Single,System.Single,System.Boolean)
+  name.vb: FromMotionBlur(Single, Single, Single, Boolean)
+  fullName: Egami.Operations.PointSpread.FromMotionBlur(float, float, float, bool)
+  fullName.vb: Egami.Operations.PointSpread.FromMotionBlur(Single, Single, Single, Boolean)
+  nameWithType: PointSpread.FromMotionBlur(float, float, float, bool)
+  nameWithType.vb: PointSpread.FromMotionBlur(Single, Single, Single, Boolean)
+- uid: Egami.Operations.PointSpread.FromMotionBlur*
+  name: FromMotionBlur
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_FromMotionBlur_
+  commentId: Overload:Egami.Operations.PointSpread.FromMotionBlur
+  isSpec: "True"
+  fullName: Egami.Operations.PointSpread.FromMotionBlur
+  nameWithType: PointSpread.FromMotionBlur
+- uid: Egami.Operations.PointSpread.Gaussian(System.Single)
+  name: Gaussian(float)
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Gaussian_System_Single_
+  commentId: M:Egami.Operations.PointSpread.Gaussian(System.Single)
+  name.vb: Gaussian(Single)
+  fullName: Egami.Operations.PointSpread.Gaussian(float)
+  fullName.vb: Egami.Operations.PointSpread.Gaussian(Single)
+  nameWithType: PointSpread.Gaussian(float)
+  nameWithType.vb: PointSpread.Gaussian(Single)
+- uid: Egami.Operations.PointSpread.Gaussian*
+  name: Gaussian
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Gaussian_
+  commentId: Overload:Egami.Operations.PointSpread.Gaussian
+  isSpec: "True"
+  fullName: Egami.Operations.PointSpread.Gaussian
+  nameWithType: PointSpread.Gaussian
+- uid: Egami.Operations.PointSpread.Item(System.Int32,System.Int32)
+  name: this[int, int]
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Item_System_Int32_System_Int32_
+  commentId: P:Egami.Operations.PointSpread.Item(System.Int32,System.Int32)
+  name.vb: this[](Integer, Integer)
+  fullName: Egami.Operations.PointSpread.this[int, int]
+  fullName.vb: Egami.Operations.PointSpread.this[](Integer, Integer)
+  nameWithType: PointSpread.this[int, int]
+  nameWithType.vb: PointSpread.this[](Integer, Integer)
+- uid: Egami.Operations.PointSpread.Item*
+  name: this
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Item_
+  commentId: Overload:Egami.Operations.PointSpread.Item
+  isSpec: "True"
+  name.vb: this[]
+  fullName: Egami.Operations.PointSpread.this
+  fullName.vb: Egami.Operations.PointSpread.this[]
+  nameWithType: PointSpread.this
+  nameWithType.vb: PointSpread.this[]
+- uid: Egami.Operations.PointSpread.MaxRadius
+  name: MaxRadius
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_MaxRadius
+  commentId: F:Egami.Operations.PointSpread.MaxRadius
+  fullName: Egami.Operations.PointSpread.MaxRadius
+  nameWithType: PointSpread.MaxRadius
+- uid: Egami.Operations.PointSpread.Motion(System.Single,System.Single)
+  name: Motion(float, float)
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Motion_System_Single_System_Single_
+  commentId: M:Egami.Operations.PointSpread.Motion(System.Single,System.Single)
+  name.vb: Motion(Single, Single)
+  fullName: Egami.Operations.PointSpread.Motion(float, float)
+  fullName.vb: Egami.Operations.PointSpread.Motion(Single, Single)
+  nameWithType: PointSpread.Motion(float, float)
+  nameWithType.vb: PointSpread.Motion(Single, Single)
+- uid: Egami.Operations.PointSpread.Motion*
+  name: Motion
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Motion_
+  commentId: Overload:Egami.Operations.PointSpread.Motion
+  isSpec: "True"
+  fullName: Egami.Operations.PointSpread.Motion
+  nameWithType: PointSpread.Motion
+- uid: Egami.Operations.PointSpread.Radius
+  name: Radius
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Radius
+  commentId: P:Egami.Operations.PointSpread.Radius
+  fullName: Egami.Operations.PointSpread.Radius
+  nameWithType: PointSpread.Radius
+- uid: Egami.Operations.PointSpread.Radius*
+  name: Radius
+  href: api/Egami.Operations.PointSpread.html#Egami_Operations_PointSpread_Radius_
+  commentId: Overload:Egami.Operations.PointSpread.Radius
+  isSpec: "True"
+  fullName: Egami.Operations.PointSpread.Radius
+  nameWithType: PointSpread.Radius
 - uid: Egami.Operations.RasterOps
   name: RasterOps
   href: api/Egami.Operations.RasterOps.html
@@ -78413,6 +78604,22 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.RasterOps.Crop
   nameWithType: RasterOps.Crop
+- uid: Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread,Egami.Operations.DeblurOptions)
+  name: Deblur(PointSpread, DeblurOptions?)
+  href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_Egami_Operations_PointSpread_Egami_Operations_DeblurOptions_
+  commentId: M:Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread,Egami.Operations.DeblurOptions)
+  name.vb: Deblur(PointSpread, DeblurOptions)
+  fullName: Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread, Egami.Operations.DeblurOptions?)
+  fullName.vb: Egami.Operations.RasterOps.Deblur(Egami.Operations.PointSpread, Egami.Operations.DeblurOptions)
+  nameWithType: RasterOps.Deblur(PointSpread, DeblurOptions?)
+  nameWithType.vb: RasterOps.Deblur(PointSpread, DeblurOptions)
+- uid: Egami.Operations.RasterOps.Deblur*
+  name: Deblur
+  href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deblur_
+  commentId: Overload:Egami.Operations.RasterOps.Deblur
+  isSpec: "True"
+  fullName: Egami.Operations.RasterOps.Deblur
+  nameWithType: RasterOps.Deblur
 - uid: Egami.Operations.RasterOps.Deskew(System.Single,System.Nullable{Egami.Pixels.Rgba8},System.Boolean,Egami.Operations.ResampleFilter)
   name: Deskew(float, Rgba8?, bool, ResampleFilter)
   href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Deskew_System_Single_System_Nullable_Egami_Pixels_Rgba8__System_Boolean_Egami_Operations_ResampleFilter_
