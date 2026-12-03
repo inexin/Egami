@@ -188,6 +188,10 @@ Variable subsets.
   activity never becomes `Activity.Current`; a call that throws marks it failed, and a session never disposed ends as
   `egami.not_disposed`. The decoders and encoders inside `Load`, `Save` and `Transcode` start none, and nothing is started or
   allocated while nobody listens.
+- Tracing covers operation chains: `Apply` and `Derive` start one `Egami.Apply` or `Egami.Derive` activity on the "Egami"
+  source per chain, tagged with the planned steps (`egami.steps`, and `egami.chain` such as `Resize Flip`), the size before and
+  after, the frames and the pixel type, with an `egami.step` event giving each step's time over every frame. A transcode tags
+  its chain on its `Egami.Transcode`. Nothing is timed or allocated while nobody listens.
 - Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
   chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
   affected.
