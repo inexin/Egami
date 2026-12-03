@@ -145,6 +145,12 @@ Variable subsets.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
+- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents and indirect ones
+  loaded from a path load as `Gray8` (black 0, white 255), from bilevel masks coded by JB2 (with refinement and shared shape
+  dictionaries through INCL) or MMR. `Raster.Probe` gives the page count, resolution and orientation; `DjVuReaderOptions.Page`
+  picks a page and `DjVuDetails` describes it. Colour layers (IW44, JPEG, JPEG 2000) are not read yet: such pages throw
+  `UnsupportedFormatException`, or a lenient read loads the mask with a `DjVu.ColorLayersSkipped` warning. Every page of the
+  test corpus matches DjVuLibre's ddjvu bit for bit.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
