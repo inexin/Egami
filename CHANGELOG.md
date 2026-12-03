@@ -29,6 +29,11 @@ CorelDRAW drawings.
   RGB, CMYK (through colour management, the file's profile or FOGRA39), grey, HSB, HLS, YIQ and Lab; a palette colour without
   a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 1 to 6 files throw an
   `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
+- CMX files (`.cmx`, Corel Presentation Exchange) load with `VectorDrawing.Load` too (`VectorDrawingKind.Cmx`): 16-bit and
+  32-bit, little- and big-endian, and CorelDRAW 7's packed clip art (`CDRX`). Pages draw their layers and groups,
+  rectangles, ellipses, arcs and curves, uniform, fountain, two-colour and bitmap fills, a uniform transparency lens,
+  outlines, bitmaps and the thumbnail; text, clipping and other lenses are warnings. `VectorFormat.Cmx` registers them as an
+  image format, and `egami` reads `.cmx` inputs.
 - Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
 
 ## Egami.Fonts 1.6.0 (unreleased)

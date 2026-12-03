@@ -69,6 +69,17 @@ internal sealed class CdrImage
     {
         uint id = data.U32();
         data.Skip(data.Version >= 700 ? 36 : 32);
+        return (id, ReadBlock(ref data, colors, context));
+    }
+
+    /// <summary>
+    /// Reads Corel's raster block (8.1), which CDR <c>bmp </c> records and CMX images (cmx-format-note.md, 7.2) share: <c>RI</c>,
+    /// its header, the palette and the pixels, and perhaps an alpha mask after them.
+    /// </summary>
+    /// <exception cref="CdrTruncatedException">The block ends early.</exception>
+    /// <exception cref="NotSupportedException">The image's pixel layout is one this reader does not decode.</exception>
+    public static CdrImage ReadBlock(ref CdrData data, CdrColors colors, EgamiContext context)
+    {
         ReadOnlySpan<byte> header = data.Bytes(14);
         if (header[0] != 'R' || header[1] != 'I')
         {
@@ -127,7 +138,7 @@ internal sealed class CdrImage
                 }
             }
 
-            return (id, new CdrImage(w, h) { Bits = bits });
+            return new CdrImage(w, h) { Bits = bits };
         }
 
         int bytesPerPixel = model == 5 || palette is not null ? 1 : bpp switch { 24 => 3, 32 => 4, _ => 0 };
@@ -214,12 +225,12 @@ internal sealed class CdrImage
                 if (!any)
                 {
                     raster.Dispose();
-                    return (id, new CdrImage(w, h) { Raster = null, Bits = null });
+                    return new CdrImage(w, h) { Raster = null, Bits = null };
                 }
             }
         }
 
-        return (id, new CdrImage(w, h) { Raster = raster });
+        return new CdrImage(w, h) { Raster = raster };
     }
 
     /// <summary>A pixel value of an image's colour model as a colour (8.1's model table).</summary>

@@ -35,6 +35,6 @@ Options:
   --raw-no-profile                     Leave out the camera profile's look (HueSatMap, LookTable and tone curve).
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
-  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr) to draw, from 1 (the first by default).
-  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 

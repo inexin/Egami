@@ -146,7 +146,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>The thumbnail of a <c>DISP</c> record (1.6): a Windows DIB after 4 bytes, made a BMP file and read.</summary>
-    private Raster<Rgba8>? Thumbnail(ReadOnlySpan<byte> record)
+    internal Raster<Rgba8>? Thumbnail(ReadOnlySpan<byte> record)
     {
         if (record.Length < 4 + 40)
         {
@@ -362,7 +362,7 @@ internal sealed partial class CdrReader
         (MathF.Sqrt((m.M11 * m.M11) + (m.M12 * m.M12)), MathF.Sqrt((m.M21 * m.M21) + (m.M22 * m.M22)));
 
     /// <summary>An outline as a stroke in points (6.2), or null for none.</summary>
-    private OdgStroke? Stroke(CdrOutline? outline, Matrix3x2 matrix)
+    internal OdgStroke? Stroke(CdrOutline? outline, Matrix3x2 matrix)
     {
         if (outline is null || (outline.Flags & 0x01) != 0)
         {
@@ -424,7 +424,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>A fill as an ODF-like fill look over the object's bounds on the page (points).</summary>
-    private OdgFillLook? FillLook(CdrFill fill, CdrNode obj, Matrix3x2 matrix, RectF box, float opacity)
+    internal OdgFillLook? FillLook(CdrFill fill, CdrNode? obj, Matrix3x2 matrix, RectF box, float opacity)
     {
         OdgFill? result = fill switch
         {
@@ -499,7 +499,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>The tile's size in points on the page, and where tiles start.</summary>
-    private static (Vector2 Size, Vector2 Offset)? Tile(CdrTile tile, CdrNode obj, Matrix3x2 matrix, RectF box)
+    private static (Vector2 Size, Vector2 Offset)? Tile(CdrTile tile, CdrNode? obj, Matrix3x2 matrix, RectF box)
     {
         Vector2 size = tile.Relative
             ? new Vector2((float)(tile.Width * box.Width), (float)(tile.Height * box.Height))
@@ -517,7 +517,7 @@ internal sealed partial class CdrReader
         }
 
         Vector2 offset = new(tile.OffsetX, -tile.OffsetY);
-        if (Own(obj, "ftil").FirstOrDefault() is { Data.Length: >= 48 } ftil)
+        if (obj is not null && Own(obj, "ftil").FirstOrDefault() is { Data.Length: >= 48 } ftil)
         {
             ReadOnlySpan<byte> m = ftil.Data.Span;
             double tx = BinaryPrimitives.ReadDoubleLittleEndian(m[16..]) / 254000 * 72;
@@ -534,7 +534,7 @@ internal sealed partial class CdrReader
     private static double Fraction(double value) => value - Math.Floor(value);
 
     /// <summary>A two-colour pattern (5.4): the bits tiled, clear bits in the first colour and set bits in the second.</summary>
-    private OdgFill? TwoColor(CdrTwoColorPattern pattern, CdrNode obj, Matrix3x2 matrix, RectF box)
+    private OdgFill? TwoColor(CdrTwoColorPattern pattern, CdrNode? obj, Matrix3x2 matrix, RectF box)
     {
         RgbaF32 foreground = _colors.ToRgb(pattern.Foreground), background = _colors.ToRgb(pattern.Background);
         if (!_patterns.TryGetValue(pattern.Pattern, out (int Width, int Height, byte[] Bits) bits))
@@ -572,7 +572,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>A bitmap pattern, texture (5.5) or vector pattern (5.6), tiled.</summary>
-    private OdgBitmapFill? ImagePattern(CdrImagePattern pattern, CdrNode obj, Matrix3x2 matrix, RectF box)
+    private OdgBitmapFill? ImagePattern(CdrImagePattern pattern, CdrNode? obj, Matrix3x2 matrix, RectF box)
     {
         if (Tile(pattern.Tile, obj, matrix, box) is not { } tile)
         {

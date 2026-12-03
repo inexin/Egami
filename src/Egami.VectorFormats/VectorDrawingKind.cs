@@ -17,4 +17,10 @@ public enum VectorDrawingKind
 
     /// <summary>A CorelDRAW drawing (.cdr, or the .cdt template), from CorelDRAW 7 on: a RIFF file, or a ZIP holding one.</summary>
     Cdr = 3,
+
+    /// <summary>
+    /// A Corel Presentation Exchange drawing (.cmx) of CorelDRAW 5 and later, 16-bit or 32-bit, or a CorelDRAW 7 clip-art file
+    /// that packs one.
+    /// </summary>
+    Cmx = 4,
 }
