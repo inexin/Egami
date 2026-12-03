@@ -135,9 +135,9 @@ internal abstract class ExtendedRows<TNatural, TWork> : RowReader<TNatural>, IWh
             metadata.CodePoints = Metadata.CodePoints;
             metadata.Primaries = Metadata.Primaries;
             metadata.Exif ??= Metadata.Exif?.Copy();
-            foreach (TextEntry entry in Metadata.Text)
+            for (int i = 0; i < Metadata.Text.Count; i++)
             {
-                metadata.Text.Add(entry);
+                metadata.Text.Add(Metadata.Text[i]);
             }
 
             if (!Metadata.Xmp.IsEmpty)

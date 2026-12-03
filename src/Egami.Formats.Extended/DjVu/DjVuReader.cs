@@ -37,7 +37,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         {
             ImageCount = document.Pages.Count,
             Orientation = info.Orientation,
-            HasMetadata = info.Orientation != ImageOrientation.Normal || HasAnnotations(input, document, component, info.Chunks, 0),
+            HasMetadata = info.Orientation != ImageOrientation.Normal || HasAnnotations(document, component, info.Chunks, 0),
         };
     }
 
@@ -158,10 +158,11 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         }
 
         details.Layer = layer;
-        List<KeyValuePair<string, string>> metadata = [];
+        List<KeyValuePair<string, string>>? metadata = null;
         string? xmp = null;
-        if (options.ReadMetadata)
+        if (options.ReadMetadata && HasAnnotations(document, component, info.Chunks, 0))
         {
+            metadata = [];
             Annotations(document, component, info.Chunks, budget, strict, warnings, metadata, ref xmp, 0, []);
         }
 
@@ -293,31 +294,31 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         }
     }
 
-    /// <summary>Returns whether a page, or a shared file it includes, has annotations.</summary>
-    private static bool HasAnnotations(EgamiInput input, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, int depth)
+    /// <summary>
+    /// Returns whether a page, or a shared file it includes, has annotations. The answer is kept on the component, so the pages
+    /// of a document that share one file look into it once, and nothing is allocated for a page without annotations.
+    /// </summary>
+    private static bool HasAnnotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, int depth)
     {
-        if (chunks.Exists(c => c.Id is "ANTa" or "ANTz"))
+        if (owner.Annotated != 0)
         {
-            return true;
+            return owner.Annotated == 2;
         }
 
-        foreach (DjVuChunk chunk in chunks)
+        bool found = chunks.Exists(static c => c.Id is "ANTa" or "ANTz");
+        for (int i = 0; !found && i < chunks.Count; i++)
         {
-            if (chunk.Id != "INCL" || chunk.Length > 4096 || depth >= MaxIncludeDepth)
+            if (chunks[i].Id != "INCL" || depth >= MaxIncludeDepth)
             {
                 continue;
             }
 
             try
             {
-                string id = Encoding.UTF8.GetString(owner.Read(chunk, input)).TrimEnd('\0', '\n', '\r', ' ');
-                if (document.Find(id) is DjVuComponent shared)
+                if (Included(document, owner, chunks[i]) is DjVuComponent shared && shared != owner)
                 {
                     List<DjVuChunk> sharedChunks = shared.Chunks(out string form);
-                    if (form == "DJVI" && HasAnnotations(input, document, shared, sharedChunks, depth + 1))
-                    {
-                        return true;
-                    }
+                    found = form == "DJVI" && HasAnnotations(document, shared, sharedChunks, depth + 1);
                 }
             }
             catch (InvalidDataException)
@@ -325,7 +326,27 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
             }
         }
 
-        return false;
+        owner.Annotated = found ? 2 : 1;
+        return found;
+    }
+
+    /// <summary>Returns the component an INCL chunk names, or null; reads the name on the stack.</summary>
+    private static DjVuComponent? Included(DjVuDocument document, DjVuComponent owner, DjVuChunk chunk)
+    {
+        if (chunk.Length > 4096)
+        {
+            return null;
+        }
+
+        Span<byte> bytes = stackalloc byte[chunk.Length];
+        if (!owner.Bytes.TryRead(chunk.Offset, bytes))
+        {
+            return null;
+        }
+
+        Span<char> chars = stackalloc char[chunk.Length];
+        int count = Encoding.UTF8.GetChars(bytes, chars);
+        return document.Find(chars[..count].TrimEnd("\0\n\r "));
     }
 
     private static DjVuDocument Open(EgamiInput input)
@@ -1120,14 +1141,17 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     {
         private readonly DjVuCompositor _compositor;
 
-        public Rows(EgamiInput input, ReaderOptions options, PageInfo info, DjVuCompositor compositor, DjVuDetails details, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>> metadata, string? xmp)
+        public Rows(EgamiInput input, ReaderOptions options, PageInfo info, DjVuCompositor compositor, DjVuDetails details, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>>? metadata, string? xmp)
             : base(input, options, DjVuFormat.Info, "DjVu", compositor.Width, compositor.Height)
         {
             _compositor = compositor;
             Metadata.FormatDetails = details;
-            foreach ((string key, string value) in metadata)
+            if (metadata is not null)
             {
-                Metadata.Text.Add(new TextEntry(key, value));
+                foreach ((string key, string value) in metadata)
+                {
+                    Metadata.Text.Add(new TextEntry(key, value));
+                }
             }
 
             if (xmp is not null)
