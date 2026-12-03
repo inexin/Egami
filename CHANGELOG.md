@@ -145,12 +145,15 @@ Variable subsets.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
-- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents and indirect ones
-  loaded from a path load as `Gray8` (black 0, white 255), from bilevel masks coded by JB2 (with refinement and shared shape
-  dictionaries through INCL) or MMR. `Raster.Probe` gives the page count, resolution and orientation; `DjVuReaderOptions.Page`
-  picks a page and `DjVuDetails` describes it. Colour layers (IW44, JPEG, JPEG 2000) are not read yet: such pages throw
-  `UnsupportedFormatException`, or a lenient read loads the mask with a `DjVu.ColorLayersSkipped` warning. Every page of the
-  test corpus matches DjVuLibre's ddjvu bit for bit.
+- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents, indirect ones loaded
+  from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44). Masks coded by JB2 (with refinement and shared shape
+  dictionaries through INCL) or MMR; IW44 backgrounds and foregrounds (gray or colour, progressive, any chroma delay, half
+  chroma), FGbz palettes, and JPEG and JPEG 2000 layers through Egami's own decoders, composited and gamma-corrected as ddjvu
+  paints them. A page with a colour layer loads as `Rgb8`, one whose layers are all gray or bilevel as `Gray8`.
+  `ReaderOptions.MinimumSize` paints the page reduced (up to 1/16, the wavelet stopped short), or reads the document's
+  thumbnail when it is big enough. `Raster.Probe` gives the page count, resolution, orientation and pixel type;
+  `DjVuReaderOptions.Page` picks a page and `DjVuDetails` describes it and how its layers are coded. Every page of the test
+  corpus matches DjVuLibre's ddjvu bit for bit, colour pages, backgrounds on their own and thumbnails included.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and

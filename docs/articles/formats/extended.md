@@ -1,7 +1,7 @@
 # Extended formats
 
 Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster,
-XBM, XPM, WBMP, Farbfeld, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF) and DjVu documents' bilevel pages and writes DNG, and has DICOM as a
+XBM, XPM, WBMP, Farbfeld, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF) and DjVu documents and writes DNG, and has DICOM as a
 preview. They are plugins on core Egami's public format API, the one [your own format](custom.md) uses,
 so they load, probe, stream and save as the core formats do, inside the same safety limits. The package depends on core
 Egami only and ships with every Egami release.
@@ -34,7 +34,7 @@ Each format also has its own method and its own `FormatInfo`, for an app that wa
 | [KTX and KTX 2](ktx.md) | `KtxFormat`, `Ktx2Format` | KTX 1.1 and KTX 2.0, Zstandard and zlib supercompression, BC1 to BC7, ETC1, ETC2, EAC, 2D ASTC (LDR and HDR), Basis Universal (ETC1S, UASTC LDR and HDR 4 × 4) and the uncompressed formats; every surface and mip through `KtxReaderOptions` | KTX 2: uncompressed, BC1 to BC7, ETC1, ETC2, EAC, ASTC LDR and Basis Universal ETC1S and UASTC, with mips, arrays, cube maps and supercompression (`Ktx2WriterOptions`) |
 | [DPX and Cineon](dpx.md) | `DpxFormat`, `CineonFormat` | DPX 1.0 to 3.0 and Cineon 4.5, either byte order: 1 to 16-bit integer and 32 and 64-bit float samples, every packing, luma, RGB, RGBA and CbYCr, run-length coding; every image element through `DpxReaderOptions`, and log code values linearized on request | DPX: gray, RGB or RGBA at 8, 10, 12 or 16 bits (`DpxWriterOptions`); Cineon: 10-bit RGB |
 | [FITS](fits.md) | `FitsFormat` | The FITS Standard 4.0: every image HDU and cube plane, BITPIX 8 to 64 and floats, tile-compressed images (Rice, gzip, PLIO), stretched for viewing through `FitsReaderOptions`; headers through `FitsFile` | BITPIX 8, 16 or -32, gray or a three-plane colour cube, with the header cards |
-| [DjVu](djvu.md) | `DjVuFormat` | DjVu v3 single-page, bundled and indirect documents: bilevel pages coded by JB2 (refinement, shared dictionaries) or MMR, every page through `DjVuReaderOptions`; colour layers not yet | — |
+| [DjVu](djvu.md) | `DjVuFormat` | DjVu v3 single-page, bundled and indirect documents: masks coded by JB2 (refinement, shared dictionaries) or MMR, IW44, palette, JPEG and JPEG 2000 colour layers, thumbnails, every page through `DjVuReaderOptions` | — |
 | [Camera RAW](raw.md) | `RawFormat` | DNG, developed on load or as its previews or mosaic, through `RawReaderOptions`; detected ahead of TIFF | — |
 | [DICOM](dicom.md) (preview) | `DicomFormat` | The dataset of PS3.10 files and bare datasets in every native transfer syntax and deflated, sequences, character sets, and compressed pixel data as fragments, through `DicomFile`; and every frame's pixels through the display pipeline (native, RLE, JPEG, JPEG-LS, JPEG 2000, HTJ2K, JPEG XL), when registered with `WithDicom()`, which `WithExtendedFormats()` leaves out | — |
 
@@ -46,7 +46,7 @@ it from their writer options:
 
 What a header says that the pixels do not is kept in `RasterMetadata.FormatDetails`: `PcxDetails` (version, planes, palette),
 `SgiDetails` (image name, channels, depth), `SunRasterDetails` (depth, colormap, coding), `XbmDetails` and `XpmDetails` (the
-C name and the cursor hotspot), `JpegLsDetails` (NEAR, interleave, colour transform, depth), `FitsDetails` (the header cards, HDU, plane and stretch), `DjVuDetails` (page, page id, version, gamma, mask coding), `DdsDetails` (DXGI format, mips, cube and array layout, alpha mode), `KtxDetails` (Vulkan or OpenGL format, supercompression, layout, orientation, swizzle, key/value data), `DpxDetails` and `CineonDetails` (depth, packing, transfer, and the file, film and television fields, written back), and `RawDetails` (camera, sensor layout, the develop's white balance and colour). The SGI, XBM and XPM writers take the name and hotspot back from them.
+C name and the cursor hotspot), `JpegLsDetails` (NEAR, interleave, colour transform, depth), `FitsDetails` (the header cards, HDU, plane and stretch), `DjVuDetails` (page, page id, version, gamma, mask and layer coding, thumbnail), `DdsDetails` (DXGI format, mips, cube and array layout, alpha mode), `KtxDetails` (Vulkan or OpenGL format, supercompression, layout, orientation, swizzle, key/value data), `DpxDetails` and `CineonDetails` (depth, packing, transfer, and the file, film and television fields, written back), and `RawDetails` (camera, sensor layout, the develop's white balance and colour). The SGI, XBM and XPM writers take the name and hotspot back from them.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#details)]
 

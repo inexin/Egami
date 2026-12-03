@@ -67,6 +67,7 @@ internal sealed class DjVuCompositor
     private readonly int[] _foregroundColumn;
     private readonly int[] _row;
 
+    /// <summary>Sets up a page's layers for compositing, <paramref name="scale"/> times smaller than the page.</summary>
     /// <param name="pageWidth">The page's width.</param>
     /// <param name="pageHeight">The page's height.</param>
     /// <param name="scale">The reduction, 1 for full size.</param>

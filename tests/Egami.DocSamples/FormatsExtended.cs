@@ -897,6 +897,28 @@ public class FormatsExtended
     }
 
     [Fact]
+    public void DjVuColour()
+    {
+        using SampleFiles files = new();
+        EgamiContext context = EgamiContext.Default.WithDjVu();
+
+        #region djvu-colour
+        // A colour page loads as Rgb8 (a page whose layers are all gray or bilevel as Gray8): the background, the foreground
+        // painted through the mask, and the page's gamma correction. DjVuDetails says how each layer was coded.
+        using Raster cover = Raster.Load("magazine.djvu", context);
+        DjVuDetails details = (DjVuDetails)cover.Metadata.FormatDetails!;
+        Console.WriteLine($"{cover.Layout.ChannelOrder}: background {details.Background}, foreground {details.Foreground ?? "black"}");
+
+        // With a minimum size the page is painted smaller, or the document's own thumbnail is read when it is big enough.
+        using Raster preview = Raster.Load("magazine.djvu", context, new ReaderOptions { MinimumSize = new Size(48, 32) });
+        Console.WriteLine($"{preview.Width}×{preview.Height}, thumbnail: {((DjVuDetails)preview.Metadata.FormatDetails!).Thumbnail}");
+        #endregion
+
+        Assert.IsType<Raster<Rgb8>>(cover);
+        Assert.True(((DjVuDetails)preview.Metadata.FormatDetails!).Thumbnail);
+    }
+
+    [Fact]
     public void FitsLoad()
     {
         using SampleFiles files = new();
