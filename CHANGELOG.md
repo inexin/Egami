@@ -5,7 +5,8 @@ changes that break code come only in a new major version.
 
 ## Egami.VectorFormats 0.1.0-preview.1 (unreleased)
 
-A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument drawings.
+A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument and
+CorelDRAW drawings.
 
 - `VectorDrawing.Load` reads LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files (ODF 1.3 Part 3):
   pages with their names and sizes, master pages, layers and the package's thumbnail. Anything left out or drawn differently
@@ -19,7 +20,16 @@ A new package for vector drawings from other programs (roadmap step 2.6.7). The 
   `VectorPasswordException`.
 - `VectorFormat.Odg` registers drawings as an image format: `Raster.Load` draws the page `Frames` picks at
   `VectorDecodeOptions.Dpi`.
-- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
+- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 7 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
+  X5 ZIPs and the X6 and later ZIPs with their data streams, compressed lists inflated (`VectorDrawingKind.Cdr`). Pages draw
+  their layers, groups and transforms; rectangles with corners, ellipses, arcs, pies, curves, polygons, stars and B-splines;
+  uniform, fountain (linear, radial, conical, square), two-colour and bitmap pattern fills and uniform transparency;
+  outlines with dashes, caps, joins and arrowheads; bitmaps clipped to their outline; and the thumbnail. Colours convert from
+  RGB, CMYK (through colour management, the file's profile or FOGRA39), grey, HSB, HLS, YIQ and Lab; a palette colour without
+  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 1 to 6 files throw an
+  `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
+- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls, CorelDRAW text and writing
+  drawings.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 

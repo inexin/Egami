@@ -59,7 +59,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "raw-written": "tests/images/fuzz/raw-written-seeds/*",
          "raw-tiff": "tests/images/fuzz/raw-seeds/*.pef tests/images/fuzz/raw-seeds/*.arw tests/images/fuzz/raw-seeds/*.orf tests/images/fuzz/raw-seeds/*.rw2",
          "eps": "tests/images/fuzz/eps-seeds/*",
-         "odg": "tests/images/fuzz/odg-seeds/*",
+         "odg": "tests/images/fuzz/odg-seeds/*", "cdr": "tests/images/fuzz/cdr-seeds/*",
          "wmf": "tests/images/metafiles/synthetic/*.wmf", "emf": "tests/images/metafiles/synthetic/gdi-*.emf",
          "emfplus": "tests/images/fuzz/emfplus-seeds/*",
          # EMF writing, stage E: what loads is written again with EmfCanvas, which must load and draw.

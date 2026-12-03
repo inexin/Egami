@@ -44,6 +44,15 @@ internal static partial class OdgPainter
         }
     }
 
+    /// <summary>Draws items in order, as a page draws its own; for pictures made of items, such as a CorelDRAW vector pattern.</summary>
+    public static void PaintItems(Canvas canvas, IReadOnlyList<OdgItem> items, OdgRenderContext render, int depth)
+    {
+        foreach (OdgItem item in items)
+        {
+            DrawItem(canvas, item, render, depth);
+        }
+    }
+
     private static void DrawItem(Canvas canvas, OdgItem item, OdgRenderContext render, int depth)
     {
         if (depth > MaxDepth || render.IsHidden(item.Layer))
@@ -54,9 +63,22 @@ internal static partial class OdgPainter
         switch (item)
         {
             case OdgGroup group:
-                foreach (OdgItem child in group.Items)
+                int count = canvas.Save();
+                try
                 {
-                    DrawItem(canvas, child, render, depth + 1);
+                    if (group.Clip is { } clip)
+                    {
+                        canvas.ClipPath(clip);
+                    }
+
+                    foreach (OdgItem child in group.Items)
+                    {
+                        DrawItem(canvas, child, render, depth + 1);
+                    }
+                }
+                finally
+                {
+                    canvas.RestoreToCount(count);
                 }
 
                 break;
@@ -82,6 +104,11 @@ internal static partial class OdgPainter
                 DrawGlow(canvas, shape, glow);
             }
 
+            if (shape.StrokeBehind)
+            {
+                StrokeShape(canvas, shape);
+            }
+
             if (shape.Fill is { } fill)
             {
                 foreach (OdgOutline outline in shape.Outlines)
@@ -105,23 +132,9 @@ internal static partial class OdgPainter
                 DrawPicture(canvas, picture, render);
             }
 
-            if (shape.Stroke is { } stroke)
+            if (!shape.StrokeBehind)
             {
-                foreach (OdgOutline outline in shape.Outlines)
-                {
-                    if (outline.Stroke)
-                    {
-                        StrokeOutline(canvas, outline.Path, stroke, shape.Open);
-                    }
-                }
-
-                if (shape.Guides is { } guides)
-                {
-                    foreach (Path guide in guides)
-                    {
-                        StrokeOutline(canvas, guide, stroke with { Start = null, End = null }, open: false);
-                    }
-                }
+                StrokeShape(canvas, shape);
             }
 
             if (shape.Text is { } text)
@@ -132,6 +145,30 @@ internal static partial class OdgPainter
         finally
         {
             canvas.RestoreToCount(count);
+        }
+    }
+
+    private static void StrokeShape(Canvas canvas, OdgShape shape)
+    {
+        if (shape.Stroke is not { } stroke)
+        {
+            return;
+        }
+
+        foreach (OdgOutline outline in shape.Outlines)
+        {
+            if (outline.Stroke)
+            {
+                StrokeOutline(canvas, outline.Path, stroke, shape.Open);
+            }
+        }
+
+        if (shape.Guides is { } guides)
+        {
+            foreach (Path guide in guides)
+            {
+                StrokeOutline(canvas, guide, stroke with { Start = null, End = null }, open: false);
+            }
         }
     }
 

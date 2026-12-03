@@ -2,7 +2,7 @@ using Egami.Fuzz;
 
 namespace Egami.VectorFormats.Tests;
 
-/// <summary>The fuzz target runs on the test files and on broken copies of them without anything but Egami's exceptions.</summary>
+/// <summary>The fuzz target runs on the test files (OpenDocument and CorelDRAW) and on broken copies of them without anything but Egami's exceptions.</summary>
 public class FuzzTargetTests
 {
     [Fact]
@@ -12,6 +12,7 @@ public class FuzzTargetTests
         [
             OdgFiles.FlatPage("<draw:rect svg:width=\"1cm\" svg:height=\"1cm\"/>"),
             OdgFiles.Package("<draw:page draw:master-page-name=\"Default\"><draw:ellipse svg:width=\"1cm\" svg:height=\"1cm\"/></draw:page>"),
+            .. CdrSeeds().Select(s => s.Seed),
         ];
 
         Random random = new(7);
@@ -53,6 +54,50 @@ public class FuzzTargetTests
             Assert.NotEmpty(drawing.Pages);
         }
     }
+
+    [Fact]
+    public void CdrFuzzSeedsLoad()
+    {
+        string images = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "images");
+        string folder = Path.Combine(images, "fuzz", "cdr-seeds");
+        if (Environment.GetEnvironmentVariable("EGAMI_WRITE_CDR_SEEDS") == "1")
+        {
+            Directory.CreateDirectory(folder);
+            int n = 0;
+            foreach ((byte[] seed, string extension) in CdrSeeds())
+            {
+                File.WriteAllBytes(Path.Combine(folder, $"seed{n++}.{extension}"), seed);
+            }
+
+            Directory.CreateDirectory(Path.Combine(images, "cdr"));
+            File.WriteAllBytes(Path.Combine(images, "cdr", "sample.cdr"), CdrDrawTests.Sampler(new CdrFiles(1300)));
+        }
+
+        string[] seeds = Directory.GetFiles(folder);
+        Assert.NotEmpty(seeds);
+        foreach (string seed in seeds)
+        {
+            Assert.NotEmpty(VectorDrawing.Load(seed).Pages);
+        }
+
+        Assert.Equal(CdrDrawTests.Sampler(new CdrFiles(1300)), File.ReadAllBytes(Path.Combine(images, "cdr", "sample.cdr")));
+    }
+
+    /// <summary>CorelDRAW seeds: the sampler as a RIFF file of several versions, in X4 and X6 ZIPs, and in a compressed list.</summary>
+    private static IEnumerable<(byte[] Seed, string Extension)> CdrSeeds()
+    {
+        yield return (CdrDrawTests.Sampler(new CdrFiles(700)), "cdr");
+        yield return (CdrDrawTests.Sampler(new CdrFiles(1300)), "cdr");
+        yield return (ZipX4(CdrDrawTests.Sampler(new CdrFiles(1400))), "cdr");
+        yield return (ZipX6(CdrDrawTests.Sampler(new CdrFiles(1700))), "cdr");
+        CdrFiles w = new(1100);
+        byte[] square = CdrFiles.Object(CdrFiles.Loda(1, w.Rect(2, 2, 0.3), fill: 1), w.Trfd(a: 0.8, b: -0.6, c: 0.6, d: 0.8));
+        yield return (w.Document(10, 5, [w.Uniform(1, CdrFiles.Cmyk(0, 100, 100, 0))], [CdrFiles.Compressed(CdrFiles.Page([CdrFiles.Layer([square])]))]), "cdr");
+    }
+
+    private static byte[] ZipX4(byte[] riff) => CdrFiles.ZipX4(riff);
+
+    private static byte[] ZipX6(byte[] riff) => CdrFiles.ZipX6(riff);
 
     private static IEnumerable<(byte[] Seed, string Extension)> Seeds()
     {

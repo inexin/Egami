@@ -34,7 +34,7 @@ public partial class DiagnosticsCatalogTests
             Match match = DocsId().Match(line);
             // Egami.Fonts', Egami.Svg's, Egami.Metafiles' and Egami.VectorFormats' ids are checked by their own tests; Egami.Drawing's are raised outside the core.
             if (match.Success && !match.Groups[1].Value.StartsWith("Font.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Svg.", StringComparison.Ordinal)
-                && !match.Groups[1].Value.StartsWith("Metafile.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Odg.", StringComparison.Ordinal) && !line.Contains("(Egami.Drawing) |", StringComparison.Ordinal))
+                && !match.Groups[1].Value.StartsWith("Metafile.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Odg.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Cdr.", StringComparison.Ordinal) && !line.Contains("(Egami.Drawing) |", StringComparison.Ordinal))
             {
                 inDocs.Add(match.Groups[1].Value);
             }

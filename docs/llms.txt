@@ -128,7 +128,7 @@ settings, safety limits and registered formats a call uses.
 
 ## Egami.VectorFormats
 
-- [Vector drawings (ODG)](https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html): Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays vector on a PDF page or in SVG output and rasterizes the same on any OS.
+- [Vector drawings (ODG, CDR)](https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html): Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays vector on a PDF page or in SVG output and rasterizes the same on any OS.
 
 ## Egami.Formats.Extended
 

@@ -10,6 +10,8 @@ public class VectorFormats
 {
     private static string Sample => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "drawing.fodg");
 
+    private static string Corel => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "drawing.cdr");
+
     private static string Locked => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "locked.odg");
 
     [Fact]
@@ -71,6 +73,25 @@ public class VectorFormats
         page.Draw(canvas, new RectF(20, 20, 280, 200));
         #endregion
         Assert.Equal(new Rgba8(255, 255, 255, 255), sheet.GetPixel(400, 300));
+    }
+
+    [Fact]
+    public void LoadACorelDrawDrawing()
+    {
+        string path = Corel;
+        #region cdr
+        // CorelDRAW 7 to 2024 drawings load the same way: RIFF files and the ZIP files of X4 and later.
+        VectorDrawing drawing = VectorDrawing.Load(path);
+        Console.WriteLine($"{drawing.Kind}: {drawing.Pages.Count} page, {drawing.Pages[0].Size.X / 72} by {drawing.Pages[0].Size.Y / 72} inches");
+        using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 150 });
+
+        // Registered in a context, they load like any image, as OpenDocument drawings do.
+        EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr);
+        using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 72 });
+        #endregion
+        Assert.Equal(VectorDrawingKind.Cdr, drawing.Kind);
+        Assert.Equal((1500, 750), (raster.Width, raster.Height));
+        Assert.Equal(720, image.Width);
     }
 
     [Fact]

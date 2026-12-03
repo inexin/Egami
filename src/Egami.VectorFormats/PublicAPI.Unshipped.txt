@@ -23,10 +23,12 @@ Egami.VectorFormats.VectorDrawing.Pages.get -> System.Collections.Generic.IReadO
 Egami.VectorFormats.VectorDrawing.Thumbnail.get -> Egami.Raster<Egami.Pixels.Rgba8>?
 Egami.VectorFormats.VectorDrawing.Warnings.get -> System.Collections.Generic.IReadOnlyList<Egami.EgamiDiagnostic>!
 Egami.VectorFormats.VectorDrawingKind
+Egami.VectorFormats.VectorDrawingKind.Cdr = 3 -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorDrawingKind.Fodg = 2 -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorDrawingKind.Odg = 0 -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorDrawingKind.Otg = 1 -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorFormat
+static Egami.VectorFormats.VectorFormat.Cdr.get -> Egami.Formats.FormatInfo!
 static Egami.VectorFormats.VectorFormat.Odg.get -> Egami.Formats.FormatInfo!
 Egami.VectorFormats.VectorLayer
 Egami.VectorFormats.VectorLayer.<Clone>$() -> Egami.VectorFormats.VectorLayer!

@@ -2,7 +2,8 @@
 # Egami.VectorFormats: guide for coding agents
 
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
-OpenDocument drawings: LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too. Pages
+OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
+CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 7 to 2024; text is not drawn yet). Pages
 stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size.
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
@@ -32,7 +33,7 @@ and no `Configuration`.
 - `page.Draw(canvas, box)`: on any canvas, raster or PDF page, stretched to a box when one is given.
 - `VectorRenderOptions.Fonts` and `FontSubstitutions`: the fonts text is set in. `LayerVisibility` shows or hides layers.
 - `VectorLoadOptions.Password`: opens an encrypted drawing; without it `Load` throws `VectorPasswordException`.
-- `EgamiContext.WithFormat(VectorFormat.Odg)`: drawings load through `Raster.Load`, a page picked with `Frames` and drawn at
+- `EgamiContext.WithFormat(VectorFormat.Odg)` and `WithFormat(VectorFormat.Cdr)`: drawings load through `Raster.Load`, a page picked with `Frames` and drawn at
   `VectorDecodeOptions.Dpi`.
 
 ## Samples
@@ -89,6 +90,19 @@ Console.WriteLine($"{info.Format.Name}: {info.FrameCount} pages");
 using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 200, Frames = 1..2 });
 ```
 
+A CorelDRAW drawing:
+
+```csharp
+// CorelDRAW 7 to 2024 drawings load the same way: RIFF files and the ZIP files of X4 and later.
+VectorDrawing drawing = VectorDrawing.Load(path);
+Console.WriteLine($"{drawing.Kind}: {drawing.Pages.Count} page, {drawing.Pages[0].Size.X / 72} by {drawing.Pages[0].Size.Y / 72} inches");
+using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 150 });
+
+// Registered in a context, they load like any image, as OpenDocument drawings do.
+EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr);
+using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 72 });
+```
+
 An encrypted drawing:
 
 ```csharp
@@ -111,6 +125,10 @@ catch (VectorPasswordException error) when (!error.WrongPassword)
 - Rasterizing a page to put it into a PDF or SVG. `Draw` it on that canvas instead, so it stays vector.
 - Treating `Size` as pixels. It is in points; `Rasterize` turns it into pixels at the `Dpi`.
 - Reading `Pages[n]` with a page number from a user: pages count from 0, as `Frames` does.
+- Registering only `VectorFormat.Odg` and expecting `.cdr` files to load through `Raster.Load`: register `VectorFormat.Cdr`
+  too. `VectorDrawing.Load` reads both without registering anything.
+- Expecting Pantone and other palette colours from a CorelDRAW file that stores no value for them: they are drawn black, with
+  a `Cdr.PaletteColor` warning.
 - Ignoring `Warnings`. Linked pictures, charts without a replacement picture, 3D scenes and form controls are left out there.
 
 ## More

@@ -210,6 +210,13 @@ For HEIC, libheif and libde265 (LGPL-3), FFmpeg's HEVC decoder and openHEVC (LGP
 only run as black-box tools in Docker to make test files and references. Nokia's HEIF code (non-commercial licence) is never
 read.
 
+For CorelDRAW and CMX (2.6.7), the clean-room notes in docs/research/coreldraw are the references, with real files and
+LibreOffice (run only as a black-box renderer) to settle what they leave open. Their source:
+
+libcdr (MPL 2.0): read for behaviour by a separate research session that wrote docs/research/coreldraw; never translated, never read by implementers
+
+sK1, UniConvertor, Inkscape, Lazarus fpvectorial, coralcraft and other CorelDRAW readers are never read.
+
 ## Approved packages
 
 Core Egami references no packages. A satellite package (Egami.Drawing, Egami.Fonts, Egami.Svg and the others) may reference

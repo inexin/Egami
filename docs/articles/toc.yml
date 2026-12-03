@@ -182,7 +182,7 @@
       href: guides/metafiles.md
 - name: Egami.VectorFormats
   items:
-    - name: Vector drawings (ODG)
+    - name: Vector drawings (ODG, CDR)
       href: guides/vector-formats.md
 - name: Egami.Formats.Extended
   items:
