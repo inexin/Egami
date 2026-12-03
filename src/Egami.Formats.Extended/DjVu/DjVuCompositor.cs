@@ -92,11 +92,11 @@ internal sealed class DjVuCompositor
         _gamma = gamma;
         Width = (pageWidth + scale - 1) / scale;
         Height = (pageHeight + scale - 1) / scale;
-        _left = new int[Width];
-        _right = new int[Width];
-        _fraction = new byte[Width];
-        _foregroundColumn = new int[Width];
-        _row = new int[(background?.Width ?? 1) * channels];
+        _left = background is null ? [] : new int[Width];
+        _right = background is null ? [] : new int[Width];
+        _fraction = background is null ? [] : new byte[Width];
+        _foregroundColumn = foreground is null ? [] : new int[Width];
+        _row = background is null ? [] : new int[background.Width * channels];
         for (int x = 0; x < Width; x++)
         {
             int centre = Centre(x, pageWidth);
@@ -124,6 +124,20 @@ internal sealed class DjVuCompositor
         int channels = _channels;
         int top = y * _scale;
         int bottom = Math.Min(_pageHeight, top + _scale);
+
+        // A bilevel page at full size: black where the mask is set, white elsewhere (0 - 1 wraps to 255).
+        if (_scale == 1 && channels == 1 && _background is null && _foreground is null && _palette is null && _ink is null && _mask is not null && _gamma is null)
+        {
+            ReadOnlySpan<byte> mask = _mask.AsSpan(top * _pageWidth, _pageWidth);
+            Span<byte> output = target[..Width];
+            mask.CopyTo(output);
+            for (int x = 0; x < output.Length; x++)
+            {
+                output[x]--;
+            }
+
+            return;
+        }
 
         // Twice the row's centre, measured from the page's bottom.
         int centre = (2 * _pageHeight) - top - bottom;
@@ -240,7 +254,7 @@ internal sealed class DjVuCompositor
                 continue;
             }
 
-            ReadOnlySpan<byte> colour = Ink(ink.IsEmpty ? (ushort)0 : ink[x], foregroundRow, _foregroundColumn[x]);
+            ReadOnlySpan<byte> colour = Ink(ink.IsEmpty ? (ushort)0 : ink[x], foregroundRow, _foreground is null ? 0 : _foregroundColumn[x]);
             colour.CopyTo(target.Slice(x * channels, channels));
         }
     }
@@ -267,7 +281,7 @@ internal sealed class DjVuCompositor
                     }
 
                     black++;
-                    ReadOnlySpan<byte> colour = Ink(_ink is null ? (ushort)0 : _ink[row + px], foregroundRow, _foregroundColumn[x]);
+                    ReadOnlySpan<byte> colour = Ink(_ink is null ? (ushort)0 : _ink[row + px], foregroundRow, _foreground is null ? 0 : _foregroundColumn[x]);
                     for (int c = 0; c < channels; c++)
                     {
                         sum[c] += colour[c];
