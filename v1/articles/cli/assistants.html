@@ -222,6 +222,9 @@ settings.</p>
 <h2 id="logging">Logging</h2>
 <p><code>-v</code> and <code>-vv</code> write what the server does (the folders it uses, each call) to standard error, which most assistants show in
 their server log. Standard output carries only the protocol.</p>
+<p><code>--trace server.json</code> (<code>egami mcp --trace server.json</code>, <code>egami-video mcp --trace server.json</code>) writes a timing trace of every
+call the server runs to the file when the server stops, for Perfetto; see <a href="index.html#timing-traces">Timing traces</a>. Tool calls
+cannot ask for a trace of their own.</p>
 
 </article>
 

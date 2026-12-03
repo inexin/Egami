@@ -306,6 +306,19 @@ sets them for a service:</p>
 EGAMI_LIMITS=pixels=20M,frames=100 egami thumbnail uploads/* -o thumbs/
 </code></pre>
 <p>Names: <code>pixels</code> (a count such as <code>50M</code>, or <code>WxH</code>), <code>width</code>, <code>height</code>, <code>frames</code>, <code>memory</code> and <code>metadata</code> (bytes, such as <code>512MB</code>).</p>
+<h2 id="timing-traces">Timing traces</h2>
+<p><code>--trace &lt;file.json&gt;</code> records where a command spends its time: the activities Egami and its packages start (loads, saves,
+transcodes, operation chains, decoder and encoder sessions and, where the packages trace, video readers and writers, SVG
+renders, canvases and paragraph layouts) are written to the file as Chrome Trace Event JSON when the command ends, whatever its
+exit code. Open the file in <a href="https://ui.perfetto.dev">Perfetto</a> or <code>chrome://tracing</code>. Each activity is a slice on the
+thread that started it, with its tags (format, size, frames, chain) as arguments; its events, such as each frame or step, are
+instant marks. Exception events keep the type and message but not the stack trace.</p>
+<pre><code class="lang-sh">egami run in.jpg auto-orient + resize 1600x + sharpen 0.6 + save out.webp --trace out.trace.json
+egami-video encode clip.mkv -o clip.mp4 --trace encode.json
+</code></pre>
+<p><code>egami-video</code> takes the same switch, and so does the MCP server (<code>egami mcp --trace server.json</code>), which then traces every
+call until it stops. A tool call cannot ask for a trace of its own. The trace holds formats, sizes, counts and step names, never
+file names or metadata, though an exception's message may name a file. See <a href="../diagnostics.html#tracing">Diagnostics</a> for every name.</p>
 <h2 id="json-output">JSON output</h2>
 <p><code>info --json</code>, <code>stats --json</code>, <code>compare --json</code>, <code>metadata show --json</code> and <code>formats --json</code> write JSON for scripts. <code>info</code>'s
 has a version, <code>&quot;schema&quot;: 1</code>, which changes only when a field changes meaning or goes away; new fields may be added:</p>
