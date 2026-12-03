@@ -117,3 +117,7 @@ settings.
 
 `-v` and `-vv` write what the server does (the folders it uses, each call) to standard error, which most assistants show in
 their server log. Standard output carries only the protocol.
+
+`--trace server.json` (`egami mcp --trace server.json`, `egami-video mcp --trace server.json`) writes a timing trace of every
+call the server runs to the file when the server stops, for Perfetto; see [Timing traces](index.md#timing-traces). Tool calls
+cannot ask for a trace of their own.

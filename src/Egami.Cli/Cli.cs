@@ -19,6 +19,15 @@ internal static class Cli
     {
         CliSession session = new(console, workingDirectory, environment);
         setup?.Invoke(session);
+
+        // --trace belongs to the command line: a tool call of the MCP server, which runs inside its folders, cannot ask for a file.
+        return session.Paths is null
+            ? TraceFile.Run(args, "egami", console, workingDirectory, rest => Run(session, rest, console, environment))
+            : Run(session, args, console, environment);
+    }
+
+    private static int Run(CliSession session, string[] args, CliConsole console, Func<string, string?> environment)
+    {
         ValueParsers.Session = session;
 
         // Numbers on a command line are written the same way everywhere: 0.8, never 0,8.
