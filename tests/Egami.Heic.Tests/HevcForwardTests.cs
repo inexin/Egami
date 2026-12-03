@@ -98,4 +98,33 @@ public class HevcForwardTests
             Assert.Equal(expected, actual);
         }
     }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(10)]
+    public void Avx512TransformMatchesTheScalarOne(int bitDepth)
+    {
+        Assert.SkipUnless(System.Runtime.Intrinsics.X86.Avx512BW.IsSupported && System.Runtime.Intrinsics.Vector512.IsHardwareAccelerated,
+            "No AVX-512 here (Intel SDE runs it on machines without).");
+        const int Log2 = 5, N = 32;
+        int limit = (1 << bitDepth) - 1;
+        Random random = new(bitDepth);
+        int[] residual = new int[N * N], expected = new int[N * N], actual = new int[N * N];
+        for (int round = 0; round < 100; round++)
+        {
+            for (int i = 0; i < residual.Length; i++)
+            {
+                residual[i] = round switch
+                {
+                    0 => limit,
+                    1 => ((i + (i >> Log2)) & 1) == 0 ? limit : -limit,
+                    _ => random.Next(-limit, limit + 1) >> random.Next(bitDepth),
+                };
+            }
+
+            HevcForward.TransformScalar(residual, expected, Log2, HevcForward.Matrix(Log2), Log2 + bitDepth - 9, Log2 + 6);
+            HevcForward.TransformSplit512(residual, actual, Log2 + bitDepth - 9, Log2 + 6);
+            Assert.Equal(expected, actual);
+        }
+    }
 }
