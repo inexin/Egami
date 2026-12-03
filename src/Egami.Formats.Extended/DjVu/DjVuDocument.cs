@@ -162,16 +162,31 @@ internal sealed class DjVuDocument
     /// <summary>Gets whether the document was opened from a file, so an indirect document's files can be looked for beside it.</summary>
     public bool FromFile { get; private set; }
 
+    /// <summary>
+    /// Gets the thumbnail files (FORM:THUM, 8.3.1.4), each with the page its first TH44 chunk shows: a thumbnail file holds the
+    /// thumbnails of the pages after it in the directory.
+    /// </summary>
+    public List<(DjVuComponent Thumbnails, int FirstPage)> Thumbnails { get; } = [];
+
     /// <summary>Gets problems a lenient read noted while reading the directory.</summary>
     public List<string> Problems { get; } = [];
 
     /// <summary>Returns the component with the id, or null.</summary>
     public DjVuComponent? Find(string id) => _components.GetValueOrDefault(id);
 
-    /// <summary>Returns whether the signature is a DjVu document Egami reads: "AT&amp;T", then a FORM:DJVU or FORM:DJVM.</summary>
+    /// <summary>
+    /// Returns whether the signature is a DjVu document Egami reads: "AT&amp;T", then a FORM:DJVU or FORM:DJVM, or a FORM:PM44
+    /// or FORM:BM44 photo (an IW44 image on its own).
+    /// </summary>
     public static bool Matches(ReadOnlySpan<byte> header)
     {
-        return header.Length >= 16 && header[..8].SequenceEqual("AT&TFORM"u8) && (header[12..16].SequenceEqual("DJVU"u8) || header[12..16].SequenceEqual("DJVM"u8));
+        if (header.Length < 16 || !header[..8].SequenceEqual("AT&TFORM"u8))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> form = header[12..16];
+        return form.SequenceEqual("DJVU"u8) || form.SequenceEqual("DJVM"u8) || form.SequenceEqual("PM44"u8) || form.SequenceEqual("BM44"u8);
     }
 
     /// <summary>Opens the document the input holds, reading the directory but no page.</summary>
@@ -191,12 +206,12 @@ internal sealed class DjVuDocument
         Span<byte> header = stackalloc byte[16];
         if (!bytes.TryRead(0, header) || !Matches(header))
         {
-            throw new InvalidDataException("The data is not a DjVu document: it does not start with AT&T and a FORM:DJVU or FORM:DJVM chunk.");
+            throw new InvalidDataException("The data is not a DjVu document: it does not start with AT&T and a FORM:DJVU, FORM:DJVM, FORM:PM44 or FORM:BM44 chunk.");
         }
 
         DjVuDocument document = new();
         DjVuComponent top = new(bytes, 4, "");
-        if (header[12..16].SequenceEqual("DJVU"u8))
+        if (!header[12..16].SequenceEqual("DJVM"u8))
         {
             document.Pages.Add(top);
             return document;
@@ -297,6 +312,10 @@ internal sealed class DjVuDocument
             if ((flags & 0x3F) == 1)
             {
                 Pages.Add(component);
+            }
+            else if ((flags & 0x3F) == 2)
+            {
+                Thumbnails.Add((component, Pages.Count));
             }
         }
     }

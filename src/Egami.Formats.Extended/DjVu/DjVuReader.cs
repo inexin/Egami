@@ -1,28 +1,38 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Text;
 
 using Egami.Formats.Ccitt;
+using Egami.Formats.Jpeg;
+using Egami.Formats.Jpeg2000;
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Streaming;
 
 namespace Egami.Formats.Extended.DjVu;
 
 /// <summary>
 /// Reads DjVu pages, written from the DjVu v3 specification (LizardTech, 2005): the IFF structure, INFO, the DIRM directory
-/// with its BZZ-coded file list, INCL'd shared files, JB2 masks with shared dictionaries, and MMR masks through Egami's own
-/// Group 4 decoder. A page decodes whole, so the image is buffered.
+/// with its BZZ-coded file list, INCL'd shared files, JB2 masks with shared dictionaries, MMR masks through Egami's own Group 4
+/// decoder, IW44 colour layers, FGbz palettes, JPEG and JPEG 2000 layers through Egami's own decoders, and the composite of
+/// them all. A page's layers decode whole and the page is painted a row at a time from them.
 /// </summary>
-internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
+internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSourceReader, INativeScaling
 {
     /// <summary>The deepest chain of INCL chunks followed: a shared file may include another.</summary>
     private const int MaxIncludeDepth = 8;
+
+    /// <summary>Gets the largest reduction a page is painted at: IW44 layers rebuild that many lifting steps short.</summary>
+    public int MaxNativeScale => 16;
 
     public override RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         DjVuDocument document = Open(input);
         (DjVuComponent component, int index) = Page(document, options);
         PageInfo info = ReadPageInfo(component, document);
-        return Describe(DjVuFormat.Info, info.Width, info.Height, Gray8.Layout, RasterAccess.Buffered, (long)info.Width * info.Height * 2) with
+        bool color = IsColor(input, component, info);
+        PixelLayoutInfo layout = color ? Rgb8.Layout : Gray8.Layout;
+        return Describe(DjVuFormat.Info, info.Width, info.Height, layout, RasterAccess.Buffered, (long)info.Width * info.Height * (color ? 4 : 2)) with
         {
             ImageCount = document.Pages.Count,
             Orientation = info.Orientation,
@@ -34,25 +44,28 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
     {
         DjVuDocument document = Open(input);
         (DjVuComponent component, int index) = Page(document, options);
-        bool strict = options.Recovery == RecoveryMode.Strict;
-        if (strict && document.Problems.Count > 0)
+        PageInfo info = ReadPageInfo(component, document);
+        int scale = options.NativeScale is Func<int, int, int> native ? native(info.Width, info.Height) : 1;
+        return OpenPage(input, options, document, component, index, info, scale);
+    }
+
+    /// <summary>
+    /// Opens a page for the streaming path: with <see cref="ReaderOptions.MinimumSize"/> the page is painted at the largest
+    /// power-of-two reduction that keeps it, or a thumbnail the document holds is read instead when it is at least that size.
+    /// </summary>
+    RowSource IRowSourceReader.Open(EgamiInput input, ReaderOptions options)
+    {
+        DjVuDocument document = Open(input);
+        (DjVuComponent component, int index) = Page(document, options);
+        if (options.MinimumSize is Size minimum && options.Region is null && Thumbnail(input, options, document, index, minimum) is Raster thumbnail)
         {
-            throw input.Corrupt(0, document.Problems[0]);
+            return BufferedRowSource.From(thumbnail);
         }
 
         PageInfo info = ReadPageInfo(component, document);
-        input.CheckFrameSize(info.Width, info.Height);
-        List<(string Id, string Message)> warnings = [.. document.Problems.Select(p => ("Directory", p))];
-        byte[] mask = DecodeMask(input, document, component, info, strict, warnings, out string? coding);
-        DjVuDetails details = new()
-        {
-            Page = index,
-            PageId = component.Id,
-            Version = info.Version,
-            Gamma = info.Gamma,
-            Mask = coding,
-        };
-        return new Rows(input, options, info, mask, details, warnings);
+        int scale = ReadPlan.Create(info.Width, info.Height, options.Region, options.MinimumSize, MaxNativeScale).NativeScale;
+        RowReader rows = OpenPage(input, options, document, component, index, info, scale);
+        return new ScaledSource(rows, input, info.Width, info.Height, scale, MaxNativeScale);
     }
 
     public IReadOnlyList<ReaderOptions> Images(EgamiInput input, ReaderOptions options)
@@ -68,6 +81,73 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
             Region = options.Region,
         };
         return [.. Enumerable.Range(0, document.Pages.Count).Select(i => djvu with { Page = i })];
+    }
+
+    private static RowReader OpenPage(EgamiInput input, ReaderOptions options, DjVuDocument document, DjVuComponent component, int index, PageInfo info, int scale)
+    {
+        bool strict = options.Recovery == RecoveryMode.Strict;
+        if (strict && document.Problems.Count > 0)
+        {
+            throw input.Corrupt(0, document.Problems[0]);
+        }
+
+        input.CheckFrameSize(info.Width, info.Height);
+        scale = Math.Clamp(scale, 1, 16);
+        List<(string Id, string Message)> warnings = [.. document.Problems.Select(p => ("Directory", p))];
+        bool color = IsColor(input, component, info);
+        int channels = color ? 3 : 1;
+        DjVuBudget budget = new(input);
+        DjVuDetails details = new()
+        {
+            Page = index,
+            PageId = component.Id,
+            Version = info.Version,
+            Gamma = info.Gamma,
+        };
+
+        DjVuLayer? background;
+        DjVuLayer? foreground = null;
+        byte[]? mask = null;
+        ushort[]? ink = null;
+        byte[]? palette = null;
+        if (info.Photo)
+        {
+            background = Iw44Layer(component, info, info.Form, scale, true, strict, warnings, budget);
+            details.Background = "IW44";
+        }
+        else
+        {
+            // The palette first: the mask's blits take its colours as they are drawn.
+            ushort[]? blitColors = null;
+            int at = info.Chunks.FindIndex(c => c.Id == "FGbz");
+            if (at >= 0 && info.Chunks.Exists(c => c.Id is "Sjbz" or "Smmr"))
+            {
+                palette = Palette(input, component, info.Chunks[at], channels, strict, warnings, budget, out blitColors);
+            }
+
+            mask = DecodeMask(input, document, component, info, strict, warnings, blitColors, out string? coding, out ink, budget);
+            details.Mask = coding;
+            (background, details.Background) = Layer(input, options, component, info, "BG", scale, strict, warnings, budget);
+            if (mask is not null && palette is null)
+            {
+                (foreground, details.Foreground) = Layer(input, options, component, info, "FG", scale, strict, warnings, budget);
+            }
+            else if (mask is not null)
+            {
+                details.Foreground = "Palette";
+            }
+        }
+
+        if (color)
+        {
+            background = background?.ToRgb(budget);
+            foreground = foreground?.ToRgb(budget);
+        }
+
+        DjVuCompositor compositor = new(info.Width, info.Height, scale, channels, background, foreground, mask, ink, palette, Gamma(info.Gamma));
+        return color
+            ? new Rows<Rgb8>(input, options, info, compositor, details, warnings)
+            : new Rows<Gray8>(input, options, info, compositor, details, warnings);
     }
 
     private static DjVuDocument Open(EgamiInput input)
@@ -94,7 +174,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
             : throw new ArgumentOutOfRangeException(nameof(options), $"Page {index} was asked for; the DjVu document has {document.Pages.Count}.");
     }
 
-    /// <summary>Reads a page's INFO chunk (8.3.11), which must come first.</summary>
+    /// <summary>Reads a page's INFO chunk (8.3.11), which must come first; a PM44 or BM44 photo takes its size from its first IW44 chunk.</summary>
     private static PageInfo ReadPageInfo(DjVuComponent page, DjVuDocument document)
     {
         if (page.Bytes.Length == 0)
@@ -117,6 +197,19 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
         catch (InvalidDataException e)
         {
             throw new CorruptDataException(DjVuFormat.Info.Name, page.Offset, e.Message);
+        }
+
+        if (form is "PM44" or "BM44")
+        {
+            DjVuChunk? first = chunks.Count > 0 && chunks[0].Id == form ? chunks[0] : null;
+            Span<byte> header = stackalloc byte[9];
+            if (first is not DjVuChunk iw44 || iw44.Length < 9 || !page.Bytes.TryRead(iw44.Offset, header)
+                || !Iw44Image.TryReadHeader(header, out _, out int photoWidth, out int photoHeight))
+            {
+                throw new CorruptDataException(DjVuFormat.Info.Name, page.Offset, $"The FORM:{form} photo does not start with an IW44 chunk.");
+            }
+
+            return new PageInfo { Width = photoWidth, Height = photoHeight, Dpi = 300, Gamma = 2.2, Orientation = ImageOrientation.Normal, Form = form, Photo = true, Chunks = chunks };
         }
 
         if (form != "DJVU")
@@ -165,16 +258,396 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
                 5 => ImageOrientation.Rotate90,
                 _ => ImageOrientation.Normal,
             },
+            Form = form,
             Chunks = chunks,
         };
     }
 
-    /// <summary>Decodes the page's mask (1 for black) from Sjbz or Smmr; a page without one is white.</summary>
-    private static byte[] DecodeMask(EgamiInput input, DjVuDocument document, DjVuComponent page, PageInfo info, bool strict, List<(string Id, string Message)> warnings, out string? coding)
+    /// <summary>
+    /// Returns whether the page paints in colour: its background, or (where it has a mask) its foreground or palette, has more
+    /// than one channel. Otherwise every layer is gray or bilevel and the page loads as gray.
+    /// </summary>
+    private static bool IsColor(EgamiInput input, DjVuComponent page, PageInfo info)
+    {
+        if (info.Photo)
+        {
+            return LayerColor(input, page, info.Chunks[0]) == true;
+        }
+
+        bool masked = info.Chunks.Exists(c => c.Id is "Sjbz" or "Smmr");
+        bool palette = info.Chunks.Exists(c => c.Id == "FGbz");
+        foreach (DjVuChunk chunk in info.Chunks)
+        {
+            bool background = chunk.Id is "BG44" or "BGjp" or "BG2k";
+            bool foreground = masked && (palette ? chunk.Id == "FGbz" : chunk.Id is "FG44" or "FGjp" or "FG2k");
+            if ((background || foreground) && LayerColor(input, page, chunk) == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns whether a layer chunk is in colour, from its header alone; null when it cannot say.</summary>
+    private static bool? LayerColor(EgamiInput input, DjVuComponent page, DjVuChunk chunk)
+    {
+        if (chunk.Id is "BG44" or "FG44" or "PM44" or "BM44")
+        {
+            Span<byte> header = stackalloc byte[9];
+            if (chunk.Length < 9 || !page.Bytes.TryRead(chunk.Offset, header))
+            {
+                return null;
+            }
+
+            // Only the first chunk of a layer has a header.
+            return header[0] == 0 ? (header[2] & 0x80) == 0 : null;
+        }
+
+        if (chunk.Id == "FGbz")
+        {
+            if (chunk.Length < 3 || chunk.Length > 3 + (3 * 65535) + 3 + (1 << 26))
+            {
+                return null;
+            }
+
+            byte[] data = page.Read(chunk, input);
+            int count = Math.Min(BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(1)), (data.Length - 3) / 3);
+            for (int i = 0; i < count; i++)
+            {
+                int at = 3 + (3 * i);
+                if (data[at] != data[at + 1] || data[at] != data[at + 2])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        FormatInfo format = chunk.Id.EndsWith("jp", StringComparison.Ordinal) ? JpegFormat.Info : Jpeg2000Format.Info;
+        try
+        {
+            return Raster.Probe(page.Read(chunk, input), format, input.Context).Layout.ChannelCount > 2;
+        }
+        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Returns the page's gamma correction (ddjvu's, found as a black box): v' = 255 (v / 255)^(gamma / 2.2); none at 2.2.</summary>
+    private static byte[]? Gamma(double gamma)
+    {
+        if (Math.Abs(gamma - 2.2) < 1e-9)
+        {
+            return null;
+        }
+
+        byte[] table = new byte[256];
+        for (int v = 0; v < 256; v++)
+        {
+            table[v] = (byte)Math.Round(255 * Math.Pow(v / 255.0, gamma / 2.2), MidpointRounding.AwayFromZero);
+        }
+
+        return table;
+    }
+
+    /// <summary>
+    /// Decodes the page's background or foreground layer (<paramref name="prefix"/> "BG" or "FG"): IW44 chunks, a JPEG or a
+    /// JPEG 2000 codestream. Returns null, with how it was coded, for a page without one.
+    /// </summary>
+    private static (DjVuLayer? Layer, string? Coding) Layer(EgamiInput input, ReaderOptions options, DjVuComponent page, PageInfo info, string prefix, int scale, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
+    {
+        foreach (DjVuChunk chunk in info.Chunks)
+        {
+            if (!chunk.Id.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            switch (chunk.Id[2..])
+            {
+                case "44":
+                    return (Iw44Layer(page, info, chunk.Id, scale, false, strict, warnings, budget), "IW44");
+                case "jp":
+                    return (CodestreamLayer(input, options, page, info, chunk, JpegFormat.Info, strict, warnings, budget), "JPEG");
+                case "2k":
+                    return (CodestreamLayer(input, options, page, info, chunk, Jpeg2000Format.Info, strict, warnings, budget), "JPEG 2000");
+            }
+        }
+
+        return (null, null);
+    }
+
+    /// <summary>Decodes a layer's IW44 chunks, in order, and rebuilds it at the coarsest scale the page's reduction allows.</summary>
+    private static DjVuLayer? Iw44Layer(DjVuComponent page, PageInfo info, string id, int scale, bool photo, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
+    {
+        Iw44Image image = new(budget);
+        foreach (DjVuChunk chunk in info.Chunks)
+        {
+            if (chunk.Id != id)
+            {
+                continue;
+            }
+
+            byte[] data = Read(page, chunk, budget);
+            bool more = image.Add(data, 0, data.Length);
+            budget.Release(data.Length);
+            if (!more)
+            {
+                break;
+            }
+        }
+
+        if (image.Problem is string problem)
+        {
+            if (strict)
+            {
+                throw budget.Input.Corrupt(page.Offset, problem);
+            }
+
+            warnings.Add(("LayerDamaged", problem + (image.Started ? " The layer keeps what decoded." : " The layer is left out.")));
+        }
+
+        if (!image.Started)
+        {
+            return null;
+        }
+
+        int unit = photo ? 1 : Subsampling(info, image.Width, image.Height, id, strict, warnings, budget.Input);
+        int rebuild = 1;
+        while (rebuild < 32 && unit * rebuild * 2 <= scale)
+        {
+            rebuild *= 2;
+        }
+
+        byte[] pixels = image.Render(rebuild, out int width, out int height);
+        image.Release();
+        return new DjVuLayer(pixels, width, height, image.Color ? 3 : 1, unit * rebuild);
+    }
+
+    /// <summary>Decodes a BGjp, FGjp, BG2k or FG2k chunk with Egami's own JPEG or JPEG 2000 decoder.</summary>
+    private static DjVuLayer? CodestreamLayer(EgamiInput input, ReaderOptions options, DjVuComponent page, PageInfo info, DjVuChunk chunk, FormatInfo format, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
+    {
+        byte[] data = Read(page, chunk, budget);
+        ReaderOptions read = new() { Recovery = options.Recovery, ReadMetadata = false };
+        try
+        {
+            RasterInfo probe = Raster.Probe(data, format, input.Context, read);
+            bool gray = probe.Layout.ChannelCount <= 2;
+            int channels = gray ? 1 : 3;
+            long bytes = (long)probe.Width * probe.Height * channels;
+            budget.Take(bytes * 2);
+            byte[] pixels = new byte[bytes];
+            if (gray)
+            {
+                using Raster<Gray8> raster = Raster.Load<Gray8>(new MemoryStream(data, false), format, input.Context, read);
+                Flip(raster, pixels, channels);
+            }
+            else
+            {
+                using Raster<Rgb8> raster = Raster.Load<Rgb8>(new MemoryStream(data, false), format, input.Context, read);
+                Flip(raster, pixels, channels);
+            }
+
+            budget.Release(bytes + data.Length);
+            int unit = Subsampling(info, probe.Width, probe.Height, chunk.Id, strict, warnings, input);
+            return new DjVuLayer(pixels, probe.Width, probe.Height, channels, unit);
+        }
+        catch (Exception e) when (!strict && e is CorruptDataException or UnsupportedFormatException or InvalidDataException)
+        {
+            warnings.Add(("LayerDamaged", $"The {chunk.Id} layer does not decode ({e.Message}). The layer is left out."));
+            return null;
+        }
+    }
+
+    /// <summary>Copies a decoded layer's rows into bytes, bottom row first.</summary>
+    private static void Flip<TPixel>(Raster<TPixel> raster, byte[] pixels, int channels)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        int length = raster.Width * channels;
+        for (int y = 0; y < raster.Height; y++)
+        {
+            MemoryMarshal.AsBytes(raster.Row(y)).CopyTo(pixels.AsSpan((raster.Height - 1 - y) * length, length));
+        }
+    }
+
+    /// <summary>
+    /// Returns a layer's subsampling: the factor from 1 to 12 whose quotient of the page's size, rounded up, is the layer's
+    /// size (7.1.3). A layer of another size is stretched over the page by the nearest factor.
+    /// </summary>
+    private static int Subsampling(PageInfo info, int width, int height, string id, bool strict, List<(string Id, string Message)> warnings, EgamiInput input)
+    {
+        for (int k = 1; k <= 12; k++)
+        {
+            if ((info.Width + k - 1) / k == width && (info.Height + k - 1) / k == height)
+            {
+                return k;
+            }
+        }
+
+        string problem = $"The {id} layer is {width} by {height} pixels, which no subsampling of the {info.Width} by {info.Height} page gives.";
+        if (strict)
+        {
+            throw input.Corrupt(0, problem);
+        }
+
+        int factor = Math.Clamp((int)Math.Round((double)info.Width / width), 1, 12);
+        warnings.Add(("LayerSize", problem + $" It is drawn as if subsampled by {factor}."));
+        return factor;
+    }
+
+    /// <summary>
+    /// Reads an FGbz chunk (8.3.10): a version byte (high bit: blit colours follow), a palette of BGR entries, then the number
+    /// of blits and each one's entry, BZZ-coded. Returns the palette in the page's channels, and each blit's entry plus 1.
+    /// </summary>
+    private static byte[]? Palette(EgamiInput input, DjVuComponent page, DjVuChunk chunk, int channels, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget, out ushort[]? blitColors)
+    {
+        blitColors = null;
+        byte[] data = Read(page, chunk, budget);
+        int count = data.Length >= 3 ? BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(1)) : 0;
+        if (count == 0 || data.Length < 3 + (3 * count))
+        {
+            string problem = "The FGbz palette is empty or cut short.";
+            if (strict)
+            {
+                throw input.Corrupt(chunk.Offset, problem);
+            }
+
+            warnings.Add(("LayerDamaged", problem + " The foreground is drawn black."));
+            return null;
+        }
+
+        byte[] palette = new byte[count * channels];
+        for (int i = 0; i < count; i++)
+        {
+            int at = 3 + (3 * i);
+            if (channels == 1)
+            {
+                palette[i] = data[at];
+            }
+            else
+            {
+                palette[3 * i] = data[at + 2];
+                palette[(3 * i) + 1] = data[at + 1];
+                palette[(3 * i) + 2] = data[at];
+            }
+        }
+
+        int end = 3 + (3 * count);
+        if ((data[0] & 0x80) == 0 || data.Length < end + 3)
+        {
+            // Without blit colours every shape takes the first entry.
+            budget.Release(data.Length);
+            return palette;
+        }
+
+        int blits = (data[end] << 16) | (data[end + 1] << 8) | data[end + 2];
+        budget.Take(blits * 4L);
+        byte[]? indices = Bzz.Decode(data, end + 3, data.Length - end - 3, blits * 2L, input, out byte[] partial, out string? damage);
+        indices ??= partial;
+        if (damage is not null || indices.Length < blits * 2)
+        {
+            string problem = $"The FGbz blit colours are damaged: {damage ?? "they end early"}.";
+            if (strict)
+            {
+                throw input.Corrupt(chunk.Offset, problem);
+            }
+
+            warnings.Add(("LayerDamaged", problem + " Shapes without one take the palette's first colour."));
+        }
+
+        blitColors = new ushort[blits];
+        for (int i = 0; i < blits; i++)
+        {
+            int entry = (2 * i) + 1 < indices.Length ? BinaryPrimitives.ReadUInt16BigEndian(indices.AsSpan(2 * i)) : 0;
+            blitColors[i] = (ushort)((entry < count ? entry : 0) + 1);
+        }
+
+        budget.Release((blits * 2L) + data.Length);
+        return palette;
+    }
+
+    /// <summary>
+    /// Reads the thumbnail of a page from the document's FORM:THUM files, when one is there and at least
+    /// <paramref name="minimum"/>; otherwise null.
+    /// </summary>
+    private static Raster? Thumbnail(EgamiInput input, ReaderOptions options, DjVuDocument document, int index, Size minimum)
+    {
+        foreach ((DjVuComponent file, int firstPage) in document.Thumbnails)
+        {
+            if (index < firstPage)
+            {
+                continue;
+            }
+
+            List<DjVuChunk> thumbnails;
+            try
+            {
+                thumbnails = file.Chunks(out string form).FindAll(c => c.Id == "TH44");
+                if (form != "THUM")
+                {
+                    continue;
+                }
+            }
+            catch (InvalidDataException)
+            {
+                continue;
+            }
+
+            if (index - firstPage >= thumbnails.Count)
+            {
+                continue;
+            }
+
+            DjVuChunk chunk = thumbnails[index - firstPage];
+            Span<byte> header = stackalloc byte[9];
+            if (chunk.Length < 9 || !file.Bytes.TryRead(chunk.Offset, header) || !Iw44Image.TryReadHeader(header, out bool color, out int width, out int height)
+                || width < minimum.Width || height < minimum.Height)
+            {
+                return null;
+            }
+
+            DjVuBudget budget = new(input);
+            Iw44Image image = new(budget);
+            byte[] data = Read(file, chunk, budget);
+            if (!image.Add(data, 0, data.Length) && (!image.Started || options.Recovery == RecoveryMode.Strict))
+            {
+                return null;
+            }
+
+            byte[] pixels = image.Render(1, out width, out height);
+            Raster raster = color ? Fill<Rgb8>(input, pixels, width, height, 3) : Fill<Gray8>(input, pixels, width, height, 1);
+            raster.Metadata.FormatDetails = new DjVuDetails { Page = index, PageId = document.Pages[index].Id, Thumbnail = true, Background = "IW44" };
+            return raster;
+        }
+
+        return null;
+    }
+
+    private static Raster<TPixel> Fill<TPixel>(EgamiInput input, byte[] pixels, int width, int height, int channels)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> raster = input.CreateRaster<TPixel>(width, height);
+        int length = width * channels;
+        for (int y = 0; y < height; y++)
+        {
+            pixels.AsSpan((height - 1 - y) * length, length).CopyTo(MemoryMarshal.AsBytes(raster.Row(y)));
+        }
+
+        return raster;
+    }
+
+    /// <summary>
+    /// Decodes the page's mask (1 for black) from Sjbz or Smmr; null for a page without one. With an FGbz palette's blit colours,
+    /// <paramref name="ink"/> gets each black pixel's colour.
+    /// </summary>
+    private static byte[]? DecodeMask(EgamiInput input, DjVuDocument document, DjVuComponent page, PageInfo info, bool strict, List<(string Id, string Message)> warnings, ushort[]? blitColors, out string? coding, out ushort[]? ink, DjVuBudget budget)
     {
         coding = null;
+        ink = null;
         List<DjVuChunk> chunks = info.Chunks;
-        bool color = chunks.Exists(c => c.Id is "BG44" or "FG44" or "BGjp" or "FGjp" or "BG2k" or "FG2k" or "FGbz");
         DjVuChunk? jb2 = null, mmr = null;
         foreach (DjVuChunk chunk in chunks)
         {
@@ -188,28 +661,17 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
             }
         }
 
-        if (color && (strict || (jb2 is null && mmr is null)))
-        {
-            throw new UnsupportedFormatException("The DjVu page has colour layers (IW44 or JPEG), which Egami does not read yet; only bilevel pages load."
-                + (jb2 is null && mmr is null ? "" : " A lenient read loads the page's mask alone."));
-        }
-
-        if (color)
-        {
-            warnings.Add(("ColorLayersSkipped", "The page's colour layers (IW44 or JPEG) are not read yet; its mask alone is loaded, black on white."));
-        }
-
-        // Everything the decode holds is counted together: first the raster the mask becomes (Rows fills it while the mask is
-        // still held), then the chunks, shapes, contexts and the mask itself as they are made.
-        long pixels = (long)info.Width * info.Height;
-        DjVuBudget budget = new(input);
-        budget.Take(pixels);
         if (jb2 is DjVuChunk sjbz)
         {
             coding = "JB2";
             byte[] data = Read(page, sjbz, budget);
-            Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, false, required => Dictionary(budget, document, page, chunks, required, strict, warnings), budget);
+            Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, false, required => Dictionary(budget, document, page, chunks, required, strict, warnings), budget, blitColors);
             Damage(input, strict, warnings, decoder.Problem, sjbz.Offset);
+            if (decoder.Width == info.Width && decoder.Height == info.Height)
+            {
+                ink = decoder.Ink;
+            }
+
             return Fit(decoder.Page, decoder.Width, decoder.Height, info, strict, warnings, budget);
         }
 
@@ -220,8 +682,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
             return Mmr(data, info, strict, warnings, budget, smmr.Offset);
         }
 
-        budget.Take(pixels);
-        return new byte[pixels];
+        return null;
     }
 
     /// <summary>Reads a chunk's bytes, counted in the page's budget.</summary>
@@ -461,18 +922,25 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
 
         public ImageOrientation Orientation { get; init; }
 
+        /// <summary>Gets the page's FORM: DJVU, or PM44 or BM44 for a photo.</summary>
+        public string Form { get; init; } = "DJVU";
+
+        /// <summary>Gets whether the page is a FORM:PM44 or FORM:BM44 photo, an IW44 image on its own.</summary>
+        public bool Photo { get; init; }
+
         public List<DjVuChunk> Chunks { get; init; } = [];
     }
 
-    /// <summary>Serves a decoded mask's rows as gray: black 0 and white 255.</summary>
-    private sealed class Rows : ExtendedRows<Gray8, Gray8>
+    /// <summary>Serves a page's rows as the compositor paints them.</summary>
+    private sealed class Rows<TPixel> : ExtendedRows<TPixel, TPixel>
+        where TPixel : unmanaged, IPixelType<TPixel>
     {
-        private readonly byte[] _mask;
+        private readonly DjVuCompositor _compositor;
 
-        public Rows(EgamiInput input, ReaderOptions options, PageInfo info, byte[] mask, DjVuDetails details, List<(string Id, string Message)> warnings)
-            : base(input, options, DjVuFormat.Info, "DjVu", info.Width, info.Height)
+        public Rows(EgamiInput input, ReaderOptions options, PageInfo info, DjVuCompositor compositor, DjVuDetails details, List<(string Id, string Message)> warnings)
+            : base(input, options, DjVuFormat.Info, "DjVu", compositor.Width, compositor.Height)
         {
-            _mask = mask;
+            _compositor = compositor;
             Metadata.FormatDetails = details;
             Metadata.Resolution = new Resolution(info.Dpi, info.Dpi, ResolutionUnit.PerInch);
             if (info.Orientation != ImageOrientation.Normal)
@@ -486,16 +954,46 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader
             }
         }
 
-        protected override bool DecodeRow(int y, Span<Gray8> row)
+        protected override bool DecodeRow(int y, Span<TPixel> row)
         {
-            ReadOnlySpan<byte> source = _mask.AsSpan(y * Width, Width);
-            Span<byte> target = System.Runtime.InteropServices.MemoryMarshal.AsBytes(row);
-            for (int x = 0; x < source.Length; x++)
-            {
-                target[x] = (byte)(source[x] - 1);
-            }
-
+            _compositor.Row(y, MemoryMarshal.AsBytes(row));
             return true;
+        }
+    }
+
+    /// <summary>A page's rows for the streaming path, painted at a reduction it reports as its native scale.</summary>
+    private sealed class ScaledSource(RowReader reader, EgamiInput input, int storedWidth, int storedHeight, int scale, int maxScale) : RowSource
+    {
+        public override int StoredWidth => storedWidth;
+
+        public override int StoredHeight => storedHeight;
+
+        public override int NativeScale => scale;
+
+        public override int MaxNativeScale => maxScale;
+
+        public override PixelLayoutInfo Layout => reader.Layout;
+
+        public override RasterMetadata Metadata => reader.Metadata;
+
+        public override int? FrameCount => reader.FrameCount;
+
+        public override RasterAccess Access => reader.Access;
+
+        public override long WorkingBytes => reader.WorkingBytes;
+
+        public override TResult WithNaturalType<TResult>(INaturalTypeVisitor<TResult> visitor) => reader.WithNaturalType(visitor);
+
+        public override FrameMetadata? NextFrame() => reader.NextFrame();
+
+        public override void EndFrame() => reader.EndFrame();
+
+        public override void ReadRow<TPixel>(int y, int x, Span<TPixel> destination) => reader.ReadRow(y, x, destination);
+
+        protected override void Dispose(bool disposing)
+        {
+            reader.Dispose();
+            input.Dispose();
         }
     }
 }
