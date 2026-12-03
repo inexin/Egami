@@ -78,9 +78,9 @@ are found on the finalizer thread after the call has ended; see [Memory and thre
 
 ## Tracing
 
-Egami times its loads, probes, saves, transcodes and decoder and encoder sessions as `System.Diagnostics.Activity` spans on the
-activity source named by `EgamiTracing.SourceName` ("Egami"), so they show up in OpenTelemetry traces and in any
-`ActivityListener`. While nobody listens, nothing is started or allocated.
+Egami times its loads, probes, saves, transcodes, decoder and encoder sessions and operation chains as
+`System.Diagnostics.Activity` spans on the activity source named by `EgamiTracing.SourceName` ("Egami"), so they show up in
+OpenTelemetry traces and in any `ActivityListener`. While nobody listens, nothing is started or allocated.
 
 [!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing)]
 
@@ -89,7 +89,9 @@ activity source named by `EgamiTracing.SourceName` ("Egami"), so they show up in
 | `Load`, `LoadAsync`, `LoadInto`, `LoadAll` and `LoadAllAsync` | `Egami.Load` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `LoadAll` |
 | `Probe` and `ProbeAsync` | `Egami.Probe` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
 | `Save`, `SaveAsync`, `SaveAll` and `SaveAllAsync` | `Egami.Save` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `SaveAll` |
-| `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
+| `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says; `egami.steps` and `egami.chain` |
+| `Apply` | `Egami.Apply` | `egami.steps`, `egami.chain`, `egami.width` and `egami.height` before, `egami.output.width` and `egami.output.height` after, `egami.frames`, `egami.pixel_type` |
+| `Derive` | `Egami.Derive` | As `Egami.Apply` |
 | `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental`, until `Dispose` | `Egami.Decode` | `egami.format`, `egami.width`, `egami.height` (as decoded), `egami.frames` started, `egami.rows` read or skipped, `egami.incremental` |
 | `RasterEncoder.Create`, until `Dispose` | `Egami.Encode` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` and `egami.rows` written |
 
@@ -107,9 +109,20 @@ activity source named by `EgamiTracing.SourceName` ("Egami"), so they show up in
   frame finished adds an `egami.frame` event with its `egami.frame.index` and `egami.frame.seconds` (the time since the session
   opened or the last frame ended), up to 100 events per session; `egami.frames` still counts them all. A session that is never
   disposed is ended when the garbage collector finds it, with status `Error` and `error.type` `egami.not_disposed`.
-- **Not traced.** Operations (`Apply`, `Derive`) start no activity; time them in your own span.
+- **Chains.** `egami.chain` names the steps as planned, space-separated, such as `AutoOrient Resize Sharpen`: after the planner
+  has merged, dropped or moved steps, so a crop and the resize after it show as one `Resize`. Each planned step adds an
+  `egami.step` event with its `egami.step.index`, `egami.step.name` and `egami.step.seconds`, the time it took over every frame
+  (up to 100 events). A chain that Egami runs inside another call (an operation's own chain, a `ConvertColorTo` load's
+  conversion, a transcode that needs the whole image) is part of that call's activity. A transcode tags the chain on its
+  `Egami.Transcode`, including the crop or resize the decoder takes over; its rows run inside it, so it records no step events.
+- **Not traced.** The methods that run no chain start no activity: `Raster.Append`, `Grid`, `Stack`, `CombineChannels`,
+  `ExtractChannel`, `ColorMask`, `FloodMask`, `ToIndexed`, `DominantColors`, `As` and `ConvertColor<TTo>` on a raster, the
+  measures and analyses (`Histogram`, `Statistics`, `Compare`, `TrimBounds` and the like) and `Compositor.Blend`, which works on
+  spans. Time them in your own span.
 
 [!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-sessions)]
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-chains)]
 
 These are all the names, never renamed once shipped, like the diagnostic ids:
 
@@ -121,24 +134,35 @@ These are all the names, never renamed once shipped, like the diagnostic ids:
 | Activity | `Egami.Transcode` | A transcode |
 | Activity | `Egami.Decode` | A `RasterDecoder` session |
 | Activity | `Egami.Encode` | A `RasterEncoder` session |
+| Activity | `Egami.Apply` | An `Apply` chain |
+| Activity | `Egami.Derive` | A `Derive` chain |
 | Tag | `egami.format` | The format's name, such as `PNG` |
-| Tag | `egami.width` | The width in pixels |
-| Tag | `egami.height` | The height in pixels |
-| Tag | `egami.frames` | The frames loaded, saved, started or written |
+| Tag | `egami.width` | The width in pixels (before a chain) |
+| Tag | `egami.height` | The height in pixels (before a chain) |
+| Tag | `egami.frames` | The frames loaded, saved, started, written or after a chain |
 | Tag | `egami.images` | The images of a `LoadAll` or `SaveAll` |
 | Tag | `egami.bytes` | The bytes read or written |
 | Tag | `egami.rows` | The rows a session read, skipped or wrote |
 | Tag | `egami.incremental` | Whether a decoder takes its bytes by `Append` |
 | Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Tag | `egami.steps` | The steps of a chain, as planned |
+| Tag | `egami.chain` | The steps' names, space-separated |
+| Tag | `egami.output.width` | The width after a chain |
+| Tag | `egami.output.height` | The height after a chain |
+| Tag | `egami.pixel_type` | The pixel type a chain ran on, such as `Rgba8` |
 | Event | `egami.frame` | A session's frame ended |
+| Event | `egami.step` | A step of a chain ran |
 | Event tag | `egami.frame.index` | The frame's index, from 0 |
 | Event tag | `egami.frame.seconds` | The seconds since the session opened or the last frame ended |
+| Event tag | `egami.step.index` | The step's index, from 0 |
+| Event tag | `egami.step.name` | The step's name |
+| Event tag | `egami.step.seconds` | The seconds the step took over every frame |
 | Value | `egami.not_disposed` | The `error.type` of a session never disposed |
 | Instrument | `egami.operation.duration` | Histogram of the seconds an outermost call took |
 | Instrument | `egami.io.bytes` | Counter of the bytes calls read and wrote |
 | Instrument | `egami.io.images` | Counter of the images calls read and wrote |
 | Instrument | `egami.memory.pixels` | Gauge of the pixel bytes `PooledPixelMemorySource.Shared` has out |
-| Metric tag | `egami.operation` | `load`, `probe`, `save`, `transcode`, `decode` or `encode` |
+| Metric tag | `egami.operation` | `load`, `probe`, `save`, `transcode`, `decode`, `encode`, `apply` or `derive` |
 | Metric tag | `egami.direction` | `read` or `written` |
 
 The metrics also carry `egami.format`, and a failed call's duration `error.type`, as the activities do.
@@ -157,8 +181,9 @@ Egami records what its calls cost on the meter named by `EgamiTracing.MeterName`
 | `egami.io.images` | Counter | {image} | `egami.operation`, `egami.format` | When a call or session ends without failing |
 | `egami.memory.pixels` | Gauge | By | none | Whenever the listener collects |
 
-- **Operations.** Loads, probes, saves and transcodes are measured as they return; `RasterDecoder` and `RasterEncoder` sessions
-  at `Dispose`, as `decode` and `encode`. A probe reads no image; a session counts the frames it decoded or wrote.
+- **Operations.** Loads, probes, saves, transcodes and `Apply` and `Derive` chains are measured as they return; `RasterDecoder`
+  and `RasterEncoder` sessions at `Dispose`, as `decode` and `encode`. A probe or a chain reads no image; a session counts the
+  frames it decoded or wrote.
 - **Outermost call only.** A call made inside another Egami call (a `Load` of a path loading its stream, the decoder inside a
   `Transcode`) is part of that call's measurements, so the bytes and images are counted once.
 - **Bytes.** As for `egami.bytes`: when the stream can seek, or the bytes appended to an incremental decoder.

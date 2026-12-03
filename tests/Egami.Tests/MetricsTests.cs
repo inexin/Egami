@@ -143,6 +143,18 @@ public sealed class MetricsTests : IDisposable
     }
 
     [Fact]
+    public void ChainsAreMeasuredWithoutImagesOrBytes()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(8, 8);
+        raster.Apply(x => x.Invert(), Ct);
+        using Raster<Rgba8> smaller = raster.Derive(x => x.Resize(4, 4), Ct);
+
+        Assert.Equal(["apply", "derive"], Of("egami.operation.duration").Select(m => m.Tag("egami.operation")));
+        Assert.Empty(Of("egami.io.images"));
+        Assert.Empty(Of("egami.io.bytes"));
+    }
+
+    [Fact]
     public void PixelMemoryIsObserved()
     {
         using Raster<Rgba8> raster = Raster.Create<Rgba8>(64, 64);

@@ -177,9 +177,13 @@ Variable subsets.
   activity never becomes `Activity.Current`; a call that throws marks it failed, and a session never disposed ends as
   `egami.not_disposed`. The decoders and encoders inside `Load`, `Save` and `Transcode` start none, and nothing is started or
   allocated while nobody listens.
+- Tracing covers operation chains: `Apply` and `Derive` start one `Egami.Apply` or `Egami.Derive` activity on the "Egami"
+  source per chain, tagged with the planned steps (`egami.steps`, and `egami.chain` such as `Resize Flip`), the size before and
+  after, the frames and the pixel type, with an `egami.step` event giving each step's time over every frame. A transcode tags
+  its chain on its `Egami.Transcode`. Nothing is timed or allocated while nobody listens.
 - Metrics on the "Egami" meter (`EgamiTracing.MeterName`), for OpenTelemetry or any `MeterListener`: the histogram
-  `egami.operation.duration` and the counters `egami.io.bytes` and `egami.io.images` for loads, probes, saves, transcodes and
-  decoder and encoder sessions, tagged with `egami.operation` and `egami.format` (and `error.type` when a call fails), and the
+  `egami.operation.duration` and the counters `egami.io.bytes` and `egami.io.images` for loads, probes, saves, transcodes,
+  `Apply` and `Derive` chains and decoder and encoder sessions, tagged with `egami.operation` and `egami.format` (and `error.type` when a call fails), and the
   gauge `egami.memory.pixels` of the pixel memory `PooledPixelMemorySource.Shared` has handed out. Only the outermost call is
   measured, and nothing is measured or allocated while nobody listens.
 - Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The

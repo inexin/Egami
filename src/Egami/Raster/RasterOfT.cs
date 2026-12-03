@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 
+using Egami.Formats;
 using Egami.Metadata;
 using Egami.Operations;
 using Egami.Operations.Animation;
@@ -99,17 +100,36 @@ public sealed class Raster<TPixel> : Raster
     public new void Apply(Action<RasterOps> build, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        using OperationPipeline.Plan plan = OperationPipeline.Build(build, new Size(Width, Height), Metadata, Context.Reports(DiagnosticLevel.Info));
+        using TraceSpan span = Tracer.StartChain(Tracer.Apply);
+        try
+        {
+            ApplyChain(build, span, cancellationToken);
+        }
+        catch (Exception e) when (span.Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private void ApplyChain(Action<RasterOps> build, TraceSpan span, CancellationToken cancellationToken)
+    {
+        Size input = new(Width, Height);
+        using OperationPipeline.Plan plan = OperationPipeline.Build(build, input, Metadata, Context.Reports(DiagnosticLevel.Info));
         if (plan.Notes is string notes)
         {
             DiagnosticReporter? diagnostics = null;
             Context.Emit(ref diagnostics, DiagnosticLevel.Info, "Operation.ChainPlanned", $"{notes}");
         }
 
+        string[]? names = span.Names(plan.Steps);
         if (plan.Steps.Count == 0)
         {
+            span.Chain(names, null, input, input, _frames.Count, typeof(TPixel).Name);
             return;
         }
+
+        long[]? ticks = span.StepTimes(plan.Steps.Count);
+        using OperationPipeline.StepTiming timing = OperationPipeline.TimeSteps(plan, ticks);
 
         BudgetedMemorySource memory = new(Context.Memory, Context.Limits.MaxTotalBytes);
         if (plan.HasFrameSteps)
@@ -166,6 +186,7 @@ public sealed class Raster<TPixel> : Raster
         Size size = plan.FinalSize(new Size(Width, Height));
         Width = size.Width;
         Height = size.Height;
+        span.Chain(names, ticks, input, size, _frames.Count, typeof(TPixel).Name);
     }
 
     /// <summary>
@@ -181,17 +202,36 @@ public sealed class Raster<TPixel> : Raster
     public new Raster<TPixel> Derive(Action<RasterOps> build, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        using OperationPipeline.Plan plan = OperationPipeline.Build(build, new Size(Width, Height), Metadata, Context.Reports(DiagnosticLevel.Info));
+        using TraceSpan span = Tracer.StartChain(Tracer.Derive);
+        try
+        {
+            return DeriveChain(build, span, cancellationToken);
+        }
+        catch (Exception e) when (span.Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private Raster<TPixel> DeriveChain(Action<RasterOps> build, TraceSpan span, CancellationToken cancellationToken)
+    {
+        Size input = new(Width, Height);
+        using OperationPipeline.Plan plan = OperationPipeline.Build(build, input, Metadata, Context.Reports(DiagnosticLevel.Info));
         if (plan.Notes is string notes)
         {
             DiagnosticReporter? diagnostics = null;
             Context.Emit(ref diagnostics, DiagnosticLevel.Info, "Operation.ChainPlanned", $"{notes}");
         }
 
+        string[]? names = span.Names(plan.Steps);
         if (plan.Steps.Count == 0)
         {
+            span.Chain(names, null, input, input, _frames.Count, typeof(TPixel).Name);
             return Copy();
         }
+
+        long[]? ticks = span.StepTimes(plan.Steps.Count);
+        using OperationPipeline.StepTiming timing = OperationPipeline.TimeSteps(plan, ticks);
 
         BudgetedMemorySource memory = new(Context.Memory, Context.Limits.MaxTotalBytes);
         List<Frame<TPixel>> frames = new(_frames.Count);
@@ -302,7 +342,9 @@ public sealed class Raster<TPixel> : Raster
             ClearStoredLayout(frames);
         }
 
-        return new Raster<TPixel>(frames, metadata, Context);
+        Raster<TPixel> made = new(frames, metadata, Context);
+        span.Chain(names, ticks, input, new Size(made.Width, made.Height), frames.Count, typeof(TPixel).Name);
+        return made;
     }
 
     private protected override void ApplyCore(Action<RasterOps> build, CancellationToken cancellationToken)
