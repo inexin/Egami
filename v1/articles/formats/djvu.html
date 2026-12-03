@@ -104,8 +104,12 @@ the Egami.Formats.Extended package: register it with <code>WithDjVu()</code> or 
 <td>DjVu v3: single-page files (FORM:DJVU), bundled multi-page documents (FORM:DJVM with its DIRM directory) and indirect ones read from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44); masks coded by JB2, with refinement and shared shape dictionaries (Djbz, through INCL), or by MMR (Smmr, whole or striped); IW44 backgrounds and foregrounds (BG44, FG44: gray or colour, progressive across chunks, any chroma delay, half-resolution chroma); FGbz palettes with a colour per shape; JPEG and JPEG 2000 layers (BGjp, FGjp, BG2k, FG2k); thumbnails (TH44)</td>
 </tr>
 <tr>
+<td>Also reads</td>
+<td>Hidden text (TXTa, TXTz) as <code>OcrResult</code>s with <code>DjVuFormat.ReadText</code>; the metadata and XMP packet of annotations (ANTa, ANTz, shared ones through INCL); one layer alone (<code>DjVuReaderOptions.Layer</code>)</td>
+</tr>
+<tr>
 <td>Skipped</td>
-<td>Text (TXTa, TXTz) and annotations (ANTa, ANTz)</td>
+<td>Annotations other than metadata: hyperlinks and other mapareas, highlights, background colour, zoom, mode, alignment, printed headers and footers</td>
 </tr>
 <tr>
 <td>Writes</td>
@@ -168,6 +172,47 @@ Console.WriteLine($&quot;{cover.Layout.ChannelOrder}: background {details.Backgr
 // With a minimum size the page is painted smaller, or the document's own thumbnail is read when it is big enough.
 using Raster preview = Raster.Load(&quot;magazine.djvu&quot;, context, new ReaderOptions { MinimumSize = new Size(48, 32) });
 Console.WriteLine($&quot;{preview.Width}×{preview.Height}, thumbnail: {((DjVuDetails)preview.Metadata.FormatDetails!).Thumbnail}&quot;);
+</code></pre><h2 id="hidden-text-and-metadata">Hidden text and metadata</h2>
+<p>A scanned book's DjVu file often carries the text its OCR found, hidden under the page: a tree of zones (page, column,
+region, paragraph, line, word, character), each a box and a run of the page's text. <code>DjVuFormat.ReadText</code> reads it without
+decoding the image, one <code>OcrResult</code> per page: the page's lines and their words, boxed in the page's pixels with the origin at
+the top left, as Egami's OCR types are (DjVu measures from the bottom left). A line without word zones is one word; zones
+that hold no line (a paragraph with only its text) become lines of their own; text with no zones is boxed by the whole page.
+<code>OcrResult.Rotation</code> is the page's quarter turns from the INFO chunk, and the boxes are on the page as stored, as ddjvu draws
+it. So the text can be saved as hOCR or ALTO (<a href="../guides/ocr.html">Text recognition</a>), or laid over the page as a PDF's text
+layer.</p>
+<pre><code class="lang-csharp">// ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+// left. A page without text gives an empty result.
+IReadOnlyList&lt;OcrResult&gt; text = DjVuFormat.ReadText(&quot;scanned.djvu&quot;, context);
+foreach (OcrWord word in text[0].Words.Take(3))
+{
+    Console.WriteLine($&quot;{word.Text} at {word.Box.Bounds}&quot;);
+}
+
+// The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+using Raster page = Raster.Load(&quot;scanned.djvu&quot;, context);
+foreach (TextEntry entry in page.Metadata.Text)
+{
+    Console.WriteLine($&quot;{entry.Key}: {entry.Value}&quot;);
+}
+</code></pre>
+<p>The annotations' <code>(metadata ...)</code> pairs (title, author, year and whatever keys the file holds, as written) are in
+<code>RasterMetadata.Text</code>, and an <code>(xmp ...)</code> packet is in <code>RasterMetadata.Xmp</code>. A bundled document's shared annotations come
+first and a page's own replace them key by key. The rest of the annotations (hyperlinks and other mapareas, highlights,
+background colour, zoom, mode, alignment, printed headers and footers) describe how a viewer shows the page, not the image,
+and are skipped. <code>ReaderOptions.ReadMetadata = false</code> skips the metadata too. A damaged text chunk throws
+<code>CorruptDataException</code> when strict and keeps what read when lenient; damaged annotations warn (<code>DjVu.AnnotationsDamaged</code>).</p>
+<h2 id="layers">Layers</h2>
+<p><code>DjVuReaderOptions.Layer</code> loads one layer of a page instead of the whole: <code>Mask</code> (the text, black on white, as <code>Gray8</code>),
+<code>Foreground</code> (the foreground's colour where the mask is black, white elsewhere) or <code>Background</code>. Each is painted at the
+page's size, as ddjvu's <code>-mode</code> option paints it, so it lines up with the page and with its text boxes, and <code>MinimumSize</code> and
+<code>Region</code> work on it as on the page. A layer the page lacks is white (a mask without a foreground is black). The layer's own
+resolution is in the page: a background stored at a third of the page's size is scaled up three times.</p>
+<pre><code class="lang-csharp">// DjVuReaderOptions.Layer loads one layer of a page, scaled to the page's size as the page is: the mask (Gray8, the
+// text black on white), the foreground (its colours where the mask is black, white elsewhere) or the background.
+using Raster mask = Raster.Load(&quot;magazine.djvu&quot;, context, new DjVuReaderOptions { Layer = DjVuLayer.Mask });
+using Raster background = Raster.Load(&quot;magazine.djvu&quot;, context, new DjVuReaderOptions { Layer = DjVuLayer.Background });
+background.Save(&quot;background.png&quot;);
 </code></pre><h2 id="smaller-pages-and-thumbnails">Smaller pages and thumbnails</h2>
 <p>With <code>ReaderOptions.MinimumSize</code> the page is painted at the largest power-of-two reduction (up to 16) that keeps it at least
 that size: the IW44 layers stop their inverse wavelet that many steps short, and each output pixel mixes the foreground and
@@ -181,8 +226,9 @@ decoded and warns (<code>DjVu.MaskDamaged</code>); a damaged colour layer keeps 
 layer whose size no subsampling of the page gives is stretched over it (<code>DjVu.LayerSize</code>); a bundled document whose directory
 points a page outside the file leaves that page out and warns; strict reads throw <code>CorruptDataException</code>.</p>
 <h2 id="conformance">Conformance</h2>
-<p>Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it, colour pages, backgrounds on their own and
-thumbnails included. The corpus is made from Egami's own test images by DjVuLibre's cjb2 (lossless and lossy), c44, cpaldjvu,
+<p>Every page of the test corpus decodes bit for bit as DjVuLibre's ddjvu decodes it, colour pages, each layer on its own
+(<code>ddjvu -mode</code>) and thumbnails included. Every word's text and box matches <code>djvutxt -detail=word</code>, and the metadata matches
+<code>djvused print-meta</code> and <code>print-xmp</code>. The corpus is made from Egami's own test images by DjVuLibre's cjb2 (lossless and lossy), c44, cpaldjvu,
 djvumake, djvm, djvmcvt and djvused and by minidjvu (shared dictionaries), run as black-box tools;
 <code>tools/make-djvu-references.py</code> makes it again. Where the DjVu v3 specification differs from what those encoders write, or
 leaves the arithmetic open, Egami follows the files:</p>

@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_DjVu_DjVuReaderOptions" data-uid="Egami.Formats.Extended.DjVu.DjVuReaderOptions" class="text-break">
-Class DjVuReaderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L34"><i class="bi bi-code-slash"></i></a>
+Class DjVuReaderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L113"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -194,7 +194,7 @@ foreach (Raster page in pages)
 
   <h3 id="Egami_Formats_Extended_DjVu_DjVuReaderOptions_Default" data-uid="Egami.Formats.Extended.DjVu.DjVuReaderOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L119"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -222,11 +222,51 @@ foreach (Raster page in pages)
 
 
 
+  <a id="Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer_" data-uid="Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer*"></a>
+
+  <h3 id="Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer" data-uid="Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer">
+  Layer
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets which layer to read: <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLayer.html#Egami_Formats_Extended_DjVu_DjVuLayer_Page">Page</a> (the default) for the page as it shows, or the mask, foreground or
+background alone. Each is painted at the page's size, so that it lines up with the page and its hidden text, as
+DjVuLibre's ddjvu -mode renders it; a layer the page does not have loads white.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public DjVuLayer Layer { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLayer.html">DjVuLayer</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is not a <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLayer.html">DjVuLayer</a>.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Formats_Extended_DjVu_DjVuReaderOptions_Page_" data-uid="Egami.Formats.Extended.DjVu.DjVuReaderOptions.Page*"></a>
 
   <h3 id="Egami_Formats_Extended_DjVu_DjVuReaderOptions_Page" data-uid="Egami.Formats.Extended.DjVu.DjVuReaderOptions.Page">
   Page
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L45"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L125"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets which page to read, from 0, in the document's order. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) reads the first.</p>
@@ -264,7 +304,7 @@ foreach (Raster page in pages)
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L34" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L113" class="edit-link">Edit this page</a>
         </div>
 
 

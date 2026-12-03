@@ -106,12 +106,23 @@ colour layers. Load reads a page (<a class="xref" href="Egami.Formats.Extended.D
 bilevel page loads as <a class="xref" href="Egami.Pixels.Gray8.html">Gray8</a>, black 0 and white 255. Single-page files, bundled multi-page documents and
 indirect ones (each page a file of its own beside the index, read when the index is loaded from a path) are read; shared
 shape dictionaries are followed. The page's rotation is reported as <a class="xref" href="Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_Orientation">Orientation</a> and kept in the
-metadata, not applied: AutoOrient turns the page. Registered with <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithDjVu_Egami_EgamiContext_">WithDjVu(EgamiContext)</a>.</p>
+metadata, not applied: AutoOrient turns the page. <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer">Layer</a> reads the mask, foreground or
+background alone; <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadText(string, EgamiContext?, ReaderOptions?)</a> reads the pages' hidden text, and a page's
+metadata annotations load into <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Text">Text</a> and <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Xmp">Xmp</a>. Registered with
+<a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithDjVu_Egami_EgamiContext_">WithDjVu(EgamiContext)</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuReaderOptions.html">DjVuReaderOptions</a></dt>
       <dd><p>Options for reading DjVu.</p>
+</dd>
+    </dl>
+    <h3 id="enums">
+Enums
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLayer.html">DjVuLayer</a></dt>
+      <dd><p>Which of a DjVu page's layers to read, with <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer">Layer</a>.</p>
 </dd>
     </dl>
 

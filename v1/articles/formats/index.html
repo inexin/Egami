@@ -537,6 +537,18 @@ catch (UnsupportedFormatException)
     RasterInfo box = Raster.Probe(&quot;logo.eps&quot;, context);
     Console.WriteLine($&quot;Only PostScript: {box.Width} × {box.Height} pt, render it with a PostScript interpreter&quot;);
 }
+</code></pre><h3 id="get-the-text-layer-of-a-scanned-djvu-book">Get the text layer of a scanned DjVu book</h3>
+<p>Scanned books in DjVu usually keep their OCR text under the page. Read it as Egami's OCR results and save it as hOCR, ALTO
+or plain text, with no OCR engine. <a href="djvu.html#hidden-text-and-metadata">DjVu</a> has the details.</p>
+<pre><code class="lang-csharp">// A scanned book's DjVu file often carries the text its OCR found. Save it as hOCR (or ALTO with Alto.Write) for a
+// search index or a PDF text layer, without running OCR again.
+IReadOnlyList&lt;OcrResult&gt; pages = DjVuFormat.ReadText(&quot;scanned.djvu&quot;, EgamiContext.Default.WithDjVu());
+using (FileStream hocr = File.Create(&quot;scanned.hocr&quot;))
+{
+    Hocr.Write(hocr, pages);
+}
+
+File.WriteAllText(&quot;scanned.txt&quot;, string.Join(&quot;\n\f&quot;, pages.Select(page =&gt; page.Text)));
 </code></pre><h2 id="run-it">Run it</h2>
 <p><a href="https://github.com/inexin/Egami/tree/main/samples/Formats"><code>samples/Formats</code></a> is a console app that does what this guide shows on the bundled
 images: <code>dotnet run --project samples/Formats</code> writes its results to <code>./output</code>.</p>

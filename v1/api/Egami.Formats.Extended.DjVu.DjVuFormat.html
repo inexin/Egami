@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class DjVuFormat | Egami ">
       
-      <meta name="description" content="DjVu (DjVu v3), the format of scanned books and documents: pages whose text is a bilevel mask coded by JB2 or MMR, over colour layers. Load reads a page (, the first by default) and LoadAll every page; a bilevel page loads as , black 0 and white 255. Single-page files, bundled multi-page documents and indirect ones (each page a file of its own beside the index, read when the index is loaded from a path) are read; shared shape dictionaries are followed. The page&#39;s rotation is reported as  and kept in the metadata, not applied: AutoOrient turns the page. Registered with .">
+      <meta name="description" content="DjVu (DjVu v3), the format of scanned books and documents: pages whose text is a bilevel mask coded by JB2 or MMR, over colour layers. Load reads a page (, the first by default) and LoadAll every page; a bilevel page loads as , black 0 and white 255. Single-page files, bundled multi-page documents and indirect ones (each page a file of its own beside the index, read when the index is loaded from a path) are read; shared shape dictionaries are followed. The page&#39;s rotation is reported as  and kept in the metadata, not applied: AutoOrient turns the page.  reads the mask, foreground or background alone;  reads the pages&#39; hidden text, and a page&#39;s metadata annotations load into  and . Registered with .">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_DjVu_DjVuFormat" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat" class="text-break">
-Class DjVuFormat  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L16"><i class="bi bi-code-slash"></i></a>
+Class DjVuFormat  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -102,7 +102,10 @@ colour layers. Load reads a page (<a class="xref" href="Egami.Formats.Extended.D
 bilevel page loads as <a class="xref" href="Egami.Pixels.Gray8.html">Gray8</a>, black 0 and white 255. Single-page files, bundled multi-page documents and
 indirect ones (each page a file of its own beside the index, read when the index is loaded from a path) are read; shared
 shape dictionaries are followed. The page's rotation is reported as <a class="xref" href="Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_Orientation">Orientation</a> and kept in the
-metadata, not applied: AutoOrient turns the page. Registered with <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithDjVu_Egami_EgamiContext_">WithDjVu(EgamiContext)</a>.</p>
+metadata, not applied: AutoOrient turns the page. <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer">Layer</a> reads the mask, foreground or
+background alone; <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadText(string, EgamiContext?, ReaderOptions?)</a> reads the pages' hidden text, and a page's
+metadata annotations load into <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Text">Text</a> and <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Xmp">Xmp</a>. Registered with
+<a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithDjVu_Egami_EgamiContext_">WithDjVu(EgamiContext)</a>.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -171,7 +174,7 @@ page.Save("page1.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_DjVu_DjVuFormat_Info" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.Info">
   Info
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L19"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the format's registration: name, MIME types, extensions, signature and reader. DjVu is read only.</p>
@@ -199,11 +202,226 @@ page.Save("page1.png");</code></pre>
 
 
 
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.ReadText*"></a>
+
+  <h3 id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  ReadText(Stream, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L68"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the hidden text of every page of a DjVu document from a stream; see <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadText(string, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;OcrResult&gt; ReadText(Stream stream, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The stream. It is left open.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context whose safety limits apply, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the default.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read a damaged text chunk: leniently (the default) or strictly.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Ocr.OcrResult.html">OcrResult</a>&gt;</dt>
+    <dd><p>Each page's text.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+// left. A page without text gives an empty result.
+IReadOnlyList&lt;OcrResult&gt; text = DjVuFormat.ReadText("scanned.djvu", context);
+foreach (OcrWord word in text[0].Words.Take(3))
+{
+    Console.WriteLine($"{word.Text} at {word.Box.Bounds}");
+}
+
+// The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+using Raster page = Raster.Load("scanned.djvu", context);
+foreach (TextEntry entry in page.Metadata.Text)
+{
+    Console.WriteLine($"{entry.Key}: {entry.Value}");
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The stream is not a DjVu document, or a text chunk is damaged and the read is strict.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.ReadText*"></a>
+
+  <h3 id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  ReadText(ReadOnlyMemory&lt;byte&gt;, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the hidden text of every page of a DjVu document held in memory; see <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadText(string, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;OcrResult&gt; ReadText(ReadOnlyMemory&lt;byte&gt; data, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The document's bytes.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context whose safety limits apply, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the default.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read a damaged text chunk: leniently (the default) or strictly.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Ocr.OcrResult.html">OcrResult</a>&gt;</dt>
+    <dd><p>Each page's text.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+// left. A page without text gives an empty result.
+IReadOnlyList&lt;OcrResult&gt; text = DjVuFormat.ReadText("scanned.djvu", context);
+foreach (OcrWord word in text[0].Words.Take(3))
+{
+    Console.WriteLine($"{word.Text} at {word.Box.Bounds}");
+}
+
+// The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+using Raster page = Raster.Load("scanned.djvu", context);
+foreach (TextEntry entry in page.Metadata.Text)
+{
+    Console.WriteLine($"{entry.Key}: {entry.Value}");
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a DjVu document, or a text chunk is damaged and the read is strict.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.ReadText*"></a>
+
+  <h3 id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  ReadText(string, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the hidden text of every page of a DjVu document (its TXTa or TXTz chunk, 8.3.5) without decoding the pages'
+pixels: one result per page, in the document's order, with the lines and words and their boxes in the page's pixels
+(origin top left, the page as stored: the INFO rotation is in <a class="xref" href="Egami.Ocr.OcrResult.html#Egami_Ocr_OcrResult_Rotation">Rotation</a>, not applied). A page
+without text gives an empty result of the page's size. An indirect document's pages are read from beside the index.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IReadOnlyList&lt;OcrResult&gt; ReadText(string path, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The document's path.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context whose safety limits apply, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the default.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read: with <a class="xref" href="Egami.Formats.RecoveryMode.html#Egami_Formats_RecoveryMode_Lenient">Lenient</a> (the default) a damaged text chunk gives what decoded, or an empty
+result; with <a class="xref" href="Egami.Formats.RecoveryMode.html#Egami_Formats_RecoveryMode_Strict">Strict</a> it throws.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Ocr.OcrResult.html">OcrResult</a>&gt;</dt>
+    <dd><p>Each page's text.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+// left. A page without text gives an empty result.
+IReadOnlyList&lt;OcrResult&gt; text = DjVuFormat.ReadText("scanned.djvu", context);
+foreach (OcrWord word in text[0].Words.Take(3))
+{
+    Console.WriteLine($"{word.Text} at {word.Box.Bounds}");
+}
+
+// The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+using Raster page = Raster.Load("scanned.djvu", context);
+foreach (TextEntry entry in page.Metadata.Text)
+{
+    Console.WriteLine($"{entry.Key}: {entry.Value}");
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The file is not a DjVu document, or a text chunk is damaged and the read is strict.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L16" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/DjVu/DjVuFormat.cs/#L20" class="edit-link">Edit this page</a>
         </div>
 
 

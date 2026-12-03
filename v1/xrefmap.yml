@@ -52309,6 +52309,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Gamma
   nameWithType: DjVuDetails.Gamma
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Layer
+  name: Layer
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Layer
+  commentId: P:Egami.Formats.Extended.DjVu.DjVuDetails.Layer
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Layer
+  nameWithType: DjVuDetails.Layer
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Layer*
+  name: Layer
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Layer_
+  commentId: Overload:Egami.Formats.Extended.DjVu.DjVuDetails.Layer
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Layer
+  nameWithType: DjVuDetails.Layer
 - uid: Egami.Formats.Extended.DjVu.DjVuDetails.Mask
   name: Mask
   href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Mask
@@ -52393,6 +52406,70 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.DjVu.DjVuFormat.Info
   nameWithType: DjVuFormat.Info
+- uid: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: ReadText(Stream, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: ReadText(Stream, EgamiContext, ReaderOptions)
+  fullName: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.IO.Stream, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.IO.Stream, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: DjVuFormat.ReadText(Stream, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: DjVuFormat.ReadText(Stream, EgamiContext, ReaderOptions)
+- uid: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: ReadText(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: ReadText(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+  fullName: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.ReadOnlyMemory<byte>, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.ReadOnlyMemory(Of Byte), Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: DjVuFormat.ReadText(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: DjVuFormat.ReadText(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+- uid: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: ReadText(string, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: ReadText(String, EgamiContext, ReaderOptions)
+  fullName: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(string, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText(String, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: DjVuFormat.ReadText(string, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: DjVuFormat.ReadText(String, EgamiContext, ReaderOptions)
+- uid: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText*
+  name: ReadText
+  href: api/Egami.Formats.Extended.DjVu.DjVuFormat.html#Egami_Formats_Extended_DjVu_DjVuFormat_ReadText_
+  commentId: Overload:Egami.Formats.Extended.DjVu.DjVuFormat.ReadText
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.DjVu.DjVuFormat.ReadText
+  nameWithType: DjVuFormat.ReadText
+- uid: Egami.Formats.Extended.DjVu.DjVuLayer
+  name: DjVuLayer
+  href: api/Egami.Formats.Extended.DjVu.DjVuLayer.html
+  commentId: T:Egami.Formats.Extended.DjVu.DjVuLayer
+  fullName: Egami.Formats.Extended.DjVu.DjVuLayer
+  nameWithType: DjVuLayer
+- uid: Egami.Formats.Extended.DjVu.DjVuLayer.Background
+  name: Background
+  href: api/Egami.Formats.Extended.DjVu.DjVuLayer.html#Egami_Formats_Extended_DjVu_DjVuLayer_Background
+  commentId: F:Egami.Formats.Extended.DjVu.DjVuLayer.Background
+  fullName: Egami.Formats.Extended.DjVu.DjVuLayer.Background
+  nameWithType: DjVuLayer.Background
+- uid: Egami.Formats.Extended.DjVu.DjVuLayer.Foreground
+  name: Foreground
+  href: api/Egami.Formats.Extended.DjVu.DjVuLayer.html#Egami_Formats_Extended_DjVu_DjVuLayer_Foreground
+  commentId: F:Egami.Formats.Extended.DjVu.DjVuLayer.Foreground
+  fullName: Egami.Formats.Extended.DjVu.DjVuLayer.Foreground
+  nameWithType: DjVuLayer.Foreground
+- uid: Egami.Formats.Extended.DjVu.DjVuLayer.Mask
+  name: Mask
+  href: api/Egami.Formats.Extended.DjVu.DjVuLayer.html#Egami_Formats_Extended_DjVu_DjVuLayer_Mask
+  commentId: F:Egami.Formats.Extended.DjVu.DjVuLayer.Mask
+  fullName: Egami.Formats.Extended.DjVu.DjVuLayer.Mask
+  nameWithType: DjVuLayer.Mask
+- uid: Egami.Formats.Extended.DjVu.DjVuLayer.Page
+  name: Page
+  href: api/Egami.Formats.Extended.DjVu.DjVuLayer.html#Egami_Formats_Extended_DjVu_DjVuLayer_Page
+  commentId: F:Egami.Formats.Extended.DjVu.DjVuLayer.Page
+  fullName: Egami.Formats.Extended.DjVu.DjVuLayer.Page
+  nameWithType: DjVuLayer.Page
 - uid: Egami.Formats.Extended.DjVu.DjVuReaderOptions
   name: DjVuReaderOptions
   href: api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.html
@@ -52412,6 +52489,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.DjVu.DjVuReaderOptions.Default
   nameWithType: DjVuReaderOptions.Default
+- uid: Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer
+  name: Layer
+  href: api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer
+  commentId: P:Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer
+  fullName: Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer
+  nameWithType: DjVuReaderOptions.Layer
+- uid: Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer*
+  name: Layer
+  href: api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer_
+  commentId: Overload:Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.DjVu.DjVuReaderOptions.Layer
+  nameWithType: DjVuReaderOptions.Layer
 - uid: Egami.Formats.Extended.DjVu.DjVuReaderOptions.Page
   name: Page
   href: api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Page
