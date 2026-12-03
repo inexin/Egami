@@ -212,7 +212,7 @@ public sealed partial class TracingTests : IDisposable
     [Fact]
     public void AnimationStepsAndEveryFrameAreTimed()
     {
-        using Raster<Rgba8> animation = Animation(3);
+        using Raster<Rgba8> animation = GifRaster(3);
         animation.Apply(ops => ops.Reverse().Invert(), Ct);
 
         Activity apply = Assert.Single(Ours());
@@ -534,13 +534,14 @@ public sealed partial class TracingTests : IDisposable
     private static object? Tag(ActivityEvent e, string name) => e.Tags.FirstOrDefault(t => t.Key == name).Value;
 
     /// <summary>Loads a 2×2 animation of <paramref name="frames"/> frames outside the test's trace.</summary>
-    private static Raster<Rgba8> Animation(int frames)
+    private static Raster<Rgba8> GifRaster(int frames)
     {
+        byte[] gif = Gif(frames);
         Activity? current = Activity.Current;
         Activity.Current = null;
         try
         {
-            return Raster.Load<Rgba8>(Gif(frames));
+            return Raster.Load<Rgba8>(gif);
         }
         finally
         {
