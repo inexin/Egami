@@ -52251,6 +52251,19 @@ references:
   commentId: T:Egami.Formats.Extended.DjVu.DjVuDetails
   fullName: Egami.Formats.Extended.DjVu.DjVuDetails
   nameWithType: DjVuDetails
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Background
+  name: Background
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Background
+  commentId: P:Egami.Formats.Extended.DjVu.DjVuDetails.Background
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Background
+  nameWithType: DjVuDetails.Background
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Background*
+  name: Background
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Background_
+  commentId: Overload:Egami.Formats.Extended.DjVu.DjVuDetails.Background
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Background
+  nameWithType: DjVuDetails.Background
 - uid: Egami.Formats.Extended.DjVu.DjVuDetails.Copy
   name: Copy()
   href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Copy
@@ -52264,6 +52277,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Copy
   nameWithType: DjVuDetails.Copy
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Foreground
+  name: Foreground
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Foreground
+  commentId: P:Egami.Formats.Extended.DjVu.DjVuDetails.Foreground
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Foreground
+  nameWithType: DjVuDetails.Foreground
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Foreground*
+  name: Foreground
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Foreground_
+  commentId: Overload:Egami.Formats.Extended.DjVu.DjVuDetails.Foreground
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Foreground
+  nameWithType: DjVuDetails.Foreground
 - uid: Egami.Formats.Extended.DjVu.DjVuDetails.Gamma
   name: Gamma
   href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Gamma
@@ -52316,6 +52342,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.DjVu.DjVuDetails.PageId
   nameWithType: DjVuDetails.PageId
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail
+  name: Thumbnail
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Thumbnail
+  commentId: P:Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail
+  nameWithType: DjVuDetails.Thumbnail
+- uid: Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail*
+  name: Thumbnail
+  href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Thumbnail_
+  commentId: Overload:Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.DjVu.DjVuDetails.Thumbnail
+  nameWithType: DjVuDetails.Thumbnail
 - uid: Egami.Formats.Extended.DjVu.DjVuDetails.Version
   name: Version
   href: api/Egami.Formats.Extended.DjVu.DjVuDetails.html#Egami_Formats_Extended_DjVu_DjVuDetails_Version

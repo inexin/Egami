@@ -88,7 +88,7 @@
 <h1 id="extended-formats">Extended formats</h1>
 
 <p>Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster,
-XBM, XPM, WBMP, Farbfeld, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF) and DjVu documents' bilevel pages and writes DNG, and has DICOM as a
+XBM, XPM, WBMP, Farbfeld, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF) and DjVu documents and writes DNG, and has DICOM as a
 preview. They are plugins on core Egami's public format API, the one <a href="custom.html">your own format</a> uses,
 so they load, probe, stream and save as the core formats do, inside the same safety limits. The package depends on core
 Egami only and ships with every Egami release.</p>
@@ -204,7 +204,7 @@ Console.WriteLine($&quot;{info.Format.Name} {info.Width}×{info.Height} {info.La
 <tr>
 <td><a href="djvu.html">DjVu</a></td>
 <td><code>DjVuFormat</code></td>
-<td>DjVu v3 single-page, bundled and indirect documents: bilevel pages coded by JB2 (refinement, shared dictionaries) or MMR, every page through <code>DjVuReaderOptions</code>; colour layers not yet</td>
+<td>DjVu v3 single-page, bundled and indirect documents: masks coded by JB2 (refinement, shared dictionaries) or MMR, IW44, palette, JPEG and JPEG 2000 colour layers, thumbnails, every page through <code>DjVuReaderOptions</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -237,7 +237,7 @@ using (FileStream sun = File.Create(&quot;duck.ras&quot;))
 </code></pre>
 <p>What a header says that the pixels do not is kept in <code>RasterMetadata.FormatDetails</code>: <code>PcxDetails</code> (version, planes, palette),
 <code>SgiDetails</code> (image name, channels, depth), <code>SunRasterDetails</code> (depth, colormap, coding), <code>XbmDetails</code> and <code>XpmDetails</code> (the
-C name and the cursor hotspot), <code>JpegLsDetails</code> (NEAR, interleave, colour transform, depth), <code>FitsDetails</code> (the header cards, HDU, plane and stretch), <code>DjVuDetails</code> (page, page id, version, gamma, mask coding), <code>DdsDetails</code> (DXGI format, mips, cube and array layout, alpha mode), <code>KtxDetails</code> (Vulkan or OpenGL format, supercompression, layout, orientation, swizzle, key/value data), <code>DpxDetails</code> and <code>CineonDetails</code> (depth, packing, transfer, and the file, film and television fields, written back), and <code>RawDetails</code> (camera, sensor layout, the develop's white balance and colour). The SGI, XBM and XPM writers take the name and hotspot back from them.</p>
+C name and the cursor hotspot), <code>JpegLsDetails</code> (NEAR, interleave, colour transform, depth), <code>FitsDetails</code> (the header cards, HDU, plane and stretch), <code>DjVuDetails</code> (page, page id, version, gamma, mask and layer coding, thumbnail), <code>DdsDetails</code> (DXGI format, mips, cube and array layout, alpha mode), <code>KtxDetails</code> (Vulkan or OpenGL format, supercompression, layout, orientation, swizzle, key/value data), <code>DpxDetails</code> and <code>CineonDetails</code> (depth, packing, transfer, and the file, film and television fields, written back), and <code>RawDetails</code> (camera, sensor layout, the develop's white balance and colour). The SGI, XBM and XPM writers take the name and hotspot back from them.</p>
 <pre><code class="lang-csharp">// What the header said that the pixels do not: PcxDetails, SgiDetails, SunRasterDetails, XbmDetails and XpmDetails.
 using Raster image = Raster.Load(&quot;arrow.xbm&quot;, context);
 if (image.Metadata.FormatDetails is XbmDetails xbm)

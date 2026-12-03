@@ -4021,7 +4021,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.EgamiTracing",
-      "Summary": "<p sourcefile=\"api/Egami.EgamiTracing.yml\" sourcestartlinenumber=\"1\">Names the <xref href=\"System.Diagnostics.ActivitySource\" data-throw-if-not-resolved=\"false\"></xref> through which Egami times its loads, probes, saves and transcodes,\nfor OpenTelemetry or any other <xref href=\"System.Diagnostics.ActivityListener\" data-throw-if-not-resolved=\"false\"></xref>. Nothing is started, timed or allocated while\nnobody listens to it.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.EgamiTracing.yml\" sourcestartlinenumber=\"1\">Names the <xref href=\"System.Diagnostics.ActivitySource\" data-throw-if-not-resolved=\"false\"></xref> through which Egami times its loads, probes, saves, transcodes and\ndecoder and encoder sessions, for OpenTelemetry or any other <xref href=\"System.Diagnostics.ActivityListener\" data-throw-if-not-resolved=\"false\"></xref>. Nothing is\nstarted, timed or allocated while nobody listens to it.</p>\n"
     },
     {
       "type": "ManagedReference",

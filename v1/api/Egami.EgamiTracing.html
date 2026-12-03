@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class EgamiTracing | Egami ">
       
-      <meta name="description" content="Names the  through which Egami times its loads, probes, saves and transcodes, for OpenTelemetry or any other . Nothing is started, timed or allocated while nobody listens to it.">
+      <meta name="description" content="Names the  through which Egami times its loads, probes, saves, transcodes and decoder and encoder sessions, for OpenTelemetry or any other . Nothing is started, timed or allocated while nobody listens to it.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_EgamiTracing" data-uid="Egami.EgamiTracing" class="text-break">
-Class EgamiTracing  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L17"><i class="bi bi-code-slash"></i></a>
+Class EgamiTracing  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,9 +97,9 @@ Class EgamiTracing  <a class="header-action link-secondary" title="View source" 
   <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Names the <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitysource">ActivitySource</a> through which Egami times its loads, probes, saves and transcodes,
-for OpenTelemetry or any other <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitylistener">ActivityListener</a>. Nothing is started, timed or allocated while
-nobody listens to it.</p>
+  <div class="markdown summary"><p>Names the <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitysource">ActivitySource</a> through which Egami times its loads, probes, saves, transcodes and
+decoder and encoder sessions, for OpenTelemetry or any other <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitylistener">ActivityListener</a>. Nothing is
+started, timed or allocated while nobody listens to it.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -163,8 +163,11 @@ ActivitySource.AddActivityListener(listener);</code></pre>
   <h2 id="Egami_EgamiTracing_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>The activities are <code>Egami.Load</code>, <code>Egami.Probe</code>, <code>Egami.Save</code> and <code>Egami.Transcode</code>, with the tags
 <code>egami.format</code>, <code>egami.width</code>, <code>egami.height</code>, <code>egami.frames</code>, <code>egami.images</code> and <code>egami.bytes</code>
-where they are known. A call that fails sets the activity's status to <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitystatuscode#system-diagnostics-activitystatuscode-error">Error</a>
-and its <code>error.type</code> tag to the exception's type. The names and tags are never renamed once shipped, like the public API.</p>
+where they are known; and <code>Egami.Decode</code> and <code>Egami.Encode</code>, which run from a <a class="xref" href="Egami.RasterDecoder.html">RasterDecoder</a>'s open or a
+<a class="xref" href="Egami.RasterEncoder.html">RasterEncoder</a>'s create to <code>Dispose</code>, add <code>egami.rows</code> and <code>egami.incremental</code> and record each frame as an <code>egami.frame</code> event. A
+session's activity never becomes <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activity.current">Current</a>. A call that fails sets the activity's status
+to <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.diagnostics.activitystatuscode#system-diagnostics-activitystatuscode-error">Error</a> and its <code>error.type</code> tag to the exception's type. The names
+and tags are never renamed once shipped, like the public API; docs/articles/diagnostics.md lists them all.</p>
 </div>
 
 
@@ -175,7 +178,7 @@ and its <code>error.type</code> tag to the exception's type. The names and tags 
 
   <h3 id="Egami_EgamiTracing_SourceName" data-uid="Egami.EgamiTracing.SourceName">
   SourceName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L20"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The name of Egami's activity source, &quot;Egami&quot;: pass it to OpenTelemetry's <code>AddSource</code>.</p>
@@ -207,7 +210,7 @@ and its <code>error.type</code> tag to the exception's type. The names and tags 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L17" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/EgamiTracing.cs/#L20" class="edit-link">Edit this page</a>
         </div>
 
 

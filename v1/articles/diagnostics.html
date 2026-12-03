@@ -233,9 +233,9 @@ EgamiContext context = EgamiContext.Default with
 <p>Memory leaks are reported by <code>PixelMemoryUsage.LeakDetected</code> instead, because they belong to a memory source rather than a call and
 are found on the finalizer thread after the call has ended; see <a href="guides/memory-and-threading.html#finding-leaks">Memory and threading</a>.</p>
 <h2 id="tracing">Tracing</h2>
-<p>Egami times its loads, probes, saves and transcodes as <code>System.Diagnostics.Activity</code> spans on the activity source named by
-<code>EgamiTracing.SourceName</code> (&quot;Egami&quot;), so they show up in OpenTelemetry traces and in any <code>ActivityListener</code>. While nobody listens,
-nothing is started or allocated.</p>
+<p>Egami times its loads, probes, saves, transcodes and decoder and encoder sessions as <code>System.Diagnostics.Activity</code> spans on the
+activity source named by <code>EgamiTracing.SourceName</code> (&quot;Egami&quot;), so they show up in OpenTelemetry traces and in any
+<code>ActivityListener</code>. While nobody listens, nothing is started or allocated.</p>
 <pre><code class="lang-csharp">// With OpenTelemetry, one line at startup: builder.Services.AddOpenTelemetry().WithTracing(t =&gt; t.AddSource(EgamiTracing.SourceName)).
 // Without it, any ActivityListener hears the same activities. With neither, Egami starts none.
 using ActivityListener listener = new()
@@ -275,19 +275,165 @@ ActivitySource.AddActivityListener(listener);
 <td><code>Egami.Transcode</code></td>
 <td>The input's <code>egami.format</code>, <code>egami.width</code>, <code>egami.height</code>, <code>egami.frames</code> when the header says</td>
 </tr>
+<tr>
+<td><code>RasterDecoder.Open</code>, <code>OpenAsync</code> and <code>OpenIncremental</code>, until <code>Dispose</code></td>
+<td><code>Egami.Decode</code></td>
+<td><code>egami.format</code>, <code>egami.width</code>, <code>egami.height</code> (as decoded), <code>egami.frames</code> started, <code>egami.rows</code> read or skipped, <code>egami.incremental</code></td>
+</tr>
+<tr>
+<td><code>RasterEncoder.Create</code>, until <code>Dispose</code></td>
+<td><code>Egami.Encode</code></td>
+<td><code>egami.format</code>, <code>egami.width</code>, <code>egami.height</code>, <code>egami.frames</code> and <code>egami.rows</code> written</td>
+</tr>
 </tbody>
 </table>
 <ul>
-<li><strong>Bytes.</strong> <code>egami.bytes</code> is the bytes read (loads, probes, transcodes) or written (saves), when the stream can seek.</li>
+<li><strong>Bytes.</strong> <code>egami.bytes</code> is the bytes read (loads, probes, transcodes, decoders) or written (saves, encoders), when the stream
+can seek; for an incremental decoder, the bytes appended.</li>
 <li><strong>Errors.</strong> A call that throws sets the activity's status to <code>Error</code>, its <code>error.type</code> tag to the exception's type and adds the
-exception as an event, as OpenTelemetry's conventions ask.</li>
+exception as an event, as OpenTelemetry's conventions ask. In a session, any call that throws (a <code>ReadRows</code>, an <code>Append</code>, a
+<code>WriteFrame</code>) marks the session's activity.</li>
 <li><strong>One span per call.</strong> A call that runs another of the same kind (a <code>Load</code> of a path loading its stream, a <code>LoadAll</code> loading
 each page, a <code>ConvertColorTo</code> load) is one activity. A transcode that has to load the whole image (for <code>Trim</code>, say) holds an
-<code>Egami.Load</code> and an <code>Egami.Save</code> inside its <code>Egami.Transcode</code>.</li>
-<li><strong>Not traced.</strong> <code>RasterDecoder</code> and <code>RasterEncoder</code> sessions, which the caller drives row by row, and operations (<code>Apply</code>,
-<code>Derive</code>) start no activity; time them in your own span.</li>
+<code>Egami.Load</code> and an <code>Egami.Save</code> inside its <code>Egami.Transcode</code>. The decoders and encoders that <code>Load</code>, <code>Save</code> and <code>Transcode</code>
+use inside start no <code>Egami.Decode</code> or <code>Egami.Encode</code> of their own.</li>
+<li><strong>Sessions.</strong> A decoder's or encoder's activity starts at <code>Open</code> or <code>Create</code>, under the activity current then, and stops at
+<code>Dispose</code>. It never becomes <code>Activity.Current</code>, so what the app starts while the session is open is not nested in it. Each
+frame finished adds an <code>egami.frame</code> event with its <code>egami.frame.index</code> and <code>egami.frame.seconds</code> (the time since the session
+opened or the last frame ended), up to 100 events per session; <code>egami.frames</code> still counts them all. A session that is never
+disposed is ended when the garbage collector finds it, with status <code>Error</code> and <code>error.type</code> <code>egami.not_disposed</code>.</li>
+<li><strong>Not traced.</strong> Operations (<code>Apply</code>, <code>Derive</code>) start no activity; time them in your own span.</li>
 </ul>
-<p>The activity and tag names are never renamed once shipped, like the diagnostic ids.</p>
+<pre><code class="lang-csharp">// A decoder's activity runs from Open to Dispose; each frame read adds an egami.frame event with its time.
+using ActivityListener listener = new()
+{
+    ShouldListenTo = source =&gt; source.Name == EgamiTracing.SourceName,
+    Sample = (ref ActivityCreationOptions&lt;ActivityContext&gt; _) =&gt; ActivitySamplingResult.AllDataAndRecorded,
+    ActivityStopped = activity =&gt;
+    {
+        foreach (ActivityEvent frame in activity.Events.Where(e =&gt; e.Name == &quot;egami.frame&quot;))
+        {
+            lines.Enqueue($&quot;{activity.OperationName} frame {frame.Tags.First(t =&gt; t.Key == &quot;egami.frame.index&quot;).Value}&quot;);
+        }
+    },
+};
+ActivitySource.AddActivityListener(listener);
+
+using (RasterDecoder decoder = RasterDecoder.Open(&quot;pan.gif&quot;))
+{
+    while (decoder.ReadFrame&lt;Rgba8&gt;() is Raster&lt;Rgba8&gt; frame)
+    {
+        frame.Dispose();
+    }
+}
+</code></pre>
+<p>These are all the names, never renamed once shipped, like the diagnostic ids:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Load</code></td>
+<td>A load</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Probe</code></td>
+<td>A probe</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Save</code></td>
+<td>A save</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Transcode</code></td>
+<td>A transcode</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Decode</code></td>
+<td>A <code>RasterDecoder</code> session</td>
+</tr>
+<tr>
+<td>Activity</td>
+<td><code>Egami.Encode</code></td>
+<td>A <code>RasterEncoder</code> session</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.format</code></td>
+<td>The format's name, such as <code>PNG</code></td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.width</code></td>
+<td>The width in pixels</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.height</code></td>
+<td>The height in pixels</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.frames</code></td>
+<td>The frames loaded, saved, started or written</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.images</code></td>
+<td>The images of a <code>LoadAll</code> or <code>SaveAll</code></td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.bytes</code></td>
+<td>The bytes read or written</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.rows</code></td>
+<td>The rows a session read, skipped or wrote</td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>egami.incremental</code></td>
+<td>Whether a decoder takes its bytes by <code>Append</code></td>
+</tr>
+<tr>
+<td>Tag</td>
+<td><code>error.type</code></td>
+<td>The exception's type, or <code>egami.not_disposed</code></td>
+</tr>
+<tr>
+<td>Event</td>
+<td><code>egami.frame</code></td>
+<td>A session's frame ended</td>
+</tr>
+<tr>
+<td>Event tag</td>
+<td><code>egami.frame.index</code></td>
+<td>The frame's index, from 0</td>
+</tr>
+<tr>
+<td>Event tag</td>
+<td><code>egami.frame.seconds</code></td>
+<td>The seconds since the session opened or the last frame ended</td>
+</tr>
+<tr>
+<td>Value</td>
+<td><code>egami.not_disposed</code></td>
+<td>The <code>error.type</code> of a session never disposed</td>
+</tr>
+</tbody>
+</table>
 <h2 id="catalog">Catalog</h2>
 <!-- tests/Egami.Tests/DiagnosticsCatalogTests.cs checks this table against the ids in src/Egami, one to one. -->
 <table>
