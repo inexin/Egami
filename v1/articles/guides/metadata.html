@@ -187,6 +187,9 @@ embedded thumbnail, which no longer matches.</li>
 scaled by resizes, mirrored and turned with flips and rotations, clipped to a crop and dropped when the subject leaves it.
 Their XMP copies, and the XMP <code>tiff:Orientation</code>, <code>exif:PixelXDimension</code> and <code>exif:PixelYDimension</code>, follow the same rules.
 A tag the file does not have is never added.</li>
+<li>Crops, pads, resizes, flips, quarter turns, transposes and <code>AutoOrient</code>, and region and reduced loads, move the
+<code>GeoReference</code> so every pixel keeps its place on the Earth; a free-angle rotation, skew, perspective transform or warp drops
+it with <code>Operation.GeoReferenceDropped</code> (see <a href="../formats/tiff.html#what-operations-do-to-the-placement">GeoTIFF</a>).</li>
 <li>Color operations change nothing in the metadata.</li>
 </ul>
 <h2 id="removing-metadata">Removing metadata</h2>

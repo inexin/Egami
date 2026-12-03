@@ -1976,6 +1976,11 @@ are one activity each.</p>
 <td>A step changed pixel values, or moved them in a way the gain map cannot follow; the gain map was dropped and the image saves as SDR only</td>
 </tr>
 <tr>
+<td><code>Operation.GeoReferenceDropped</code></td>
+<td>Warning</td>
+<td>A step moved pixels in a way the geo-reference cannot follow (a free-angle rotation, skew, perspective transform, warp or custom step that changes the size); the <code>GeoReference</code> was dropped</td>
+</tr>
+<tr>
 <td><code>Parallel.Bands</code></td>
 <td>Debug</td>
 <td>How many bands and threads a parallel decode or encode uses</td>
