@@ -316,24 +316,28 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Ccitt.Damaged` | Warning | A row of CCITT data is damaged and could not be skipped; the rows before it were kept and the rest are white |
 | `Ccitt.RowsSkipped` | Warning | Damaged CCITT rows were skipped to the next EOL, as DamagedRowsBeforeError allows; each repeats the row before it |
 | `Ccitt.Truncated` | Warning | The CCITT data ends before the rows its parameters give; the rest are white |
+| `Cdr.ClipSkipped` | Warning | A CMX drawing has clipping regions; they are not applied, so what they clip is drawn whole (Egami.VectorFormats) |
 | `Cdr.ColorModel` | Warning | A CorelDRAW colour uses a colour model the reader does not know; it is drawn black (Egami.VectorFormats) |
 | `Cdr.ColorProfile` | Warning | A CorelDRAW drawing's CMYK profile cannot be read or cannot convert; FOGRA39, or the plain formula, converts CMYK instead (Egami.VectorFormats) |
 | `Cdr.CompressedSkipped` | Warning | A CorelDRAW compressed list (`cmpr`) is too short or does not inflate; what it held was left out (Egami.VectorFormats) |
-| `Cdr.Envelope` | Warning | A CorelDRAW object has an envelope, perspective or distortion transform; it is drawn undistorted (Egami.VectorFormats) |
+| `Cdr.Envelope` | Warning | A CorelDRAW object has an envelope, perspective or distortion transform; a shape is drawn undistorted and an enveloped paragraph frame is laid out as its rectangle (Egami.VectorFormats) |
 | `Cdr.FillSkipped` | Warning | A CorelDRAW fill is a PostScript fill or of an unknown kind; the object is left unfilled (Egami.VectorFormats) |
 | `Cdr.ImageMissing` | Warning | A CorelDRAW bitmap object's image is not in the file; the object was left out (Egami.VectorFormats) |
-| `Cdr.ObjectSkipped` | Warning | A CorelDRAW object is of an unknown kind; it was left out (Egami.VectorFormats) |
+| `Cdr.LensSkipped` | Warning | A CMX object has a lens other than a uniform transparency (magnify, fish-eye, wireframe or a non-uniform tint); it is drawn without it (Egami.VectorFormats) |
+| `Cdr.ObjectSkipped` | Warning | A CorelDRAW object is of an unknown kind and was left out, or a CMX object's canvas or container part (presumably PowerClip) is not drawn (Egami.VectorFormats) |
 | `Cdr.OleSkipped` | Warning | A CorelDRAW drawing embeds an OLE object; it is not drawn (Egami.VectorFormats) |
-| `Cdr.PageSkipped` | Warning | A CorelDRAW page other than the master page is marked as special; it was left out (Egami.VectorFormats) |
+| `Cdr.PageSkipped` | Warning | A CorelDRAW or CMX page other than the master page is marked as special; it was left out (Egami.VectorFormats) |
 | `Cdr.PaletteColor` | Warning | A CorelDRAW colour comes from a palette (such as Pantone) and the file stores no value for it; it is drawn black, as Corel's palette tables are not shipped (Egami.VectorFormats) |
 | `Cdr.PatternSkipped` | Warning | A CorelDRAW pattern or texture fill has no image or drawing in the file, or is a vector pattern; the object is left unfilled (Egami.VectorFormats) |
 | `Cdr.RecordSkipped` | Warning | A CorelDRAW record ends early or holds values out of range; the record, or the object it belongs to, was left out (Egami.VectorFormats) |
 | `Cdr.StreamMissing` | Warning | A record of a CorelDRAW X6 or later file points into a data stream that is missing or too short; what is there was read (Egami.VectorFormats) |
 | `Cdr.SymbolSkipped` | Warning | A CorelDRAW drawing holds symbols; their definitions and instances are not drawn (Egami.VectorFormats) |
-| `Cdr.TextSkipped` | Warning | A CorelDRAW drawing holds text; text is not drawn yet (Egami.VectorFormats) |
+| `Cdr.TextFill` | Warning | CorelDRAW text is filled with a fountain or pattern; it is drawn in one colour, the fountain's first (Egami.VectorFormats) |
+| `Cdr.TextOutline` | Warning | The runs of one CorelDRAW paragraph have different character outlines; all are drawn with the first run's (Egami.VectorFormats) |
+| `Cdr.TextSkipped` | Warning | A CMX drawing holds text; CMX text is not drawn and was left out (Egami.VectorFormats) |
 | `Cdr.ThumbnailSkipped` | Warning | A CorelDRAW drawing's thumbnail (`DISP`) cannot be read; the drawing has no thumbnail (Egami.VectorFormats) |
 | `Cdr.TileOffset` | Warning | A CorelDRAW pattern fill's offset rows or columns are tiled in a plain grid (Egami.VectorFormats) |
-| `Cdr.TooDeep` | Warning | A CorelDRAW drawing nests lists or groups deeper than 96; what is below was left out (Egami.VectorFormats) |
+| `Cdr.TooDeep` | Warning | A CorelDRAW drawing nests lists or groups deeper than 96 (64 in CMX); what is below was left out (Egami.VectorFormats) |
 | `Cdr.Truncated` | Warning | A CorelDRAW file ends inside a chunk; the chunk was read as far as it goes (Egami.VectorFormats) |
 | `Color.ConvertedOnLoad` | Info | `ReaderOptions.ConvertColorTo` converted the pixels; from which encoding to which |
 | `Decode.FramesSelected` | Info | `ReaderOptions.Frames` chose some frames; how many were read |

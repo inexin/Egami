@@ -86,7 +86,7 @@ public class VectorFormats
         using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 150 });
 
         // Registered in a context, they load like any image, as OpenDocument drawings do.
-        EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr);
+        EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr).WithFormat(VectorFormat.Cmx);
         using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 72 });
         #endregion
         Assert.Equal(VectorDrawingKind.Cdr, drawing.Kind);

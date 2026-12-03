@@ -51,6 +51,20 @@ public static class VectorFormat
         Reader = new DrawingReader(() => Cdr!),
     };
 
+    /// <summary>
+    /// Gets the Corel Presentation Exchange format: .cmx drawings of CorelDRAW 5 and later, 16-bit and 32-bit, little-endian
+    /// (<c>RIFF</c>) and big-endian (<c>RIFX</c>), told by their header.
+    /// </summary>
+    public static FormatInfo Cmx { get; } = new()
+    {
+        Name = "CMX",
+        MimeTypes = ["image/x-cmx", "application/x-cmx"],
+        Extensions = ["cmx"],
+        SignatureLength = HeaderLength,
+        Matches = Egami.VectorFormats.Cdr.CmxReader.Matches,
+        Reader = new DrawingReader(() => Cmx!),
+    };
+
     /// <summary>Reads drawings through Egami.VectorFormats: the file is loaded from the input and a page drawn at its size.</summary>
     private sealed class DrawingReader(Func<FormatInfo> format) : IFormatReader
     {

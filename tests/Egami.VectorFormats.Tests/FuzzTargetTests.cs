@@ -2,7 +2,7 @@ using Egami.Fuzz;
 
 namespace Egami.VectorFormats.Tests;
 
-/// <summary>The fuzz target runs on the test files (OpenDocument and CorelDRAW) and on broken copies of them without anything but Egami's exceptions.</summary>
+/// <summary>The fuzz target runs on the test files (OpenDocument, CorelDRAW and CMX) and on broken copies of them without anything but Egami's exceptions.</summary>
 public class FuzzTargetTests
 {
     [Fact]
@@ -83,7 +83,7 @@ public class FuzzTargetTests
         Assert.Equal(CdrDrawTests.Sampler(new CdrFiles(1300)), File.ReadAllBytes(Path.Combine(images, "cdr", "sample.cdr")));
     }
 
-    /// <summary>CorelDRAW seeds: the sampler as a RIFF file of several versions, in X4 and X6 ZIPs, and in a compressed list.</summary>
+    /// <summary>CorelDRAW and CMX seeds: the sampler as a RIFF file of several versions, in X4 and X6 ZIPs and in a compressed list; text; the CMX sampler.</summary>
     private static IEnumerable<(byte[] Seed, string Extension)> CdrSeeds()
     {
         yield return (CdrDrawTests.Sampler(new CdrFiles(700)), "cdr");
@@ -93,6 +93,23 @@ public class FuzzTargetTests
         CdrFiles w = new(1100);
         byte[] square = CdrFiles.Object(CdrFiles.Loda(1, w.Rect(2, 2, 0.3), fill: 1), w.Trfd(a: 0.8, b: -0.6, c: 0.6, d: 0.8));
         yield return (w.Document(10, 5, [w.Uniform(1, CdrFiles.Cmyk(0, 100, 100, 0))], [CdrFiles.Compressed(CdrFiles.Page([CdrFiles.Layer([square])]))]), "cdr");
+
+        // Text: an artistic text object in two runs and a paragraph frame, with a font, the style table and a fill.
+        const int V = 1300;
+        CdrFiles t = new(V);
+        byte[] runs = CdrTextFiles.Paragraph(V, 100, [CdrTextFiles.Run(V, font: 2, points: 24, fill: 1), CdrTextFiles.Run(V, points: 12, word: 0x2000)], "Hi there", runs: [0, 0, 0, 1]);
+        byte[] body = CdrTextFiles.Txsm(V, [7, 9], [runs, CdrTextFiles.Paragraph(V, 100, [CdrTextFiles.Run(V)], "\rOne\rTwo")]);
+        byte[] stlt = CdrTextFiles.Stlt([new CdrTextFiles.Style(100, 0, "base", Font: 20, Align: 30)], fonts: [(20, 2, 0, 18, 0)], aligns: [(30, 2)]);
+        yield return (t.Document(
+            10, 5,
+            [t.Uniform(1, CdrFiles.Rgb(255, 0, 0)), CdrTextFiles.Font(V, 2, "Arial"), stlt, body],
+            [CdrFiles.Page([CdrFiles.Layer([CdrTextFiles.TextObject(t, 7, t.Trfd(tx: -2, ty: 1)), CdrTextFiles.TextObject(t, 9, t.Trfd(tx: 1, ty: 2), paragraph: (3, 1.5))])])]), "cdr");
+
+        // CMX: the sampler in 32-bit, 16-bit and big-endian files, and as packed clip art.
+        yield return (CmxTests.Sampler(new CmxFiles()), "cmx");
+        yield return (CmxTests.Sampler(new CmxFiles(wide: false)), "cmx");
+        yield return (CmxTests.Sampler(new CmxFiles(big: true)), "cmx");
+        yield return (CmxFiles.ClipArt(CmxTests.Sampler(new CmxFiles(wide: false))), "cdr");
     }
 
     private static byte[] ZipX4(byte[] riff) => CdrFiles.ZipX4(riff);

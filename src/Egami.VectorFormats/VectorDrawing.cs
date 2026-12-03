@@ -113,7 +113,9 @@ public sealed class VectorDrawing
     {
         EgamiContext context = options.EffectiveContext;
         OdgReport report = new();
-        OdgDocument document = Cdr.CdrReader.Matches(data) && !OdfPackage.IsDrawing(OdfPackage.MediaTypeOfZip(data))
+        OdgDocument document = Cdr.CmxReader.Matches(data)
+            ? Cdr.CmxReader.Read(data, context, report)
+            : Cdr.CdrReader.Matches(data) && !OdfPackage.IsDrawing(OdfPackage.MediaTypeOfZip(data))
             ? Cdr.CdrReader.Read(data, context, report)
             : OdgReader.Read(data, options.Password, context, report);
         if (deliver)
