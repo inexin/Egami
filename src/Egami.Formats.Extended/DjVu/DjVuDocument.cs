@@ -88,8 +88,65 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
 
     public string Id { get; } = id;
 
-    /// <summary>Lists the chunks inside the component's FORM (DjVu v3 specification, 8.2.1), and its secondary id.</summary>
+    private List<DjVuChunk>? _chunks;
+    private string _form = string.Empty;
+
+    /// <summary>Whether the component or a shared file it includes has annotations: 0 not yet known, 1 no, 2 yes.</summary>
+    public int Annotated { get; set; }
+
+    /// <summary>
+    /// Lists the chunks inside the component's FORM (DjVu v3 specification, 8.2.1), and its secondary id. The list is kept and
+    /// given again on the next call (every page lists the shared file it includes): callers must not change it.
+    /// </summary>
     public List<DjVuChunk> Chunks(out string form)
+    {
+        if (Volatile.Read(ref _chunks) is { } kept)
+        {
+            form = _form;
+            return kept;
+        }
+
+        List<DjVuChunk> chunks = List(out form);
+        _form = form;
+        Volatile.Write(ref _chunks, chunks);
+        return chunks;
+    }
+
+    /// <summary>Returns a chunk or form id as a string: the ids DjVu defines without allocating, any other as read.</summary>
+    private static string ChunkId(ReadOnlySpan<byte> id)
+    {
+        return id switch
+        {
+            [(byte)'I', (byte)'N', (byte)'F', (byte)'O'] => "INFO",
+            [(byte)'I', (byte)'N', (byte)'C', (byte)'L'] => "INCL",
+            [(byte)'S', (byte)'j', (byte)'b', (byte)'z'] => "Sjbz",
+            [(byte)'S', (byte)'m', (byte)'m', (byte)'r'] => "Smmr",
+            [(byte)'D', (byte)'j', (byte)'b', (byte)'z'] => "Djbz",
+            [(byte)'B', (byte)'G', (byte)'4', (byte)'4'] => "BG44",
+            [(byte)'F', (byte)'G', (byte)'4', (byte)'4'] => "FG44",
+            [(byte)'F', (byte)'G', (byte)'b', (byte)'z'] => "FGbz",
+            [(byte)'B', (byte)'G', (byte)'j', (byte)'p'] => "BGjp",
+            [(byte)'F', (byte)'G', (byte)'j', (byte)'p'] => "FGjp",
+            [(byte)'B', (byte)'G', (byte)'2', (byte)'k'] => "BG2k",
+            [(byte)'F', (byte)'G', (byte)'2', (byte)'k'] => "FG2k",
+            [(byte)'T', (byte)'H', (byte)'4', (byte)'4'] => "TH44",
+            [(byte)'A', (byte)'N', (byte)'T', (byte)'a'] => "ANTa",
+            [(byte)'A', (byte)'N', (byte)'T', (byte)'z'] => "ANTz",
+            [(byte)'T', (byte)'X', (byte)'T', (byte)'a'] => "TXTa",
+            [(byte)'T', (byte)'X', (byte)'T', (byte)'z'] => "TXTz",
+            [(byte)'P', (byte)'M', (byte)'4', (byte)'4'] => "PM44",
+            [(byte)'B', (byte)'M', (byte)'4', (byte)'4'] => "BM44",
+            [(byte)'D', (byte)'J', (byte)'V', (byte)'U'] => "DJVU",
+            [(byte)'D', (byte)'J', (byte)'V', (byte)'I'] => "DJVI",
+            [(byte)'D', (byte)'J', (byte)'V', (byte)'M'] => "DJVM",
+            [(byte)'T', (byte)'H', (byte)'U', (byte)'M'] => "THUM",
+            [(byte)'D', (byte)'I', (byte)'R', (byte)'M'] => "DIRM",
+            [(byte)'N', (byte)'A', (byte)'V', (byte)'M'] => "NAVM",
+            _ => Encoding.ASCII.GetString(id),
+        };
+    }
+
+    private List<DjVuChunk> List(out string form)
     {
         Span<byte> header = stackalloc byte[12];
         if (!Bytes.TryRead(Offset, header) || !header[..4].SequenceEqual("FORM"u8))
@@ -97,7 +154,7 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
             throw new InvalidDataException($"Component {Id} does not start with a FORM chunk.");
         }
 
-        form = Encoding.ASCII.GetString(header[8..12]);
+        form = ChunkId(header[8..12]);
         long end = Math.Min(Offset + 8 + BinaryPrimitives.ReadUInt32BigEndian(header[4..]), Bytes.Length);
         List<DjVuChunk> chunks = [];
         long at = Offset + 12;
@@ -109,7 +166,7 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
             }
 
             uint length = BinaryPrimitives.ReadUInt32BigEndian(header[4..]);
-            string id = Encoding.ASCII.GetString(header[..4]);
+            string id = ChunkId(header[..4]);
             long available = end - at - 8;
             chunks.Add(new DjVuChunk(id, at + 8, (int)Math.Min(Math.Min(length, available), int.MaxValue)));
             if (length > available || chunks.Count > 100000)
@@ -173,6 +230,9 @@ internal sealed class DjVuDocument
 
     /// <summary>Returns the component with the id, or null.</summary>
     public DjVuComponent? Find(string id) => _components.GetValueOrDefault(id);
+
+    /// <summary>Returns the component with the id, or null, without making a string of it.</summary>
+    public DjVuComponent? Find(ReadOnlySpan<char> id) => _components.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(id, out DjVuComponent? component) ? component : null;
 
     /// <summary>
     /// Returns whether the signature is a DjVu document Egami reads: "AT&amp;T", then a FORM:DJVU or FORM:DJVM, or a FORM:PM44

@@ -326,3 +326,4 @@ static Egami.Metadata.GeoTransform.operator ==(Egami.Metadata.GeoTransform left,
 ~override Egami.Metadata.GeoTransform.ToString() -> string
 Egami.Metadata.GeoKey.Code.get -> int?
 Egami.Metadata.GeoKey.Number.get -> double?
+const Egami.EgamiTracing.MeterName = "Egami" -> string!

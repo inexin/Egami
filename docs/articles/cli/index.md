@@ -236,6 +236,13 @@ egami ocr scan.png --engine-command "tesseract {image} {output} -l {langs} --dpi
 egami ocr "scans/*.png" --engine-command "tesseract {image} {output} -l {langs} hocr" --lang eng+nor -o "text/{name}.hocr"
 ```
 
+Without `--engine-command`, a DjVu file gives the text its scanner's OCR hid under its pages, every page, with no program
+run ([DjVu](../formats/djvu.md#hidden-text-and-metadata)):
+
+```sh
+egami ocr book.djvu -o book.hocr
+```
+
 ## Tracing to SVG
 
 `trace` traces images into vector shapes ([Bitmap tracing](../guides/tracing.md)) and writes them as SVG: to standard output

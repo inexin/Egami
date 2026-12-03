@@ -6,6 +6,7 @@ using Egami.Formats.Ccitt;
 using Egami.Formats.Jpeg;
 using Egami.Formats.Jpeg2000;
 using Egami.Metadata;
+using Egami.Ocr;
 using Egami.Pixels;
 using Egami.Streaming;
 
@@ -30,13 +31,13 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         DjVuDocument document = Open(input);
         (DjVuComponent component, int index) = Page(document, options);
         PageInfo info = ReadPageInfo(component, document);
-        bool color = IsColor(input, component, info);
+        bool color = IsColor(input, component, info, LayerOf(options));
         PixelLayoutInfo layout = color ? Rgb8.Layout : Gray8.Layout;
         return Describe(DjVuFormat.Info, info.Width, info.Height, layout, RasterAccess.Buffered, (long)info.Width * info.Height * (color ? 4 : 2)) with
         {
             ImageCount = document.Pages.Count,
             Orientation = info.Orientation,
-            HasMetadata = info.Orientation != ImageOrientation.Normal,
+            HasMetadata = info.Orientation != ImageOrientation.Normal || HasAnnotations(document, component, info.Chunks, 0),
         };
     }
 
@@ -57,7 +58,8 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     {
         DjVuDocument document = Open(input);
         (DjVuComponent component, int index) = Page(document, options);
-        if (options.MinimumSize is Size minimum && options.Region is null && Thumbnail(input, options, document, index, minimum) is Raster thumbnail)
+        if (options.MinimumSize is Size minimum && options.Region is null && LayerOf(options) == DjVuLayer.Page
+            && Thumbnail(input, options, document, index, minimum) is Raster thumbnail)
         {
             return BufferedRowSource.From(thumbnail);
         }
@@ -79,6 +81,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
             Frames = options.Frames,
             MinimumSize = options.MinimumSize,
             Region = options.Region,
+            NativeScale = options.NativeScale,
         };
         return [.. Enumerable.Range(0, document.Pages.Count).Select(i => djvu with { Page = i })];
     }
@@ -94,7 +97,8 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         input.CheckFrameSize(info.Width, info.Height);
         scale = Math.Clamp(scale, 1, 16);
         List<(string Id, string Message)> warnings = [.. document.Problems.Select(p => ("Directory", p))];
-        bool color = IsColor(input, component, info);
+        DjVuLayer layer = LayerOf(options);
+        bool color = IsColor(input, component, info, layer);
         int channels = color ? 3 : 1;
         DjVuBudget budget = new(input);
         DjVuDetails details = new()
@@ -105,34 +109,43 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
             Gamma = info.Gamma,
         };
 
-        DjVuLayer? background;
-        DjVuLayer? foreground = null;
+        LayerImage? background = null;
+        LayerImage? foreground = null;
         byte[]? mask = null;
         ushort[]? ink = null;
         byte[]? palette = null;
         if (info.Photo)
         {
-            background = Iw44Layer(component, info, info.Form, scale, true, strict, warnings, budget);
+            background = layer is DjVuLayer.Page or DjVuLayer.Background ? Iw44Layer(component, info, info.Form, scale, true, strict, warnings, budget) : null;
             details.Background = "IW44";
         }
         else
         {
-            // The palette first: the mask's blits take its colours as they are drawn.
+            // The palette first: the mask's blits take its colours as they are drawn. The mask alone needs neither the palette
+            // nor the layers, and the background alone no mask.
             ushort[]? blitColors = null;
             int at = info.Chunks.FindIndex(c => c.Id == "FGbz");
-            if (at >= 0 && info.Chunks.Exists(c => c.Id is "Sjbz" or "Smmr"))
+            if (at >= 0 && layer is DjVuLayer.Page or DjVuLayer.Foreground && info.Chunks.Exists(c => c.Id is "Sjbz" or "Smmr"))
             {
                 palette = Palette(input, component, info.Chunks[at], channels, strict, warnings, budget, out blitColors);
             }
 
-            mask = DecodeMask(input, document, component, info, strict, warnings, blitColors, out string? coding, out ink, budget);
-            details.Mask = coding;
-            (background, details.Background) = Layer(input, options, component, info, "BG", scale, strict, warnings, budget);
-            if (mask is not null && palette is null)
+            if (layer != DjVuLayer.Background)
+            {
+                mask = DecodeMask(input, document, component, info, strict, warnings, blitColors, out string? coding, out ink, budget);
+                details.Mask = coding;
+            }
+
+            if (layer is DjVuLayer.Page or DjVuLayer.Background)
+            {
+                (background, details.Background) = Layer(input, options, component, info, "BG", scale, strict, warnings, budget);
+            }
+
+            if (layer is DjVuLayer.Page or DjVuLayer.Foreground && mask is not null && palette is null)
             {
                 (foreground, details.Foreground) = Layer(input, options, component, info, "FG", scale, strict, warnings, budget);
             }
-            else if (mask is not null)
+            else if (palette is not null && mask is not null)
             {
                 details.Foreground = "Palette";
             }
@@ -144,10 +157,196 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
             foreground = foreground?.ToRgb(budget);
         }
 
+        details.Layer = layer;
+        List<KeyValuePair<string, string>>? metadata = null;
+        string? xmp = null;
+        if (options.ReadMetadata && HasAnnotations(document, component, info.Chunks, 0))
+        {
+            metadata = [];
+            Annotations(document, component, info.Chunks, budget, strict, warnings, metadata, ref xmp, 0, []);
+        }
+
         DjVuCompositor compositor = new(info.Width, info.Height, scale, channels, background, foreground, mask, ink, palette, Gamma(info.Gamma));
         return color
-            ? new Rows<Rgb8>(input, options, info, compositor, details, warnings)
-            : new Rows<Gray8>(input, options, info, compositor, details, warnings);
+            ? new Rows<Rgb8>(input, options, info, compositor, details, warnings, metadata, xmp)
+            : new Rows<Gray8>(input, options, info, compositor, details, warnings, metadata, xmp);
+    }
+
+    /// <summary>Gets the layer the options ask for: the page unless DjVu options name another.</summary>
+    private static DjVuLayer LayerOf(ReaderOptions options) => (options as DjVuReaderOptions)?.Layer ?? DjVuLayer.Page;
+
+    /// <summary>Reads every page's hidden text, for <see cref="DjVuFormat.ReadText(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
+    internal static IReadOnlyList<OcrResult> ReadText(EgamiInput input, ReaderOptions options)
+    {
+        DjVuDocument document = Open(input);
+        bool strict = options.Recovery == RecoveryMode.Strict;
+        if (strict && document.Problems.Count > 0)
+        {
+            throw input.Corrupt(0, document.Problems[0]);
+        }
+
+        List<OcrResult> pages = [];
+        foreach (DjVuComponent component in document.Pages)
+        {
+            PageInfo info = ReadPageInfo(component, document);
+            pages.Add(PageText(input, component, info, strict));
+        }
+
+        return pages;
+    }
+
+    /// <summary>Reads a page's TXTa or TXTz chunk: the first one; an empty result of the page's size when it has none.</summary>
+    private static OcrResult PageText(EgamiInput input, DjVuComponent component, PageInfo info, bool strict)
+    {
+        int at = info.Chunks.FindIndex(c => c.Id is "TXTa" or "TXTz");
+        if (at < 0)
+        {
+            return DjVuText.Parse([], info.Width, info.Height, info.Orientation, out _);
+        }
+
+        DjVuChunk chunk = info.Chunks[at];
+        DjVuBudget budget = new(input);
+        byte[] data = Read(component, chunk, budget);
+        byte[]? text = data;
+        string? problem = null;
+        if (chunk.Id == "TXTz")
+        {
+            // Text past the memory limit fails Bzz's memory check and the budget, not as damage.
+            text = Bzz.Decode(data, 0, data.Length, Array.MaxLength, input, out byte[] partial, out problem) ?? partial;
+        }
+
+        // Each zone record of 17 bytes becomes a zone and perhaps a word: counted at 8 bytes a byte of text and zones.
+        budget.Take(text.Length * 8L);
+        OcrResult result = DjVuText.Parse(text, info.Width, info.Height, info.Orientation, out string? zones);
+        problem ??= zones;
+        if (problem is not null && strict)
+        {
+            throw input.Corrupt(chunk.Offset, problem);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Reads the metadata of a page's annotations (ANTa and ANTz chunks, 8.3.4) and of the shared files it includes, the
+    /// shared ones first so that the page's own values win.
+    /// </summary>
+    private static void Annotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, DjVuBudget budget, bool strict, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>> metadata, ref string? xmp, int depth, HashSet<string> seen)
+    {
+        foreach (DjVuChunk chunk in chunks)
+        {
+            if (chunk.Id != "INCL" || chunk.Length > 4096 || depth >= MaxIncludeDepth)
+            {
+                continue;
+            }
+
+            string id = Encoding.UTF8.GetString(owner.Read(chunk, budget.Input)).TrimEnd('\0', '\n', '\r', ' ');
+            if (!seen.Add(id) || document.Find(id) is not DjVuComponent shared)
+            {
+                continue;
+            }
+
+            try
+            {
+                List<DjVuChunk> sharedChunks = shared.Chunks(out string form);
+                if (form == "DJVI")
+                {
+                    Annotations(document, shared, sharedChunks, budget, strict, warnings, metadata, ref xmp, depth + 1, seen);
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // A damaged shared file's annotations are left out; the mask's dictionary lookup reports it.
+            }
+        }
+
+        foreach (DjVuChunk chunk in chunks)
+        {
+            if (chunk.Id is not ("ANTa" or "ANTz"))
+            {
+                continue;
+            }
+
+            byte[] data = Read(owner, chunk, budget);
+            byte[]? text = data;
+            string? problem = null;
+            if (chunk.Id == "ANTz")
+            {
+                text = Bzz.Decode(data, 0, data.Length, Array.MaxLength, budget.Input, out byte[] partial, out problem) ?? partial;
+            }
+
+            budget.Take(text.Length * 4L);
+            if (!DjVuAnnotations.Read(text, metadata, ref xmp))
+            {
+                problem ??= $"The {chunk.Id} annotations are not well formed; what read before the fault is kept.";
+            }
+
+            budget.Release(text.Length * 4L);
+            if (problem is not null)
+            {
+                if (strict)
+                {
+                    throw budget.Input.Corrupt(chunk.Offset, problem);
+                }
+
+                warnings.Add(("AnnotationsDamaged", problem));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns whether a page, or a shared file it includes, has annotations. The answer is kept on the component, so the pages
+    /// of a document that share one file look into it once, and nothing is allocated for a page without annotations.
+    /// </summary>
+    private static bool HasAnnotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, int depth)
+    {
+        if (owner.Annotated != 0)
+        {
+            return owner.Annotated == 2;
+        }
+
+        bool found = chunks.Exists(static c => c.Id is "ANTa" or "ANTz");
+        for (int i = 0; !found && i < chunks.Count; i++)
+        {
+            if (chunks[i].Id != "INCL" || depth >= MaxIncludeDepth)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (Included(document, owner, chunks[i]) is DjVuComponent shared && shared != owner)
+                {
+                    List<DjVuChunk> sharedChunks = shared.Chunks(out string form);
+                    found = form == "DJVI" && HasAnnotations(document, shared, sharedChunks, depth + 1);
+                }
+            }
+            catch (InvalidDataException)
+            {
+            }
+        }
+
+        owner.Annotated = found ? 2 : 1;
+        return found;
+    }
+
+    /// <summary>Returns the component an INCL chunk names, or null; reads the name on the stack.</summary>
+    private static DjVuComponent? Included(DjVuDocument document, DjVuComponent owner, DjVuChunk chunk)
+    {
+        if (chunk.Length > 4096)
+        {
+            return null;
+        }
+
+        Span<byte> bytes = stackalloc byte[chunk.Length];
+        if (!owner.Bytes.TryRead(chunk.Offset, bytes))
+        {
+            return null;
+        }
+
+        Span<char> chars = stackalloc char[chunk.Length];
+        int count = Encoding.UTF8.GetChars(bytes, chars);
+        return document.Find(chars[..count].TrimEnd("\0\n\r "));
     }
 
     private static DjVuDocument Open(EgamiInput input)
@@ -267,19 +466,24 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     /// Returns whether the page paints in colour: its background, or (where it has a mask) its foreground or palette, has more
     /// than one channel. Otherwise every layer is gray or bilevel and the page loads as gray.
     /// </summary>
-    private static bool IsColor(EgamiInput input, DjVuComponent page, PageInfo info)
+    private static bool IsColor(EgamiInput input, DjVuComponent page, PageInfo info, DjVuLayer layer)
     {
+        if (layer == DjVuLayer.Mask)
+        {
+            return false;
+        }
+
         if (info.Photo)
         {
-            return LayerColor(input, page, info.Chunks[0]) == true;
+            return layer != DjVuLayer.Foreground && LayerColor(input, page, info.Chunks[0]) == true;
         }
 
         bool masked = info.Chunks.Exists(c => c.Id is "Sjbz" or "Smmr");
         bool palette = info.Chunks.Exists(c => c.Id == "FGbz");
         foreach (DjVuChunk chunk in info.Chunks)
         {
-            bool background = chunk.Id is "BG44" or "BGjp" or "BG2k";
-            bool foreground = masked && (palette ? chunk.Id == "FGbz" : chunk.Id is "FG44" or "FGjp" or "FG2k");
+            bool background = layer != DjVuLayer.Foreground && chunk.Id is "BG44" or "BGjp" or "BG2k";
+            bool foreground = layer != DjVuLayer.Background && masked && (palette ? chunk.Id == "FGbz" : chunk.Id is "FG44" or "FGjp" or "FG2k");
             if ((background || foreground) && LayerColor(input, page, chunk) == true)
             {
                 return true;
@@ -357,7 +561,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     /// Decodes the page's background or foreground layer (<paramref name="prefix"/> "BG" or "FG"): IW44 chunks, a JPEG or a
     /// JPEG 2000 codestream. Returns null, with how it was coded, for a page without one.
     /// </summary>
-    private static (DjVuLayer? Layer, string? Coding) Layer(EgamiInput input, ReaderOptions options, DjVuComponent page, PageInfo info, string prefix, int scale, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
+    private static (LayerImage? Layer, string? Coding) Layer(EgamiInput input, ReaderOptions options, DjVuComponent page, PageInfo info, string prefix, int scale, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
     {
         foreach (DjVuChunk chunk in info.Chunks)
         {
@@ -381,7 +585,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     }
 
     /// <summary>Decodes a layer's IW44 chunks, in order, and rebuilds it at the coarsest scale the page's reduction allows.</summary>
-    private static DjVuLayer? Iw44Layer(DjVuComponent page, PageInfo info, string id, int scale, bool photo, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
+    private static LayerImage? Iw44Layer(DjVuComponent page, PageInfo info, string id, int scale, bool photo, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
     {
         Iw44Image image = new(budget);
         foreach (DjVuChunk chunk in info.Chunks)
@@ -424,11 +628,11 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
 
         byte[] pixels = image.Render(rebuild, out int width, out int height);
         image.Release();
-        return new DjVuLayer(pixels, width, height, image.Color ? 3 : 1, unit * rebuild);
+        return new LayerImage(pixels, width, height, image.Color ? 3 : 1, unit * rebuild);
     }
 
     /// <summary>Decodes a BGjp, FGjp, BG2k or FG2k chunk with Egami's own JPEG or JPEG 2000 decoder.</summary>
-    private static DjVuLayer? CodestreamLayer(EgamiInput input, ReaderOptions options, DjVuComponent page, PageInfo info, DjVuChunk chunk, FormatInfo format, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
+    private static LayerImage? CodestreamLayer(EgamiInput input, ReaderOptions options, DjVuComponent page, PageInfo info, DjVuChunk chunk, FormatInfo format, bool strict, List<(string Id, string Message)> warnings, DjVuBudget budget)
     {
         byte[] data = Read(page, chunk, budget);
         ReaderOptions read = new() { Recovery = options.Recovery, ReadMetadata = false };
@@ -453,7 +657,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
 
             budget.Release(bytes + data.Length);
             int unit = Subsampling(info, probe.Width, probe.Height, chunk.Id, strict, warnings, input);
-            return new DjVuLayer(pixels, probe.Width, probe.Height, channels, unit);
+            return new LayerImage(pixels, probe.Width, probe.Height, channels, unit);
         }
         catch (Exception e) when (!strict && e is CorruptDataException or UnsupportedFormatException or InvalidDataException)
         {
@@ -937,11 +1141,24 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     {
         private readonly DjVuCompositor _compositor;
 
-        public Rows(EgamiInput input, ReaderOptions options, PageInfo info, DjVuCompositor compositor, DjVuDetails details, List<(string Id, string Message)> warnings)
+        public Rows(EgamiInput input, ReaderOptions options, PageInfo info, DjVuCompositor compositor, DjVuDetails details, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>>? metadata, string? xmp)
             : base(input, options, DjVuFormat.Info, "DjVu", compositor.Width, compositor.Height)
         {
             _compositor = compositor;
             Metadata.FormatDetails = details;
+            if (metadata is not null)
+            {
+                foreach ((string key, string value) in metadata)
+                {
+                    Metadata.Text.Add(new TextEntry(key, value));
+                }
+            }
+
+            if (xmp is not null)
+            {
+                Metadata.Xmp = Encoding.UTF8.GetBytes(xmp);
+            }
+
             Metadata.Resolution = new Resolution(info.Dpi, info.Dpi, ResolutionUnit.PerInch);
             if (info.Orientation != ImageOrientation.Normal)
             {

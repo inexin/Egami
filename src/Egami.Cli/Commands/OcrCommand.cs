@@ -3,6 +3,7 @@ using System.Text;
 
 using Egami.Cli.Host;
 using Egami.Cli.Pipeline;
+using Egami.Formats.Extended.DjVu;
 using Egami.Metadata;
 using Egami.Ocr;
 using Egami.Pixels;
@@ -12,6 +13,7 @@ namespace Egami.Cli.Commands;
 /// <summary>
 /// <c>egami ocr</c> (2.12, design Q10): the text of images through an OCR program the user names, such as Tesseract, written
 /// as plain text, hOCR or ALTO. Egami ships no engine; the program runs once per image, as <see cref="CommandOcrEngine"/>.
+/// Without a program, a DjVu document's hidden text is read instead, every page, through <see cref="DjVuFormat"/>.
 /// </summary>
 internal static class OcrCommand
 {
@@ -20,9 +22,8 @@ internal static class OcrCommand
         ImageOptions options = new();
         Option<string> engine = new("--engine-command")
         {
-            Description = "The OCR program and its arguments, run once per image: {image} is the image (PNG), {output} the result file without extension, {langs} the languages, {dpi} the resolution. It must write hOCR or ALTO, such as \"tesseract {image} {output} -l {langs} --dpi {dpi} hocr\".",
+            Description = "The OCR program and its arguments, run once per image: {image} is the image (PNG), {output} the result file without extension, {langs} the languages, {dpi} the resolution. It must write hOCR or ALTO, such as \"tesseract {image} {output} -l {langs} --dpi {dpi} hocr\". Without it, DjVu files give the text they hide under their pages.",
             HelpName = "command",
-            Required = true,
         };
         Option<string?> output = new("--output", "-o")
         {
@@ -32,7 +33,7 @@ internal static class OcrCommand
         Option<string?> asFormat = new("--as") { Description = "text, hocr or alto; by default from -o's extension (.txt, .hocr or .html, .xml), else text.", HelpName = "text|hocr|alto" };
         Option<string?> languages = new("--lang", "-l") { Description = "The languages to read, as the program names them, joined by + or commas, such as eng+nor.", HelpName = "languages" };
         Option<int?> timeout = new("--engine-timeout") { Description = "Seconds one run of the program may take; 300 by default.", HelpName = "seconds" };
-        Command command = new("ocr", "Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), as plain text, hOCR or ALTO.");
+        Command command = new("ocr", "Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), or a DjVu file's hidden text, as plain text, hOCR or ALTO.");
         command.Arguments.Add(options.Inputs);
         command.Options.Add(engine);
         command.Options.Add(output);
@@ -44,9 +45,7 @@ internal static class OcrCommand
         command.Options.Add(options.FailFast);
         command.SetAction(result =>
         {
-            string engineCommand = result.GetValue(engine) is { Length: > 0 } text
-                ? text
-                : throw new UsageException("--engine-command names the OCR program, such as \"tesseract {image} {output} -l {langs} --dpi {dpi} hocr\".");
+            string? engineCommand = result.GetValue(engine) is { Length: > 0 } text ? text : null;
             string[] langs = (result.GetValue(languages) ?? string.Empty).Split(['+', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             int seconds = result.GetValue(timeout) ?? 300;
             if (seconds <= 0)
@@ -55,6 +54,11 @@ internal static class OcrCommand
             }
 
             List<InputFile> inputs = options.ExpandInputs(session, result);
+            if (engineCommand is null && inputs.Any(input => input.Path is not { } path || !DjVuFormat.Info.Extensions.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase)))
+            {
+                throw new UsageException("--engine-command names the OCR program, such as \"tesseract {image} {output} -l {langs} --dpi {dpi} hocr\"; only DjVu files (.djvu, .djv) give their hidden text without one.");
+            }
+
             OutputTemplate template = OutputTemplate.Parse(result.GetValue(output) ?? "-");
             if (inputs.Count > 1 && !template.IsStdout && !template.IsPerInput && !Directory.Exists(session.ResolvePath(template.Text)) && !template.Text.EndsWith('/') && !template.Text.EndsWith('\\'))
             {
@@ -72,34 +76,27 @@ internal static class OcrCommand
                 throw new UsageException($"--as '{kind}' is not text, hocr or alto.");
             }
 
-            CommandOcrEngine ocr = new(engineCommand, new CommandOcrOptions { Languages = langs, Timeout = TimeSpan.FromSeconds(seconds) });
+            CommandOcrEngine? ocr = engineCommand is null ? null : new(engineCommand, new CommandOcrOptions { Languages = langs, Timeout = TimeSpan.FromSeconds(seconds) });
             string extension = kind switch { "hocr" => "hocr", "alto" => "xml", _ => "txt" };
             BatchOptions batch = options.Batch(session, result) with { Jobs = template.IsStdout ? 1 : result.GetValue(options.Jobs) };
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
-                using Raster image = input.Load(session);
-                using Raster<Rgba8> pixels = image.As<Rgba8>();
-                // The shared --dpi (CommonOptions), which also draws a drawing input at that resolution.
-                double resolution = session.Dpi ?? Dpi(image.Metadata.Resolution) ?? 300;
-                OcrRequest request = new(pixels) { Dpi = resolution, Languages = langs };
-                OcrResult read = ocr.RecognizeAsync(request, session.Cancellation).GetAwaiter().GetResult();
-                if (read.ImageSize.Width == 0)
-                {
-                    read = read with { ImageSize = new Size(pixels.Width, pixels.Height) };
-                }
+                IReadOnlyList<OcrResult> pages = ocr is null
+                    ? DjVuFormat.ReadText(input.File.Path!, session.Context, session.Reading(null, input.File.Path))
+                    : [Recognize(session, input, ocr, langs)];
 
                 void Write(Stream stream)
                 {
                     switch (kind)
                     {
                         case "hocr":
-                            Hocr.Write(stream, [read]);
+                            Hocr.Write(stream, pages);
                             break;
                         case "alto":
-                            Alto.Write(stream, [read]);
+                            Alto.Write(stream, pages);
                             break;
                         default:
-                            byte[] bytes = Encoding.UTF8.GetBytes(read.Text + "\n");
+                            byte[] bytes = Encoding.UTF8.GetBytes(string.Join("\n\f", pages.Select(page => page.Text)) + "\n");
                             stream.Write(bytes);
                             break;
                     }
@@ -121,11 +118,23 @@ internal static class OcrCommand
 
                 string path = session.ResolvePath(template.Resolve(input.File, extension));
                 Output.Write(session, path, Write);
-                session.Info($"{input.File.Display}: {read.Words.Count()} words");
+                session.Info($"{input.File.Display}: {pages.Sum(page => page.Words.Count())} words");
                 return [path];
             }));
         });
         return command;
+    }
+
+    /// <summary>Runs the OCR program on the input's image.</summary>
+    private static OcrResult Recognize(CliSession session, InputSource input, CommandOcrEngine ocr, string[] langs)
+    {
+        using Raster image = input.Load(session);
+        using Raster<Rgba8> pixels = image.As<Rgba8>();
+        // The shared --dpi (CommonOptions), which also draws a drawing input at that resolution.
+        double resolution = session.Dpi ?? Dpi(image.Metadata.Resolution) ?? 300;
+        OcrRequest request = new(pixels) { Dpi = resolution, Languages = langs };
+        OcrResult read = ocr.RecognizeAsync(request, session.Cancellation).GetAwaiter().GetResult();
+        return read.ImageSize.Width == 0 ? read with { ImageSize = new Size(pixels.Width, pixels.Height) } : read;
     }
 
     /// <summary>The image's resolution in pixels per inch, or <see langword="null"/> when it does not say.</summary>
