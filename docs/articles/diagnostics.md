@@ -502,6 +502,18 @@ Egami records what its calls cost on the meter named by `EgamiTracing.MeterName`
 | `Tiff.ByteCountsMissing` | Warning | A page has no usable byte counts; they were worked out |
 | `Tiff.ExtraSamplesDropped` | Warning | Extra samples that are not alpha were dropped |
 | `Tiff.Float64Narrowed` | Warning | 64-bit floating-point samples were read as 32-bit |
+| `Tiff.GdalMetadataDamaged` | Warning | GDAL_METADATA is not well-formed XML; it was skipped |
+| `Tiff.GdalNoDataDamaged` | Warning | GDAL_NODATA is not a number; it was skipped |
+| `Tiff.GeoKeyDamaged` | Warning | A GeoKey's value lies outside its pool; the key was skipped |
+| `Tiff.GeoKeyRepeated` | Warning | A GeoKey appears twice; the first was kept |
+| `Tiff.GeoKeysDamaged` | Warning | The GeoKey directory is damaged; the keys it holds were read, or none |
+| `Tiff.GeoScaleDamaged` | Warning | ModelPixelScale does not have 3 values; it was skipped |
+| `Tiff.GeoTagDamaged` | Warning | A GeoTIFF or GDAL tag has the wrong type or count, or lies outside the file; it was skipped |
+| `Tiff.GeoTagsConflict` | Warning | A page has both ModelTransformation and ModelPixelScale; the transformation was used |
+| `Tiff.GeoTiepointDamaged` | Warning | ModelTiepoint's values are not whole tie points; the whole ones were kept |
+| `Tiff.GeoTiepointMissing` | Warning | ModelPixelScale has no tie point to anchor it; it was skipped |
+| `Tiff.GeoTransformationDamaged` | Warning | ModelTransformation does not have 16 values; it was skipped |
+| `Tiff.GeoTransformInvalid` | Warning | The geo tags give a transform that is not finite; it was skipped |
 | `Tiff.IfdDamaged` | Warning | An IFD in the chain is damaged; the pages before it were read |
 | `Tiff.IfdLoop` | Warning | The IFD chain loops; it was read up to there |
 | `Tiff.IfdOutside` | Warning | The next IFD lies outside the file; the pages before it were read |
