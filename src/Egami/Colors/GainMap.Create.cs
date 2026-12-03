@@ -3,8 +3,9 @@ using Egami.Pixels;
 namespace Egami.Colors;
 
 /// <summary>
-/// How <see cref="GainMap.Create"/> and <see cref="Formats.Jpeg.JpegWriterOptions.GainMap"/> make a gain map (HDR Design question
-/// 10). The defaults are libultrahdr's: a full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.
+/// How <see cref="GainMap.Create"/>, <see cref="Formats.Jpeg.JpegWriterOptions.GainMap"/> and
+/// <see cref="Formats.Jxl.JxlWriterOptions.GainMap"/> make a gain map (HDR Design question 10). The defaults are libultrahdr's: a
+/// full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Hdr.cs" region="gain-map-write"/>
@@ -43,7 +44,10 @@ public sealed record GainMapOptions
         init => _gamma = double.IsFinite(value) && value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The gain map gamma is positive.");
     }
 
-    /// <summary>Gets the JPEG quality of the gain map image, 1 to 100. Defaults to 95.</summary>
+    /// <summary>
+    /// Gets the JPEG quality of the gain map image, 1 to 100. Defaults to 95. JPEG XL stores the map lossless, so its writer
+    /// ignores it.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is outside 1 to 100.</exception>
     public int Quality
     {
@@ -78,6 +82,9 @@ public sealed partial class GainMap
 
     /// <summary>The smallest log2 gain stored.</summary>
     private const double MinLogGain = -14.3;
+
+    /// <summary>The smallest log2 headroom of an HDR base: a hundredth of a stop.</summary>
+    private const double MinHdrBaseHeadroom = 0.01;
 
     /// <summary>Gets the JPEG quality the map image is written at when it has no stored image.</summary>
     internal int Quality { get; init; } = 95;
@@ -136,6 +143,41 @@ public sealed partial class GainMap
         }
     }
 
+    /// <summary>
+    /// Makes the gain map of an HDR base image, as <see cref="Formats.Jxl.JxlWriterOptions.GainMap"/> writes it: the SDR rendition is
+    /// <paramref name="hdr"/> tone mapped with BT.2390, and the map, in the HDR image's primaries, has the same log2 HDR-to-SDR gains
+    /// as an SDR-based one, applied with a negative weight (<see cref="GainMapInfo.Weight"/>) as the display's headroom drops.
+    /// </summary>
+    internal static GainMap CreateForHdrBase(Raster hdr, GainMapOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(hdr);
+        ColorProfile hdrProfile = hdr.Metadata.GetColorProfile();
+        using Raster<Rgb8> sdr = ToneMapped(hdr, hdrProfile);
+        ColorProfile linear = ColorProfile.Create(hdrProfile.Primaries ?? ColorPrimaries.Rec709, TransferFunction.Linear);
+        using Raster<RgbF32> hdrLinear = Decoded(hdr, hdrProfile.Transfer ?? TransferFunction.Srgb);
+        using Raster<RgbF32> sdrLinear = Linear(sdr, linear);
+        return Compute(hdrLinear, sdrLinear, options, linear, sdr.Metadata.GetColorProfile());
+    }
+
+    /// <summary>
+    /// The base image's samples through its transfer function alone, as <see cref="Apply"/> reads them: a conversion to linear
+    /// light would tone map PQ and HLG, so the gains would not undo what the base holds.
+    /// </summary>
+    private static Raster<RgbF32> Decoded(Raster raster, TransferFunction transfer)
+    {
+        Raster<RgbF32> result = raster.As<RgbF32>();
+        if (!transfer.Equals(TransferFunction.Linear))
+        {
+            for (int y = 0; y < result.Height; y++)
+            {
+                Span<float> row = System.Runtime.InteropServices.MemoryMarshal.Cast<RgbF32, float>(result.Row(y));
+                transfer.ToLinear(row, row);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>The HDR rendition tone mapped with BT.2390 to 8-bit SDR, in its primaries when they are Rec. 709 or Display P3, else in Display P3.</summary>
     private static Raster<Rgb8> ToneMapped(Raster hdr, ColorProfile profile)
     {
@@ -164,8 +206,13 @@ public sealed partial class GainMap
         }
     }
 
-    private static GainMap Compute(Raster<RgbF32> hdr, Raster<RgbF32> sdr, GainMapOptions options, ColorProfile linear)
+    /// <summary>
+    /// Computes the map from linear renditions; <paramref name="sdrProfile"/> is the SDR rendition's profile when the HDR one is
+    /// the base, which makes the map apply from HDR toward SDR, or <see langword="null"/> when the SDR one is.
+    /// </summary>
+    private static GainMap Compute(Raster<RgbF32> hdr, Raster<RgbF32> sdr, GainMapOptions options, ColorProfile linear, ColorProfile? sdrProfile = null)
     {
+        bool hdrBase = sdrProfile is not null;
         int width = hdr.Width, height = hdr.Height, scale = options.Scale;
         int mapW = Math.Max(1, width / scale), mapH = Math.Max(1, height / scale);
         int channels = options.MultiChannel ? 3 : 1;
@@ -198,13 +245,13 @@ public sealed partial class GainMap
                 int at = ((my * mapW) + mx) * channels;
                 if (channels == 3)
                 {
-                    gains[at] = Gain(sr / n, hr / n, offset);
-                    gains[at + 1] = Gain(sg / n, hg / n, offset);
-                    gains[at + 2] = Gain(sb / n, hb / n, offset);
+                    gains[at] = Gain(sr / n, hr / n, offset, hdrBase);
+                    gains[at + 1] = Gain(sg / n, hg / n, offset, hdrBase);
+                    gains[at + 2] = Gain(sb / n, hb / n, offset, hdrBase);
                 }
                 else
                 {
-                    gains[at] = Gain(((luma.X * sr) + (luma.Y * sg) + (luma.Z * sb)) / n, ((luma.X * hr) + (luma.Y * hg) + (luma.Z * hb)) / n, offset);
+                    gains[at] = Gain(((luma.X * sr) + (luma.Y * sg) + (luma.Z * sb)) / n, ((luma.X * hr) + (luma.Y * hg) + (luma.Z * hb)) / n, offset, hdrBase);
                 }
             }
         });
@@ -247,6 +294,12 @@ public sealed partial class GainMap
         }
 
         double capacity = options.Headroom is double headroom && headroom >= 1 ? Math.Log2(headroom) : Math.Max(max, 0);
+        if (hdrBase)
+        {
+            // Readers tell an HDR base by its headroom above the alternate's 0, so it is never 0, even for an SDR raster.
+            capacity = Math.Max(capacity, MinHdrBaseHeadroom);
+        }
+
         GainMapInfo info = new()
         {
             GainMapMin = new(min),
@@ -257,15 +310,20 @@ public sealed partial class GainMap
             HdrCapacityMin = 0,
             HdrCapacityMax = capacity,
             Format = GainMapFormat.Iso21496,
+            BaseRenditionIsHdr = hdrBase,
+            AlternateProfile = sdrProfile,
         };
         return new GainMap(info, mapW, mapH, channels, pixels) { Quality = options.Quality };
     }
 
-    /// <summary>The log2 gain from <paramref name="sdr"/> to <paramref name="hdr"/>; a near-black SDR value may not ask for much, as libultrahdr limits it.</summary>
-    private static float Gain(double sdr, double hdr, float offset)
+    /// <summary>
+    /// The log2 gain from <paramref name="sdr"/> to <paramref name="hdr"/>; on an SDR base a near-black value may not ask for much,
+    /// as libultrahdr limits it, so noise in the base is not boosted. An HDR base is divided down, so it needs no limit.
+    /// </summary>
+    private static float Gain(double sdr, double hdr, float offset, bool hdrBase)
     {
         double gain = Math.Log2((hdr + offset) / (sdr + offset));
-        return (float)(sdr < 2.0 / 255 ? Math.Min(gain, 2.3) : gain);
+        return (float)(!hdrBase && sdr < 2.0 / 255 ? Math.Min(gain, 2.3) : gain);
     }
 
     /// <summary>The luminance weights of linear RGB in <paramref name="primaries"/>: the Y row of its RGB to XYZ matrix.</summary>

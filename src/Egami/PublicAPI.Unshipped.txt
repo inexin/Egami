@@ -47,6 +47,8 @@ Egami.Formats.Eps.EpsPreviewKind.None = 0 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.PhotoshopImage = 4 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Tiff = 1 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Wmf = 2 -> Egami.Formats.Eps.EpsPreviewKind
+Egami.Formats.Jxl.JxlWriterOptions.GainMap.get -> Egami.Colors.GainMapOptions?
+Egami.Formats.Jxl.JxlWriterOptions.GainMap.init -> void
 Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.get -> float?
 Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.init -> void
 Egami.Formats.Tiff.TiffWriterOptions.JxlEffort.get -> int

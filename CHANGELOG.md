@@ -125,6 +125,17 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `JxlWriterOptions.GainMap` writes an HDR raster to JPEG XL with a gain map to its SDR rendition: the raster stays the base
+  image, written as without the option, and `GainMap.Create`'s math, the other way round (`GainMapInfo.BaseRenditionIsHdr`),
+  makes a map down to its BT.2390 tone map, stored in a jhgm box with the SDR rendition's color encoding. `GainMapOptions`
+  apply as for JPEG, but for `Quality`, since the map is stored lossless. A streamed encode throws `NotSupportedException`,
+  and files without the option are unchanged byte for byte. libjxl 0.12.0's `JxlGainMapReadBundle` reads every bundle and
+  djxl decodes every file (egami-compare's gate).
+- Reading a JPEG XL gain map whose base is the HDR rendition, told by its headrooms as libavif writes it, applies it toward SDR
+  as `HdrDecode.Headroom` drops, and keeps the alternate color encoding as `GainMapInfo.AlternateProfile`. A gain map from an
+  HDR base saved again as JPEG XL is written the same way (before, its ISO 21496-1 metadata carried Egami's own order).
+- `GainMap.Apply` on an HDR base gives the HDR metadata's peak from the base's boost, not 203 cd/m², at full headroom.
+
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
