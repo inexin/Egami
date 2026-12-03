@@ -150,7 +150,6 @@ public sealed class Paragraph
 
     private TextLayout LayoutCore(float width)
     {
-
         LineFlow flow = new(this);
         List<int>? balanced = Style.LineFill == LineFill.Balanced && float.IsFinite(width) ? flow.Builder.BalancedEnds(width) : null;
         List<LineDraft> drafts = [];
