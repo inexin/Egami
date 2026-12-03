@@ -52,8 +52,23 @@ internal sealed class CdrColors
     /// <summary>Gets the document's palette (<c>uidr</c> records): colour index to colour.</summary>
     public Dictionary<uint, CdrColor> Palette { get; } = [];
 
-    /// <summary>Gets or sets the CMYK profile the file embeds, or null for FOGRA39.</summary>
-    public ColorProfile? CmykProfile { get; set; }
+    /// <summary>
+    /// Gets or sets the CMYK profile the file embeds, or null for FOGRA39. Setting it drops the transform and the colours
+    /// converted so far, so none keeps the profile it was converted with.
+    /// </summary>
+    public ColorProfile? CmykProfile
+    {
+        get;
+        set
+        {
+            if (!ReferenceEquals(field, value))
+            {
+                field = value;
+                _cmyk = null;
+                _cache.Clear();
+            }
+        }
+    }
 
     /// <summary>Gets or sets the RGB profile the file embeds, or null for sRGB.</summary>
     public ColorProfile? RgbProfile { get; set; }

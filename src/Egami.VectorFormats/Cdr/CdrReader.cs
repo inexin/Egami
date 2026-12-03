@@ -71,8 +71,8 @@ internal sealed partial class CdrReader
             }
         }
 
-        Collect(_file.Root, 0);
         ReadProfiles();
+        Collect(_file.Root, 0);
         OdgDocument document = new() { Kind = VectorDrawingKind.Cdr, Thumbnail = _thumbnail ?? ZipThumbnail() };
         Vector2 size = DefaultSize();
         bool first = true;
@@ -360,8 +360,17 @@ internal sealed partial class CdrReader
         return total;
     }
 
+    /// <summary>
+    /// Reads the CMYK profile (an <c>iccd</c> record, else the ZIP's color/profiles/cmyk entry) before any object or bitmap
+    /// converts a CMYK colour.
+    /// </summary>
     private void ReadProfiles()
     {
+        if (_file.Root.Records("iccd", "sytr").FirstOrDefault() is { } iccd)
+        {
+            _colors.CmykProfile = Profile(iccd.Data.Span, ColorModel.Cmyk);
+        }
+
         foreach ((string name, byte[] bytes) in _file.ZipFiles)
         {
             if (name.StartsWith("color/profiles/cmyk/", StringComparison.Ordinal) && _colors.CmykProfile is null)

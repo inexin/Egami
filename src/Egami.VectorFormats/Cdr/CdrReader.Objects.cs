@@ -104,9 +104,6 @@ internal sealed partial class CdrReader
                         _colors.Palette.TryAdd(index & 0xFFFF, CdrColor.Read(ref data));
                     });
                     break;
-                case "iccd" when _colors.CmykProfile is null:
-                    _colors.CmykProfile = Profile(node.Data.Span, ColorModel.Cmyk);
-                    break;
                 case "DISP" when _thumbnail is null:
                     _thumbnail = Thumbnail(node.Data.Span);
                     break;
