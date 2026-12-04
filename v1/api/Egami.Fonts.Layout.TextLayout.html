@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Fonts_Layout_TextLayout" data-uid="Egami.Fonts.Layout.TextLayout" class="text-break">
-Class TextLayout  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L100"><i class="bi bi-code-slash"></i></a>
+Class TextLayout  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -662,7 +662,7 @@ overflowing. <a class="xref" href="Egami.Fonts.Layout.OverflowWrap.html#Egami_Fo
 
   <h3 id="Egami_Fonts_Layout_TextLayout_GetCaret_Egami_Fonts_Layout_TextPosition_" data-uid="Egami.Fonts.Layout.TextLayout.GetCaret(Egami.Fonts.Layout.TextPosition)">
   GetCaret(TextPosition)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L174"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L182"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets where a caret at a position is drawn.</p>
@@ -805,7 +805,7 @@ Egami.Fonts.Unicode.TextSegment word = layout.GetWordBoundary(position.Index); /
 
   <h3 id="Egami_Fonts_Layout_TextLayout_GetLineBoundary_System_Int32_" data-uid="Egami.Fonts.Layout.TextLayout.GetLineBoundary(System.Int32)">
   GetLineBoundary(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L403"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L443"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the line holding an index, as a range: its text, trailing spaces and hard break.</p>
@@ -941,7 +941,7 @@ RubyAnnotation under = new(0, 2, "kokusai")
 
   <h3 id="Egami_Fonts_Layout_TextLayout_GetSelectionRects_System_Int32_System_Int32_Egami_Fonts_Layout_SelectionHeight_" data-uid="Egami.Fonts.Layout.TextLayout.GetSelectionRects(System.Int32,System.Int32,Egami.Fonts.Layout.SelectionHeight)">
   GetSelectionRects(int, int, SelectionHeight)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L322"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L334"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rectangles that cover a range of text: one per run of visually adjacent clusters on each line.</p>
@@ -1002,11 +1002,70 @@ Egami.Fonts.Unicode.TextSegment word = layout.GetWordBoundary(position.Index); /
 
 
 
+  <a id="Egami_Fonts_Layout_TextLayout_GetSentenceBoundary_" data-uid="Egami.Fonts.Layout.TextLayout.GetSentenceBoundary*"></a>
+
+  <h3 id="Egami_Fonts_Layout_TextLayout_GetSentenceBoundary_System_Int32_" data-uid="Egami.Fonts.Layout.TextLayout.GetSentenceBoundary(System.Int32)">
+  GetSentenceBoundary(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L417"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the sentence (UAX #29) holding an index, with its closing punctuation, the spaces after it and the break
+that ends it; a boundary after one of the paragraph's <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SentenceAbbreviations">SentenceAbbreviations</a> is
+dropped.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TextSegment GetSentenceBoundary(int index)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>index</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>A UTF-16 index; the end of the text gives the last sentence.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.Unicode.TextSegment.html">TextSegment</a></dt>
+    <dd><p>The sentence.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_Layout_TextLayout_GetSentenceBoundary_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// With English abbreviations, "Mr. Smith" does not end a sentence; Ctrl+Down and Ctrl+Up move by sentence.
+ParagraphStyle style = new()
+{
+    DefaultStyle = new TextStyle { FontFamilies = [family] },
+    SentenceAbbreviations = Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage("en"),
+};
+TextLayout layout = Paragraph.Create("Mr. Smith is here. He waits.", style).Layout(300);
+Egami.Fonts.Unicode.TextSegment sentence = layout.GetSentenceBoundary(5);  // "Mr. Smith is here. " (triple-click)
+TextPosition next = layout.MoveCaret(new TextPosition(0), CaretMove.NextSentence); // 19, before "He"
+TextPosition back = layout.MoveCaret(next, CaretMove.PreviousSentence);            // 0</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">index</code> is negative or past the end of the text.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Fonts_Layout_TextLayout_GetWordBoundary_" data-uid="Egami.Fonts.Layout.TextLayout.GetWordBoundary*"></a>
 
   <h3 id="Egami_Fonts_Layout_TextLayout_GetWordBoundary_System_Int32_" data-uid="Egami.Fonts.Layout.TextLayout.GetWordBoundary(System.Int32)">
   GetWordBoundary(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L377"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L389"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the word (UAX #29 segment) holding an index: a word, or the spaces or punctuation between words. Thai,
@@ -1068,7 +1127,7 @@ Egami.Fonts.Unicode.TextSegment word = layout.GetWordBoundary(position.Index); /
 
   <h3 id="Egami_Fonts_Layout_TextLayout_HitTest_System_Numerics_Vector2_" data-uid="Egami.Fonts.Layout.TextLayout.HitTest(System.Numerics.Vector2)">
   HitTest(Vector2)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L119"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finds the caret position nearest a point; points outside the lines go to the nearest line, and points left or
@@ -1122,7 +1181,7 @@ Egami.Fonts.Unicode.TextSegment word = layout.GetWordBoundary(position.Index); /
 
   <h3 id="Egami_Fonts_Layout_TextLayout_MoveCaret_Egami_Fonts_Layout_TextPosition_Egami_Fonts_Layout_CaretMove_System_Single_" data-uid="Egami.Fonts.Layout.TextLayout.MoveCaret(Egami.Fonts.Layout.TextPosition,Egami.Fonts.Layout.CaretMove,System.Single)">
   MoveCaret(TextPosition, CaretMove, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L245"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L253"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves a caret.</p>
@@ -1246,7 +1305,7 @@ layout.ToPath(path);</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L100" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/TextLayout.Interaction.cs/#L108" class="edit-link">Edit this page</a>
         </div>
 
 

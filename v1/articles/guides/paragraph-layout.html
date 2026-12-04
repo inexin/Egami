@@ -711,11 +711,11 @@ direction change). Points outside the lines go to the nearest one; at a directio
 surrounding text gives the edge, as browsers resolve it.</li>
 <li><code>GetCaret</code> says where to draw a <code>Caret</code>: its primary <code>CaretLine</code>, and at a bidi boundary a secondary one at the other
 direction's edge. Inside a ligature, carets use the font's GDEF caret values, or split the ligature evenly by grapheme.</li>
-<li><code>MoveCaret</code> steps by <code>CaretMove</code>: grapheme, word, line start and end, paragraph start and end, and line up and down keeping
-a preferred x across short lines.</li>
+<li><code>MoveCaret</code> steps by <code>CaretMove</code>: grapheme, word, sentence, line start and end, paragraph start and end, and line up and
+down keeping a preferred x across short lines.</li>
 <li><code>GetSelectionRects</code> covers a range with rectangles, one per visually contiguous piece on each line, as tall as the line box
-or, with <code>SelectionHeight.Tight</code>, the fonts' ascent and descent. <code>GetWordBoundary</code> and <code>GetLineBoundary</code> give the word and
-line around an index.</li>
+or, with <code>SelectionHeight.Tight</code>, the fonts' ascent and descent. <code>GetWordBoundary</code>, <code>GetSentenceBoundary</code> and <code>GetLineBoundary</code> give
+the word, sentence and line around an index.</li>
 </ul>
 <pre><code class="lang-csharp">// A click: the nearest caret position, then where to draw the caret.
 TextPosition position = layout.HitTest(new System.Numerics.Vector2(40, 30));
@@ -729,6 +729,20 @@ TextPosition down = layout.MoveCaret(position, CaretMove.LineDown, preferredX: b
 // A selection: rectangles to fill, one per visually contiguous piece on each line.
 IReadOnlyList&lt;TextBounds&gt; highlight = layout.GetSelectionRects(position.Index, down.Index);
 Egami.Fonts.Unicode.TextSegment word = layout.GetWordBoundary(position.Index); // double-click
+</code></pre>
+<p>Sentences follow Unicode's default rules unless <code>ParagraphStyle.SentenceAbbreviations</code> lists abbreviations that do not end
+one, such as <code>SentenceAbbreviations.ForLanguage(&quot;en&quot;)</code>; it changes no line breaks, only <code>GetSentenceBoundary</code> and the
+<code>CaretMove.NextSentence</code> and <code>PreviousSentence</code> moves.</p>
+<pre><code class="lang-csharp">// With English abbreviations, &quot;Mr. Smith&quot; does not end a sentence; Ctrl+Down and Ctrl+Up move by sentence.
+ParagraphStyle style = new()
+{
+    DefaultStyle = new TextStyle { FontFamilies = [family] },
+    SentenceAbbreviations = Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage(&quot;en&quot;),
+};
+TextLayout layout = Paragraph.Create(&quot;Mr. Smith is here. He waits.&quot;, style).Layout(300);
+Egami.Fonts.Unicode.TextSegment sentence = layout.GetSentenceBoundary(5);  // &quot;Mr. Smith is here. &quot; (triple-click)
+TextPosition next = layout.MoveCaret(new TextPosition(0), CaretMove.NextSentence); // 19, before &quot;He&quot;
+TextPosition back = layout.MoveCaret(next, CaretMove.PreviousSentence);            // 0
 </code></pre>
 <p>Hit tests, carets and selection rectangles equal Chromium's (<code>caretPositionFromPoint</code>, collapsed ranges and
 <code>Range.getClientRects</code>) on Latin with ligatures, mixed bidi, Arabic, a right-to-left paragraph, emoji, hard breaks and a

@@ -107,6 +107,14 @@ and the visual order of any line. Dispose it to return its arrays to the pool.</
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.Unicode.SentenceAbbreviations.html">SentenceAbbreviations</a></dt>
+      <dd><p>Abbreviations after which a full stop does not end a sentence, such as &quot;Mr.&quot; or &quot;z. B.&quot;: a sentence boundary that
+<a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations_">Sentences(ReadOnlySpan&lt;char&gt;, SentenceAbbreviations?)</a> finds after a sentence terminator (with any
+closing punctuation and spaces after it) is dropped when the text before it ends with an entry that starts at a word start,
+or when an entry starts there that runs on past the boundary (&quot;z. B.&quot; over the boundary after &quot;z. &quot;).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html">TextSegmenter</a></dt>
       <dd><p>Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character), words and sentences, with
 Unicode's default rules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.</p>
@@ -146,7 +154,8 @@ leaves the rule walk ahead, to resume from there.</p>
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.Unicode.SentenceEnumerator.html">SentenceEnumerator</a></dt>
-      <dd><p>Enumerates sentences; get one from <a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__">Sentences(ReadOnlySpan&lt;char&gt;)</a>.</p>
+      <dd><p>Enumerates sentences; get one from <a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__">Sentences(ReadOnlySpan&lt;char&gt;)</a> or
+<a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations_">Sentences(ReadOnlySpan&lt;char&gt;, SentenceAbbreviations?)</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">

@@ -30894,6 +30894,12 @@ references:
   commentId: F:Egami.Fonts.Layout.CaretMove.NextGrapheme
   fullName: Egami.Fonts.Layout.CaretMove.NextGrapheme
   nameWithType: CaretMove.NextGrapheme
+- uid: Egami.Fonts.Layout.CaretMove.NextSentence
+  name: NextSentence
+  href: api/Egami.Fonts.Layout.CaretMove.html#Egami_Fonts_Layout_CaretMove_NextSentence
+  commentId: F:Egami.Fonts.Layout.CaretMove.NextSentence
+  fullName: Egami.Fonts.Layout.CaretMove.NextSentence
+  nameWithType: CaretMove.NextSentence
 - uid: Egami.Fonts.Layout.CaretMove.NextWord
   name: NextWord
   href: api/Egami.Fonts.Layout.CaretMove.html#Egami_Fonts_Layout_CaretMove_NextWord
@@ -30918,6 +30924,12 @@ references:
   commentId: F:Egami.Fonts.Layout.CaretMove.PreviousGrapheme
   fullName: Egami.Fonts.Layout.CaretMove.PreviousGrapheme
   nameWithType: CaretMove.PreviousGrapheme
+- uid: Egami.Fonts.Layout.CaretMove.PreviousSentence
+  name: PreviousSentence
+  href: api/Egami.Fonts.Layout.CaretMove.html#Egami_Fonts_Layout_CaretMove_PreviousSentence
+  commentId: F:Egami.Fonts.Layout.CaretMove.PreviousSentence
+  fullName: Egami.Fonts.Layout.CaretMove.PreviousSentence
+  nameWithType: CaretMove.PreviousSentence
 - uid: Egami.Fonts.Layout.CaretMove.PreviousWord
   name: PreviousWord
   href: api/Egami.Fonts.Layout.CaretMove.html#Egami_Fonts_Layout_CaretMove_PreviousWord
@@ -32806,6 +32818,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.Ruby
   nameWithType: ParagraphStyle.Ruby
+- uid: Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations
+  name: SentenceAbbreviations
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SentenceAbbreviations
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations
+  fullName: Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations
+  nameWithType: ParagraphStyle.SentenceAbbreviations
+- uid: Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations*
+  name: SentenceAbbreviations
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SentenceAbbreviations_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations
+  nameWithType: ParagraphStyle.SentenceAbbreviations
 - uid: Egami.Fonts.Layout.ParagraphStyle.SpaceShrink
   name: SpaceShrink
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SpaceShrink
@@ -34440,6 +34465,22 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.TextLayout.GetSelectionRects
   nameWithType: TextLayout.GetSelectionRects
+- uid: Egami.Fonts.Layout.TextLayout.GetSentenceBoundary(System.Int32)
+  name: GetSentenceBoundary(int)
+  href: api/Egami.Fonts.Layout.TextLayout.html#Egami_Fonts_Layout_TextLayout_GetSentenceBoundary_System_Int32_
+  commentId: M:Egami.Fonts.Layout.TextLayout.GetSentenceBoundary(System.Int32)
+  name.vb: GetSentenceBoundary(Integer)
+  fullName: Egami.Fonts.Layout.TextLayout.GetSentenceBoundary(int)
+  fullName.vb: Egami.Fonts.Layout.TextLayout.GetSentenceBoundary(Integer)
+  nameWithType: TextLayout.GetSentenceBoundary(int)
+  nameWithType.vb: TextLayout.GetSentenceBoundary(Integer)
+- uid: Egami.Fonts.Layout.TextLayout.GetSentenceBoundary*
+  name: GetSentenceBoundary
+  href: api/Egami.Fonts.Layout.TextLayout.html#Egami_Fonts_Layout_TextLayout_GetSentenceBoundary_
+  commentId: Overload:Egami.Fonts.Layout.TextLayout.GetSentenceBoundary
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.TextLayout.GetSentenceBoundary
+  nameWithType: TextLayout.GetSentenceBoundary
 - uid: Egami.Fonts.Layout.TextLayout.GetWordBoundary(System.Int32)
   name: GetWordBoundary(int)
   href: api/Egami.Fonts.Layout.TextLayout.html#Egami_Fonts_Layout_TextLayout_GetWordBoundary_System_Int32_
@@ -43290,6 +43331,99 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Unicode.Script.ZanabazarSquare
   nameWithType: Script.ZanabazarSquare
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations
+  name: SentenceAbbreviations
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html
+  commentId: T:Egami.Fonts.Unicode.SentenceAbbreviations
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations
+  nameWithType: SentenceAbbreviations
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.Create(System.Collections.Generic.IEnumerable{System.String})
+  name: Create(IEnumerable<string>)
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_Create_System_Collections_Generic_IEnumerable_System_String__
+  commentId: M:Egami.Fonts.Unicode.SentenceAbbreviations.Create(System.Collections.Generic.IEnumerable{System.String})
+  name.vb: Create(IEnumerable(Of String))
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.Create(System.Collections.Generic.IEnumerable<string>)
+  fullName.vb: Egami.Fonts.Unicode.SentenceAbbreviations.Create(System.Collections.Generic.IEnumerable(Of String))
+  nameWithType: SentenceAbbreviations.Create(IEnumerable<string>)
+  nameWithType.vb: SentenceAbbreviations.Create(IEnumerable(Of String))
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.Create*
+  name: Create
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_Create_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceAbbreviations.Create
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.Create
+  nameWithType: SentenceAbbreviations.Create
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.Entries
+  name: Entries
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_Entries
+  commentId: P:Egami.Fonts.Unicode.SentenceAbbreviations.Entries
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.Entries
+  nameWithType: SentenceAbbreviations.Entries
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.Entries*
+  name: Entries
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_Entries_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceAbbreviations.Entries
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.Entries
+  nameWithType: SentenceAbbreviations.Entries
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage(System.String)
+  name: ForLanguage(string)
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_ForLanguage_System_String_
+  commentId: M:Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage(System.String)
+  name.vb: ForLanguage(String)
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage(string)
+  fullName.vb: Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage(String)
+  nameWithType: SentenceAbbreviations.ForLanguage(string)
+  nameWithType.vb: SentenceAbbreviations.ForLanguage(String)
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage*
+  name: ForLanguage
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_ForLanguage_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage
+  nameWithType: SentenceAbbreviations.ForLanguage
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.Languages
+  name: Languages
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_Languages
+  commentId: P:Egami.Fonts.Unicode.SentenceAbbreviations.Languages
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.Languages
+  nameWithType: SentenceAbbreviations.Languages
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.Languages*
+  name: Languages
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_Languages_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceAbbreviations.Languages
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.Languages
+  nameWithType: SentenceAbbreviations.Languages
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.None
+  name: None
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_None
+  commentId: P:Egami.Fonts.Unicode.SentenceAbbreviations.None
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.None
+  nameWithType: SentenceAbbreviations.None
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.None*
+  name: None
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_None_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceAbbreviations.None
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.None
+  nameWithType: SentenceAbbreviations.None
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.With(System.Collections.Generic.IEnumerable{System.String})
+  name: With(IEnumerable<string>)
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_With_System_Collections_Generic_IEnumerable_System_String__
+  commentId: M:Egami.Fonts.Unicode.SentenceAbbreviations.With(System.Collections.Generic.IEnumerable{System.String})
+  name.vb: With(IEnumerable(Of String))
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.With(System.Collections.Generic.IEnumerable<string>)
+  fullName.vb: Egami.Fonts.Unicode.SentenceAbbreviations.With(System.Collections.Generic.IEnumerable(Of String))
+  nameWithType: SentenceAbbreviations.With(IEnumerable<string>)
+  nameWithType.vb: SentenceAbbreviations.With(IEnumerable(Of String))
+- uid: Egami.Fonts.Unicode.SentenceAbbreviations.With*
+  name: With
+  href: api/Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_With_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceAbbreviations.With
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceAbbreviations.With
+  nameWithType: SentenceAbbreviations.With
 - uid: Egami.Fonts.Unicode.SentenceEnumerator
   name: SentenceEnumerator
   href: api/Egami.Fonts.Unicode.SentenceEnumerator.html
@@ -43476,6 +43610,15 @@ references:
   fullName.vb: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan(Of Char), Integer)
   nameWithType: TextSegmenter.IsSentenceBoundary(ReadOnlySpan<char>, int)
   nameWithType.vb: TextSegmenter.IsSentenceBoundary(ReadOnlySpan(Of Char), Integer)
+- uid: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan{System.Char},System.Int32,Egami.Fonts.Unicode.SentenceAbbreviations)
+  name: IsSentenceBoundary(ReadOnlySpan<char>, int, SentenceAbbreviations?)
+  href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_System_ReadOnlySpan_System_Char__System_Int32_Egami_Fonts_Unicode_SentenceAbbreviations_
+  commentId: M:Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan{System.Char},System.Int32,Egami.Fonts.Unicode.SentenceAbbreviations)
+  name.vb: IsSentenceBoundary(ReadOnlySpan(Of Char), Integer, SentenceAbbreviations)
+  fullName: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan<char>, int, Egami.Fonts.Unicode.SentenceAbbreviations?)
+  fullName.vb: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan(Of Char), Integer, Egami.Fonts.Unicode.SentenceAbbreviations)
+  nameWithType: TextSegmenter.IsSentenceBoundary(ReadOnlySpan<char>, int, SentenceAbbreviations?)
+  nameWithType.vb: TextSegmenter.IsSentenceBoundary(ReadOnlySpan(Of Char), Integer, SentenceAbbreviations)
 - uid: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary*
   name: IsSentenceBoundary
   href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_
@@ -43492,6 +43635,15 @@ references:
   fullName.vb: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan(Of Char))
   nameWithType: TextSegmenter.Sentences(ReadOnlySpan<char>)
   nameWithType.vb: TextSegmenter.Sentences(ReadOnlySpan(Of Char))
+- uid: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan{System.Char},Egami.Fonts.Unicode.SentenceAbbreviations)
+  name: Sentences(ReadOnlySpan<char>, SentenceAbbreviations?)
+  href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations_
+  commentId: M:Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan{System.Char},Egami.Fonts.Unicode.SentenceAbbreviations)
+  name.vb: Sentences(ReadOnlySpan(Of Char), SentenceAbbreviations)
+  fullName: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan<char>, Egami.Fonts.Unicode.SentenceAbbreviations?)
+  fullName.vb: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan(Of Char), Egami.Fonts.Unicode.SentenceAbbreviations)
+  nameWithType: TextSegmenter.Sentences(ReadOnlySpan<char>, SentenceAbbreviations?)
+  nameWithType.vb: TextSegmenter.Sentences(ReadOnlySpan(Of Char), SentenceAbbreviations)
 - uid: Egami.Fonts.Unicode.TextSegmenter.Sentences*
   name: Sentences
   href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_

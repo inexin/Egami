@@ -217,7 +217,7 @@ bool inside = TextSegmenter.IsGraphemeBoundary(text, 2); // false: inside the fa
 
   <h3 id="Egami_Fonts_Unicode_TextSegmenter_IsGraphemeBoundary_System_ReadOnlySpan_System_Char__System_Int32_" data-uid="Egami.Fonts.Unicode.TextSegmenter.IsGraphemeBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
   IsGraphemeBoundary(ReadOnlySpan&lt;char&gt;, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L83"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether an index is an extended grapheme cluster boundary.</p>
@@ -265,7 +265,7 @@ bool inside = TextSegmenter.IsGraphemeBoundary(text, 2); // false: inside the fa
 
   <h3 id="Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_System_ReadOnlySpan_System_Char__System_Int32_" data-uid="Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan{System.Char},System.Int32)">
   IsSentenceBoundary(ReadOnlySpan&lt;char&gt;, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L123"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L138"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether an index is a sentence boundary.</p>
@@ -321,11 +321,78 @@ bool between = TextSegmenter.IsSentenceBoundary(text, 10); // true: "Really?" st
 
 
 
+  <a id="Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_" data-uid="Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary*"></a>
+
+  <h3 id="Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_System_ReadOnlySpan_System_Char__System_Int32_Egami_Fonts_Unicode_SentenceAbbreviations_" data-uid="Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan{System.Char},System.Int32,Egami.Fonts.Unicode.SentenceAbbreviations)">
+  IsSentenceBoundary(ReadOnlySpan&lt;char&gt;, int, SentenceAbbreviations?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L151"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether an index is a sentence boundary, as
+<a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations_">Sentences(ReadOnlySpan&lt;char&gt;, SentenceAbbreviations?)</a> finds them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool IsSentenceBoundary(ReadOnlySpan&lt;char&gt; text, int index, SentenceAbbreviations? abbreviations)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.char">char</a>&gt;</dt>
+    <dd><p>The text.</p>
+</dd>
+    <dt><code>index</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>An index from 0 to the text's length.</p>
+</dd>
+    <dt><code>abbreviations</code> <a class="xref" href="Egami.Fonts.Unicode.SentenceAbbreviations.html">SentenceAbbreviations</a></dt>
+    <dd><p>The abbreviations whose boundaries are dropped; null or
+<a class="xref" href="Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_None">None</a> for Unicode's default rules alone.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> at the start and end of the text and between sentences.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_System_ReadOnlySpan_System_Char__System_Int32_Egami_Fonts_Unicode_SentenceAbbreviations__examples">Examples</h4>
+  <pre><code class="lang-csharp">// CLDR's list for a language keeps "Mr." and "z. B." from ending a sentence; a region falls back to its language.
+SentenceAbbreviations english = SentenceAbbreviations.ForLanguage("en-GB");
+string text = "Mr. Smith arrived. He left.";
+var sentences = new List&lt;string&gt;();
+foreach (TextSegment sentence in TextSegmenter.Sentences(text, english))
+{
+    sentences.Add(text.Substring(sentence.Start, sentence.Length)); // "Mr. Smith arrived. ", "He left."
+}
+
+// A list of your own, or a language's list with more entries.
+SentenceAbbreviations legal = SentenceAbbreviations.ForLanguage("en").With(["Art.", "Para."]);
+bool kept = TextSegmenter.IsSentenceBoundary("See Art. Five.", 9, legal); // false: "Art." is listed</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">index</code> is negative or past the end.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Fonts_Unicode_TextSegmenter_Sentences_" data-uid="Egami.Fonts.Unicode.TextSegmenter.Sentences*"></a>
 
   <h3 id="Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__" data-uid="Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan{System.Char})">
   Sentences(ReadOnlySpan&lt;char&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L76"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L77"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Enumerates the sentences of a text with Unicode's default sentence rules: each sentence runs to the start of the next, so it
@@ -371,8 +438,67 @@ bool between = TextSegmenter.IsSentenceBoundary(text, 10); // true: "Really?" st
 
   <h4 class="section" id="Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char___remarks">Remarks</h4>
   <div class="markdown level1 remarks"><p>The default rules know no abbreviations: &quot;Mr. Smith&quot; breaks after &quot;Mr. &quot;, while &quot;e.g. the&quot; does not, because a
-lowercase letter follows.</p>
+lowercase letter follows. <a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations_">Sentences(ReadOnlySpan&lt;char&gt;, SentenceAbbreviations?)</a> keeps abbreviations
+together.</p>
 </div>
+
+
+
+
+  <a id="Egami_Fonts_Unicode_TextSegmenter_Sentences_" data-uid="Egami.Fonts.Unicode.TextSegmenter.Sentences*"></a>
+
+  <h3 id="Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations_" data-uid="Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan{System.Char},Egami.Fonts.Unicode.SentenceAbbreviations)">
+  Sentences(ReadOnlySpan&lt;char&gt;, SentenceAbbreviations?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Unicode/TextSegmenter.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Enumerates the sentences of a text as <a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__">Sentences(ReadOnlySpan&lt;char&gt;)</a> does, except that a boundary after an
+abbreviation in <code class="paramref">abbreviations</code> is dropped, so &quot;Mr. Smith&quot; stays in one sentence.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SentenceEnumerator Sentences(ReadOnlySpan&lt;char&gt; text, SentenceAbbreviations? abbreviations)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.char">char</a>&gt;</dt>
+    <dd><p>The text.</p>
+</dd>
+    <dt><code>abbreviations</code> <a class="xref" href="Egami.Fonts.Unicode.SentenceAbbreviations.html">SentenceAbbreviations</a></dt>
+    <dd><p>The abbreviations, such as <a class="xref" href="Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_ForLanguage_System_String_">ForLanguage(string)</a> gives; null or
+<a class="xref" href="Egami.Fonts.Unicode.SentenceAbbreviations.html#Egami_Fonts_Unicode_SentenceAbbreviations_None">None</a> for Unicode's default rules alone.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.Unicode.SentenceEnumerator.html">SentenceEnumerator</a></dt>
+    <dd><p>An enumerator of the sentences in order.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__Egami_Fonts_Unicode_SentenceAbbreviations__examples">Examples</h4>
+  <pre><code class="lang-csharp">// CLDR's list for a language keeps "Mr." and "z. B." from ending a sentence; a region falls back to its language.
+SentenceAbbreviations english = SentenceAbbreviations.ForLanguage("en-GB");
+string text = "Mr. Smith arrived. He left.";
+var sentences = new List&lt;string&gt;();
+foreach (TextSegment sentence in TextSegmenter.Sentences(text, english))
+{
+    sentences.Add(text.Substring(sentence.Start, sentence.Length)); // "Mr. Smith arrived. ", "He left."
+}
+
+// A list of your own, or a language's list with more entries.
+SentenceAbbreviations legal = SentenceAbbreviations.ForLanguage("en").With(["Art.", "Para."]);
+bool kept = TextSegmenter.IsSentenceBoundary("See Art. Five.", 9, legal); // false: "Art." is listed</code></pre>
+
+
 
 
 

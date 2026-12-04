@@ -204,6 +204,31 @@ bool between = TextSegmenter.IsSentenceBoundary(text, 10); // true: &quot;Really
 <li><code>?</code>, <code>!</code> and the full stops of other scripts (such as <code>。</code> and <code>।</code>) always end a sentence, and so does every line break.</li>
 <li>Unicode's SentenceBreakTest.txt passes in full.</li>
 </ul>
+<p><code>TextSegmenter.Sentences(text, abbreviations)</code> and <code>IsSentenceBoundary(text, index, abbreviations)</code> keep abbreviations
+together: a boundary after a sentence terminator (and any closing punctuation and spaces) is dropped when the text before it
+ends with a listed entry that starts at a word start, or when a listed entry such as &quot;z. B.&quot; runs on past it.
+<code>SentenceAbbreviations.ForLanguage</code> gives CLDR's sentence break suppressions for German, English, Spanish, French, Italian,
+Portuguese and Russian (a region or script falls back to the language; other languages get <code>None</code>), <code>Create</code> makes a list of
+your own and <code>With</code> adds entries to one.</p>
+<pre><code class="lang-csharp">// CLDR's list for a language keeps &quot;Mr.&quot; and &quot;z. B.&quot; from ending a sentence; a region falls back to its language.
+SentenceAbbreviations english = SentenceAbbreviations.ForLanguage(&quot;en-GB&quot;);
+string text = &quot;Mr. Smith arrived. He left.&quot;;
+var sentences = new List&lt;string&gt;();
+foreach (TextSegment sentence in TextSegmenter.Sentences(text, english))
+{
+    sentences.Add(text.Substring(sentence.Start, sentence.Length)); // &quot;Mr. Smith arrived. &quot;, &quot;He left.&quot;
+}
+
+// A list of your own, or a language's list with more entries.
+SentenceAbbreviations legal = SentenceAbbreviations.ForLanguage(&quot;en&quot;).With([&quot;Art.&quot;, &quot;Para.&quot;]);
+bool kept = TextSegmenter.IsSentenceBoundary(&quot;See Art. Five.&quot;, 9, legal); // false: &quot;Art.&quot; is listed
+</code></pre>
+<ul>
+<li>Entries match case for case, as ICU's suppressions do: CLDR's English list has &quot;Etc.&quot; and &quot;Mr.&quot; but not &quot;etc.&quot; or &quot;Dr.&quot;,
+so &quot;etc.&quot; at the end of a sentence still ends it.</li>
+<li>A line or paragraph break always ends a sentence, abbreviation or not.</li>
+<li>Null or <code>SentenceAbbreviations.None</code> gives Unicode's default rules, the same as the overloads without a list.</li>
+</ul>
 <h2 id="shaping-a-run">Shaping a run</h2>
 <p><code>TextShaper.ShapeRun</code> shapes one run of text in one font, as HarfBuzz's hb_shape: the font's GSUB substitutions (ligatures,
 contextual and alternate forms) and GPOS positioning (kerning, marks, cursive attachment) with the default features,

@@ -6419,6 +6419,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Unicode.SentenceAbbreviations.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Unicode.SentenceAbbreviations.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Unicode.SentenceAbbreviations",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.SentenceAbbreviations.yml\" sourcestartlinenumber=\"1\">Abbreviations after which a full stop does not end a sentence, such as &quot;Mr.&quot; or &quot;z. B.&quot;: a sentence boundary that\n<xref href=\"Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan%7bSystem.Char%7d%2cEgami.Fonts.Unicode.SentenceAbbreviations)\" data-throw-if-not-resolved=\"false\"></xref> finds after a sentence terminator (with any\nclosing punctuation and spaces after it) is dropped when the text before it ends with an entry that starts at a word start,\nor when an entry starts there that runs on past the boundary (&quot;z. B.&quot; over the boundary after &quot;z. &quot;).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.Unicode.SentenceEnumerator.yml",
       "output": {
         ".html": {
@@ -6429,7 +6443,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Fonts.Unicode.SentenceEnumerator",
-      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.SentenceEnumerator.yml\" sourcestartlinenumber=\"1\">Enumerates sentences; get one from <xref href=\"Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan%7bSystem.Char%7d)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.SentenceEnumerator.yml\" sourcestartlinenumber=\"1\">Enumerates sentences; get one from <xref href=\"Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan%7bSystem.Char%7d)\" data-throw-if-not-resolved=\"false\"></xref> or\n<xref href=\"Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan%7bSystem.Char%7d%2cEgami.Fonts.Unicode.SentenceAbbreviations)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -21751,11 +21765,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -22864,11 +22878,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -22957,11 +22971,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""
