@@ -3,7 +3,7 @@
 
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
 OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
-CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 7 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
+CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 3 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
 stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size.
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
@@ -93,7 +93,7 @@ using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 
 A CorelDRAW drawing:
 
 ```csharp
-// CorelDRAW 7 to 2024 drawings load the same way: RIFF files and the ZIP files of X4 and later.
+// CorelDRAW 3 to 2024 drawings load the same way: RIFF files and the ZIP files of X4 and later.
 VectorDrawing drawing = VectorDrawing.Load(path);
 Console.WriteLine($"{drawing.Kind}: {drawing.Pages.Count} page, {drawing.Pages[0].Size.X / 72} by {drawing.Pages[0].Size.Y / 72} inches");
 using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 150 });

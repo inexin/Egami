@@ -90,7 +90,7 @@
 <p>Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays
 vector on a PDF page or in SVG output and rasterizes the same on any OS. This preview reads OpenDocument drawings, the files
 LibreOffice Draw writes: <code>.odg</code> packages, <code>.otg</code> templates and flat <code>.fodg</code> XML files (ODF 1.3 Part 3), and CorelDRAW drawings
-from CorelDRAW 7 to 2024 and Corel Presentation Exchange (CMX) files (see <a href="#coreldraw-drawings">CorelDRAW drawings</a> and
+from CorelDRAW 3 to 2024 and Corel Presentation Exchange (CMX) files (see <a href="#coreldraw-drawings">CorelDRAW drawings</a> and
 <a href="#cmx-drawings">CMX drawings</a>). It only reads and draws:
 it does not write drawings. It is fully managed.</p>
 <h2 id="loading">Loading</h2>
@@ -189,10 +189,10 @@ catch (VectorPasswordException error) when (!error.WrongPassword)
     drawing = VectorDrawing.Load(path, new VectorLoadOptions { Password = &quot;fuzz&quot; });
 }
 </code></pre><h2 id="coreldraw-drawings">CorelDRAW drawings</h2>
-<p><code>VectorDrawing.Load</code> reads CorelDRAW drawings (<code>.cdr</code>, and <code>.cdt</code> templates) of CorelDRAW 7 to CorelDRAW 2024: the RIFF files
-of versions 7 to X3, the ZIP files of X4 and X5, and the ZIP files of X6 and later, whose records sit in separate data streams.
-Compressed lists are inflated. Files of CorelDRAW 1 to 6 throw an <code>UnsupportedFormatException</code> that names the version.</p>
-<pre><code class="lang-csharp">// CorelDRAW 7 to 2024 drawings load the same way: RIFF files and the ZIP files of X4 and later.
+<p><code>VectorDrawing.Load</code> reads CorelDRAW drawings (<code>.cdr</code>, and <code>.cdt</code> templates) of CorelDRAW 3 to CorelDRAW 2024: the RIFF files
+of versions 3 to X3, the ZIP files of X4 and X5, and the ZIP files of X6 and later, whose records sit in separate data streams.
+Compressed lists are inflated. Files of CorelDRAW 1 and 2 throw an <code>UnsupportedFormatException</code> that names the version.</p>
+<pre><code class="lang-csharp">// CorelDRAW 3 to 2024 drawings load the same way: RIFF files and the ZIP files of X4 and later.
 VectorDrawing drawing = VectorDrawing.Load(path);
 Console.WriteLine($&quot;{drawing.Kind}: {drawing.Pages.Count} page, {drawing.Pages[0].Size.X / 72} by {drawing.Pages[0].Size.Y / 72} inches&quot;);
 using Raster&lt;Rgba8&gt; raster = drawing.Pages[0].Rasterize&lt;Rgba8&gt;(new VectorRenderOptions { Dpi = 150 });
@@ -204,7 +204,8 @@ using Raster image = Raster.Load(path, context, new VectorDecodeOptions { Dpi = 
 <p>What a page draws:</p>
 <ul>
 <li>Its layers, back to front, without the guides, desktop and grid layers or hidden ones; the master page's own setup layers
-are not drawn. Groups keep their order, and each object its transform.</li>
+are not drawn, and its content layers are drawn on every page that lists them. Groups keep their order, and each object its
+transform.</li>
 <li>Rectangles with round, scalloped or chamfered corners, ellipses, arcs and pies, curves, polygons and stars, and
 B-spline curves.</li>
 <li>Fills: uniform colours; linear, radial, conical and square fountains with their stops, pad and centre; two-colour and
@@ -220,6 +221,9 @@ paragraph spacing and indents, from the runs and the style table. Paragraph text
 draw their text in the last one; text fitted to a path keeps each character's place and angle.</li>
 <li>The thumbnail the file keeps, as <code>Thumbnail</code>.</li>
 </ul>
+<p>CorelDRAW 3 to 6 files draw the same things, read from their older records: 16-bit coordinates before version 6, version 3's
+fills, outlines and transforms kept in the object, version 4's artistic text kept in the object, and bitmaps stored as BMP
+files (versions 3 and 4). A paragraph frame shaped by an envelope in a CorelDRAW 6 template is laid out as a rectangle.</p>
 <p>Not drawn in this preview: symbols, envelopes and perspective (drawn undistorted, text too), vector patterns, PostScript
 fills, fountain transparency, text filled with a fountain (drawn in its first colour) and OLE objects; each is a warning.</p>
 <h2 id="cmx-drawings">CMX drawings</h2>
