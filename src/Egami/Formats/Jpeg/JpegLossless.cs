@@ -195,7 +195,15 @@ internal sealed class JpegLosslessDecoder : IDisposable
                 }
 
                 _scanDecoded = true;
-                if (!DecodeScan(reader, _scan!))
+                if (!CodesNewComponent(_scan!))
+                {
+                    // T.81 codes each component of a lossless frame in one scan. A scan that only codes components decoded
+                    // already would cost a whole pass over them for nothing a reader keeps, so its data is passed over: without
+                    // this, a small file of repeated scans makes the decode slow in proportion to the image size times the scans.
+                    Problem("Jpeg.ScanRepeated", "A scan codes only components that earlier scans coded; it was skipped.");
+                    reader.BeginScan();
+                }
+                else if (!DecodeScan(reader, _scan!))
                 {
                     _scansDone = true;
                     break;
@@ -233,6 +241,20 @@ internal sealed class JpegLosslessDecoder : IDisposable
             _scanDecoded = false;
             reader.ResetSearch();
         }
+    }
+
+    /// <summary>Returns whether <paramref name="scan"/> codes a component no earlier scan coded, and marks its components as coded.</summary>
+    private bool CodesNewComponent(JpegScan scan)
+    {
+        bool any = false;
+        foreach (JpegScanComponent sc in scan.Components)
+        {
+            Plane plane = _planes[sc.ComponentIndex];
+            any |= !plane.Coded;
+            plane.Coded = true;
+        }
+
+        return any;
     }
 
     /// <summary>
@@ -514,6 +536,9 @@ internal sealed class JpegLosslessDecoder : IDisposable
 
         /// <summary>Gets or sets the point transform of the scan that coded the plane: its samples are shifted up by this many bits.</summary>
         internal int Shift { get; set; }
+
+        /// <summary>Gets or sets whether a scan has coded this component.</summary>
+        internal bool Coded { get; set; }
 
         /// <summary>Gets the plane's width in samples: whole MCUs.</summary>
         internal int Width => width;

@@ -93,6 +93,25 @@ public class FuzzRegressionTests
     }
 
     /// <summary>
+    /// A 332-byte arithmetic lossless JPEG of 58,880 × 62 pixels with eight scans of its one component decoded the whole image
+    /// eight times, and a fuzz run timed out on it (issue 523). A scan that only codes components decoded already is now skipped
+    /// with a warning, or refused in strict mode, so the decode makes one pass over each component.
+    /// </summary>
+    [Fact]
+    public void ALosslessScanOfAComponentCodedAlreadyIsSkipped()
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(Fuzz, "jpeg", "lossless-repeated-scans.jpg"));
+        using (Raster raster = Raster.Load(data))
+        {
+            Assert.Equal((58_880, 62), (raster.Width, raster.Height));
+            Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Jpeg.ScanRepeated");
+        }
+
+        CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(data, options: new ReaderOptions { Recovery = RecoveryMode.Strict }));
+        Assert.Contains("earlier scans", e.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A chad tag that cannot be inverted threw InvalidOperationException from the profile's white (found by the Phase 2.1.2 icc
     /// target). It is now a damaged profile.
     /// </summary>
