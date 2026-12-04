@@ -11893,6 +11893,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoBounds.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoBounds.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoBounds",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoBounds.yml\" sourcestartlinenumber=\"1\">The smallest model-space rectangle that holds a raster: its four corners' least and greatest X and Y.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Metadata.GeoCrs.yml",
       "output": {
         ".html": {
@@ -11949,6 +11963,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoLatLong.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoLatLong.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoLatLong",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoLatLong.yml\" sourcestartlinenumber=\"1\">A latitude and longitude in degrees, north and east positive.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Metadata.GeoModelType.yml",
       "output": {
         ".html": {
@@ -11960,6 +11988,20 @@
       "IsMRef": true,
       "Title": "Egami.Metadata.GeoModelType",
       "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoModelType.yml\" sourcestartlinenumber=\"1\">The kind of model space a geo-referenced raster maps to (GeoTIFF's GTModelTypeGeoKey).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.GeoPoint.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.GeoPoint.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.GeoPoint",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.GeoPoint.yml\" sourcestartlinenumber=\"1\">A position in model space: projected easting and northing, or longitude (X) and latitude (Y) in degrees for a geographic CRS.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -12142,6 +12184,20 @@
       "IsMRef": true,
       "Title": "Egami.Metadata.TextEntry",
       "Summary": "<p sourcefile=\"api/Egami.Metadata.TextEntry.yml\" sourcestartlinenumber=\"1\">A text entry, such as a PNG text chunk or a GIF comment.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.WorldFile.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.WorldFile.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.WorldFile",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.WorldFile.yml\" sourcestartlinenumber=\"1\">An Esri world file: the six numbers, one a line, that place an image without geo tags of its own, kept in a sidecar file next to\nit (scan.tfw beside scan.tif, photo.jgw beside photo.jpg). A and E are the pixel width and height (E negative when north is\nup), D and B the rotation terms, and C and F the model position of the centre of the upper-left pixel. A world file names no\nCRS: whoever reads it must know the coordinate system from elsewhere.</p>\n"
     },
     {
       "type": "ManagedReference",

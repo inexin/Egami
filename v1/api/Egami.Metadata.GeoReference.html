@@ -340,6 +340,51 @@ parameters, datum, ellipsoid, prime meridian), while other keys stay.</p>
 
 
 
+  <a id="Egami_Metadata_GeoReference_SupportsLatLong_" data-uid="Egami.Metadata.GeoReference.SupportsLatLong*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_SupportsLatLong" data-uid="Egami.Metadata.GeoReference.SupportsLatLong">
+  SupportsLatLong
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L248"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the CRS is one Egami converts to and from latitude and longitude itself: WGS 84 (EPSG:4326), Web Mercator
+(EPSG:3857), WGS 84 UTM (EPSG:32601–32660 and 32701–32760) or ETRS89 UTM (EPSG:25828–25838), in metres or degrees.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool SupportsLatLong { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_SupportsLatLong_examples">Examples</h4>
+  <pre><code class="lang-csharp">// WGS 84, Web Mercator and WGS 84 / ETRS89 UTM convert to latitude and longitude without an EPSG database.
+if (geo.SupportsLatLong)
+{
+    GeoLatLong where = geo.ToLatLong(centre)!.Value;
+    Console.WriteLine($"pixel (10, 20) is at {where.Latitude:F6}°N {where.Longitude:F6}°E");
+
+    // And back: the pixel that shows a place.
+    GeoPoint oslo = geo.FromLatLong(59.9139, 10.7522)!.Value;
+    Console.WriteLine($"Oslo is pixel {geo.ModelToPixel(oslo.X, oslo.Y)}");
+}</code></pre>
+
+
+
+
+
+
   <a id="Egami_Metadata_GeoReference_TiePoints_" data-uid="Egami.Metadata.GeoReference.TiePoints*"></a>
 
   <h3 id="Egami_Metadata_GeoReference_TiePoints" data-uid="Egami.Metadata.GeoReference.TiePoints">
@@ -514,6 +559,68 @@ raster position; without one, every tie point is written as a ground control poi
 
 
 
+  <a id="Egami_Metadata_GeoReference_FromLatLong_" data-uid="Egami.Metadata.GeoReference.FromLatLong*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_FromLatLong_System_Double_System_Double_" data-uid="Egami.Metadata.GeoReference.FromLatLong(System.Double,System.Double)">
+  FromLatLong(double, double)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L348"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the model position of a latitude and longitude, when the CRS is built in (see <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_SupportsLatLong">SupportsLatLong</a>). Web
+Mercator clamps latitudes to ±85.0511° (where its map is square); UTM accepts points outside the zone, less accurately
+the farther they are.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoPoint? FromLatLong(double latitude, double longitude)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>latitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>Degrees north, −90 to 90.</p>
+</dd>
+    <dt><code>longitude</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>Degrees east.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoPoint.html">GeoPoint</a>?</dt>
+    <dd><p>The model position, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the CRS is not built in.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_FromLatLong_System_Double_System_Double__examples">Examples</h4>
+  <pre><code class="lang-csharp">// WGS 84, Web Mercator and WGS 84 / ETRS89 UTM convert to latitude and longitude without an EPSG database.
+if (geo.SupportsLatLong)
+{
+    GeoLatLong where = geo.ToLatLong(centre)!.Value;
+    Console.WriteLine($"pixel (10, 20) is at {where.Latitude:F6}°N {where.Longitude:F6}°E");
+
+    // And back: the pixel that shows a place.
+    GeoPoint oslo = geo.FromLatLong(59.9139, 10.7522)!.Value;
+    Console.WriteLine($"Oslo is pixel {geo.ModelToPixel(oslo.X, oslo.Y)}");
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">latitude</code> is outside −90 to 90, or either value is not finite.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Metadata_GeoReference_FromTransform_" data-uid="Egami.Metadata.GeoReference.FromTransform*"></a>
 
   <h3 id="Egami_Metadata_GeoReference_FromTransform_Egami_Metadata_GeoTransform_Egami_Metadata_GeoCrs_" data-uid="Egami.Metadata.GeoReference.FromTransform(Egami.Metadata.GeoTransform,Egami.Metadata.GeoCrs)">
@@ -556,6 +663,235 @@ raster position; without one, every tie point is written as a ground control poi
 
 
 
+  <a id="Egami_Metadata_GeoReference_FromWorldFile_" data-uid="Egami.Metadata.GeoReference.FromWorldFile*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_FromWorldFile_Egami_Metadata_WorldFile_" data-uid="Egami.Metadata.GeoReference.FromWorldFile(Egami.Metadata.WorldFile)">
+  FromWorldFile(WorldFile)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L372"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a reference placed by a world file: its transform, with PixelIsArea raster space and no CRS, since a world file
+carries none (set <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Crs">Crs</a> if you know it).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static GeoReference FromWorldFile(WorldFile worldFile)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>worldFile</code> <a class="xref" href="Egami.Metadata.WorldFile.html">WorldFile</a></dt>
+    <dd><p>The world file.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a></dt>
+    <dd><p>The reference.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_FromWorldFile_Egami_Metadata_WorldFile__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Save a PNG with a world file beside it (map.pgw): six numbers, no CRS.
+map.Save("map.png", new WriterOptions { WriteWorldFile = true });
+
+// Load it placed again; without ReadWorldFile the sidecar is ignored.
+using Raster placed = Raster.Load("map.png", options: new ReaderOptions { ReadWorldFile = true });
+GeoReference geo = placed.Metadata.GeoReference!;
+geo.Crs = GeoCrs.FromEpsg(32633);
+
+// Or read and write world files yourself.
+WorldFile world = WorldFile.Read(WorldFile.SidecarPath("map.png"));
+Console.WriteLine($"{world.A} × {world.E} pixels, upper-left centre at {world.C}, {world.F}");
+GeoReference fromWorld = GeoReference.FromWorldFile(world);
+WorldFile.FromGeoReference(fromWorld)!.Write("copy.wld");</code></pre>
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_ModelBounds_" data-uid="Egami.Metadata.GeoReference.ModelBounds*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_ModelBounds_System_Int32_System_Int32_" data-uid="Egami.Metadata.GeoReference.ModelBounds(System.Int32,System.Int32)">
+  ModelBounds(int, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L307"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the model rectangle that holds a raster of <code class="paramref">width</code> × <code class="paramref">height</code> pixels: the least and greatest X and Y of its four outer corners.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoBounds? ModelBounds(int width, int height)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>width</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The raster's width in pixels.</p>
+</dd>
+    <dt><code>height</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The raster's height in pixels.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoBounds.html">GeoBounds</a>?</dt>
+    <dd><p>The bounds, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when there is no transform and too few ground control points.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_ModelBounds_System_Int32_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Pixel coordinates count from the image's top-left corner: pixel (i, j)'s centre is (i + 0.5, j + 0.5), as in GDAL.
+GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+GeoPoint centre = geo.PixelToModel(10.5, 20.5)!.Value;
+GeoPoint pixel = geo.ModelToPixel(centre.X, centre.Y)!.Value;
+Console.WriteLine($"pixel (10, 20) is at {centre.X}, {centre.Y}; back to {pixel.X}, {pixel.Y}");
+
+// The four corners' extent in model units, and the six numbers themselves, either way.
+GeoBounds bounds = geo.ModelBounds(256, 256)!.Value;
+GeoTransform toPixels = geo.Transform!.Value.Invert()!.Value;
+Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}; model (500000, 6600000) is pixel {toPixels.Apply(500000, 6600000)}");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">width</code> or <code class="paramref">height</code> is negative.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Metadata_GeoReference_ModelToPixel_" data-uid="Egami.Metadata.GeoReference.ModelToPixel*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_ModelToPixel_System_Double_System_Double_" data-uid="Egami.Metadata.GeoReference.ModelToPixel(System.Double,System.Double)">
+  ModelToPixel(double, double)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L287"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the pixel position of a model position, the inverse of <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double_">PixelToModel(double, double)</a>: pixel (i, j)'s centre is at
+(i + 0.5, j + 0.5). A position outside the image gives pixel coordinates outside it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoPoint? ModelToPixel(double x, double y)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>x</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>Model X: easting, or longitude.</p>
+</dd>
+    <dt><code>y</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>Model Y: northing, or latitude.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoPoint.html">GeoPoint</a>?</dt>
+    <dd><p>The pixel position, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when there is no transform (and too few ground control points) or the
+transform cannot be inverted.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_ModelToPixel_System_Double_System_Double__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Pixel coordinates count from the image's top-left corner: pixel (i, j)'s centre is (i + 0.5, j + 0.5), as in GDAL.
+GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+GeoPoint centre = geo.PixelToModel(10.5, 20.5)!.Value;
+GeoPoint pixel = geo.ModelToPixel(centre.X, centre.Y)!.Value;
+Console.WriteLine($"pixel (10, 20) is at {centre.X}, {centre.Y}; back to {pixel.X}, {pixel.Y}");
+
+// The four corners' extent in model units, and the six numbers themselves, either way.
+GeoBounds bounds = geo.ModelBounds(256, 256)!.Value;
+GeoTransform toPixels = geo.Transform!.Value.Invert()!.Value;
+Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}; model (500000, 6600000) is pixel {toPixels.Apply(500000, 6600000)}");</code></pre>
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_PixelToModel_" data-uid="Egami.Metadata.GeoReference.PixelToModel*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double_" data-uid="Egami.Metadata.GeoReference.PixelToModel(System.Double,System.Double)">
+  PixelToModel(double, double)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L263"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the model position of a pixel position. Pixel coordinates count from the image's top-left corner, so pixel
+(i, j) covers (i, j) to (i + 1, j + 1) and its centre is (i + 0.5, j + 0.5), as GDAL counts them; for a PixelIsPoint
+raster the half pixel between that and raster space is applied. With no <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Transform">Transform</a>, three or more ground
+control points that are not on one line give a least-squares affine fit (exact for three), which is approximate
+between them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoPoint? PixelToModel(double x, double y)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>x</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>The pixel X, from the left edge.</p>
+</dd>
+    <dt><code>y</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>The pixel Y, from the top edge.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoPoint.html">GeoPoint</a>?</dt>
+    <dd><p>The model position, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when there is no transform and too few ground control points.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Pixel coordinates count from the image's top-left corner: pixel (i, j)'s centre is (i + 0.5, j + 0.5), as in GDAL.
+GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+GeoPoint centre = geo.PixelToModel(10.5, 20.5)!.Value;
+GeoPoint pixel = geo.ModelToPixel(centre.X, centre.Y)!.Value;
+Console.WriteLine($"pixel (10, 20) is at {centre.X}, {centre.Y}; back to {pixel.X}, {pixel.Y}");
+
+// The four corners' extent in model units, and the six numbers themselves, either way.
+GeoBounds bounds = geo.ModelBounds(256, 256)!.Value;
+GeoTransform toPixels = geo.Transform!.Value.Invert()!.Value;
+Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}; model (500000, 6600000) is pixel {toPixels.Apply(500000, 6600000)}");</code></pre>
+
+
+
+
+
+
   <a id="Egami_Metadata_GeoReference_SetKey_" data-uid="Egami.Metadata.GeoReference.SetKey*"></a>
 
   <h3 id="Egami_Metadata_GeoReference_SetKey_Egami_Metadata_GeoKey_" data-uid="Egami.Metadata.GeoReference.SetKey(Egami.Metadata.GeoKey)">
@@ -583,6 +919,59 @@ raster position; without one, every tie point is written as a ground control poi
 
 
 
+
+
+
+
+
+
+  <a id="Egami_Metadata_GeoReference_ToLatLong_" data-uid="Egami.Metadata.GeoReference.ToLatLong*"></a>
+
+  <h3 id="Egami_Metadata_GeoReference_ToLatLong_Egami_Metadata_GeoPoint_" data-uid="Egami.Metadata.GeoReference.ToLatLong(Egami.Metadata.GeoPoint)">
+  ToLatLong(GeoPoint)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/GeoReference.cs/#L334"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the latitude and longitude of a model position, when the CRS is built in (see <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_SupportsLatLong">SupportsLatLong</a>).
+UTM uses Krüger's series to sixth order (Karney 2011), accurate to well under a millimetre in the zone; ETRS89 is taken
+as WGS 84, which it is to under a metre in Europe: no datum shift is made.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public GeoLatLong? ToLatLong(GeoPoint model)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>model</code> <a class="xref" href="Egami.Metadata.GeoPoint.html">GeoPoint</a></dt>
+    <dd><p>The model position, as <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double_">PixelToModel(double, double)</a> gives it.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.GeoLatLong.html">GeoLatLong</a>?</dt>
+    <dd><p>The latitude and longitude in degrees, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the CRS is not built in.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_GeoReference_ToLatLong_Egami_Metadata_GeoPoint__examples">Examples</h4>
+  <pre><code class="lang-csharp">// WGS 84, Web Mercator and WGS 84 / ETRS89 UTM convert to latitude and longitude without an EPSG database.
+if (geo.SupportsLatLong)
+{
+    GeoLatLong where = geo.ToLatLong(centre)!.Value;
+    Console.WriteLine($"pixel (10, 20) is at {where.Latitude:F6}°N {where.Longitude:F6}°E");
+
+    // And back: the pixel that shows a place.
+    GeoPoint oslo = geo.FromLatLong(59.9139, 10.7522)!.Value;
+    Console.WriteLine($"Oslo is pixel {geo.ModelToPixel(oslo.X, oslo.Y)}");
+}</code></pre>
 
 
 

@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_WriterOptions" data-uid="Egami.Formats.WriterOptions" class="text-break">
-Class WriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L126"><i class="bi bi-code-slash"></i></a>
+Class WriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L138"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -256,7 +256,7 @@ public static class Raw8Format
 
   <h3 id="Egami_Formats_WriterOptions_Default" data-uid="Egami.Formats.WriterOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L129"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L141"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -288,7 +288,7 @@ public static class Raw8Format
 
   <h3 id="Egami_Formats_WriterOptions_OmitSrgbProfile" data-uid="Egami.Formats.WriterOptions.OmitSrgbProfile">
   OmitSrgbProfile
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L142"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L165"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to leave out an embedded ICC profile that means sRGB (<a class="xref" href="Egami.Colors.ColorProfile.html#Egami_Colors_ColorProfile_IsEquivalentTo_Egami_Colors_ColorProfile_">IsEquivalentTo(ColorProfile)</a>), which
@@ -326,7 +326,7 @@ raster.Save(output, "png", new WriterOptions { OmitSrgbProfile = true });</code>
 
   <h3 id="Egami_Formats_WriterOptions_StripMetadata" data-uid="Egami.Formats.WriterOptions.StripMetadata">
   StripMetadata
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L132"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L144"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to leave out all metadata. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>: writers keep whatever their format supports.</p>
@@ -354,11 +354,61 @@ raster.Save(output, "png", new WriterOptions { OmitSrgbProfile = true });</code>
 
 
 
+  <a id="Egami_Formats_WriterOptions_WriteWorldFile_" data-uid="Egami.Formats.WriterOptions.WriteWorldFile*"></a>
+
+  <h3 id="Egami_Formats_WriterOptions_WriteWorldFile" data-uid="Egami.Formats.WriterOptions.WriteWorldFile">
+  WriteWorldFile
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L155"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether saving to a path also writes a world file beside the image (<a class="xref" href="Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPath_System_String_">SidecarPath(string)</a>,
+photo.jgw for photo.jpg) from the raster's <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GeoReference">GeoReference</a>, when it has a transform (or
+enough ground control points to fit one). Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>. The world file holds no CRS; ignored with
+<a class="xref" href="Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_StripMetadata">StripMetadata</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool WriteWorldFile { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Formats_WriterOptions_WriteWorldFile_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Save a PNG with a world file beside it (map.pgw): six numbers, no CRS.
+map.Save("map.png", new WriterOptions { WriteWorldFile = true });
+
+// Load it placed again; without ReadWorldFile the sidecar is ignored.
+using Raster placed = Raster.Load("map.png", options: new ReaderOptions { ReadWorldFile = true });
+GeoReference geo = placed.Metadata.GeoReference!;
+geo.Crs = GeoCrs.FromEpsg(32633);
+
+// Or read and write world files yourself.
+WorldFile world = WorldFile.Read(WorldFile.SidecarPath("map.png"));
+Console.WriteLine($"{world.A} × {world.E} pixels, upper-left centre at {world.C}, {world.F}");
+GeoReference fromWorld = GeoReference.FromWorldFile(world);
+WorldFile.FromGeoReference(fromWorld)!.Write("copy.wld");</code></pre>
+
+
+
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L126" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L138" class="edit-link">Edit this page</a>
         </div>
 
 

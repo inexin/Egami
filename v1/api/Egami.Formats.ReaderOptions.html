@@ -193,7 +193,7 @@ using Raster preview = Raster.Load("duck.jpg", options: new ReaderOptions { Mini
 
   <h3 id="Egami_Formats_ReaderOptions_ConvertColorTo" data-uid="Egami.Formats.ReaderOptions.ConvertColorTo">
   ConvertColorTo
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the encoding to convert the pixels to while loading, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to load them as stored.
@@ -265,7 +265,7 @@ using Raster web = Raster.Load(path, options: new ReaderOptions { ConvertColorTo
 
   <h3 id="Egami_Formats_ReaderOptions_Frames" data-uid="Egami.Formats.ReaderOptions.Frames">
   Frames
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the frames to read. Defaults to all of them. Use <code>..1</code> for only the first frame.</p>
@@ -297,7 +297,7 @@ using Raster web = Raster.Load(path, options: new ReaderOptions { ConvertColorTo
 
   <h3 id="Egami_Formats_ReaderOptions_Hdr" data-uid="Egami.Formats.ReaderOptions.Hdr">
   Hdr
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how to read the HDR rendition of a file that carries a gain map (Ultra HDR, ISO 21496-1 and Apple JPEGs), or
@@ -344,7 +344,7 @@ using Raster&lt;RgbaF16&gt; full = map!.Apply(sdr);</code></pre>
 
   <h3 id="Egami_Formats_ReaderOptions_MinimumSize" data-uid="Egami.Formats.ReaderOptions.MinimumSize">
   MinimumSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L71"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L83"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the smallest size the caller needs, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for full size. The image is decoded reduced by the largest
@@ -411,6 +411,57 @@ for the region.</p>
 
 
 
+  <a id="Egami_Formats_ReaderOptions_ReadWorldFile_" data-uid="Egami.Formats.ReaderOptions.ReadWorldFile*"></a>
+
+  <h3 id="Egami_Formats_ReaderOptions_ReadWorldFile" data-uid="Egami.Formats.ReaderOptions.ReadWorldFile">
+  ReadWorldFile
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether loading from a path looks for a world file beside the image (see <a class="xref" href="Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPaths_System_String_">SidecarPaths(string)</a>)
+and, when the image has no geo-reference of its own, sets <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GeoReference">GeoReference</a> from it
+(with no CRS, since a world file has none). Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>. Applies to <code>Load</code>, <code>LoadAll</code>
+and <code>Probe</code> with a path, sync or async; a damaged world file is a WorldFile.Damaged warning, or an error with
+<a class="xref" href="Egami.Formats.RecoveryMode.html#Egami_Formats_RecoveryMode_Strict">Strict</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool ReadWorldFile { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Formats_ReaderOptions_ReadWorldFile_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Save a PNG with a world file beside it (map.pgw): six numbers, no CRS.
+map.Save("map.png", new WriterOptions { WriteWorldFile = true });
+
+// Load it placed again; without ReadWorldFile the sidecar is ignored.
+using Raster placed = Raster.Load("map.png", options: new ReaderOptions { ReadWorldFile = true });
+GeoReference geo = placed.Metadata.GeoReference!;
+geo.Crs = GeoCrs.FromEpsg(32633);
+
+// Or read and write world files yourself.
+WorldFile world = WorldFile.Read(WorldFile.SidecarPath("map.png"));
+Console.WriteLine($"{world.A} × {world.E} pixels, upper-left centre at {world.C}, {world.F}");
+GeoReference fromWorld = GeoReference.FromWorldFile(world);
+WorldFile.FromGeoReference(fromWorld)!.Write("copy.wld");</code></pre>
+
+
+
+
+
+
   <a id="Egami_Formats_ReaderOptions_Recovery_" data-uid="Egami.Formats.ReaderOptions.Recovery*"></a>
 
   <h3 id="Egami_Formats_ReaderOptions_Recovery" data-uid="Egami.Formats.ReaderOptions.Recovery">
@@ -447,7 +498,7 @@ for the region.</p>
 
   <h3 id="Egami_Formats_ReaderOptions_Region" data-uid="Egami.Formats.ReaderOptions.Region">
   Region
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L91"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rectangle to decode, in stored pixels (before EXIF orientation), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the whole image.

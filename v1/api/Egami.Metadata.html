@@ -172,6 +172,14 @@ Metadata problems never fail a load: broken blocks are kept as bytes and noted i
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.WorldFile.html">WorldFile</a></dt>
+      <dd><p>An Esri world file: the six numbers, one a line, that place an image without geo tags of its own, kept in a sidecar file next to
+it (scan.tfw beside scan.tif, photo.jgw beside photo.jpg). A and E are the pixel width and height (E negative when north is
+up), D and B the rotation terms, and C and F the model position of the centre of the upper-left pixel. A world file names no
+CRS: whoever reads it must know the coordinate system from elsewhere.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metadata.XmpArray.html">XmpArray</a></dt>
       <dd><p>An XMP array: items in order, each a simple value (<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>), an <a class="xref" href="Egami.Metadata.XmpStruct.html">XmpStruct</a> or another
 <a class="xref" href="Egami.Metadata.XmpArray.html">XmpArray</a>, with a language for the items of a language alternative.</p>
@@ -208,6 +216,21 @@ Structs
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metadata.ExifKey.html">ExifKey</a></dt>
       <dd><p>An EXIF tag: its number and the IFD it lives in. The named keys cover the tags most programs read and write.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoBounds.html">GeoBounds</a></dt>
+      <dd><p>The smallest model-space rectangle that holds a raster: its four corners' least and greatest X and Y.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoLatLong.html">GeoLatLong</a></dt>
+      <dd><p>A latitude and longitude in degrees, north and east positive.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.GeoPoint.html">GeoPoint</a></dt>
+      <dd><p>A position in model space: projected easting and northing, or longitude (X) and latitude (Y) in degrees for a geographic CRS.</p>
 </dd>
     </dl>
     <dl class="jumplist">

@@ -65191,6 +65191,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.ReaderOptions.ReadMetadata
   nameWithType: ReaderOptions.ReadMetadata
+- uid: Egami.Formats.ReaderOptions.ReadWorldFile
+  name: ReadWorldFile
+  href: api/Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_ReadWorldFile
+  commentId: P:Egami.Formats.ReaderOptions.ReadWorldFile
+  fullName: Egami.Formats.ReaderOptions.ReadWorldFile
+  nameWithType: ReaderOptions.ReadWorldFile
+- uid: Egami.Formats.ReaderOptions.ReadWorldFile*
+  name: ReadWorldFile
+  href: api/Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_ReadWorldFile_
+  commentId: Overload:Egami.Formats.ReaderOptions.ReadWorldFile
+  isSpec: "True"
+  fullName: Egami.Formats.ReaderOptions.ReadWorldFile
+  nameWithType: ReaderOptions.ReadWorldFile
 - uid: Egami.Formats.ReaderOptions.Recovery
   name: Recovery
   href: api/Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Recovery
@@ -68312,6 +68325,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.WriterOptions.StripMetadata
   nameWithType: WriterOptions.StripMetadata
+- uid: Egami.Formats.WriterOptions.WriteWorldFile
+  name: WriteWorldFile
+  href: api/Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_WriteWorldFile
+  commentId: P:Egami.Formats.WriterOptions.WriteWorldFile
+  fullName: Egami.Formats.WriterOptions.WriteWorldFile
+  nameWithType: WriterOptions.WriteWorldFile
+- uid: Egami.Formats.WriterOptions.WriteWorldFile*
+  name: WriteWorldFile
+  href: api/Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_WriteWorldFile_
+  commentId: Overload:Egami.Formats.WriterOptions.WriteWorldFile
+  isSpec: "True"
+  fullName: Egami.Formats.WriterOptions.WriteWorldFile
+  nameWithType: WriterOptions.WriteWorldFile
 - uid: Egami.FrameList`1
   name: FrameList<TPixel>
   href: api/Egami.FrameList-1.html
@@ -70972,6 +70998,83 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GdalMetadataItem.Value
   nameWithType: GdalMetadataItem.Value
+- uid: Egami.Metadata.GeoBounds
+  name: GeoBounds
+  href: api/Egami.Metadata.GeoBounds.html
+  commentId: T:Egami.Metadata.GeoBounds
+  fullName: Egami.Metadata.GeoBounds
+  nameWithType: GeoBounds
+- uid: Egami.Metadata.GeoBounds.#ctor(System.Double,System.Double,System.Double,System.Double)
+  name: GeoBounds(double, double, double, double)
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds__ctor_System_Double_System_Double_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoBounds.#ctor(System.Double,System.Double,System.Double,System.Double)
+  name.vb: New(Double, Double, Double, Double)
+  fullName: Egami.Metadata.GeoBounds.GeoBounds(double, double, double, double)
+  fullName.vb: Egami.Metadata.GeoBounds.New(Double, Double, Double, Double)
+  nameWithType: GeoBounds.GeoBounds(double, double, double, double)
+  nameWithType.vb: GeoBounds.New(Double, Double, Double, Double)
+- uid: Egami.Metadata.GeoBounds.#ctor*
+  name: GeoBounds
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds__ctor_
+  commentId: Overload:Egami.Metadata.GeoBounds.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Metadata.GeoBounds.GeoBounds
+  fullName.vb: Egami.Metadata.GeoBounds.New
+  nameWithType: GeoBounds.GeoBounds
+  nameWithType.vb: GeoBounds.New
+- uid: Egami.Metadata.GeoBounds.MaxX
+  name: MaxX
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MaxX
+  commentId: P:Egami.Metadata.GeoBounds.MaxX
+  fullName: Egami.Metadata.GeoBounds.MaxX
+  nameWithType: GeoBounds.MaxX
+- uid: Egami.Metadata.GeoBounds.MaxX*
+  name: MaxX
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MaxX_
+  commentId: Overload:Egami.Metadata.GeoBounds.MaxX
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoBounds.MaxX
+  nameWithType: GeoBounds.MaxX
+- uid: Egami.Metadata.GeoBounds.MaxY
+  name: MaxY
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MaxY
+  commentId: P:Egami.Metadata.GeoBounds.MaxY
+  fullName: Egami.Metadata.GeoBounds.MaxY
+  nameWithType: GeoBounds.MaxY
+- uid: Egami.Metadata.GeoBounds.MaxY*
+  name: MaxY
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MaxY_
+  commentId: Overload:Egami.Metadata.GeoBounds.MaxY
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoBounds.MaxY
+  nameWithType: GeoBounds.MaxY
+- uid: Egami.Metadata.GeoBounds.MinX
+  name: MinX
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MinX
+  commentId: P:Egami.Metadata.GeoBounds.MinX
+  fullName: Egami.Metadata.GeoBounds.MinX
+  nameWithType: GeoBounds.MinX
+- uid: Egami.Metadata.GeoBounds.MinX*
+  name: MinX
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MinX_
+  commentId: Overload:Egami.Metadata.GeoBounds.MinX
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoBounds.MinX
+  nameWithType: GeoBounds.MinX
+- uid: Egami.Metadata.GeoBounds.MinY
+  name: MinY
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MinY
+  commentId: P:Egami.Metadata.GeoBounds.MinY
+  fullName: Egami.Metadata.GeoBounds.MinY
+  nameWithType: GeoBounds.MinY
+- uid: Egami.Metadata.GeoBounds.MinY*
+  name: MinY
+  href: api/Egami.Metadata.GeoBounds.html#Egami_Metadata_GeoBounds_MinY_
+  commentId: Overload:Egami.Metadata.GeoBounds.MinY
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoBounds.MinY
+  nameWithType: GeoBounds.MinY
 - uid: Egami.Metadata.GeoCrs
   name: GeoCrs
   href: api/Egami.Metadata.GeoCrs.html
@@ -71700,6 +71803,57 @@ references:
   commentId: F:Egami.Metadata.GeoKeyType.Short
   fullName: Egami.Metadata.GeoKeyType.Short
   nameWithType: GeoKeyType.Short
+- uid: Egami.Metadata.GeoLatLong
+  name: GeoLatLong
+  href: api/Egami.Metadata.GeoLatLong.html
+  commentId: T:Egami.Metadata.GeoLatLong
+  fullName: Egami.Metadata.GeoLatLong
+  nameWithType: GeoLatLong
+- uid: Egami.Metadata.GeoLatLong.#ctor(System.Double,System.Double)
+  name: GeoLatLong(double, double)
+  href: api/Egami.Metadata.GeoLatLong.html#Egami_Metadata_GeoLatLong__ctor_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoLatLong.#ctor(System.Double,System.Double)
+  name.vb: New(Double, Double)
+  fullName: Egami.Metadata.GeoLatLong.GeoLatLong(double, double)
+  fullName.vb: Egami.Metadata.GeoLatLong.New(Double, Double)
+  nameWithType: GeoLatLong.GeoLatLong(double, double)
+  nameWithType.vb: GeoLatLong.New(Double, Double)
+- uid: Egami.Metadata.GeoLatLong.#ctor*
+  name: GeoLatLong
+  href: api/Egami.Metadata.GeoLatLong.html#Egami_Metadata_GeoLatLong__ctor_
+  commentId: Overload:Egami.Metadata.GeoLatLong.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Metadata.GeoLatLong.GeoLatLong
+  fullName.vb: Egami.Metadata.GeoLatLong.New
+  nameWithType: GeoLatLong.GeoLatLong
+  nameWithType.vb: GeoLatLong.New
+- uid: Egami.Metadata.GeoLatLong.Latitude
+  name: Latitude
+  href: api/Egami.Metadata.GeoLatLong.html#Egami_Metadata_GeoLatLong_Latitude
+  commentId: P:Egami.Metadata.GeoLatLong.Latitude
+  fullName: Egami.Metadata.GeoLatLong.Latitude
+  nameWithType: GeoLatLong.Latitude
+- uid: Egami.Metadata.GeoLatLong.Latitude*
+  name: Latitude
+  href: api/Egami.Metadata.GeoLatLong.html#Egami_Metadata_GeoLatLong_Latitude_
+  commentId: Overload:Egami.Metadata.GeoLatLong.Latitude
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoLatLong.Latitude
+  nameWithType: GeoLatLong.Latitude
+- uid: Egami.Metadata.GeoLatLong.Longitude
+  name: Longitude
+  href: api/Egami.Metadata.GeoLatLong.html#Egami_Metadata_GeoLatLong_Longitude
+  commentId: P:Egami.Metadata.GeoLatLong.Longitude
+  fullName: Egami.Metadata.GeoLatLong.Longitude
+  nameWithType: GeoLatLong.Longitude
+- uid: Egami.Metadata.GeoLatLong.Longitude*
+  name: Longitude
+  href: api/Egami.Metadata.GeoLatLong.html#Egami_Metadata_GeoLatLong_Longitude_
+  commentId: Overload:Egami.Metadata.GeoLatLong.Longitude
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoLatLong.Longitude
+  nameWithType: GeoLatLong.Longitude
 - uid: Egami.Metadata.GeoModelType
   name: GeoModelType
   href: api/Egami.Metadata.GeoModelType.html
@@ -71736,6 +71890,57 @@ references:
   commentId: F:Egami.Metadata.GeoModelType.UserDefined
   fullName: Egami.Metadata.GeoModelType.UserDefined
   nameWithType: GeoModelType.UserDefined
+- uid: Egami.Metadata.GeoPoint
+  name: GeoPoint
+  href: api/Egami.Metadata.GeoPoint.html
+  commentId: T:Egami.Metadata.GeoPoint
+  fullName: Egami.Metadata.GeoPoint
+  nameWithType: GeoPoint
+- uid: Egami.Metadata.GeoPoint.#ctor(System.Double,System.Double)
+  name: GeoPoint(double, double)
+  href: api/Egami.Metadata.GeoPoint.html#Egami_Metadata_GeoPoint__ctor_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoPoint.#ctor(System.Double,System.Double)
+  name.vb: New(Double, Double)
+  fullName: Egami.Metadata.GeoPoint.GeoPoint(double, double)
+  fullName.vb: Egami.Metadata.GeoPoint.New(Double, Double)
+  nameWithType: GeoPoint.GeoPoint(double, double)
+  nameWithType.vb: GeoPoint.New(Double, Double)
+- uid: Egami.Metadata.GeoPoint.#ctor*
+  name: GeoPoint
+  href: api/Egami.Metadata.GeoPoint.html#Egami_Metadata_GeoPoint__ctor_
+  commentId: Overload:Egami.Metadata.GeoPoint.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Metadata.GeoPoint.GeoPoint
+  fullName.vb: Egami.Metadata.GeoPoint.New
+  nameWithType: GeoPoint.GeoPoint
+  nameWithType.vb: GeoPoint.New
+- uid: Egami.Metadata.GeoPoint.X
+  name: X
+  href: api/Egami.Metadata.GeoPoint.html#Egami_Metadata_GeoPoint_X
+  commentId: P:Egami.Metadata.GeoPoint.X
+  fullName: Egami.Metadata.GeoPoint.X
+  nameWithType: GeoPoint.X
+- uid: Egami.Metadata.GeoPoint.X*
+  name: X
+  href: api/Egami.Metadata.GeoPoint.html#Egami_Metadata_GeoPoint_X_
+  commentId: Overload:Egami.Metadata.GeoPoint.X
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoPoint.X
+  nameWithType: GeoPoint.X
+- uid: Egami.Metadata.GeoPoint.Y
+  name: Y
+  href: api/Egami.Metadata.GeoPoint.html#Egami_Metadata_GeoPoint_Y
+  commentId: P:Egami.Metadata.GeoPoint.Y
+  fullName: Egami.Metadata.GeoPoint.Y
+  nameWithType: GeoPoint.Y
+- uid: Egami.Metadata.GeoPoint.Y*
+  name: Y
+  href: api/Egami.Metadata.GeoPoint.html#Egami_Metadata_GeoPoint_Y_
+  commentId: Overload:Egami.Metadata.GeoPoint.Y
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoPoint.Y
+  nameWithType: GeoPoint.Y
 - uid: Egami.Metadata.GeoPosition
   name: GeoPosition
   href: api/Egami.Metadata.GeoPosition.html
@@ -71866,6 +72071,22 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoReference.Find
   nameWithType: GeoReference.Find
+- uid: Egami.Metadata.GeoReference.FromLatLong(System.Double,System.Double)
+  name: FromLatLong(double, double)
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_FromLatLong_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoReference.FromLatLong(System.Double,System.Double)
+  name.vb: FromLatLong(Double, Double)
+  fullName: Egami.Metadata.GeoReference.FromLatLong(double, double)
+  fullName.vb: Egami.Metadata.GeoReference.FromLatLong(Double, Double)
+  nameWithType: GeoReference.FromLatLong(double, double)
+  nameWithType.vb: GeoReference.FromLatLong(Double, Double)
+- uid: Egami.Metadata.GeoReference.FromLatLong*
+  name: FromLatLong
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_FromLatLong_
+  commentId: Overload:Egami.Metadata.GeoReference.FromLatLong
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.FromLatLong
+  nameWithType: GeoReference.FromLatLong
 - uid: Egami.Metadata.GeoReference.FromTransform(Egami.Metadata.GeoTransform,Egami.Metadata.GeoCrs)
   name: FromTransform(GeoTransform, GeoCrs)
   href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_FromTransform_Egami_Metadata_GeoTransform_Egami_Metadata_GeoCrs_
@@ -71879,6 +72100,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoReference.FromTransform
   nameWithType: GeoReference.FromTransform
+- uid: Egami.Metadata.GeoReference.FromWorldFile(Egami.Metadata.WorldFile)
+  name: FromWorldFile(WorldFile)
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_FromWorldFile_Egami_Metadata_WorldFile_
+  commentId: M:Egami.Metadata.GeoReference.FromWorldFile(Egami.Metadata.WorldFile)
+  fullName: Egami.Metadata.GeoReference.FromWorldFile(Egami.Metadata.WorldFile)
+  nameWithType: GeoReference.FromWorldFile(WorldFile)
+- uid: Egami.Metadata.GeoReference.FromWorldFile*
+  name: FromWorldFile
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_FromWorldFile_
+  commentId: Overload:Egami.Metadata.GeoReference.FromWorldFile
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.FromWorldFile
+  nameWithType: GeoReference.FromWorldFile
 - uid: Egami.Metadata.GeoReference.GdalMetadata
   name: GdalMetadata
   href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_GdalMetadata
@@ -71905,6 +72139,38 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoReference.Keys
   nameWithType: GeoReference.Keys
+- uid: Egami.Metadata.GeoReference.ModelBounds(System.Int32,System.Int32)
+  name: ModelBounds(int, int)
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_ModelBounds_System_Int32_System_Int32_
+  commentId: M:Egami.Metadata.GeoReference.ModelBounds(System.Int32,System.Int32)
+  name.vb: ModelBounds(Integer, Integer)
+  fullName: Egami.Metadata.GeoReference.ModelBounds(int, int)
+  fullName.vb: Egami.Metadata.GeoReference.ModelBounds(Integer, Integer)
+  nameWithType: GeoReference.ModelBounds(int, int)
+  nameWithType.vb: GeoReference.ModelBounds(Integer, Integer)
+- uid: Egami.Metadata.GeoReference.ModelBounds*
+  name: ModelBounds
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_ModelBounds_
+  commentId: Overload:Egami.Metadata.GeoReference.ModelBounds
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.ModelBounds
+  nameWithType: GeoReference.ModelBounds
+- uid: Egami.Metadata.GeoReference.ModelToPixel(System.Double,System.Double)
+  name: ModelToPixel(double, double)
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_ModelToPixel_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoReference.ModelToPixel(System.Double,System.Double)
+  name.vb: ModelToPixel(Double, Double)
+  fullName: Egami.Metadata.GeoReference.ModelToPixel(double, double)
+  fullName.vb: Egami.Metadata.GeoReference.ModelToPixel(Double, Double)
+  nameWithType: GeoReference.ModelToPixel(double, double)
+  nameWithType.vb: GeoReference.ModelToPixel(Double, Double)
+- uid: Egami.Metadata.GeoReference.ModelToPixel*
+  name: ModelToPixel
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_ModelToPixel_
+  commentId: Overload:Egami.Metadata.GeoReference.ModelToPixel
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.ModelToPixel
+  nameWithType: GeoReference.ModelToPixel
 - uid: Egami.Metadata.GeoReference.NoData
   name: NoData
   href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_NoData
@@ -71918,6 +72184,22 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoReference.NoData
   nameWithType: GeoReference.NoData
+- uid: Egami.Metadata.GeoReference.PixelToModel(System.Double,System.Double)
+  name: PixelToModel(double, double)
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_PixelToModel_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoReference.PixelToModel(System.Double,System.Double)
+  name.vb: PixelToModel(Double, Double)
+  fullName: Egami.Metadata.GeoReference.PixelToModel(double, double)
+  fullName.vb: Egami.Metadata.GeoReference.PixelToModel(Double, Double)
+  nameWithType: GeoReference.PixelToModel(double, double)
+  nameWithType.vb: GeoReference.PixelToModel(Double, Double)
+- uid: Egami.Metadata.GeoReference.PixelToModel*
+  name: PixelToModel
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_PixelToModel_
+  commentId: Overload:Egami.Metadata.GeoReference.PixelToModel
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.PixelToModel
+  nameWithType: GeoReference.PixelToModel
 - uid: Egami.Metadata.GeoReference.RasterSpace
   name: RasterSpace
   href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_RasterSpace
@@ -71944,6 +72226,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoReference.SetKey
   nameWithType: GeoReference.SetKey
+- uid: Egami.Metadata.GeoReference.SupportsLatLong
+  name: SupportsLatLong
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_SupportsLatLong
+  commentId: P:Egami.Metadata.GeoReference.SupportsLatLong
+  fullName: Egami.Metadata.GeoReference.SupportsLatLong
+  nameWithType: GeoReference.SupportsLatLong
+- uid: Egami.Metadata.GeoReference.SupportsLatLong*
+  name: SupportsLatLong
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_SupportsLatLong_
+  commentId: Overload:Egami.Metadata.GeoReference.SupportsLatLong
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.SupportsLatLong
+  nameWithType: GeoReference.SupportsLatLong
 - uid: Egami.Metadata.GeoReference.TiePoints
   name: TiePoints
   href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_TiePoints
@@ -71957,6 +72252,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoReference.TiePoints
   nameWithType: GeoReference.TiePoints
+- uid: Egami.Metadata.GeoReference.ToLatLong(Egami.Metadata.GeoPoint)
+  name: ToLatLong(GeoPoint)
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_ToLatLong_Egami_Metadata_GeoPoint_
+  commentId: M:Egami.Metadata.GeoReference.ToLatLong(Egami.Metadata.GeoPoint)
+  fullName: Egami.Metadata.GeoReference.ToLatLong(Egami.Metadata.GeoPoint)
+  nameWithType: GeoReference.ToLatLong(GeoPoint)
+- uid: Egami.Metadata.GeoReference.ToLatLong*
+  name: ToLatLong
+  href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_ToLatLong_
+  commentId: Overload:Egami.Metadata.GeoReference.ToLatLong
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoReference.ToLatLong
+  nameWithType: GeoReference.ToLatLong
 - uid: Egami.Metadata.GeoReference.Transform
   name: Transform
   href: api/Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_Transform
@@ -72111,6 +72419,22 @@ references:
   fullName.vb: Egami.Metadata.GeoTransform.New
   nameWithType: GeoTransform.GeoTransform
   nameWithType.vb: GeoTransform.New
+- uid: Egami.Metadata.GeoTransform.Apply(System.Double,System.Double)
+  name: Apply(double, double)
+  href: api/Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_Apply_System_Double_System_Double_
+  commentId: M:Egami.Metadata.GeoTransform.Apply(System.Double,System.Double)
+  name.vb: Apply(Double, Double)
+  fullName: Egami.Metadata.GeoTransform.Apply(double, double)
+  fullName.vb: Egami.Metadata.GeoTransform.Apply(Double, Double)
+  nameWithType: GeoTransform.Apply(double, double)
+  nameWithType.vb: GeoTransform.Apply(Double, Double)
+- uid: Egami.Metadata.GeoTransform.Apply*
+  name: Apply
+  href: api/Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_Apply_
+  commentId: Overload:Egami.Metadata.GeoTransform.Apply
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoTransform.Apply
+  nameWithType: GeoTransform.Apply
 - uid: Egami.Metadata.GeoTransform.ColumnRotation
   name: ColumnRotation
   href: api/Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_ColumnRotation
@@ -72124,6 +72448,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.GeoTransform.ColumnRotation
   nameWithType: GeoTransform.ColumnRotation
+- uid: Egami.Metadata.GeoTransform.Invert
+  name: Invert()
+  href: api/Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_Invert
+  commentId: M:Egami.Metadata.GeoTransform.Invert
+  fullName: Egami.Metadata.GeoTransform.Invert()
+  nameWithType: GeoTransform.Invert()
+- uid: Egami.Metadata.GeoTransform.Invert*
+  name: Invert
+  href: api/Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_Invert_
+  commentId: Overload:Egami.Metadata.GeoTransform.Invert
+  isSpec: "True"
+  fullName: Egami.Metadata.GeoTransform.Invert
+  nameWithType: GeoTransform.Invert
 - uid: Egami.Metadata.GeoTransform.IsNorthUp
   name: IsNorthUp
   href: api/Egami.Metadata.GeoTransform.html#Egami_Metadata_GeoTransform_IsNorthUp
@@ -73282,6 +73619,272 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.TextEntry.Value
   nameWithType: TextEntry.Value
+- uid: Egami.Metadata.WorldFile
+  name: WorldFile
+  href: api/Egami.Metadata.WorldFile.html
+  commentId: T:Egami.Metadata.WorldFile
+  fullName: Egami.Metadata.WorldFile
+  nameWithType: WorldFile
+- uid: Egami.Metadata.WorldFile.#ctor(System.Double,System.Double,System.Double,System.Double,System.Double,System.Double)
+  name: WorldFile(double, double, double, double, double, double)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile__ctor_System_Double_System_Double_System_Double_System_Double_System_Double_System_Double_
+  commentId: M:Egami.Metadata.WorldFile.#ctor(System.Double,System.Double,System.Double,System.Double,System.Double,System.Double)
+  name.vb: New(Double, Double, Double, Double, Double, Double)
+  fullName: Egami.Metadata.WorldFile.WorldFile(double, double, double, double, double, double)
+  fullName.vb: Egami.Metadata.WorldFile.New(Double, Double, Double, Double, Double, Double)
+  nameWithType: WorldFile.WorldFile(double, double, double, double, double, double)
+  nameWithType.vb: WorldFile.New(Double, Double, Double, Double, Double, Double)
+- uid: Egami.Metadata.WorldFile.#ctor*
+  name: WorldFile
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile__ctor_
+  commentId: Overload:Egami.Metadata.WorldFile.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Metadata.WorldFile.WorldFile
+  fullName.vb: Egami.Metadata.WorldFile.New
+  nameWithType: WorldFile.WorldFile
+  nameWithType.vb: WorldFile.New
+- uid: Egami.Metadata.WorldFile.A
+  name: A
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_A
+  commentId: P:Egami.Metadata.WorldFile.A
+  fullName: Egami.Metadata.WorldFile.A
+  nameWithType: WorldFile.A
+- uid: Egami.Metadata.WorldFile.A*
+  name: A
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_A_
+  commentId: Overload:Egami.Metadata.WorldFile.A
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.A
+  nameWithType: WorldFile.A
+- uid: Egami.Metadata.WorldFile.B
+  name: B
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_B
+  commentId: P:Egami.Metadata.WorldFile.B
+  fullName: Egami.Metadata.WorldFile.B
+  nameWithType: WorldFile.B
+- uid: Egami.Metadata.WorldFile.B*
+  name: B
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_B_
+  commentId: Overload:Egami.Metadata.WorldFile.B
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.B
+  nameWithType: WorldFile.B
+- uid: Egami.Metadata.WorldFile.C
+  name: C
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_C
+  commentId: P:Egami.Metadata.WorldFile.C
+  fullName: Egami.Metadata.WorldFile.C
+  nameWithType: WorldFile.C
+- uid: Egami.Metadata.WorldFile.C*
+  name: C
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_C_
+  commentId: Overload:Egami.Metadata.WorldFile.C
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.C
+  nameWithType: WorldFile.C
+- uid: Egami.Metadata.WorldFile.D
+  name: D
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_D
+  commentId: P:Egami.Metadata.WorldFile.D
+  fullName: Egami.Metadata.WorldFile.D
+  nameWithType: WorldFile.D
+- uid: Egami.Metadata.WorldFile.D*
+  name: D
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_D_
+  commentId: Overload:Egami.Metadata.WorldFile.D
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.D
+  nameWithType: WorldFile.D
+- uid: Egami.Metadata.WorldFile.E
+  name: E
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_E
+  commentId: P:Egami.Metadata.WorldFile.E
+  fullName: Egami.Metadata.WorldFile.E
+  nameWithType: WorldFile.E
+- uid: Egami.Metadata.WorldFile.E*
+  name: E
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_E_
+  commentId: Overload:Egami.Metadata.WorldFile.E
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.E
+  nameWithType: WorldFile.E
+- uid: Egami.Metadata.WorldFile.F
+  name: F
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_F
+  commentId: P:Egami.Metadata.WorldFile.F
+  fullName: Egami.Metadata.WorldFile.F
+  nameWithType: WorldFile.F
+- uid: Egami.Metadata.WorldFile.F*
+  name: F
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_F_
+  commentId: Overload:Egami.Metadata.WorldFile.F
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.F
+  nameWithType: WorldFile.F
+- uid: Egami.Metadata.WorldFile.FindSidecar(System.String)
+  name: FindSidecar(string)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_FindSidecar_System_String_
+  commentId: M:Egami.Metadata.WorldFile.FindSidecar(System.String)
+  name.vb: FindSidecar(String)
+  fullName: Egami.Metadata.WorldFile.FindSidecar(string)
+  fullName.vb: Egami.Metadata.WorldFile.FindSidecar(String)
+  nameWithType: WorldFile.FindSidecar(string)
+  nameWithType.vb: WorldFile.FindSidecar(String)
+- uid: Egami.Metadata.WorldFile.FindSidecar*
+  name: FindSidecar
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_FindSidecar_
+  commentId: Overload:Egami.Metadata.WorldFile.FindSidecar
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.FindSidecar
+  nameWithType: WorldFile.FindSidecar
+- uid: Egami.Metadata.WorldFile.FromGeoReference(Egami.Metadata.GeoReference)
+  name: FromGeoReference(GeoReference)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_FromGeoReference_Egami_Metadata_GeoReference_
+  commentId: M:Egami.Metadata.WorldFile.FromGeoReference(Egami.Metadata.GeoReference)
+  fullName: Egami.Metadata.WorldFile.FromGeoReference(Egami.Metadata.GeoReference)
+  nameWithType: WorldFile.FromGeoReference(GeoReference)
+- uid: Egami.Metadata.WorldFile.FromGeoReference*
+  name: FromGeoReference
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_FromGeoReference_
+  commentId: Overload:Egami.Metadata.WorldFile.FromGeoReference
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.FromGeoReference
+  nameWithType: WorldFile.FromGeoReference
+- uid: Egami.Metadata.WorldFile.FromGeoTransform(Egami.Metadata.GeoTransform)
+  name: FromGeoTransform(GeoTransform)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_FromGeoTransform_Egami_Metadata_GeoTransform_
+  commentId: M:Egami.Metadata.WorldFile.FromGeoTransform(Egami.Metadata.GeoTransform)
+  fullName: Egami.Metadata.WorldFile.FromGeoTransform(Egami.Metadata.GeoTransform)
+  nameWithType: WorldFile.FromGeoTransform(GeoTransform)
+- uid: Egami.Metadata.WorldFile.FromGeoTransform*
+  name: FromGeoTransform
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_FromGeoTransform_
+  commentId: Overload:Egami.Metadata.WorldFile.FromGeoTransform
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.FromGeoTransform
+  nameWithType: WorldFile.FromGeoTransform
+- uid: Egami.Metadata.WorldFile.Parse(System.String)
+  name: Parse(string)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Parse_System_String_
+  commentId: M:Egami.Metadata.WorldFile.Parse(System.String)
+  name.vb: Parse(String)
+  fullName: Egami.Metadata.WorldFile.Parse(string)
+  fullName.vb: Egami.Metadata.WorldFile.Parse(String)
+  nameWithType: WorldFile.Parse(string)
+  nameWithType.vb: WorldFile.Parse(String)
+- uid: Egami.Metadata.WorldFile.Parse*
+  name: Parse
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Parse_
+  commentId: Overload:Egami.Metadata.WorldFile.Parse
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.Parse
+  nameWithType: WorldFile.Parse
+- uid: Egami.Metadata.WorldFile.Read(System.IO.Stream,Egami.SafetyLimits)
+  name: Read(Stream, SafetyLimits?)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Read_System_IO_Stream_Egami_SafetyLimits_
+  commentId: M:Egami.Metadata.WorldFile.Read(System.IO.Stream,Egami.SafetyLimits)
+  name.vb: Read(Stream, SafetyLimits)
+  fullName: Egami.Metadata.WorldFile.Read(System.IO.Stream, Egami.SafetyLimits?)
+  fullName.vb: Egami.Metadata.WorldFile.Read(System.IO.Stream, Egami.SafetyLimits)
+  nameWithType: WorldFile.Read(Stream, SafetyLimits?)
+  nameWithType.vb: WorldFile.Read(Stream, SafetyLimits)
+- uid: Egami.Metadata.WorldFile.Read(System.String,Egami.SafetyLimits)
+  name: Read(string, SafetyLimits?)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Read_System_String_Egami_SafetyLimits_
+  commentId: M:Egami.Metadata.WorldFile.Read(System.String,Egami.SafetyLimits)
+  name.vb: Read(String, SafetyLimits)
+  fullName: Egami.Metadata.WorldFile.Read(string, Egami.SafetyLimits?)
+  fullName.vb: Egami.Metadata.WorldFile.Read(String, Egami.SafetyLimits)
+  nameWithType: WorldFile.Read(string, SafetyLimits?)
+  nameWithType.vb: WorldFile.Read(String, SafetyLimits)
+- uid: Egami.Metadata.WorldFile.Read*
+  name: Read
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Read_
+  commentId: Overload:Egami.Metadata.WorldFile.Read
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.Read
+  nameWithType: WorldFile.Read
+- uid: Egami.Metadata.WorldFile.SidecarPath(System.String)
+  name: SidecarPath(string)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPath_System_String_
+  commentId: M:Egami.Metadata.WorldFile.SidecarPath(System.String)
+  name.vb: SidecarPath(String)
+  fullName: Egami.Metadata.WorldFile.SidecarPath(string)
+  fullName.vb: Egami.Metadata.WorldFile.SidecarPath(String)
+  nameWithType: WorldFile.SidecarPath(string)
+  nameWithType.vb: WorldFile.SidecarPath(String)
+- uid: Egami.Metadata.WorldFile.SidecarPath*
+  name: SidecarPath
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPath_
+  commentId: Overload:Egami.Metadata.WorldFile.SidecarPath
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.SidecarPath
+  nameWithType: WorldFile.SidecarPath
+- uid: Egami.Metadata.WorldFile.SidecarPaths(System.String)
+  name: SidecarPaths(string)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPaths_System_String_
+  commentId: M:Egami.Metadata.WorldFile.SidecarPaths(System.String)
+  name.vb: SidecarPaths(String)
+  fullName: Egami.Metadata.WorldFile.SidecarPaths(string)
+  fullName.vb: Egami.Metadata.WorldFile.SidecarPaths(String)
+  nameWithType: WorldFile.SidecarPaths(string)
+  nameWithType.vb: WorldFile.SidecarPaths(String)
+- uid: Egami.Metadata.WorldFile.SidecarPaths*
+  name: SidecarPaths
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPaths_
+  commentId: Overload:Egami.Metadata.WorldFile.SidecarPaths
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.SidecarPaths
+  nameWithType: WorldFile.SidecarPaths
+- uid: Egami.Metadata.WorldFile.ToGeoTransform
+  name: ToGeoTransform()
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_ToGeoTransform
+  commentId: M:Egami.Metadata.WorldFile.ToGeoTransform
+  fullName: Egami.Metadata.WorldFile.ToGeoTransform()
+  nameWithType: WorldFile.ToGeoTransform()
+- uid: Egami.Metadata.WorldFile.ToGeoTransform*
+  name: ToGeoTransform
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_ToGeoTransform_
+  commentId: Overload:Egami.Metadata.WorldFile.ToGeoTransform
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.ToGeoTransform
+  nameWithType: WorldFile.ToGeoTransform
+- uid: Egami.Metadata.WorldFile.ToString
+  name: ToString()
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_ToString
+  commentId: M:Egami.Metadata.WorldFile.ToString
+  fullName: Egami.Metadata.WorldFile.ToString()
+  nameWithType: WorldFile.ToString()
+- uid: Egami.Metadata.WorldFile.ToString*
+  name: ToString
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_ToString_
+  commentId: Overload:Egami.Metadata.WorldFile.ToString
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.ToString
+  nameWithType: WorldFile.ToString
+- uid: Egami.Metadata.WorldFile.Write(System.IO.Stream)
+  name: Write(Stream)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Write_System_IO_Stream_
+  commentId: M:Egami.Metadata.WorldFile.Write(System.IO.Stream)
+  fullName: Egami.Metadata.WorldFile.Write(System.IO.Stream)
+  nameWithType: WorldFile.Write(Stream)
+- uid: Egami.Metadata.WorldFile.Write(System.String)
+  name: Write(string)
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Write_System_String_
+  commentId: M:Egami.Metadata.WorldFile.Write(System.String)
+  name.vb: Write(String)
+  fullName: Egami.Metadata.WorldFile.Write(string)
+  fullName.vb: Egami.Metadata.WorldFile.Write(String)
+  nameWithType: WorldFile.Write(string)
+  nameWithType.vb: WorldFile.Write(String)
+- uid: Egami.Metadata.WorldFile.Write*
+  name: Write
+  href: api/Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_Write_
+  commentId: Overload:Egami.Metadata.WorldFile.Write
+  isSpec: "True"
+  fullName: Egami.Metadata.WorldFile.Write
+  nameWithType: WorldFile.Write
 - uid: Egami.Metadata.XmpArray
   name: XmpArray
   href: api/Egami.Metadata.XmpArray.html

@@ -447,6 +447,94 @@ using Raster preview = Raster.Load(&quot;dem.tif&quot;, options: new ReaderOptio
 // A free-angle turn, skew or warp cannot be followed: the reference is dropped with Operation.GeoReferenceDropped.
 using Raster turned = dem.Derive(x =&gt; x.Rotate(10));
 Console.WriteLine(turned.Metadata.GeoReference is null ? &quot;no longer placed&quot; : &quot;placed&quot;);
+</code></pre><h3 id="coordinates-latitude-and-longitude">Coordinates, latitude and longitude</h3>
+<p><code>GeoReference.PixelToModel</code> and <code>ModelToPixel</code> convert between pixel and model coordinates. Pixel coordinates count from the
+image's top-left corner, so pixel (i, j) covers (i, j) to (i + 1, j + 1) and its centre is (i + 0.5, j + 0.5), as GDAL counts
+them; a PixelIsPoint raster's half pixel is applied for you. <code>ModelBounds</code> gives the model rectangle of the four corners, and
+<code>GeoTransform.Apply</code> and <code>Invert</code> work on raster space as the file defines it. A file with ground control points and no
+transform is fitted by least squares to an affine map (exact for three points, approximate between more); fewer than three, or
+points on one line, give <code>null</code>. A transform that cannot be inverted gives <code>null</code> from <code>ModelToPixel</code>.</p>
+<pre><code class="lang-csharp">// Pixel coordinates count from the image's top-left corner: pixel (i, j)'s centre is (i + 0.5, j + 0.5), as in GDAL.
+GeoReference geo = Raster.Probe(&quot;dem.tif&quot;).GeoReference!;
+GeoPoint centre = geo.PixelToModel(10.5, 20.5)!.Value;
+GeoPoint pixel = geo.ModelToPixel(centre.X, centre.Y)!.Value;
+Console.WriteLine($&quot;pixel (10, 20) is at {centre.X}, {centre.Y}; back to {pixel.X}, {pixel.Y}&quot;);
+
+// The four corners' extent in model units, and the six numbers themselves, either way.
+GeoBounds bounds = geo.ModelBounds(256, 256)!.Value;
+GeoTransform toPixels = geo.Transform!.Value.Invert()!.Value;
+Console.WriteLine($&quot;{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}; model (500000, 6600000) is pixel {toPixels.Apply(500000, 6600000)}&quot;);
+</code></pre>
+<p><code>ToLatLong</code> and <code>FromLatLong</code> convert to and from latitude and longitude for the coordinate systems Egami knows without an EPSG
+database (<code>SupportsLatLong</code> says whether the reference uses one); for any other CRS they return <code>null</code>:</p>
+<table>
+<thead>
+<tr>
+<th>EPSG</th>
+<th>System</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4326</td>
+<td>WGS 84 geographic (model X is longitude, Y latitude, in degrees)</td>
+<td>as is</td>
+</tr>
+<tr>
+<td>3857</td>
+<td>Web Mercator</td>
+<td>spherical Mercator on WGS 84's semi-major axis (Snyder 1987); latitudes clamped to ±85.0511°</td>
+</tr>
+<tr>
+<td>32601–32660, 32701–32760</td>
+<td>WGS 84 / UTM zones 1–60 north and south</td>
+<td>transverse Mercator, Krüger's series to sixth order (Karney 2011)</td>
+</tr>
+<tr>
+<td>25828–25838</td>
+<td>ETRS89 / UTM zones 28–38 north</td>
+<td>the same on the GRS 80 ellipsoid</td>
+</tr>
+</tbody>
+</table>
+<p>Units must be metres (projected) or degrees (geographic). No datum shift is made: ETRS89 is taken as WGS 84, which it is to
+under a metre in Europe. Krüger's series is accurate to a few nanometres within 3,900 km of the central meridian, and a round
+trip from latitude and longitude to UTM and back is within 5 nm.</p>
+<pre><code class="lang-csharp">// WGS 84, Web Mercator and WGS 84 / ETRS89 UTM convert to latitude and longitude without an EPSG database.
+if (geo.SupportsLatLong)
+{
+    GeoLatLong where = geo.ToLatLong(centre)!.Value;
+    Console.WriteLine($&quot;pixel (10, 20) is at {where.Latitude:F6}°N {where.Longitude:F6}°E&quot;);
+
+    // And back: the pixel that shows a place.
+    GeoPoint oslo = geo.FromLatLong(59.9139, 10.7522)!.Value;
+    Console.WriteLine($&quot;Oslo is pixel {geo.ModelToPixel(oslo.X, oslo.Y)}&quot;);
+}
+</code></pre>
+<p><code>NoData</code> and the <code>GdalMetadataItem</code>s keep everything GDAL writes: dataset and per-band items (<code>Band</code>), their <code>Role</code> (GDAL's
+<code>offset</code>, <code>scale</code>, <code>unittype</code>, <code>description</code> and others) and <code>Domain</code>.</p>
+<h3 id="world-files">World files</h3>
+<p>A world file is an Esri sidecar of six numbers that places an image without geo tags: scan.tfw beside scan.tif, photo.jgw beside
+photo.jpg, map.pgw beside map.png, or a .wld. <code>WorldFile</code> reads, parses and writes one (<code>ToGeoTransform</code>, <code>FromGeoTransform</code>,
+<code>FromGeoReference</code>, <code>SidecarPaths</code>, <code>FindSidecar</code>); numbers use the invariant culture, blank lines and spaces are ignored, and
+anything but six finite numbers is a <code>CorruptDataException</code>. A world file names no CRS, so <code>GeoReference.FromWorldFile</code> gives a
+reference without one. Both directions are opt-in: <code>ReaderOptions.ReadWorldFile</code> makes <code>Load</code>, <code>LoadAll</code> and <code>Probe</code> with a path
+use the sidecar when the image has no reference of its own (a GeoTIFF's tags win; a damaged sidecar is a <code>WorldFile.Damaged</code>
+warning, an error with <code>RecoveryMode.Strict</code>), and <code>WriterOptions.WriteWorldFile</code> makes <code>Save</code> to a path write one.</p>
+<pre><code class="lang-csharp">// Save a PNG with a world file beside it (map.pgw): six numbers, no CRS.
+map.Save(&quot;map.png&quot;, new WriterOptions { WriteWorldFile = true });
+
+// Load it placed again; without ReadWorldFile the sidecar is ignored.
+using Raster placed = Raster.Load(&quot;map.png&quot;, options: new ReaderOptions { ReadWorldFile = true });
+GeoReference geo = placed.Metadata.GeoReference!;
+geo.Crs = GeoCrs.FromEpsg(32633);
+
+// Or read and write world files yourself.
+WorldFile world = WorldFile.Read(WorldFile.SidecarPath(&quot;map.png&quot;));
+Console.WriteLine($&quot;{world.A} × {world.E} pixels, upper-left centre at {world.C}, {world.F}&quot;);
+GeoReference fromWorld = GeoReference.FromWorldFile(world);
+WorldFile.FromGeoReference(fromWorld)!.Write(&quot;copy.wld&quot;);
 </code></pre><h2 id="memory-and-damaged-files">Memory and damaged files</h2>
 <p>Only the strips or tiles a read touches are decoded, a band at a time, and rows are converted from the band as they are asked
 for, so a region or a reduced decode of a large tiled file reads only the tiles it needs. Uncompressed strips in memory are read
