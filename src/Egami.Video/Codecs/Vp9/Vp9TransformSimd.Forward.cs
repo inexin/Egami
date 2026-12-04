@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 using Egami.Simd;
 
@@ -15,6 +17,10 @@ internal static partial class Vp9TransformSimd
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<int> Hrs(Vector256<int> value) =>
         Vector256.ShiftRightArithmetic(value + Vector256<int>.One + Vector256.ShiftRightLogical(value, 31), 2);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector512<int> Hrs(Vector512<int> value) =>
+        Vector512.ShiftRightArithmetic(value + Vector512<int>.One + Vector512.ShiftRightLogical(value, 31), 2);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<int> Hrs(Vector128<int> value) =>
@@ -39,6 +45,12 @@ internal static partial class Vp9TransformSimd
         if (!UseWide)
         {
             ForwardNarrow(residual, stride, output, txSize, colAdst, rowAdst);
+            return;
+        }
+
+        if (n >= 16 && Use512)
+        {
+            Forward512(residual, stride, output, txSize, colAdst, rowAdst);
             return;
         }
 
@@ -90,6 +102,71 @@ internal static partial class Vp9TransformSimd
             for (int c = 0; c < n; c += 8)
             {
                 TransposeBack8x8(result.Slice(c, 8), output[((r * n) + c)..], n);
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Forward"/> of a 16x16 or 32x32 block in 512-bit vectors: the columns sixteen at a time, then each sixteen rows
+    /// as two sets of 8x8 transposes joined into 512-bit lanes, transformed, and split again to transpose back.
+    /// </summary>
+    [SkipLocalsInit]
+    private static void Forward512(ReadOnlySpan<short> residual, int stride, Span<int> output, int txSize, bool colAdst, bool rowAdst)
+    {
+        int n = 4 << txSize;
+        if (residual.Length < ((n - 1) * stride) + n || output.Length < n * n)
+        {
+            throw new ArgumentOutOfRangeException(nameof(residual));
+        }
+
+        Span<int> temp = stackalloc int[32 * 32];
+        Span<Vector512<int>> input = stackalloc Vector512<int>[32];
+        Span<Vector512<int>> result = stackalloc Vector512<int>[32];
+        Span<Vector256<int>> top = stackalloc Vector256<int>[32];
+        Span<Vector256<int>> bottom = stackalloc Vector256<int>[32];
+        ref short r0 = ref MemoryMarshal.GetReference(residual);
+        for (int c = 0; c < n; c += 16)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                input[j] = Avx512F.ConvertToVector512Int32(Vector256.LoadUnsafe(ref r0, (nuint)((j * stride) + c))) * 4;
+            }
+
+            ForwardTransform(input[..n], result[..n], txSize, colAdst, false);
+            for (int j = 0; j < n; j++)
+            {
+                Vector512<int> v = result[j];
+                v = txSize == Vp9Tables.Tx16x16
+                    ? Vector512.ShiftRightArithmetic(v + Vector512<int>.One + Vector512.ShiftRightLogical(v, 31), 2)
+                    : Vector512.ShiftRightArithmetic(v + Vector512<int>.One + Vector512.ShiftRightLogical(-v, 31), 2);
+                v.CopyTo(temp.Slice((j * n) + c, 16));
+            }
+        }
+
+        for (int r = 0; r < n; r += 16)
+        {
+            for (int c = 0; c < n; c += 8)
+            {
+                Transpose8x8(temp[((r * n) + c)..], n, top.Slice(c, 8));
+                Transpose8x8(temp[(((r + 8) * n) + c)..], n, bottom.Slice(c, 8));
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                input[k] = Vector512.Create(top[k], bottom[k]);
+            }
+
+            ForwardTransform(input[..n], result[..n], txSize, rowAdst, true);
+            for (int k = 0; k < n; k++)
+            {
+                top[k] = result[k].GetLower();
+                bottom[k] = result[k].GetUpper();
+            }
+
+            for (int c = 0; c < n; c += 8)
+            {
+                TransposeBack8x8(top.Slice(c, 8), output[((r * n) + c)..], n);
+                TransposeBack8x8(bottom.Slice(c, 8), output[(((r + 8) * n) + c)..], n);
             }
         }
     }
@@ -190,6 +267,25 @@ internal static partial class Vp9TransformSimd
             default:
                 Fdct32(input, output, round);
                 break;
+        }
+    }
+
+    private static void ForwardTransform(ReadOnlySpan<Vector512<int>> input, Span<Vector512<int>> output, int txSize, bool adst, bool round)
+    {
+        if (txSize == Vp9Tables.Tx16x16)
+        {
+            if (adst)
+            {
+                Fadst16(input, output);
+            }
+            else
+            {
+                Fdct16(input, output);
+            }
+        }
+        else
+        {
+            Fdct32(input, output, round);
         }
     }
 

@@ -575,6 +575,19 @@ internal sealed partial class HevcCtuSearch
             ref ushort pa = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(a), at + (r * stride));
             ref ushort pb = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(b), at + (r * stride));
             int k = 0;
+            if (width >= 32 && Vector512.IsHardwareAccelerated)
+            {
+                Vector512<int> acc = Vector512<int>.Zero;
+                for (; k + 32 <= width; k += 32)
+                {
+                    Vector512<short> d = Vector512.LoadUnsafe(ref pa, (nuint)k).AsInt16() - Vector512.LoadUnsafe(ref pb, (nuint)k).AsInt16();
+                    (Vector512<int> lo, Vector512<int> hi) = Vector512.Widen(d);
+                    acc += (lo * lo) + (hi * hi);
+                }
+
+                sum += Vector512.Sum(acc.AsUInt32());
+            }
+
             if (Vector256.IsHardwareAccelerated)
             {
                 Vector256<int> acc = Vector256<int>.Zero;

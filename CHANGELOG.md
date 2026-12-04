@@ -920,6 +920,11 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
   H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
   speed).
+- **AVX-512.** Where the CPU has AVX-512 (Intel since Ice Lake, AMD since Zen 4), the VP9 encoder and decoder and the HEVC
+  encoder take 512-bit forms of the kernels that work on wide blocks: VP9 convolution, 16x16 and 32x32 transforms, SAD, SSE,
+  residuals and the quantizer's pre-pass; the HEVC encoder's 32x32 forward transform, trial quantization, residuals, SSE and
+  SADs. The output is the same, byte for byte. VP9 encoding takes about 5 % fewer instructions and the rest about 1 %:
+  most of their time is in entropy coding, which vectors do not help.
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
