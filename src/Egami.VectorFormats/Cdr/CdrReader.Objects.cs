@@ -38,7 +38,19 @@ internal sealed partial class CdrReader
 
                 if (node.ListType == "stlt")
                 {
-                    Guard("style table", node, n => _styles = CdrStyles.Read(n.Data.Span, _version));
+                    if (_version < 700)
+                    {
+                        // CorelDRAW 4 to 6 keep one styd record a style (cdr-v3-v6-note.md, 8.2).
+                        foreach (CdrNode styd in node.Records("styd"))
+                        {
+                            Guard("style", styd, n => _styles.ReadStyd(n.Data.Span, _version));
+                        }
+                    }
+                    else
+                    {
+                        Guard("style table", node, n => _styles = CdrStyles.Read(n.Data.Span, _version));
+                    }
+
                     continue;
                 }
 
@@ -204,7 +216,13 @@ internal sealed partial class CdrReader
             return null;
         }
 
-        Matrix3x2 matrix = Transform(obj);
+        if (_version < 400 && objectType <= 5)
+        {
+            // Version 3's object kinds are one lower (cdr-v3-v6-note.md, 3).
+            objectType++;
+        }
+
+        Matrix3x2 matrix = InlineTransform(arguments, record) * Transform(obj);
         Matrix3x2 full = matrix * place;
         if (!Finite(full))
         {
@@ -293,9 +311,42 @@ internal sealed partial class CdrReader
         }
     }
 
+    /// <summary>
+    /// A version 3 object's own transform, inside its <c>lobj</c> (argument 0x64; cdr-v3-v6-note.md, 4.2), or the identity.
+    /// </summary>
+    private Matrix3x2 InlineTransform(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record)
+    {
+        int index = _version < 400 ? arguments.FindIndex(a => a.Type == 0x64) : -1;
+        if (index < 0)
+        {
+            return Matrix3x2.Identity;
+        }
+
+        try
+        {
+            int start = arguments[index].Offset;
+            CdrData data = new(record[start..], _version);
+            data.Skip(10);
+            data.Position = data.U16();
+            double a = data.Fixed(), b = data.Fixed(), tx = data.S32() / 1000.0, c = data.Fixed(), d = data.Fixed(), ty = data.S32() / 1000.0;
+            return new Matrix3x2((float)a, (float)c, (float)b, (float)d, (float)tx, (float)ty);
+        }
+        catch (CdrTruncatedException)
+        {
+            _report.Warn("Cdr.RecordSkipped", "A transform record ends early; its matrix is left out.");
+            return Matrix3x2.Identity;
+        }
+    }
+
     /// <summary>The fill and outline an object's arguments give, or its style gives (2.4); null where there is none.</summary>
     private (CdrFill? Fill, CdrOutline? Outline) Looks(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record)
     {
+        if (_version < 400)
+        {
+            return (Inline(arguments, record, 0x14, static (ref CdrData d) => CdrFill.ReadInline(ref d)),
+                Inline(arguments, record, 0x0A, static (ref CdrData d) => CdrOutline.ReadInline(ref d)));
+        }
+
         uint? fillId = null, outlineId = null, style = null;
         foreach ((uint type, int offset, int length) in arguments)
         {
@@ -333,6 +384,30 @@ internal sealed partial class CdrReader
         CdrFill? fill = fillId is uint f && f != 0 && _fills.TryGetValue(f, out CdrFill? found) ? found : null;
         CdrOutline? outline = outlineId is uint o && o != 0 && _outlines.TryGetValue(o, out CdrOutline? line) ? line : null;
         return (fill, outline);
+    }
+
+    private delegate T InlineReader<T>(ref CdrData data);
+
+    /// <summary>A version 3 look stored in the argument of a type, or null when there is none or it ends early.</summary>
+    private T? Inline<T>(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record, uint type, InlineReader<T> read)
+        where T : class
+    {
+        int index = arguments.FindIndex(a => a.Type == type);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            CdrData data = new(record[arguments[index].Offset..], _version);
+            return read(ref data);
+        }
+        catch (CdrTruncatedException)
+        {
+            _report.Warn("Cdr.RecordSkipped", "An object's fill or outline ends early; it is left out.");
+            return null;
+        }
     }
 
     /// <summary>The object's uniform transparency (argument 0x1F40, 5.7), as the fill's opacity.</summary>
@@ -590,6 +665,12 @@ internal sealed partial class CdrReader
             return null;
         }
 
+        // Before CorelDRAW 6, bitmap patterns and textures name a vector pattern too (cdr-v3-v6-note.md, 5.2).
+        if (_version < 600 && pattern.Type != 10 && VectorPattern(pattern) is { } old)
+        {
+            return Tiled(old, tile, pattern.Tile.RowOffset);
+        }
+
         if (pattern.Type == 10)
         {
             if (VectorPattern(pattern) is { } drawing)
@@ -663,15 +744,38 @@ internal sealed partial class CdrReader
     /// </summary>
     private OdgGroup? Bitmap(ref CdrData data, List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record, CdrNode obj, Matrix3x2 matrix, Matrix3x2 place)
     {
-        double x1 = data.Coord(), y1 = data.Coord(), x2 = data.Coord(), y2 = data.Coord();
-        data.Skip(32);
-        uint id = data.U32();
-        data.Skip(_version >= 900 ? 20 : _version >= 800 ? 12 : 8);
+        double x1 = 0, y1 = 0, x2, y2;
+        uint id;
         Path outline = Path.Empty;
         bool closed = false;
-        if (data.Remaining >= 4)
+        if (_version < 600)
         {
-            outline = CdrGeometry.Curve(ref data, out closed);
+            // Versions 3 to 5 (cdr-v3-v6-note.md, 9): the far corner only, the image id as a word and no clip path.
+            x2 = data.Coord();
+            y2 = data.Coord();
+            data.Skip(_version < 400 ? 10 : 8);
+            id = data.U16();
+            PathBuilder box = new();
+            box.MoveTo(Vector2.Zero);
+            box.LineTo(new Vector2(0, (float)y2));
+            box.LineTo(new Vector2((float)x2, (float)y2));
+            box.LineTo(new Vector2((float)x2, 0));
+            box.Close();
+            outline = box.ToPath(FillRule.NonZero);
+        }
+        else
+        {
+            x1 = data.Coord();
+            y1 = data.Coord();
+            x2 = data.Coord();
+            y2 = data.Coord();
+            data.Skip(32);
+            id = data.U32();
+            data.Skip(_version >= 900 ? 20 : _version >= 800 ? 12 : 8);
+            if (data.Remaining >= 4)
+            {
+                outline = CdrGeometry.Curve(ref data, out closed);
+            }
         }
 
         if (!_images.TryGetValue(id, out CdrImage? image))

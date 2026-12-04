@@ -83,7 +83,7 @@ public class FuzzTargetTests
         Assert.Equal(CdrDrawTests.Sampler(new CdrFiles(1300)), File.ReadAllBytes(Path.Combine(images, "cdr", "sample.cdr")));
     }
 
-    /// <summary>CorelDRAW and CMX seeds: the sampler as a RIFF file of several versions, in X4 and X6 ZIPs and in a compressed list; text; the CMX sampler.</summary>
+    /// <summary>CorelDRAW and CMX seeds: the sampler as a RIFF file of several versions, in X4 and X6 ZIPs and in a compressed list; text; the CMX sampler; CorelDRAW 3 to 6.</summary>
     private static IEnumerable<(byte[] Seed, string Extension)> CdrSeeds()
     {
         yield return (CdrDrawTests.Sampler(new CdrFiles(700)), "cdr");
@@ -110,6 +110,12 @@ public class FuzzTargetTests
         yield return (CmxTests.Sampler(new CmxFiles(wide: false)), "cmx");
         yield return (CmxTests.Sampler(new CmxFiles(big: true)), "cmx");
         yield return (CmxFiles.ClipArt(CmxTests.Sampler(new CmxFiles(wide: false))), "cdr");
+
+        // CorelDRAW 3 to 6: a square, with artistic text and a bitmap where the version keeps them in the object.
+        foreach (int version in (int[])[300, 400, 500, 600])
+        {
+            yield return (CdrOldVersionTests.Sample(version), "cdr");
+        }
     }
 
     private static byte[] ZipX4(byte[] riff) => CdrFiles.ZipX4(riff);

@@ -3,7 +3,7 @@
 Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays
 vector on a PDF page or in SVG output and rasterizes the same on any OS. This preview reads OpenDocument drawings, the files
 LibreOffice Draw writes: `.odg` packages, `.otg` templates and flat `.fodg` XML files (ODF 1.3 Part 3), and CorelDRAW drawings
-from CorelDRAW 7 to 2024 and Corel Presentation Exchange (CMX) files (see [CorelDRAW drawings](#coreldraw-drawings) and
+from CorelDRAW 3 to 2024 and Corel Presentation Exchange (CMX) files (see [CorelDRAW drawings](#coreldraw-drawings) and
 [CMX drawings](#cmx-drawings)). It only reads and draws:
 it does not write drawings. It is fully managed.
 
@@ -77,16 +77,17 @@ wrong one, `Load` throws a `VectorPasswordException`, whose `WrongPassword` says
 
 ## CorelDRAW drawings
 
-`VectorDrawing.Load` reads CorelDRAW drawings (`.cdr`, and `.cdt` templates) of CorelDRAW 7 to CorelDRAW 2024: the RIFF files
-of versions 7 to X3, the ZIP files of X4 and X5, and the ZIP files of X6 and later, whose records sit in separate data streams.
-Compressed lists are inflated. Files of CorelDRAW 1 to 6 throw an `UnsupportedFormatException` that names the version.
+`VectorDrawing.Load` reads CorelDRAW drawings (`.cdr`, and `.cdt` templates) of CorelDRAW 3 to CorelDRAW 2024: the RIFF files
+of versions 3 to X3, the ZIP files of X4 and X5, and the ZIP files of X6 and later, whose records sit in separate data streams.
+Compressed lists are inflated. Files of CorelDRAW 1 and 2 throw an `UnsupportedFormatException` that names the version.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#cdr)]
 
 What a page draws:
 
 - Its layers, back to front, without the guides, desktop and grid layers or hidden ones; the master page's own setup layers
-  are not drawn. Groups keep their order, and each object its transform.
+  are not drawn, and its content layers are drawn on every page that lists them. Groups keep their order, and each object its
+  transform.
 - Rectangles with round, scalloped or chamfered corners, ellipses, arcs and pies, curves, polygons and stars, and
   B-spline curves.
 - Fills: uniform colours; linear, radial, conical and square fountains with their stops, pad and centre; two-colour and
@@ -101,6 +102,10 @@ What a page draws:
   paragraph spacing and indents, from the runs and the style table. Paragraph text wraps in its frame, and linked frames
   draw their text in the last one; text fitted to a path keeps each character's place and angle.
 - The thumbnail the file keeps, as `Thumbnail`.
+
+CorelDRAW 3 to 6 files draw the same things, read from their older records: 16-bit coordinates before version 6, version 3's
+fills, outlines and transforms kept in the object, version 4's artistic text kept in the object, and bitmaps stored as BMP
+files (versions 3 and 4). A paragraph frame shaped by an envelope in a CorelDRAW 6 template is laid out as a rectangle.
 
 Not drawn in this preview: symbols, envelopes and perspective (drawn undistorted, text too), vector patterns, PostScript
 fills, fountain transparency, text filled with a fountain (drawn in its first colour) and OLE objects; each is a warning.

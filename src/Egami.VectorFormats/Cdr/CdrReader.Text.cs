@@ -43,17 +43,6 @@ internal sealed partial class CdrReader
     /// </summary>
     private OdgShape? TextObject(uint objectType, ref CdrData geometry, List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record, CdrNode obj, Matrix3x2 full)
     {
-        if (Own(obj, "spnd").FirstOrDefault() is not { Data.Length: >= 2 } spnd)
-        {
-            return null;
-        }
-
-        uint id = spnd.Data.Length >= 4 && _version >= 600 ? BinaryPrimitives.ReadUInt32LittleEndian(spnd.Data.Span) : BinaryPrimitives.ReadUInt16LittleEndian(spnd.Data.Span);
-        if (!_texts.TryGetValue(id, out List<CdrTextParagraph>? body))
-        {
-            return null;
-        }
-
         uint objectStyle = 0;
         uint? objectFill = null, objectOutline = null;
         foreach ((uint type, int offset, int length) in arguments)
@@ -78,6 +67,26 @@ internal sealed partial class CdrReader
             }
         }
 
+        List<CdrTextParagraph>? body;
+        bool own = _version < 500 && objectType == 0x04;
+        if (own)
+        {
+            // CorelDRAW 4 keeps artistic text in the object itself (cdr-v3-v6-note.md, 8.1).
+            body = [CdrText.ReadV4Artistic(ref geometry, objectStyle, Font)];
+        }
+        else if (Own(obj, "spnd").FirstOrDefault() is not { Data.Length: >= 2 } spnd)
+        {
+            return null;
+        }
+        else
+        {
+            uint id = spnd.Data.Length >= 4 && _version >= 600 ? BinaryPrimitives.ReadUInt32LittleEndian(spnd.Data.Span) : BinaryPrimitives.ReadUInt16LittleEndian(spnd.Data.Span);
+            if (!_texts.TryGetValue(id, out body))
+            {
+                return null;
+            }
+        }
+
         float opacity = Opacity(arguments, record);
         OdgText text = new();
         bool fitted = false;
@@ -85,14 +94,15 @@ internal sealed partial class CdrReader
         {
             fitted |= paragraph.Fitted is not null;
             CdrRunStyle base1 = StyleOf(paragraph.StyleId != 0 ? paragraph.StyleId : objectStyle, objectStyle).Over(paragraph.Default);
+            // In CorelDRAW 4 the object's own fill and outline win over its style's.
             if (objectFill is uint f)
             {
-                base1 = base1 with { Fill = base1.Fill ?? f };
+                base1 = base1 with { Fill = own ? f : base1.Fill ?? f };
             }
 
             if (objectOutline is uint o)
             {
-                base1 = base1 with { Outline = base1.Outline ?? o };
+                base1 = base1 with { Outline = own ? o : base1.Outline ?? o };
             }
 
             AddParagraphs(text, paragraph, base1, opacity);

@@ -89,9 +89,36 @@ internal readonly record struct CdrColor(ushort Model, ushort Palette, uint Valu
         return values.Count == 0 ? null : new CdrColor(m, palette, value);
     }
 
-    /// <summary>Reads a colour: 12 bytes, or 6 for the model 0x1E that CorelDRAW X7 wrote by mistake (7.1).</summary>
+    /// <summary>
+    /// Reads a colour: 12 bytes, or 6 for the model 0x1E that CorelDRAW X7 wrote by mistake (7.1); 5 bytes in version 3 and
+    /// 12 with 16-bit components in version 4 (cdr-v3-v6-note.md, 7).
+    /// </summary>
     public static CdrColor Read(ref CdrData data)
     {
+        if (data.Version < 400)
+        {
+            byte model3 = data.U8();
+            return new CdrColor(model3, 0, data.U32());
+        }
+
+        if (data.Version < 500)
+        {
+            // Only the low byte of each u16 component counts, packed C | M << 8 | Y << 16 | K << 24. An old Pantone colour (model
+            // 0) is a palette index and a tint, packed as in later versions: index | tint << 16.
+            ushort model4 = data.U16();
+            Span<ushort> parts = stackalloc ushort[4];
+            for (int i = 0; i < 4; i++)
+            {
+                parts[i] = data.U16();
+            }
+
+            data.Skip(2);
+            uint packed = model4 == 0
+                ? parts[0] | ((uint)parts[1] << 16)
+                : (uint)(parts[0] & 0xFF) | ((uint)(parts[1] & 0xFF) << 8) | ((uint)(parts[2] & 0xFF) << 16) | ((uint)(parts[3] & 0xFF) << 24);
+            return new CdrColor(model4, 0, packed);
+        }
+
         ushort model = data.U16();
         if (model == 0x1E)
         {
@@ -218,6 +245,12 @@ internal sealed class CdrColors
                 // The registration colour prints on every plate: black on screen.
                 return new RgbaF32(0, 0, 0, 1);
             case 0x19 or 0x0E or 0x00:
+                if (color.Model == 0x00 && v >> 16 == 0)
+                {
+                    // An old Pantone colour at 0 % saturation is white: no table is needed.
+                    return new RgbaF32(1, 1, 1, 1);
+                }
+
                 if (depth < 4 && Palette.TryGetValue(v & 0xFFFF, out CdrColor stored) && stored != color)
                 {
                     return ToRgb(stored, depth + 1);

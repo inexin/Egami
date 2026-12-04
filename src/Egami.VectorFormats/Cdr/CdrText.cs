@@ -82,8 +82,14 @@ internal static class CdrText
     /// <summary>Reads a font record (9.1); the first of an id wins.</summary>
     public static (ushort Id, CdrFont Font) ReadFont(ref CdrData data)
     {
-        ushort id = data.U16(), charset = data.U16();
-        data.Skip(14);
+        ushort id = data.U16(), charset = 0;
+        if (data.Version >= 500)
+        {
+            // CorelDRAW 4's font records hold the id and the name only (cdr-v3-v6-note.md, 3).
+            charset = CdrStyles.OldCharset(data.U16(), data.Version);
+            data.Skip(14);
+        }
+
         string name;
         if (data.Version >= 1200)
         {
@@ -136,7 +142,261 @@ internal static class CdrText
     public static (List<uint> Frames, List<CdrTextParagraph> Paragraphs) Read(ReadOnlySpan<byte> bytes, int version, Func<ushort, CdrFont?> fonts)
     {
         CdrData data = new(bytes, version);
-        return version >= 1600 ? ReadJson(ref data, fonts) : ReadBinary(ref data, fonts);
+        return version >= 1600 ? ReadJson(ref data, fonts)
+            : version >= 700 ? ReadBinary(ref data, fonts)
+            : version >= 600 ? ReadV6(ref data, fonts)
+            : ReadV5(ref data, fonts);
+    }
+
+    /// <summary>A text body of CorelDRAW 5 (cdr-v3-v6-note.md, 8.3): 16-bit counts, 36-byte run styles, 8-byte characters.</summary>
+    private static (List<uint>, List<CdrTextParagraph>) ReadV5(ref CdrData data, Func<ushort, CdrFont?> fonts)
+    {
+        data.Skip(2);
+        List<uint> frames = [];
+        int frameCount = Math.Min((int)data.U16(), data.Remaining / 4);
+        for (int i = 0; i < frameCount; i++)
+        {
+            frames.Add(data.U16());
+            data.Skip(2);
+        }
+
+        List<CdrTextParagraph> paragraphs = [];
+        int paragraphCount = Math.Min((int)data.U16(), data.Remaining / 6);
+        for (int p = 0; p < paragraphCount; p++)
+        {
+            uint style = data.U16();
+            int runCount = Math.Min((int)data.U16(), data.Remaining / 36);
+            List<CdrRunStyle> runs = [];
+            for (int r = 0; r < runCount; r++)
+            {
+                runs.Add(ReadV5RunStyle(ref data));
+            }
+
+            int count = Math.Min((int)data.U16(), data.Remaining / 8);
+            byte[] characters = new byte[count];
+            int[] runOf = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                data.Skip(4);
+                characters[i] = data.U8();
+                data.Skip(1);
+                runOf[i] = data.U16() >> 4;
+            }
+
+            paragraphs.Add(OldParagraph(style, characters, runOf, runs, fonts));
+        }
+
+        return (frames, paragraphs);
+    }
+
+    /// <summary>A 36-byte run style of CorelDRAW 5 (8.3).</summary>
+    private static CdrRunStyle ReadV5RunStyle(ref CdrData data)
+    {
+        int start = data.Position;
+        byte flags = data.U8();
+        data.Skip(1);
+        ushort? font = null, charset = null;
+        if ((flags & 0x01) != 0)
+        {
+            font = data.U8();
+            ushort set = CdrStyles.OldCharset(data.U8(), data.Version);
+            charset = set != 0 ? set : null;
+        }
+        else
+        {
+            data.Skip(2);
+        }
+
+        uint? style = (flags & 0x02) != 0 ? data.U16() : null;
+        if (style is null)
+        {
+            data.Skip(2);
+        }
+
+        data.Skip(3);
+        int placement = data.U8();
+        double? size = (flags & 0x04) != 0 ? data.Coord() : null;
+        if (size is null)
+        {
+            data.Skip(2);
+        }
+
+        int rotation = data.S16();
+        uint? fill = (flags & 0x10) != 0 ? data.U32() : null;
+        if (fill is null)
+        {
+            data.Skip(4);
+        }
+
+        uint? outline = (flags & 0x20) != 0 ? data.U32() : null;
+        if (outline is null)
+        {
+            data.Skip(4);
+        }
+
+        int x = data.S16(), y = data.S16();
+        data.Position = start + 36;
+        int? yShift = (flags & 0x80) != 0 ? y : null;
+        if (placement == 4 && (flags & 0x02) != 0 && size is double full)
+        {
+            // Subscript: half the size, down 0.4 of the smaller em.
+            size = full / 2;
+            yShift = (yShift ?? 0) - 40;
+        }
+
+        return new CdrRunStyle
+        {
+            Font = font,
+            Charset = charset,
+            StyleWord = style,
+            Size = size,
+            Rotation = (flags & 0x08) != 0 ? rotation / 10.0 * Math.PI / 180 : null,
+            XShift = (flags & 0x40) != 0 ? x : null,
+            YShift = yShift,
+            Fill = fill,
+            Outline = outline,
+        };
+    }
+
+    /// <summary>
+    /// The characters of a CorelDRAW 4 artistic text, kept in its object's geometry (cdr-v3-v6-note.md, 8.1): skip 2, a count,
+    /// skip 2, then per character its flags, the character and a zero byte, and when flags bit 0 is set a 22-byte style that
+    /// is not read. The text takes the object's style.
+    /// </summary>
+    public static CdrTextParagraph ReadV4Artistic(ref CdrData data, uint style, Func<ushort, CdrFont?> fonts)
+    {
+        data.Skip(2);
+        int count = Math.Min((int)data.U16(), data.Remaining / 3);
+        data.Skip(2);
+        List<byte> characters = [];
+        for (int i = 0; i < count && data.Remaining >= 3; i++)
+        {
+            byte flags = data.U8();
+            characters.Add(data.U8());
+            data.Skip(1);
+            if ((flags & 0x01) != 0)
+            {
+                data.Skip(Math.Min(22, data.Remaining));
+            }
+        }
+
+        return OldParagraph(style, [.. characters], new int[characters.Count], [CdrRunStyle.None], fonts);
+    }
+
+    /// <summary>A text body of CorelDRAW 6 (cdr-v3-v6-note.md, 8.4): 32-bit counts and 12-byte characters.</summary>
+    private static (List<uint>, List<CdrTextParagraph>) ReadV6(ref CdrData data, Func<ushort, CdrFont?> fonts)
+    {
+        uint frameFlag = data.U32();
+        data.Skip(24);
+        if (data.U32() == 1)
+        {
+            data.Skip(32);
+        }
+
+        List<uint> frames = [];
+        int frameCount = Count(ref data, 52);
+        for (int i = 0; i < frameCount; i++)
+        {
+            frames.Add(data.U32());
+            data.Skip(48);
+            if (frameFlag == 0)
+            {
+                data.Skip(8);
+            }
+        }
+
+        List<CdrTextParagraph> paragraphs = [];
+        int paragraphCount = Count(ref data, 12);
+        for (int p = 0; p < paragraphCount; p++)
+        {
+            uint style = data.U32();
+            int runCount = Count(ref data, 60);
+            List<CdrRunStyle> runs = [];
+            for (int r = 0; r < runCount; r++)
+            {
+                byte flags = data.U8();
+                data.Skip(3);
+                ushort? font = null, charset = null;
+                if ((flags & 0x01) != 0)
+                {
+                    font = data.U16();
+                    ushort set = data.U16();
+                    charset = set != 0 ? set : null;
+                }
+                else
+                {
+                    data.Skip(4);
+                }
+
+                data.Skip(4);
+                double? size = (flags & 0x04) != 0 ? data.Coord() : null;
+                if (size is null)
+                {
+                    data.Skip(4);
+                }
+
+                data.Skip(44);
+                uint? fill = (flags & 0x10) != 0 ? data.U32() : null;
+                uint? outline = (flags & 0x20) != 0 ? data.U32() : null;
+                runs.Add(new CdrRunStyle { Font = font, Charset = charset, Size = size, Fill = fill, Outline = outline });
+            }
+
+            int count = Count(ref data, 12);
+            data.Skip(4);
+            count = Math.Min(count, data.Remaining / 12);
+            byte[] characters = new byte[count];
+            int[] runOf = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                characters[i] = data.U8();
+                data.Skip(5);
+                runOf[i] = data.U8();
+                data.Skip(5);
+            }
+
+            paragraphs.Add(OldParagraph(style, characters, runOf, runs, fonts));
+        }
+
+        return (frames, paragraphs);
+    }
+
+    /// <summary>
+    /// A paragraph of CorelDRAW 4 to 6 text: one-byte characters split into runs by their run style index, each decoded in its
+    /// run's charset; a CR followed by LF is one line break (8.1, 8.3).
+    /// </summary>
+    internal static CdrTextParagraph OldParagraph(uint style, ReadOnlySpan<byte> characters, ReadOnlySpan<int> runOf, List<CdrRunStyle> runs, Func<ushort, CdrFont?> fonts)
+    {
+        List<CdrTextRun> result = [];
+        StringBuilder current = new();
+        int currentRun = -1;
+        for (int i = 0; i < characters.Length; i++)
+        {
+            if (characters[i] == 0x0A && i > 0 && characters[i - 1] == 0x0D)
+            {
+                continue;
+            }
+
+            int run = runOf[i];
+            CdrRunStyle runStyle = run < runs.Count ? runs[run] : CdrRunStyle.None;
+            ushort charset = runStyle.Charset ?? (runStyle.Font is ushort f && fonts(f) is { } font ? font.Charset : (ushort)0);
+            bool symbol = runStyle.Font is ushort sf && fonts(sf) is { Name: "Symbol" };
+            string character = symbol ? Symbol(characters[i]).ToString() : Decode(characters.Slice(i, 1), charset);
+            if (run != currentRun && current.Length > 0)
+            {
+                result.Add(new CdrTextRun(current.ToString(), currentRun >= 0 && currentRun < runs.Count ? runs[currentRun] : CdrRunStyle.None));
+                current.Clear();
+            }
+
+            currentRun = run;
+            current.Append(character);
+        }
+
+        if (current.Length > 0)
+        {
+            result.Add(new CdrTextRun(current.ToString(), currentRun >= 0 && currentRun < runs.Count ? runs[currentRun] : CdrRunStyle.None));
+        }
+
+        return new CdrTextParagraph(style, CdrRunStyle.None, result, null);
     }
 
     private static (List<uint>, List<CdrTextParagraph>) ReadBinary(ref CdrData data, Func<ushort, CdrFont?> fonts)

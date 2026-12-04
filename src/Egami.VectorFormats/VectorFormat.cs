@@ -37,8 +37,8 @@ public static class VectorFormat
     };
 
     /// <summary>
-    /// Gets the CorelDRAW format: .cdr drawings and .cdt templates of CorelDRAW 7 and later, told by their RIFF header or by
-    /// the ZIP container's content stream. Files of CorelDRAW 1 to 6 are recognised and fail with an
+    /// Gets the CorelDRAW format: .cdr drawings and .cdt templates of CorelDRAW 3 and later, told by their RIFF header or by
+    /// the ZIP container's content stream. Files of CorelDRAW 1 and 2 are recognised and fail with an
     /// <see cref="UnsupportedFormatException"/>.
     /// </summary>
     public static FormatInfo Cdr { get; } = new()

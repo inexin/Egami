@@ -192,6 +192,122 @@ internal sealed class CdrStyles
         return table;
     }
 
+    /// <summary>
+    /// Adds a style record of CorelDRAW 4 to 6 (<c>styd</c>, cdr-v3-v6-note.md, 8.2): a style id, then an argument list whose
+    /// offsets count from just after the id. Its fill, outline, font, alignment and spacing go into the tables under the style's
+    /// own id, so the style refers to them as a CorelDRAW 7 style refers to its table entries.
+    /// </summary>
+    public void ReadStyd(ReadOnlySpan<byte> record, int version)
+    {
+        CdrData head = new(record, version);
+        uint id = head.U16();
+        ReadOnlySpan<byte> list = record[2..];
+        CdrData data = new(list, version);
+        data.Word();
+        uint count = data.Word(), offsets = data.Word(), types = data.Word(), parent = data.Word();
+        int word = data.Wide ? 4 : 2;
+        if (count > 256 || offsets > list.Length || types > list.Length)
+        {
+            return;
+        }
+
+        uint fill = 0, outline = 0, font = 0, align = 0, spacing = 0;
+        for (int i = 0; i < count; i++)
+        {
+            data.Position = (int)offsets + (i * word);
+            int offset = (int)data.Word();
+            data.Position = (int)types + (((int)count - 1 - i) * word);
+            uint type = data.Word();
+            if (offset < 0 || offset >= list.Length)
+            {
+                continue;
+            }
+
+            CdrData arg = new(list[offset..], version);
+            try
+            {
+                switch (type)
+                {
+                    case 0xCD:
+                        Fills[id] = arg.U32();
+                        fill = id;
+                        break;
+                    case 0xD2:
+                        Outlines[id] = arg.U32();
+                        outline = id;
+                        break;
+                    case 0xDC:
+                        Fonts[id] = OldFont(ref arg);
+                        font = id;
+                        break;
+                    case 0xE1:
+                        Aligns[id] = arg.Word();
+                        align = id;
+                        break;
+                    case 0xEB:
+                        if (OldSpacing(ref arg) is { } found)
+                        {
+                            Spacings[id] = found;
+                            spacing = id;
+                        }
+
+                        break;
+                }
+            }
+            catch (CdrTruncatedException)
+            {
+            }
+        }
+
+        // A parent id of 0xFFFE (or past the ids a file uses) means none.
+        uint parentId = parent is 0xFFFE or 0xFFFF or 0xFFFFFFFE or 0xFFFFFFFF ? 0 : parent;
+        Styles[id] = new CdrStyle(id, parentId, "", fill, outline, font, align, spacing, 0);
+    }
+
+    /// <summary>A <c>styd</c> font argument (0xDC): font id and charset, size, and the style word in CorelDRAW 5's values.</summary>
+    private static CdrFontEntry OldFont(ref CdrData data)
+    {
+        int v = data.Version;
+        if (v >= 600)
+        {
+            data.Skip(4);
+        }
+
+        ushort font = v >= 600 ? data.U16() : data.U8();
+        ushort charset = v >= 600 ? data.U16() : data.U8();
+        if (v >= 600)
+        {
+            data.Skip(8);
+        }
+
+        double size = data.Coord();
+        uint style = data.U16();
+        if (v < 500)
+        {
+            // CorelDRAW 4: 1 normal, 2 bold, 4 italic.
+            style = (style & 0x06) switch { 0x06 => 0x2000, 0x02 => 0x1000, 0x04 => 0x80, _ => 0x40 };
+        }
+
+        return new CdrFontEntry(font, OldCharset(charset, v), size, style);
+    }
+
+    /// <summary>
+    /// A charset of CorelDRAW 5 to 6's font records and styles: in CorelDRAW 5 files 0x80, 0x81, 0x86 and 0x88 mark Central
+    /// European text, so they are read as unknown (8.3).
+    /// </summary>
+    public static ushort OldCharset(ushort charset, int version) => version is >= 500 and < 600 && charset is 0x80 or 0x81 or 0x86 or 0x88 ? (ushort)0 : charset;
+
+    /// <summary>
+    /// A <c>styd</c> spacing argument (0xEB): character, word and line spacing and the space before and after, in percent of the
+    /// size, as spacings in millionths of an em; a value of 10000 or more is left out, and a line spacing of 0 is none.
+    /// </summary>
+    private static CdrSpacing? OldSpacing(ref CdrData data)
+    {
+        int character = data.S16(), word = data.U16(), line = data.U16(), before = data.U16(), after = data.U16();
+        static int Em(int percent) => percent is >= 0 and < 10000 ? percent * 10000 : 0;
+        return line is <= 0 or >= 10000 ? null : new CdrSpacing(Em(character), Em(word), Em(line), Em(before), Em(after), 0);
+    }
+
     /// <summary>A count, capped so the entries fit in what is left.</summary>
     private static int Count(ref CdrData data, int entrySize) => (int)Math.Min(data.U32(), (uint)(data.Remaining / Math.Max(1, entrySize)));
 

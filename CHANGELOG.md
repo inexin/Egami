@@ -20,15 +20,16 @@ CorelDRAW drawings.
   `VectorPasswordException`.
 - `VectorFormat.Odg` registers drawings as an image format: `Raster.Load` draws the page `Frames` picks at
   `VectorDecodeOptions.Dpi`.
-- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 7 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
+- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 3 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
   X5 ZIPs and the X6 and later ZIPs with their data streams, compressed lists inflated (`VectorDrawingKind.Cdr`). Pages draw
   their layers, groups and transforms; rectangles with corners, ellipses, arcs, pies, curves, polygons, stars and B-splines;
   uniform, fountain (linear, radial, conical, square), two-colour and bitmap pattern fills and uniform transparency;
   outlines with dashes, caps, joins and arrowheads; bitmaps clipped to their outline; artistic and paragraph text with fonts, code pages, styles, sizes, alignment,
   spacing, character outlines, linked frames and text fitted to a path; and the thumbnail. Colours convert from
   RGB, CMYK (through colour management, the file's profile or FOGRA39), grey, HSB, HLS, YIQ and Lab; a palette colour without
-  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 1 to 6 files throw an
-  `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
+  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 3 to 6 files are read
+  from their older records (16-bit coordinates, looks and text kept in the object, BMP bitmaps), and master page layers draw on
+  every page that lists them; CorelDRAW 1 and 2 files throw an `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
 - CMX files (`.cmx`, Corel Presentation Exchange) load with `VectorDrawing.Load` too (`VectorDrawingKind.Cmx`): 16-bit and
   32-bit, little- and big-endian, and CorelDRAW 7's packed clip art (`CDRX`). Pages draw their layers and groups,
   rectangles, ellipses, arcs and curves, uniform, fountain, two-colour and bitmap fills, a uniform transparency lens,

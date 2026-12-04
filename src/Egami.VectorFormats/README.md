@@ -1,6 +1,6 @@
 # Egami.VectorFormats
 
-Egami.VectorFormats reads vector drawings from other programs. This preview reads OpenDocument drawings, CorelDRAW drawings (CorelDRAW 7 to 2024) and CMX files.
+Egami.VectorFormats reads vector drawings from other programs. This preview reads OpenDocument drawings, CorelDRAW drawings (CorelDRAW 3 to 2024) and CMX files.
 
 - Reads LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, password-protected ones too (AES and
   Blowfish, PBKDF2 and Argon2id keys).

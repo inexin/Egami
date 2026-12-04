@@ -2,7 +2,7 @@
 
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
 OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
-CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 7 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
+CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 3 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
 stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size.
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
