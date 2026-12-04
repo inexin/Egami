@@ -141,6 +141,11 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- Lossy JPEG XL from effort 8 codes thin curves as splines: dark or light lines in the image (found as ridges of the
+  brightness, after Steger) are traced, laid through control points as the centripetal Catmull-Rom splines the format draws,
+  their color and width fitted along them, and taken out of the image before VarDCT when the blocks they cross save more than
+  the splines cost. Line art, sketches and wires over sky come out 7 to 32 % smaller at the same Butteraugli distance;
+  photos, where splines rarely pay, are unchanged. Efforts 1 to 7 write the same files as before.
 - `JxlWriterOptions.GainMap` writes an HDR raster to JPEG XL with a gain map to its SDR rendition: the raster stays the base
   image, written as without the option, and `GainMap.Create`'s math, the other way round (`GainMapInfo.BaseRenditionIsHdr`),
   makes a map down to its BT.2390 tone map, stored in a jhgm box with the SDR rendition's color encoding. `GainMapOptions`
