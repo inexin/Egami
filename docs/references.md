@@ -185,6 +185,10 @@ ICU4C's dictionary break engines and ICU4X's segmenter (both Unicode License v3)
 as data (`tools/make-word-dictionaries.py`; notices in THIRD-PARTY-NOTICES.md). libthai and its dictionary (LGPL-2.1) are
 never read.
 
+For sentence boundaries, UAX #29's sentence rules (SB1 to SB998) are the reference, with the UCD's SentenceBreakProperty.txt as
+data and SentenceBreakTest.txt as the conformance test (`tools/make-unicode-tables.py`). ICU4C and ICU4X (Unicode License v3)
+may be read for behaviour only.
+
 For OCR (2.12), Egami ships no engine. The hOCR 1.2 specification (kba/hocr-spec) and the Library of Congress ALTO schemas
 (versions 2 to 4) are the references for the readers and writers. Tesseract (Apache-2.0) runs only as an outside program, through
 `CommandOcrEngine` or the samples; Windows.Media.Ocr and Azure AI Document Intelligence are used through their public APIs in the

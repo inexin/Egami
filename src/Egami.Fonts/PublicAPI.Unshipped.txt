@@ -214,3 +214,10 @@ static Egami.Fonts.WebFontWriter.Write(System.ReadOnlyMemory<byte> data, Egami.F
 ~override Egami.Fonts.Layout.TextCombine.ToString() -> string
 Egami.Fonts.FontsTracing
 const Egami.Fonts.FontsTracing.SourceName = "Egami.Fonts" -> string!
+Egami.Fonts.Unicode.SentenceEnumerator
+Egami.Fonts.Unicode.SentenceEnumerator.Current.get -> Egami.Fonts.Unicode.TextSegment
+Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator() -> Egami.Fonts.Unicode.SentenceEnumerator
+Egami.Fonts.Unicode.SentenceEnumerator.MoveNext() -> bool
+Egami.Fonts.Unicode.SentenceEnumerator.SentenceEnumerator() -> void
+static Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan<char> text, int index) -> bool
+static Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan<char> text) -> Egami.Fonts.Unicode.SentenceEnumerator

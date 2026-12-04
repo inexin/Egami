@@ -6,7 +6,7 @@ using Egami.Fonts.Layout.WordBreaking;
 
 namespace Egami.Fonts.Unicode;
 
-/// <summary>A range of UTF-16 units: a grapheme cluster, a word or a run.</summary>
+/// <summary>A range of UTF-16 units: a grapheme cluster, a word, a sentence or a run.</summary>
 /// <param name="Start">The index of the first UTF-16 unit.</param>
 /// <param name="Length">The number of UTF-16 units.</param>
 /// <example>
@@ -19,8 +19,8 @@ public readonly record struct TextSegment(int Start, int Length)
 }
 
 /// <summary>
-/// Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character) and words, with Unicode's default
-/// rules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.
+/// Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character), words and sentences, with
+/// Unicode's default rules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.
 /// </summary>
 /// <remarks>Unpaired surrogates count as one character each. Enumerators walk the text once and allocate nothing.</remarks>
 /// <example>
@@ -62,6 +62,19 @@ public static class TextSegmenter
         return new DictionaryWordEnumerator(text, set.IsEmpty ? null : set);
     }
 
+    /// <summary>
+    /// Enumerates the sentences of a text with Unicode's default sentence rules: each sentence runs to the start of the next, so it
+    /// keeps its closing punctuation, the spaces after it and a paragraph separator that ends it.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>An enumerator of the sentences in order.</returns>
+    /// <remarks>The default rules know no abbreviations: "Mr. Smith" breaks after "Mr. ", while "e.g. the" does not, because a
+    /// lowercase letter follows.</remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentences"/>
+    /// </example>
+    public static SentenceEnumerator Sentences(ReadOnlySpan<char> text) => new(text);
+
     /// <summary>Gets whether an index is an extended grapheme cluster boundary.</summary>
     /// <param name="text">The text.</param>
     /// <param name="index">An index from 0 to the text's length.</param>
@@ -97,6 +110,154 @@ public static class TextSegmenter
         }
 
         return boundary == index;
+    }
+
+    /// <summary>Gets whether an index is a sentence boundary.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="index">An index from 0 to the text's length.</param>
+    /// <returns><see langword="true"/> at the start and end of the text and between sentences.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or past the end.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentences"/>
+    /// </example>
+    public static bool IsSentenceBoundary(ReadOnlySpan<char> text, int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, text.Length);
+        if (index == 0 || index == text.Length)
+        {
+            return true;
+        }
+
+        // A sentence always ends after a paragraph separator (rule SB4) except between CR and LF, so the walk can start just
+        // after the last one.
+        int start = index;
+        while (start > 0)
+        {
+            int cp = CodePointBefore(text, start, out int size);
+            SentenceBreak s = UnicodeData.SentenceBreakOf(cp);
+            if (s is SentenceBreak.Sep or SentenceBreak.LF || (s == SentenceBreak.CR && text[start] != '\n'))
+            {
+                break;
+            }
+
+            start -= size;
+        }
+
+        SentenceState state = default;
+        state.LookAhead = -1;
+        int boundary = start;
+        while (boundary < index)
+        {
+            boundary = NextSentenceBoundary(text, boundary, ref state);
+        }
+
+        return boundary == index;
+    }
+
+    /// <summary>
+    /// The next sentence boundary after <paramref name="start"/>, which must be a boundary; <paramref name="state"/> holds the walk
+    /// over every code point before <paramref name="start"/> (default at the start of the text or after a paragraph separator) and
+    /// is carried to the boundary returned.
+    /// </summary>
+    internal static int NextSentenceBoundary(ReadOnlySpan<char> text, int start, ref SentenceState state)
+    {
+        if (start >= text.Length)
+        {
+            return text.Length;
+        }
+
+        int cp = CodePointAt(text, start, out int size);
+        state.Advance(UnicodeData.SentenceBreakOf(cp));
+        int pos = start + size;
+        while (pos < text.Length)
+        {
+            cp = CodePointAt(text, pos, out size);
+            SentenceBreak cur = UnicodeData.SentenceBreakOf(cp);
+            if (IsSentenceBreak(text, pos, ref state, cur))
+            {
+                return pos;
+            }
+
+            state.Advance(cur);
+            pos += size;
+        }
+
+        return text.Length;
+    }
+
+    /// <summary>Whether rules SB3 to SB998 break before <paramref name="cur"/>, the class of the code point at <paramref name="pos"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsSentenceBreak(ReadOnlySpan<char> text, int pos, ref SentenceState state, SentenceBreak cur)
+    {
+        SentenceBreak raw = state.Raw;
+        if (raw is SentenceBreak.Sep or SentenceBreak.CR or SentenceBreak.LF)
+        {
+            return !(raw == SentenceBreak.CR && cur == SentenceBreak.LF); // SB3, SB4
+        }
+
+        if (cur is SentenceBreak.Extend or SentenceBreak.Format)
+        {
+            return false; // SB5
+        }
+
+        SentenceBreak p1 = state.Effective;
+        if (p1 == SentenceBreak.ATerm
+            && (cur == SentenceBreak.Numeric || cur == SentenceBreak.Upper && state.Previous is SentenceBreak.Upper or SentenceBreak.Lower))
+        {
+            return false; // SB6, SB7
+        }
+
+        return state.Sequence != TermSequence.None && IsTermBreak(text, pos, ref state, cur);
+    }
+
+    /// <summary>Rules SB8 to SB11, after a sentence terminator, its closing punctuation and its spaces.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsTermBreak(ReadOnlySpan<char> text, int pos, ref SentenceState state, SentenceBreak cur)
+    {
+        if (cur is SentenceBreak.SContinue or SentenceBreak.STerm or SentenceBreak.ATerm)
+        {
+            return false; // SB8a
+        }
+
+        if (cur is SentenceBreak.Sp or SentenceBreak.Sep or SentenceBreak.CR or SentenceBreak.LF
+            || cur == SentenceBreak.Close && state.Sequence == TermSequence.Term)
+        {
+            return false; // SB9, SB10
+        }
+
+        return !(state.ATermSequence && LowerFollows(text, pos, ref state)); // SB8, SB11
+    }
+
+    /// <summary>
+    /// Whether the first code point from <paramref name="pos"/> on that is OLetter, Upper, Lower, a paragraph separator or a
+    /// sentence terminator is Lower (rule SB8). The answer holds for every later index up to that code point, so it is kept in
+    /// <paramref name="state"/>: each part of the text is scanned once however long the run of closing punctuation and spaces.
+    /// </summary>
+    private static bool LowerFollows(ReadOnlySpan<char> text, int pos, ref SentenceState state)
+    {
+        if (state.LookAhead >= pos)
+        {
+            return state.LowerAhead;
+        }
+
+        while (pos < text.Length)
+        {
+            SentenceBreak s = UnicodeData.SentenceBreakOf(CodePointAt(text, pos, out int size));
+            if (s is SentenceBreak.OLetter or SentenceBreak.Upper or SentenceBreak.Lower or SentenceBreak.Sep or SentenceBreak.CR
+                or SentenceBreak.LF or SentenceBreak.STerm or SentenceBreak.ATerm)
+            {
+                state.LookAhead = pos;
+                state.LowerAhead = s == SentenceBreak.Lower;
+                return state.LowerAhead;
+            }
+
+            pos += size;
+        }
+
+        state.LookAhead = text.Length;
+        state.LowerAhead = false;
+        return false;
     }
 
     /// <summary>The next grapheme cluster boundary after <paramref name="start"/>, which must be a boundary.</summary>
@@ -474,6 +635,74 @@ public static class TextSegmenter
     }
 
     internal readonly record struct WordState(WordBreak Raw, WordBreak Effective, WordBreak Previous, bool HasEffective, int Regional);
+
+    /// <summary>Where the sentence walk stands after a terminator (rules SB8 to SB11).</summary>
+    internal enum TermSequence : byte
+    {
+        /// <summary>Not after a terminator.</summary>
+        None,
+
+        /// <summary>After a terminator and any closing punctuation.</summary>
+        Term,
+
+        /// <summary>After a terminator, any closing punctuation and one or more spaces.</summary>
+        Space,
+    }
+
+    /// <summary>
+    /// The sentence walk's state: the last code point's class, the last two classes after rule SB5 (Other before the text), where
+    /// the walk stands after a terminator, and the cached look-ahead of rule SB8.
+    /// </summary>
+    internal struct SentenceState
+    {
+        public SentenceBreak Raw;
+        public SentenceBreak Effective;
+        public SentenceBreak Previous;
+        public bool HasEffective;
+        public TermSequence Sequence;
+
+        /// <summary>Whether the terminator of <see cref="Sequence"/> is ATerm.</summary>
+        public bool ATermSequence;
+
+        /// <summary>Whether the code point at <see cref="LookAhead"/> is Lower.</summary>
+        public bool LowerAhead;
+
+        /// <summary>The index rule SB8's look-ahead stopped at; the text's length when it found nothing; -1 before the first.</summary>
+        public int LookAhead;
+
+        /// <summary>Takes a code point's class into the state; rule SB5 folds Extend and Format into what precedes them, except at
+        /// the start of the text and after a paragraph separator.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Advance(SentenceBreak cur)
+        {
+            Raw = cur;
+            if (cur is SentenceBreak.Extend or SentenceBreak.Format && HasEffective
+                && Effective is not (SentenceBreak.Sep or SentenceBreak.CR or SentenceBreak.LF))
+            {
+                return;
+            }
+
+            Previous = HasEffective ? Effective : SentenceBreak.Other;
+            Effective = cur;
+            HasEffective = true;
+            switch (cur)
+            {
+                case SentenceBreak.STerm:
+                case SentenceBreak.ATerm:
+                    Sequence = TermSequence.Term;
+                    ATermSequence = cur == SentenceBreak.ATerm;
+                    break;
+                case SentenceBreak.Close when Sequence == TermSequence.Term:
+                    break;
+                case SentenceBreak.Sp when Sequence != TermSequence.None:
+                    Sequence = TermSequence.Space;
+                    break;
+                default:
+                    Sequence = TermSequence.None;
+                    break;
+            }
+        }
+    }
 }
 
 /// <summary>Enumerates extended grapheme clusters; get one from <see cref="TextSegmenter.Graphemes(ReadOnlySpan{char})"/>.</summary>
@@ -509,6 +738,48 @@ public ref struct GraphemeEnumerator
         }
 
         int end = TextSegmenter.NextGraphemeBoundary(_text, _next);
+        Current = new TextSegment(_next, end - _next);
+        _next = end;
+        return true;
+    }
+}
+
+/// <summary>Enumerates sentences; get one from <see cref="TextSegmenter.Sentences(ReadOnlySpan{char})"/>.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentences"/>
+/// </example>
+public ref struct SentenceEnumerator
+{
+    private readonly ReadOnlySpan<char> _text;
+    private int _next;
+    private TextSegmenter.SentenceState _state;
+
+    internal SentenceEnumerator(ReadOnlySpan<char> text)
+    {
+        _text = text;
+        Current = default;
+        _next = 0;
+        _state = default;
+        _state.LookAhead = -1;
+    }
+
+    /// <summary>Gets the current sentence.</summary>
+    public TextSegment Current { get; private set; }
+
+    /// <summary>Returns this enumerator, for <c>foreach</c>.</summary>
+    /// <returns>This enumerator.</returns>
+    public readonly SentenceEnumerator GetEnumerator() => this;
+
+    /// <summary>Moves to the next sentence.</summary>
+    /// <returns><see langword="false"/> at the end of the text.</returns>
+    public bool MoveNext()
+    {
+        if (_next >= _text.Length)
+        {
+            return false;
+        }
+
+        int end = TextSegmenter.NextSentenceBoundary(_text, _next, ref _state);
         Current = new TextSegment(_next, end - _next);
         _next = end;
         return true;

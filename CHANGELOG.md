@@ -39,6 +39,8 @@ CorelDRAW drawings.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 
+- Sentence boundaries (UAX #29): `TextSegmenter.Sentences` enumerates sentences through a `SentenceEnumerator` that allocates
+  nothing, and `TextSegmenter.IsSentenceBoundary` checks one index. Unicode's SentenceBreakTest.txt passes in full.
 - Tracing on an activity source of its own, "Egami.Fonts" (`FontsTracing.SourceName`): each `Paragraph.Layout` is one
   `Egami.Fonts.Layout` activity, tagged with `egami.characters` and `egami.lines`. Nothing is started or allocated while nobody
   listens.

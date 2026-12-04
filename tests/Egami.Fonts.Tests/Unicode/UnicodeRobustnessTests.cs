@@ -54,6 +54,16 @@ public sealed class UnicodeRobustnessTests
             }
 
             Assert.Equal(text.Length, end);
+            end = 0;
+            foreach (TextSegment sentence in TextSegmenter.Sentences(text))
+            {
+                Assert.Equal(end, sentence.Start);
+                Assert.True(sentence.Length > 0);
+                Assert.True(TextSegmenter.IsSentenceBoundary(text, sentence.Start));
+                end = sentence.End;
+            }
+
+            Assert.Equal(text.Length, end);
 
             runs.Clear();
             ScriptItemizer.Itemize(text, runs);
