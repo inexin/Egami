@@ -386,7 +386,8 @@ read; several with no scale are ground control points and leave <code>Transform<
 whether a pixel is an area or a point (<code>GeoRasterSpace</code>). <code>Keys</code> holds every <code>GeoKey</code> (codes, numbers or text, by
 <code>GeoKeyType</code>), user-defined and private keys included, so nothing is lost; <code>GeoKeyIds</code> names the keys the standard defines, and
 <code>Crs</code> and <code>RasterSpace</code> read and write those keys. GDAL's <code>GDAL_NODATA</code> becomes <code>NoData</code> (NaN and infinities included), and
-<code>GDAL_METADATA</code> becomes <code>GdalMetadataItem</code> values in <code>GdalMetadata</code>.</p>
+<code>GDAL_METADATA</code> becomes <code>GdalMetadataItem</code> values in <code>GdalMetadata</code>. <a href="../guides/map-images.html">Map images</a> is a guide to using them, from code and from
+<code>egami info</code>.</p>
 <p>Egami has no EPSG database: codes are kept and written as they are, and <code>GeoCrs.FromEpsg</code> tells geographic codes (4001 to 4999)
 from projected ones by range; <code>GeoCrs.Geographic</code> and <code>GeoCrs.Projected</code> say it outright. A reduced-resolution page or COG
 overview without tags of its own gets its full page's reference, scaled to its size.</p>

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Map images | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Map images | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/map-images.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="map-images">Map images</h1>
+
+<p>A map image knows where it lies on the Earth: an elevation model, an aerial photo, a scanned map or a satellite scene. Egami
+reads that placement from GeoTIFF tags and from world files, keeps it through the edits that keep the pixels' places, converts
+between pixels, map coordinates and latitude and longitude, and writes it back. The <a href="../formats/tiff.html#geotiff">TIFF page</a> is
+the reference for every type and option; this guide is about using them.</p>
+<h2 id="what-a-map-image-holds">What a map image holds</h2>
+<p><code>RasterMetadata.GeoReference</code> holds the placement, and <code>Raster.Probe</code> gives the same <code>GeoReference</code> in <code>RasterInfo</code> without
+decoding a pixel. It has three parts:</p>
+<ul>
+<li>The coordinate reference system (CRS), <code>GeoReference.Crs</code>: whether the map is projected (metres east and north) or geographic
+(longitude and latitude), and the EPSG codes that name it, such as 32633 for WGS 84 / UTM zone 33N. Egami keeps every code and
+GeoKey as the file has it, but has no EPSG database of its own.</li>
+<li>The map from pixels to the CRS's model coordinates: a <code>GeoTransform</code> of six numbers, or ground control points
+(<code>GeoTiePoint</code>s) that tie a few pixels to places.</li>
+<li>GDAL's extras: the no-data value (<code>NoData</code>) and GDAL's metadata items (<code>GdalMetadata</code>), such as band statistics, scale,
+offset and unit.</li>
+</ul>
+<p>A GeoTIFF holds all three. A world file (scan.tfw, photo.jgw, map.pgw) holds only the six numbers, so whoever reads it must know
+the CRS from elsewhere.</p>
+<h2 id="pixels-map-coordinates-and-latitude-and-longitude">Pixels, map coordinates and latitude and longitude</h2>
+<p>Pixel coordinates count from the image's top-left corner, as GDAL counts them: pixel (i, j) covers (i, j) to (i + 1, j + 1), so
+its centre is (i + 0.5, j + 0.5). <code>PixelToModel</code> and <code>ModelToPixel</code> convert either way and apply a PixelIsPoint raster's half
+pixel for you, and <code>ModelBounds</code> gives the extent. Ground control points without a transform are fitted by least squares.</p>
+<p><code>ToLatLong</code> and <code>FromLatLong</code> convert model coordinates to and from latitude and longitude for WGS 84 (EPSG:4326), Web Mercator
+(3857), WGS 84 UTM and ETRS89 UTM, with no datum shift. For any other CRS they return <code>null</code>; convert model coordinates with a
+projection library of your choice there. <code>SupportsLatLong</code> says which case you have.</p>
+<h2 id="editing-map-images">Editing map images</h2>
+<p>Crops, pads, resizes, flips, quarter turns and reduced or region loads keep every pixel where it lies: the transform changes
+with the pixels, so a cut-out still lies on the same ground. A free-angle rotation, a skew or a warp cannot be followed, so the
+placement is dropped and the chain reports <code>Operation.GeoReferenceDropped</code> (<a href="../diagnostics.html">Diagnostics</a>). Color, tone and
+filter operations leave it alone, though they change pixel values: an elevation model is no longer an elevation model after
+<code>AutoLevel</code>.</p>
+<h2 id="saving">Saving</h2>
+<p>TIFF is the one format that keeps the placement in the file. Saving to any other format drops it with <code>Save.MetadataDropped</code>,
+unless <code>WriterOptions.WriteWorldFile</code> writes a world file beside the image; saving a north-up raster to TIFF writes a tie point
+and pixel scale, and a turned or mirrored one a ModelTransformation. A load and save that changes nothing gives back the same
+tags, byte for byte.</p>
+<h2 id="from-the-command-line">From the command line</h2>
+<p><code>egami info</code> shows where a map image lies, from the header alone: the CRS, raster space, transform or ground control points,
+the model bounds, the latitude and longitude of the corners when the CRS is built in, the no-data value and how many GDAL items
+there are. <code>egami metadata show</code> also lists every GeoKey, ground control point and GDAL item.</p>
+<pre><code class="lang-sh">egami info dem.tif
+egami info &quot;tiles/*.tif&quot; --json
+egami metadata show dem.tif
+</code></pre>
+<pre><code class="lang-text">dem.tif: TIFF 256x256, gray 16-bit, metadata
+  geo            projected EPSG:32633, pixel is area, GeoTIFF 1.0, 3 keys
+  geo transform  origin 500000, 6600000; pixel 30 x -30
+  geo bounds     x 500000 to 507680, y 6592320 to 6600000
+  lat/long       upper-left (59.538349, 15.000000), lower-right (59.469313, 15.135525)
+</code></pre>
+<p>With <code>--json</code>, each file has a <code>geo</code> object (<code>null</code> when there is none): <code>modelType</code>, <code>rasterSpace</code>, the <code>crs</code> codes,
+citations and units, the stored <code>transform</code>, <code>geoTransform</code> (GDAL's six numbers in GDAL's order, counted from the top-left
+corner as <code>gdalinfo -json</code> gives them), <code>fitted</code>, <code>tiePoints</code>, <code>bounds</code>, <code>corners</code> (latitude and longitude of the four corners
+and the centre, or <code>null</code>), <code>noData</code> (a number, or <code>&quot;nan&quot;</code>, <code>&quot;inf&quot;</code> or <code>&quot;-inf&quot;</code>), <code>keyCount</code> and <code>gdalMetadataCount</code>.
+<code>metadata show --json</code> adds <code>keys</code> and <code>gdalMetadata</code>. The MCP server's <code>info</code> and <code>metadata_show</code> tools give the same JSON.</p>
+<h2 id="recipes">Recipes</h2>
+<h3 id="find-the-value-under-a-gps-position">Find the value under a GPS position</h3>
+<pre><code class="lang-csharp">// The elevation under a GPS position: latitude and longitude to model coordinates, then to the pixel that holds them.
+using Raster&lt;Gray16&gt; dem = Raster.Load&lt;Gray16&gt;(&quot;dem.tif&quot;);
+GeoReference geo = dem.Metadata.GeoReference!;
+GeoPoint model = geo.FromLatLong(59.5, 15.05)!.Value;
+GeoPoint pixel = geo.ModelToPixel(model.X, model.Y)!.Value;
+int x = (int)Math.Floor(pixel.X), y = (int)Math.Floor(pixel.Y);
+if (x &gt;= 0 &amp;&amp; y &gt;= 0 &amp;&amp; x &lt; dem.Width &amp;&amp; y &lt; dem.Height)
+{
+    Console.WriteLine($&quot;pixel ({x}, {y}) holds {dem.GetPixel(x, y).L} m&quot;);
+}
+</code></pre><h3 id="show-where-an-images-corners-lie">Show where an image's corners lie</h3>
+<pre><code class="lang-csharp">// Where the image's corners lie, from the header alone: Probe decodes no pixels.
+RasterInfo info = Raster.Probe(&quot;dem.tif&quot;);
+GeoReference geo = info.GeoReference!;
+foreach ((string name, double x, double y) in (ReadOnlySpan&lt;(string, double, double)&gt;)[(&quot;upper-left&quot;, 0, 0), (&quot;lower-right&quot;, info.Width, info.Height)])
+{
+    GeoPoint corner = geo.PixelToModel(x, y)!.Value;
+    string where = geo.ToLatLong(corner) is GeoLatLong latLong ? $&quot;{latLong.Latitude:F5}, {latLong.Longitude:F5}&quot; : &quot;(not a built-in CRS)&quot;;
+    Console.WriteLine($&quot;{name}: {corner.X}, {corner.Y} = {where}&quot;);
+}
+</code></pre><h3 id="cut-out-an-area-given-in-map-coordinates">Cut out an area given in map coordinates</h3>
+<pre><code class="lang-csharp">// Cut out a rectangle given in map coordinates: the pixels between its corners, which keep their place on the map.
+using Raster dem = Raster.Load(&quot;dem.tif&quot;);
+GeoReference geo = dem.Metadata.GeoReference!;
+GeoPoint topLeft = geo.ModelToPixel(500900, 6599100)!.Value, bottomRight = geo.ModelToPixel(503000, 6597000)!.Value;
+int left = (int)Math.Round(topLeft.X), top = (int)Math.Round(topLeft.Y);
+int right = (int)Math.Round(bottomRight.X), bottom = (int)Math.Round(bottomRight.Y);
+using Raster area = dem.Derive(ops =&gt; ops.Crop(left, top, right - left, bottom - top));
+area.Save(&quot;area.tif&quot;);
+</code></pre><h3 id="make-a-web-preview-with-a-world-file">Make a web preview with a world file</h3>
+<pre><code class="lang-csharp">// A small PNG for a web map, with a world file (dem-small.pgw) so a GIS still places it: PNG has no geo tags of its own.
+using Raster dem = Raster.Load(&quot;dem.tif&quot;, options: new ReaderOptions { MinimumSize = new Size(64, 64) });
+using Raster preview = dem.Derive(ops =&gt; ops.Resize(64, 64));
+preview.Save(&quot;dem-small.png&quot;, new WriterOptions { WriteWorldFile = true });
+</code></pre><h3 id="turn-a-scanned-map-with-a-world-file-into-a-geotiff">Turn a scanned map with a world file into a GeoTIFF</h3>
+<pre><code class="lang-csharp">// A scanned map that a world file places: load it with the sidecar, name the CRS the world file cannot carry, and save a
+// GeoTIFF that holds both.
+using Raster scan = Raster.Load(&quot;scan.jpg&quot;, options: new ReaderOptions { ReadWorldFile = true });
+GeoReference geo = scan.Metadata.GeoReference!;
+geo.Crs = GeoCrs.Projected(25833);
+scan.Save(&quot;scan.tif&quot;);
+</code></pre>
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/map-images.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -103,6 +103,7 @@ Options:
   --limit &lt;name=value,...&gt;       Safety limits for decoded frames, such as pixels=100M,memory=2GB (names: pixels, width, height, frames, memory, metadata). EGAMI_LIMITS sets them too.
   --progress &lt;file|-&gt;            Write progress to a file, or - for standard output: key=value lines as ffmpeg -progress writes them, or JSON with --progress-format json.
   --progress-format &lt;keys|json&gt;  How --progress writes: keys (the default, ffmpeg's key=value blocks) or json (one object per line).
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   -?, -h, --help                 Show help and usage information
   --version                      Show version information
 
@@ -174,6 +175,7 @@ Options:
   -f, --format &lt;text|json|csv|xml|ffprobe&gt;  How to write: text (the default), json, csv (packet and frame lists), xml (the json fields), or ffprobe (JSON with ffprobe's field names).
   --json                                    Write JSON (schema 1); the same as --format json.
   --csv                                     Write CSV; the same as --format csv.
+  --trace &lt;file.json&gt;                       Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="remux">remux</h2>
 <pre><code class="lang-text">Description:
@@ -197,6 +199,7 @@ Options:
   --fail-fast                    Stop at the first file that fails.
   --fragment &lt;length&gt;            Write fragmented MP4, for streaming and browsers' Media Source Extensions: fragments start at the first video keyframe after this long (2s without a value), or at every one with --fragment=keyframe. Give a length as --fragment=4s.
   --timecode &lt;HH:MM:SS:FF&gt;       QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="trim">trim</h2>
 <pre><code class="lang-text">Description:
@@ -223,6 +226,7 @@ Options:
   --duration &lt;time&gt;              How long the cut is, counted from --from, instead of --to.
   --smart                        Cut on the exact frame: encode again only the VP8, VP9 or AV1 frames from --from up to the next keyframe, matching the stream at its own quantizer, and copy every other packet. Audio is cut at the sample where the container can say so (PCM, MP4, Matroska Opus).
   --reencode                     Cut on the exact frame by encoding the whole cut's video again, with the same codec at the source's quantizer.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="concat">concat</h2>
 <pre><code class="lang-text">Description:
@@ -244,6 +248,7 @@ Options:
   -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
   --in-place                     Allow outputs to replace their inputs.
   --fail-fast                    Stop at the first file that fails.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="segment">segment</h2>
 <pre><code class="lang-text">Description:
@@ -274,6 +279,7 @@ Options:
   --exact                        With --scenes: start every part on its scene's first frame, by smart cut (trim --smart): only the frames from there up to the next keyframe are encoded again.
   --hls                          Write HLS: CMAF segments of the audio and video tracks into the folder -o names, with master.m3u8 and a playlist a track. --every sets the segment length (6s by default).
   --dash                         Write DASH: the same CMAF segments with manifest.mpd; give it with --hls for both from one set of segments.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="timestamps">timestamps</h2>
 <pre><code class="lang-text">Description:
@@ -299,6 +305,7 @@ Options:
   --rate &lt;fps&gt;                   Re-time video packets to a constant frame rate in presentation order, such as 25 or 30000/1001; audio stays as it is.
   --fix                          Repair duplicated or out-of-order timestamps and missing durations: decode order, strictly increasing times per track (subtitle cues may start together), durations from the frame rate or the next packet.
   --start-at-zero                Move every track by the same amount so the earliest packet starts at 0.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="extract">extract</h2>
 <pre><code class="lang-text">Description:
@@ -322,6 +329,7 @@ Options:
   --fail-fast                    Stop at the first file that fails.
   --attachment &lt;name|index|all&gt;  Write attachments as files instead of a track: by name, by index counted from 0, or all.
   --cover                        Write the cover art as a file instead of a track.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="embed">embed</h2>
 <pre><code class="lang-text">Description:
@@ -349,6 +357,7 @@ Options:
   --language &lt;track=language&gt;    Set an output track's language, such as 2=eng or a:0=nor.
   --name &lt;track=name&gt;            Set an output track's name, such as s:0=Commentary.
   --default &lt;track&gt;              Make an output track the default one of its kind; the others of that kind are not.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="metadata">metadata</h2>
 <pre><code class="lang-text">Description:
@@ -376,6 +385,7 @@ Options:
   --remove &lt;KEY&gt;                 Remove a file tag; repeat it for more.
   --chapter &lt;start[-end]=title&gt;  Add a chapter, such as 1:30-2:45=Intro or 90=Part two; repeat it for more.
   --timecode &lt;HH:MM:SS:FF&gt;       QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="subs">subs</h2>
 <pre><code class="lang-text">Description:
@@ -385,6 +395,7 @@ Usage:
   egami-video subs [command] [options]
 
 Options:
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Commands:
   convert &lt;inputs&gt;  Write subtitle files in another format (SRT, WebVTT, ASS), optionally cut to a time range, sorted or with overlaps fixed. What the target cannot hold is reported once per kind.
@@ -420,6 +431,7 @@ Options:
   --rebase                       Move the cues so --from becomes 0, as trim does to a video.
   --sort                         Put the cues in time order.
   --fix-overlaps                 Sort, and end each cue when the next one on its layer starts, so lines never show at once by accident.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-shift">subs shift</h3>
 <pre><code class="lang-text">Description:
@@ -445,6 +457,7 @@ Options:
   --by &lt;time&gt;                    Move every cue: positive to show later, negative to show sooner, such as 2.5, -1:30 or -500ms.
   --scale &lt;factor&gt;               Multiply every time first, such as 1001/1000 or 0.96.
   --fps &lt;from:to&gt;                Retime for a frame rate change first, such as 23.976:25 for a film sped up to 25 fps.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-sync">subs sync</h3>
 <pre><code class="lang-text">Description:
@@ -468,6 +481,7 @@ Options:
   --in-place                         Replace each input with its changed file when there is no -o, or allow -o to name an input.
   --fail-fast                        Stop at the first file that fails.
   --map &lt;subtitle=video&gt; (REQUIRED)  A time in the subtitles and where it should be in the video, such as 1:02.5=1:04; give two, far apart, to fix a speed difference too.
+  --trace &lt;file.json&gt;                Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-extract">subs extract</h3>
 <pre><code class="lang-text">Description:
@@ -491,6 +505,7 @@ Options:
   --bom                          Start the written files with a UTF-8 byte order mark.
   --crlf                         End lines with CR LF, as Windows tools write them, instead of LF.
   --in-place                     Allow outputs to replace their inputs.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-embed">subs embed</h3>
 <pre><code class="lang-text">Description:
@@ -518,6 +533,7 @@ Options:
   --replace                           Leave out the input's own subtitle tracks.
   --encoding &lt;name&gt;                   Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
   --strict                            Fail on a malformed file instead of repairing it with a warning.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-burn">subs burn</h3>
 <pre><code class="lang-text">Description:
@@ -553,6 +569,7 @@ Options:
   --strict                              Fail on a malformed subtitle file instead of repairing it with a warning.
   -an, --no-audio                       Leave out the audio tracks.
   -sn, --no-subtitles                   Leave out the subtitle tracks, which are copied as they are by default.
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="frames">frames</h2>
 <pre><code class="lang-text">Description:
@@ -584,6 +601,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="encode">encode</h2>
 <pre><code class="lang-text">Description:
@@ -625,6 +643,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="run">run</h2>
 <pre><code class="lang-text">Description:
@@ -669,6 +688,7 @@ Options:
   -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 for one per processor.
   --in-place                            Allow outputs to replace their inputs.
   --fail-fast                           Stop at the first file that fails.
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Additional Arguments:
   Arguments passed to the application that is being run.
@@ -695,6 +715,7 @@ Options:
   --fail-fast                    Stop at the first file that fails.
   -s, --size &lt;size&gt;              The thumbnail's size in egami's size syntax: 320x, x180, 320x180 (fits inside), 50%.
   --at &lt;time&gt;                    Take the frame shown at this time (seconds, [HH:]MM:SS[.mmm] or #frame) instead of choosing one.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="scenes">scenes</h2>
 <pre><code class="lang-text">Description:
@@ -725,6 +746,7 @@ Options:
   --series &lt;file.csv&gt;                    Also write every frame's change score to this CSV file.
   --json                                 Write the scenes as JSON.
   --csv                                  Write the scenes as CSV, one row per scene.
+  --trace &lt;file.json&gt;                    Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="analyze">analyze</h2>
 <pre><code class="lang-text">Description:
@@ -768,6 +790,7 @@ Options:
   --dup-hi &lt;n&gt;                   The block difference no 8x8 block may pass, as mpdecimate's hi. Default 768.
   --dup-lo &lt;n&gt;                   The block difference only --dup-frac of blocks may pass, as mpdecimate's lo. Default 320.
   --dup-frac &lt;0-1&gt;               The share of blocks that may pass --dup-lo, as mpdecimate's frac. Default 0.33.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="waveform">waveform</h2>
 <pre><code class="lang-text">Description:
@@ -797,6 +820,7 @@ Options:
   --rms-color &lt;color|none&gt;       The color of the RMS band inside the outline, or none. Default a light blue.
   --background &lt;color&gt;           The background color. Default transparent, or dark gray with --legend.
   --legend                       Add a time axis and level labels around the picture.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="spectrum">spectrum</h2>
 <pre><code class="lang-text">Description:
@@ -827,6 +851,7 @@ Options:
   --channels &lt;mixed|stacked&gt;     mixed (the default) shows the mix of every channel; stacked gives each its own strip. [default: mixed]
   --colors &lt;magma|gray&gt;          The color map: magma (the default) or gray. [default: magma]
   --legend                       Add a time axis and frequency labels around the picture.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="generate">generate</h2>
 <pre><code class="lang-text">Description:
@@ -861,6 +886,7 @@ Options:
   -c, --codec &lt;codec&gt;            The video codec: mjpeg (the default), vp8, vp9 or raw (the default for y4m).
   --audio-codec &lt;codec&gt;          The audio codec: flac, pcm or opus; by default Opus in WebM and .opus, PCM in WAV and AVI, and FLAC otherwise.
   --quality &lt;0-100&gt;              The video quality from 0 to 100.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="sheet">sheet</h2>
 <pre><code class="lang-text">Description:
@@ -886,6 +912,7 @@ Options:
   --width &lt;pixels&gt;               The sheet's width in pixels; the tiles share it and keep the video's shape. [default: 1280]
   --timestamps                   Write each frame's time under it.
   --title                        Write the file's name, length, size and codec above the frames.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="animate">animate</h2>
 <pre><code class="lang-text">Description:
@@ -913,6 +940,7 @@ Options:
   --to &lt;time&gt;                    End at this time; the end of the video by default.
   --loop &lt;count&gt;                 How many times the animation plays; 0 (the default) loops forever.
   --lossless                     Write lossless WebP.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="hash">hash</h2>
 <pre><code class="lang-text">Description:
@@ -939,6 +967,7 @@ Options:
   --json                         Write JSON; the same as --format json.
   --csv                          Write CSV; the same as --format csv.
   -o, --output &lt;file&gt;            Write the hashes to this file instead of standard output.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="compare">compare</h2>
 <pre><code class="lang-text">Description:
@@ -966,6 +995,7 @@ Options:
   -f, --format &lt;text|json|csv&gt;   How to write: text (the default), json or csv.
   --json                         Write JSON; the same as --format json.
   --csv                          Write CSV; the same as --format csv.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="verify">verify</h2>
 <pre><code class="lang-text">Description:
@@ -982,6 +1012,7 @@ Options:
   -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
   --fail-fast                    Stop at the first file that fails.
   --json                         Write the results as JSON.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="audio">audio</h2>
 <pre><code class="lang-text">Description:
@@ -1018,6 +1049,7 @@ Options:
   --normalize &lt;target&gt;                  Bring the loudness to a target in two passes: ebu (-23 LUFS), atsc (-24), streaming (-14), podcast (-16) or a number of LUFS.
   --trim-silence                        Cut the silence at the start and the end (audio files only: it would put the sound out of step with video).
   --af &lt;filters&gt;                        Audio filters in ffmpeg's -af syntax: volume, afade, atempo, adelay, apad, atrim, asetpts, highpass, lowpass, bandpass, bandreject, allpass, equalizer, bass, lowshelf, treble, highshelf, acompressor, agate, alimiter, loudnorm, silenceremove.
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="join">join</h2>
 <pre><code class="lang-text">Description:
@@ -1045,6 +1077,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="fade">fade</h2>
 <pre><code class="lang-text">Description:
@@ -1074,6 +1107,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="overlay">overlay</h2>
 <pre><code class="lang-text">Description:
@@ -1114,6 +1148,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="pip">pip</h2>
 <pre><code class="lang-text">Description:
@@ -1151,6 +1186,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="stack">stack</h2>
 <pre><code class="lang-text">Description:
@@ -1182,6 +1218,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="speed">speed</h2>
 <pre><code class="lang-text">Description:
@@ -1210,6 +1247,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="reverse">reverse</h2>
 <pre><code class="lang-text">Description:
@@ -1236,6 +1274,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="loop">loop</h2>
 <pre><code class="lang-text">Description:
@@ -1263,6 +1302,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="freeze">freeze</h2>
 <pre><code class="lang-text">Description:
@@ -1291,6 +1331,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="slideshow">slideshow</h2>
 <pre><code class="lang-text">Description:
@@ -1321,6 +1362,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="stabilize">stabilize</h2>
 <pre><code class="lang-text">Description:
@@ -1352,6 +1394,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="edit">edit</h2>
 <pre><code class="lang-text">Description:
@@ -1378,6 +1421,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="formats">formats</h2>
 <pre><code class="lang-text">Description:
@@ -1388,6 +1432,7 @@ Usage:
 
 Options:
   --json                         Write JSON instead of text.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="hwprobe">hwprobe</h2>
 <pre><code class="lang-text">Description:
@@ -1398,6 +1443,7 @@ Usage:
 
 Options:
   --json                         Write JSON instead of text.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="ffmpeg">ffmpeg</h2>
 <pre><code class="lang-text">Description:
@@ -1411,6 +1457,7 @@ Arguments:
 
 Options:
   --explain                      Print the egami-video command the line stands for, and stop.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Additional Arguments:
   Arguments passed to the application that is being run.
@@ -1427,6 +1474,7 @@ Arguments:
 
 Options:
   --explain                      Print the egami-video command the line stands for, and stop.
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Additional Arguments:
   Arguments passed to the application that is being run.
@@ -1441,6 +1489,7 @@ Usage:
 Options:
   --allow &lt;folder&gt;               A folder the tools may read and write, besides the folders the assistant opened; give it once per folder. With neither, the working folder.
   --max-inputs &lt;count&gt;           The most files one tool call may take; 1000 by default. [default: 1000]
+  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 
 </article>

@@ -22522,6 +22522,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "articles/guides/map-images.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/map-images.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "articles/guides/memory-and-threading.md",
       "output": {
         ".html": {
