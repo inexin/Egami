@@ -338,13 +338,19 @@ Editors and selectable text build on four queries, all read-only and safe from a
   surrounding text gives the edge, as browsers resolve it.
 - `GetCaret` says where to draw a `Caret`: its primary `CaretLine`, and at a bidi boundary a secondary one at the other
   direction's edge. Inside a ligature, carets use the font's GDEF caret values, or split the ligature evenly by grapheme.
-- `MoveCaret` steps by `CaretMove`: grapheme, word, line start and end, paragraph start and end, and line up and down keeping
-  a preferred x across short lines.
+- `MoveCaret` steps by `CaretMove`: grapheme, word, sentence, line start and end, paragraph start and end, and line up and
+  down keeping a preferred x across short lines.
 - `GetSelectionRects` covers a range with rectangles, one per visually contiguous piece on each line, as tall as the line box
-  or, with `SelectionHeight.Tight`, the fonts' ascent and descent. `GetWordBoundary` and `GetLineBoundary` give the word and
-  line around an index.
+  or, with `SelectionHeight.Tight`, the fonts' ascent and descent. `GetWordBoundary`, `GetSentenceBoundary` and `GetLineBoundary` give
+  the word, sentence and line around an index.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#carets)]
+
+Sentences follow Unicode's default rules unless `ParagraphStyle.SentenceAbbreviations` lists abbreviations that do not end
+one, such as `SentenceAbbreviations.ForLanguage("en")`; it changes no line breaks, only `GetSentenceBoundary` and the
+`CaretMove.NextSentence` and `PreviousSentence` moves.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#sentence-carets)]
 
 Hit tests, carets and selection rectangles equal Chromium's (`caretPositionFromPoint`, collapsed ranges and
 `Range.getClientRects`) on Latin with ligatures, mixed bidi, Arabic, a right-to-left paragraph, emoji, hard breaks and a

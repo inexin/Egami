@@ -60,6 +60,7 @@ Licenses were checked on 2026-10-07 (the HEVC libraries on 2026-10-15, the barco
 | [VTracer](https://github.com/visioncortex/vtracer) | Rust | MIT | Colour tracing options and behaviour (speckle filter, corner threshold, presets); its CLI is a speed gate | 2.6.6 |
 | [ICU4C](https://github.com/unicode-org/icu) (dictionary break engines, `dictbe.cpp`) | C++ | Unicode License v3 | How Thai, Lao, Khmer and Myanmar runs are split into words by maximal matching with look-ahead, as browsers break them; read for behaviour (2.8.5 Q3). A close translation gets a THIRD-PARTY-NOTICES entry. Its word lists (`icu4c/source/data/brkitr/dictionaries`) ship as data under their own licences | 2.8.5 |
 | [ICU4X segmenter](https://github.com/unicode-org/icu4x/tree/main/components/segmenter) | Rust | Unicode License v3 | Dictionary word and line segmentation for the same scripts; read for behaviour (2.8.5 Q3) | 2.8.5 |
+| [Unicode CLDR](https://github.com/unicode-org/cldr) (`common/segments`) | XML data | Unicode License v3 | The sentence break suppressions (abbreviations such as "Mr." and "z. B.") of seven languages, shipped as data by `tools/make-sentence-abbreviations.py` (notice in THIRD-PARTY-NOTICES.md) | Sentence boundaries |
 | [Apache Batik](https://xmlgraphics.apache.org/batik/) | Java | Apache 2.0 | Read for behaviour only, never translated: how a complete SVG 1.1 implementation runs SMIL timing (interval lists, syncbase and repeat dependencies, `min` and `max`) and animation values. The only SVG renderer whose source may be read for SVG animation; browser engines (Blink, WebKit, Gecko) and librsvg are never read, and Chromium only runs as a black box for the animation gate | 2.10.1 |
 
 Specifications, textbooks and papers are always fine.
@@ -187,7 +188,10 @@ never read.
 
 For sentence boundaries, UAX #29's sentence rules (SB1 to SB998) are the reference, with the UCD's SentenceBreakProperty.txt as
 data and SentenceBreakTest.txt as the conformance test (`tools/make-unicode-tables.py`). ICU4C and ICU4X (Unicode License v3)
-may be read for behaviour only.
+may be read for behaviour only. The abbreviation lists are CLDR's sentence break suppressions (`common/segments/*.xml`, the
+"standard" lists of the SentenceBreak segmentation, CLDR 49; Unicode License v3), shipped as data by
+`tools/make-sentence-abbreviations.py`; the notice is in THIRD-PARTY-NOTICES.md. How they apply follows UTS #35 part 4
+(Segmentation exceptions) and the behaviour of ICU's FilteredBreakIterator, written without reading its code.
 
 For OCR (2.12), Egami ships no engine. The hOCR 1.2 specification (kba/hocr-spec) and the Library of Congress ALTO schemas
 (versions 2 to 4) are the references for the readers and writers. Tesseract (Apache-2.0) runs only as an outside program, through

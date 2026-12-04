@@ -221,3 +221,17 @@ Egami.Fonts.Unicode.SentenceEnumerator.MoveNext() -> bool
 Egami.Fonts.Unicode.SentenceEnumerator.SentenceEnumerator() -> void
 static Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan<char> text, int index) -> bool
 static Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan<char> text) -> Egami.Fonts.Unicode.SentenceEnumerator
+Egami.Fonts.Layout.CaretMove.NextSentence = 10 -> Egami.Fonts.Layout.CaretMove
+Egami.Fonts.Layout.CaretMove.PreviousSentence = 11 -> Egami.Fonts.Layout.CaretMove
+Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations.get -> Egami.Fonts.Unicode.SentenceAbbreviations?
+Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations.init -> void
+Egami.Fonts.Layout.TextLayout.GetSentenceBoundary(int index) -> Egami.Fonts.Unicode.TextSegment
+Egami.Fonts.Unicode.SentenceAbbreviations
+Egami.Fonts.Unicode.SentenceAbbreviations.Entries.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Fonts.Unicode.SentenceAbbreviations.With(System.Collections.Generic.IEnumerable<string!>! entries) -> Egami.Fonts.Unicode.SentenceAbbreviations!
+static Egami.Fonts.Unicode.SentenceAbbreviations.Create(System.Collections.Generic.IEnumerable<string!>! entries) -> Egami.Fonts.Unicode.SentenceAbbreviations!
+static Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage(string! languageTag) -> Egami.Fonts.Unicode.SentenceAbbreviations!
+static Egami.Fonts.Unicode.SentenceAbbreviations.Languages.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static Egami.Fonts.Unicode.SentenceAbbreviations.None.get -> Egami.Fonts.Unicode.SentenceAbbreviations!
+static Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan<char> text, int index, Egami.Fonts.Unicode.SentenceAbbreviations? abbreviations) -> bool
+static Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan<char> text, Egami.Fonts.Unicode.SentenceAbbreviations? abbreviations) -> Egami.Fonts.Unicode.SentenceEnumerator

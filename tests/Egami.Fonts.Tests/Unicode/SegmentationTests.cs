@@ -165,6 +165,159 @@ public sealed class SegmentationTests
         }
     }
 
+    [Theory]
+    [InlineData("en", "Mr. Smith is here. He left.", "Mr. Smith is here. |He left.")]
+    [InlineData("en", "Bring pens, paper, etc. Then go.", "Bring pens, paper, etc. |Then go.")]
+    [InlineData("en", "Bring pens, paper, Etc. Then go.", "Bring pens, paper, Etc. Then go.")]
+    [InlineData("en", "HMr. Smith", "HMr. |Smith")]
+    [InlineData("en", "Ask Mr.\nSmith", "Ask Mr.\n|Smith")]
+    [InlineData("en", "Ask (Mr.) Smith. Go", "Ask (Mr.) Smith. |Go")]
+    [InlineData("en-US", "Mr.  Smith", "Mr.  Smith")]
+    [InlineData("de", "Siehe Hr. Meier. Er kommt.", "Siehe Hr. Meier. |Er kommt.")]
+    [InlineData("de", "Viele Tiere, z. B. Katzen. Sie schlafen.", "Viele Tiere, z. B. Katzen. |Sie schlafen.")]
+    [InlineData("de-AT", "Nr. Fünf. Gut.", "Nr. Fünf. |Gut.")]
+    [InlineData("fr", "M. Dupont est là. Il part.", "M. Dupont est là. |Il part.")]
+    [InlineData("es", "La Sra. García vino. Se fue.", "La Sra. García vino. |Se fue.")]
+    [InlineData("ja", "Mr. Smith", "Mr. |Smith")]
+    public void AbbreviationsKeepSentencesTogether(string language, string text, string expected)
+    {
+        SentenceAbbreviations abbreviations = SentenceAbbreviations.ForLanguage(language);
+        Assert.Equal(expected, Split(text, abbreviations));
+    }
+
+    [Fact]
+    public void AnEntryWithSpacesKeepsItsInnerBoundary()
+    {
+        // "n. " is followed by an uppercase letter, a UAX #29 boundary; the entry "n. Chr." runs on past it, so it is dropped.
+        SentenceAbbreviations list = SentenceAbbreviations.Create(["n. Chr."]);
+        Assert.Equal("Im Jahr 9 n. Chr. Rom fiel.", Split("Im Jahr 9 n. Chr. Rom fiel.", list));
+        Assert.Equal("Ein n. |Bild.", Split("Ein n. Bild.", list));
+    }
+
+    [Fact]
+    public void CustomListsAndWith()
+    {
+        SentenceAbbreviations own = SentenceAbbreviations.Create(["Art.", "Para.", "Art."]);
+        Assert.Equal(["Art.", "Para."], own.Entries);
+        Assert.Equal("See Art. Five. |Done", Split("See Art. Five. Done", own));
+        Assert.Equal("See Art. |Five. |Done", Split("See Art. Five. Done", null));
+
+        SentenceAbbreviations english = SentenceAbbreviations.ForLanguage("en");
+        SentenceAbbreviations more = english.With(["Art."]);
+        Assert.Equal(english.Entries.Count + 1, more.Entries.Count);
+        Assert.DoesNotContain("Art.", english.Entries);
+        Assert.Equal("Mr. Art. Smith", Split("Mr. Art. Smith", more));
+
+        Assert.Throws<ArgumentNullException>(() => SentenceAbbreviations.Create(null!));
+        Assert.Throws<ArgumentException>(() => SentenceAbbreviations.Create([""]));
+        Assert.Throws<ArgumentNullException>(() => SentenceAbbreviations.ForLanguage(null!));
+    }
+
+    [Fact]
+    public void LanguagesFallBackToTheirBaseList()
+    {
+        Assert.Equal(["de", "en", "es", "fr", "it", "pt", "ru"], SentenceAbbreviations.Languages.Order());
+        Assert.Same(SentenceAbbreviations.ForLanguage("en"), SentenceAbbreviations.ForLanguage("en-GB"));
+        Assert.Same(SentenceAbbreviations.ForLanguage("en"), SentenceAbbreviations.ForLanguage("EN_us"));
+        Assert.Same(SentenceAbbreviations.ForLanguage("pt"), SentenceAbbreviations.ForLanguage("pt-Latn-BR"));
+        Assert.Same(SentenceAbbreviations.None, SentenceAbbreviations.ForLanguage("ja"));
+        Assert.Same(SentenceAbbreviations.None, SentenceAbbreviations.ForLanguage(""));
+        Assert.Empty(SentenceAbbreviations.None.Entries);
+        Assert.Equal(151, SentenceAbbreviations.ForLanguage("en").Entries.Count);
+        Assert.Equal(241, SentenceAbbreviations.ForLanguage("de").Entries.Count);
+        Assert.Contains("Mr.", SentenceAbbreviations.ForLanguage("en").Entries);
+    }
+
+    [Fact]
+    public void NoAbbreviationsGiveUax29Sentences()
+    {
+        foreach ((string text, List<int> expected, string line) in Cases("SentenceBreakTest.txt.gz"))
+        {
+            List<int> none = [0];
+            foreach (TextSegment s in TextSegmenter.Sentences(text, SentenceAbbreviations.None))
+            {
+                none.Add(s.End);
+            }
+
+            List<int> nulls = [0];
+            foreach (TextSegment s in TextSegmenter.Sentences(text, null))
+            {
+                nulls.Add(s.End);
+            }
+
+            Assert.True(none.SequenceEqual(expected) && nulls.SequenceEqual(expected), line);
+            for (int i = 0; i <= text.Length; i++)
+            {
+                Assert.Equal(expected.Contains(i), TextSegmenter.IsSentenceBoundary(text, i, SentenceAbbreviations.None));
+            }
+        }
+    }
+
+    [Fact]
+    public void AbbreviationBoundariesAgreeWithTheEnumerator()
+    {
+        string text = "Mr. Smith, Etc. and z. B. this. Hr. Meier!  Nr. 5? Mrs. Jones.\r\nMr.\nX. etc. Done";
+        foreach (string language in SentenceAbbreviations.Languages)
+        {
+            SentenceAbbreviations list = SentenceAbbreviations.ForLanguage(language);
+            HashSet<int> starts = [text.Length];
+            foreach (TextSegment s in TextSegmenter.Sentences(text, list))
+            {
+                starts.Add(s.Start);
+            }
+
+            for (int i = 0; i <= text.Length; i++)
+            {
+                Assert.Equal(starts.Contains(i), TextSegmenter.IsSentenceBoundary(text, i, list));
+            }
+        }
+    }
+
+    [Fact]
+    public void AbbreviationWalkAllocatesNothing()
+    {
+        string text = "Mr. Smith is here. How are you? \u201CFine.\u201D  e.g. this one.\r\nAnd Mrs. Jones! The end";
+        SentenceAbbreviations english = SentenceAbbreviations.ForLanguage("en");
+
+        int Count(SentenceAbbreviations? list)
+        {
+            int n = 0;
+            foreach (TextSegment s in TextSegmenter.Sentences(text, list))
+            {
+                n += s.Length;
+            }
+
+            return n + (TextSegmenter.IsSentenceBoundary(text, 13, list) ? 1 : 0);
+        }
+
+        Count(english);
+        foreach (SentenceAbbreviations? list in new[] { null, SentenceAbbreviations.None, english })
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            int count = Count(list);
+            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(text.Length, count);
+        }
+    }
+
+    private static string Split(string text, SentenceAbbreviations? abbreviations)
+    {
+        List<string> sentences = [];
+        List<int> starts = [];
+        foreach (TextSegment s in TextSegmenter.Sentences(text, abbreviations))
+        {
+            sentences.Add(text.Substring(s.Start, s.Length));
+            starts.Add(s.Start);
+        }
+
+        for (int i = 0; i <= text.Length; i++)
+        {
+            Assert.Equal(i == text.Length || starts.Contains(i), TextSegmenter.IsSentenceBoundary(text, i, abbreviations));
+        }
+
+        return string.Join('|', sentences);
+    }
+
     [Fact]
     public void EmptyTextHasNoSegments()
     {

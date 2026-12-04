@@ -81,6 +81,14 @@ public enum CaretMove
 
     /// <summary>To the line below, keeping the preferred x.</summary>
     LineDown = 9,
+
+    /// <summary>To the end of the sentence (UAX #29, with the paragraph's
+    /// <see cref="ParagraphStyle.SentenceAbbreviations"/>).</summary>
+    NextSentence = 10,
+
+    /// <summary>To the start of the sentence, or of the one before at a sentence's start (UAX #29, with the paragraph's
+    /// <see cref="ParagraphStyle.SentenceAbbreviations"/>).</summary>
+    PreviousSentence = 11,
 }
 
 /// <summary>How tall selection rectangles are.</summary>
@@ -258,6 +266,10 @@ public sealed partial class TextLayout
                 return new TextPosition(GetWordBoundary(Math.Min(index, Math.Max(0, text.Length - 1))) is TextSegment w && w.End > index ? w.End : text.Length);
             case CaretMove.PreviousWord:
                 return new TextPosition(index == 0 ? 0 : GetWordBoundary(index - 1).Start);
+            case CaretMove.NextSentence:
+                return new TextPosition(GetSentenceBoundary(Math.Min(index, Math.Max(0, text.Length - 1))) is TextSegment s && s.End > index ? s.End : text.Length);
+            case CaretMove.PreviousSentence:
+                return new TextPosition(index == 0 ? 0 : GetSentenceBoundary(index - 1).Start);
             case CaretMove.LineStart:
                 return Lines.Count == 0 ? new TextPosition(0) : new TextPosition(Lines[LineOf(position)].Start);
             case CaretMove.LineEnd:
@@ -388,6 +400,34 @@ public sealed partial class TextLayout
             }
 
             last = word;
+        }
+
+        return last;
+    }
+
+    /// <summary>Gets the sentence (UAX #29) holding an index, with its closing punctuation, the spaces after it and the break
+    /// that ends it; a boundary after one of the paragraph's <see cref="ParagraphStyle.SentenceAbbreviations"/> is
+    /// dropped.</summary>
+    /// <param name="index">A UTF-16 index; the end of the text gives the last sentence.</param>
+    /// <returns>The sentence.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or past the end of the text.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="sentence-carets"/>
+    /// </example>
+    public TextSegment GetSentenceBoundary(int index)
+    {
+        string text = Paragraph.Text;
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, text.Length);
+        TextSegment last = new(0, 0);
+        foreach (TextSegment sentence in TextSegmenter.Sentences(text, Paragraph.Style.SentenceAbbreviations))
+        {
+            if (index < sentence.End)
+            {
+                return sentence;
+            }
+
+            last = sentence;
         }
 
         return last;

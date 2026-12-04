@@ -170,6 +170,31 @@ public sealed class InteractionTests(ITestOutputHelper output)
     private static string Show(List<List<(float L, float R)>> lines) => string.Join(" / ", lines.Select(l => string.Join(" ", l.Select(m => $"{m.L:0.##}-{m.R:0.##}"))));
 
     [Fact]
+    public void CaretsMoveBySentence()
+    {
+        ParagraphStyle style = ParagraphTests.Style("NotoSans-Regular.ttf");
+        string text = "Mr. Smith is here. He waits! Done";
+        TextLayout plain = Paragraph.Create(text, style).Layout(90);
+        Assert.Equal(new TextSegment(0, 4), plain.GetSentenceBoundary(2));
+        Assert.Equal(4, plain.MoveCaret(new TextPosition(0), CaretMove.NextSentence).Index);
+
+        TextLayout layout = Paragraph.Create(text, style with { SentenceAbbreviations = SentenceAbbreviations.ForLanguage("en") }).Layout(90);
+        Assert.True(layout.Lines.Count >= 2);
+        Assert.Equal(new TextSegment(0, 19), layout.GetSentenceBoundary(2));
+        Assert.Equal(new TextSegment(0, 19), layout.GetSentenceBoundary(18));
+        Assert.Equal(new TextSegment(19, 10), layout.GetSentenceBoundary(19));
+        Assert.Equal(new TextSegment(29, 4), layout.GetSentenceBoundary(text.Length));
+        Assert.Equal(19, layout.MoveCaret(new TextPosition(0), CaretMove.NextSentence).Index);
+        Assert.Equal(29, layout.MoveCaret(new TextPosition(19), CaretMove.NextSentence).Index);
+        Assert.Equal(text.Length, layout.MoveCaret(new TextPosition(30), CaretMove.NextSentence).Index);
+        Assert.Equal(text.Length, layout.MoveCaret(new TextPosition(text.Length), CaretMove.NextSentence).Index);
+        Assert.Equal(19, layout.MoveCaret(new TextPosition(25), CaretMove.PreviousSentence).Index);
+        Assert.Equal(0, layout.MoveCaret(new TextPosition(19), CaretMove.PreviousSentence).Index);
+        Assert.Equal(0, layout.MoveCaret(new TextPosition(0), CaretMove.PreviousSentence).Index);
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetSentenceBoundary(text.Length + 1));
+    }
+
+    [Fact]
     public void CaretsMoveByGraphemeWordLineAndParagraph()
     {
         ParagraphStyle style = ParagraphTests.Style("NotoSans-Regular.ttf");

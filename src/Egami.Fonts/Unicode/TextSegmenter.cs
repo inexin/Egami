@@ -69,11 +69,26 @@ public static class TextSegmenter
     /// <param name="text">The text.</param>
     /// <returns>An enumerator of the sentences in order.</returns>
     /// <remarks>The default rules know no abbreviations: "Mr. Smith" breaks after "Mr. ", while "e.g. the" does not, because a
-    /// lowercase letter follows.</remarks>
+    /// lowercase letter follows. <see cref="Sentences(ReadOnlySpan{char}, SentenceAbbreviations)"/> keeps abbreviations
+    /// together.</remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentences"/>
     /// </example>
-    public static SentenceEnumerator Sentences(ReadOnlySpan<char> text) => new(text);
+    public static SentenceEnumerator Sentences(ReadOnlySpan<char> text) => new(text, null);
+
+    /// <summary>
+    /// Enumerates the sentences of a text as <see cref="Sentences(ReadOnlySpan{char})"/> does, except that a boundary after an
+    /// abbreviation in <paramref name="abbreviations"/> is dropped, so "Mr. Smith" stays in one sentence.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="abbreviations">The abbreviations, such as <see cref="SentenceAbbreviations.ForLanguage"/> gives; null or
+    /// <see cref="SentenceAbbreviations.None"/> for Unicode's default rules alone.</param>
+    /// <returns>An enumerator of the sentences in order.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentence-abbreviations"/>
+    /// </example>
+    public static SentenceEnumerator Sentences(ReadOnlySpan<char> text, SentenceAbbreviations? abbreviations) =>
+        new(text, abbreviations is { IsEmpty: false } ? abbreviations : null);
 
     /// <summary>Gets whether an index is an extended grapheme cluster boundary.</summary>
     /// <param name="text">The text.</param>
@@ -120,7 +135,20 @@ public static class TextSegmenter
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentences"/>
     /// </example>
-    public static bool IsSentenceBoundary(ReadOnlySpan<char> text, int index)
+    public static bool IsSentenceBoundary(ReadOnlySpan<char> text, int index) => IsSentenceBoundary(text, index, null);
+
+    /// <summary>Gets whether an index is a sentence boundary, as
+    /// <see cref="Sentences(ReadOnlySpan{char}, SentenceAbbreviations)"/> finds them.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="index">An index from 0 to the text's length.</param>
+    /// <param name="abbreviations">The abbreviations whose boundaries are dropped; null or
+    /// <see cref="SentenceAbbreviations.None"/> for Unicode's default rules alone.</param>
+    /// <returns><see langword="true"/> at the start and end of the text and between sentences.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or past the end.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentence-abbreviations"/>
+    /// </example>
+    public static bool IsSentenceBoundary(ReadOnlySpan<char> text, int index, SentenceAbbreviations? abbreviations)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(index, text.Length);
@@ -129,8 +157,8 @@ public static class TextSegmenter
             return true;
         }
 
-        // A sentence always ends after a paragraph separator (rule SB4) except between CR and LF, so the walk can start just
-        // after the last one.
+        // A sentence always ends after a paragraph separator (rule SB4) except between CR and LF, and no abbreviation drops that
+        // boundary, so the walk can start just after the last one.
         int start = index;
         while (start > 0)
         {
@@ -147,9 +175,14 @@ public static class TextSegmenter
         SentenceState state = default;
         state.LookAhead = -1;
         int boundary = start;
+        abbreviations = abbreviations is { IsEmpty: false } ? abbreviations : null;
         while (boundary < index)
         {
             boundary = NextSentenceBoundary(text, boundary, ref state);
+            if (abbreviations is not null)
+            {
+                boundary = SkipAbbreviations(text, boundary, ref state, abbreviations);
+            }
         }
 
         return boundary == index;
@@ -184,6 +217,18 @@ public static class TextSegmenter
         }
 
         return text.Length;
+    }
+
+    /// <summary>Moves past the boundaries <paramref name="abbreviations"/> drops, from <paramref name="boundary"/> on.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static int SkipAbbreviations(ReadOnlySpan<char> text, int boundary, ref SentenceState state, SentenceAbbreviations abbreviations)
+    {
+        while (boundary < text.Length && abbreviations.Suppresses(text, boundary))
+        {
+            boundary = NextSentenceBoundary(text, boundary, ref state);
+        }
+
+        return boundary;
     }
 
     /// <summary>Whether rules SB3 to SB998 break before <paramref name="cur"/>, the class of the code point at <paramref name="pos"/>.</summary>
@@ -744,7 +789,8 @@ public ref struct GraphemeEnumerator
     }
 }
 
-/// <summary>Enumerates sentences; get one from <see cref="TextSegmenter.Sentences(ReadOnlySpan{char})"/>.</summary>
+/// <summary>Enumerates sentences; get one from <see cref="TextSegmenter.Sentences(ReadOnlySpan{char})"/> or
+/// <see cref="TextSegmenter.Sentences(ReadOnlySpan{char}, SentenceAbbreviations)"/>.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Unicode.cs" region="sentences"/>
 /// </example>
@@ -753,10 +799,12 @@ public ref struct SentenceEnumerator
     private readonly ReadOnlySpan<char> _text;
     private int _next;
     private TextSegmenter.SentenceState _state;
+    private readonly SentenceAbbreviations? _abbreviations;
 
-    internal SentenceEnumerator(ReadOnlySpan<char> text)
+    internal SentenceEnumerator(ReadOnlySpan<char> text, SentenceAbbreviations? abbreviations)
     {
         _text = text;
+        _abbreviations = abbreviations;
         Current = default;
         _next = 0;
         _state = default;
@@ -780,6 +828,10 @@ public ref struct SentenceEnumerator
         }
 
         int end = TextSegmenter.NextSentenceBoundary(_text, _next, ref _state);
+        if (_abbreviations is not null)
+        {
+            end = TextSegmenter.SkipAbbreviations(_text, end, ref _state, _abbreviations);
+        }
         Current = new TextSegment(_next, end - _next);
         _next = end;
         return true;

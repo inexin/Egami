@@ -41,6 +41,12 @@ CorelDRAW drawings.
 
 - Sentence boundaries (UAX #29): `TextSegmenter.Sentences` enumerates sentences through a `SentenceEnumerator` that allocates
   nothing, and `TextSegmenter.IsSentenceBoundary` checks one index. Unicode's SentenceBreakTest.txt passes in full.
+- Sentence abbreviations: `SentenceAbbreviations` lists abbreviations after which a full stop does not end a sentence
+  ("Mr. Smith", "z. B."). `ForLanguage` gives CLDR 49's sentence break suppressions for de, en, es, fr, it, pt and ru (a
+  region falls back to its language), `Create` and `With` make lists of your own. `TextSegmenter.Sentences` and
+  `IsSentenceBoundary` take one; null or `None` keep Unicode's default rules.
+- `TextLayout.GetSentenceBoundary` and `CaretMove.NextSentence` and `PreviousSentence` move by sentence, keeping the
+  abbreviations of the new `ParagraphStyle.SentenceAbbreviations` (null by default) together.
 - Tracing on an activity source of its own, "Egami.Fonts" (`FontsTracing.SourceName`): each `Paragraph.Layout` is one
   `Egami.Fonts.Layout` activity, tagged with `egami.characters` and `egami.lines`. Nothing is started or allocated while nobody
   listens.

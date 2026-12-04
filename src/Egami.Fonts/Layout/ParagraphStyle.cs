@@ -97,6 +97,16 @@ public sealed record class ParagraphStyle
     /// <summary>Gets where lines may break.</summary>
     public LineBreakOptions LineBreaking { get; init; }
 
+    /// <summary>
+    /// Gets the abbreviations that do not end a sentence for <see cref="TextLayout.GetSentenceBoundary"/> and the sentence caret
+    /// moves, such as <see cref="SentenceAbbreviations.ForLanguage"/> gives: null, the default, for Unicode's default sentence
+    /// rules alone. Sentences do not change how text lays out.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="sentence-carets"/>
+    /// </example>
+    public SentenceAbbreviations? SentenceAbbreviations { get; init; }
+
     /// <summary>Gets how lines are filled.</summary>
     public LineFill LineFill { get; init; }
 
