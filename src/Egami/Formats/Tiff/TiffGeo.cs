@@ -544,21 +544,19 @@ internal static class TiffGeo
             {
                 Doubles(ifd, ModelTransformation, matrix);
             }
-            else if (t.IsNorthUp)
+            else if (t.IsNorthUp && geo.StoredScale is double[] stored && geo.TiePoints.Count > 0 && FromTie(geo.TiePoints[0], Padded(stored)) == t)
             {
-                if (geo.StoredScale is double[] stored && geo.TiePoints.Count > 0 && FromTie(geo.TiePoints[0], Padded(stored)) == t)
-                {
-                    Doubles(ifd, ModelTiepoint, Ties(geo.TiePoints));
-                    Doubles(ifd, ModelPixelScale, stored);
-                }
-                else
-                {
-                    GeoTiePoint first = geo.TiePoints.Count > 0 ? geo.TiePoints[0] : default;
-                    (double x, double y) = t.Map(first.I, first.J);
-                    Doubles(ifd, ModelTiepoint, [first.I, first.J, first.K, x, y, first.Z]);
-                    double z = geo.StoredScale is { Length: 3 } s ? s[2] : 0;
-                    Doubles(ifd, ModelPixelScale, [t.PixelWidth, -t.PixelHeight, z]);
-                }
+                Doubles(ifd, ModelTiepoint, Ties(geo.TiePoints));
+                Doubles(ifd, ModelPixelScale, stored);
+            }
+            else if (t.IsNorthUp && t.PixelWidth > 0 && t.PixelHeight < 0)
+            {
+                // A new or moved north-up transform; a mirrored one (a negative scale) goes as a matrix, which every reader takes.
+                GeoTiePoint first = geo.TiePoints.Count > 0 ? geo.TiePoints[0] : default;
+                (double x, double y) = t.Map(first.I, first.J);
+                Doubles(ifd, ModelTiepoint, [first.I, first.J, first.K, x, y, first.Z]);
+                double z = geo.StoredScale is { Length: 3 } s ? s[2] : 0;
+                Doubles(ifd, ModelPixelScale, [t.PixelWidth, -t.PixelHeight, z]);
             }
             else
             {

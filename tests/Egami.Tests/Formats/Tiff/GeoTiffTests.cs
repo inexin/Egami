@@ -276,16 +276,6 @@ public class GeoTiffTests
     }
 
     [Fact]
-    public void ACropKeepsTheReferenceUntilOperationsUpdateIt()
-    {
-        using Raster raster = Raster.Load(GeoTiffFiles.Build(Utm(), width: 8, height: 8));
-        using Raster cropped = raster.Derive(x => x.Crop(new Rect(2, 2, 4, 4)), TestContext.Current.CancellationToken);
-        Assert.Equal(new GeoTransform(500000, 6600000, 30, -30), cropped.Metadata.GeoReference!.Transform);
-        Assert.NotNull(Raster.Load(Save(cropped, new TiffWriterOptions())).Metadata.GeoReference);
-        Assert.Null(Raster.Load(Save(cropped, new TiffWriterOptions { StripMetadata = true })).Metadata.GeoReference);
-    }
-
-    [Fact]
     public void FormatsWithoutGeoReportTheLoss()
     {
         List<EgamiDiagnostic> seen = [];

@@ -29,11 +29,20 @@ internal sealed class CdrTruncatedException : Exception
 internal ref struct CdrData
 {
     private readonly ReadOnlySpan<byte> _data;
+    private readonly bool _bigEndian;
 
     public CdrData(ReadOnlySpan<byte> data, int version)
     {
         _data = data;
         Version = version;
+    }
+
+    /// <summary>A cursor over big-endian bytes when <paramref name="bigEndian"/> is set, as in a CMX <c>RIFX</c> file.</summary>
+    public CdrData(ReadOnlySpan<byte> data, int version, bool bigEndian)
+    {
+        _data = data;
+        Version = version;
+        _bigEndian = bigEndian;
     }
 
     /// <summary>Gets the file's version, 100 times CorelDRAW's major version (1300 for X3).</summary>
@@ -47,6 +56,9 @@ internal ref struct CdrData
 
     /// <summary>Gets the bytes left after the position.</summary>
     public readonly int Remaining => Math.Max(0, _data.Length - Position);
+
+    /// <summary>Gets a value indicating whether numbers are big-endian.</summary>
+    public readonly bool BigEndian => _bigEndian;
 
     /// <summary>Gets the record's bytes.</summary>
     public readonly ReadOnlySpan<byte> All => _data;
@@ -78,17 +90,17 @@ internal ref struct CdrData
 
     public byte U8() => Bytes(1)[0];
 
-    public ushort U16() => BinaryPrimitives.ReadUInt16LittleEndian(Bytes(2));
+    public ushort U16() => _bigEndian ? BinaryPrimitives.ReadUInt16BigEndian(Bytes(2)) : BinaryPrimitives.ReadUInt16LittleEndian(Bytes(2));
 
-    public short S16() => BinaryPrimitives.ReadInt16LittleEndian(Bytes(2));
+    public short S16() => _bigEndian ? BinaryPrimitives.ReadInt16BigEndian(Bytes(2)) : BinaryPrimitives.ReadInt16LittleEndian(Bytes(2));
 
-    public uint U32() => BinaryPrimitives.ReadUInt32LittleEndian(Bytes(4));
+    public uint U32() => _bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(Bytes(4)) : BinaryPrimitives.ReadUInt32LittleEndian(Bytes(4));
 
-    public int S32() => BinaryPrimitives.ReadInt32LittleEndian(Bytes(4));
+    public int S32() => _bigEndian ? BinaryPrimitives.ReadInt32BigEndian(Bytes(4)) : BinaryPrimitives.ReadInt32LittleEndian(Bytes(4));
 
     public double F64()
     {
-        double value = BinaryPrimitives.ReadDoubleLittleEndian(Bytes(8));
+        double value = _bigEndian ? BinaryPrimitives.ReadDoubleBigEndian(Bytes(8)) : BinaryPrimitives.ReadDoubleLittleEndian(Bytes(8));
         return double.IsFinite(value) ? value : 0;
     }
 

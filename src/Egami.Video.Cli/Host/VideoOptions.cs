@@ -36,6 +36,9 @@ internal sealed class VideoGlobalOptions
         Recursive = true,
     };
 
+    /// <summary>Gets <c>--trace</c>, shown in the help; the command line's own <see cref="TraceFile.Run"/> takes it out before parsing, so it reaches the parser only in a tool call of the MCP server, which refuses it.</summary>
+    public Option<string?> Trace { get; } = new(TraceFile.Switch) { Description = TraceFile.Description, HelpName = "file.json", Recursive = true };
+
     /// <summary>Adds the shared options to the root command and keeps them on the session.</summary>
     public static void AddTo(Command root, VideoSession session)
     {
@@ -46,6 +49,7 @@ internal sealed class VideoGlobalOptions
         root.Options.Add(options.Limit);
         root.Options.Add(options.Progress);
         root.Options.Add(options.ProgressFormat);
+        root.Options.Add(options.Trace);
         session.Globals = options;
     }
 
@@ -53,6 +57,11 @@ internal sealed class VideoGlobalOptions
     public static void Configure(VideoSession session, ParseResult result)
     {
         VideoGlobalOptions options = session.Globals ?? throw new InvalidOperationException("The command tree has no shared options.");
+        if (result.GetValue(options.Trace) is not null)
+        {
+            throw new UsageException("--trace is taken by the tool's own command line (egami mcp --trace file.json), not by a tool call.");
+        }
+
         Verbosity verbosity = result.GetValue(options.Quiet) ? Verbosity.Quiet
             : result.GetValue(options.Debug) ? Verbosity.Debug
             : result.GetValue(options.Verbose) ? Verbosity.Verbose

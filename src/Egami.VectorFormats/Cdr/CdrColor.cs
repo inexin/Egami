@@ -10,6 +10,85 @@ internal readonly record struct CdrColor(ushort Model, ushort Palette, uint Valu
     /// <summary>Black, what a colour that cannot be read becomes.</summary>
     public static CdrColor Black { get; } = new(9, 0, 0);
 
+    /// <summary>
+    /// A colour string of X6 and later's text styles (7.6): <c>MODEL,PALETTE,values…,GUID</c>, then perhaps <c>,~,</c>, a name, a
+    /// number and fallback colours, of which the first is taken. Null when the string is not one.
+    /// </summary>
+    public static CdrColor? Parse(string text)
+    {
+        string[] fields = text.Split(',');
+        int tilde = Array.IndexOf(fields, "~");
+        if (tilde >= 0 && tilde + 3 < fields.Length && Parse(string.Join(',', fields[(tilde + 3)..])) is { } fallback)
+        {
+            return fallback;
+        }
+
+        if (fields.Length < 3)
+        {
+            return null;
+        }
+
+        ushort? model = fields[0].Trim() switch
+        {
+            "CMYK" or "CMYK100" => 2,
+            "CMYK255" => 3,
+            "RGB255" => 5,
+            "HSB" => 6,
+            "HLS" => 7,
+            "GRAY255" => 9,
+            "YIQ255" => 11,
+            "LAB" => 12,
+            "PANTONEHX" => 14,
+            "LAB255" => 18,
+            "REGCOLOR" => 20,
+            "SPOT" => 25,
+            _ => null,
+        };
+        if (model is not ushort m)
+        {
+            return null;
+        }
+
+        ushort palette = fields[1].Trim() switch
+        {
+            "USER" => 5,
+            "FOCTONE" => 8,
+            "DUPONT" => 9,
+            "TOYO" => 10,
+            "DIC" => 11,
+            "PAN_HEX" => 12,
+            "HKS" => 0x17,
+            "HKS_K" => 0x1A,
+            "HKS_N" => 0x1B,
+            "HKS_Z" => 0x1C,
+            "HKS_E" => 0x1D,
+            _ => 0,
+        };
+        List<uint> values = [];
+        for (int i = 2; i < fields.Length && (tilde < 0 || i < tilde); i++)
+        {
+            if (!double.TryParse(fields[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v))
+            {
+                break;
+            }
+
+            values.Add((uint)Math.Clamp(Math.Round(v), 0, ushort.MaxValue));
+        }
+
+        static uint B(uint v) => Math.Min(v, 255);
+        uint value = values.Count switch
+        {
+            >= 5 => B(values[0]) | (B(values[1]) << 8) | (B(values[2]) << 16) | (B(values[3]) << 24),
+            4 when m == 5 => (B(values[0]) << 16) | (B(values[1]) << 8) | B(values[2]),
+            4 when m is 6 or 7 => values[0] | (B(values[1]) << 16) | (B(values[2]) << 24),
+            4 => B(values[0]) | (B(values[1]) << 8) | (B(values[2]) << 16),
+            2 when m is 25 or 14 => values[0] | (values[1] << 16),
+            >= 1 => values[0],
+            _ => 0,
+        };
+        return values.Count == 0 ? null : new CdrColor(m, palette, value);
+    }
+
     /// <summary>Reads a colour: 12 bytes, or 6 for the model 0x1E that CorelDRAW X7 wrote by mistake (7.1).</summary>
     public static CdrColor Read(ref CdrData data)
     {

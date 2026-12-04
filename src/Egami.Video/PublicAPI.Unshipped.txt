@@ -61,3 +61,5 @@ Egami.Video.VideoWriterOptions.Progress.get -> System.IProgress<Egami.Video.Medi
 Egami.Video.VideoWriterOptions.Progress.init -> void
 Egami.Video.VideoWriterOptions.Orientation.get -> Egami.Metadata.ImageOrientation
 Egami.Video.VideoWriterOptions.Orientation.init -> void
+Egami.Video.VideoTracing
+const Egami.Video.VideoTracing.SourceName = "Egami.Video" -> string!

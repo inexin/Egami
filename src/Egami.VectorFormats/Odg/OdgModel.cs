@@ -130,7 +130,7 @@ internal sealed class OdgText
     /// <summary>Gets or sets the text area in the shape's box, padding taken off.</summary>
     public RectF Area { get; set; }
 
-    /// <summary>Gets or sets the vertical anchor: top, middle, bottom or justify.</summary>
+    /// <summary>Gets or sets the vertical anchor: top, middle, bottom or justify; or baseline, the first line's baseline at the area's top (CorelDRAW's artistic text).</summary>
     public string VerticalAlign { get; set; } = "top";
 
     /// <summary>Gets or sets the horizontal anchor of the text block: left, center, right or justify (the whole width).</summary>
@@ -141,7 +141,16 @@ internal sealed class OdgText
 
     /// <summary>Gets or sets the clockwise rotation of the text about the area's centre, in degrees.</summary>
     public float Rotation { get; set; }
+
+    /// <summary>
+    /// Gets or sets, for text fitted to a path (CorelDRAW), each character's place: its shift from where one straight line would
+    /// put it, in points with y up, and its counter-clockwise rotation in radians. Null for text laid out in lines.
+    /// </summary>
+    public List<OdgCharacterPlace>? Places { get; set; }
 }
+
+/// <summary>Where a character of fitted text goes: shifted from its place on a straight line (points, y up) and turned (radians, counter-clockwise).</summary>
+internal readonly record struct OdgCharacterPlace(float X, float Y, float Rotation);
 
 /// <summary>A paragraph: its runs and its layout.</summary>
 internal sealed class OdgParagraph
@@ -149,6 +158,12 @@ internal sealed class OdgParagraph
     public List<OdgRun> Runs { get; } = [];
 
     public required OdgRunStyle Style { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the paragraph's own style is the least a line is tall (CorelDRAW), rather than its first
+    /// run's (LibreOffice).
+    /// </summary>
+    public bool StyleSetsLines { get; init; }
 
     public TextAlign Align { get; set; } = TextAlign.Start;
 
@@ -167,6 +182,15 @@ internal sealed class OdgParagraph
 
     /// <summary>Gets or sets a fixed line height in points, or null.</summary>
     public float? LineFixed { get; set; }
+
+    /// <summary>
+    /// Gets or sets the line height as a multiple of the font's own line height (its ascent and descent), or null; used when
+    /// neither <see cref="LineFixed"/> nor <see cref="LineMultiple"/> is set.
+    /// </summary>
+    public float? LineProportional { get; set; }
+
+    /// <summary>Gets or sets the distance between default tab stops in points, or null for tabs of eight spaces.</summary>
+    public float? TabInterval { get; set; }
 
     /// <summary>Gets or sets a minimum line height in points, or null.</summary>
     public float? LineAtLeast { get; set; }
@@ -201,4 +225,5 @@ internal sealed record OdgRunStyle(
     RgbaF32? Highlight,
     bool Shadow,
     bool Kerning = false,
-    float TextScale = 1);
+    float TextScale = 1,
+    OdgStroke? Outline = null);

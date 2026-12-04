@@ -32,6 +32,14 @@ quality 95) and each can be changed; `Create` also takes an SDR rendition you gr
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write)]
 
+JPEG XL holds HDR pixels itself, so `JxlWriterOptions.GainMap` turns the map around: the HDR raster stays the base image, written
+as it would be without the option, and the map (`GainMapInfo.BaseRenditionIsHdr`) takes it down to its BT.2390 tone map, the
+SDR rendition, whose color encoding goes in the jhgm box with it. HDR displays show the base; `HdrDecode.Headroom = 1` gives
+the SDR rendition, and headrooms in between a mix. The map is stored lossless, so `GainMapOptions.Quality` does not apply; the
+other options do. A plain load gives the HDR base with the map in `RasterMetadata.GainMap`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write-jxl)]
+
 ## Saving HDR to an SDR format
 
 PNG, JPEG and the other 8 and 16-bit formats hold 0 to 1. Saving a floating-point raster to them clamps, as other libraries do;

@@ -1,5 +1,6 @@
 using System.Collections;
 
+using Egami.Tracing;
 using Egami.Video.Audio;
 
 namespace Egami.Video.Editing;
@@ -218,6 +219,28 @@ public sealed class VideoEdit
 
     private EditPlan Render(string? path, Stream? stream, string? format, EditRenderOptions? options, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
     {
+        System.Diagnostics.Activity? activity = VideoTracer.Start(VideoTracer.Render);
+        if (activity is null)
+        {
+            return Render(path, stream, format, options, progress, null, cancellationToken);
+        }
+
+        try
+        {
+            return Render(path, stream, format, options, progress, activity, cancellationToken);
+        }
+        catch (Exception e) when (PackageTracing.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
+    }
+
+    private EditPlan Render(string? path, Stream? stream, string? format, EditRenderOptions? options, IProgress<MediaProgress>? progress, System.Diagnostics.Activity? activity, CancellationToken cancellationToken)
+    {
         options ??= EditRenderOptions.Default;
         MediaContext context = options.Context ?? MediaContext.Default;
         EditPlan plan = Plan(context);
@@ -245,9 +268,34 @@ public sealed class VideoEdit
             : null;
         writer = writer with { CancellationToken = linked?.Token ?? (cancellationToken.CanBeCanceled ? cancellationToken : writer.CancellationToken) };
         using VideoWriter output = path is not null ? VideoWriter.Create(path, writer, context) : VideoWriter.Create(stream!, format!, writer, context);
+        if (PackageTracing.Recorded(activity) is not null)
+        {
+            output.PacketsByTrack = [];
+        }
+
         using EditRenderer renderer = new(plan, audio, context) { Smart = options.SmartRender };
         renderer.Run(output, progress, cancellationToken);
         output.Finish();
+        if (PackageTracing.Recorded(activity) is { } recorded)
+        {
+            recorded.SetTag("egami.width", canvas.Width);
+            recorded.SetTag("egami.height", canvas.Height);
+            recorded.SetTag("egami.frames", output.FrameCount);
+            List<TrackInfo> tracks = [];
+            if (output.Track is { } video)
+            {
+                recorded.SetTag("egami.codec", video.CodecId);
+                tracks.Add(video);
+            }
+
+            if (output.AudioTrack is { } sound)
+            {
+                tracks.Add(sound);
+            }
+
+            VideoTracer.Tracks(recorded, tracks, output.PacketsByTrack);
+        }
+
         return plan;
     }
 }

@@ -10,13 +10,15 @@ namespace Egami.Benchmarks;
 
 /// <summary>
 /// Probe and Load of a 512 × 512 gray TIFF with and without GeoTIFF tags (GeoTIFF stage A): tie point, pixel scale, a GeoKey
-/// directory of five keys with an ASCII citation, GDAL_NODATA and GDAL_METADATA. The files are made from raw tags, so the
-/// benchmark runs the same on a build without GeoTIFF support.
+/// directory of five keys with an ASCII citation, GDAL_NODATA and GDAL_METADATA; and a crop then resize of the loaded raster,
+/// which moves the reference (stage B). The files are made from raw tags, so the benchmark runs the same on a build without
+/// GeoTIFF support.
 /// </summary>
 [MemoryDiagnoser]
 public class TiffGeoBenchmarks
 {
     private byte[] _file = [];
+    private Raster _loaded = null!;
 
     [Params(false, true)]
     public bool Geo { get; set; }
@@ -41,7 +43,11 @@ public class TiffGeoBenchmarks
         using MemoryStream file = new();
         raster.Save(file, TiffFormat.Info);
         _file = file.ToArray();
+        _loaded = Raster.Load(_file);
     }
+
+    [GlobalCleanup]
+    public void Cleanup() => _loaded.Dispose();
 
     [Benchmark]
     public int Probe() => Raster.Probe(_file).Width;
@@ -51,6 +57,20 @@ public class TiffGeoBenchmarks
     {
         using Raster raster = Raster.Load(_file);
         return raster.Width;
+    }
+
+    [Benchmark]
+    public int CropResize()
+    {
+        using Raster derived = _loaded.Derive(x => x.Crop(64, 32, 384, 384).Resize(192, 192));
+        return derived.Width;
+    }
+
+    [Benchmark]
+    public int FlipRotate()
+    {
+        using Raster derived = _loaded.Derive(x => x.FlipHorizontal().Rotate(90));
+        return derived.Width;
     }
 
     private static TiffTag Doubles(int id, params double[] values) =>

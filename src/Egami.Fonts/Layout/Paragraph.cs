@@ -121,6 +121,35 @@ public sealed class Paragraph
             throw new ArgumentOutOfRangeException(nameof(width), width, "A width is 0 or more.");
         }
 
+        System.Diagnostics.Activity? activity = FontsTracer.Start();
+        if (activity is null)
+        {
+            return LayoutCore(width);
+        }
+
+        try
+        {
+            TextLayout layout = LayoutCore(width);
+            if (activity.IsAllDataRequested)
+            {
+                activity.SetTag("egami.characters", Text.Length);
+                activity.SetTag("egami.lines", layout.Lines.Count);
+            }
+
+            return layout;
+        }
+        catch (Exception e) when (FontsTracer.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
+    }
+
+    private TextLayout LayoutCore(float width)
+    {
         LineFlow flow = new(this);
         List<int>? balanced = Style.LineFill == LineFill.Balanced && float.IsFinite(width) ? flow.Builder.BalancedEnds(width) : null;
         List<LineDraft> drafts = [];

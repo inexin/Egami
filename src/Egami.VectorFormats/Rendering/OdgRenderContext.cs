@@ -181,6 +181,40 @@ internal sealed class OdgFonts(VectorRenderOptions options, OdgReport report)
     }
 
     /// <summary>
+    /// The weight to set a face at: a regular run whose face is not installed takes the weight its name spells, such as 900
+    /// for "Helvetica LT Black", so the stand-in is the closest weight to the face asked for rather than a regular one.
+    /// </summary>
+    public int Weight(string face, int weight)
+    {
+        if (weight != 400 || face.Length == 0 || _fonts.TryGetFamily(face.Trim(), out _) || Spelled(face.Trim()) is not null)
+        {
+            return weight;
+        }
+
+        foreach (string word in face.Split([' ', '-', '_'], StringSplitOptions.RemoveEmptyEntries).Reverse())
+        {
+            int named = word.ToUpperInvariant() switch
+            {
+                "THIN" or "HAIRLINE" => 100,
+                "EXTRALIGHT" or "ULTRALIGHT" => 200,
+                "LIGHT" => 300,
+                "MEDIUM" => 500,
+                "SEMIBOLD" or "DEMIBOLD" or "DEMI" => 600,
+                "BOLD" => 700,
+                "EXTRABOLD" or "ULTRABOLD" => 800,
+                "BLACK" or "HEAVY" or "ULTRA" or "EXTRABLACK" => 900,
+                _ => 0,
+            };
+            if (named > 0)
+            {
+                return named;
+            }
+        }
+
+        return weight;
+    }
+
+    /// <summary>
     /// The installed family a run-together or PostScript name spells, ignoring case, spaces and hyphens and an MS, MT or PSMT
     /// ending on either side (ArialMS is Arial, GillSans is Gill Sans MT), or <see langword="null"/>.
     /// </summary>

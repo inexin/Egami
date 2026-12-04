@@ -35,18 +35,20 @@ internal static class JxlGainMap
                 at += 2;
                 byte[] iso = Take(bundle, ref at, metadataSize);
                 int colorEncodingSize = Take(bundle, ref at, 1)[0];
-                at += colorEncodingSize;
+                byte[] colorEncoding = Take(bundle, ref at, colorEncodingSize);
                 long iccSize = BinaryPrimitives.ReadUInt32BigEndian(Take(bundle, ref at, 4));
                 if (iccSize > bundle.Length - at)
                 {
                     throw new EndOfStreamException();
                 }
 
-                // The alternate image's color encoding and ICC profile are skipped: Egami renders HDR in the base image's space.
+                // The alternate image's ICC profile is skipped: Egami renders in the base image's space. Its enumerated color
+                // encoding is kept as the alternate profile.
                 at += (int)iccSize;
                 byte[] codestream = bundle[at..];
-                if (JpegGainMapIso(iso, out problem) is GainMapInfo info)
+                if (JpegGainMapIso(iso, out problem) is GainMapInfo parsed)
                 {
+                    GainMapInfo info = Direction(parsed) with { AlternateProfile = Alternate(colorEncoding) };
                     metadata.GainMap = Decode(context, info, codestream);
                     return;
                 }
@@ -61,6 +63,27 @@ internal static class JxlGainMap
     }
 
     private static GainMapInfo? JpegGainMapIso(byte[] iso, out string? problem) => Jpeg.JpegGainMap.ParseIso(iso, out problem);
+
+    /// <summary>
+    /// Says which rendition the base is. Without ISO 21496-1's backward-direction flag the headrooms alone say it, as libavif
+    /// reads a tmap and libavif and Egami write a map from an HDR base: an alternate headroom below the base's makes the base the
+    /// HDR one, and the map applies toward SDR as the display's headroom drops.
+    /// </summary>
+    internal static GainMapInfo Direction(GainMapInfo parsed) => !parsed.BaseRenditionIsHdr && parsed.HdrCapacityMax < parsed.HdrCapacityMin
+        ? parsed with { BaseRenditionIsHdr = true, HdrCapacityMin = parsed.HdrCapacityMax, HdrCapacityMax = parsed.HdrCapacityMin }
+        : parsed;
+
+    /// <summary>The alternate image's color space from its enumerated ColorEncoding, or <see langword="null"/> when it has none or names an ICC profile.</summary>
+    private static ColorProfile? Alternate(byte[] colorEncoding)
+    {
+        if (colorEncoding.Length == 0)
+        {
+            return null;
+        }
+
+        JxlColorEncoding encoding = JxlColorEncoding.Read(new JxlBitReader(colorEncoding, 0, colorEncoding.Length));
+        return encoding.WantIcc || encoding.ColorSpace != JxlColorSpace.Rgb ? null : JxlColor.Profile(encoding, null);
+    }
 
     private static byte[] Take(byte[] data, ref int at, int count)
     {

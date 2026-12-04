@@ -2,6 +2,7 @@ using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Exr;
 using Egami.Formats.Jpeg;
+using Egami.Formats.Jxl;
 using Egami.Formats.Radiance;
 using Egami.Pixels;
 
@@ -153,6 +154,25 @@ public class Hdr
         using Raster graded = Raster.Load("graded.jpg");
         Assert.NotNull(written.Metadata.GainMap);
         Assert.Equal(hdr.Width / 4, graded.Metadata.GainMap!.Width);
+    }
+
+    [Fact]
+    public void GainMapWriteJxl()
+    {
+        using SampleFiles files = new();
+
+        #region gain-map-write-jxl
+        // An HDR raster as JPEG XL: HDR displays show it as it is, and the gain map gives SDR displays its BT.2390 tone map.
+        using Raster<RgbaF32> hdr = Raster.Load<RgbaF32>("render.exr");
+        hdr.Save("render.jxl", new JxlWriterOptions { Quality = 90, GainMap = new GainMapOptions() });
+
+        // The SDR rendition, as an SDR display shows it: the map applied at a headroom of 1.
+        using Raster<RgbaF16> sdr = Raster.Load<RgbaF16>("render.jxl", options: new ReaderOptions { Hdr = new HdrDecode { Headroom = 1 } });
+        #endregion
+
+        using Raster written = Raster.Load("render.jxl");
+        Assert.True(written.Metadata.GainMap!.Info.BaseRenditionIsHdr);
+        Assert.Equal(hdr.Width, sdr.Width);
     }
 
     [Fact]

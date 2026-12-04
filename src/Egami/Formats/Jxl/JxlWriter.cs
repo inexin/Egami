@@ -34,6 +34,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         JxlWriterOptions jxl = start.Options as JxlWriterOptions ?? JxlWriterOptions.Default;
+        if (jxl.GainMap is GainMapOptions gainMapOptions)
+        {
+            start = WithGainMap(start, jxl, gainMapOptions);
+        }
+
         if (!jxl.FirstFrameOnly && start.Whole is { FrameCount: > 1 })
         {
             if (jxl.ExtraChannels is { Count: > 0 })
@@ -77,6 +82,25 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         SaveLosses.Report(start, "JPEG XL", keeps | (cmyk ? SaveKeeps.Cmyk : SaveKeeps.None));
         SaveReporter.Current?.Claim();
         return new Encoder<TPixel>(output, start, jxl, extras, cmyk);
+    }
+
+    /// <summary>
+    /// Gives the encode the gain map <see cref="JxlWriterOptions.GainMap"/> asks for: the raster stays the base image, and
+    /// <see cref="GainMap.CreateForHdrBase"/> makes the map that turns it into its BT.2390 SDR rendition, in place of any map the
+    /// metadata carries (as the JPEG writer replaces it). <see cref="WriterOptions.StripMetadata"/> leaves the map out.
+    /// </summary>
+    private static EncodeStart<TPixel> WithGainMap<TPixel>(EncodeStart<TPixel> start, JxlWriterOptions jxl, GainMapOptions options)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> hdr = start.Whole ?? throw new NotSupportedException("JxlWriterOptions.GainMap needs the whole raster to make the gain map; save the raster rather than streaming its rows.");
+        if (!jxl.FirstFrameOnly && hdr.FrameCount > 1)
+        {
+            throw new NotSupportedException("JxlWriterOptions.GainMap makes the gain map of a still image; set FirstFrameOnly to write the first frame with one.");
+        }
+
+        RasterMetadata metadata = start.Metadata.Copy();
+        metadata.GainMap = jxl.StripMetadata ? null : GainMap.CreateForHdrBase(hdr, options);
+        return new EncodeStart<TPixel>(start.Width, start.Height, metadata, start.Options, start.Context, hdr, start.Seekable);
     }
 
     /// <summary>
@@ -304,12 +328,17 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>
-    /// Makes the jhgm box's bundle (libjxl's JxlGainMapBundle): version 0, the ISO 21496-1 metadata, no color encoding or ICC
-    /// profile of the alternate image, and the map as a lossless codestream, so it loads back as it was.
+    /// Makes the jhgm box's bundle (libjxl's JxlGainMapBundle): version 0, the ISO 21496-1 metadata, the alternate image's color
+    /// encoding when JPEG XL names its space (no ICC profile), and the map as a lossless codestream, so it loads back as it was.
+    /// A map from an HDR base is written as libavif writes one, by its headrooms alone: the base's above the alternate's.
     /// </summary>
     internal static byte[] GainMapBundle(GainMap map, int effort, int parallelism)
     {
-        byte[] iso = Jpeg.JpegGainMapWriter.Iso(map.Info);
+        GainMapInfo info = map.Info;
+        byte[] iso = Jpeg.JpegGainMapWriter.Iso(info.BaseRenditionIsHdr
+            ? info with { BaseRenditionIsHdr = false, HdrCapacityMin = info.HdrCapacityMax, HdrCapacityMax = info.HdrCapacityMin }
+            : info);
+        byte[] alternate = AlternateColorEncoding(info.AlternateProfile);
         byte[] pixels = map.Pixels;
         int n = map.Width * map.Height;
         int[][] planes = [.. Enumerable.Range(0, map.Channels).Select(c =>
@@ -329,11 +358,39 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         BinaryPrimitives.WriteUInt16BigEndian(size, (ushort)iso.Length);
         bundle.Write(size[..2]);
         bundle.Write(iso);
-        bundle.WriteByte(0);
+        bundle.WriteByte((byte)alternate.Length);
+        bundle.Write(alternate);
         BinaryPrimitives.WriteUInt32BigEndian(size, 0);
         bundle.Write(size);
         bundle.Write(codestream);
         return bundle.ToArray();
+    }
+
+    /// <summary>
+    /// The alternate image's ColorEncoding bundle, zero padded to a byte, as libjxl writes it into the jhgm box; empty when there
+    /// is no alternate profile or JPEG XL has no enum for it.
+    /// </summary>
+    private static byte[] AlternateColorEncoding(ColorProfile? profile)
+    {
+        JxlColorEncoding? encoding = profile switch
+        {
+            null => null,
+            _ when profile.IsEquivalentTo(ColorProfile.Srgb) => new JxlColorEncoding(),
+            _ when profile.IsEquivalentTo(ColorProfile.DisplayP3) => new JxlColorEncoding { Primaries = 11 },
+            _ when profile.IsEquivalentTo(ColorProfile.LinearSrgb) => new JxlColorEncoding { TransferFunction = 8 },
+            _ when profile.IsEquivalentTo(ColorProfile.Rec2100Pq) => new JxlColorEncoding { Primaries = 9, TransferFunction = 16 },
+            _ when profile.IsEquivalentTo(ColorProfile.Rec2100Hlg) => new JxlColorEncoding { Primaries = 9, TransferFunction = 18 },
+            _ => null,
+        };
+        if (encoding is null)
+        {
+            return [];
+        }
+
+        JxlBitWriter w = new();
+        JxlLosslessEncoder.WriteColorEncoding(w, encoding, gray: false, icc: false);
+        w.ZeroPadToByte();
+        return w.ToArray();
     }
 
     /// <summary>Writes a metadata box as a brob box holding it Brotli compressed at quality 9 with a 4 MiB window, as cjxl does.</summary>
@@ -1130,6 +1187,22 @@ public sealed class JxlWriterOptions : WriterOptions
     /// <see cref="JxlImage.ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)"/> and pass them here to keep them.
     /// </summary>
     public IReadOnlyList<JxlExtraChannelImage>? ExtraChannels { get; init; }
+
+    /// <summary>
+    /// Gets how to write an HDR raster with a gain map to its SDR rendition (a jhgm box, as libjxl's JxlGainMapBundle), or
+    /// <see langword="null"/> (the default) to write none. Set, the raster stays the base image, written as without the option;
+    /// it is tone mapped with <see cref="Colors.ToneMapping.Bt2390"/> to the SDR rendition, and <see cref="Colors.GainMap.Create"/>'s
+    /// math makes the map that turns the base into it, with <see cref="Colors.GainMapInfo.BaseRenditionIsHdr"/> set and the SDR
+    /// rendition's color encoding in the box. HDR displays show the base; SDR displays and <see cref="HdrDecode"/> with a headroom
+    /// of 1 show the SDR rendition. It replaces a gain map the metadata carries; <see cref="WriterOptions.StripMetadata"/> leaves
+    /// the map out. The map is stored lossless, so <see cref="Colors.GainMapOptions.Quality"/> is ignored. Needs the whole raster
+    /// of a still image, so a streamed encode or an animation without <see cref="FirstFrameOnly"/> throws
+    /// <see cref="NotSupportedException"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Hdr.cs" region="gain-map-write-jxl"/>
+    /// </example>
+    public GainMapOptions? GainMap { get; init; }
 
     /// <summary>
     /// Gets whether alpha that is opaque everywhere is still written, as TIFF's JPEG XL strips and tiles need: their channel count

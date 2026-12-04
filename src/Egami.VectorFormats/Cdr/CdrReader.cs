@@ -22,7 +22,7 @@ internal sealed partial class CdrReader
     /// <summary>A US Letter page, CorelDRAW's default, when the file gives no page size.</summary>
     private static readonly Vector2 DefaultPage = new(8.5f, 11f);
 
-    private readonly CdrFile _file;
+    private readonly CdrFile? _file;
     private readonly OdgReport _report;
     private readonly EgamiContext _context;
     private readonly CdrColors _colors;
@@ -46,6 +46,30 @@ internal sealed partial class CdrReader
         _version = file.Version;
     }
 
+    /// <summary>
+    /// A reader with no CorelDRAW file behind it, for a CMX drawing (<see cref="CmxReader"/>): it keeps the drawing's colours,
+    /// images and bitmap patterns, and makes the fill and outline looks CDR and CMX share.
+    /// </summary>
+    internal CdrReader(OdgReport report, EgamiContext context, int version)
+    {
+        _report = report;
+        _context = context;
+        _colors = new CdrColors(report, context);
+        _version = version;
+    }
+
+    /// <summary>Gets the colours, which convert CorelDRAW colour values to sRGB.</summary>
+    internal CdrColors Colors => _colors;
+
+    /// <summary>Gets the images by id.</summary>
+    internal Dictionary<uint, CdrImage> Images => _images;
+
+    /// <summary>Gets the two-colour pattern bits by id: one byte a pixel, top row first, 1 for a set bit.</summary>
+    internal Dictionary<uint, (int Width, int Height, byte[] Bits)> Patterns => _patterns;
+
+    /// <summary>Gets the CorelDRAW file; a CMX reader's looks have none.</summary>
+    private CdrFile File => _file ?? throw new InvalidOperationException("A CMX drawing has no CorelDRAW file.");
+
     /// <summary>Reads a CorelDRAW drawing.</summary>
     /// <exception cref="CorruptDataException">The data is no CorelDRAW drawing, or is broken.</exception>
     /// <exception cref="UnsupportedFormatException">The drawing is from a version this package does not read.</exception>
@@ -62,7 +86,7 @@ internal sealed partial class CdrReader
 
     private OdgDocument ReadDocument()
     {
-        if (_file.Root.Records("vrsn", "sytr").FirstOrDefault() is { } vrsn && vrsn.Data.Length >= 2)
+        if (File.Root.Records("vrsn", "sytr").FirstOrDefault() is { } vrsn && vrsn.Data.Length >= 2)
         {
             int version = BinaryPrimitives.ReadUInt16LittleEndian(vrsn.Data.Span);
             if (version is >= 700 and < 4000)
@@ -72,11 +96,11 @@ internal sealed partial class CdrReader
         }
 
         ReadProfiles();
-        Collect(_file.Root, 0);
+        Collect(File.Root, 0);
         OdgDocument document = new() { Kind = VectorDrawingKind.Cdr, Thumbnail = _thumbnail ?? ZipThumbnail() };
         Vector2 size = DefaultSize();
         bool first = true;
-        foreach (CdrNode page in Lists(_file.Root, "page"))
+        foreach (CdrNode page in Lists(File.Root, "page"))
         {
             uint flags = page.Record("flgs") is { } f && f.Data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(f.Data.Span) : 0;
             bool master = first && (flags & 0x00FF0000) != 0;
@@ -142,7 +166,7 @@ internal sealed partial class CdrReader
     /// <summary>The document's default page size in inches (<c>mcfg</c>, 3.2).</summary>
     private Vector2 DefaultSize()
     {
-        if (_file.Root.Records("mcfg", "page", "sytr").FirstOrDefault() is not { } mcfg)
+        if (File.Root.Records("mcfg", "page", "sytr").FirstOrDefault() is not { } mcfg)
         {
             return DefaultPage;
         }
@@ -325,7 +349,7 @@ internal sealed partial class CdrReader
 
                     if (data.U16() != 0x08)
                     {
-                        _report.Warn("Cdr.Envelope", "Envelopes, perspective and distortion (transform kind 0x10) are not applied; such objects are drawn undistorted.");
+                        _report.Warn("Cdr.Envelope", "Envelopes, perspective and distortion are not applied: such shapes are drawn undistorted, and an enveloped paragraph frame is laid out as its rectangle.");
                         continue;
                     }
 
@@ -366,12 +390,12 @@ internal sealed partial class CdrReader
     /// </summary>
     private void ReadProfiles()
     {
-        if (_file.Root.Records("iccd", "sytr").FirstOrDefault() is { } iccd)
+        if (File.Root.Records("iccd", "sytr").FirstOrDefault() is { } iccd)
         {
             _colors.CmykProfile = Profile(iccd.Data.Span, ColorModel.Cmyk);
         }
 
-        foreach ((string name, byte[] bytes) in _file.ZipFiles)
+        foreach ((string name, byte[] bytes) in File.ZipFiles)
         {
             if (name.StartsWith("color/profiles/cmyk/", StringComparison.Ordinal) && _colors.CmykProfile is null)
             {
@@ -396,7 +420,7 @@ internal sealed partial class CdrReader
 
     private Raster<Rgba8>? ZipThumbnail()
     {
-        if (!_file.ZipFiles.TryGetValue("metadata/thumbnails/thumbnail.png", out byte[]? png))
+        if (!File.ZipFiles.TryGetValue("metadata/thumbnails/thumbnail.png", out byte[]? png))
         {
             return null;
         }
