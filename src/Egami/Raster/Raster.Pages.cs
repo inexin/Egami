@@ -44,8 +44,13 @@ public abstract partial class Raster
     /// </example>
     public static RasterList LoadAll(string path, EgamiContext? context = null, ReaderOptions? options = null)
     {
-        using FileStream stream = OpenRead(path);
-        return LoadAll(stream, context, options);
+        RasterList rasters;
+        using (FileStream stream = OpenRead(path))
+        {
+            rasters = LoadAll(stream, context, options);
+        }
+
+        return WorldFileSidecar.AttachAll(path, rasters, context, options);
     }
 
     /// <summary>Loads every image of a file in memory. See <see cref="LoadAll(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -103,8 +108,13 @@ public abstract partial class Raster
     public static RasterList LoadAll<TPixel>(string path, EgamiContext? context = null, ReaderOptions? options = null)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        using FileStream stream = OpenRead(path);
-        return LoadAll<TPixel>(stream, context, options);
+        RasterList rasters;
+        using (FileStream stream = OpenRead(path))
+        {
+            rasters = LoadAll<TPixel>(stream, context, options);
+        }
+
+        return WorldFileSidecar.AttachAll(path, rasters, context, options);
     }
 
     /// <summary>Loads every image of a file in memory as <typeparamref name="TPixel"/>. See <see cref="LoadAll(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -172,7 +182,7 @@ public abstract partial class Raster
         FileStream stream = OpenRead(path, async: true);
         await using (stream.ConfigureAwait(false))
         {
-            return await LoadAllAsync(stream, context, options, cancellationToken).ConfigureAwait(false);
+            return WorldFileSidecar.AttachAll(path, await LoadAllAsync(stream, context, options, cancellationToken).ConfigureAwait(false), context, options);
         }
     }
 
@@ -223,7 +233,7 @@ public abstract partial class Raster
         FileStream stream = OpenRead(path, async: true);
         await using (stream.ConfigureAwait(false))
         {
-            return await LoadAllAsync<TPixel>(stream, context, options, cancellationToken).ConfigureAwait(false);
+            return WorldFileSidecar.AttachAll(path, await LoadAllAsync<TPixel>(stream, context, options, cancellationToken).ConfigureAwait(false), context, options);
         }
     }
 

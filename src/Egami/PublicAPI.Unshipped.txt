@@ -327,3 +327,95 @@ static Egami.Metadata.GeoTransform.operator ==(Egami.Metadata.GeoTransform left,
 Egami.Metadata.GeoKey.Code.get -> int?
 Egami.Metadata.GeoKey.Number.get -> double?
 const Egami.EgamiTracing.MeterName = "Egami" -> string!
+Egami.Formats.ReaderOptions.ReadWorldFile.get -> bool
+Egami.Formats.ReaderOptions.ReadWorldFile.init -> void
+Egami.Formats.WriterOptions.WriteWorldFile.get -> bool
+Egami.Formats.WriterOptions.WriteWorldFile.init -> void
+Egami.Metadata.GeoBounds
+Egami.Metadata.GeoBounds.Deconstruct(out double MinX, out double MinY, out double MaxX, out double MaxY) -> void
+Egami.Metadata.GeoBounds.Equals(Egami.Metadata.GeoBounds other) -> bool
+Egami.Metadata.GeoBounds.GeoBounds() -> void
+Egami.Metadata.GeoBounds.GeoBounds(double MinX, double MinY, double MaxX, double MaxY) -> void
+Egami.Metadata.GeoBounds.MaxX.get -> double
+Egami.Metadata.GeoBounds.MaxX.init -> void
+Egami.Metadata.GeoBounds.MaxY.get -> double
+Egami.Metadata.GeoBounds.MaxY.init -> void
+Egami.Metadata.GeoBounds.MinX.get -> double
+Egami.Metadata.GeoBounds.MinX.init -> void
+Egami.Metadata.GeoBounds.MinY.get -> double
+Egami.Metadata.GeoBounds.MinY.init -> void
+Egami.Metadata.GeoLatLong
+Egami.Metadata.GeoLatLong.Deconstruct(out double Latitude, out double Longitude) -> void
+Egami.Metadata.GeoLatLong.Equals(Egami.Metadata.GeoLatLong other) -> bool
+Egami.Metadata.GeoLatLong.GeoLatLong() -> void
+Egami.Metadata.GeoLatLong.GeoLatLong(double Latitude, double Longitude) -> void
+Egami.Metadata.GeoLatLong.Latitude.get -> double
+Egami.Metadata.GeoLatLong.Latitude.init -> void
+Egami.Metadata.GeoLatLong.Longitude.get -> double
+Egami.Metadata.GeoLatLong.Longitude.init -> void
+Egami.Metadata.GeoPoint
+Egami.Metadata.GeoPoint.Deconstruct(out double X, out double Y) -> void
+Egami.Metadata.GeoPoint.Equals(Egami.Metadata.GeoPoint other) -> bool
+Egami.Metadata.GeoPoint.GeoPoint() -> void
+Egami.Metadata.GeoPoint.GeoPoint(double X, double Y) -> void
+Egami.Metadata.GeoPoint.X.get -> double
+Egami.Metadata.GeoPoint.X.init -> void
+Egami.Metadata.GeoPoint.Y.get -> double
+Egami.Metadata.GeoPoint.Y.init -> void
+Egami.Metadata.GeoReference.FromLatLong(double latitude, double longitude) -> Egami.Metadata.GeoPoint?
+Egami.Metadata.GeoReference.ModelBounds(int width, int height) -> Egami.Metadata.GeoBounds?
+Egami.Metadata.GeoReference.ModelToPixel(double x, double y) -> Egami.Metadata.GeoPoint?
+Egami.Metadata.GeoReference.PixelToModel(double x, double y) -> Egami.Metadata.GeoPoint?
+Egami.Metadata.GeoReference.SupportsLatLong.get -> bool
+Egami.Metadata.GeoReference.ToLatLong(Egami.Metadata.GeoPoint model) -> Egami.Metadata.GeoLatLong?
+Egami.Metadata.GeoTransform.Apply(double column, double row) -> Egami.Metadata.GeoPoint
+Egami.Metadata.GeoTransform.Invert() -> Egami.Metadata.GeoTransform?
+Egami.Metadata.WorldFile
+Egami.Metadata.WorldFile.<Clone>$() -> Egami.Metadata.WorldFile!
+Egami.Metadata.WorldFile.A.get -> double
+Egami.Metadata.WorldFile.A.init -> void
+Egami.Metadata.WorldFile.B.get -> double
+Egami.Metadata.WorldFile.B.init -> void
+Egami.Metadata.WorldFile.C.get -> double
+Egami.Metadata.WorldFile.C.init -> void
+Egami.Metadata.WorldFile.D.get -> double
+Egami.Metadata.WorldFile.D.init -> void
+Egami.Metadata.WorldFile.Deconstruct(out double A, out double D, out double B, out double E, out double C, out double F) -> void
+Egami.Metadata.WorldFile.E.get -> double
+Egami.Metadata.WorldFile.E.init -> void
+Egami.Metadata.WorldFile.Equals(Egami.Metadata.WorldFile? other) -> bool
+Egami.Metadata.WorldFile.F.get -> double
+Egami.Metadata.WorldFile.F.init -> void
+Egami.Metadata.WorldFile.ToGeoTransform() -> Egami.Metadata.GeoTransform
+Egami.Metadata.WorldFile.WorldFile(double A, double D, double B, double E, double C, double F) -> void
+Egami.Metadata.WorldFile.Write(System.IO.Stream! stream) -> void
+Egami.Metadata.WorldFile.Write(string! path) -> void
+override Egami.Metadata.GeoBounds.GetHashCode() -> int
+override Egami.Metadata.GeoLatLong.GetHashCode() -> int
+override Egami.Metadata.GeoPoint.GetHashCode() -> int
+override Egami.Metadata.WorldFile.Equals(object? obj) -> bool
+override Egami.Metadata.WorldFile.GetHashCode() -> int
+override Egami.Metadata.WorldFile.ToString() -> string!
+static Egami.Metadata.GeoBounds.operator !=(Egami.Metadata.GeoBounds left, Egami.Metadata.GeoBounds right) -> bool
+static Egami.Metadata.GeoBounds.operator ==(Egami.Metadata.GeoBounds left, Egami.Metadata.GeoBounds right) -> bool
+static Egami.Metadata.GeoLatLong.operator !=(Egami.Metadata.GeoLatLong left, Egami.Metadata.GeoLatLong right) -> bool
+static Egami.Metadata.GeoLatLong.operator ==(Egami.Metadata.GeoLatLong left, Egami.Metadata.GeoLatLong right) -> bool
+static Egami.Metadata.GeoPoint.operator !=(Egami.Metadata.GeoPoint left, Egami.Metadata.GeoPoint right) -> bool
+static Egami.Metadata.GeoPoint.operator ==(Egami.Metadata.GeoPoint left, Egami.Metadata.GeoPoint right) -> bool
+static Egami.Metadata.GeoReference.FromWorldFile(Egami.Metadata.WorldFile! worldFile) -> Egami.Metadata.GeoReference!
+static Egami.Metadata.WorldFile.FindSidecar(string! imagePath) -> string?
+static Egami.Metadata.WorldFile.FromGeoReference(Egami.Metadata.GeoReference! reference) -> Egami.Metadata.WorldFile?
+static Egami.Metadata.WorldFile.FromGeoTransform(Egami.Metadata.GeoTransform transform) -> Egami.Metadata.WorldFile!
+static Egami.Metadata.WorldFile.Parse(string! text) -> Egami.Metadata.WorldFile!
+static Egami.Metadata.WorldFile.Read(System.IO.Stream! stream, Egami.SafetyLimits? limits = null) -> Egami.Metadata.WorldFile!
+static Egami.Metadata.WorldFile.Read(string! path, Egami.SafetyLimits? limits = null) -> Egami.Metadata.WorldFile!
+static Egami.Metadata.WorldFile.SidecarPath(string! imagePath) -> string!
+static Egami.Metadata.WorldFile.SidecarPaths(string! imagePath) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Egami.Metadata.WorldFile.operator !=(Egami.Metadata.WorldFile? left, Egami.Metadata.WorldFile? right) -> bool
+static Egami.Metadata.WorldFile.operator ==(Egami.Metadata.WorldFile? left, Egami.Metadata.WorldFile? right) -> bool
+~override Egami.Metadata.GeoBounds.Equals(object obj) -> bool
+~override Egami.Metadata.GeoBounds.ToString() -> string
+~override Egami.Metadata.GeoLatLong.Equals(object obj) -> bool
+~override Egami.Metadata.GeoLatLong.ToString() -> string
+~override Egami.Metadata.GeoPoint.Equals(object obj) -> bool
+~override Egami.Metadata.GeoPoint.ToString() -> string

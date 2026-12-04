@@ -239,6 +239,202 @@ public sealed class GeoReference
     }
 
     /// <summary>
+    /// Gets whether the CRS is one Egami converts to and from latitude and longitude itself: WGS 84 (EPSG:4326), Web Mercator
+    /// (EPSG:3857), WGS 84 UTM (EPSG:32601–32660 and 32701–32760) or ETRS89 UTM (EPSG:25828–25838), in metres or degrees.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-latlong"/>
+    /// </example>
+    public bool SupportsLatLong => GeoProjection.For(this) is not null;
+
+    /// <summary>
+    /// Returns the model position of a pixel position. Pixel coordinates count from the image's top-left corner, so pixel
+    /// (i, j) covers (i, j) to (i + 1, j + 1) and its centre is (i + 0.5, j + 0.5), as GDAL counts them; for a PixelIsPoint
+    /// raster the half pixel between that and raster space is applied. With no <see cref="Transform"/>, three or more ground
+    /// control points that are not on one line give a least-squares affine fit (exact for three), which is approximate
+    /// between them.
+    /// </summary>
+    /// <param name="x">The pixel X, from the left edge.</param>
+    /// <param name="y">The pixel Y, from the top edge.</param>
+    /// <returns>The model position, or <see langword="null"/> when there is no transform and too few ground control points.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-coordinates"/>
+    /// </example>
+    public GeoPoint? PixelToModel(double x, double y)
+    {
+        if (EffectiveTransform() is not GeoTransform t)
+        {
+            return null;
+        }
+
+        double shift = PixelShift;
+        return t.Apply(x + shift, y + shift);
+    }
+
+    /// <summary>
+    /// Returns the pixel position of a model position, the inverse of <see cref="PixelToModel"/>: pixel (i, j)'s centre is at
+    /// (i + 0.5, j + 0.5). A position outside the image gives pixel coordinates outside it.
+    /// </summary>
+    /// <param name="x">Model X: easting, or longitude.</param>
+    /// <param name="y">Model Y: northing, or latitude.</param>
+    /// <returns>
+    /// The pixel position, or <see langword="null"/> when there is no transform (and too few ground control points) or the
+    /// transform cannot be inverted.
+    /// </returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-coordinates"/>
+    /// </example>
+    public GeoPoint? ModelToPixel(double x, double y)
+    {
+        if (EffectiveTransform()?.Invert() is not GeoTransform inverse)
+        {
+            return null;
+        }
+
+        GeoPoint raster = inverse.Apply(x, y);
+        double shift = PixelShift;
+        return new GeoPoint(raster.X - shift, raster.Y - shift);
+    }
+
+    /// <summary>Returns the model rectangle that holds a raster of <paramref name="width"/> × <paramref name="height"/> pixels: the least and greatest X and Y of its four outer corners.</summary>
+    /// <param name="width">The raster's width in pixels.</param>
+    /// <param name="height">The raster's height in pixels.</param>
+    /// <returns>The bounds, or <see langword="null"/> when there is no transform and too few ground control points.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is negative.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-coordinates"/>
+    /// </example>
+    public GeoBounds? ModelBounds(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        if (PixelToModel(0, 0) is not GeoPoint a)
+        {
+            return null;
+        }
+
+        GeoPoint b = PixelToModel(width, 0)!.Value, c = PixelToModel(0, height)!.Value, d = PixelToModel(width, height)!.Value;
+        return new GeoBounds(
+            Math.Min(Math.Min(a.X, b.X), Math.Min(c.X, d.X)),
+            Math.Min(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y)),
+            Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X)),
+            Math.Max(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y)));
+    }
+
+    /// <summary>
+    /// Returns the latitude and longitude of a model position, when the CRS is built in (see <see cref="SupportsLatLong"/>).
+    /// UTM uses Krüger's series to sixth order (Karney 2011), accurate to well under a millimetre in the zone; ETRS89 is taken
+    /// as WGS 84, which it is to under a metre in Europe: no datum shift is made.
+    /// </summary>
+    /// <param name="model">The model position, as <see cref="PixelToModel"/> gives it.</param>
+    /// <returns>The latitude and longitude in degrees, or <see langword="null"/> when the CRS is not built in.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-latlong"/>
+    /// </example>
+    public GeoLatLong? ToLatLong(GeoPoint model) => GeoProjection.For(this)?.Inverse(model.X, model.Y);
+
+    /// <summary>
+    /// Returns the model position of a latitude and longitude, when the CRS is built in (see <see cref="SupportsLatLong"/>). Web
+    /// Mercator clamps latitudes to ±85.0511° (where its map is square); UTM accepts points outside the zone, less accurately
+    /// the farther they are.
+    /// </summary>
+    /// <param name="latitude">Degrees north, −90 to 90.</param>
+    /// <param name="longitude">Degrees east.</param>
+    /// <returns>The model position, or <see langword="null"/> when the CRS is not built in.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="latitude"/> is outside −90 to 90, or either value is not finite.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-latlong"/>
+    /// </example>
+    public GeoPoint? FromLatLong(double latitude, double longitude)
+    {
+        if (!double.IsFinite(latitude) || latitude is < -90 or > 90)
+        {
+            throw new ArgumentOutOfRangeException(nameof(latitude), latitude, "The latitude must be between -90 and 90 degrees.");
+        }
+
+        if (!double.IsFinite(longitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(longitude), longitude, "The longitude must be finite.");
+        }
+
+        return GeoProjection.For(this)?.Forward(latitude, longitude);
+    }
+
+    /// <summary>
+    /// Returns a reference placed by a world file: its transform, with PixelIsArea raster space and no CRS, since a world file
+    /// carries none (set <see cref="Crs"/> if you know it).
+    /// </summary>
+    /// <param name="worldFile">The world file.</param>
+    /// <returns>The reference.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="world-files"/>
+    /// </example>
+    public static GeoReference FromWorldFile(WorldFile worldFile)
+    {
+        ArgumentNullException.ThrowIfNull(worldFile);
+        GeoReference reference = new() { Transform = worldFile.ToGeoTransform() };
+        reference.RasterSpace = GeoRasterSpace.PixelIsArea;
+        return reference;
+    }
+
+    // Pixel coordinates (top-left corner at 0) to raster space: PixelIsPoint puts the first pixel's centre at 0.
+    private double PixelShift => RasterSpace == GeoRasterSpace.PixelIsPoint ? -0.5 : 0;
+
+    /// <summary>The transform, or one fitted to three or more ground control points by least squares; null when there is neither.</summary>
+    internal GeoTransform? EffectiveTransform()
+    {
+        if (Transform is GeoTransform t)
+        {
+            return t;
+        }
+
+        int count = TiePoints.Count;
+        if (count < 3)
+        {
+            return null;
+        }
+
+        // Model X and Y are each an affine function of (I, J); centring on the means keeps the normal equations well conditioned.
+        double mi = 0, mj = 0, mx = 0, my = 0;
+        foreach (GeoTiePoint p in TiePoints)
+        {
+            mi += p.I;
+            mj += p.J;
+            mx += p.X;
+            my += p.Y;
+        }
+
+        mi /= count;
+        mj /= count;
+        mx /= count;
+        my /= count;
+        double sii = 0, sij = 0, sjj = 0, six = 0, sjx = 0, siy = 0, sjy = 0;
+        foreach (GeoTiePoint p in TiePoints)
+        {
+            double di = p.I - mi, dj = p.J - mj, dx = p.X - mx, dy = p.Y - my;
+            sii += di * di;
+            sij += di * dj;
+            sjj += dj * dj;
+            six += di * dx;
+            sjx += dj * dx;
+            siy += di * dy;
+            sjy += dj * dy;
+        }
+
+        double det = (sii * sjj) - (sij * sij);
+        if (!(Math.Abs(det) > 1e-12 * Math.Max(1, sii * sjj)))
+        {
+            // The points lie on one line (or on one point): no plane fits them.
+            return null;
+        }
+
+        double pixelWidth = ((six * sjj) - (sjx * sij)) / det, rowRotation = ((sjx * sii) - (six * sij)) / det;
+        double columnRotation = ((siy * sjj) - (sjy * sij)) / det, pixelHeight = ((sjy * sii) - (siy * sij)) / det;
+        GeoTransform fit = new(mx - (pixelWidth * mi) - (rowRotation * mj), my - (columnRotation * mi) - (pixelHeight * mj), pixelWidth, pixelHeight, rowRotation, columnRotation);
+        return fit.IsFinite ? fit : null;
+    }
+
+    /// <summary>
     /// Returns the reference of a raster that covers the same ground with each pixel <paramref name="scaleX"/> by
     /// <paramref name="scaleY"/> of this one's, as a reduced-resolution page does.
     /// </summary>

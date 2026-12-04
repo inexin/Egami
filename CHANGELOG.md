@@ -145,6 +145,15 @@ Variable subsets.
   own tags get the full page's reference scaled. Damaged tags are warnings (errors with `RecoveryMode.Strict`). The geo tags no
   longer appear in `TiffDetails.OtherTags`. Saving a geo-referenced raster to another format reports the loss, and
   `SaveKeeps.GeoReference` lets a writer say it keeps it. New `geotiff` fuzz target.
+- GeoTIFF coordinates: `GeoReference.PixelToModel`, `ModelToPixel` and `ModelBounds` (pixel coordinates from the image's
+  corner, as GDAL counts them, PixelIsPoint handled; ground control points fitted by least squares), `GeoTransform.Apply` and
+  `Invert`, and the new `GeoPoint`, `GeoLatLong` and `GeoBounds`. `ToLatLong`, `FromLatLong` and `SupportsLatLong` convert for
+  the built-in systems only: WGS 84 (EPSG:4326), Web Mercator (3857), WGS 84 UTM (32601–32660, 32701–32760) and ETRS89 UTM
+  (25828–25838), with Krüger's sixth-order series (Karney 2011) for UTM and no datum shifts.
+- World files: `WorldFile` reads, parses and writes Esri's six-line sidecars (.tfw, .jgw, .pgw, .gfw, .bpw, the long forms and
+  .wld) and converts to and from `GeoTransform`; `GeoReference.FromWorldFile`. Opt-in `ReaderOptions.ReadWorldFile` places an
+  image loaded by path from its sidecar (new `WorldFile.Damaged` warning), and `WriterOptions.WriteWorldFile` writes one beside a
+  saved image.
 - GeoTIFF placement through operations: crops, pads, resizes (`Fit` and `Cover` too), flips, quarter turns, transposes and
   `AutoOrient` move `RasterMetadata.GeoReference` with the pixels, as do `ReaderOptions.Region` and `MinimumSize` (reduced and
   pyramid decodes): the transform is composed with the step, PixelIsArea keeping the image's outer edges on the same ground and

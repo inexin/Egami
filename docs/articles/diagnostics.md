@@ -638,4 +638,5 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Webp.SecondImage` | Warning | A second image chunk follows the image; it was ignored |
 | `Webp.TrailingBytes` | Warning | Bytes after the last chunk are too few for another; they were ignored |
 | `Webp.XmpRepeated` | Warning | A second XMP chunk was ignored |
+| `WorldFile.Damaged` | Warning | With `ReaderOptions.ReadWorldFile`, the world file beside the image is not six finite numbers; it was skipped |
 | `Xmp.Damaged` | Warning | The XMP packet is not well-formed XML; it is kept as bytes |

@@ -129,6 +129,13 @@ GTiff driver documentation (https://gdal.org/drivers/raster/gtiff.html) describe
 (MIT) and libgeotiff's listgeo (MIT-style) may serve as black-box oracles for checking output; their sources are not read, nor
 PROJ's.
 
+For GeoTIFF coordinates (stage C), the transverse Mercator projection follows C. F. F. Karney, "Transverse Mercator with an
+accuracy of a few nanometers", Journal of Geodesy 85 (2011) 475–485 (Krüger's series to sixth order in the third flattening,
+the conformal latitude and Newton's method for its inverse), and Web Mercator follows J. P. Snyder, Map Projections: A Working
+Manual, USGS Professional Paper 1395 (1987, public domain), chapter 7 (Mercator on the sphere); Snyder's transverse Mercator
+example (chapter 8) is a test value. The world file layout is Esri's documented six-line format. GeographicLib, PROJ and GDAL
+source is not read; pyproj may serve as a black-box oracle.
+
 For camera RAW, the Adobe DNG Specification 1.7.1 (with its opcode and camera profile chapters), TIFF 6.0, TIFF/EP (ISO
 12234-2), EXIF 3.0, ITU-T T.81 (lossless JPEG, process 14), ISO/IEC 14496-12 (ISO BMFF, for CR3) and published papers are the
 references: Malvar, He and Cutler, "High-quality linear interpolation for demosaicing of Bayer-patterned color images" (ICASSP
