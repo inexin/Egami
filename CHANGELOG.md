@@ -238,6 +238,9 @@ Variable subsets.
   before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+- Lossless JPEG skips a scan that codes only components an earlier scan coded, with a `Jpeg.ScanRepeated` warning (strict
+  mode throws `CorruptDataException`), rather than decoding the whole image again for each such scan: a 332-byte file of
+  repeated scans took seconds (found by fuzzing, issue 523). T.81 codes each component of a lossless frame in one scan.
 - Tracing covers decoder and encoder sessions: `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental` start an
   `Egami.Decode` activity and `RasterEncoder.Create` an `Egami.Encode` activity on the "Egami" source, each running to
   `Dispose` with the format, size, frames, rows and bytes as tags and one `egami.frame` event per frame (up to 100). A session's

@@ -429,6 +429,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jpeg.MpfDamaged` | Warning | The Multi-Picture Format index is damaged; only the primary image is listed and loaded |
 | `Jpeg.PhotoshopOverLimit` | Warning | The Photoshop resource block is over the metadata limit; it was dropped |
 | `Jpeg.RestartResync` | Warning | A restart marker is missing or out of order; decoding picked up at the next one |
+| `Jpeg.ScanRepeated` | Warning | A lossless scan codes only components earlier scans coded; it was skipped |
 | `Jpeg.SegmentTruncated` | Warning | A segment between scans is cut off |
 | `Jpeg.StrayBytes` | Warning | Stray bytes between segments after a scan were skipped |
 | `Jpeg.ThumbnailDropped` | Warning | A lossless transform could not turn the EXIF thumbnail with the image (it is not a JPEG, or is damaged); it was left out |
