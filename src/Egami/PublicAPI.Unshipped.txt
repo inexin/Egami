@@ -329,6 +329,12 @@ static Egami.Metadata.GeoTransform.operator ==(Egami.Metadata.GeoTransform left,
 Egami.Metadata.GeoKey.Code.get -> int?
 Egami.Metadata.GeoKey.Number.get -> double?
 const Egami.EgamiTracing.MeterName = "Egami" -> string!
+Egami.Formats.Jxl.JxlLossyMode
+Egami.Formats.Jxl.JxlLossyMode.Modular = 2 -> Egami.Formats.Jxl.JxlLossyMode
+Egami.Formats.Jxl.JxlLossyMode.Perceptual = 0 -> Egami.Formats.Jxl.JxlLossyMode
+Egami.Formats.Jxl.JxlLossyMode.Rgb = 1 -> Egami.Formats.Jxl.JxlLossyMode
+Egami.Formats.Jxl.JxlWriterOptions.LossyMode.get -> Egami.Formats.Jxl.JxlLossyMode
+Egami.Formats.Jxl.JxlWriterOptions.LossyMode.init -> void
 Egami.Formats.ReaderOptions.ReadWorldFile.get -> bool
 Egami.Formats.ReaderOptions.ReadWorldFile.init -> void
 Egami.Formats.WriterOptions.WriteWorldFile.get -> bool

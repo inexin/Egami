@@ -248,6 +248,11 @@ Variable subsets.
 - Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
   chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
   affected.
+- `JxlWriterOptions.LossyMode` (`JxlLossyMode`) writes lossy JPEG XL without XYB, in the image's own colors: `Rgb` is VarDCT
+  tuned for the mean squared error (cjxl's `--disable_perceptual_optimizations`), `Modular` is lossy Modular with the squeeze
+  transform (cjxl `-m 1`). Both keep the ICC profile as it is, gray as gray and CMYK with its black; for scientific, medical
+  and print data, or wherever PSNR is the measure. `Perceptual`, the default, writes the same files as before. CLI:
+  `--set jxl.lossy-mode=rgb`.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 

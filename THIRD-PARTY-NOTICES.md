@@ -447,7 +447,7 @@ packing and the reference frame's quantization (enc_patch_dictionary, enc_detect
 XYB factors; `JxlPatchSearch.cs`), the photon noise model (enc_photon_noise), the 2× downsampling at low bitrates with its sharper
 kernel (DownsampleImage2_Sharper in enc_heuristics, enc_frame's resampling point) and the pixel-based chroma matrix scales
 (enc_frame's PixelStatsForChromacityAdjustment), SimplifyInvisible (enc_frame) and lossy Modular extra channels: the forward squeeze
-with its default steps and their cut, and the quantization tables (modular/transform/enc_squeeze, enc_modular), and the progressive
+with its default steps and their cut, and the quantization tables (modular/transform/enc_squeeze, enc_modular), lossy Modular color (`JxlLossyMode.Modular`): the YCoCg transform, the color and chroma quantizers and the context tree learned per quantizer region with the squeeze property order (enc_modular), the settings `--disable_perceptual_optimizations` gives VarDCT (`JxlLossyMode.Rgb`): the custom flat dequantization matrices and LF weights, the flat quantization field and the tools it turns off (enc_frame, enc_heuristics, enc_quant_weights; `JxlVarDctEncoder.cs`, `JxlDequantMatrices.cs`), and the progressive
 mode: the HF split into passes and the LF frame's settings (enc_progressive_split, enc_frame's SetProgressiveMode, enc_cache), and the
 streaming mode: when a frame goes in chunks (CanDoStreamingEncoding), the chunk border, the first chunk's global state, the coefficient
 orders kept across chunks, the HF histogram budget with its fixed flat histogram, unused histograms removed, and every symbol counted
