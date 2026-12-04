@@ -186,7 +186,7 @@ public class DeblurTests
         using Raster<Rgba8> sharp = Load("duck");
         using Raster<Rgba8> blurred = sharp.Derive(ops => ops.MotionBlur(35, 100, 0, centered: true), Ct);
         using Raster<Rgba8> restored = blurred.Derive(ops => ops.Deblur(PointSpread.FromMotionBlur(35, 100, 0, centered: true), options), Ct);
-        int step = DeblurOperation.LucySide - (2 * DeblurOperation.MaxMargin);
+        int step = DeblurOperation.LucyLayout(35).Step;
         Assert.True(step < sharp.Width, "the duck takes two tiles across");
         double seam = 0, all = 0;
         int seams = 0, count = 0;
@@ -259,13 +259,38 @@ public class DeblurTests
     }
 
     [Fact]
+    public void OpaqueTilePairsMatchTilesDeblurredAlone()
+    {
+        // Two opaque tiles share the transform of their blues; a tile with any transparency goes alone, as does its partner. A
+        // nearly opaque pixel in one corner sends that pair down the single path; elsewhere the result is the same to a level.
+        using Raster<Rgba8> duck = Load("duck");
+        using Raster<Rgba8> marked = duck.Derive(ops => ops.Crop(new Rect(0, 0, duck.Width, duck.Height)), Ct);
+        Rgba8 corner = marked.Row(0)[0];
+        marked.Row(0)[0] = new Rgba8(corner.R, corner.G, corner.B, 254);
+        PointSpread psf = PointSpread.Gaussian(1.5f);
+        Assert.True(DeblurOperation.TileLayout.For(psf.Radius, duck.Width, duck.Height, symmetric: true).Step < duck.Width / 2, "several tiles");
+        using Raster<Rgba8> paired = duck.Derive(ops => ops.Deblur(psf, new DeblurOptions { Noise = 1f / 255 }), Ct);
+        using Raster<Rgba8> alone = marked.Derive(ops => ops.Deblur(psf, new DeblurOptions { Noise = 1f / 255 }), Ct);
+        for (int y = 8; y < duck.Height; y++)
+        {
+            for (int x = 8; x < duck.Width; x++)
+            {
+                Rgba8 a = paired.Row(y)[x], b = alone.Row(y)[x];
+                Assert.True(Math.Abs(a.R - b.R) <= 1 && Math.Abs(a.G - b.G) <= 1 && Math.Abs(a.B - b.B) <= 1 && a.A == b.A, $"({x}, {y}): {a} paired, {b} alone");
+            }
+        }
+
+        SameOnOneThread("duck", ops => ops.Deblur(psf));
+    }
+
+    [Fact]
     public void TileSeamsDoNotShow()
     {
         // Where one tile's kept middle meets the next, the result is no further from the sharp picture than elsewhere.
         using Raster<Rgba8> sharp = Load("duck");
         using Raster<Rgba8> blurred = sharp.Derive(ops => ops.MotionBlur(5, 100, 0, centered: true), Ct);
         PointSpread psf = PointSpread.FromMotionBlur(5, 100, 0, centered: true);
-        int step = DeblurOperation.TileLayout.For(psf.Radius, sharp.Width, sharp.Height).Step;
+        int step = DeblurOperation.TileLayout.For(psf.Radius, sharp.Width, sharp.Height, DeblurOperation.IsMirrorSymmetric(psf)).Step;
         Assert.True(step < sharp.Width / 2, "the duck takes several tiles across");
         using Raster<Rgba8> restored = blurred.Derive(ops => ops.Deblur(psf, new DeblurOptions { ColorSpace = ColorSpace.Encoded }), Ct);
         double seam = 0, all = 0;
@@ -350,12 +375,28 @@ public class DeblurTests
         {
             foreach ((int w, int h) in new[] { (1, 1), (100, 70), (4000, 3000) })
             {
-                DeblurOperation.TileLayout layout = DeblurOperation.TileLayout.For(r, w, h);
-                Assert.True(layout.Step >= 16, $"r {r} {w}×{h}: step {layout.Step}");
-                Assert.True(layout.Margin >= layout.Taper + (4 * r));
-                Assert.True(layout.Taper >= Math.Min(8 * r, (DeblurOperation.MaxTile * 3 / 8) - (4 * r)));
-                Assert.True(layout.Size <= DeblurOperation.MaxTile);
+                foreach (bool symmetric in new[] { false, true })
+                {
+                    DeblurOperation.TileLayout layout = DeblurOperation.TileLayout.For(r, w, h, symmetric);
+                    Assert.True(layout.Step >= 16, $"r {r} {w}×{h}: step {layout.Step}");
+                    Assert.True(layout.Margin >= layout.Taper + (4 * r));
+                    Assert.True(layout.Taper >= Math.Min((symmetric ? 6 : 8) * r, (DeblurOperation.MaxTile * 3 / 8) - (4 * r)));
+                    Assert.True(layout.Size <= DeblurOperation.MaxTile);
+                }
             }
+        }
+    }
+
+    [Fact]
+    public void RichardsonLucyPlanesFitThePoolsBuckets()
+    {
+        // A plane just past a power of two would be handed an array twice its size.
+        for (int r = 1; r <= PointSpread.MaxRadius; r++)
+        {
+            (int margin, int step) = DeblurOperation.LucyLayout(r);
+            Assert.True(step >= 256, $"r {r}: step {step}");
+            Assert.True(margin >= Math.Min(DeblurOperation.MarginReaches * r, DeblurOperation.MaxMargin));
+            Assert.True(DeblurOperation.LucyPlane(step + (2 * margin), r) <= DeblurOperation.MaxPlane, $"r {r}");
         }
     }
 

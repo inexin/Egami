@@ -186,13 +186,14 @@ Variable subsets.
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
   of the picture and white noise, its level given in `DeblurOptions.Noise` or measured by Immerkær's method. It runs by FFT on
   tiles whose cost does not grow with the blur, with the same result at any thread count; past the image it reads the image
-  mirrored and tapers the edges of a slanted blur, so they don't ring. Linear light by default, on premultiplied values. A
-  12 MP photo takes 0.1 to 0.5 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
+  mirrored and tapers the edges of a slanted blur, so they don't ring. Two opaque tiles share one transform for their blues,
+  and a spread that is its own mirror image keeps a narrower margin, so a 31-pixel streak runs about 1.5 times faster than at
+  first. Linear light by default, on premultiplied values. A 12 MP photo takes 0.1 to 0.45 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
   columns from 1024 values up, so large tiles stay in cache; results are unchanged.
 - `DeblurMethod.RichardsonLucy` and `DeblurOptions.Iterations` (30 by default): Richardson and Lucy's iterative method, damped
   after White where the picture and the blurred estimate agree within the noise. The blurs run directly, a row times a column in
-  two passes, row by row through each tile so a step reads each plane once; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24
-  threads.
+  two passes, row by row through each tile so a step reads each plane once, and a tile's planes fit the shared array pool's
+  8 MB arrays, 24 MB a thread; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24 threads.
 - `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format

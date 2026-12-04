@@ -28,15 +28,15 @@ namespace Egami.Operations.Filters;
 /// would ring through the whole picture; so near the image's edges the tile blends, over twice the blur's reach, from the
 /// picture toward the picture blurred once more by the same spread, which deconvolves to itself (an edge taper). Every tile's outer band then fades toward the tile's mean, so the transform, which wraps the tile around, meets
 /// no step at its edges. The band is eight times the blur's reach, as a blur with zeros in its spectrum (a streak or a disc)
-/// spreads the error a step leaves over long distances, and the margin between it and the kept middle is four more reaches.
+/// spreads the error a step leaves over long distances (six for a blur that is its own mirror image), and the margin between it and the kept middle is four more reaches.
 /// Tiles are 64 to 1024 on a side, whichever costs least for the picture, and are laid out from its corner, so the result is
 /// the same on one thread and many. Two channels share each complex transform, red with green and blue with alpha, on
-/// premultiplied values.
+/// premultiplied values; two opaque tiles share the blues' transform instead.
 /// </para>
 /// </remarks>
 internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane, ILinearLight, Scopes.INeighbourhoodStep
 {
-    /// <summary>The largest tile: 1024 values on a side, four planes, 16 MB per thread.</summary>
+    /// <summary>The largest tile: 1024 values on a side, six planes, 24 MB per thread.</summary>
     internal const int MaxTile = 1024;
 
     /// <summary>
@@ -101,7 +101,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             return;
         }
 
-        TileLayout layout = TileLayout.For(_psf.Radius, width, height);
+        bool symmetric = IsMirrorSymmetric(_psf);
+        TileLayout layout = TileLayout.For(_psf.Radius, width, height, symmetric);
         double squares = 0;
         foreach (float c in _psf.Cells)
         {
@@ -112,16 +113,18 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         // detail holds the filter back rather than flattening the picture to its mean.
         double a = Math.Max(Math.Max(stats.Gradient - (4 * sigma * sigma), stats.Gradient / 10) / squares, 1e-10);
         using Spectrum spectrum = Spectrum.Wiener(_psf, layout.Size, Regularization * sigma * sigma / a);
-        bool symmetric = IsMirrorSymmetric(_psf);
         int edge = symmetric ? 0 : Math.Max(4, 2 * _psf.Radius);
         int step = layout.Step, across = (width + step - 1) / step, down = (height + step - 1) / step;
-        Chunks.Run(across * down, (long)width * height * 64, input.Context.MaxParallelism, (start, end) =>
+        // Tiles in pairs, the same pairs on any number of threads.
+        int tiles = across * down;
+        Chunks.Run((tiles + 1) / 2, (long)width * height * 64, input.Context.MaxParallelism, (start, end) =>
         {
             using Tile<TPixel> tile = new(input, converter, layout, spectrum, edge);
-            for (int t = start; t < end; t++)
+            for (int pair = start; pair < end; pair++)
             {
                 input.CancellationToken.ThrowIfCancellationRequested();
-                tile.Run(t % across * step, t / across * step);
+                int t = 2 * pair, u = t + 1;
+                tile.Run(t % across * step, t / across * step, u < tiles ? u % across * step : -1, u / across * step);
             }
         }, input.CancellationToken);
     }
@@ -176,15 +179,16 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         internal int Step => Size - (2 * Margin);
 
         /// <summary>
-        /// The layout for a spread of reach <paramref name="radius"/>: the smallest tile that keeps half its width or the whole
-        /// picture, else the largest.
+        /// The layout for a spread of reach <paramref name="radius"/>, <paramref name="symmetric"/> when it is its own mirror
+        /// image: the smallest tile that keeps half its width or the whole picture, else the largest.
         /// </summary>
-        internal static TileLayout For(int radius, int width, int height)
+        internal static TileLayout For(int radius, int width, int height, bool symmetric)
         {
             int reach = Math.Max(16, 4 * radius);
 
-            // Eight reaches of taper, less for the widest spreads so the largest tile still keeps a quarter of its width.
-            int taper = Math.Clamp(8 * radius, 16, (MaxTile * 3 / 8) - reach);
+            // Eight reaches of taper, six for a spread that is its own mirror image (on Kodak, as good as eight for those), less
+            // for the widest spreads so the largest tile still keeps a quarter of its width.
+            int taper = Math.Clamp((symmetric ? 6 : 8) * radius, 16, (MaxTile * 3 / 8) - reach);
             int margin = taper + reach;
 
             // The smallest tile that keeps half its width, or holds the whole picture: small tiles share the cache between threads.
@@ -507,7 +511,10 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         }
     }
 
-    /// <summary>One thread's tile buffers.</summary>
+    /// <summary>
+    /// One thread's tile buffers: six planes, so two opaque tiles share three transforms (red with green for each, and the two
+    /// blues together) where four planes would take four.
+    /// </summary>
     private sealed class Tile<TPixel> : IDisposable
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -521,6 +528,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         private readonly int[] _columns;
         private readonly float[] _window;
         private readonly float[] _across;
+        private int _lo;
+        private int _hi;
 
         /// <summary>Rents the buffers; <paramref name="edge"/> is how far in from the image's edges the picture blends toward itself blurred once more, or 0 not to.</summary>
         internal Tile(OperationInput<TPixel> input, RowConverter<TPixel> converter, TileLayout layout, Spectrum spectrum, int edge)
@@ -531,8 +540,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             _spectrum = spectrum;
             _edge = edge;
             int n = layout.Size;
-            _planes = new float[4][];
-            for (int i = 0; i < 4; i++)
+            _planes = new float[6][];
+            for (int i = 0; i < _planes.Length; i++)
             {
                 _planes[i] = ArrayPool<float>.Shared.Rent(n * n);
             }
@@ -549,86 +558,34 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             }
         }
 
-        /// <summary>Deblurs the output square whose top-left corner is (<paramref name="x0"/>, <paramref name="y0"/>).</summary>
-        internal void Run(int x0, int y0)
+        /// <summary>
+        /// Deblurs the output square whose top-left corner is (<paramref name="x0"/>, <paramref name="y0"/>), and the one at
+        /// (<paramref name="x1"/>, <paramref name="y1"/>) with it unless <paramref name="x1"/> is negative: together when both are
+        /// opaque and neither needs the edge taper, else one after the other.
+        /// </summary>
+        internal void Run(int x0, int y0, int x1, int y1)
         {
-            PixelPlane<TPixel> source = _input.Source;
-            int n = _layout.Size, m = _layout.Margin, width = source.Width, height = source.Height;
-            Span<float> re0 = _planes[0].AsSpan(0, n * n), im0 = _planes[1].AsSpan(0, n * n);
-            Span<float> re1 = _planes[2].AsSpan(0, n * n), im1 = _planes[3].AsSpan(0, n * n);
-            Span<int> columns = _columns.AsSpan(0, n);
-
-            // The columns the tile reads, mirrored past the image; they lie within one span of at most N.
-            int lo = int.MaxValue, hi = int.MinValue;
-            for (int tx = 0; tx < n; tx++)
+            bool opaque = Load(x0, y0, 0, 1, 2, 3);
+            if (x1 >= 0 && opaque && !Tapers(x0, y0) && !Tapers(x1, y1))
             {
-                int x = Reflect(x0 - m + tx, width);
-                columns[tx] = x;
-                lo = Math.Min(lo, x);
-                hi = Math.Max(hi, x);
-            }
-
-            bool opaque = true;
-            for (int ty = 0; ty < n; ty++)
-            {
-                opaque &= LoadRow(ty, Reflect(y0 - m + ty, height), lo, hi, blend: false);
-            }
-
-            Fft fft = Fft.For(n);
-            bool border = x0 - m < 0 || y0 - m < 0 || x0 - m + n > width || y0 - m + n > height;
-            if (_edge > 0 && border)
-            {
-                // Blurred once more, then the picture itself again where it lies inside the image, blended in over the edge band.
-                fft.Transform2D(re0, im0, inverse: false);
-                fft.Transform2D(re1, im1, inverse: false);
-                Multiply(re0, im0, _spectrum.BlurReal, _spectrum.BlurImaginary);
-                Multiply(re1, im1, _spectrum.BlurReal, _spectrum.BlurImaginary);
-                fft.Transform2D(re0, im0, inverse: true);
-                fft.Transform2D(re1, im1, inverse: true);
-                Span<float> across = _across.AsSpan(0, n);
-                for (int tx = 0; tx < n; tx++)
+                // The second tile's blue takes the place of the first's alpha, which is all ones.
+                if (Load(x1, y1, 4, 5, 3, -1))
                 {
-                    int x = x0 - m + tx;
-                    across[tx] = x < 0 || x >= width ? 0 : Ramp(Math.Min(x, width - 1 - x), _edge);
+                    Deconvolve(0, 1);
+                    Deconvolve(2, 3);
+                    Deconvolve(4, 5);
+                    Store(x0, y0, 0, 1, 2, -1, opaque: true);
+                    Store(x1, y1, 4, 5, 3, -1, opaque: true);
+                    return;
                 }
 
-                for (int ty = 0; ty < n; ty++)
-                {
-                    int y = y0 - m + ty;
-                    if (y >= 0 && y < height)
-                    {
-                        LoadRow(ty, y, lo, hi, blend: true, Ramp(Math.Min(y, height - 1 - y), _edge));
-                    }
-                }
+                opaque = Load(x0, y0, 0, 1, 2, 3);
             }
 
-            FadeToMean(re0);
-            FadeToMean(im0);
-            FadeToMean(re1);
-            FadeToMean(im1);
-
-            fft.Transform2D(re0, im0, inverse: false);
-            fft.Transform2D(re1, im1, inverse: false);
-            Multiply(re0, im0, _spectrum.Real, _spectrum.Imaginary);
-            Multiply(re1, im1, _spectrum.Real, _spectrum.Imaginary);
-            fft.Transform2D(re0, im0, inverse: true);
-            fft.Transform2D(re1, im1, inverse: true);
-
-            Span<float> row = _row.AsSpan(0, n * 4);
-            int step = _layout.Step, count = Math.Min(step, width - x0), rows = Math.Min(step, height - y0);
-            for (int ty = 0; ty < rows; ty++)
+            Single(x0, y0, opaque);
+            if (x1 >= 0)
             {
-                int at = ((ty + m) * n) + m;
-                Span<float> output = row[..(count * 4)];
-                for (int tx = 0; tx < count; tx++)
-                {
-                    output[tx * 4] = re0[at + tx];
-                    output[(tx * 4) + 1] = im0[at + tx];
-                    output[(tx * 4) + 2] = re1[at + tx];
-                    output[(tx * 4) + 3] = im1[at + tx];
-                }
-
-                _converter.Store(output, _input.Destination.Row(y0 + ty).Slice(x0, count), opaque);
+                Single(x1, y1, Load(x1, y1, 0, 1, 2, 3));
             }
         }
 
@@ -648,28 +605,145 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         /// <summary>A raised cosine: 0 at distance 0, rising to 1 at <paramref name="width"/> and beyond.</summary>
         private static float Ramp(int d, int width) => d >= width ? 1 : (float)(0.5 - (0.5 * Math.Cos(Math.PI * (d + 0.5) / width)));
 
+        private Span<float> Plane(int i) => _planes[i].AsSpan(0, _layout.Size * _layout.Size);
+
+        /// <summary>Whether the tile reads past the image and the spread needs the edge taper there.</summary>
+        private bool Tapers(int x0, int y0)
+        {
+            PixelPlane<TPixel> source = _input.Source;
+            int n = _layout.Size, m = _layout.Margin;
+            return _edge > 0 && (x0 - m < 0 || y0 - m < 0 || x0 - m + n > source.Width || y0 - m + n > source.Height);
+        }
+
+        /// <summary>Deblurs the tile loaded in planes 0 to 3, with the edge taper where it needs it, and stores it.</summary>
+        private void Single(int x0, int y0, bool opaque)
+        {
+            PixelPlane<TPixel> source = _input.Source;
+            int n = _layout.Size, m = _layout.Margin, width = source.Width, height = source.Height;
+            if (Tapers(x0, y0))
+            {
+                // Blurred once more, then the picture itself again where it lies inside the image, blended in over the edge band.
+                Fft fft = Fft.For(n);
+                for (int p = 0; p < 4; p += 2)
+                {
+                    fft.Transform2D(Plane(p), Plane(p + 1), inverse: false);
+                    Multiply(Plane(p), Plane(p + 1), _spectrum.BlurReal, _spectrum.BlurImaginary);
+                    fft.Transform2D(Plane(p), Plane(p + 1), inverse: true);
+                }
+
+                Span<float> across = _across.AsSpan(0, n);
+                for (int tx = 0; tx < n; tx++)
+                {
+                    int x = x0 - m + tx;
+                    across[tx] = x < 0 || x >= width ? 0 : Ramp(Math.Min(x, width - 1 - x), _edge);
+                }
+
+                for (int ty = 0; ty < n; ty++)
+                {
+                    int y = y0 - m + ty;
+                    if (y >= 0 && y < height)
+                    {
+                        LoadRow(ty, y, 0, 1, 2, 3, blend: true, Ramp(Math.Min(y, height - 1 - y), _edge));
+                    }
+                }
+            }
+
+            Deconvolve(0, 1);
+            Deconvolve(2, 3);
+            Store(x0, y0, 0, 1, 2, 3, opaque);
+        }
+
+        /// <summary>Fades a pair of planes' outer bands toward their means, and multiplies their transform by the filter.</summary>
+        private void Deconvolve(int re, int im)
+        {
+            Fft fft = Fft.For(_layout.Size);
+            FadeToMean(Plane(re));
+            FadeToMean(Plane(im));
+            fft.Transform2D(Plane(re), Plane(im), inverse: false);
+            Multiply(Plane(re), Plane(im), _spectrum.Real, _spectrum.Imaginary);
+            fft.Transform2D(Plane(re), Plane(im), inverse: true);
+        }
+
         /// <summary>
-        /// Loads image row <paramref name="y"/> into tile row <paramref name="ty"/>, or, with <paramref name="blend"/>, mixes it into
-        /// what the row holds by <paramref name="weight"/> times the column's weight across.
+        /// Loads the tile around (<paramref name="x0"/>, <paramref name="y0"/>), mirrored past the image, its red, green, blue
+        /// and alpha into the planes given (alpha left out when negative).
         /// </summary>
         /// <returns><see langword="true"/> if every pixel loaded is opaque.</returns>
-        private bool LoadRow(int ty, int y, int lo, int hi, bool blend, float weight = 1)
+        private bool Load(int x0, int y0, int r, int g, int b, int a)
+        {
+            PixelPlane<TPixel> source = _input.Source;
+            int n = _layout.Size, m = _layout.Margin;
+            Span<int> columns = _columns.AsSpan(0, n);
+
+            // The columns the tile reads, mirrored past the image; they lie within one span of at most N.
+            _lo = int.MaxValue;
+            _hi = int.MinValue;
+            for (int tx = 0; tx < n; tx++)
+            {
+                int x = Reflect(x0 - m + tx, source.Width);
+                columns[tx] = x;
+                _lo = Math.Min(_lo, x);
+                _hi = Math.Max(_hi, x);
+            }
+
+            bool opaque = true;
+            for (int ty = 0; ty < n; ty++)
+            {
+                opaque &= LoadRow(ty, Reflect(y0 - m + ty, source.Height), r, g, b, a, blend: false);
+            }
+
+            return opaque;
+        }
+
+        /// <summary>Stores the tile's kept middle from the planes given; alpha is 1 where <paramref name="a"/> is negative.</summary>
+        private void Store(int x0, int y0, int r, int g, int b, int a, bool opaque)
+        {
+            int n = _layout.Size, m = _layout.Margin, step = _layout.Step;
+            int count = Math.Min(step, _input.Source.Width - x0), rows = Math.Min(step, _input.Source.Height - y0);
+            Span<float> pr = Plane(r), pg = Plane(g), pb = Plane(b);
+            Span<float> pa = a >= 0 ? Plane(a) : default;
+            Span<float> row = _row.AsSpan(0, n * 4);
+            for (int ty = 0; ty < rows; ty++)
+            {
+                int at = ((ty + m) * n) + m;
+                Span<float> output = row[..(count * 4)];
+                for (int tx = 0; tx < count; tx++)
+                {
+                    output[tx * 4] = pr[at + tx];
+                    output[(tx * 4) + 1] = pg[at + tx];
+                    output[(tx * 4) + 2] = pb[at + tx];
+                    output[(tx * 4) + 3] = a >= 0 ? pa[at + tx] : 1;
+                }
+
+                _converter.Store(output, _input.Destination.Row(y0 + ty).Slice(x0, count), opaque);
+            }
+        }
+
+        /// <summary>
+        /// Loads image row <paramref name="y"/> into tile row <paramref name="ty"/> of the planes given, or, with
+        /// <paramref name="blend"/>, mixes it into what the row holds by <paramref name="weight"/> times the column's weight across.
+        /// </summary>
+        /// <returns><see langword="true"/> if every pixel loaded is opaque.</returns>
+        private bool LoadRow(int ty, int y, int r, int g, int b, int a, bool blend, float weight = 1)
         {
             int n = _layout.Size, at = ty * n;
             Span<float> row = _row.AsSpan(0, n * 4);
             ReadOnlySpan<int> columns = _columns.AsSpan(0, n);
-            bool opaque = _converter.Load(_input.Source.Row(y)[lo..(hi + 1)], row);
-            Span<float> re0 = _planes[0].AsSpan(at, n), im0 = _planes[1].AsSpan(at, n);
-            Span<float> re1 = _planes[2].AsSpan(at, n), im1 = _planes[3].AsSpan(at, n);
+            bool opaque = _converter.Load(_input.Source.Row(y)[_lo..(_hi + 1)], row);
+            Span<float> pr = _planes[r].AsSpan(at, n), pg = _planes[g].AsSpan(at, n), pb = _planes[b].AsSpan(at, n);
+            Span<float> pa = a >= 0 ? _planes[a].AsSpan(at, n) : default;
             if (!blend)
             {
                 for (int tx = 0; tx < n; tx++)
                 {
-                    int j = (columns[tx] - lo) * 4;
-                    re0[tx] = row[j];
-                    im0[tx] = row[j + 1];
-                    re1[tx] = row[j + 2];
-                    im1[tx] = row[j + 3];
+                    int j = (columns[tx] - _lo) * 4;
+                    pr[tx] = row[j];
+                    pg[tx] = row[j + 1];
+                    pb[tx] = row[j + 2];
+                    if (a >= 0)
+                    {
+                        pa[tx] = row[j + 3];
+                    }
                 }
 
                 return opaque;
@@ -681,11 +755,11 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                 float w = weight * across[tx];
                 if (w > 0)
                 {
-                    int j = (columns[tx] - lo) * 4;
-                    re0[tx] += w * (row[j] - re0[tx]);
-                    im0[tx] += w * (row[j + 1] - im0[tx]);
-                    re1[tx] += w * (row[j + 2] - re1[tx]);
-                    im1[tx] += w * (row[j + 3] - im1[tx]);
+                    int j = (columns[tx] - _lo) * 4;
+                    pr[tx] += w * (row[j] - pr[tx]);
+                    pg[tx] += w * (row[j + 1] - pg[tx]);
+                    pb[tx] += w * (row[j + 2] - pb[tx]);
+                    pa[tx] += w * (row[j + 3] - pa[tx]);
                 }
             }
 
