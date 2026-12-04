@@ -744,15 +744,38 @@ internal sealed partial class CdrReader
     /// </summary>
     private OdgGroup? Bitmap(ref CdrData data, List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record, CdrNode obj, Matrix3x2 matrix, Matrix3x2 place)
     {
-        double x1 = data.Coord(), y1 = data.Coord(), x2 = data.Coord(), y2 = data.Coord();
-        data.Skip(32);
-        uint id = data.U32();
-        data.Skip(_version >= 900 ? 20 : _version >= 800 ? 12 : 8);
+        double x1 = 0, y1 = 0, x2, y2;
+        uint id;
         Path outline = Path.Empty;
         bool closed = false;
-        if (data.Remaining >= 4)
+        if (_version < 600)
         {
-            outline = CdrGeometry.Curve(ref data, out closed);
+            // Versions 3 to 5 (cdr-v3-v6-note.md, 9): the far corner only, the image id as a word and no clip path.
+            x2 = data.Coord();
+            y2 = data.Coord();
+            data.Skip(_version < 400 ? 10 : 8);
+            id = data.U16();
+            PathBuilder box = new();
+            box.MoveTo(Vector2.Zero);
+            box.LineTo(new Vector2(0, (float)y2));
+            box.LineTo(new Vector2((float)x2, (float)y2));
+            box.LineTo(new Vector2((float)x2, 0));
+            box.Close();
+            outline = box.ToPath(FillRule.NonZero);
+        }
+        else
+        {
+            x1 = data.Coord();
+            y1 = data.Coord();
+            x2 = data.Coord();
+            y2 = data.Coord();
+            data.Skip(32);
+            id = data.U32();
+            data.Skip(_version >= 900 ? 20 : _version >= 800 ? 12 : 8);
+            if (data.Remaining >= 4)
+            {
+                outline = CdrGeometry.Curve(ref data, out closed);
+            }
         }
 
         if (!_images.TryGetValue(id, out CdrImage? image))

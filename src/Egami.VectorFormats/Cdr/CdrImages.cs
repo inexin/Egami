@@ -67,6 +67,19 @@ internal sealed class CdrImage
     /// <exception cref="NotSupportedException">The image's pixel layout is one this reader does not decode.</exception>
     public static (uint Id, CdrImage Image) Read(ref CdrData data, CdrColors colors, EgamiContext context)
     {
+        if (data.Version < 600)
+        {
+            // Versions 3 to 5 (cdr-v3-v6-note.md, 9): a word id, then a whole BMP file (3, 4) or the raster block (5).
+            uint small = data.U16();
+            if (data.Version >= 500)
+            {
+                return (small, ReadBlock(ref data, colors, context));
+            }
+
+            Raster<Rgba8> bmp = Egami.Raster.Load<Rgba8>(data.Bytes(data.Remaining).ToArray(), context with { Diagnostics = null });
+            return (small, new CdrImage(bmp.Width, bmp.Height) { Raster = bmp });
+        }
+
         uint id = data.U32();
         data.Skip(data.Version >= 700 ? 36 : 32);
         return (id, ReadBlock(ref data, colors, context));

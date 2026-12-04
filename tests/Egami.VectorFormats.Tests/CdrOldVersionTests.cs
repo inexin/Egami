@@ -1,5 +1,6 @@
 using System.Text;
 
+using Egami.Formats.Bmp;
 using Egami.Pixels;
 using Egami.VectorFormats.Cdr;
 
@@ -34,6 +35,54 @@ public class CdrOldVersionTests
     }
 
     [Fact]
+    public void VersionFourKeepsArtisticTextInTheObjectAndColoursItWithTheObjectsFill()
+    {
+        OldCdr w = new(400);
+        byte[] text = OldCdr.Object(w.ArtisticText("Hi\r\nyou", fill: 1), w.Trfd(tx: -1, ty: 0));
+        VectorDrawing drawing = VectorDrawing.Load(w.Document(10, 5, [OldCdr.Uniform(1, w.Red)], [Layer([text])]));
+        using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 72 });
+        int red = 0, lines = 0;
+        bool previous = false;
+        for (int y = 0; y < raster.Height; y++)
+        {
+            bool any = false;
+            for (int x = 0; x < raster.Width; x++)
+            {
+                if (CdrDrawTests.Near(raster.GetPixel(x, y), 255, 0, 0, 60))
+                {
+                    red++;
+                    any = true;
+                }
+            }
+
+            lines += any && !previous ? 1 : 0;
+            previous = any;
+        }
+
+        Assert.True(red > 20, $"{red} red pixels");
+        Assert.Equal(2, lines);
+    }
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(400)]
+    public void AnOldBitmapIsAWholeBmpFileStretchedOverItsCorner(int version)
+    {
+        OldCdr w = new(version);
+        using Raster<Rgba8> red = Raster.Create<Rgba8>(2, 2);
+        for (int y = 0; y < 2; y++)
+        {
+            red.Row(y).Fill(new Rgba8(255, 0, 0, 255));
+        }
+        using MemoryStream bmp = new();
+        red.Save(bmp, BmpFormat.Info);
+        byte[] image = Chunk("bmp ", [.. U16(7), .. bmp.ToArray()]);
+        byte[] bitmap = OldCdr.Object(w.Bitmap(7), w.Trfd(tx: -1, ty: -1));
+        using Raster<Rgba8> raster = CdrDrawTests.Draw(w.Document(10, 5, [image], [Layer([bitmap])]));
+        CdrDrawTests.AssertRedSquare(raster);
+    }
+
+    [Fact]
     public void OldColoursAreRead()
     {
         // Version 3: a byte model, then the value; version 4: 16-bit components of which the low bytes count.
@@ -41,6 +90,10 @@ public class CdrOldVersionTests
         Assert.Equal(new CdrColor(5, 0, 0xFF8000), CdrColor.Read(ref v3));
         CdrData v4 = new([2, 0, 10, 0x7F, 20, 0x7F, 30, 0, 40, 0, 0, 0], 400);
         Assert.Equal(new CdrColor(2, 0, 0x281E140A), CdrColor.Read(ref v4));
+
+        // A version 4 palette colour: its index and tint, packed as later versions store them.
+        CdrData pantone = new([0, 0, 5, 0, 100, 0, 0, 0, 0, 0, 0, 0], 400);
+        Assert.Equal(new CdrColor(0, 0, 5 | (100 << 16)), CdrColor.Read(ref pantone));
     }
 
     /// <summary>A writer of CorelDRAW 3 to 6 records: words and coordinates are 16-bit before version 6.</summary>
@@ -117,6 +170,21 @@ public class CdrOldVersionTests
             }
 
             return Chunk("loda", Arguments(args, version < 400 ? 0u : 1u));
+        }
+
+        /// <summary>A version 4 artistic text: its characters in the geometry, each with a flags byte and a zero byte.</summary>
+        public byte[] ArtisticText(string text, uint fill)
+        {
+            byte[] characters = [.. text.SelectMany(c => new byte[] { 0, (byte)c, 0 })];
+            byte[] geometry = [.. U16(0), .. U16(text.Length), .. U16(0), .. characters];
+            return Chunk("loda", Arguments([(0x1E, geometry), (0x14, U32(fill))], 4));
+        }
+
+        /// <summary>A version 3 or 4 bitmap object spanning (0, 0) to (2, 2) inches; version 3's object kinds are one lower.</summary>
+        public byte[] Bitmap(int image)
+        {
+            byte[] geometry = [.. Coord(2), .. Coord(2), .. Zeros(version < 400 ? 10 : 8), .. U16(image), .. Zeros(20)];
+            return Chunk("loda", Arguments([(0x1E, geometry)], version < 400 ? 4u : 5u));
         }
 
         public byte[] Trfd(double tx = 0, double ty = 0)

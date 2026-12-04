@@ -258,6 +258,31 @@ internal static class CdrText
         };
     }
 
+    /// <summary>
+    /// The characters of a CorelDRAW 4 artistic text, kept in its object's geometry (cdr-v3-v6-note.md, 8.1): skip 2, a count,
+    /// skip 2, then per character its flags, the character and a zero byte, and when flags bit 0 is set a 22-byte style that
+    /// is not read. The text takes the object's style.
+    /// </summary>
+    public static CdrTextParagraph ReadV4Artistic(ref CdrData data, uint style, Func<ushort, CdrFont?> fonts)
+    {
+        data.Skip(2);
+        int count = Math.Min((int)data.U16(), data.Remaining / 3);
+        data.Skip(2);
+        List<byte> characters = [];
+        for (int i = 0; i < count && data.Remaining >= 3; i++)
+        {
+            byte flags = data.U8();
+            characters.Add(data.U8());
+            data.Skip(1);
+            if ((flags & 0x01) != 0)
+            {
+                data.Skip(Math.Min(22, data.Remaining));
+            }
+        }
+
+        return OldParagraph(style, [.. characters], new int[characters.Count], [CdrRunStyle.None], fonts);
+    }
+
     /// <summary>A text body of CorelDRAW 6 (cdr-v3-v6-note.md, 8.4): 32-bit counts and 12-byte characters.</summary>
     private static (List<uint>, List<CdrTextParagraph>) ReadV6(ref CdrData data, Func<ushort, CdrFont?> fonts)
     {

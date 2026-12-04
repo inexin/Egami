@@ -103,15 +103,19 @@ internal readonly record struct CdrColor(ushort Model, ushort Palette, uint Valu
 
         if (data.Version < 500)
         {
-            // Only the low byte of each u16 component counts, packed C | M << 8 | Y << 16 | K << 24.
+            // Only the low byte of each u16 component counts, packed C | M << 8 | Y << 16 | K << 24. An old Pantone colour (model
+            // 0) is a palette index and a tint, packed as in later versions: index | tint << 16.
             ushort model4 = data.U16();
-            uint packed = 0;
+            Span<ushort> parts = stackalloc ushort[4];
             for (int i = 0; i < 4; i++)
             {
-                packed |= (uint)(data.U16() & 0xFF) << (8 * i);
+                parts[i] = data.U16();
             }
 
             data.Skip(2);
+            uint packed = model4 == 0
+                ? parts[0] | ((uint)parts[1] << 16)
+                : (uint)(parts[0] & 0xFF) | ((uint)(parts[1] & 0xFF) << 8) | ((uint)(parts[2] & 0xFF) << 16) | ((uint)(parts[3] & 0xFF) << 24);
             return new CdrColor(model4, 0, packed);
         }
 
