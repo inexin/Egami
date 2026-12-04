@@ -103,7 +103,7 @@ public sealed record GainMapInfo
 /// <summary>
 /// An HDR gain map: a small image that, with <see cref="GainMapInfo"/>, turns an SDR base image into its HDR rendition (or the
 /// reverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into <see cref="Metadata.RasterMetadata.GainMap"/>; written
-/// back by the JPEG writer. Immutable, so rasters can share it.
+/// back by the JPEG, AVIF and JPEG XL writers. Immutable, so rasters can share it.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Hdr.cs" region="gain-map"/>
