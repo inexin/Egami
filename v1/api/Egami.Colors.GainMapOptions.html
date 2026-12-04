@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class GainMapOptions | Egami ">
       
-      <meta name="description" content="How  and  make a gain map (HDR Design question 10). The defaults are libultrahdr&#39;s: a full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.">
+      <meta name="description" content="How ,  and  make a gain map (HDR Design question 10). The defaults are libultrahdr&#39;s: a full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Colors_GainMapOptions" data-uid="Egami.Colors.GainMapOptions" class="text-break">
-Class GainMapOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L12"><i class="bi bi-code-slash"></i></a>
+Class GainMapOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L13"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,8 +97,9 @@ Class GainMapOptions  <a class="header-action link-secondary" title="View source
   <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>How <a class="xref" href="Egami.Colors.GainMap.html#Egami_Colors_GainMap_Create_Egami_Raster_Egami_Raster_Egami_Colors_GainMapOptions_">Create(Raster, Raster?, GainMapOptions?)</a> and <a class="xref" href="Egami.Formats.Jpeg.JpegWriterOptions.html#Egami_Formats_Jpeg_JpegWriterOptions_GainMap">GainMap</a> make a gain map (HDR Design question
-10). The defaults are libultrahdr's: a full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.</p>
+  <div class="markdown summary"><p>How <a class="xref" href="Egami.Colors.GainMap.html#Egami_Colors_GainMap_Create_Egami_Raster_Egami_Raster_Egami_Colors_GainMapOptions_">Create(Raster, Raster?, GainMapOptions?)</a>, <a class="xref" href="Egami.Formats.Jpeg.JpegWriterOptions.html#Egami_Formats_Jpeg_JpegWriterOptions_GainMap">GainMap</a> and
+<a class="xref" href="Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_GainMap">GainMap</a> make a gain map (HDR Design question 10). The defaults are libultrahdr's: a
+full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -171,7 +172,7 @@ sdr.Save("graded.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_Colors_GainMapOptions_Default" data-uid="Egami.Colors.GainMapOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L19"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -203,7 +204,7 @@ sdr.Save("graded.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_Colors_GainMapOptions_Gamma" data-uid="Egami.Colors.GainMapOptions.Gamma">
   Gamma
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L41"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the gamma the gains are stored with; above 1 spends more of the 256 steps on small gains. Defaults to 1.</p>
@@ -241,7 +242,7 @@ sdr.Save("graded.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_Colors_GainMapOptions_Headroom" data-uid="Egami.Colors.GainMapOptions.Headroom">
   Headroom
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L67"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L71"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the display headroom at which the full HDR rendition shows (<a class="xref" href="Egami.Colors.GainMapInfo.html#Egami_Colors_GainMapInfo_HdrCapacityMax">HdrCapacityMax</a>, linear), or
@@ -274,7 +275,7 @@ sdr.Save("graded.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_Colors_GainMapOptions_MaxContentBoost" data-uid="Egami.Colors.GainMapOptions.MaxContentBoost">
   MaxContentBoost
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L65"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the largest gain to store, linear, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for the largest the image needs.</p>
@@ -306,7 +307,7 @@ sdr.Save("graded.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_Colors_GainMapOptions_MinContentBoost" data-uid="Egami.Colors.GainMapOptions.MinContentBoost">
   MinContentBoost
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the smallest gain to store, linear (0.5 lets the HDR rendition be half as bright as SDR in places), or
@@ -339,7 +340,7 @@ sdr.Save("graded.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_Colors_GainMapOptions_MultiChannel" data-uid="Egami.Colors.GainMapOptions.MultiChannel">
   MultiChannel
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the map holds a gain for each of red, green and blue, so HDR colors brighter than SDR can
@@ -372,7 +373,7 @@ show (a color map), rather than one gain from luminance (a gray map, a third of 
 
   <h3 id="Egami_Colors_GainMapOptions_Offset" data-uid="Egami.Colors.GainMapOptions.Offset">
   Offset
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L74"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the offset added to SDR and HDR values before their ratio, which keeps gains near black small. Defaults to 1/64.</p>
@@ -404,10 +405,11 @@ show (a color map), rather than one gain from luminance (a gray map, a third of 
 
   <h3 id="Egami_Colors_GainMapOptions_Quality" data-uid="Egami.Colors.GainMapOptions.Quality">
   Quality
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L48"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the JPEG quality of the gain map image, 1 to 100. Defaults to 95.</p>
+  <div class="markdown level1 summary"><p>Gets the JPEG quality of the gain map image, 1 to 100. Defaults to 95. JPEG XL stores the map lossless, so its writer
+ignores it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -442,7 +444,7 @@ show (a color map), rather than one gain from luminance (a gray map, a third of 
 
   <h3 id="Egami_Colors_GainMapOptions_Scale" data-uid="Egami.Colors.GainMapOptions.Scale">
   Scale
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many times smaller than the image the map is on each side, 1 to 128: 4 makes a map a sixteenth of the pixels, as
@@ -481,7 +483,7 @@ phone cameras write. Defaults to 1.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L12" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L13" class="edit-link">Edit this page</a>
         </div>
 
 

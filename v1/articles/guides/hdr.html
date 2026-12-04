@@ -134,6 +134,18 @@ hdr.Save(&quot;render.jpg&quot;, new JpegWriterOptions { Quality = 90, GainMap =
 using Raster&lt;Rgb8&gt; sdr = hdr.Derive(ops =&gt; ops.ToneMap(ToneMapping.Reinhard)).As&lt;Rgb8&gt;();
 sdr.Metadata.GainMap = GainMap.Create(hdr, sdr, new GainMapOptions { Scale = 4 });
 sdr.Save(&quot;graded.jpg&quot;, new JpegWriterOptions { Quality = 90 });
+</code></pre>
+<p>JPEG XL holds HDR pixels itself, so <code>JxlWriterOptions.GainMap</code> turns the map around: the HDR raster stays the base image, written
+as it would be without the option, and the map (<code>GainMapInfo.BaseRenditionIsHdr</code>) takes it down to its BT.2390 tone map, the
+SDR rendition, whose color encoding goes in the jhgm box with it. HDR displays show the base; <code>HdrDecode.Headroom = 1</code> gives
+the SDR rendition, and headrooms in between a mix. The map is stored lossless, so <code>GainMapOptions.Quality</code> does not apply; the
+other options do. A plain load gives the HDR base with the map in <code>RasterMetadata.GainMap</code>.</p>
+<pre><code class="lang-csharp">// An HDR raster as JPEG XL: HDR displays show it as it is, and the gain map gives SDR displays its BT.2390 tone map.
+using Raster&lt;RgbaF32&gt; hdr = Raster.Load&lt;RgbaF32&gt;(&quot;render.exr&quot;);
+hdr.Save(&quot;render.jxl&quot;, new JxlWriterOptions { Quality = 90, GainMap = new GainMapOptions() });
+
+// The SDR rendition, as an SDR display shows it: the map applied at a headroom of 1.
+using Raster&lt;RgbaF16&gt; sdr = Raster.Load&lt;RgbaF16&gt;(&quot;render.jxl&quot;, options: new ReaderOptions { Hdr = new HdrDecode { Headroom = 1 } });
 </code></pre><h2 id="saving-hdr-to-an-sdr-format">Saving HDR to an SDR format</h2>
 <p>PNG, JPEG and the other 8 and 16-bit formats hold 0 to 1. Saving a floating-point raster to them clamps, as other libraries do;
 when the raster holds light above reference white, the save also reports <code>Save.HdrClipped</code>, naming <code>ToneMap</code>, which rolls the

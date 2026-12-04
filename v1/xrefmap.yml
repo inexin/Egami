@@ -62580,6 +62580,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Jxl.JxlWriterOptions.FirstFrameOnly
   nameWithType: JxlWriterOptions.FirstFrameOnly
+- uid: Egami.Formats.Jxl.JxlWriterOptions.GainMap
+  name: GainMap
+  href: api/Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_GainMap
+  commentId: P:Egami.Formats.Jxl.JxlWriterOptions.GainMap
+  fullName: Egami.Formats.Jxl.JxlWriterOptions.GainMap
+  nameWithType: JxlWriterOptions.GainMap
+- uid: Egami.Formats.Jxl.JxlWriterOptions.GainMap*
+  name: GainMap
+  href: api/Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_GainMap_
+  commentId: Overload:Egami.Formats.Jxl.JxlWriterOptions.GainMap
+  isSpec: "True"
+  fullName: Egami.Formats.Jxl.JxlWriterOptions.GainMap
+  nameWithType: JxlWriterOptions.GainMap
 - uid: Egami.Formats.Jxl.JxlWriterOptions.KeepTransparentColors
   name: KeepTransparentColors
   href: api/Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_KeepTransparentColors

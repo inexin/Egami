@@ -134,7 +134,7 @@ matched exactly (ordinal, case-sensitive), as PDF matches them; the names <code>
       <dt><a class="xref" href="Egami.Colors.GainMap.html">GainMap</a></dt>
       <dd><p>An HDR gain map: a small image that, with <a class="xref" href="Egami.Colors.GainMapInfo.html">GainMapInfo</a>, turns an SDR base image into its HDR rendition (or the
 reverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GainMap">GainMap</a>; written
-back by the JPEG writer. Immutable, so rasters can share it.</p>
+back by the JPEG, AVIF and JPEG XL writers. Immutable, so rasters can share it.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -147,8 +147,9 @@ headroom of <a class="xref" href="Egami.Colors.GainMapInfo.html#Egami_Colors_Gai
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Colors.GainMapOptions.html">GainMapOptions</a></dt>
-      <dd><p>How <a class="xref" href="Egami.Colors.GainMap.html#Egami_Colors_GainMap_Create_Egami_Raster_Egami_Raster_Egami_Colors_GainMapOptions_">Create(Raster, Raster?, GainMapOptions?)</a> and <a class="xref" href="Egami.Formats.Jpeg.JpegWriterOptions.html#Egami_Formats_Jpeg_JpegWriterOptions_GainMap">GainMap</a> make a gain map (HDR Design question
-10). The defaults are libultrahdr's: a full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.</p>
+      <dd><p>How <a class="xref" href="Egami.Colors.GainMap.html#Egami_Colors_GainMap_Create_Egami_Raster_Egami_Raster_Egami_Colors_GainMapOptions_">Create(Raster, Raster?, GainMapOptions?)</a>, <a class="xref" href="Egami.Formats.Jpeg.JpegWriterOptions.html#Egami_Formats_Jpeg_JpegWriterOptions_GainMap">GainMap</a> and
+<a class="xref" href="Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_GainMap">GainMap</a> make a gain map (HDR Design question 10). The defaults are libultrahdr's: a
+full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.</p>
 </dd>
     </dl>
     <dl class="jumplist">

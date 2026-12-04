@@ -1137,7 +1137,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Colors.GainMap",
-      "Summary": "<p sourcefile=\"api/Egami.Colors.GainMap.yml\" sourcestartlinenumber=\"1\">An HDR gain map: a small image that, with <xref href=\"Egami.Colors.GainMapInfo\" data-throw-if-not-resolved=\"false\"></xref>, turns an SDR base image into its HDR rendition (or the\nreverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into <xref href=\"Egami.Metadata.RasterMetadata.GainMap\" data-throw-if-not-resolved=\"false\"></xref>; written\nback by the JPEG writer. Immutable, so rasters can share it.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Colors.GainMap.yml\" sourcestartlinenumber=\"1\">An HDR gain map: a small image that, with <xref href=\"Egami.Colors.GainMapInfo\" data-throw-if-not-resolved=\"false\"></xref>, turns an SDR base image into its HDR rendition (or the\nreverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into <xref href=\"Egami.Metadata.RasterMetadata.GainMap\" data-throw-if-not-resolved=\"false\"></xref>; written\nback by the JPEG, AVIF and JPEG XL writers. Immutable, so rasters can share it.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -1179,7 +1179,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Colors.GainMapOptions",
-      "Summary": "<p sourcefile=\"api/Egami.Colors.GainMapOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Colors.GainMap.Create(Egami.Raster%2cEgami.Raster%2cEgami.Colors.GainMapOptions)\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Egami.Formats.Jpeg.JpegWriterOptions.GainMap\" data-throw-if-not-resolved=\"false\"></xref> make a gain map (HDR Design question\n10). The defaults are libultrahdr's: a full-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Colors.GainMapOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Colors.GainMap.Create(Egami.Raster%2cEgami.Raster%2cEgami.Colors.GainMapOptions)\" data-throw-if-not-resolved=\"false\"></xref>, <xref href=\"Egami.Formats.Jpeg.JpegWriterOptions.GainMap\" data-throw-if-not-resolved=\"false\"></xref> and\n<xref href=\"Egami.Formats.Jxl.JxlWriterOptions.GainMap\" data-throw-if-not-resolved=\"false\"></xref> make a gain map (HDR Design question 10). The defaults are libultrahdr's: a\nfull-size map with a gain for each of red, green and blue, gamma 1, encoded at quality 95.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -21667,11 +21667,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -22770,11 +22770,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -22863,11 +22863,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""

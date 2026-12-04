@@ -116,7 +116,8 @@ using Raster&lt;Rgb8&gt; sdr = Raster.Load&lt;Rgb8&gt;(&quot;hdr.jxl&quot;, opti
 sdr.Save(&quot;hdr-as-sdr.jpg&quot;);
 </code></pre>
 <p>A jhgm gain map loads into <code>RasterMetadata.GainMap</code>, and <code>ReaderOptions.Hdr</code> renders HDR from it as for Ultra HDR JPEGs (see the
-<a href="../guides/hdr.html">HDR guide</a>). Groups decode on several threads (<code>EgamiContext.MaxParallelism</code>), and <code>ReaderOptions.Region</code> on a still
+<a href="../guides/hdr.html">HDR guide</a>); a map whose base is the HDR rendition (its base headroom above the alternate's, as libavif and
+Egami write it) applies toward SDR as the headroom drops. Groups decode on several threads (<code>EgamiContext.MaxParallelism</code>), and <code>ReaderOptions.Region</code> on a still
 decodes only the groups it touches.</p>
 <p><code>JxlReaderOptions</code> adds three choices on top of the general reader options:</p>
 <table>
@@ -289,6 +290,11 @@ orientation. <code>JxlWriterOptions</code> follows cjxl's own knobs, so the same
 <td><code>null</code></td>
 <td>Extra channels to write beside the pixels: depth, masks, thermal data, spot colors</td>
 </tr>
+<tr>
+<td><code>GainMap</code></td>
+<td><code>null</code></td>
+<td>An HDR raster with a gain map to its BT.2390 SDR rendition, in a jhgm box (see <a href="../guides/hdr.html">HDR images</a>)</td>
+</tr>
 </tbody>
 </table>
 <pre><code class="lang-csharp">// Lossless JPEG XL, about the size cjxl -d 0 makes at the same effort (1 fastest to 7 smallest, 5 by default).
@@ -335,7 +341,20 @@ encoder replace it, as libjxl does by default, for a smaller file.</p>
 <p>A frame of more than eight groups (256-pixel squares) is coded group by group at lossless efforts 2, 8 and 9, each group with
 its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way), and
 then without patches, as with libjxl; effort 10 always codes the whole frame at once.</p>
-<h3 id="animations">Animations</h3>
+<h3 id="gain-maps">Gain maps</h3>
+<p>A raster loaded from a file with a gain map keeps it, and saving as JPEG XL writes it back in a jhgm box, as libjxl's
+<code>JxlGainMapBundle</code> holds it (the map as a lossless codestream). <code>GainMap</code> makes one for an HDR raster: the raster stays the
+base image, written as it would be without the option, and the map takes it down to its BT.2390 tone map for SDR displays, the
+SDR rendition's color encoding written beside it. It needs the whole raster, so a streamed encode throws
+<code>NotSupportedException</code>; <code>StripMetadata</code> leaves the map out. libjxl 0.12.0's <code>JxlGainMapReadBundle</code> reads every bundle Egami
+writes, and djxl decodes the files (egami-compare's JPEG XL gain map gate).</p>
+<pre><code class="lang-csharp">// An HDR raster as JPEG XL: HDR displays show it as it is, and the gain map gives SDR displays its BT.2390 tone map.
+using Raster&lt;RgbaF32&gt; hdr = Raster.Load&lt;RgbaF32&gt;(&quot;render.exr&quot;);
+hdr.Save(&quot;render.jxl&quot;, new JxlWriterOptions { Quality = 90, GainMap = new GainMapOptions() });
+
+// The SDR rendition, as an SDR display shows it: the map applied at a headroom of 1.
+using Raster&lt;RgbaF16&gt; sdr = Raster.Load&lt;RgbaF16&gt;(&quot;render.jxl&quot;, options: new ReaderOptions { Hdr = new HdrDecode { Headroom = 1 } });
+</code></pre><h3 id="animations">Animations</h3>
 <p>A raster with more than one frame is saved as an animation, through the same <code>Save</code>, lossless or lossy, as cjxl makes one from
 an APNG or GIF: each frame's <code>FrameMetadata.Delay</code> (in ticks of a millisecond, at least one) and the raster's <code>LoopCount</code>. Each
 frame is cut to the rectangle that changed from the one before. A lossless rectangle whose changed pixels are all opaque is

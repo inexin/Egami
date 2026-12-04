@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class GainMap | Egami ">
       
-      <meta name="description" content="An HDR gain map: a small image that, with , turns an SDR base image into its HDR rendition (or the reverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into ; written back by the JPEG writer. Immutable, so rasters can share it.">
+      <meta name="description" content="An HDR gain map: a small image that, with , turns an SDR base image into its HDR rendition (or the reverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into ; written back by the JPEG, AVIF and JPEG XL writers. Immutable, so rasters can share it.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -99,7 +99,7 @@ Class GainMap  <a class="header-action link-secondary" title="View source" href=
 
   <div class="markdown summary"><p>An HDR gain map: a small image that, with <a class="xref" href="Egami.Colors.GainMapInfo.html">GainMapInfo</a>, turns an SDR base image into its HDR rendition (or the
 reverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GainMap">GainMap</a>; written
-back by the JPEG writer. Immutable, so rasters can share it.</p>
+back by the JPEG, AVIF and JPEG XL writers. Immutable, so rasters can share it.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -410,7 +410,7 @@ using Raster&lt;RgbaF16&gt; full = map!.Apply(sdr);</code></pre>
 
   <h3 id="Egami_Colors_GainMap_Create_Egami_Raster_Egami_Raster_Egami_Colors_GainMapOptions_" data-uid="Egami.Colors.GainMap.Create(Egami.Raster,Egami.Raster,Egami.Colors.GainMapOptions)">
   Create(Raster, Raster?, GainMapOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L100"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the gain map that turns <code class="paramref">sdr</code> into <code class="paramref">hdr</code>: for each map pixel, the log2 ratio of the
