@@ -41,16 +41,18 @@ internal sealed partial class DeblurOperation
     /// <summary>The widest margin, so the widest spreads still keep a tile of 256 within about 40 MB a thread.</summary>
     internal const int MaxMargin = 192;
 
-    /// <summary>The tile's side with its margins: three planes of four values, at most about 32 MB a thread.</summary>
-    internal const int LucySide = 768;
+    /// <summary>
+    /// The most values in one plane: the shared array pool hands out arrays of whole powers of two, so a plane just past one
+    /// would take twice the memory. Three planes of 8 MB, 24 MB a thread.
+    /// </summary>
+    internal const int MaxPlane = 1 << 21;
 
     private void RunRichardsonLucy<TPixel>(OperationInput<TPixel> input, RowConverter<TPixel> converter, double sigma)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         Kernel kernel = Kernel.For(_psf);
         int width = input.Source.Width, height = input.Source.Height;
-        int margin = Math.Clamp(MarginReaches * _psf.Radius, 16, MaxMargin);
-        int step = Math.Max(256, LucySide - (2 * margin));
+        (int margin, int step) = LucyLayout(_psf.Radius);
         int across = (width + step - 1) / step, down = (height + step - 1) / step;
         float threshold = (float)(DampingThreshold * sigma);
         int iterations = _options.Iterations;
@@ -64,6 +66,24 @@ internal sealed partial class DeblurOperation
             }
         }, input.CancellationToken);
     }
+
+    /// <summary>The margin of a spread of reach <paramref name="radius"/>, and the kept middle of the widest tile whose planes fit <see cref="MaxPlane"/>.</summary>
+    internal static (int Margin, int Step) LucyLayout(int radius)
+    {
+        int margin = Math.Clamp(MarginReaches * radius, 16, MaxMargin), side = 64;
+        while (LucyPlane(side + 8, radius) <= MaxPlane)
+        {
+            side += 8;
+        }
+
+        return (margin, side - (2 * margin));
+    }
+
+    /// <summary>The values a plane of a tile <paramref name="side"/> values across and down holds, with its border of <paramref name="pad"/>.</summary>
+    internal static int LucyPlane(int side, int pad) => (LucyStride(side, pad) * side) + Vector<float>.Count;
+
+    /// <summary>A plane's row: four values a pixel and the border, padded by a whole vector, so the blurs read and write whole vectors within the row.</summary>
+    internal static int LucyStride(int side, int pad) => (((side + (2 * pad)) * 4) + (2 * Vector<float>.Count) - 1) / Vector<float>.Count * Vector<float>.Count;
 
     /// <summary>A spread as the blurs run it: a row and a column when it is their product, else its non-zero shares.</summary>
     internal sealed class Kernel
@@ -185,9 +205,8 @@ internal sealed partial class DeblurOperation
             _ring = (2 * _pad) + 1;
             int side = step + (2 * margin);
 
-            // Rows padded by a whole vector past the right border, so the blurs read and write whole vectors within the row.
-            _stride = (((side + (2 * _pad)) * 4) + (2 * Vector<float>.Count) - 1) / Vector<float>.Count * Vector<float>.Count;
-            int plane = (_stride * side) + Vector<float>.Count, ring = (_stride * _ring) + Vector<float>.Count;
+            _stride = LucyStride(side, _pad);
+            int plane = LucyPlane(side, _pad), ring = (_stride * _ring) + Vector<float>.Count;
             _picture = ArrayPool<float>.Shared.Rent(plane);
             _estimate = ArrayPool<float>.Shared.Rent(plane);
             _next = ArrayPool<float>.Shared.Rent(plane);
