@@ -6419,6 +6419,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Unicode.SentenceEnumerator.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Unicode.SentenceEnumerator.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Unicode.SentenceEnumerator",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.SentenceEnumerator.yml\" sourcestartlinenumber=\"1\">Enumerates sentences; get one from <xref href=\"Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan%7bSystem.Char%7d)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.Unicode.TextDirection.yml",
       "output": {
         ".html": {
@@ -6443,7 +6457,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Fonts.Unicode.TextSegment",
-      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.TextSegment.yml\" sourcestartlinenumber=\"1\">A range of UTF-16 units: a grapheme cluster, a word or a run.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.TextSegment.yml\" sourcestartlinenumber=\"1\">A range of UTF-16 units: a grapheme cluster, a word, a sentence or a run.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -6457,7 +6471,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Fonts.Unicode.TextSegmenter",
-      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.TextSegmenter.yml\" sourcestartlinenumber=\"1\">Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character) and words, with Unicode's default\nrules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Unicode.TextSegmenter.yml\" sourcestartlinenumber=\"1\">Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character), words and sentences, with\nUnicode's default rules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -21723,11 +21737,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "api/toc.json"
-        },
         ".html": {
           "relative_path": "api/toc.html"
+        },
+        ".json": {
+          "relative_path": "api/toc.json"
         }
       },
       "version": ""
@@ -22826,11 +22840,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "articles/toc.json"
-        },
         ".html": {
           "relative_path": "articles/toc.html"
+        },
+        ".json": {
+          "relative_path": "articles/toc.json"
         }
       },
       "version": ""
@@ -22919,11 +22933,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "toc.json"
-        },
         ".html": {
           "relative_path": "toc.html"
+        },
+        ".json": {
+          "relative_path": "toc.json"
         }
       },
       "version": ""

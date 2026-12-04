@@ -108,8 +108,8 @@ and the visual order of any line. Dispose it to return its arrays to the pool.</
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html">TextSegmenter</a></dt>
-      <dd><p>Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character) and words, with Unicode's default
-rules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.</p>
+      <dd><p>Text boundaries from UAX #29: extended grapheme clusters (what a reader sees as one character), words and sentences, with
+Unicode's default rules, or for words optionally with word dictionaries for Thai, Lao, Khmer and Myanmar.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -145,8 +145,13 @@ leaves the rule walk ahead, to resume from there.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.Unicode.SentenceEnumerator.html">SentenceEnumerator</a></dt>
+      <dd><p>Enumerates sentences; get one from <a class="xref" href="Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__">Sentences(ReadOnlySpan&lt;char&gt;)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.Unicode.TextSegment.html">TextSegment</a></dt>
-      <dd><p>A range of UTF-16 units: a grapheme cluster, a word or a run.</p>
+      <dd><p>A range of UTF-16 units: a grapheme cluster, a word, a sentence or a run.</p>
 </dd>
     </dl>
     <dl class="jumplist">

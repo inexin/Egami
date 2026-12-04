@@ -43290,6 +43290,51 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Unicode.Script.ZanabazarSquare
   nameWithType: Script.ZanabazarSquare
+- uid: Egami.Fonts.Unicode.SentenceEnumerator
+  name: SentenceEnumerator
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html
+  commentId: T:Egami.Fonts.Unicode.SentenceEnumerator
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator
+  nameWithType: SentenceEnumerator
+- uid: Egami.Fonts.Unicode.SentenceEnumerator.Current
+  name: Current
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html#Egami_Fonts_Unicode_SentenceEnumerator_Current
+  commentId: P:Egami.Fonts.Unicode.SentenceEnumerator.Current
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator.Current
+  nameWithType: SentenceEnumerator.Current
+- uid: Egami.Fonts.Unicode.SentenceEnumerator.Current*
+  name: Current
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html#Egami_Fonts_Unicode_SentenceEnumerator_Current_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceEnumerator.Current
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator.Current
+  nameWithType: SentenceEnumerator.Current
+- uid: Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator
+  name: GetEnumerator()
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html#Egami_Fonts_Unicode_SentenceEnumerator_GetEnumerator
+  commentId: M:Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator()
+  nameWithType: SentenceEnumerator.GetEnumerator()
+- uid: Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator*
+  name: GetEnumerator
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html#Egami_Fonts_Unicode_SentenceEnumerator_GetEnumerator_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator.GetEnumerator
+  nameWithType: SentenceEnumerator.GetEnumerator
+- uid: Egami.Fonts.Unicode.SentenceEnumerator.MoveNext
+  name: MoveNext()
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html#Egami_Fonts_Unicode_SentenceEnumerator_MoveNext
+  commentId: M:Egami.Fonts.Unicode.SentenceEnumerator.MoveNext
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator.MoveNext()
+  nameWithType: SentenceEnumerator.MoveNext()
+- uid: Egami.Fonts.Unicode.SentenceEnumerator.MoveNext*
+  name: MoveNext
+  href: api/Egami.Fonts.Unicode.SentenceEnumerator.html#Egami_Fonts_Unicode_SentenceEnumerator_MoveNext_
+  commentId: Overload:Egami.Fonts.Unicode.SentenceEnumerator.MoveNext
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.SentenceEnumerator.MoveNext
+  nameWithType: SentenceEnumerator.MoveNext
 - uid: Egami.Fonts.Unicode.TextDirection
   name: TextDirection
   href: api/Egami.Fonts.Unicode.TextDirection.html
@@ -43422,6 +43467,38 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Unicode.TextSegmenter.IsGraphemeBoundary
   nameWithType: TextSegmenter.IsGraphemeBoundary
+- uid: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan{System.Char},System.Int32)
+  name: IsSentenceBoundary(ReadOnlySpan<char>, int)
+  href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_System_ReadOnlySpan_System_Char__System_Int32_
+  commentId: M:Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan{System.Char},System.Int32)
+  name.vb: IsSentenceBoundary(ReadOnlySpan(Of Char), Integer)
+  fullName: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan<char>, int)
+  fullName.vb: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary(System.ReadOnlySpan(Of Char), Integer)
+  nameWithType: TextSegmenter.IsSentenceBoundary(ReadOnlySpan<char>, int)
+  nameWithType.vb: TextSegmenter.IsSentenceBoundary(ReadOnlySpan(Of Char), Integer)
+- uid: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary*
+  name: IsSentenceBoundary
+  href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_IsSentenceBoundary_
+  commentId: Overload:Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.TextSegmenter.IsSentenceBoundary
+  nameWithType: TextSegmenter.IsSentenceBoundary
+- uid: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan{System.Char})
+  name: Sentences(ReadOnlySpan<char>)
+  href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_System_ReadOnlySpan_System_Char__
+  commentId: M:Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan{System.Char})
+  name.vb: Sentences(ReadOnlySpan(Of Char))
+  fullName: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan<char>)
+  fullName.vb: Egami.Fonts.Unicode.TextSegmenter.Sentences(System.ReadOnlySpan(Of Char))
+  nameWithType: TextSegmenter.Sentences(ReadOnlySpan<char>)
+  nameWithType.vb: TextSegmenter.Sentences(ReadOnlySpan(Of Char))
+- uid: Egami.Fonts.Unicode.TextSegmenter.Sentences*
+  name: Sentences
+  href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Sentences_
+  commentId: Overload:Egami.Fonts.Unicode.TextSegmenter.Sentences
+  isSpec: "True"
+  fullName: Egami.Fonts.Unicode.TextSegmenter.Sentences
+  nameWithType: TextSegmenter.Sentences
 - uid: Egami.Fonts.Unicode.TextSegmenter.Words(System.ReadOnlySpan{System.Char})
   name: Words(ReadOnlySpan<char>)
   href: api/Egami.Fonts.Unicode.TextSegmenter.html#Egami_Fonts_Unicode_TextSegmenter_Words_System_ReadOnlySpan_System_Char__
