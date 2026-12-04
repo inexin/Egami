@@ -294,4 +294,75 @@ public class Tiff
         Assert.Equal(moved, preview.Metadata.GeoReference!.Transform);
         Assert.Null(turned.Metadata.GeoReference);
     }
+
+    [Fact]
+    public void GeoTiffCoordinates()
+    {
+        using SampleFiles files = new();
+        using (Raster<Gray16> elevation = Raster.Create<Gray16>(256, 256))
+        {
+            elevation.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+            elevation.Save("dem.tif");
+        }
+
+        #region geotiff-coordinates
+        // Pixel coordinates count from the image's top-left corner: pixel (i, j)'s centre is (i + 0.5, j + 0.5), as in GDAL.
+        GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+        GeoPoint centre = geo.PixelToModel(10.5, 20.5)!.Value;
+        GeoPoint pixel = geo.ModelToPixel(centre.X, centre.Y)!.Value;
+        Console.WriteLine($"pixel (10, 20) is at {centre.X}, {centre.Y}; back to {pixel.X}, {pixel.Y}");
+
+        // The four corners' extent in model units, and the six numbers themselves, either way.
+        GeoBounds bounds = geo.ModelBounds(256, 256)!.Value;
+        GeoTransform toPixels = geo.Transform!.Value.Invert()!.Value;
+        Console.WriteLine($"{bounds.MinX}..{bounds.MaxX} × {bounds.MinY}..{bounds.MaxY}; model (500000, 6600000) is pixel {toPixels.Apply(500000, 6600000)}");
+        #endregion
+
+        #region geotiff-latlong
+        // WGS 84, Web Mercator and WGS 84 / ETRS89 UTM convert to latitude and longitude without an EPSG database.
+        if (geo.SupportsLatLong)
+        {
+            GeoLatLong where = geo.ToLatLong(centre)!.Value;
+            Console.WriteLine($"pixel (10, 20) is at {where.Latitude:F6}°N {where.Longitude:F6}°E");
+
+            // And back: the pixel that shows a place.
+            GeoPoint oslo = geo.FromLatLong(59.9139, 10.7522)!.Value;
+            Console.WriteLine($"Oslo is pixel {geo.ModelToPixel(oslo.X, oslo.Y)}");
+        }
+        #endregion
+
+        Assert.Equal(new GeoPoint(500315, 6599385), centre);
+        Assert.Equal(10.5, pixel.X, 1e-9);
+        Assert.Equal(new GeoBounds(500000, 6600000 - 7680, 507680, 6600000), bounds);
+        Assert.Equal(15, geo.ToLatLong(centre)!.Value.Longitude, 0.01);
+    }
+
+    [Fact]
+    public void WorldFiles()
+    {
+        using SampleFiles files = new();
+        using (Raster<Rgb8> map = Raster.Create<Rgb8>(64, 64))
+        {
+            map.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+
+            #region world-files
+            // Save a PNG with a world file beside it (map.pgw): six numbers, no CRS.
+            map.Save("map.png", new WriterOptions { WriteWorldFile = true });
+
+            // Load it placed again; without ReadWorldFile the sidecar is ignored.
+            using Raster placed = Raster.Load("map.png", options: new ReaderOptions { ReadWorldFile = true });
+            GeoReference geo = placed.Metadata.GeoReference!;
+            geo.Crs = GeoCrs.FromEpsg(32633);
+
+            // Or read and write world files yourself.
+            WorldFile world = WorldFile.Read(WorldFile.SidecarPath("map.png"));
+            Console.WriteLine($"{world.A} × {world.E} pixels, upper-left centre at {world.C}, {world.F}");
+            GeoReference fromWorld = GeoReference.FromWorldFile(world);
+            WorldFile.FromGeoReference(fromWorld)!.Write("copy.wld");
+            #endregion
+
+            Assert.Equal(new GeoTransform(500000, 6600000, 30, -30), geo.Transform);
+            Assert.Equal(fromWorld.Transform, geo.Transform);
+        }
+    }
 }

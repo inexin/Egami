@@ -30,6 +30,44 @@ public readonly record struct GeoTransform(double OriginX, double OriginY, doubl
     /// <summary>Returns the model position of a raster position.</summary>
     internal (double X, double Y) Map(double column, double row) =>
         (OriginX + (column * PixelWidth) + (row * RowRotation), OriginY + (column * ColumnRotation) + (row * PixelHeight));
+
+    /// <summary>
+    /// Returns the model position of raster position (<paramref name="column"/>, <paramref name="row"/>), in raster space as
+    /// the file defines it. <see cref="GeoReference.PixelToModel"/> takes pixel coordinates and applies the raster space itself.
+    /// </summary>
+    /// <param name="column">The raster column, fractional.</param>
+    /// <param name="row">The raster row, fractional.</param>
+    /// <returns>The model position.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-coordinates"/>
+    /// </example>
+    public GeoPoint Apply(double column, double row)
+    {
+        (double x, double y) = Map(column, row);
+        return new GeoPoint(x, y);
+    }
+
+    /// <summary>
+    /// Returns the inverse map, from model X and Y to raster column and row, in the same six numbers (its origin is the raster
+    /// position of model (0, 0)); or <see langword="null"/> when the map is not invertible (its pixel size or rotations make a
+    /// zero determinant) or a number is not finite.
+    /// </summary>
+    /// <returns>The inverse, or <see langword="null"/>.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="geotiff-coordinates"/>
+    /// </example>
+    public GeoTransform? Invert()
+    {
+        double det = (PixelWidth * PixelHeight) - (RowRotation * ColumnRotation);
+        if (!IsFinite || det == 0 || !double.IsFinite(1 / det))
+        {
+            return null;
+        }
+
+        double a = PixelHeight / det, b = -RowRotation / det, c = -ColumnRotation / det, d = PixelWidth / det;
+        GeoTransform inverse = new(-((a * OriginX) + (b * OriginY)), -((c * OriginX) + (d * OriginY)), a, d, b, c);
+        return inverse.IsFinite ? inverse : null;
+    }
 }
 
 /// <summary>
