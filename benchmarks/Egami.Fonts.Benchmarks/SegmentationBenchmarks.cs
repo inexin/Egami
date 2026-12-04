@@ -9,12 +9,16 @@ namespace Egami.Fonts.Benchmarks;
 public class SegmentationBenchmarks
 {
     private string _text = null!;
+    private SentenceAbbreviations _english = null!;
+    private string _dense = null!;
 
     [GlobalSetup]
     public void Setup()
     {
         string root = LayoutBenchmarks.Root();
         _text = File.ReadAllText(Path.Combine(root, "tests", "reference", "shaping", "texts", "english.txt"));
+        _english = SentenceAbbreviations.ForLanguage("en");
+        _dense = string.Concat(Enumerable.Repeat("Mr. Smith met Mrs. Jones in Jan. last year. They said hi, Etc. Then left! ", 40));
     }
 
     [Benchmark]
@@ -46,6 +50,45 @@ public class SegmentationBenchmarks
     {
         int count = 0;
         foreach (TextSegment s in TextSegmenter.Sentences(_text))
+        {
+            count += s.Length & 1;
+        }
+
+        return count;
+    }
+
+    /// <summary>The sentence walk with CLDR's English abbreviations (loaded in setup), against <see cref="Sentences"/>.</summary>
+    [Benchmark]
+    public int SentencesWithAbbreviations()
+    {
+        int count = 0;
+        foreach (TextSegment s in TextSegmenter.Sentences(_text, _english))
+        {
+            count += s.Length & 1;
+        }
+
+        return count;
+    }
+
+    /// <summary>Text dense with abbreviations and boundaries, by Unicode's rules alone.</summary>
+    [Benchmark]
+    public int DenseSentences()
+    {
+        int count = 0;
+        foreach (TextSegment s in TextSegmenter.Sentences(_dense))
+        {
+            count += s.Length & 1;
+        }
+
+        return count;
+    }
+
+    /// <summary>The same dense text with CLDR's English abbreviations.</summary>
+    [Benchmark]
+    public int DenseSentencesWithAbbreviations()
+    {
+        int count = 0;
+        foreach (TextSegment s in TextSegmenter.Sentences(_dense, _english))
         {
             count += s.Length & 1;
         }

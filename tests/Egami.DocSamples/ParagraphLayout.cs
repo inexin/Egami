@@ -161,6 +161,31 @@ public class ParagraphLayout
     }
 
     [Fact]
+    public void SentenceCarets()
+    {
+        string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "fonts");
+        FontCollection fonts = new();
+        fonts.AddFile(System.IO.Path.Combine(folder, "NotoSans-Regular.ttf"));
+        fonts.TryGetFamily("Noto Sans", out FontFamily family);
+        #region sentence-carets
+        // With English abbreviations, "Mr. Smith" does not end a sentence; Ctrl+Down and Ctrl+Up move by sentence.
+        ParagraphStyle style = new()
+        {
+            DefaultStyle = new TextStyle { FontFamilies = [family] },
+            SentenceAbbreviations = Egami.Fonts.Unicode.SentenceAbbreviations.ForLanguage("en"),
+        };
+        TextLayout layout = Paragraph.Create("Mr. Smith is here. He waits.", style).Layout(300);
+        Egami.Fonts.Unicode.TextSegment sentence = layout.GetSentenceBoundary(5);  // "Mr. Smith is here. " (triple-click)
+        TextPosition next = layout.MoveCaret(new TextPosition(0), CaretMove.NextSentence); // 19, before "He"
+        TextPosition back = layout.MoveCaret(next, CaretMove.PreviousSentence);            // 0
+        #endregion
+
+        Assert.Equal(new Egami.Fonts.Unicode.TextSegment(0, 19), sentence);
+        Assert.Equal(19, next.Index);
+        Assert.Equal(0, back.Index);
+    }
+
+    [Fact]
     public void Decorations()
     {
         string folder = System.IO.Path.Combine(AppContext.BaseDirectory, "fonts");

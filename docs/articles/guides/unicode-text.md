@@ -71,6 +71,20 @@ closing punctuation and quotes, the spaces after it and the line or paragraph br
 - `?`, `!` and the full stops of other scripts (such as `。` and `।`) always end a sentence, and so does every line break.
 - Unicode's SentenceBreakTest.txt passes in full.
 
+`TextSegmenter.Sentences(text, abbreviations)` and `IsSentenceBoundary(text, index, abbreviations)` keep abbreviations
+together: a boundary after a sentence terminator (and any closing punctuation and spaces) is dropped when the text before it
+ends with a listed entry that starts at a word start, or when a listed entry such as "z. B." runs on past it.
+`SentenceAbbreviations.ForLanguage` gives CLDR's sentence break suppressions for German, English, Spanish, French, Italian,
+Portuguese and Russian (a region or script falls back to the language; other languages get `None`), `Create` makes a list of
+your own and `With` adds entries to one.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Unicode.cs#sentence-abbreviations)]
+
+- Entries match case for case, as ICU's suppressions do: CLDR's English list has "Etc." and "Mr." but not "etc." or "Dr.",
+  so "etc." at the end of a sentence still ends it.
+- A line or paragraph break always ends a sentence, abbreviation or not.
+- Null or `SentenceAbbreviations.None` gives Unicode's default rules, the same as the overloads without a list.
+
 ## Shaping a run
 
 `TextShaper.ShapeRun` shapes one run of text in one font, as HarfBuzz's hb_shape: the font's GSUB substitutions (ligatures,
