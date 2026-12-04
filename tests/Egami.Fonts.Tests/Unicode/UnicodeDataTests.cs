@@ -23,6 +23,7 @@ public sealed class UnicodeDataTests
     [InlineData("ea")]
     [InlineData("GCB")]
     [InlineData("WB")]
+    [InlineData("SB")]
     [InlineData("InCB")]
     [InlineData("lb")]
     [InlineData("Emoji")]
@@ -48,6 +49,7 @@ public sealed class UnicodeDataTests
             "ea" => cp => UnicodeData.GetEastAsianWidth(cp).ToString(),
             "GCB" => cp => UnicodeData.GraphemeBreakOf(cp).ToString(),
             "WB" => cp => UnicodeData.WordBreakOf(cp).ToString(),
+            "SB" => cp => UnicodeData.SentenceBreakOf(cp).ToString(),
             "InCB" => cp => UnicodeData.IndicConjunctBreakOf(cp).ToString(),
             "lb" => cp => UnicodeData.GetLineBreakClass(cp).ToString(),
             "Emoji" => cp => Bit(UnicodeData.IsEmoji(cp)),

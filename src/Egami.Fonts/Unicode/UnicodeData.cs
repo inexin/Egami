@@ -185,6 +185,8 @@ public static class UnicodeData
 
     internal static WordBreak WordBreakOf(int codePoint) => (WordBreak)UnicodeTables.RecordWordBreak[Record(codePoint)];
 
+    internal static SentenceBreak SentenceBreakOf(int codePoint) => (SentenceBreak)UnicodeTables.RecordSentenceBreak[Record(codePoint)];
+
     internal static IndicConjunctBreak IndicConjunctBreakOf(int codePoint) => (IndicConjunctBreak)UnicodeTables.RecordIndicConjunctBreak[Record(codePoint)];
 
     internal static LineBreakClass LineBreakClassOf(int codePoint) => (LineBreakClass)UnicodeTables.RecordLineBreakClass[Record(codePoint)];

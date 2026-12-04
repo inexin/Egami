@@ -58,6 +58,19 @@ boundaries with Unicode's default rules. All return a `TextSegment` per segment 
 - Line breaking (UAX #14) arrives with paragraph layout in 2.8.2.
 - Unicode's GraphemeBreakTest.txt and WordBreakTest.txt pass in full.
 
+### Sentences
+
+`TextSegmenter.Sentences` walks sentences with Unicode's default sentence rules (UAX #29) through a `SentenceEnumerator` that
+allocates nothing, and `IsSentenceBoundary` checks one index. A sentence runs to the start of the next one, so it keeps its
+closing punctuation and quotes, the spaces after it and the line or paragraph break that ends it.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Unicode.cs#sentences)]
+
+- A full stop ends a sentence unless a lowercase letter, a digit or more punctuation follows, or it sits between capitals as in
+  "U.S.A.": "e.g. this" stays one sentence, "Mr. Smith" is two. The default rules know no abbreviations.
+- `?`, `!` and the full stops of other scripts (such as `。` and `।`) always end a sentence, and so does every line break.
+- Unicode's SentenceBreakTest.txt passes in full.
+
 ## Shaping a run
 
 `TextShaper.ShapeRun` shapes one run of text in one font, as HarfBuzz's hb_shape: the font's GSUB substitutions (ligatures,
