@@ -67,7 +67,7 @@ internal sealed class CdrNode
 
 /// <summary>
 /// A CorelDRAW file opened: the container read (docs/research/coreldraw/cdr-format-note.md, 1), a plain RIFF file of
-/// CorelDRAW 7 to X3, an X4 or X5 ZIP holding one, or an X6 and later ZIP with its root stream and data streams, and its RIFF
+/// CorelDRAW 3 to X3, an X4 or X5 ZIP holding one, or an X6 and later ZIP with its root stream and data streams, and its RIFF
 /// tree parsed with compressed lists inflated and redirected records resolved.
 /// </summary>
 internal sealed class CdrFile

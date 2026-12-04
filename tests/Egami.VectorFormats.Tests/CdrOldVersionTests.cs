@@ -69,17 +69,30 @@ public class CdrOldVersionTests
     public void AnOldBitmapIsAWholeBmpFileStretchedOverItsCorner(int version)
     {
         OldCdr w = new(version);
-        using Raster<Rgba8> red = Raster.Create<Rgba8>(2, 2);
-        for (int y = 0; y < 2; y++)
-        {
-            red.Row(y).Fill(new Rgba8(255, 0, 0, 255));
-        }
-        using MemoryStream bmp = new();
-        red.Save(bmp, BmpFormat.Info);
-        byte[] image = Chunk("bmp ", [.. U16(7), .. bmp.ToArray()]);
+        byte[] image = Chunk("bmp ", [.. U16(7), .. RedBmp()]);
         byte[] bitmap = OldCdr.Object(w.Bitmap(7), w.Trfd(tx: -1, ty: -1));
         using Raster<Rgba8> raster = CdrDrawTests.Draw(w.Document(10, 5, [image], [Layer([bitmap])]));
         CdrDrawTests.AssertRedSquare(raster);
+    }
+
+    /// <summary>A fuzz seed: a square, and in versions 3 and 4 a bitmap, and in version 4 artistic text.</summary>
+    internal static byte[] Sample(int version)
+    {
+        OldCdr w = new(version);
+        List<byte[]> objects = [OldCdr.Object(w.Square(fill: 1), w.Trfd(tx: -1, ty: -1))];
+        List<byte[]> resources = [OldCdr.Uniform(1, w.Red)];
+        if (version < 500)
+        {
+            resources.Add(Chunk("bmp ", [.. U16(7), .. RedBmp()]));
+            objects.Add(OldCdr.Object(w.Bitmap(7), w.Trfd(tx: 1, ty: 0)));
+        }
+
+        if (version == 400)
+        {
+            objects.Add(OldCdr.Object(w.ArtisticText("Hi\r\nyou", fill: 1), w.Trfd(tx: -3, ty: 1)));
+        }
+
+        return w.Document(10, 5, [.. resources], [Layer([.. objects])]);
     }
 
     [Fact]
@@ -94,6 +107,19 @@ public class CdrOldVersionTests
         // A version 4 palette colour: its index and tint, packed as later versions store them.
         CdrData pantone = new([0, 0, 5, 0, 100, 0, 0, 0, 0, 0, 0, 0], 400);
         Assert.Equal(new CdrColor(0, 0, 5 | (100 << 16)), CdrColor.Read(ref pantone));
+    }
+
+    private static byte[] RedBmp()
+    {
+        using Raster<Rgba8> red = Raster.Create<Rgba8>(2, 2);
+        for (int y = 0; y < 2; y++)
+        {
+            red.Row(y).Fill(new Rgba8(255, 0, 0, 255));
+        }
+
+        using MemoryStream bmp = new();
+        red.Save(bmp, BmpFormat.Info);
+        return bmp.ToArray();
     }
 
     /// <summary>A writer of CorelDRAW 3 to 6 records: words and coordinates are 16-bit before version 6.</summary>

@@ -9,7 +9,7 @@ using Egami.VectorFormats.Odg;
 namespace Egami.VectorFormats.Cdr;
 
 /// <summary>
-/// Reads a CorelDRAW drawing (CorelDRAW 7 to 2025; docs/research/coreldraw/cdr-format-note.md) into pages of resolved shapes,
+/// Reads a CorelDRAW drawing (CorelDRAW 3 to 2025; docs/research/coreldraw/cdr-format-note.md and cdr-v3-v6-note.md) into pages of resolved shapes,
 /// the same model OpenDocument drawings read into: a first pass collects the fills, outlines, arrowheads, images, patterns,
 /// palette and styles scattered over the file, a second builds pages, layers, groups and objects. Objects are stored front
 /// to back, so each list is reversed to paint back to front. What it cannot draw becomes a warning with a <c>Cdr.*</c> id.
