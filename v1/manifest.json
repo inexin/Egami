@@ -10199,6 +10199,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Jxl.JxlLossyMode.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Jxl.JxlLossyMode.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Jxl.JxlLossyMode",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Jxl.JxlLossyMode.yml\" sourcestartlinenumber=\"1\">How a lossy JPEG XL file codes its color (see <xref href=\"Egami.Formats.Jxl.JxlWriterOptions.LossyMode\" data-throw-if-not-resolved=\"false\"></xref>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Jxl.JxlReaderOptions.yml",
       "output": {
         ".html": {

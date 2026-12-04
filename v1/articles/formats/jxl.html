@@ -276,6 +276,11 @@ orientation. <code>JxlWriterOptions</code> follows cjxl's own knobs, so the same
 <td>Lossy files as cjxl <code>-p</code> makes them: a coarse image first that sharpens</td>
 </tr>
 <tr>
+<td><code>LossyMode</code></td>
+<td><code>Perceptual</code></td>
+<td>Lossy files: <code>Perceptual</code> (VarDCT in XYB), <code>Rgb</code> (VarDCT in the image's own colors) or <code>Modular</code> (lossy Modular in the image's own colors); see <a href="#lossy-without-xyb">lossy without XYB</a></td>
+</tr>
+<tr>
 <td><code>PhotonNoiseIso</code></td>
 <td><code>null</code></td>
 <td>Film-like noise the decoder adds, as cjxl's <code>--photon_noise_iso</code></td>
@@ -346,6 +351,30 @@ encoder replace it, as libjxl does by default, for a smaller file.</p>
 <p>A frame of more than eight groups (256-pixel squares) is coded group by group at lossless efforts 2, 8 and 9, each group with
 its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way), and
 then without patches, as with libjxl; effort 10 always codes the whole frame at once.</p>
+<h3 id="lossy-without-xyb">Lossy without XYB</h3>
+<p><code>Perceptual</code>, the default, codes in XYB and tunes everything for the eye: errors go where Butteraugli says they show least.
+That suits photos, but not data whose values matter as numbers, such as scientific, medical or print images, or images
+compared by PSNR. <code>LossyMode</code> picks one of two other ways, both coding the samples in the image's own color space, with its
+ICC profile kept as it is, gray as gray and CMYK with its black as an extra channel:</p>
+<ul>
+<li><code>Rgb</code> writes VarDCT without XYB and without a color transform, tuned for the mean squared error as cjxl's
+<code>--disable_perceptual_optimizations</code> is: flat quantization, no Gaborish or edge-preserving filter, and quantization weights
+that grow with the block size. It reads floating-point rasters too. It is not written progressive.</li>
+<li><code>Modular</code> writes lossy Modular, as cjxl <code>-m 1</code> does: a YCoCg color transform, the squeeze transform and quantized residuals,
+with the context tree learned from effort 4. Its files are always progressive: a partial file shows the image at lower
+resolution. It codes integer samples, 8 or 16 bits, so floating-point rasters are refused.</li>
+</ul>
+<pre><code class="lang-csharp">// Lossy, but in the image's own colors rather than XYB: errors measured as plain sample differences (PSNR), for
+// scientific, medical or print data. Gray stays gray and CMYK keeps its inks and ICC profile.
+using Raster scan = Raster.Load(&quot;duck.png&quot;);
+scan.Save(&quot;scan-rgb.jxl&quot;, new JxlWriterOptions { Lossless = false, LossyMode = JxlLossyMode.Rgb, Distance = 0.5f });
+
+// Lossy Modular: the same colors coded with the squeeze transform, the format's own lossy Modular path.
+scan.Save(&quot;scan-modular.jxl&quot;, new JxlWriterOptions { Lossless = false, LossyMode = JxlLossyMode.Modular, Distance = 1 });
+</code></pre>
+<p><code>Distance</code> and <code>Quality</code> mean what they do for <code>Perceptual</code>, but the files of the three modes differ in size at one distance;
+compare them by the measure you care about. Both modes write still images only (an animation throws
+<code>NotSupportedException</code>; set <code>FirstFrameOnly</code> for its first frame) and read the whole raster at once rather than row by row.</p>
 <h3 id="gain-maps">Gain maps</h3>
 <p>A raster loaded from a file with a gain map keeps it, and saving as JPEG XL writes it back in a jhgm box, as libjxl's
 <code>JxlGainMapBundle</code> holds it (the map as a lossless codestream). <code>GainMap</code> makes one for an HDR raster: the raster stays the

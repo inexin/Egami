@@ -62515,6 +62515,30 @@ references:
   commentId: F:Egami.Formats.Jxl.JxlLayerBlend.Replace
   fullName: Egami.Formats.Jxl.JxlLayerBlend.Replace
   nameWithType: JxlLayerBlend.Replace
+- uid: Egami.Formats.Jxl.JxlLossyMode
+  name: JxlLossyMode
+  href: api/Egami.Formats.Jxl.JxlLossyMode.html
+  commentId: T:Egami.Formats.Jxl.JxlLossyMode
+  fullName: Egami.Formats.Jxl.JxlLossyMode
+  nameWithType: JxlLossyMode
+- uid: Egami.Formats.Jxl.JxlLossyMode.Modular
+  name: Modular
+  href: api/Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Modular
+  commentId: F:Egami.Formats.Jxl.JxlLossyMode.Modular
+  fullName: Egami.Formats.Jxl.JxlLossyMode.Modular
+  nameWithType: JxlLossyMode.Modular
+- uid: Egami.Formats.Jxl.JxlLossyMode.Perceptual
+  name: Perceptual
+  href: api/Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Perceptual
+  commentId: F:Egami.Formats.Jxl.JxlLossyMode.Perceptual
+  fullName: Egami.Formats.Jxl.JxlLossyMode.Perceptual
+  nameWithType: JxlLossyMode.Perceptual
+- uid: Egami.Formats.Jxl.JxlLossyMode.Rgb
+  name: Rgb
+  href: api/Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Rgb
+  commentId: F:Egami.Formats.Jxl.JxlLossyMode.Rgb
+  fullName: Egami.Formats.Jxl.JxlLossyMode.Rgb
+  nameWithType: JxlLossyMode.Rgb
 - uid: Egami.Formats.Jxl.JxlReaderOptions
   name: JxlReaderOptions
   href: api/Egami.Formats.Jxl.JxlReaderOptions.html
@@ -62696,6 +62720,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Jxl.JxlWriterOptions.Lossless
   nameWithType: JxlWriterOptions.Lossless
+- uid: Egami.Formats.Jxl.JxlWriterOptions.LossyMode
+  name: LossyMode
+  href: api/Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_LossyMode
+  commentId: P:Egami.Formats.Jxl.JxlWriterOptions.LossyMode
+  fullName: Egami.Formats.Jxl.JxlWriterOptions.LossyMode
+  nameWithType: JxlWriterOptions.LossyMode
+- uid: Egami.Formats.Jxl.JxlWriterOptions.LossyMode*
+  name: LossyMode
+  href: api/Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_LossyMode_
+  commentId: Overload:Egami.Formats.Jxl.JxlWriterOptions.LossyMode
+  isSpec: "True"
+  fullName: Egami.Formats.Jxl.JxlWriterOptions.LossyMode
+  nameWithType: JxlWriterOptions.LossyMode
 - uid: Egami.Formats.Jxl.JxlWriterOptions.PhotonNoiseIso
   name: PhotonNoiseIso
   href: api/Egami.Formats.Jxl.JxlWriterOptions.html#Egami_Formats_Jxl_JxlWriterOptions_PhotonNoiseIso
