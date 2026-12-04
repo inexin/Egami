@@ -190,6 +190,93 @@ Egami records what its calls cost on the meter named by `EgamiTracing.MeterName`
 - **Pixel memory.** `egami.memory.pixels` is `PooledPixelMemorySource.Shared.Usage.LiveBytes`, the pixel memory of the rasters
   alive now; rasters from another `MemorySource` are not in it.
 
+## Tracing in other packages
+
+Egami.Video, Egami.Svg, Egami.Drawing and Egami.Fonts each trace on a source of their own, so a service turns each on alone:
+add `VideoTracing.SourceName`, `SvgTracing.SourceName`, `DrawingTracing.SourceName` or `FontsTracing.SourceName` beside
+`EgamiTracing.SourceName`. They follow the same rules: nothing is started or allocated while nobody listens, a call made inside
+another call of the same source is part of it, sessions never become `Activity.Current`, a failure sets status `Error`,
+`error.type` and an exception event, and a session never disposed ends as `egami.not_disposed`. An Egami activity started
+inside one of theirs (the `Egami.Apply` of a frame, say) is its child.
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-packages)]
+
+### Egami.Video
+
+`VideoReader`, `VideoWriter`, `AudioReader` and `AudioWriter` are sessions from `Open` or `Create` to `Dispose`. `MediaFile.Remux`
+and `Transcode` (the audio filters' jobs included) and `VideoEdit.Render` are one activity each, with an `egami.track` event per
+track; the readers and writers they use inside start none. Packet events are recorded only when the listener asks for all data,
+up to 100 per writer.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Video.Read` | A `VideoReader` session |
+| Activity | `Egami.Video.Write` | A `VideoWriter` session |
+| Activity | `Egami.Video.AudioRead` | An `AudioReader` session |
+| Activity | `Egami.Video.AudioWrite` | An `AudioWriter` session |
+| Activity | `Egami.Video.Remux` | A `MediaFile.Remux` |
+| Activity | `Egami.Video.Transcode` | A `MediaFile.Transcode` or audio filter job |
+| Activity | `Egami.Video.Render` | A `VideoEdit.Render` |
+| Tag | `egami.format` | The container's name, such as `Matroska` (the input's, for a remux or transcode) |
+| Tag | `egami.codec` | The codec id of the track read or written |
+| Tag | `egami.width` | The picture's width in pixels |
+| Tag | `egami.height` | The picture's height in pixels |
+| Tag | `egami.sample_rate` | The audio's samples per second |
+| Tag | `egami.channels` | The audio's channels |
+| Tag | `egami.frames` | The frames read or written |
+| Tag | `egami.packets` | The packets a remux or transcode wrote; on an `egami.track` event, the packets of that track |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Event | `egami.frame` | A `VideoReader` handed out a frame |
+| Event tag | `egami.frame.index` | The frame's index, from 0 |
+| Event tag | `egami.frame.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.packet` | A `VideoWriter`'s encoder made a video packet |
+| Event tag | `egami.packet.index` | The packet's index, from 0 |
+| Event tag | `egami.packet.bytes` | The packet's size |
+| Event tag | `egami.packet.keyframe` | Whether the packet starts a keyframe |
+| Event tag | `egami.packet.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.track` | One track of a remux, transcode or render |
+| Event tag | `egami.track.number` | The track's number |
+| Event tag | `egami.track.kind` | `video`, `audio`, `subtitle` or `other` |
+| Value | `egami.not_disposed` | The `error.type` of a session never disposed |
+
+### Egami.Svg
+
+`SvgDocument.Draw` (both overloads) and `Rasterize` are one activity each.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Svg.Render` | A document or element drawn or rasterized |
+| Tag | `egami.width` | The canvas's or raster's width in pixels |
+| Tag | `egami.height` | The canvas's or raster's height in pixels |
+| Tag | `error.type` | The exception's type |
+
+### Egami.Drawing
+
+A `RasterCanvas` is a session from its creation to `Dispose`; draws that throw do not mark it. `Raster.Trace` and `TraceAsync`
+are one activity each.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Drawing.Canvas` | A `RasterCanvas` session |
+| Activity | `Egami.Drawing.Trace` | A bitmap trace |
+| Tag | `egami.width` | The canvas's or raster's width in pixels |
+| Tag | `egami.height` | The canvas's or raster's height in pixels |
+| Tag | `egami.trace.mode` | The `TraceMode`, such as `Color` |
+| Tag | `egami.shapes` | The shapes a trace made |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Value | `egami.not_disposed` | The `error.type` of a canvas never disposed |
+
+### Egami.Fonts
+
+Each `Paragraph.Layout` is one activity; shaping and single glyphs are not traced.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Fonts.Layout` | A paragraph laid out |
+| Tag | `egami.characters` | The paragraph's length in UTF-16 characters |
+| Tag | `egami.lines` | The lines laid out |
+| Tag | `error.type` | The exception's type |
+
 ## Catalog
 
 <!-- tests/Egami.Tests/DiagnosticsCatalogTests.cs checks this table against the ids in src/Egami, one to one. -->
@@ -408,6 +495,7 @@ Egami records what its calls cost on the meter named by `EgamiTracing.MeterName`
 | `Odg.VerticalText` | Warning | Vertical text (`style:writing-mode` tb-rl) is laid out horizontally (Egami.VectorFormats) |
 | `Operation.ChainPlanned` | Info | The planner changed a chain: a crop fused into a resize, color steps fused, a no-op draw dropped |
 | `Operation.GainMapDropped` | Warning | A step changed pixel values, or moved them in a way the gain map cannot follow; the gain map was dropped and the image saves as SDR only |
+| `Operation.GeoReferenceDropped` | Warning | A step moved pixels in a way the geo-reference cannot follow (a free-angle rotation, skew, perspective transform, warp or custom step that changes the size); the `GeoReference` was dropped |
 | `Parallel.Bands` | Debug | How many bands and threads a parallel decode or encode uses |
 | `Png.ActlAfterData` | Warning | The acTL chunk comes after the image data; the file is read as a still PNG |
 | `Png.ActlFrameCount` | Warning | The acTL chunk gives an impossible frame count; the file is read as a still PNG |
@@ -506,6 +594,18 @@ Egami records what its calls cost on the meter named by `EgamiTracing.MeterName`
 | `Tiff.ByteCountsMissing` | Warning | A page has no usable byte counts; they were worked out |
 | `Tiff.ExtraSamplesDropped` | Warning | Extra samples that are not alpha were dropped |
 | `Tiff.Float64Narrowed` | Warning | 64-bit floating-point samples were read as 32-bit |
+| `Tiff.GdalMetadataDamaged` | Warning | GDAL_METADATA is not well-formed XML; it was skipped |
+| `Tiff.GdalNoDataDamaged` | Warning | GDAL_NODATA is not a number; it was skipped |
+| `Tiff.GeoKeyDamaged` | Warning | A GeoKey's value lies outside its pool; the key was skipped |
+| `Tiff.GeoKeyRepeated` | Warning | A GeoKey appears twice; the first was kept |
+| `Tiff.GeoKeysDamaged` | Warning | The GeoKey directory is damaged; the keys it holds were read, or none |
+| `Tiff.GeoScaleDamaged` | Warning | ModelPixelScale does not have 3 values; it was skipped |
+| `Tiff.GeoTagDamaged` | Warning | A GeoTIFF or GDAL tag has the wrong type or count, or lies outside the file; it was skipped |
+| `Tiff.GeoTagsConflict` | Warning | A page has both ModelTransformation and ModelPixelScale; the transformation was used |
+| `Tiff.GeoTiepointDamaged` | Warning | ModelTiepoint's values are not whole tie points; the whole ones were kept |
+| `Tiff.GeoTiepointMissing` | Warning | ModelPixelScale has no tie point to anchor it; it was skipped |
+| `Tiff.GeoTransformationDamaged` | Warning | ModelTransformation does not have 16 values; it was skipped |
+| `Tiff.GeoTransformInvalid` | Warning | The geo tags give a transform that is not finite; it was skipped |
 | `Tiff.IfdDamaged` | Warning | An IFD in the chain is damaged; the pages before it were read |
 | `Tiff.IfdLoop` | Warning | The IFD chain loops; it was read up to there |
 | `Tiff.IfdOutside` | Warning | The next IFD lies outside the file; the pages before it were read |

@@ -1,3 +1,4 @@
+using Egami.Tracing;
 using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs;
 using Egami.Video.Audio.Filters;
@@ -354,6 +355,28 @@ public static partial class MediaFile
     /// </summary>
     private static long RunJob(Stream input, bool leaveInputOpen, JobOutput target, AudioCodec? audio, int? audioLevel, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken, bool keepWebMAudio = false, Func<AudioTrackInfo, IAudioFilter?>? filters = null)
     {
+        System.Diagnostics.Activity? activity = VideoTracer.Start(audio is null && filters is null ? VideoTracer.Remux : VideoTracer.Transcode);
+        if (activity is null)
+        {
+            return RunJob(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, null, cancellationToken);
+        }
+
+        try
+        {
+            return RunJob(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, activity, cancellationToken);
+        }
+        catch (Exception e) when (PackageTracing.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
+    }
+
+    private static long RunJob(Stream input, bool leaveInputOpen, JobOutput target, AudioCodec? audio, int? audioLevel, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, bool keepWebMAudio, Func<AudioTrackInfo, IAudioFilter?>? filters, System.Diagnostics.Activity? activity, CancellationToken cancellationToken)
+    {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -429,7 +452,16 @@ public static partial class MediaFile
                     kept[i] = encoder.Track with { Number = track.Number, Language = track.Language, Name = track.Name, IsDefault = track.IsDefault, Tags = track.Tags };
                 }
 
-                return Mux(demuxer, kept, recoded, target, context, progress, counted, inputLength, cancellationToken);
+                Dictionary<int, long>? packets = PackageTracing.Recorded(activity) is null ? null : [];
+                long written = Mux(demuxer, kept, recoded, target, context, progress, counted, inputLength, cancellationToken, packets);
+                if (PackageTracing.Recorded(activity) is { } recorded)
+                {
+                    recorded.SetTag("egami.format", demuxer.Info.FormatName);
+                    recorded.SetTag("egami.packets", written);
+                    VideoTracer.Tracks(recorded, kept, packets);
+                }
+
+                return written;
             }
             finally
             {
@@ -458,7 +490,7 @@ public static partial class MediaFile
         }
     }
 
-    private static long Mux(IDemuxer demuxer, TrackInfo[] kept, Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded, JobOutput target, MediaContext context, IProgress<MediaProgress>? progress, JobStream? input, long inputLength, CancellationToken cancellationToken)
+    private static long Mux(IDemuxer demuxer, TrackInfo[] kept, Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded, JobOutput target, MediaContext context, IProgress<MediaProgress>? progress, JobStream? input, long inputLength, CancellationToken cancellationToken, Dictionary<int, long>? packets = null)
     {
         HashSet<int> numbers = [.. kept.Select(t => t.Number)];
         ContainerFormat format = target.Path is { } path
@@ -484,6 +516,11 @@ public static partial class MediaFile
         {
             muxer.WritePacket(packet);
             count++;
+            if (packets is not null)
+            {
+                packets[packet.TrackNumber] = packets.GetValueOrDefault(packet.TrackNumber) + 1;
+            }
+
             reporter?.Written(packet);
         }
 

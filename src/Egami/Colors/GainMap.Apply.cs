@@ -54,7 +54,9 @@ public sealed partial class GainMap
             metadata.Primaries = profile.Primaries is { } p && !p.IsCloseTo(ColorPrimaries.Rec709) ? p : null;
             double maxBoost = Math.Max(Info.GainMapMax.Red, Math.Max(Info.GainMapMax.Green, Info.GainMapMax.Blue));
             double minBoost = Math.Min(Info.GainMapMin.Red, Math.Min(Info.GainMapMin.Green, Info.GainMapMin.Blue));
-            double peak = Math.Pow(2, Math.Max(maxBoost * weight, minBoost * weight));
+            // An HDR base already holds the largest boost; the weight (−1 to 0) takes part of it away.
+            double reach = Info.BaseRenditionIsHdr ? 1 + weight : weight;
+            double peak = Math.Pow(2, Math.Max(maxBoost * reach, minBoost * reach));
             metadata.Hdr = new HdrMetadata { MaxContentLightLevel = 203 * Math.Max(1, peak) };
             return result;
         }

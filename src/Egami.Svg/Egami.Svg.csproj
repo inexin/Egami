@@ -29,4 +29,9 @@
     <InternalsVisibleTo Include="Egami.Fuzz" />
   </ItemGroup>
 
+  <!-- The span helpers every traced package shares (docs/articles/diagnostics.md#tracing), compiled in as internal source. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Tracing\*.cs" Link="Shared\Tracing\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

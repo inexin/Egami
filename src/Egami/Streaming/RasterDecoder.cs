@@ -147,7 +147,7 @@ public sealed class RasterDecoder : IDisposable
 
     /// <summary>
     /// Gets the metadata read so far; see <see cref="IsMetadataComplete"/>. When the region or reduction changes the size, the
-    /// EXIF dimensions follow it and the EXIF thumbnail is dropped, as a crop or resize would.
+    /// EXIF dimensions and the geo-reference follow it and the EXIF thumbnail is dropped, as a crop or resize would.
     /// </summary>
     /// <exception cref="InvalidOperationException">An incremental decode has not received the header yet; see <see cref="HeaderRead"/>.</exception>
     public RasterMetadata Metadata
@@ -169,6 +169,7 @@ public sealed class RasterDecoder : IDisposable
                 {
                     ExifUpkeep.Dimensions(_upkept, _plan.Output);
                     ExifUpkeep.DropThumbnail(_upkept);
+                    GeoUpkeep.Apply(_upkept, StoredToOutput(source), new Size(source.StoredWidth, source.StoredHeight));
                 }
 
                 if (target is not null)
@@ -180,6 +181,24 @@ public sealed class RasterDecoder : IDisposable
 
             return _upkept;
         }
+    }
+
+    /// <summary>
+    /// Where the decode moves a stored pixel: the reader's scale picks every NativeScale-th pixel's block, the region keeps a
+    /// rectangle of those, and the box reduction averages Factor × Factor blocks of it.
+    /// </summary>
+    private SubjectMap StoredToOutput(RowSource source)
+    {
+        ReadPlan plan = _plan!;
+        long block = (long)plan.NativeScale * plan.Factor;
+        Size output = plan.Output;
+        return SubjectMap.Resize(
+            new Size(source.StoredWidth, source.StoredHeight),
+            (double)plan.Region.X * plan.NativeScale,
+            (double)plan.Region.Y * plan.NativeScale,
+            (double)output.Width * block,
+            (double)output.Height * block,
+            output);
     }
 
     /// <summary>

@@ -28,7 +28,8 @@ intensity_target as `HdrMetadata.MaxContentLightLevel`; converting to sRGB as th
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#cookbook-sdr)]
 
 A jhgm gain map loads into `RasterMetadata.GainMap`, and `ReaderOptions.Hdr` renders HDR from it as for Ultra HDR JPEGs (see the
-[HDR guide](../guides/hdr.md)). Groups decode on several threads (`EgamiContext.MaxParallelism`), and `ReaderOptions.Region` on a still
+[HDR guide](../guides/hdr.md)); a map whose base is the HDR rendition (its base headroom above the alternate's, as libavif and
+Egami write it) applies toward SDR as the headroom drops. Groups decode on several threads (`EgamiContext.MaxParallelism`), and `ReaderOptions.Region` on a still
 decodes only the groups it touches.
 
 `JxlReaderOptions` adds three choices on top of the general reader options:
@@ -100,6 +101,7 @@ orientation. `JxlWriterOptions` follows cjxl's own knobs, so the same numbers gi
 | `PhotonNoiseIso` | `null` | Film-like noise the decoder adds, as cjxl's `--photon_noise_iso` |
 | `FirstFrameOnly` | `false` | Writes only the first frame of a multi-frame raster, as a still |
 | `ExtraChannels` | `null` | Extra channels to write beside the pixels: depth, masks, thermal data, spot colors |
+| `GainMap` | `null` | An HDR raster with a gain map to its BT.2390 SDR rendition, in a jhgm box (see [HDR images](../guides/hdr.md)) |
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save)]
 
@@ -137,6 +139,17 @@ encoder replace it, as libjxl does by default, for a smaller file.
 A frame of more than eight groups (256-pixel squares) is coded group by group at lossless efforts 2, 8 and 9, each group with
 its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way), and
 then without patches, as with libjxl; effort 10 always codes the whole frame at once.
+
+### Gain maps
+
+A raster loaded from a file with a gain map keeps it, and saving as JPEG XL writes it back in a jhgm box, as libjxl's
+`JxlGainMapBundle` holds it (the map as a lossless codestream). `GainMap` makes one for an HDR raster: the raster stays the
+base image, written as it would be without the option, and the map takes it down to its BT.2390 tone map for SDR displays, the
+SDR rendition's color encoding written beside it. It needs the whole raster, so a streamed encode throws
+`NotSupportedException`; `StripMetadata` leaves the map out. libjxl 0.12.0's `JxlGainMapReadBundle` reads every bundle Egami
+writes, and djxl decodes the files (egami-compare's JPEG XL gain map gate).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write-jxl)]
 
 ### Animations
 

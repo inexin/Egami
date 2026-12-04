@@ -1,4 +1,6 @@
+using Egami.Formats;
 using Egami.Formats.Tiff;
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.DocSamples;
@@ -215,5 +217,81 @@ public class Tiff
         #endregion
 
         Assert.Equal(TiffCompression.None, tiff.Compression);
+    }
+
+    [Fact]
+    public void GeoTiff()
+    {
+        using SampleFiles files = new();
+
+        #region geotiff-write
+        // Place a new raster on the map: 30 m pixels, north up, in WGS 84 / UTM zone 33N, with -9999 marking no data.
+        using Raster<Gray16> elevation = Raster.Create<Gray16>(256, 256);
+        GeoReference placed = GeoReference.FromTransform(new GeoTransform(OriginX: 500000, OriginY: 6600000, PixelWidth: 30, PixelHeight: -30), GeoCrs.FromEpsg(32633));
+        placed.NoData = -9999;
+        elevation.Metadata.GeoReference = placed;
+        elevation.Save("dem.tif");
+        #endregion
+
+        #region geotiff-read
+        // Probe reads the reference from the header; Load keeps it in the metadata, and a TIFF save writes it back.
+        GeoReference geo = Raster.Probe("dem.tif").GeoReference!;
+        if (geo.Transform is GeoTransform t)
+        {
+            Console.WriteLine($"origin {t.OriginX}, {t.OriginY}; pixels {t.PixelWidth} × {t.PixelHeight}; north up: {t.IsNorthUp}");
+        }
+
+        GeoCrs crs = geo.Crs;
+        Console.WriteLine($"{crs.ModelType} EPSG:{crs.ProjectedCrs ?? crs.GeodeticCrs}, {geo.RasterSpace}, no data {geo.NoData}");
+
+        // Every GeoKey is kept, user-defined and private ones too; GDAL's metadata items come with them.
+        foreach (GeoKey key in geo.Keys)
+        {
+            Console.WriteLine(key.Id == GeoKeyIds.ProjectedCrs ? $"projected CRS {key.Code}" : key.ToString());
+        }
+
+        foreach (GdalMetadataItem item in geo.GdalMetadata)
+        {
+            Console.WriteLine($"{item.Name} = {item.Value} (band {item.Band})");
+        }
+
+        // Several tie points and no transform are ground control points.
+        Console.WriteLine($"{geo.TiePoints.Count} tie point(s): {string.Join("; ", geo.TiePoints.Select((GeoTiePoint p) => $"({p.I}, {p.J}) is ({p.X}, {p.Y})"))}");
+        #endregion
+
+        Assert.Equal(GeoModelType.Projected, crs.ModelType);
+        Assert.Equal(-9999, geo.NoData);
+        Assert.Equal(GeoKeyType.Short, geo.Find(GeoKeyIds.ProjectedCrs)!.Type);
+    }
+
+    [Fact]
+    public void GeoTiffOperations()
+    {
+        using SampleFiles files = new();
+        using (Raster<Gray16> elevation = Raster.Create<Gray16>(256, 256))
+        {
+            elevation.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+            elevation.Save("dem.tif");
+        }
+
+        #region geotiff-operations
+        // A crop, pad, resize, flip or quarter turn moves the reference with the pixels, so the result still lies where it did.
+        using Raster dem = Raster.Load("dem.tif");
+        using Raster tile = dem.Derive(x => x.Crop(64, 32, 128, 128).Resize(64, 64));
+        GeoTransform moved = tile.Metadata.GeoReference!.Transform!.Value;
+        Console.WriteLine($"origin {moved.OriginX}, {moved.OriginY}; pixels {moved.PixelWidth} × {moved.PixelHeight}");
+        tile.Save("tile.tif");
+
+        // A region or reduced load places the pixels it returns the same way.
+        using Raster preview = Raster.Load("dem.tif", options: new ReaderOptions { Region = new Rect(64, 32, 128, 128), MinimumSize = new Size(64, 64) });
+
+        // A free-angle turn, skew or warp cannot be followed: the reference is dropped with Operation.GeoReferenceDropped.
+        using Raster turned = dem.Derive(x => x.Rotate(10));
+        Console.WriteLine(turned.Metadata.GeoReference is null ? "no longer placed" : "placed");
+        #endregion
+
+        Assert.Equal(new GeoTransform(501920, 6599040, 60, -60), moved);
+        Assert.Equal(moved, preview.Metadata.GeoReference!.Transform);
+        Assert.Null(turned.Metadata.GeoReference);
     }
 }

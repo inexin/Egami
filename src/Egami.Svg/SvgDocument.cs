@@ -9,6 +9,7 @@ using Egami.Svg.Rendering;
 using Egami.Svg.Resolving;
 using Egami.Svg.Styling;
 using Egami.Svg.Values;
+using Egami.Tracing;
 
 namespace Egami.Svg;
 
@@ -233,6 +234,29 @@ public sealed partial class SvgDocument
     public void Draw(Canvas canvas, RectF? box = null, SvgRenderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
+        System.Diagnostics.Activity? activity = SvgTracer.Start((int)canvas.Width, (int)canvas.Height);
+        if (activity is null)
+        {
+            DrawCore(canvas, box, options);
+            return;
+        }
+
+        try
+        {
+            DrawCore(canvas, box, options);
+        }
+        catch (Exception e) when (PackageTracing.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
+    }
+
+    private void DrawCore(Canvas canvas, RectF? box, SvgRenderOptions? options)
+    {
         options ??= SvgRenderOptions.Default;
         SvgGroup tree = options.Time is TimeSpan time ? TreeAt(time, options.Languages) : Tree(options.Languages);
         int count = canvas.Save();
@@ -276,6 +300,29 @@ public sealed partial class SvgDocument
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(id);
+        System.Diagnostics.Activity? activity = SvgTracer.Start((int)canvas.Width, (int)canvas.Height);
+        if (activity is null)
+        {
+            DrawCore(canvas, id, box, options);
+            return;
+        }
+
+        try
+        {
+            DrawCore(canvas, id, box, options);
+        }
+        catch (Exception e) when (PackageTracing.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
+    }
+
+    private void DrawCore(Canvas canvas, string id, RectF? box, SvgRenderOptions? options)
+    {
         options ??= SvgRenderOptions.Default;
         SvgElement element = FindById(id) ?? throw new ArgumentException("No element has the id " + id + ".", nameof(id));
         SvgReport report = new(strict: false);
@@ -329,7 +376,24 @@ public sealed partial class SvgDocument
         options ??= SvgRenderOptions.Default;
         EgamiContext context = options.Context ?? Options.EffectiveContext;
         (int w, int h) = RasterSize(options, context.Limits);
-        return RasterizeAt<TPixel>(w, h, context, options, options.Time);
+        System.Diagnostics.Activity? activity = SvgTracer.Start(w, h);
+        if (activity is null)
+        {
+            return RasterizeAt<TPixel>(w, h, context, options, options.Time);
+        }
+
+        try
+        {
+            return RasterizeAt<TPixel>(w, h, context, options, options.Time);
+        }
+        catch (Exception e) when (PackageTracing.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
     }
 
     /// <summary>The size of the raster Rasterize draws, checked against the size limits.</summary>

@@ -375,8 +375,10 @@ internal static class OperationPipeline
         }
 
         /// <summary>
-        /// Applies each step's metadata changes (EXIF orientation, dimensions, thumbnail, density, gain map) in order. A gain map
-        /// follows geometry steps and is dropped by any step that changes pixel values, reported as Operation.GainMapDropped.
+        /// Applies each step's metadata changes (EXIF orientation, dimensions, thumbnail, density, gain map, geo-reference) in
+        /// order. A gain map follows geometry steps and is dropped by any step that changes pixel values, reported as
+        /// Operation.GainMapDropped. A geo-reference follows steps that keep the pixel grid's axes and is dropped by any other
+        /// geometry step, reported as Operation.GeoReferenceDropped.
         /// </summary>
         internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null)
         {
@@ -386,6 +388,7 @@ internal static class OperationPipeline
             }
 
             Colors.GainMap? gainMap = metadata.GainMap;
+            GeoReference? geo = metadata.GeoReference;
             for (int i = 0; i < Steps.Count; i++)
             {
                 if (Steps[i] is Color.IUpdatesColor color)
@@ -416,6 +419,13 @@ internal static class OperationPipeline
             {
                 DiagnosticReporter? diagnostics = null;
                 context.Emit(ref diagnostics, DiagnosticLevel.Warning, "Operation.GainMapDropped", $"A step changed pixel values or moved them in a way the gain map cannot follow; the gain map was dropped, so the image saves as SDR only.");
+                diagnostics?.Complete();
+            }
+
+            if (geo is not null && metadata.GeoReference is null && context is not null)
+            {
+                DiagnosticReporter? diagnostics = null;
+                context.Emit(ref diagnostics, DiagnosticLevel.Warning, "Operation.GeoReferenceDropped", $"A step moved pixels in a way the geo-reference cannot follow (a turn by other than a quarter, a skew, a perspective transform, a warp or a custom step that changes the size); the geo-reference was dropped, so the image no longer says where it lies on the Earth.");
                 diagnostics?.Complete();
             }
         }
