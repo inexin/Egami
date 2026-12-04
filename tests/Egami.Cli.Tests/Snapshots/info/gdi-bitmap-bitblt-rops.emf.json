@@ -21,6 +21,7 @@
       "hasMetadata": false,
       "estimatedBytes": 99008,
       "streams": false,
+      "geo": null,
       "metadata": {
         "blocks": [],
         "colorProfile": null,

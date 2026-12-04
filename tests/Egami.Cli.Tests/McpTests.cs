@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 
 using Egami.Cli.Host;
 using Egami.Cli.Mcp;
+using Egami.Metadata;
+using Egami.Pixels;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -113,6 +115,26 @@ public sealed class McpTests : IAsyncDisposable
         ToolRun run = _tool.Run("info", jpeg, "--json");
         using JsonDocument cli = JsonDocument.Parse(run.Text);
         Assert.True(JsonElement.DeepEquals(cli.RootElement, structured.GetProperty("output")));
+    }
+
+    [Fact]
+    public async Task InfoSaysWhereAMapImageLies()
+    {
+        using (Raster<Gray16> dem = Raster.Create<Gray16>(64, 32))
+        {
+            dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6650000, 30, -30), GeoCrs.Projected(32633));
+            dem.Save(_tool.PathOf("dem.tif"));
+        }
+
+        string name = "dem.tif";
+
+        McpClient client = await Connect();
+        CallToolResult result = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = new[] { name } }, cancellationToken: Token);
+        Assert.False(result.IsError, Text(result));
+        JsonElement geo = result.StructuredContent!.Value.GetProperty("output").GetProperty("files")[0].GetProperty("geo");
+        Assert.Equal(32633, geo.GetProperty("crs").GetProperty("projected").GetInt32());
+        Assert.Equal([500000, 30, 0, 6650000, 0, -30], geo.GetProperty("geoTransform").EnumerateArray().Select(e => e.GetDouble()));
+        Assert.Equal(JsonValueKind.Object, geo.GetProperty("corners").GetProperty("center").ValueKind);
     }
 
     [Fact]

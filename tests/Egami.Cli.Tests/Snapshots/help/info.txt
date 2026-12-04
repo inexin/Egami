@@ -1,5 +1,5 @@
 Description:
-  Show what images are: format, size, frames, pixel layout, orientation; with --all, their metadata. Pixels are not decoded.
+  Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.
 
 Usage:
   egami info <inputs>... [options]

@@ -80,13 +80,14 @@ internal static class MetadataCommands
             BatchOptions batch = options.Batch(session, result);
             List<InputFile> inputs = options.ExpandInputs(session, result);
             bool asJson = result.GetValue(json);
-            List<(InputFile File, RasterMetadata? Metadata)> found = [.. inputs.Select(i => (i, (RasterMetadata?)null))];
+            List<(InputFile File, RasterMetadata? Metadata, RasterInfo? Info)> found = [.. inputs.Select(i => (i, (RasterMetadata?)null, (RasterInfo?)null))];
             int code = Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
                 RasterMetadata metadata = MetadataReport.Load(session, input);
+                RasterInfo? info = metadata.GeoReference is null ? null : input.Probe(session);
                 lock (found)
                 {
-                    found[input.File.Index] = (input.File, metadata);
+                    found[input.File.Index] = (input.File, metadata, info);
                 }
 
                 return [];
@@ -97,13 +98,14 @@ internal static class MetadataCommands
                 {
                     writer.WriteStartObject();
                     writer.WriteStartArray("files");
-                    foreach ((InputFile file, RasterMetadata? metadata) in found)
+                    foreach ((InputFile file, RasterMetadata? metadata, RasterInfo? info) in found)
                     {
                         if (metadata is not null)
                         {
                             writer.WriteStartObject();
                             writer.WriteString("path", file.Display);
                             MetadataReport.WriteJson(writer, metadata, everything: true);
+                            GeoReport.WriteJson(writer, metadata.GeoReference, info?.Width ?? 0, info?.Height ?? 0, everything: true);
                             writer.WriteEndObject();
                         }
                     }
@@ -114,7 +116,7 @@ internal static class MetadataCommands
             }
             else
             {
-                foreach ((InputFile file, RasterMetadata? metadata) in found)
+                foreach ((InputFile file, RasterMetadata? metadata, RasterInfo? info) in found)
                 {
                     if (metadata is not null)
                     {
@@ -125,6 +127,10 @@ internal static class MetadataCommands
                         }
 
                         MetadataReport.WriteText(session.Console.Text, metadata, everything: true);
+                        if (metadata.GeoReference is { } geo && info is not null)
+                        {
+                            GeoReport.WriteText(session.Console.Text, geo, info.Width, info.Height, everything: true);
+                        }
                     }
                 }
             }
