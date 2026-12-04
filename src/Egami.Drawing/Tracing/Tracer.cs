@@ -1,4 +1,5 @@
 using Egami.Pixels;
+using Egami.Tracing;
 
 namespace Egami.Drawing.Tracing;
 
@@ -6,6 +7,38 @@ namespace Egami.Drawing.Tracing;
 internal static class Tracer
 {
     internal static TraceResult Trace<TPixel>(Raster<TPixel> raster, TraceOptions options, EgamiContext context, CancellationToken cancellationToken)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        System.Diagnostics.Activity? activity = PackageTracing.Start(DrawingTracer.Source, DrawingTracer.Trace);
+        if (activity is null)
+        {
+            return TraceCore(raster, options, context, cancellationToken);
+        }
+
+        try
+        {
+            if (PackageTracing.Recorded(activity) is { } recorded)
+            {
+                recorded.SetTag("egami.width", raster.Width);
+                recorded.SetTag("egami.height", raster.Height);
+                recorded.SetTag("egami.trace.mode", options.Mode.ToString());
+            }
+
+            TraceResult result = TraceCore(raster, options, context, cancellationToken);
+            PackageTracing.Recorded(activity)?.SetTag("egami.shapes", result.Shapes.Count);
+            return result;
+        }
+        catch (Exception e) when (PackageTracing.Fail(activity, e))
+        {
+            throw;
+        }
+        finally
+        {
+            activity.Dispose();
+        }
+    }
+
+    private static TraceResult TraceCore<TPixel>(Raster<TPixel> raster, TraceOptions options, EgamiContext context, CancellationToken cancellationToken)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int width = raster.Width, height = raster.Height;

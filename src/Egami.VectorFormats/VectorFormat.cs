@@ -37,8 +37,8 @@ public static class VectorFormat
     };
 
     /// <summary>
-    /// Gets the CorelDRAW format: .cdr drawings and .cdt templates of CorelDRAW 7 and later, told by their RIFF header or by
-    /// the ZIP container's content stream. Files of CorelDRAW 1 to 6 are recognised and fail with an
+    /// Gets the CorelDRAW format: .cdr drawings and .cdt templates of CorelDRAW 3 and later, told by their RIFF header or by
+    /// the ZIP container's content stream. Files of CorelDRAW 1 and 2 are recognised and fail with an
     /// <see cref="UnsupportedFormatException"/>.
     /// </summary>
     public static FormatInfo Cdr { get; } = new()
@@ -49,6 +49,20 @@ public static class VectorFormat
         SignatureLength = HeaderLength,
         Matches = Egami.VectorFormats.Cdr.CdrReader.Matches,
         Reader = new DrawingReader(() => Cdr!),
+    };
+
+    /// <summary>
+    /// Gets the Corel Presentation Exchange format: .cmx drawings of CorelDRAW 5 and later, 16-bit and 32-bit, little-endian
+    /// (<c>RIFF</c>) and big-endian (<c>RIFX</c>), told by their header.
+    /// </summary>
+    public static FormatInfo Cmx { get; } = new()
+    {
+        Name = "CMX",
+        MimeTypes = ["image/x-cmx", "application/x-cmx"],
+        Extensions = ["cmx"],
+        SignatureLength = HeaderLength,
+        Matches = Egami.VectorFormats.Cdr.CmxReader.Matches,
+        Reader = new DrawingReader(() => Cmx!),
     };
 
     /// <summary>Reads drawings through Egami.VectorFormats: the file is loaded from the input and a page drawn at its size.</summary>

@@ -14,7 +14,7 @@ namespace Egami.Fuzz;
 /// stream reader, and the ICC profile decoder, its first byte picking which. jxl-write runs the lossless encoder: the input picks a
 /// pixel type, size, effort and pixels, and the file must load back to exactly those pixels; jxl-jpeg recompresses its input as
 /// a JPEG, and a file it makes must load and rebuild the input byte for byte. jxl-lossy (Phase 2.9.7) runs the lossy encoder
-/// with options the input picks (effort, distance, progressive, photon noise, alpha distance, transparent colors, lossy mode) on pixels it
+/// with options the input picks (effort, distance, progressive, photon noise, alpha distance, transparent colors, lossy mode, gain map) on pixels it
 /// gives, as small images or, now and then, one of several groups: the file must load at the raster's size with finite
 /// samples, and exact alpha (below distance 10) must come back exactly. Only EgamiExceptions may escape the readers.
 /// </summary>
@@ -309,6 +309,8 @@ internal static class JxlFuzzTarget
             PhotonNoiseIso = (data[4] & 2) != 0 ? 100 + (data[5] * 100) : null,
             AlphaDistance = (data[4] & 4) != 0 ? data[6] / 255f * 25 : 0,
             KeepTransparentColors = (data[4] & 8) == 0,
+            // Bit 6 asks for a gain map to the raster's BT.2390 SDR rendition, the raster staying the base.
+            GainMap = (data[4] & 64) != 0 ? new Egami.Colors.GainMapOptions() : null,
         };
         switch (data[0] % 6)
         {

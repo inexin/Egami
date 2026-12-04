@@ -35,6 +35,8 @@ internal sealed record JxlLossySettings
     /// (<see cref="JxlLossyMode.Rgb"/>): the MSE matrices, one quantization value everywhere, no Gaborish, EPF or patches.
     /// </summary>
     internal bool Original { get; init; }
+    /// <summary>Gets whether effort 8 and up may code thin curves as splines (on; off to compare with).</summary>
+    internal bool Splines { get; init; } = true;
 }
 
 /// <summary>
@@ -156,6 +158,12 @@ internal sealed partial class JxlVarDctEncoder
     private byte[]? _patchFrame;
     private float[][]? _patchReference;
     private int _patchWidth;
+
+    // From effort 8, whether to look for splines, and the splines taken out of the image (none if none was worth drawing).
+    private JxlSplines? _splines;
+    private bool _splineSearch;
+    // The splines as the decoder draws them, X, Y and B planes of the frame's size.
+    private float[][]? _drawnSplines;
 
     // The frame's upsampling (2 at libjxl's low-bitrate point) and the distance asked for, which sets the X matrix scale.
     private readonly int _upsampling;
@@ -754,6 +762,8 @@ internal sealed partial class JxlVarDctEncoder
         report?.Plan(8);
         JxlStageTimes.Lap(JxlStage.Input);
         JxlVarDctEncoder e = new(image, settings, intensityTarget, upsampling, original, header.Alpha);
+        // Splines where the quantization search can weigh their effect (not in chunks), on frames coded at full size.
+        e._splineSearch = settings.Splines && settings.Effort >= 8 && e._linear is not null && upsampling == 1;
         e._place = frame;
         e._frameWidth = image.Width;
         e._frameHeight = image.Height;
@@ -1034,6 +1044,11 @@ internal sealed partial class JxlVarDctEncoder
             else
             {
                 _aq = JxlAdaptiveQuantization.Compute(_xyb, _blocksX * 8, _blocksY * 8, iqfDistance, _parallel);
+                if (_splineSearch)
+                {
+                    // The splines are weighed against the blocks they cover at the quantization the image would get without them.
+                    FindSplines();
+                }
             }
 
             ComputeGlobalScaleAndQuant(quantDc, 0.39f / d, 0);
@@ -1069,7 +1084,14 @@ internal sealed partial class JxlVarDctEncoder
 
         Array.Fill(_epfSharpness, (byte)4);
 
-        // ComputeChromacityAdjustments: the X scale from the distance asked for, both raised for pixelized chroma at effort 7.
+        ChromacityAdjustments();
+        _epfIterations = _rgb ? 0 : _epfIterationsFor(d);
+        JxlStageTimes.Lap(JxlStage.AcStrategy);
+    }
+
+    /// <summary>ComputeChromacityAdjustments: the X scale from the distance asked for, both raised for pixelized chroma at effort 7.</summary>
+    private void ChromacityAdjustments()
+    {
         // Without XYB the frame header carries no scales: the decoder takes 2 for both, a multiplier of 1.
         _xQmScale = _rgb ? 2 : 3;
         foreach (float step in (ReadOnlySpan<float>)[2.5f, 5.5f, 9.5f])
@@ -1085,8 +1107,6 @@ internal sealed partial class JxlVarDctEncoder
         int bAdd = exposedBlue >= 0.13f ? 1 : 0;
         _xQmScale = Math.Max(_xQmScale, 2 + xAdd);
         _bQmScale = 2 + (db > 0.38f ? 2 + bAdd : db > 0.33f ? 1 + bAdd : db > 0.28f ? bAdd : 0);
-        _epfIterations = _rgb ? 0 : _epfIterationsFor(d);
-        JxlStageTimes.Lap(JxlStage.AcStrategy);
     }
 
     /// <summary>
@@ -1654,6 +1674,54 @@ internal sealed partial class JxlVarDctEncoder
     }
 
     /// <summary>
+    /// At effort 8 and up, finds the thin curves worth coding as splines (<see cref="JxlSplineSearch"/>) and takes them out of the
+    /// image, drawn as the decoder draws them, so that VarDCT codes what is left.
+    /// </summary>
+    private void FindSplines()
+    {
+        ChromacityAdjustments();
+        float[] qmMul = [MathF.Pow(1.25f, _xQmScale - 2.0f), 1f, MathF.Pow(1.25f, _bQmScale - 2.0f)];
+        _splines = JxlSplineSearch.Find(_xyb, _blocksX * 8, _width, _height, _aq!.QuantField, qmMul, _parallel);
+        if (_splines is null)
+        {
+            return;
+        }
+
+        float[][] drawn = [new float[_width * _height], new float[_width * _height], new float[_width * _height]];
+        JxlFeatures.RenderSplines(new JxlPlanes(_width, _height, drawn), _splines, 0, 1, new JxlParallel(Math.Max(1, _settings.Parallelism), CancellationToken.None));
+        _drawnSplines = drawn;
+        int stride = _blocksX * 8;
+        for (int c = 0; c < 3; c++)
+        {
+            for (int y = 0; y < _height; y++)
+            {
+                for (int x = 0; x < _width; x++)
+                {
+                    _xyb[c][(y * stride) + x] -= drawn[c][(y * _width) + x];
+                }
+            }
+        }
+    }
+
+    /// <summary>Adds the drawn splines to reconstructed XYB planes of the frame's size, as the decoder draws them after the restoration filters.</summary>
+    private void AddSplines(float[][] planes)
+    {
+        if (_drawnSplines is null)
+        {
+            return;
+        }
+
+        Parallel.For(0, 3, _parallel, c =>
+        {
+            float[] plane = planes[c], drawn = _drawnSplines[c];
+            for (int i = 0; i < drawn.Length; i++)
+            {
+                plane[i] += drawn[i];
+            }
+        });
+    }
+
+    /// <summary>
     /// Writes the patch dictionary (PatchDictionaryEncoder::Encode): per patch its reference frame, place and size, how many
     /// times it occurs, and each occurrence's position (the first, then offsets) and blend mode (add).
     /// </summary>
@@ -1724,6 +1792,7 @@ internal sealed partial class JxlVarDctEncoder
             float sharp = filter.SharpLut[val];
             JxlFilters.Epf(planes, _width, _height, _width, filter, (bx, by) => sigmaBase / _quantField[(by * _blocksX) + bx] * sharp, parallel);
             AddPatches(planes, _width, 1);
+            AddSplines(planes);
             if (_noise is not null && _upsampling == 1)
             {
                 // libjxl's reconstruction renders the noise too, as a first frame.
@@ -1985,6 +2054,7 @@ internal sealed partial class JxlVarDctEncoder
         float sigmaBase = filter.QuantMul * 65536f / _globalScale;
         JxlFilters.Epf(planes, _width, _height, _width, filter, (bx, by) => sigmaBase / _quantField[(by * _blocksX) + bx] * filter.SharpLut[_epfSharpness[(by * _blocksX) + bx]], parallel);
         AddPatches(planes, _width, 1);
+        AddSplines(planes);
         if (_upsampling == 2)
         {
             for (int c = 0; c < 3; c++)
@@ -3125,7 +3195,7 @@ internal sealed partial class JxlVarDctEncoder
         w.WriteBool(false);
         w.Write(0, 2); // regular frame
         w.Write(0, 1); // VarDCT
-        w.WriteU64((_patches is null ? 0UL : 2UL) | (_noise is null ? 0UL : 1UL) | (_lfFrame is null ? 0UL : 0x20UL)); // patches, noise, LF frame
+        w.WriteU64((_patches is null ? 0UL : 2UL) | (_splines is null ? 0UL : 0x10UL) | (_noise is null ? 0UL : 1UL) | (_lfFrame is null ? 0UL : 0x20UL)); // patches, splines, noise, LF frame
         if (_rgb)
         {
             w.WriteBool(false); // not YCbCr
@@ -3318,6 +3388,11 @@ internal sealed partial class JxlVarDctEncoder
         if (_patches is not null)
         {
             WritePatches(global);
+        }
+
+        if (_splines is not null)
+        {
+            JxlSplineSearch.Write(global, _splines);
         }
 
         foreach (float v in _noise ?? [])

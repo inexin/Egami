@@ -10,11 +10,14 @@ namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
 /// The VP9 encoder's pixel kernels: residuals, squared errors, sums of absolute differences and variance, with Vector128 and
-/// AVX2 forms for 8-bit samples (the same values as the scalar loops); the 128-bit ones use the shared helper (SSE4.1 or AdvSimd).
+/// AVX2 forms for 8-bit samples (the same values as the scalar loops), AVX-512 forms for the wide blocks; the 128-bit ones use the shared
+/// helper (SSE4.1 or AdvSimd).
 /// </summary>
 internal static class Vp9EncoderSimd
 {
     private static bool Avx2Ok => Avx2.IsSupported;
+
+    private static bool Avx512Ok => Avx512BW.IsSupported && Vector512.IsHardwareAccelerated;
 
     /// <summary>Writes source minus prediction, <paramref name="w"/> by <paramref name="h"/>, packed <paramref name="w"/> a row.</summary>
     public static void Subtract(ReadOnlySpan<byte> source, int sourceOffset, int sourceStride, ReadOnlySpan<byte> pred, int predOffset, int predStride,
@@ -37,6 +40,16 @@ internal static class Vp9EncoderSimd
                 ref byte p = ref Unsafe.Add(ref p0, predOffset + (y * predStride));
                 ref short r = ref Unsafe.Add(ref r0, y * w);
                 int x = 0;
+                if (Avx512Ok)
+                {
+                    for (; x + 32 <= w; x += 32)
+                    {
+                        Vector512<short> a = Avx512BW.ConvertToVector512Int16(Vector256.LoadUnsafe(ref s, (nuint)x));
+                        Vector512<short> b = Avx512BW.ConvertToVector512Int16(Vector256.LoadUnsafe(ref p, (nuint)x));
+                        (a - b).StoreUnsafe(ref r, (nuint)x);
+                    }
+                }
+
                 for (; x + 16 <= w; x += 16)
                 {
                     Vector256<short> a = Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref s, (nuint)x));
@@ -101,7 +114,26 @@ internal static class Vp9EncoderSimd
     {
         long sum = 0;
         int i = 0;
-        if (Avx2Ok && values.Length >= 16)
+        if (Avx512Ok && values.Length >= 32)
+        {
+            ref short v0 = ref MemoryMarshal.GetReference(values);
+            Vector512<int> acc = Vector512<int>.Zero;
+            int chunk = 0;
+            for (; i + 32 <= values.Length; i += 32)
+            {
+                Vector512<short> v = Vector512.LoadUnsafe(ref v0, (nuint)i);
+                acc += Avx512BW.MultiplyAddAdjacent(v, v);
+                if (++chunk == 1024)
+                {
+                    sum += Wide(acc);
+                    acc = Vector512<int>.Zero;
+                    chunk = 0;
+                }
+            }
+
+            sum += Wide(acc);
+        }
+        else if (Avx2Ok && values.Length >= 16)
         {
             ref short v0 = ref MemoryMarshal.GetReference(values);
             Vector256<int> acc = Vector256<int>.Zero;
@@ -146,6 +178,12 @@ internal static class Vp9EncoderSimd
         }
 
         return sum;
+    }
+
+    private static long Wide(Vector512<int> v)
+    {
+        (Vector512<long> lo, Vector512<long> hi) = Vector512.Widen(v);
+        return Vector512.Sum(lo + hi);
     }
 
     private static long Wide(Vector256<int> v)
@@ -225,6 +263,19 @@ internal static class Vp9EncoderSimd
                 ref byte rb = ref Unsafe.Add(ref b0, bOffset + (y * bStride));
                 Vector256<int> acc = Vector256<int>.Zero;
                 int x = 0;
+                if (Avx512Ok && w >= 32)
+                {
+                    Vector512<int> acc512 = Vector512<int>.Zero;
+                    for (; x + 32 <= w; x += 32)
+                    {
+                        Vector512<short> d = Avx512BW.ConvertToVector512Int16(Vector256.LoadUnsafe(ref ra, (nuint)x)) -
+                            Avx512BW.ConvertToVector512Int16(Vector256.LoadUnsafe(ref rb, (nuint)x));
+                        acc512 += Avx512BW.MultiplyAddAdjacent(d, d);
+                    }
+
+                    total += Vector512.Sum(acc512);
+                }
+
                 for (; x + 16 <= w; x += 16)
                 {
                     Vector256<short> d = Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref ra, (nuint)x)) -
@@ -339,6 +390,38 @@ internal static class Vp9EncoderSimd
                 }
 
                 return acc8.AsInt64().ToScalar();
+            }
+
+            if (w >= 64 && (w & 63) == 0 && Avx512Ok)
+            {
+                Vector512<long> acc = Vector512<long>.Zero;
+                for (int y = 0; y < h; y++)
+                {
+                    ref byte ra = ref Unsafe.Add(ref a0, aOffset + (y * aStride));
+                    ref byte rb = ref Unsafe.Add(ref b0, bOffset + (y * bStride));
+                    for (int x = 0; x < w; x += 64)
+                    {
+                        acc += Avx512BW.SumAbsoluteDifferences(Vector512.LoadUnsafe(ref ra, (nuint)x), Vector512.LoadUnsafe(ref rb, (nuint)x)).AsInt64();
+                    }
+                }
+
+                return Vector512.Sum(acc);
+            }
+
+            if (w == 32 && (h & 1) == 0 && Avx512Ok)
+            {
+                // Two rows in one 512-bit vector.
+                Vector512<long> acc = Vector512<long>.Zero;
+                for (int y = 0; y < h; y += 2)
+                {
+                    ref byte ra = ref Unsafe.Add(ref a0, aOffset + (y * aStride));
+                    ref byte rb = ref Unsafe.Add(ref b0, bOffset + (y * bStride));
+                    Vector512<byte> va = Vector512.Create(Vector256.LoadUnsafe(ref ra), Vector256.LoadUnsafe(ref Unsafe.Add(ref ra, aStride)));
+                    Vector512<byte> vb = Vector512.Create(Vector256.LoadUnsafe(ref rb), Vector256.LoadUnsafe(ref Unsafe.Add(ref rb, bStride)));
+                    acc += Avx512BW.SumAbsoluteDifferences(va, vb).AsInt64();
+                }
+
+                return Vector512.Sum(acc);
             }
 
             if (w >= 32 && (w & 31) == 0 && Avx2Ok)

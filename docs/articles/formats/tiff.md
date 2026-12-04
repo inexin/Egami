@@ -128,10 +128,95 @@ The tags EXIF defines (ImageDescription, Make, Model, Orientation, Software, Dat
 EXIF, GPS and Interoperability sub-IFDs become `RasterMetadata.Exif`, so converting a TIFF to JPEG keeps them. ICC profiles, XMP,
 IPTC (or the IPTC in Photoshop's resources) and the resolution are read too. `TiffDetails` describes each page: its
 `TiffCompression`, `TiffPredictor`, `TiffPhotometric`, `TiffSampleFormat`, `TiffByteOrder` and `TiffLayout`, strips or tiles, and
-`TiffExtraSample` kinds. Tags Egami does not map, such as GeoTIFF's and private ones, are kept as `TiffTag` values in `OtherTags`
-and written back by the TIFF writer, except tags that hold offsets to structures Egami cannot move.
+`TiffExtraSample` kinds. GeoTIFF's tags become `RasterMetadata.GeoReference` (below). Tags Egami does not map, such as DNG's and
+private ones, are kept as `TiffTag` values in `OtherTags` and written back by the TIFF writer, except tags that hold offsets to
+structures Egami cannot move.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-details)]
+
+## GeoTIFF
+
+A GeoTIFF says where the raster lies on the Earth. Egami reads it as OGC GeoTIFF 1.1 (OGC 19-008r4) defines it, 1.0 files
+included, into `RasterMetadata.GeoReference`, and `Raster.Probe` gives the same `GeoReference` in `RasterInfo` without decoding
+pixels. `GeoReference.Transform` is a `GeoTransform`, the six numbers that map a pixel's column and row to model X and Y: from a
+tie point and ModelPixelScale, or from ModelTransformation when the raster is rotated. `TiePoints` keeps every `GeoTiePoint` as
+read; several with no scale are ground control points and leave `Transform` empty. `GeoReference.Crs` is a `GeoCrs`: the
+`GeoModelType` and the EPSG codes of the projected, geodetic and vertical CRS, their citations and units. `RasterSpace` says
+whether a pixel is an area or a point (`GeoRasterSpace`). `Keys` holds every `GeoKey` (codes, numbers or text, by
+`GeoKeyType`), user-defined and private keys included, so nothing is lost; `GeoKeyIds` names the keys the standard defines, and
+`Crs` and `RasterSpace` read and write those keys. GDAL's `GDAL_NODATA` becomes `NoData` (NaN and infinities included), and
+`GDAL_METADATA` becomes `GdalMetadataItem` values in `GdalMetadata`.
+
+Egami has no EPSG database: codes are kept and written as they are, and `GeoCrs.FromEpsg` tells geographic codes (4001 to 4999)
+from projected ones by range; `GeoCrs.Geographic` and `GeoCrs.Projected` say it outright. A reduced-resolution page or COG
+overview without tags of its own gets its full page's reference, scaled to its size.
+
+The TIFF writer writes the reference back: a tie point and pixel scale when north is up, ModelTransformation otherwise, the
+keys sorted by id with their double and ASCII pools, and GDAL's tags. A loaded file keeps its GeoKey version, and its tags'
+values come back byte for byte; a new one is written as 1.0, or 1.1 when it has a vertical CRS. Saving to a format without geo
+support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warning that skips the damaged part
+(`RecoveryMode.Strict` throws), and they count against `SafetyLimits.MaxMetadataBytes`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-write)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-read)]
+
+### What operations do to the placement
+
+Operations keep every pixel where it lies on the Earth. A step that keeps rows and columns along the axes changes the transform
+to match: a crop or `ReaderOptions.Region` moves the origin to the new first pixel, a pad moves it out by the anchor's offset,
+a resize, `Fit`, `Cover` or `ReaderOptions.MinimumSize` (a reduced or pyramid decode) scales the pixel size while the image's
+outer edges stay on the same ground, and flips, quarter turns, transposes and `AutoOrient` turn or mirror the transform. A
+PixelIsPoint raster's first pixel centre moves by the half pixel a resize brings. Ground control points move to their pixels'
+new raster positions. A turned or mirrored image is no longer north up, so the TIFF writer stores it as ModelTransformation.
+
+A free-angle `Rotate`, `Skew`, `Transform` other than a scale, `QuadDistort`, `Warp`, `Offset`, `Tile` and your own operations
+that change the size cannot be followed: the reference is dropped and the chain reports `Operation.GeoReferenceDropped`. Color,
+tone and filter operations leave it as it is. Each page of `LoadAll` has its own reference and moves it with its own pixels.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-operations)]
+
+### Coordinates, latitude and longitude
+
+`GeoReference.PixelToModel` and `ModelToPixel` convert between pixel and model coordinates. Pixel coordinates count from the
+image's top-left corner, so pixel (i, j) covers (i, j) to (i + 1, j + 1) and its centre is (i + 0.5, j + 0.5), as GDAL counts
+them; a PixelIsPoint raster's half pixel is applied for you. `ModelBounds` gives the model rectangle of the four corners, and
+`GeoTransform.Apply` and `Invert` work on raster space as the file defines it. A file with ground control points and no
+transform is fitted by least squares to an affine map (exact for three points, approximate between more); fewer than three, or
+points on one line, give `null`. A transform that cannot be inverted gives `null` from `ModelToPixel`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-coordinates)]
+
+`ToLatLong` and `FromLatLong` convert to and from latitude and longitude for the coordinate systems Egami knows without an EPSG
+database (`SupportsLatLong` says whether the reference uses one); for any other CRS they return `null`:
+
+| EPSG | System | How |
+|---|---|---|
+| 4326 | WGS 84 geographic (model X is longitude, Y latitude, in degrees) | as is |
+| 3857 | Web Mercator | spherical Mercator on WGS 84's semi-major axis (Snyder 1987); latitudes clamped to ±85.0511° |
+| 32601–32660, 32701–32760 | WGS 84 / UTM zones 1–60 north and south | transverse Mercator, Krüger's series to sixth order (Karney 2011) |
+| 25828–25838 | ETRS89 / UTM zones 28–38 north | the same on the GRS 80 ellipsoid |
+
+Units must be metres (projected) or degrees (geographic). No datum shift is made: ETRS89 is taken as WGS 84, which it is to
+under a metre in Europe. Krüger's series is accurate to a few nanometres within 3,900 km of the central meridian, and a round
+trip from latitude and longitude to UTM and back is within 5 nm.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-latlong)]
+
+`NoData` and the `GdalMetadataItem`s keep everything GDAL writes: dataset and per-band items (`Band`), their `Role` (GDAL's
+`offset`, `scale`, `unittype`, `description` and others) and `Domain`.
+
+### World files
+
+A world file is an Esri sidecar of six numbers that places an image without geo tags: scan.tfw beside scan.tif, photo.jgw beside
+photo.jpg, map.pgw beside map.png, or a .wld. `WorldFile` reads, parses and writes one (`ToGeoTransform`, `FromGeoTransform`,
+`FromGeoReference`, `SidecarPaths`, `FindSidecar`); numbers use the invariant culture, blank lines and spaces are ignored, and
+anything but six finite numbers is a `CorruptDataException`. A world file names no CRS, so `GeoReference.FromWorldFile` gives a
+reference without one. Both directions are opt-in: `ReaderOptions.ReadWorldFile` makes `Load`, `LoadAll` and `Probe` with a path
+use the sidecar when the image has no reference of its own (a GeoTIFF's tags win; a damaged sidecar is a `WorldFile.Damaged`
+warning, an error with `RecoveryMode.Strict`), and `WriterOptions.WriteWorldFile` makes `Save` to a path write one.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#world-files)]
 
 ## Memory and damaged files
 

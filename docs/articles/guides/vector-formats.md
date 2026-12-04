@@ -1,21 +1,22 @@
-# Vector drawings (ODG, CDR)
+# Vector drawings (ODG, CDR, CMX)
 
 Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays
 vector on a PDF page or in SVG output and rasterizes the same on any OS. This preview reads OpenDocument drawings, the files
 LibreOffice Draw writes: `.odg` packages, `.otg` templates and flat `.fodg` XML files (ODF 1.3 Part 3), and CorelDRAW drawings
-from CorelDRAW 7 to 2024 (see [CorelDRAW drawings](#coreldraw-drawings)). It only reads and draws:
+from CorelDRAW 3 to 2024 and Corel Presentation Exchange (CMX) files (see [CorelDRAW drawings](#coreldraw-drawings) and
+[CMX drawings](#cmx-drawings)). It only reads and draws:
 it does not write drawings. It is fully managed.
 
 ## Loading
 
 `VectorDrawing.Load` reads a file, a stream or bytes in memory and finds the kind from the bytes, never from the extension.
-`Kind` says what it holds (a `VectorDrawingKind`: `Odg`, `Otg`, `Fodg` or `Cdr`), `Pages` lists the pages in order, and each
+`Kind` says what it holds (a `VectorDrawingKind`: `Odg`, `Otg`, `Fodg`, `Cdr` or `Cmx`), `Pages` lists the pages in order, and each
 `VectorPage` gives its `Name` and its `Size` in points, 72 to the inch. `Thumbnail` is the small preview packages carry, when
 there is one.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#load)]
 
-Loading is lenient. Anything the reader leaves out or draws differently is a warning in `Warnings`, with an `Odg.*` id, or a `Cdr.*` id for CorelDRAW (the
+Loading is lenient. Anything the reader leaves out or draws differently is a warning in `Warnings`, with an `Odg.*` id, or a `Cdr.*` id for CorelDRAW and CMX (the
 [diagnostics catalog](../diagnostics.md) lists them): a linked picture, an embedded chart with no replacement picture, a 3D scene,
 a form control. A file that is not a drawing or is broken past reading throws an `EgamiException`, and a file of any size or
 shape finishes: `VectorLoadOptions.Context` sets the limits (the package's size, what its parts inflate to) and the diagnostics
@@ -76,16 +77,17 @@ wrong one, `Load` throws a `VectorPasswordException`, whose `WrongPassword` says
 
 ## CorelDRAW drawings
 
-`VectorDrawing.Load` reads CorelDRAW drawings (`.cdr`, and `.cdt` templates) of CorelDRAW 7 to CorelDRAW 2024: the RIFF files
-of versions 7 to X3, the ZIP files of X4 and X5, and the ZIP files of X6 and later, whose records sit in separate data streams.
-Compressed lists are inflated. Files of CorelDRAW 1 to 6 throw an `UnsupportedFormatException` that names the version.
+`VectorDrawing.Load` reads CorelDRAW drawings (`.cdr`, and `.cdt` templates) of CorelDRAW 3 to CorelDRAW 2024: the RIFF files
+of versions 3 to X3, the ZIP files of X4 and X5, and the ZIP files of X6 and later, whose records sit in separate data streams.
+Compressed lists are inflated. Files of CorelDRAW 1 and 2 throw an `UnsupportedFormatException` that names the version.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#cdr)]
 
 What a page draws:
 
 - Its layers, back to front, without the guides, desktop and grid layers or hidden ones; the master page's own setup layers
-  are not drawn. Groups keep their order, and each object its transform.
+  are not drawn, and its content layers are drawn on every page that lists them. Groups keep their order, and each object its
+  transform.
 - Rectangles with round, scalloped or chamfered corners, ellipses, arcs and pies, curves, polygons and stars, and
   B-spline curves.
 - Fills: uniform colours; linear, radial, conical and square fountains with their stops, pad and centre; two-colour and
@@ -95,14 +97,40 @@ What a page draws:
   and Lab. A palette colour, such as Pantone, is drawn from the value the file stores; one with no stored value is drawn black
   with a `Cdr.PaletteColor` warning, as Corel's palette tables are not shipped.
 - Bitmaps, in colour, grey or 1-bit, clipped to their outline.
+- Artistic and paragraph text through Egami.Fonts: fonts with their charsets (8-bit text in its code page, the Symbol font
+  as Greek and signs), sizes, bold and italic, colours, character outlines, raised and lowered runs, alignment, line and
+  paragraph spacing and indents, from the runs and the style table. Paragraph text wraps in its frame, and linked frames
+  draw their text in the last one; text fitted to a path keeps each character's place and angle.
 - The thumbnail the file keeps, as `Thumbnail`.
 
-Not drawn in this preview: text (stage C), symbols, envelopes and perspective (drawn undistorted), vector patterns, PostScript
-fills, fountain transparency and OLE objects; each is a warning.
+CorelDRAW 3 to 6 files draw the same things, read from their older records: 16-bit coordinates before version 6, version 3's
+fills, outlines and transforms kept in the object, version 4's artistic text kept in the object, and bitmaps stored as BMP
+files (versions 3 and 4). A paragraph frame shaped by an envelope in a CorelDRAW 6 template is laid out as a rectangle.
+
+Not drawn in this preview: symbols, envelopes and perspective (drawn undistorted, text too), vector patterns, PostScript
+fills, fountain transparency, text filled with a fountain (drawn in its first colour) and OLE objects; each is a warning.
+
+## CMX drawings
+
+`VectorDrawing.Load` reads Corel Presentation Exchange files (`.cmx`), which CorelDRAW 5 and later export and which clip-art
+collections ship: 16-bit and 32-bit files, little-endian (`RIFF`) and big-endian (`RIFX`), and CorelDRAW 7's packed clip art,
+`.cdr` files whose `CDRX` body is a deflated CMX file. `Kind` is `Cmx`.
+
+What a page draws:
+
+- Its layers and groups, back to front, with the page's own size.
+- Rectangles with round corners, ellipses, arcs and pies, and curves.
+- Fills: uniform colours; linear, radial, conical and square fountains with their stops, pad and centre; two-colour bitmap
+  patterns and full-colour bitmap fills, tiled at their size; a uniform transparency lens.
+- Outlines with widths, dashes, caps and joins; colours as in CorelDRAW files.
+- Bitmaps, in colour, grey or 1-bit, and the thumbnail the file keeps.
+
+Not drawn in this preview: text, clipping regions and PowerClip containers (what they clip is drawn whole), and lenses other
+than a uniform transparency; each is a warning.
 
 ## As an image format
 
-`VectorFormat.Odg` and `VectorFormat.Cdr` register drawings as image formats, so `Raster.Load`, `Raster.Probe` and every tool that reads images
+`VectorFormat.Odg`, `VectorFormat.Cdr` and `VectorFormat.Cmx` register drawings as image formats, so `Raster.Load`, `Raster.Probe` and every tool that reads images
 read them: a page drawn at `VectorDecodeOptions.Dpi`, picked with `Frames` (page 1 by default). `Probe` reports the page
 count as the frame count. `VectorDecodeOptions.Password` opens an encrypted drawing.
 

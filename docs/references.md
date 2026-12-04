@@ -123,6 +123,19 @@ For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, fo
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in
 Docker to make the corpus (`tools/make-zstd-references.py`).
 
+For GeoTIFF (TIFF GeoTIFF stage A), the OGC GeoTIFF Standard 1.1 (OGC 19-008r4,
+https://docs.ogc.org/is/19-008r4/19-008r4.html), which also gives the 1.0 key names, and TIFF 6.0 are the references; GDAL's
+GTiff driver documentation (https://gdal.org/drivers/raster/gtiff.html) describes its GDAL_METADATA and GDAL_NODATA tags. GDAL
+(MIT) and libgeotiff's listgeo (MIT-style) may serve as black-box oracles for checking output; their sources are not read, nor
+PROJ's.
+
+For GeoTIFF coordinates (stage C), the transverse Mercator projection follows C. F. F. Karney, "Transverse Mercator with an
+accuracy of a few nanometers", Journal of Geodesy 85 (2011) 475–485 (Krüger's series to sixth order in the third flattening,
+the conformal latitude and Newton's method for its inverse), and Web Mercator follows J. P. Snyder, Map Projections: A Working
+Manual, USGS Professional Paper 1395 (1987, public domain), chapter 7 (Mercator on the sphere); Snyder's transverse Mercator
+example (chapter 8) is a test value. The world file layout is Esri's documented six-line format. GeographicLib, PROJ and GDAL
+source is not read; pyproj may serve as a black-box oracle.
+
 For camera RAW, the Adobe DNG Specification 1.7.1 (with its opcode and camera profile chapters), TIFF 6.0, TIFF/EP (ISO
 12234-2), EXIF 3.0, ITU-T T.81 (lossless JPEG, process 14), ISO/IEC 14496-12 (ISO BMFF, for CR3) and published papers are the
 references: Malvar, He and Cutler, "High-quality linear interpolation for demosaicing of Bayer-patterned color images" (ICASSP
@@ -171,6 +184,10 @@ For dictionary line and word breaking of Thai, Lao, Khmer and Myanmar (2.8.5), U
 ICU4C's dictionary break engines and ICU4X's segmenter (both Unicode License v3) read for behaviour. ICU's four word lists ship
 as data (`tools/make-word-dictionaries.py`; notices in THIRD-PARTY-NOTICES.md). libthai and its dictionary (LGPL-2.1) are
 never read.
+
+For sentence boundaries, UAX #29's sentence rules (SB1 to SB998) are the reference, with the UCD's SentenceBreakProperty.txt as
+data and SentenceBreakTest.txt as the conformance test (`tools/make-unicode-tables.py`). ICU4C and ICU4X (Unicode License v3)
+may be read for behaviour only.
 
 For OCR (2.12), Egami ships no engine. The hOCR 1.2 specification (kba/hocr-spec) and the Library of Congress ALTO schemas
 (versions 2 to 4) are the references for the readers and writers. Tesseract (Apache-2.0) runs only as an outside program, through

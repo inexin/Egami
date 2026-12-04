@@ -34,6 +34,18 @@ public record ReaderOptions
     public bool ReadMetadata { get; init; } = true;
 
     /// <summary>
+    /// Gets whether loading from a path looks for a world file beside the image (see <see cref="Metadata.WorldFile.SidecarPaths"/>)
+    /// and, when the image has no geo-reference of its own, sets <see cref="Metadata.RasterMetadata.GeoReference"/> from it
+    /// (with no CRS, since a world file has none). Defaults to <see langword="false"/>. Applies to <c>Load</c>, <c>LoadAll</c>
+    /// and <c>Probe</c> with a path, sync or async; a damaged world file is a WorldFile.Damaged warning, or an error with
+    /// <see cref="RecoveryMode.Strict"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="world-files"/>
+    /// </example>
+    public bool ReadWorldFile { get; init; }
+
+    /// <summary>
     /// Gets the encoding to convert the pixels to while loading, or <see langword="null"/> (the default) to load them as stored.
     /// Loading with it gives the same pixels and metadata as loading without it and then calling
     /// <see cref="Raster.ConvertColor{TTo}"/> with the type asked for; loading in the natural type keeps the type when the model
@@ -132,6 +144,17 @@ public class WriterOptions
     public bool StripMetadata { get; init; }
 
     /// <summary>
+    /// Gets whether saving to a path also writes a world file beside the image (<see cref="Metadata.WorldFile.SidecarPath"/>,
+    /// photo.jgw for photo.jpg) from the raster's <see cref="Metadata.RasterMetadata.GeoReference"/>, when it has a transform (or
+    /// enough ground control points to fit one). Defaults to <see langword="false"/>. The world file holds no CRS; ignored with
+    /// <see cref="StripMetadata"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Tiff.cs" region="world-files"/>
+    /// </example>
+    public bool WriteWorldFile { get; init; }
+
+    /// <summary>
     /// Gets whether to leave out an embedded ICC profile that means sRGB (<see cref="Colors.ColorProfile.IsEquivalentTo"/>), which
     /// saves about 3 KB on a web image; PNG writes its small sRGB chunk instead. Defaults to <see langword="false"/>, so output
     /// is as in 1.0.
@@ -206,6 +229,12 @@ public sealed record RasterInfo
     /// <see langword="null"/> for formats without animation.
     /// </summary>
     public int? LoopCount { get; init; }
+
+    /// <summary>
+    /// Gets where the image lies on the Earth, as <see cref="Metadata.RasterMetadata.GeoReference"/> would say (a GeoTIFF's
+    /// tags), read from the header alone, or <see langword="null"/>.
+    /// </summary>
+    public Metadata.GeoReference? GeoReference { get; init; }
 
     /// <summary>
     /// Gets whether a <see cref="RasterDecoder"/> streams this image's rows or decodes it into a buffer first. Set by

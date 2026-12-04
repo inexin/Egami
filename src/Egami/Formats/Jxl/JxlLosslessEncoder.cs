@@ -370,11 +370,12 @@ internal static class JxlLosslessEncoder
     private static ulong Ratio(int ratio, int height) => Ratio(ratio, (ulong)height);
 
     /// <summary>Writes the ColorEncoding (D.3.5): all default for sRGB, else the enumerated fields, or the want-ICC flag.</summary>
-    private static void WriteColorEncoding(JxlBitWriter w, JxlEncodeInput input)
+    private static void WriteColorEncoding(JxlBitWriter w, JxlEncodeInput input) => WriteColorEncoding(w, input.ColorEncoding, input.Color.Count == 1, input.Icc is not null);
+
+    /// <summary>Writes the ColorEncoding (D.3.5) of <paramref name="c"/>, or the want-ICC flag when <paramref name="icc"/>.</summary>
+    internal static void WriteColorEncoding(JxlBitWriter w, JxlColorEncoding c, bool gray, bool icc)
     {
-        bool gray = input.Color.Count == 1;
-        JxlColorEncoding c = input.ColorEncoding;
-        if (input.Icc is not null)
+        if (icc)
         {
             w.WriteBool(false);
             w.WriteBool(true);

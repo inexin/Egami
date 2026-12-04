@@ -28,7 +28,8 @@ intensity_target as `HdrMetadata.MaxContentLightLevel`; converting to sRGB as th
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#cookbook-sdr)]
 
 A jhgm gain map loads into `RasterMetadata.GainMap`, and `ReaderOptions.Hdr` renders HDR from it as for Ultra HDR JPEGs (see the
-[HDR guide](../guides/hdr.md)). Groups decode on several threads (`EgamiContext.MaxParallelism`), and `ReaderOptions.Region` on a still
+[HDR guide](../guides/hdr.md)); a map whose base is the HDR rendition (its base headroom above the alternate's, as libavif and
+Egami write it) applies toward SDR as the headroom drops. Groups decode on several threads (`EgamiContext.MaxParallelism`), and `ReaderOptions.Region` on a still
 decodes only the groups it touches.
 
 `JxlReaderOptions` adds three choices on top of the general reader options:
@@ -101,6 +102,7 @@ orientation. `JxlWriterOptions` follows cjxl's own knobs, so the same numbers gi
 | `PhotonNoiseIso` | `null` | Film-like noise the decoder adds, as cjxl's `--photon_noise_iso` |
 | `FirstFrameOnly` | `false` | Writes only the first frame of a multi-frame raster, as a still |
 | `ExtraChannels` | `null` | Extra channels to write beside the pixels: depth, masks, thermal data, spot colors |
+| `GainMap` | `null` | An HDR raster with a gain map to its BT.2390 SDR rendition, in a jhgm box (see [HDR images](../guides/hdr.md)) |
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save)]
 
@@ -124,6 +126,12 @@ bits where the distance asked for is exceeded and saves them elsewhere: two roun
 entropy coding; effort 10 also tries every 32 × 32 block position and, from distance 10, downsamples iteratively. These
 efforts cost several times effort 7, as cjxl's do. Large images are coded in 2048-pixel chunks, as cjxl does, so memory stays
 bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which code the whole image at once.
+
+From effort 8 the encoder also looks for thin curves, such as the strokes of line art, sketches and wires against the sky, and
+codes them as JPEG XL splines: a curve through a few control points with its color and width along it, which the decoder
+draws over the image. The curves are taken out of the image before the rest is coded, and kept only when the blocks they
+cross save more than the splines cost, so photos, where they rarely pay, come out as before. Line art and sketches come out
+7 to 32 % smaller at the same Butteraugli distance. libjxl's encoder writes no splines; every JPEG XL decoder draws them.
 
 A JPEG source is better recompressed than re-encoded: [recompressing](#recompressed-jpegs) keeps its pixels exactly and the
 original file recoverable, where lossy encoding its decoded pixels loses detail a second time.
@@ -158,6 +166,17 @@ ICC profile kept as it is, gray as gray and CMYK with its black as an extra chan
 `Distance` and `Quality` mean what they do for `Perceptual`, but the files of the three modes differ in size at one distance;
 compare them by the measure you care about. Both modes write still images only (an animation throws
 `NotSupportedException`; set `FirstFrameOnly` for its first frame) and read the whole raster at once rather than row by row.
+
+### Gain maps
+
+A raster loaded from a file with a gain map keeps it, and saving as JPEG XL writes it back in a jhgm box, as libjxl's
+`JxlGainMapBundle` holds it (the map as a lossless codestream). `GainMap` makes one for an HDR raster: the raster stays the
+base image, written as it would be without the option, and the map takes it down to its BT.2390 tone map for SDR displays, the
+SDR rendition's color encoding written beside it. It needs the whole raster, so a streamed encode throws
+`NotSupportedException`; `StripMetadata` leaves the map out. libjxl 0.12.0's `JxlGainMapReadBundle` reads every bundle Egami
+writes, and djxl decodes the files (egami-compare's JPEG XL gain map gate).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write-jxl)]
 
 ### Animations
 

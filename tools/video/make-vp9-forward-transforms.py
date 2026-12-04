@@ -7,7 +7,7 @@ THIRD-PARTY-NOTICES) into C#, line by line, from .cache/libvpx-1.14.1 (python to
       Vp9Transform.Forward.cs, after vp9_fht4x4_c, vp9_fht8x8_c, vp9_fht16x16_c and vpx_fdct32x32_c / _rd_c.
 
   src/Egami.Video/Codecs/Vp9/Vp9TransformSimd.Forward.OneD.cs
-      the same transforms on vectors of 32-bit lanes (Vector128 and Vector256), one column per lane,
+      the same transforms on vectors of 32-bit lanes (Vector128, Vector256 and Vector512), one column per lane,
       for 8-bit residuals, whose intermediates and products fit 32 bits (the 32-point one with the rd variant's mid-way
       rounding on the row pass).
 
@@ -122,7 +122,7 @@ def main():
             "/// <summary>libvpx's one-dimensional forward transforms on vectors, one column per lane (8-bit residuals only).</summary>",
             "internal static partial class Vp9TransformSimd", "{"]
     count = 0
-    for vector in ("Vector128<int>", "Vector256<int>"):
+    for vector in ("Vector128<int>", "Vector256<int>", "Vector512<int>"):
         for path, c_name, cs_name, element in FUNCTIONS:
             text = open(os.path.join(VPX, path)).read()
             input_name = "src" if c_name == "fdct16" else "input"

@@ -31,6 +31,9 @@ internal sealed class GlobalOptions
     };
 
     /// <summary>Gets the <c>--raw-*</c> options of camera RAW inputs.</summary>
+    /// <summary>Gets <c>--trace</c>, shown in the help; the command line's own <see cref="TraceFile.Run"/> takes it out before parsing, so it reaches the parser only in a tool call of the MCP server, which refuses it.</summary>
+    public Option<string?> Trace { get; } = new(TraceFile.Switch) { Description = TraceFile.Description, HelpName = "file.json", Recursive = true };
+
     public RawOptions Raw { get; } = new();
 
     /// <summary>Gets <c>--animate</c> and <c>--at</c>, for SVG inputs.</summary>
@@ -48,6 +51,7 @@ internal sealed class GlobalOptions
         root.Options.Add(options.Quiet);
         root.Options.Add(options.Limit);
         root.Options.Add(options.PreviewFormats);
+        root.Options.Add(options.Trace);
         options.Raw.AddTo(root);
         options.Svg.AddTo(root);
         options.Vector.AddTo(root);
@@ -58,6 +62,11 @@ internal sealed class GlobalOptions
     public static void Configure(CliSession session, ParseResult result, int maxParallelism = 0)
     {
         GlobalOptions options = session.Globals ?? throw new InvalidOperationException("The command tree has no shared options.");
+        if (result.GetValue(options.Trace) is not null)
+        {
+            throw new UsageException("--trace is taken by the tool's own command line (egami mcp --trace file.json), not by a tool call.");
+        }
+
         Verbosity verbosity = result.GetValue(options.Quiet) ? Verbosity.Quiet
             : result.GetValue(options.Debug) ? Verbosity.Debug
             : result.GetValue(options.Verbose) ? Verbosity.Verbose

@@ -67,8 +67,32 @@ internal sealed class CdrImage
     /// <exception cref="NotSupportedException">The image's pixel layout is one this reader does not decode.</exception>
     public static (uint Id, CdrImage Image) Read(ref CdrData data, CdrColors colors, EgamiContext context)
     {
+        if (data.Version < 600)
+        {
+            // Versions 3 to 5 (cdr-v3-v6-note.md, 9): a word id, then a whole BMP file (3, 4) or the raster block (5).
+            uint small = data.U16();
+            if (data.Version >= 500)
+            {
+                return (small, ReadBlock(ref data, colors, context));
+            }
+
+            Raster<Rgba8> bmp = Egami.Raster.Load<Rgba8>(data.Bytes(data.Remaining).ToArray(), context with { Diagnostics = null });
+            return (small, new CdrImage(bmp.Width, bmp.Height) { Raster = bmp });
+        }
+
         uint id = data.U32();
         data.Skip(data.Version >= 700 ? 36 : 32);
+        return (id, ReadBlock(ref data, colors, context));
+    }
+
+    /// <summary>
+    /// Reads Corel's raster block (8.1), which CDR <c>bmp </c> records and CMX images (cmx-format-note.md, 7.2) share: <c>RI</c>,
+    /// its header, the palette and the pixels, and perhaps an alpha mask after them.
+    /// </summary>
+    /// <exception cref="CdrTruncatedException">The block ends early.</exception>
+    /// <exception cref="NotSupportedException">The image's pixel layout is one this reader does not decode.</exception>
+    public static CdrImage ReadBlock(ref CdrData data, CdrColors colors, EgamiContext context)
+    {
         ReadOnlySpan<byte> header = data.Bytes(14);
         if (header[0] != 'R' || header[1] != 'I')
         {
@@ -127,7 +151,7 @@ internal sealed class CdrImage
                 }
             }
 
-            return (id, new CdrImage(w, h) { Bits = bits });
+            return new CdrImage(w, h) { Bits = bits };
         }
 
         int bytesPerPixel = model == 5 || palette is not null ? 1 : bpp switch { 24 => 3, 32 => 4, _ => 0 };
@@ -214,12 +238,12 @@ internal sealed class CdrImage
                 if (!any)
                 {
                     raster.Dispose();
-                    return (id, new CdrImage(w, h) { Raster = null, Bits = null });
+                    return new CdrImage(w, h) { Raster = null, Bits = null };
                 }
             }
         }
 
-        return (id, new CdrImage(w, h) { Raster = raster });
+        return new CdrImage(w, h) { Raster = raster };
     }
 
     /// <summary>A pixel value of an image's colour model as a colour (8.1's model table).</summary>
@@ -255,7 +279,7 @@ internal sealed class CdrImage
         int bpp = data.U16();
         data.Skip(4);
         uint size = data.U32();
-        height = Math.Abs(height);
+        height = height == int.MinValue ? 0 : Math.Abs(height);
         if (bpp != 1 || width <= 0 || height <= 0 || width > 4096 || height > 4096)
         {
             throw new NotSupportedException("the pattern is not a 1-bit image of a sensible size");

@@ -20,19 +20,30 @@ CorelDRAW drawings.
   `VectorPasswordException`.
 - `VectorFormat.Odg` registers drawings as an image format: `Raster.Load` draws the page `Frames` picks at
   `VectorDecodeOptions.Dpi`.
-- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 7 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
+- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 3 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
   X5 ZIPs and the X6 and later ZIPs with their data streams, compressed lists inflated (`VectorDrawingKind.Cdr`). Pages draw
   their layers, groups and transforms; rectangles with corners, ellipses, arcs, pies, curves, polygons, stars and B-splines;
   uniform, fountain (linear, radial, conical, square), two-colour and bitmap pattern fills and uniform transparency;
-  outlines with dashes, caps, joins and arrowheads; bitmaps clipped to their outline; and the thumbnail. Colours convert from
+  outlines with dashes, caps, joins and arrowheads; bitmaps clipped to their outline; artistic and paragraph text with fonts, code pages, styles, sizes, alignment,
+  spacing, character outlines, linked frames and text fitted to a path; and the thumbnail. Colours convert from
   RGB, CMYK (through colour management, the file's profile or FOGRA39), grey, HSB, HLS, YIQ and Lab; a palette colour without
-  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 1 to 6 files throw an
-  `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
-- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls, CorelDRAW text and writing
-  drawings.
+  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 3 to 6 files are read
+  from their older records (16-bit coordinates, looks and text kept in the object, BMP bitmaps), and master page layers draw on
+  every page that lists them; CorelDRAW 1 and 2 files throw an `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
+- CMX files (`.cmx`, Corel Presentation Exchange) load with `VectorDrawing.Load` too (`VectorDrawingKind.Cmx`): 16-bit and
+  32-bit, little- and big-endian, and CorelDRAW 7's packed clip art (`CDRX`). Pages draw their layers and groups,
+  rectangles, ellipses, arcs and curves, uniform, fountain, two-colour and bitmap fills, a uniform transparency lens,
+  outlines, bitmaps and the thumbnail; text, clipping and other lenses are warnings. `VectorFormat.Cmx` registers them as an
+  image format, and `egami` reads `.cmx` inputs.
+- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
 
 ## Egami.Fonts 1.6.0 (unreleased)
 
+- Sentence boundaries (UAX #29): `TextSegmenter.Sentences` enumerates sentences through a `SentenceEnumerator` that allocates
+  nothing, and `TextSegmenter.IsSentenceBoundary` checks one index. Unicode's SentenceBreakTest.txt passes in full.
+- Tracing on an activity source of its own, "Egami.Fonts" (`FontsTracing.SourceName`): each `Paragraph.Layout` is one
+  `Egami.Fonts.Layout` activity, tagged with `egami.characters` and `egami.lines`. Nothing is started or allocated while nobody
+  listens.
 - `ParagraphStyle.EllipsisPosition` says where the ellipsis cuts the last line kept by `MaxLines` or `MaxHeight`: at its
   `End` (the default, unchanged), at its `Start`, in its `Middle`, or before a path's file name (`Path`, as Windows
   `DT_PATH_ELLIPSIS` cuts). The last three show the end of the text, back to the last hard break at most, and fill the width
@@ -123,20 +134,68 @@ Variable subsets.
   89,888 bytes, was 90,156; pyftsubset with `--notdef-outline` 90,020); WOFF2 transforms glyf and is unchanged by the
   padding.
 
+## Egami.Drawing and Egami.Svg 1.6.0 (unreleased)
+
+- Tracing on activity sources of their own, "Egami.Drawing" (`DrawingTracing.SourceName`) and "Egami.Svg"
+  (`SvgTracing.SourceName`). A `RasterCanvas` is an `Egami.Drawing.Canvas` session from its creation to `Dispose`, tagged with
+  its size, which never becomes `Activity.Current`; `Raster.Trace` and `TraceAsync` are one `Egami.Drawing.Trace` activity
+  each, tagged with the size, `egami.trace.mode` and `egami.shapes`; `SvgDocument.Draw` and `Rasterize` are one
+  `Egami.Svg.Render` activity each, tagged with the size. Nothing is started or allocated while nobody listens.
+
 ## Egami 1.6.0 (unreleased)
 
+- Lossy JPEG XL from effort 8 codes thin curves as splines: dark or light lines in the image (found as ridges of the
+  brightness, after Steger) are traced, laid through control points as the centripetal Catmull-Rom splines the format draws,
+  their color and width fitted along them, and taken out of the image before VarDCT when the blocks they cross save more than
+  the splines cost. Line art, sketches and wires over sky come out 7 to 32 % smaller at the same Butteraugli distance;
+  photos, where splines rarely pay, are unchanged. Efforts 1 to 7 write the same files as before.
+- `JxlWriterOptions.GainMap` writes an HDR raster to JPEG XL with a gain map to its SDR rendition: the raster stays the base
+  image, written as without the option, and `GainMap.Create`'s math, the other way round (`GainMapInfo.BaseRenditionIsHdr`),
+  makes a map down to its BT.2390 tone map, stored in a jhgm box with the SDR rendition's color encoding. `GainMapOptions`
+  apply as for JPEG, but for `Quality`, since the map is stored lossless. A streamed encode throws `NotSupportedException`,
+  and files without the option are unchanged byte for byte. libjxl 0.12.0's `JxlGainMapReadBundle` reads every bundle and
+  djxl decodes every file (egami-compare's gate).
+- Reading a JPEG XL gain map whose base is the HDR rendition, told by its headrooms as libavif writes it, applies it toward SDR
+  as `HdrDecode.Headroom` drops, and keeps the alternate color encoding as `GainMapInfo.AlternateProfile`. A gain map from an
+  HDR base saved again as JPEG XL is written the same way (before, its ISO 21496-1 metadata carried Egami's own order).
+- `GainMap.Apply` on an HDR base gives the HDR metadata's peak from the base's boost, not 203 cd/m², at full headroom.
+- GeoTIFF: TIFF reads and writes the GeoTIFF tags (OGC GeoTIFF 1.1 and 1.0) into the new `RasterMetadata.GeoReference`, and
+  `RasterInfo.GeoReference` gives it from `Raster.Probe` without decoding pixels. `GeoReference` holds the `GeoTransform` (from
+  a tie point and pixel scale, or ModelTransformation), the `GeoTiePoint`s, the `GeoCrs` (model type, EPSG codes, citations,
+  units), the `GeoRasterSpace`, every `GeoKey` (private ones too, named by `GeoKeyIds`), the GeoKey version, GDAL_NODATA as
+  `NoData` and GDAL_METADATA as `GdalMetadataItem`s. A load then save keeps the geo tags' values byte for byte; a new file gets
+  a tie point and scale when north is up, ModelTransformation otherwise. Reduced-resolution pages and COG overviews without their
+  own tags get the full page's reference scaled. Damaged tags are warnings (errors with `RecoveryMode.Strict`). The geo tags no
+  longer appear in `TiffDetails.OtherTags`. Saving a geo-referenced raster to another format reports the loss, and
+  `SaveKeeps.GeoReference` lets a writer say it keeps it. New `geotiff` fuzz target.
+- GeoTIFF coordinates: `GeoReference.PixelToModel`, `ModelToPixel` and `ModelBounds` (pixel coordinates from the image's
+  corner, as GDAL counts them, PixelIsPoint handled; ground control points fitted by least squares), `GeoTransform.Apply` and
+  `Invert`, and the new `GeoPoint`, `GeoLatLong` and `GeoBounds`. `ToLatLong`, `FromLatLong` and `SupportsLatLong` convert for
+  the built-in systems only: WGS 84 (EPSG:4326), Web Mercator (3857), WGS 84 UTM (32601–32660, 32701–32760) and ETRS89 UTM
+  (25828–25838), with Krüger's sixth-order series (Karney 2011) for UTM and no datum shifts.
+- World files: `WorldFile` reads, parses and writes Esri's six-line sidecars (.tfw, .jgw, .pgw, .gfw, .bpw, the long forms and
+  .wld) and converts to and from `GeoTransform`; `GeoReference.FromWorldFile`. Opt-in `ReaderOptions.ReadWorldFile` places an
+  image loaded by path from its sidecar (new `WorldFile.Damaged` warning), and `WriterOptions.WriteWorldFile` writes one beside a
+  saved image.
+- GeoTIFF placement through operations: crops, pads, resizes (`Fit` and `Cover` too), flips, quarter turns, transposes and
+  `AutoOrient` move `RasterMetadata.GeoReference` with the pixels, as do `ReaderOptions.Region` and `MinimumSize` (reduced and
+  pyramid decodes): the transform is composed with the step, PixelIsArea keeping the image's outer edges on the same ground and
+  PixelIsPoint shifting by the half pixel, and ground control points move to their pixels' new positions. Free-angle rotations,
+  skews, perspective transforms, warps, `Offset`, `Tile` and custom steps that change the size drop it with a new
+  `Operation.GeoReferenceDropped` warning. A turned or mirrored transform is written as ModelTransformation.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
   of the picture and white noise, its level given in `DeblurOptions.Noise` or measured by Immerkær's method. It runs by FFT on
   tiles whose cost does not grow with the blur, with the same result at any thread count; past the image it reads the image
-  mirrored and tapers the edges of a slanted blur, so they don't ring. Linear light by default, on premultiplied values. A
-  12 MP photo takes 0.1 to 0.5 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
+  mirrored and tapers the edges of a slanted blur, so they don't ring. Two opaque tiles share one transform for their blues,
+  and a spread that is its own mirror image keeps a narrower margin, so a 31-pixel streak runs about 1.5 times faster than at
+  first. Linear light by default, on premultiplied values. A 12 MP photo takes 0.1 to 0.45 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
   columns from 1024 values up, so large tiles stay in cache; results are unchanged.
 - `DeblurMethod.RichardsonLucy` and `DeblurOptions.Iterations` (30 by default): Richardson and Lucy's iterative method, damped
   after White where the picture and the blurred estimate agree within the noise. The blurs run directly, a row times a column in
-  two passes, row by row through each tile so a step reads each plane once; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24
-  threads.
+  two passes, row by row through each tile so a step reads each plane once, and a tile's planes fit the shared array pool's
+  8 MB arrays, 24 MB a thread; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24 threads.
 - `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
@@ -250,6 +309,9 @@ Variable subsets.
 
 - `egami ocr` without `--engine-command` reads a DjVu file's hidden text, every page, as plain text, hOCR or ALTO, with no
   OCR program run.
+- `--trace <file.json>` writes a timing trace of the command, from an in-process listener on Egami's activity sources, as
+  Chrome Trace Event JSON for Perfetto or `chrome://tracing`, whatever the exit code. Every command takes it, `run` included;
+  `egami mcp --trace` traces every call until the server stops, and a tool call cannot ask for a trace of its own.
 - `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
   1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
 - `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
@@ -850,6 +912,13 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
 
 An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
+- Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
+  `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
+  `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`
+  event per frame and a writer an `egami.packet` event per video packet, up to 100, when the listener asks for all data.
+  `MediaFile.Remux` and `Transcode` and `VideoEdit.Render` are one activity each (`Egami.Video.Remux`, `Transcode`, `Render`)
+  with an `egami.track` event per track giving its packets. Sessions never become `Activity.Current`; a failure marks the
+  activity, and a session never disposed ends as `egami.not_disposed`. Nothing is started or allocated while nobody listens.
 - **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
   prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
   there, with the same pictures.
@@ -860,6 +929,11 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
   H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
   speed).
+- **AVX-512.** Where the CPU has AVX-512 (Intel since Ice Lake, AMD since Zen 4), the VP9 encoder and decoder and the HEVC
+  encoder take 512-bit forms of the kernels that work on wide blocks: VP9 convolution, 16x16 and 32x32 transforms, SAD, SSE,
+  residuals and the quantizer's pre-pass; the HEVC encoder's 32x32 forward transform, trial quantization, residuals, SSE and
+  SADs. The output is the same, byte for byte. VP9 encoding takes about 5 % fewer instructions and the rest about 1 %:
+  most of their time is in entropy coding, which vectors do not help.
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
@@ -1012,6 +1086,8 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
+  command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
 - Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the
   planes; a full-range source encoded to FFV1 came out untagged. They now reach the encoder.
 - `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the

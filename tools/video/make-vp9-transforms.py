@@ -8,7 +8,7 @@ C#, line by line, from .cache/libvpx-1.14.1 (python tools/video/make-vp9-tables.
                                                     out-of-range high bit depth input is left out.
 
   src/Egami.Video/Codecs/Vp9/Vp9TransformSimd.OneD.cs
-                                                    the same transforms on vectors of 32-bit lanes (Vector128 and Vector256
+                                                    the same transforms on vectors of 32-bit lanes (Vector128, Vector256 and Vector512
                                                     overloads), one column per lane, for 8-bit frames: products of 16-bit
                                                     intermediates and 14-bit constants fit 32 bits, so the values are the same.
 
@@ -153,7 +153,7 @@ def main():
     simd = [HEADER, "using System.Runtime.Intrinsics;", "", "namespace Egami.Video.Codecs.Vp9;", "",
             "/// <summary>libvpx's one-dimensional inverse transforms on vectors, one column per lane (8-bit frames only).</summary>",
             "internal static partial class Vp9TransformSimd", "{"]
-    for vector in ("Vector128<int>", "Vector256<int>"):
+    for vector in ("Vector128<int>", "Vector256<int>", "Vector512<int>"):
         for c_name, cs_name in FUNCTIONS:
             simd.append(f"    /// <summary>libvpx's {c_name}, a column per lane.</summary>")
             simd.append(f"    internal static void {cs_name}(ReadOnlySpan<{vector}> input, Span<{vector}> output)")
@@ -163,7 +163,7 @@ def main():
             simd.append("")
     simd[-1] = "}"
     open(SIMD_OUT, "w", newline="\n").write("\n".join(simd) + "\n")
-    print(f"{2 * len(FUNCTIONS)} vector transforms written to {os.path.relpath(SIMD_OUT, ROOT)}")
+    print(f"{3 * len(FUNCTIONS)} vector transforms written to {os.path.relpath(SIMD_OUT, ROOT)}")
 
 
 if __name__ == "__main__":

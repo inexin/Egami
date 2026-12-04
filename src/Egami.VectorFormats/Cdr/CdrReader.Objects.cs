@@ -14,6 +14,9 @@ internal sealed partial class CdrReader
     /// <summary>The smallest arrowhead unit, in inches (6.3).</summary>
     private const double MinArrowUnit = 0.028;
 
+    /// <summary>The thinnest line drawn at its width, in points (half a hundredth of a millimetre); thinner ones are hairlines.</summary>
+    private const float MinLineWidth = 0.014f;
+
     /// <summary>
     /// Pass 1: the resources scattered over the file, wherever they are: fills, outlines, arrowheads, images, pattern bits,
     /// vector patterns, palette colours, colour profiles, the style table and the thumbnail. The first of an id wins.
@@ -35,7 +38,19 @@ internal sealed partial class CdrReader
 
                 if (node.ListType == "stlt")
                 {
-                    Guard("style table", node, n => _styles = CdrStyles.Read(n.Data.Span, _version));
+                    if (_version < 700)
+                    {
+                        // CorelDRAW 4 to 6 keep one styd record a style (cdr-v3-v6-note.md, 8.2).
+                        foreach (CdrNode styd in node.Records("styd"))
+                        {
+                            Guard("style", styd, n => _styles.ReadStyd(n.Data.Span, _version));
+                        }
+                    }
+                    else
+                    {
+                        Guard("style table", node, n => _styles = CdrStyles.Read(n.Data.Span, _version));
+                    }
+
                     continue;
                 }
 
@@ -104,6 +119,17 @@ internal sealed partial class CdrReader
                         _colors.Palette.TryAdd(index & 0xFFFF, CdrColor.Read(ref data));
                     });
                     break;
+                case "font":
+                    Guard("font", node, n =>
+                    {
+                        CdrData data = new(n.Data.Span, _version);
+                        (ushort id, CdrFont font) = CdrText.ReadFont(ref data);
+                        _fonts.TryAdd(id, font);
+                    });
+                    break;
+                case "txsm":
+                    Guard("text", node, ReadTextBody);
+                    break;
                 case "DISP" when _thumbnail is null:
                     _thumbnail = Thumbnail(node.Data.Span);
                     break;
@@ -135,7 +161,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>The thumbnail of a <c>DISP</c> record (1.6): a Windows DIB after 4 bytes, made a BMP file and read.</summary>
-    private Raster<Rgba8>? Thumbnail(ReadOnlySpan<byte> record)
+    internal Raster<Rgba8>? Thumbnail(ReadOnlySpan<byte> record)
     {
         if (record.Length < 4 + 40)
         {
@@ -190,7 +216,13 @@ internal sealed partial class CdrReader
             return null;
         }
 
-        Matrix3x2 matrix = Transform(obj);
+        if (_version < 400 && objectType <= 5)
+        {
+            // Version 3's object kinds are one lower (cdr-v3-v6-note.md, 3).
+            objectType++;
+        }
+
+        Matrix3x2 matrix = InlineTransform(arguments, record) * Transform(obj);
         Matrix3x2 full = matrix * place;
         if (!Finite(full))
         {
@@ -243,8 +275,7 @@ internal sealed partial class CdrReader
                     case 0x05:
                         return Bitmap(ref data, arguments, record, obj, matrix, place);
                     case 0x04 or 0x06:
-                        _report.Warn("Cdr.TextSkipped", "Text objects are not drawn yet; they are left out.");
-                        return null;
+                        return TextObject(objectType, ref data, arguments, record, obj, full);
                     case 0x0A:
                         _report.Warn("Cdr.OleSkipped", "Embedded OLE objects are not drawn; they are left out.");
                         return null;
@@ -280,9 +311,42 @@ internal sealed partial class CdrReader
         }
     }
 
+    /// <summary>
+    /// A version 3 object's own transform, inside its <c>lobj</c> (argument 0x64; cdr-v3-v6-note.md, 4.2), or the identity.
+    /// </summary>
+    private Matrix3x2 InlineTransform(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record)
+    {
+        int index = _version < 400 ? arguments.FindIndex(a => a.Type == 0x64) : -1;
+        if (index < 0)
+        {
+            return Matrix3x2.Identity;
+        }
+
+        try
+        {
+            int start = arguments[index].Offset;
+            CdrData data = new(record[start..], _version);
+            data.Skip(10);
+            data.Position = data.U16();
+            double a = data.Fixed(), b = data.Fixed(), tx = data.S32() / 1000.0, c = data.Fixed(), d = data.Fixed(), ty = data.S32() / 1000.0;
+            return new Matrix3x2((float)a, (float)c, (float)b, (float)d, (float)tx, (float)ty);
+        }
+        catch (CdrTruncatedException)
+        {
+            _report.Warn("Cdr.RecordSkipped", "A transform record ends early; its matrix is left out.");
+            return Matrix3x2.Identity;
+        }
+    }
+
     /// <summary>The fill and outline an object's arguments give, or its style gives (2.4); null where there is none.</summary>
     private (CdrFill? Fill, CdrOutline? Outline) Looks(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record)
     {
+        if (_version < 400)
+        {
+            return (Inline(arguments, record, 0x14, static (ref CdrData d) => CdrFill.ReadInline(ref d)),
+                Inline(arguments, record, 0x0A, static (ref CdrData d) => CdrOutline.ReadInline(ref d)));
+        }
+
         uint? fillId = null, outlineId = null, style = null;
         foreach ((uint type, int offset, int length) in arguments)
         {
@@ -322,6 +386,30 @@ internal sealed partial class CdrReader
         return (fill, outline);
     }
 
+    private delegate T InlineReader<T>(ref CdrData data);
+
+    /// <summary>A version 3 look stored in the argument of a type, or null when there is none or it ends early.</summary>
+    private T? Inline<T>(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record, uint type, InlineReader<T> read)
+        where T : class
+    {
+        int index = arguments.FindIndex(a => a.Type == type);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            CdrData data = new(record[arguments[index].Offset..], _version);
+            return read(ref data);
+        }
+        catch (CdrTruncatedException)
+        {
+            _report.Warn("Cdr.RecordSkipped", "An object's fill or outline ends early; it is left out.");
+            return null;
+        }
+    }
+
     /// <summary>The object's uniform transparency (argument 0x1F40, 5.7), as the fill's opacity.</summary>
     private float Opacity(List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record)
     {
@@ -352,7 +440,7 @@ internal sealed partial class CdrReader
         (MathF.Sqrt((m.M11 * m.M11) + (m.M12 * m.M12)), MathF.Sqrt((m.M21 * m.M21) + (m.M22 * m.M22)));
 
     /// <summary>An outline as a stroke in points (6.2), or null for none.</summary>
-    private OdgStroke? Stroke(CdrOutline? outline, Matrix3x2 matrix)
+    internal OdgStroke? Stroke(CdrOutline? outline, Matrix3x2 matrix)
     {
         if (outline is null || (outline.Flags & 0x01) != 0)
         {
@@ -378,6 +466,14 @@ internal sealed partial class CdrReader
 
         // A width read from a broken file may be negative or past what a float holds; a stroke wider than a mile is drawn as one.
         float points = double.IsFinite(width) ? (float)Math.Min(Math.Abs(width) * 72, 100_000) : 0;
+
+        // Lines thinner than half a hundredth of a millimetre (laser cutters' cut lines, often 0.001 pt) show as hairlines, one
+        // device pixel wide, as CorelDRAW's own thumbnails show them; drawn at their width they would vanish. A 0.01 mm line
+        // keeps its width, as LibreOffice draws it.
+        if (points < MinLineWidth)
+        {
+            points = 0;
+        }
         DashPattern? dash = null;
         if ((outline.Flags & 0x04) != 0 && outline.Dashes.Length > 0 && outline.Dashes.Any(d => d > 0))
         {
@@ -414,7 +510,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>A fill as an ODF-like fill look over the object's bounds on the page (points).</summary>
-    private OdgFillLook? FillLook(CdrFill fill, CdrNode obj, Matrix3x2 matrix, RectF box, float opacity)
+    internal OdgFillLook? FillLook(CdrFill fill, CdrNode? obj, Matrix3x2 matrix, RectF box, float opacity)
     {
         OdgFill? result = fill switch
         {
@@ -489,7 +585,7 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>The tile's size in points on the page, and where tiles start.</summary>
-    private static (Vector2 Size, Vector2 Offset)? Tile(CdrTile tile, CdrNode obj, Matrix3x2 matrix, RectF box)
+    private static (Vector2 Size, Vector2 Offset)? Tile(CdrTile tile, CdrNode? obj, Matrix3x2 matrix, RectF box)
     {
         Vector2 size = tile.Relative
             ? new Vector2((float)(tile.Width * box.Width), (float)(tile.Height * box.Height))
@@ -507,7 +603,7 @@ internal sealed partial class CdrReader
         }
 
         Vector2 offset = new(tile.OffsetX, -tile.OffsetY);
-        if (Own(obj, "ftil").FirstOrDefault() is { Data.Length: >= 48 } ftil)
+        if (obj is not null && Own(obj, "ftil").FirstOrDefault() is { Data.Length: >= 48 } ftil)
         {
             ReadOnlySpan<byte> m = ftil.Data.Span;
             double tx = BinaryPrimitives.ReadDoubleLittleEndian(m[16..]) / 254000 * 72;
@@ -524,7 +620,7 @@ internal sealed partial class CdrReader
     private static double Fraction(double value) => value - Math.Floor(value);
 
     /// <summary>A two-colour pattern (5.4): the bits tiled, clear bits in the first colour and set bits in the second.</summary>
-    private OdgFill? TwoColor(CdrTwoColorPattern pattern, CdrNode obj, Matrix3x2 matrix, RectF box)
+    private OdgFill? TwoColor(CdrTwoColorPattern pattern, CdrNode? obj, Matrix3x2 matrix, RectF box)
     {
         RgbaF32 foreground = _colors.ToRgb(pattern.Foreground), background = _colors.ToRgb(pattern.Background);
         if (!_patterns.TryGetValue(pattern.Pattern, out (int Width, int Height, byte[] Bits) bits))
@@ -562,11 +658,17 @@ internal sealed partial class CdrReader
     }
 
     /// <summary>A bitmap pattern, texture (5.5) or vector pattern (5.6), tiled.</summary>
-    private OdgBitmapFill? ImagePattern(CdrImagePattern pattern, CdrNode obj, Matrix3x2 matrix, RectF box)
+    private OdgBitmapFill? ImagePattern(CdrImagePattern pattern, CdrNode? obj, Matrix3x2 matrix, RectF box)
     {
         if (Tile(pattern.Tile, obj, matrix, box) is not { } tile)
         {
             return null;
+        }
+
+        // Before CorelDRAW 6, bitmap patterns and textures name a vector pattern too (cdr-v3-v6-note.md, 5.2).
+        if (_version < 600 && pattern.Type != 10 && VectorPattern(pattern) is { } old)
+        {
+            return Tiled(old, tile, pattern.Tile.RowOffset);
         }
 
         if (pattern.Type == 10)
@@ -642,15 +744,38 @@ internal sealed partial class CdrReader
     /// </summary>
     private OdgGroup? Bitmap(ref CdrData data, List<(uint Type, int Offset, int Length)> arguments, ReadOnlySpan<byte> record, CdrNode obj, Matrix3x2 matrix, Matrix3x2 place)
     {
-        double x1 = data.Coord(), y1 = data.Coord(), x2 = data.Coord(), y2 = data.Coord();
-        data.Skip(32);
-        uint id = data.U32();
-        data.Skip(_version >= 900 ? 20 : _version >= 800 ? 12 : 8);
+        double x1 = 0, y1 = 0, x2, y2;
+        uint id;
         Path outline = Path.Empty;
         bool closed = false;
-        if (data.Remaining >= 4)
+        if (_version < 600)
         {
-            outline = CdrGeometry.Curve(ref data, out closed);
+            // Versions 3 to 5 (cdr-v3-v6-note.md, 9): the far corner only, the image id as a word and no clip path.
+            x2 = data.Coord();
+            y2 = data.Coord();
+            data.Skip(_version < 400 ? 10 : 8);
+            id = data.U16();
+            PathBuilder box = new();
+            box.MoveTo(Vector2.Zero);
+            box.LineTo(new Vector2(0, (float)y2));
+            box.LineTo(new Vector2((float)x2, (float)y2));
+            box.LineTo(new Vector2((float)x2, 0));
+            box.Close();
+            outline = box.ToPath(FillRule.NonZero);
+        }
+        else
+        {
+            x1 = data.Coord();
+            y1 = data.Coord();
+            x2 = data.Coord();
+            y2 = data.Coord();
+            data.Skip(32);
+            id = data.U32();
+            data.Skip(_version >= 900 ? 20 : _version >= 800 ? 12 : 8);
+            if (data.Remaining >= 4)
+            {
+                outline = CdrGeometry.Curve(ref data, out closed);
+            }
         }
 
         if (!_images.TryGetValue(id, out CdrImage? image))

@@ -748,6 +748,55 @@ internal enum WordBreak
     ZWJ = 18,
 }
 
+/// <summary>A code point's Sentence_Break (UAX #29).</summary>
+internal enum SentenceBreak
+{
+    /// <summary>Other.</summary>
+    Other = 0,
+
+    /// <summary>ATerm.</summary>
+    ATerm = 1,
+
+    /// <summary>Close.</summary>
+    Close = 2,
+
+    /// <summary>CR.</summary>
+    CR = 3,
+
+    /// <summary>Extend.</summary>
+    Extend = 4,
+
+    /// <summary>Format.</summary>
+    Format = 5,
+
+    /// <summary>OLetter.</summary>
+    OLetter = 6,
+
+    /// <summary>LF.</summary>
+    LF = 7,
+
+    /// <summary>Lower.</summary>
+    Lower = 8,
+
+    /// <summary>Numeric.</summary>
+    Numeric = 9,
+
+    /// <summary>SContinue.</summary>
+    SContinue = 10,
+
+    /// <summary>Sep.</summary>
+    Sep = 11,
+
+    /// <summary>Sp.</summary>
+    Sp = 12,
+
+    /// <summary>STerm.</summary>
+    STerm = 13,
+
+    /// <summary>Upper.</summary>
+    Upper = 14,
+}
+
 /// <summary>A code point's Indic_Conjunct_Break (UAX #29 rule GB9c).</summary>
 internal enum IndicConjunctBreak
 {
