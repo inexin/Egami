@@ -21,7 +21,7 @@ internal static class InfoCommands
         ImageOptions options = new();
         Option<bool> all = new("--all", "-a") { Description = "Also read the metadata: color profile, EXIF, XMP, IPTC, text, resolution." };
         Option<bool> json = new("--json") { Description = $"Write JSON (schema {InfoSchema}, see the command reference) instead of text." };
-        Command command = new("info", "Show what images are: format, size, frames, pixel layout, orientation; with --all, their metadata. Pixels are not decoded.");
+        Command command = new("info", "Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.");
         options.AddTo(command, write: false, read: false);
         command.Options.Add(all);
         command.Options.Add(json);
@@ -109,6 +109,11 @@ internal static class InfoCommands
         string orientation = info.Orientation is ImageOrientation.Normal or ImageOrientation.Unknown ? string.Empty : $", {MetadataReport.Orientation(info.Orientation)}";
         string meta = info.HasMetadata ? ", metadata" : string.Empty;
         output.WriteLine($"{file.Display}: {info.Format.Name} {info.Width}x{info.Height}{frames}{images}, {MetadataReport.Pixels(info.Layout)}{orientation}{meta}");
+        if (info.GeoReference is { } geo)
+        {
+            GeoReport.WriteText(output, geo, info.Width, info.Height, everything: false);
+        }
+
         if (metadata is not null)
         {
             if (info.LoopCount is { } loops && info.FrameCount is > 1)
@@ -142,6 +147,7 @@ internal static class InfoCommands
         json.WriteBoolean("hasMetadata", info.HasMetadata);
         json.WriteNumber("estimatedBytes", info.EstimatedBytes);
         json.WriteBoolean("streams", info.Access == RasterAccess.Streamed);
+        GeoReport.WriteJson(json, info.GeoReference, info.Width, info.Height, everything: false);
         if (metadata is not null)
         {
             MetadataReport.WriteJson(json, metadata, everything: false);

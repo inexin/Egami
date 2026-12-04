@@ -47,6 +47,10 @@ Many files at once:
 
 {{sample Cookbook.cs#batch-convert}}
 
+Map images (GeoTIFF): the value under a GPS position:
+
+{{sample MapImages.cs#map-value-at-place}}
+
 ## Common mistakes
 
 - Not disposing rasters. Pixel memory is pooled, so a raster left to the garbage collector holds its memory until then. Put
@@ -62,6 +66,8 @@ Many files at once:
   side by side, give each a context with `MaxParallelism = 1`.
 - Loading untrusted files without limits. Probe first and pass an `EgamiContext` with `SafetyLimits`; catch
   `UnsupportedFormatException`, `LimitExceededException` and `CorruptDataException` (all are `EgamiException`).
+- Saving a GeoTIFF to PNG or JPEG and expecting it to stay placed. Only TIFF keeps `RasterMetadata.GeoReference`; set
+  `WriterOptions.WriteWorldFile` for a world file beside other formats. A free-angle `Rotate`, `Skew` or `Warp` drops it.
 - Expecting HEIC, SVG, PCX and similar formats to load out of the box. HEIC needs Egami.Heic (`WithHeic()`), SVG needs Egami.Svg
   (`WithFormat(SvgFormat.Info)`), PCX, SGI and the other rare formats need Egami.Formats.Extended (`WithExtendedFormats()`).
 

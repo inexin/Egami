@@ -12,6 +12,8 @@
       href: compare.md
     - name: Diagnostics
       href: diagnostics.md
+    - name: Map images (GeoTIFF)
+      href: guides/map-images.md
     - name: Memory and threading
       href: guides/memory-and-threading.md
     - name: Metadata

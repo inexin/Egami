@@ -129,6 +129,11 @@ internal static class MetadataReport
             blocks.Add("gain-map");
         }
 
+        if (metadata.GeoReference is not null)
+        {
+            blocks.Add("geo");
+        }
+
         return blocks;
     }
 

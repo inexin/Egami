@@ -242,6 +242,12 @@ With `--all`, each file also has `metadata`: the blocks it holds (`icc`, `exif`,
 profile's name and size, resolution, gamma, EXIF's camera, date, orientation and location, the XMP size, IPTC datasets and
 text entries. `info` never decodes pixels; `--all` reads the metadata, which may decode a pixel.
 
+Each file also has `geo`, where a map image lies, or `null`: the CRS's model type, EPSG codes, citations and units, the raster
+space, the stored transform and `geoTransform` (GDAL's six numbers, as `gdalinfo -json` gives them), ground control points, the
+model bounds, the latitude and longitude of the corners when Egami converts the CRS itself, the no-data value and the GeoKey and
+GDAL item counts. `metadata show --json` adds every GeoKey and GDAL item. [Map images](../guides/map-images.md#from-the-command-line)
+has an example.
+
 ## Text in images
 
 `ocr` reads the text of images through an OCR program you install, such as Tesseract, run once per image as

@@ -145,7 +145,8 @@ read; several with no scale are ground control points and leave `Transform` empt
 whether a pixel is an area or a point (`GeoRasterSpace`). `Keys` holds every `GeoKey` (codes, numbers or text, by
 `GeoKeyType`), user-defined and private keys included, so nothing is lost; `GeoKeyIds` names the keys the standard defines, and
 `Crs` and `RasterSpace` read and write those keys. GDAL's `GDAL_NODATA` becomes `NoData` (NaN and infinities included), and
-`GDAL_METADATA` becomes `GdalMetadataItem` values in `GdalMetadata`.
+`GDAL_METADATA` becomes `GdalMetadataItem` values in `GdalMetadata`. [Map images](../guides/map-images.md) is a guide to using them, from code and from
+`egami info`.
 
 Egami has no EPSG database: codes are kept and written as they are, and `GeoCrs.FromEpsg` tells geographic codes (4001 to 4999)
 from projected ones by range; `GeoCrs.Geographic` and `GeoCrs.Projected` say it outright. A reduced-resolution page or COG

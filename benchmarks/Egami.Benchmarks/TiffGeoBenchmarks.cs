@@ -11,7 +11,7 @@ namespace Egami.Benchmarks;
 /// <summary>
 /// Probe and Load of a 512 × 512 gray TIFF with and without GeoTIFF tags (GeoTIFF stage A): tie point, pixel scale, a GeoKey
 /// directory of five keys with an ASCII citation, GDAL_NODATA and GDAL_METADATA; and a crop then resize of the loaded raster,
-/// which moves the reference (stage B). The files are made from raw tags, so the benchmark runs the same on a build without
+/// which moves the reference (stage B); and the latitude and longitude of the four corners, as <c>egami info</c> shows them (stage D). The files are made from raw tags, so the benchmark runs the same on a build without
 /// GeoTIFF support.
 /// </summary>
 [MemoryDiagnoser]
@@ -57,6 +57,22 @@ public class TiffGeoBenchmarks
     {
         using Raster raster = Raster.Load(_file);
         return raster.Width;
+    }
+
+    [Benchmark]
+    public double CornersLatLong()
+    {
+        GeoReference? geo = _loaded.Metadata.GeoReference;
+        double sum = 0;
+        if (geo is not null)
+        {
+            foreach ((double x, double y) in (ReadOnlySpan<(double, double)>)[(0, 0), (512, 0), (0, 512), (512, 512)])
+            {
+                sum += geo.ToLatLong(geo.PixelToModel(x, y)!.Value)!.Value.Latitude;
+            }
+        }
+
+        return sum;
     }
 
     [Benchmark]

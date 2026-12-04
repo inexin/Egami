@@ -180,6 +180,8 @@ Variable subsets.
   PixelIsPoint shifting by the half pixel, and ground control points move to their pixels' new positions. Free-angle rotations,
   skews, perspective transforms, warps, `Offset`, `Tile` and custom steps that change the size drop it with a new
   `Operation.GeoReferenceDropped` warning. A turned or mirrored transform is written as ModelTransformation.
+- Docs: a [Map images](docs/articles/guides/map-images.md) guide, with recipes for the value under a GPS position, an image's
+  corners, cutting out an area by map coordinates, a web preview with a world file and a scanned map made into a GeoTIFF.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
@@ -316,6 +318,11 @@ Variable subsets.
   `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
   the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
   inputs that would write one file stop the command before it writes. `egami mcp` serves it as the `dicom_anonymize` tool.
+- `egami info` shows where a map image lies, from the header: the CRS's model type and EPSG codes, the raster space, the
+  transform or ground control points, the model bounds, the corners' latitude and longitude when Egami converts the CRS
+  itself, the no-data value, the GDAL item count and the GeoKey version. `info --json` has a new `geo` object per file (`null`
+  without one; schema 1 is unchanged), with `geoTransform` in GDAL's order; `metadata show` also lists every GeoKey, ground
+  control point and GDAL item, and `geo` joins the block names. `egami mcp`'s `info` and `metadata_show` tools return the same.
 
 ## Egami.Heic 1.6.0 (unreleased)
 
