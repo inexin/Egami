@@ -264,6 +264,10 @@ Variable subsets.
   transform (cjxl `-m 1`). Both keep the ICC profile as it is, gray as gray and CMYK with its black; for scientific, medical
   and print data, or wherever PSNR is the measure. `Perceptual`, the default, writes the same files as before. CLI:
   `--set jxl.lossy-mode=rgb`.
+- `Lighting` on 8-bit rasters runs 2.5 to 3.9 times faster on one thread: one loop for each kind of light and model, cone and
+  shine exponents raised without tables, the half vector from one inverse root, blocks outside a spot light's cone skipped,
+  and the normals in one pass. A 2000 × 2000 spot light with a specular shine takes 9.2 ms instead of 36, a distant diffuse
+  light 5.9 ms instead of 14.6. Results stay within one level of before and are the same at any thread count.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
