@@ -526,7 +526,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         where TSpecular : struct, IFlag
     {
         int width = map.Length / 4;
-        bool toBytes = !bytes.IsEmpty;
+        bool toBytes = !bytes.IsEmpty, gray = _color.X == _color.Y && _color.Y == _color.Z;
         Vector256<float> one = Vector256<float>.One, zero = Vector256<float>.Zero, two = Vector256.Create(2f);
         Vector256<float> scale = Vector256.Create(_scale);
         Vector256<float> colorR = Vector256.Create(_color.X), colorG = Vector256.Create(_color.Y), colorB = Vector256.Create(_color.Z);
@@ -599,10 +599,21 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
             }
 
-            rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
-            gA = Vector256.MinNative(Vector256.MaxNative(coefficientA * gA, zero), one);
-            bA = Vector256.MinNative(Vector256.MaxNative(coefficientA * bA, zero), one);
-            Vector256<float> aA = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(rA, gA), bA) : one;
+            if (gray)
+            {
+                // A gray light: the three channels are one value, and a shine's alpha is that value too.
+                rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
+                gA = rA;
+                bA = rA;
+            }
+            else
+            {
+                rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
+                gA = Vector256.MinNative(Vector256.MaxNative(coefficientA * gA, zero), one);
+                bA = Vector256.MinNative(Vector256.MaxNative(coefficientA * bA, zero), one);
+            }
+
+            Vector256<float> aA = TSpecular.On ? (gray ? rA : Vector256.MaxNative(Vector256.MaxNative(rA, gA), bA)) : one;
             // The second block, independent of the first.
             Vector256<float> rB = colorR, gB = colorG, bB = colorB, coefficientB = zero;
             if (TPositional.On)
@@ -656,12 +667,23 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     : ((nXB * dirX) + (nYB * dirY) + dirZ) * inverseB;
             }
 
-            rB = Vector256.MinNative(Vector256.MaxNative(coefficientB * rB, zero), one);
-            gB = Vector256.MinNative(Vector256.MaxNative(coefficientB * gB, zero), one);
-            bB = Vector256.MinNative(Vector256.MaxNative(coefficientB * bB, zero), one);
-            Vector256<float> aB = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(rB, gB), bB) : one;
-            Put(x0, Math.Min(8, width - x0), rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
-            Put(x0 + 8, Math.Min(8, width - x0 - 8), rB, gB, bB, aB, lanes, map, bytes, bgr, toBytes);
+            if (gray)
+            {
+                // A gray light: the three channels are one value, and a shine's alpha is that value too.
+                rB = Vector256.MinNative(Vector256.MaxNative(coefficientB * rB, zero), one);
+                gB = rB;
+                bB = rB;
+            }
+            else
+            {
+                rB = Vector256.MinNative(Vector256.MaxNative(coefficientB * rB, zero), one);
+                gB = Vector256.MinNative(Vector256.MaxNative(coefficientB * gB, zero), one);
+                bB = Vector256.MinNative(Vector256.MaxNative(coefficientB * bB, zero), one);
+            }
+
+            Vector256<float> aB = TSpecular.On ? (gray ? rB : Vector256.MaxNative(Vector256.MaxNative(rB, gB), bB)) : one;
+            Put(x0, Math.Min(8, width - x0), rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes, gray);
+            Put(x0 + 8, Math.Min(8, width - x0 - 8), rB, gB, bB, aB, lanes, map, bytes, bgr, toBytes, gray);
         }
 
         if (x0 < width)
@@ -719,19 +741,30 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
             }
 
-            rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
-            gA = Vector256.MinNative(Vector256.MaxNative(coefficientA * gA, zero), one);
-            bA = Vector256.MinNative(Vector256.MaxNative(coefficientA * bA, zero), one);
-            Vector256<float> aA = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(rA, gA), bA) : one;
-            Put(x0, width - x0, rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
+            if (gray)
+            {
+                // A gray light: the three channels are one value, and a shine's alpha is that value too.
+                rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
+                gA = rA;
+                bA = rA;
+            }
+            else
+            {
+                rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
+                gA = Vector256.MinNative(Vector256.MaxNative(coefficientA * gA, zero), one);
+                bA = Vector256.MinNative(Vector256.MaxNative(coefficientA * bA, zero), one);
+            }
+
+            Vector256<float> aA = TSpecular.On ? (gray ? rA : Vector256.MaxNative(Vector256.MaxNative(rA, gA), bA)) : one;
+            Put(x0, width - x0, rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes, gray);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static void Put(int x0, int count, Vector256<float> r, Vector256<float> g, Vector256<float> b, Vector256<float> a, Span<float> lanes, Span<float> map, Span<byte> bytes, bool bgr, bool toBytes)
+        static void Put(int x0, int count, Vector256<float> r, Vector256<float> g, Vector256<float> b, Vector256<float> a, Span<float> lanes, Span<float> map, Span<byte> bytes, bool bgr, bool toBytes, bool gray)
         {
             if (toBytes)
             {
-                StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On);
+                StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On, gray);
                 return;
             }
 
@@ -758,7 +791,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         where TSpecular : struct, IFlag
     {
         int width = map.Length / 4;
-        bool toBytes = !bytes.IsEmpty;
+        bool toBytes = !bytes.IsEmpty, gray = _color.X == _color.Y && _color.Y == _color.Z;
         Vector128<float> one = Vector128<float>.One, zero = Vector128<float>.Zero, two = Vector128.Create(2f);
         Vector128<float> scale = Vector128.Create(_scale);
         Vector128<float> colorR = Vector128.Create(_color.X), colorG = Vector128.Create(_color.Y), colorB = Vector128.Create(_color.Z);
@@ -831,10 +864,21 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
             }
 
-            rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
-            gA = Vector128.MinNative(Vector128.MaxNative(coefficientA * gA, zero), one);
-            bA = Vector128.MinNative(Vector128.MaxNative(coefficientA * bA, zero), one);
-            Vector128<float> aA = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(rA, gA), bA) : one;
+            if (gray)
+            {
+                // A gray light: the three channels are one value, and a shine's alpha is that value too.
+                rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
+                gA = rA;
+                bA = rA;
+            }
+            else
+            {
+                rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
+                gA = Vector128.MinNative(Vector128.MaxNative(coefficientA * gA, zero), one);
+                bA = Vector128.MinNative(Vector128.MaxNative(coefficientA * bA, zero), one);
+            }
+
+            Vector128<float> aA = TSpecular.On ? (gray ? rA : Vector128.MaxNative(Vector128.MaxNative(rA, gA), bA)) : one;
             // The second block, independent of the first.
             Vector128<float> rB = colorR, gB = colorG, bB = colorB, coefficientB = zero;
             if (TPositional.On)
@@ -888,12 +932,23 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     : ((nXB * dirX) + (nYB * dirY) + dirZ) * inverseB;
             }
 
-            rB = Vector128.MinNative(Vector128.MaxNative(coefficientB * rB, zero), one);
-            gB = Vector128.MinNative(Vector128.MaxNative(coefficientB * gB, zero), one);
-            bB = Vector128.MinNative(Vector128.MaxNative(coefficientB * bB, zero), one);
-            Vector128<float> aB = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(rB, gB), bB) : one;
-            Put(x0, Math.Min(4, width - x0), rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
-            Put(x0 + 4, Math.Min(4, width - x0 - 4), rB, gB, bB, aB, lanes, map, bytes, bgr, toBytes);
+            if (gray)
+            {
+                // A gray light: the three channels are one value, and a shine's alpha is that value too.
+                rB = Vector128.MinNative(Vector128.MaxNative(coefficientB * rB, zero), one);
+                gB = rB;
+                bB = rB;
+            }
+            else
+            {
+                rB = Vector128.MinNative(Vector128.MaxNative(coefficientB * rB, zero), one);
+                gB = Vector128.MinNative(Vector128.MaxNative(coefficientB * gB, zero), one);
+                bB = Vector128.MinNative(Vector128.MaxNative(coefficientB * bB, zero), one);
+            }
+
+            Vector128<float> aB = TSpecular.On ? (gray ? rB : Vector128.MaxNative(Vector128.MaxNative(rB, gB), bB)) : one;
+            Put(x0, Math.Min(4, width - x0), rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes, gray);
+            Put(x0 + 4, Math.Min(4, width - x0 - 4), rB, gB, bB, aB, lanes, map, bytes, bgr, toBytes, gray);
         }
 
         if (x0 < width)
@@ -951,19 +1006,30 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
             }
 
-            rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
-            gA = Vector128.MinNative(Vector128.MaxNative(coefficientA * gA, zero), one);
-            bA = Vector128.MinNative(Vector128.MaxNative(coefficientA * bA, zero), one);
-            Vector128<float> aA = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(rA, gA), bA) : one;
-            Put(x0, width - x0, rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
+            if (gray)
+            {
+                // A gray light: the three channels are one value, and a shine's alpha is that value too.
+                rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
+                gA = rA;
+                bA = rA;
+            }
+            else
+            {
+                rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
+                gA = Vector128.MinNative(Vector128.MaxNative(coefficientA * gA, zero), one);
+                bA = Vector128.MinNative(Vector128.MaxNative(coefficientA * bA, zero), one);
+            }
+
+            Vector128<float> aA = TSpecular.On ? (gray ? rA : Vector128.MaxNative(Vector128.MaxNative(rA, gA), bA)) : one;
+            Put(x0, width - x0, rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes, gray);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static void Put(int x0, int count, Vector128<float> r, Vector128<float> g, Vector128<float> b, Vector128<float> a, Span<float> lanes, Span<float> map, Span<byte> bytes, bool bgr, bool toBytes)
+        static void Put(int x0, int count, Vector128<float> r, Vector128<float> g, Vector128<float> b, Vector128<float> a, Span<float> lanes, Span<float> map, Span<byte> bytes, bool bgr, bool toBytes, bool gray)
         {
             if (toBytes)
             {
-                StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On);
+                StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On, gray);
                 return;
             }
 
@@ -1076,9 +1142,10 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     /// <summary>
     /// Stores <paramref name="count"/> lit pixels from column <paramref name="x0"/> as four-byte pixels, the channels in the order
     /// given: premultiplied channels divided by alpha (a diffuse map's alpha is 1), clamped and rounded as the float store does.
+    /// Under a <paramref name="gray"/> light a shine's channels all equal its alpha, so they store as 255 where alpha is above 0.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void StoreBytes(Span<byte> bytes, int x0, int count, Vector256<float> c0, Vector256<float> c1, Vector256<float> c2, Vector256<float> a, bool opaque)
+    private static void StoreBytes(Span<byte> bytes, int x0, int count, Vector256<float> c0, Vector256<float> c1, Vector256<float> c2, Vector256<float> a, bool opaque, bool gray)
     {
         Vector256<float> zero = Vector256<float>.Zero, one = Vector256<float>.One, scale = Vector256.Create(255f), half = Vector256.Create(0.5f);
         Vector256<int> pixel;
@@ -1089,6 +1156,12 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
             pixel |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(c0, zero), one) * scale) + half);
             pixel |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(c1, zero), one) * scale) + half) << 8;
             pixel |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(c2, zero), one) * scale) + half) << 16;
+        }
+        else if (gray)
+        {
+            // The three colors equal alpha, so each divides out to 1 wherever alpha is above 0.
+            pixel = Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(a, zero), one) * scale) + half) << 24;
+            pixel |= Vector256.GreaterThan(a, zero).AsInt32() & Vector256.Create(0x00FFFFFF);
         }
         else
         {
@@ -1184,9 +1257,10 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     /// <summary>
     /// Stores <paramref name="count"/> lit pixels from column <paramref name="x0"/> as four-byte pixels, the channels in the order
     /// given: premultiplied channels divided by alpha (a diffuse map's alpha is 1), clamped and rounded as the float store does.
+    /// Under a <paramref name="gray"/> light a shine's channels all equal its alpha, so they store as 255 where alpha is above 0.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void StoreBytes(Span<byte> bytes, int x0, int count, Vector128<float> c0, Vector128<float> c1, Vector128<float> c2, Vector128<float> a, bool opaque)
+    private static void StoreBytes(Span<byte> bytes, int x0, int count, Vector128<float> c0, Vector128<float> c1, Vector128<float> c2, Vector128<float> a, bool opaque, bool gray)
     {
         Vector128<float> zero = Vector128<float>.Zero, one = Vector128<float>.One, scale = Vector128.Create(255f), half = Vector128.Create(0.5f);
         Vector128<int> pixel;
@@ -1197,6 +1271,12 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
             pixel |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(c0, zero), one) * scale) + half);
             pixel |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(c1, zero), one) * scale) + half) << 8;
             pixel |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(c2, zero), one) * scale) + half) << 16;
+        }
+        else if (gray)
+        {
+            // The three colors equal alpha, so each divides out to 1 wherever alpha is above 0.
+            pixel = Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(a, zero), one) * scale) + half) << 24;
+            pixel |= Vector128.GreaterThan(a, zero).AsInt32() & Vector128.Create(0x00FFFFFF);
         }
         else
         {
