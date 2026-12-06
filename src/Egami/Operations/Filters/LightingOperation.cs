@@ -115,6 +115,11 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     {
         int w = center.Length;
         bool hasUp = !up.IsEmpty, hasDown = !down.IsEmpty;
+        if (hasUp && hasDown && w > 9 && Vector256.IsHardwareAccelerated)
+        {
+            InnerNormals(up, center, down, scale, nx, ny);
+            return;
+        }
 
         // Nx: columns smoothed (1, 2, 1) over the rows there are, then right minus left; the factor is 2 / (column distance ×
         // row weights), SVG's 1/4 inside, 1/3 on the top and bottom rows, 1/2 on the side columns and 2/3 at the corners.
@@ -256,6 +261,47 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         ny[w - 1] = side * (d[w - 2] + (2 * d[w - 1]));
     }
 
+    /// <summary>
+    /// <see cref="Normals"/> for a row with rows above and below, in one pass: each block of eight reads the three rows at its own
+    /// columns and either side, and sums them in the same order as the two-pass form, so the normals are the same to the bit.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void InnerNormals(ReadOnlySpan<float> up, ReadOnlySpan<float> center, ReadOnlySpan<float> down, float scale, Span<float> nx, Span<float> ny)
+    {
+        int w = center.Length;
+        ref float u = ref MemoryMarshal.GetReference(up), c = ref MemoryMarshal.GetReference(center), d = ref MemoryMarshal.GetReference(down);
+        ref float outX = ref MemoryMarshal.GetReference(nx), outY = ref MemoryMarshal.GetReference(ny);
+        float inner = -scale / 4, edge = -2 * scale / 4, middle = -2 * scale / 8, side = -2 * scale / 6;
+        Vector256<float> two = Vector256.Create(2f), innerV = Vector256.Create(inner), middleV = Vector256.Create(middle);
+        int x = 1;
+        for (; x + 8 < w; x += 8)
+        {
+            nuint left = (nuint)(x - 1), at = (nuint)x, right = (nuint)(x + 1);
+            Vector256<float> vLeft = (two * Vector256.LoadUnsafe(ref c, left)) + Vector256.LoadUnsafe(ref u, left) + Vector256.LoadUnsafe(ref d, left);
+            Vector256<float> vRight = (two * Vector256.LoadUnsafe(ref c, right)) + Vector256.LoadUnsafe(ref u, right) + Vector256.LoadUnsafe(ref d, right);
+            (innerV * (vRight - vLeft)).StoreUnsafe(ref outX, at);
+            Vector256<float> dLeft = Vector256.LoadUnsafe(ref d, left) - Vector256.LoadUnsafe(ref u, left);
+            Vector256<float> dAt = Vector256.LoadUnsafe(ref d, at) - Vector256.LoadUnsafe(ref u, at);
+            Vector256<float> dRight = Vector256.LoadUnsafe(ref d, right) - Vector256.LoadUnsafe(ref u, right);
+            (middleV * (dLeft + (two * dAt) + dRight)).StoreUnsafe(ref outY, at);
+        }
+
+        for (; x < w - 1; x++)
+        {
+            float vl = (2 * center[x - 1]) + up[x - 1] + down[x - 1], vr = (2 * center[x + 1]) + up[x + 1] + down[x + 1];
+            nx[x] = inner * (vr - vl);
+            ny[x] = middle * ((down[x - 1] - up[x - 1]) + (2 * (down[x] - up[x])) + (down[x + 1] - up[x + 1]));
+        }
+
+        float v0 = (2 * center[0]) + up[0] + down[0], v1 = (2 * center[1]) + up[1] + down[1];
+        float v2 = (2 * center[w - 2]) + up[w - 2] + down[w - 2], v3 = (2 * center[w - 1]) + up[w - 1] + down[w - 1];
+        nx[0] = edge * (v1 - v0);
+        nx[w - 1] = edge * (v3 - v2);
+        float d0 = down[0] - up[0], d1 = down[1] - up[1], e0 = down[w - 2] - up[w - 2], e1 = down[w - 1] - up[w - 1];
+        ny[0] = side * ((2 * d0) + d1);
+        ny[w - 1] = side * (e0 + (2 * e1));
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Band<TPixel>(OperationInput<TPixel> input, RowConverter<TPixel> converter, int start, int end)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -296,9 +342,11 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                             ReadOnlySpan<uint> pixels = MemoryMarshal.Cast<byte, uint>(bytes);
                             Vector256<uint> low = Vector256.Create(0xFFu);
                             Vector256<float> unit = Vector256.Create(1f / 255);
+                            ref uint from = ref MemoryMarshal.GetReference(pixels);
+                            ref float to = ref MemoryMarshal.GetReference(target);
                             for (; x <= width - Vector256<uint>.Count; x += Vector256<uint>.Count)
                             {
-                                (Vector256.ConvertToSingle(((Vector256.Create(pixels[x..]) >>> (at * 8)) & low).AsInt32()) * unit).CopyTo(target[x..]);
+                                (Vector256.ConvertToSingle(((Vector256.LoadUnsafe(ref from, (nuint)x) >>> (at * 8)) & low).AsInt32()) * unit).StoreUnsafe(ref to, (nuint)x);
                             }
                         }
                         else if (stride == 4 && Vector128.IsHardwareAccelerated)
