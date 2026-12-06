@@ -403,101 +403,264 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     /// <summary>
     /// Lights row <paramref name="y"/>, into <paramref name="map"/> as premultiplied RGBA floats, or with <paramref name="bytes"/>
     /// straight into them as Rgba8 (Bgra8 when <paramref name="bgr"/>), divided by alpha and rounded as the float map would be
-    /// stored.
+    /// stored. Each light and model runs its own copy of the loop, so the loop holds no tests of either.
     /// </summary>
     private void Shade(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
     {
-        if (!Vector256.IsHardwareAccelerated && Vector128.IsHardwareAccelerated)
+        bool narrow = !Vector256.IsHardwareAccelerated && Vector128.IsHardwareAccelerated;
+        switch (_kind, _specular, narrow)
         {
-            Shade4(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
-            return;
+            case (LightKind.Distant, false, false):
+                Shade8<No, No, No>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Distant, true, false):
+                Shade8<No, No, Yes>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Point, false, false):
+                Shade8<Yes, No, No>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Point, true, false):
+                Shade8<Yes, No, Yes>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Spot, false, false):
+                Shade8<Yes, Yes, No>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Spot, true, false):
+                Shade8<Yes, Yes, Yes>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Distant, false, true):
+                Shade4<No, No, No>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Distant, true, true):
+                Shade4<No, No, Yes>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Point, false, true):
+                Shade4<Yes, No, No>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Point, true, true):
+                Shade4<Yes, No, Yes>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            case (LightKind.Spot, false, true):
+                Shade4<Yes, Yes, No>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
+            default:
+                Shade4<Yes, Yes, Yes>(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
+                break;
         }
+    }
 
+    /// <summary>A type argument that is a constant <see langword="true"/> or <see langword="false"/> in a specialised loop.</summary>
+    private interface IFlag
+    {
+        static abstract bool On { get; }
+    }
+
+    private readonly struct Yes : IFlag
+    {
+        public static bool On => true;
+    }
+
+    private readonly struct No : IFlag
+    {
+        public static bool On => false;
+    }
+
+    /// <summary>
+    /// Lights eight pixels at a time. For a light at a position, N·L is (nx lx + ny ly + lz) / (|N| |L|) with the raw vectors, and since L is a unit vector,
+    /// |L + (0, 0, 1)|² is 2 + 2 lz and N·H is N·L + Nz, so the half vector needs one inverse root and no sums of squares. A
+    /// distant light's half vector is the same everywhere and is normalised once.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void Shade8<TPositional, TSpot, TSpecular>(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
+        where TPositional : struct, IFlag
+        where TSpot : struct, IFlag
+        where TSpecular : struct, IFlag
+    {
         int width = map.Length / 4;
-        Vector256<float> one = Vector256<float>.One, zero = Vector256<float>.Zero;
-        Vector256<float> iota = Vector256.Create(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f);
-        Vector256<float> py = Vector256.Create(y + 0.5f);
+        bool toBytes = !bytes.IsEmpty;
+        Vector256<float> one = Vector256<float>.One, zero = Vector256<float>.Zero, two = Vector256.Create(2f);
         Vector256<float> scale = Vector256.Create(_scale);
         Vector256<float> colorR = Vector256.Create(_color.X), colorG = Vector256.Create(_color.Y), colorB = Vector256.Create(_color.Z);
-        Span<float> lanes = stackalloc float[32];
+
+        // A positional light: lx falls by one a pixel along the row, ly is the row's.
+        Vector256<float> lxStart = Vector256.Create(_position.X) - Vector256.Create(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f);
+        float rowLy = _position.Y - (y + 0.5f);
+        Vector256<float> ly = Vector256.Create(rowLy), lySquared = Vector256.Create(rowLy * rowLy), lightZ = Vector256.Create(_position.Z);
+        Vector256<float> dirX = Vector256.Create(_direction.X), dirY = Vector256.Create(_direction.Y), dirZ = Vector256.Create(_direction.Z);
+        Vector256<float> cone = Vector256.Create(_cosCone), coneSoft = Vector256.Create(_cosCone + ConeSoftness), softness = Vector256.Create(1 / ConeSoftness);
+
+        // A distant light: L, and the half vector L + (0, 0, 1) normalised.
+        Vector3 half = _direction + Vector3.UnitZ;
+        half = half == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(half);
+        Vector256<float> hx = Vector256.Create(half.X), hy = Vector256.Create(half.Y), hz = Vector256.Create(half.Z);
+        Span<float> lanes = stackalloc float[4 * 8];
         for (int x0 = 0; x0 < width; x0 += 8)
         {
             Vector256<float> nX = Vector256.Create(nxRow.Slice(x0, 8)), nY = Vector256.Create(nyRow.Slice(x0, 8));
             Vector256<float> inverse = InverseRoot((nX * nX) + (nY * nY) + one);
-            nX *= inverse;
-            nY *= inverse;
-            Vector256<float> nZ = inverse;
-
-            Vector256<float> lx, ly, lz;
-            if (_kind == LightKind.Distant)
+            Vector256<float> r = colorR, g = colorG, b = colorB, coefficient;
+            if (TPositional.On)
             {
-                lx = Vector256.Create(_direction.X);
-                ly = Vector256.Create(_direction.Y);
-                lz = Vector256.Create(_direction.Z);
+                Vector256<float> lx = lxStart - Vector256.Create((float)x0);
+                Vector256<float> lz = lightZ - (scale * Vector256.Create(heights.Slice(x0, 8)));
+                Vector256<float> squared = (lx * lx) + lySquared + (lz * lz);
+                Vector256<float> positive = Vector256.GreaterThan(squared, zero);
+                Vector256<float> unit = Vector256.ConditionalSelect(positive, InverseRoot(squared), zero);
+                Vector256<float> nl = ((nX * lx) + (nY * ly) + lz) * (unit * inverse);
+                if (TSpot.On)
+                {
+                    Vector256<float> cosAngle = -(((lx * dirX) + (ly * dirY) + (lz * dirZ)) * unit);
+                    Vector256<float> spot = Power(cosAngle, spotPower);
+                    spot = Vector256.ConditionalSelect(Vector256.LessThan(cosAngle, coneSoft), spot * ((cosAngle - cone) * softness), spot);
+                    spot = Vector256.ConditionalSelect(Vector256.LessThan(cosAngle, cone), zero, spot);
+                    r *= spot;
+                    g *= spot;
+                    b *= spot;
+                }
+
+                if (TSpecular.On)
+                {
+                    // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                    Vector256<float> halfSquared = Vector256.ConditionalSelect(positive, two + (two * (lz * unit)), one);
+                    Vector256<float> halfUnit = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquared, zero), InverseRoot(halfSquared), zero);
+                    coefficient = Power(Vector256.Max((nl + inverse) * halfUnit, zero), shinePower);
+                }
+                else
+                {
+                    coefficient = nl;
+                }
+            }
+            else if (TSpecular.On)
+            {
+                coefficient = Power(Vector256.Max(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
             }
             else
             {
-                Vector256<float> z = scale * Vector256.Create(heights.Slice(x0, 8));
-                lx = Vector256.Create(_position.X) - (iota + Vector256.Create((float)x0));
-                ly = Vector256.Create(_position.Y) - py;
-                lz = Vector256.Create(_position.Z) - z;
-                Vector256<float> squared = (lx * lx) + (ly * ly) + (lz * lz);
-                Vector256<float> unit = Vector256.ConditionalSelect(Vector256.GreaterThan(squared, zero), InverseRoot(squared), zero);
-                lx *= unit;
-                ly *= unit;
-                lz *= unit;
-            }
-
-            Vector256<float> r = colorR, g = colorG, b = colorB;
-            if (_kind == LightKind.Spot)
-            {
-                Vector256<float> cosAngle = -((lx * _direction.X) + (ly * _direction.Y) + (lz * _direction.Z));
-                Vector256<float> cone = Vector256.Create(_cosCone);
-                Vector256<float> spot = Power(cosAngle, spotPower);
-                Vector256<float> soft = (cosAngle - cone) * (1 / ConeSoftness);
-                spot = Vector256.ConditionalSelect(Vector256.LessThan(cosAngle, cone + Vector256.Create(ConeSoftness)), spot * soft, spot);
-                spot = Vector256.ConditionalSelect(Vector256.LessThan(cosAngle, cone), zero, spot);
-                r *= spot;
-                g *= spot;
-                b *= spot;
-            }
-
-            Vector256<float> coefficient;
-            if (_specular)
-            {
-                Vector256<float> hz = lz + one;
-                Vector256<float> squared = (lx * lx) + (ly * ly) + (hz * hz);
-                Vector256<float> unit = Vector256.ConditionalSelect(Vector256.GreaterThan(squared, zero), InverseRoot(squared), zero);
-                Vector256<float> dot = ((nX * lx) + (nY * ly) + (nZ * hz)) * unit;
-                coefficient = Power(Vector256.Max(dot, zero), shinePower);
-            }
-            else
-            {
-                coefficient = (nX * lx) + (nY * ly) + (nZ * lz);
+                coefficient = ((nX * dirX) + (nY * dirY) + dirZ) * inverse;
             }
 
             r = Vector256.Min(Vector256.Max(coefficient * r, zero), one);
             g = Vector256.Min(Vector256.Max(coefficient * g, zero), one);
             b = Vector256.Min(Vector256.Max(coefficient * b, zero), one);
-            Vector256<float> a = _specular ? Vector256.Max(Vector256.Max(r, g), b) : one;
-            if (!bytes.IsEmpty)
+            Vector256<float> a = TSpecular.On ? Vector256.Max(Vector256.Max(r, g), b) : one;
+            int count = Math.Min(8, width - x0);
+            if (toBytes)
             {
-                StoreBytes(bytes, x0, Math.Min(8, width - x0), bgr ? b : r, g, bgr ? r : b, a, !_specular);
+                StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On);
                 continue;
             }
 
             r.CopyTo(lanes);
             g.CopyTo(lanes[8..]);
-            b.CopyTo(lanes[16..]);
-            a.CopyTo(lanes[24..]);
-            int count = Math.Min(8, width - x0);
+            b.CopyTo(lanes[(2 * 8)..]);
+            a.CopyTo(lanes[(3 * 8)..]);
             Span<float> target = map.Slice(x0 * 4, count * 4);
             for (int i = 0; i < count; i++)
             {
                 target[i * 4] = lanes[i];
                 target[(i * 4) + 1] = lanes[8 + i];
-                target[(i * 4) + 2] = lanes[16 + i];
-                target[(i * 4) + 3] = lanes[24 + i];
+                target[(i * 4) + 2] = lanes[(2 * 8) + i];
+                target[(i * 4) + 3] = lanes[(3 * 8) + i];
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Shade8"/> four pixels at a time, for Arm64 and x86 without AVX2: the same arithmetic in each lane. For a light at a position, N·L is (nx lx + ny ly + lz) / (|N| |L|) with the raw vectors, and since L is a unit vector,
+    /// |L + (0, 0, 1)|² is 2 + 2 lz and N·H is N·L + Nz, so the half vector needs one inverse root and no sums of squares. A
+    /// distant light's half vector is the same everywhere and is normalised once.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void Shade4<TPositional, TSpot, TSpecular>(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
+        where TPositional : struct, IFlag
+        where TSpot : struct, IFlag
+        where TSpecular : struct, IFlag
+    {
+        int width = map.Length / 4;
+        bool toBytes = !bytes.IsEmpty;
+        Vector128<float> one = Vector128<float>.One, zero = Vector128<float>.Zero, two = Vector128.Create(2f);
+        Vector128<float> scale = Vector128.Create(_scale);
+        Vector128<float> colorR = Vector128.Create(_color.X), colorG = Vector128.Create(_color.Y), colorB = Vector128.Create(_color.Z);
+
+        // A positional light: lx falls by one a pixel along the row, ly is the row's.
+        Vector128<float> lxStart = Vector128.Create(_position.X) - Vector128.Create(0.5f, 1.5f, 2.5f, 3.5f);
+        float rowLy = _position.Y - (y + 0.5f);
+        Vector128<float> ly = Vector128.Create(rowLy), lySquared = Vector128.Create(rowLy * rowLy), lightZ = Vector128.Create(_position.Z);
+        Vector128<float> dirX = Vector128.Create(_direction.X), dirY = Vector128.Create(_direction.Y), dirZ = Vector128.Create(_direction.Z);
+        Vector128<float> cone = Vector128.Create(_cosCone), coneSoft = Vector128.Create(_cosCone + ConeSoftness), softness = Vector128.Create(1 / ConeSoftness);
+
+        // A distant light: L, and the half vector L + (0, 0, 1) normalised.
+        Vector3 half = _direction + Vector3.UnitZ;
+        half = half == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(half);
+        Vector128<float> hx = Vector128.Create(half.X), hy = Vector128.Create(half.Y), hz = Vector128.Create(half.Z);
+        Span<float> lanes = stackalloc float[4 * 4];
+        for (int x0 = 0; x0 < width; x0 += 4)
+        {
+            Vector128<float> nX = Vector128.Create(nxRow.Slice(x0, 4)), nY = Vector128.Create(nyRow.Slice(x0, 4));
+            Vector128<float> inverse = InverseRoot((nX * nX) + (nY * nY) + one);
+            Vector128<float> r = colorR, g = colorG, b = colorB, coefficient;
+            if (TPositional.On)
+            {
+                Vector128<float> lx = lxStart - Vector128.Create((float)x0);
+                Vector128<float> lz = lightZ - (scale * Vector128.Create(heights.Slice(x0, 4)));
+                Vector128<float> squared = (lx * lx) + lySquared + (lz * lz);
+                Vector128<float> positive = Vector128.GreaterThan(squared, zero);
+                Vector128<float> unit = Vector128.ConditionalSelect(positive, InverseRoot(squared), zero);
+                Vector128<float> nl = ((nX * lx) + (nY * ly) + lz) * (unit * inverse);
+                if (TSpot.On)
+                {
+                    Vector128<float> cosAngle = -(((lx * dirX) + (ly * dirY) + (lz * dirZ)) * unit);
+                    Vector128<float> spot = Power(cosAngle, spotPower);
+                    spot = Vector128.ConditionalSelect(Vector128.LessThan(cosAngle, coneSoft), spot * ((cosAngle - cone) * softness), spot);
+                    spot = Vector128.ConditionalSelect(Vector128.LessThan(cosAngle, cone), zero, spot);
+                    r *= spot;
+                    g *= spot;
+                    b *= spot;
+                }
+
+                if (TSpecular.On)
+                {
+                    // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                    Vector128<float> halfSquared = Vector128.ConditionalSelect(positive, two + (two * (lz * unit)), one);
+                    Vector128<float> halfUnit = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquared, zero), InverseRoot(halfSquared), zero);
+                    coefficient = Power(Vector128.Max((nl + inverse) * halfUnit, zero), shinePower);
+                }
+                else
+                {
+                    coefficient = nl;
+                }
+            }
+            else if (TSpecular.On)
+            {
+                coefficient = Power(Vector128.Max(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
+            }
+            else
+            {
+                coefficient = ((nX * dirX) + (nY * dirY) + dirZ) * inverse;
+            }
+
+            r = Vector128.Min(Vector128.Max(coefficient * r, zero), one);
+            g = Vector128.Min(Vector128.Max(coefficient * g, zero), one);
+            b = Vector128.Min(Vector128.Max(coefficient * b, zero), one);
+            Vector128<float> a = TSpecular.On ? Vector128.Max(Vector128.Max(r, g), b) : one;
+            int count = Math.Min(4, width - x0);
+            if (toBytes)
+            {
+                StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On);
+                continue;
+            }
+
+            r.CopyTo(lanes);
+            g.CopyTo(lanes[4..]);
+            b.CopyTo(lanes[(2 * 4)..]);
+            a.CopyTo(lanes[(3 * 4)..]);
+            Span<float> target = map.Slice(x0 * 4, count * 4);
+            for (int i = 0; i < count; i++)
+            {
+                target[i * 4] = lanes[i];
+                target[(i * 4) + 1] = lanes[4 + i];
+                target[(i * 4) + 2] = lanes[(2 * 4) + i];
+                target[(i * 4) + 3] = lanes[(3 * 4) + i];
             }
         }
     }
@@ -636,98 +799,6 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         {
             Vector256<float> v = Vector256.ConditionalSelect(positive, Vector256.Min(Vector256.Max(c * inverse, Vector256<float>.Zero), Vector256<float>.One), Vector256<float>.Zero);
             return Vector256.ConvertToInt32((v * Vector256.Create(255f)) + Vector256.Create(0.5f));
-        }
-    }
-
-    /// <summary><see cref="Shade(int, ReadOnlySpan{float}, ReadOnlySpan{float}, ReadOnlySpan{float}, Span{float}, Span{byte}, bool, Exponent, Exponent)"/> four pixels at a time, for Arm64 and x86 without AVX2: the same arithmetic in each lane.</summary>
-    private void Shade4(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
-    {
-        int width = map.Length / 4;
-        Vector128<float> one = Vector128<float>.One, zero = Vector128<float>.Zero;
-        Vector128<float> iota = Vector128.Create(0.5f, 1.5f, 2.5f, 3.5f);
-        Vector128<float> py = Vector128.Create(y + 0.5f);
-        Vector128<float> scale = Vector128.Create(_scale);
-        Vector128<float> colorR = Vector128.Create(_color.X), colorG = Vector128.Create(_color.Y), colorB = Vector128.Create(_color.Z);
-        Span<float> lanes = stackalloc float[16];
-        for (int x0 = 0; x0 < width; x0 += 4)
-        {
-            Vector128<float> nX = Vector128.Create(nxRow.Slice(x0, 4)), nY = Vector128.Create(nyRow.Slice(x0, 4));
-            Vector128<float> inverse = InverseRoot((nX * nX) + (nY * nY) + one);
-            nX *= inverse;
-            nY *= inverse;
-            Vector128<float> nZ = inverse;
-
-            Vector128<float> lx, ly, lz;
-            if (_kind == LightKind.Distant)
-            {
-                lx = Vector128.Create(_direction.X);
-                ly = Vector128.Create(_direction.Y);
-                lz = Vector128.Create(_direction.Z);
-            }
-            else
-            {
-                Vector128<float> z = scale * Vector128.Create(heights.Slice(x0, 4));
-                lx = Vector128.Create(_position.X) - (iota + Vector128.Create((float)x0));
-                ly = Vector128.Create(_position.Y) - py;
-                lz = Vector128.Create(_position.Z) - z;
-                Vector128<float> squared = (lx * lx) + (ly * ly) + (lz * lz);
-                Vector128<float> unit = Vector128.ConditionalSelect(Vector128.GreaterThan(squared, zero), InverseRoot(squared), zero);
-                lx *= unit;
-                ly *= unit;
-                lz *= unit;
-            }
-
-            Vector128<float> r = colorR, g = colorG, b = colorB;
-            if (_kind == LightKind.Spot)
-            {
-                Vector128<float> cosAngle = -((lx * _direction.X) + (ly * _direction.Y) + (lz * _direction.Z));
-                Vector128<float> cone = Vector128.Create(_cosCone);
-                Vector128<float> spot = Power(cosAngle, spotPower);
-                Vector128<float> soft = (cosAngle - cone) * (1 / ConeSoftness);
-                spot = Vector128.ConditionalSelect(Vector128.LessThan(cosAngle, cone + Vector128.Create(ConeSoftness)), spot * soft, spot);
-                spot = Vector128.ConditionalSelect(Vector128.LessThan(cosAngle, cone), zero, spot);
-                r *= spot;
-                g *= spot;
-                b *= spot;
-            }
-
-            Vector128<float> coefficient;
-            if (_specular)
-            {
-                Vector128<float> hz = lz + one;
-                Vector128<float> squared = (lx * lx) + (ly * ly) + (hz * hz);
-                Vector128<float> unit = Vector128.ConditionalSelect(Vector128.GreaterThan(squared, zero), InverseRoot(squared), zero);
-                Vector128<float> dot = ((nX * lx) + (nY * ly) + (nZ * hz)) * unit;
-                coefficient = Power(Vector128.Max(dot, zero), shinePower);
-            }
-            else
-            {
-                coefficient = (nX * lx) + (nY * ly) + (nZ * lz);
-            }
-
-            r = Vector128.Min(Vector128.Max(coefficient * r, zero), one);
-            g = Vector128.Min(Vector128.Max(coefficient * g, zero), one);
-            b = Vector128.Min(Vector128.Max(coefficient * b, zero), one);
-            Vector128<float> a = _specular ? Vector128.Max(Vector128.Max(r, g), b) : one;
-            if (!bytes.IsEmpty)
-            {
-                StoreBytes(bytes, x0, Math.Min(4, width - x0), bgr ? b : r, g, bgr ? r : b, a, !_specular);
-                continue;
-            }
-
-            r.CopyTo(lanes);
-            g.CopyTo(lanes[4..]);
-            b.CopyTo(lanes[8..]);
-            a.CopyTo(lanes[12..]);
-            int count = Math.Min(4, width - x0);
-            Span<float> target = map.Slice(x0 * 4, count * 4);
-            for (int i = 0; i < count; i++)
-            {
-                target[i * 4] = lanes[i];
-                target[(i * 4) + 1] = lanes[4 + i];
-                target[(i * 4) + 2] = lanes[8 + i];
-                target[(i * 4) + 3] = lanes[12 + i];
-            }
         }
     }
 
