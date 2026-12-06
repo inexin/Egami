@@ -273,6 +273,10 @@ Variable subsets.
   sweep reads and writes whole rows with no extra plane. A 4000 × 3000 blur at σ 20 takes 55 ms instead of 101 on one thread, 12
   ms instead of 20 on 24; at σ 60, 68 ms instead of 104. `Blur` above σ 100 takes the same path. Results stay within one level
   of before and are the same at any thread count.
+- `DropShadow` with the fast blur (the default) on 8-bit rasters runs about twice as fast on one thread: the shadow's alpha is
+  blurred by the same register sweeps, read as it is moved instead of from a separate pass, with bands and rows that stay clear
+  skipped. A 1000 × 1000 logo's shadow at σ 10 takes 2.8 ms instead of 5.4 on one thread, 0.9 ms instead of 1.5 on 24; at σ 30,
+  3.9 ms instead of 7.7. Results stay within one level of before and are the same at any thread count.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
