@@ -466,9 +466,10 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     }
 
     /// <summary>
-    /// Lights eight pixels at a time. For a light at a position, N·L is (nx lx + ny ly + lz) / (|N| |L|) with the raw vectors, and since L is a unit vector,
-    /// |L + (0, 0, 1)|² is 2 + 2 lz and N·H is N·L + Nz, so the half vector needs one inverse root and no sums of squares. A
-    /// distant light's half vector is the same everywhere and is normalised once.
+    /// Lights eight pixels at a time. For a light at a position, N·L is (nx lx + ny ly + lz) / (|N| |L|) with the raw vectors;
+    /// since L is a unit vector, |L + (0, 0, 1)|² is 2 + 2 lz and N·H is N·L + Nz, so the half vector needs one inverse root. A
+    /// distant light's half vector is the same everywhere and is normalised once. Two blocks of pixels go through each turn of
+    /// the loop, so the chain of inverse roots and powers of one overlaps the other's.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Shade8<TPositional, TSpot, TSpecular>(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
@@ -494,60 +495,196 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         half = half == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(half);
         Vector256<float> hx = Vector256.Create(half.X), hy = Vector256.Create(half.Y), hz = Vector256.Create(half.Z);
         Span<float> lanes = stackalloc float[4 * 8];
-        for (int x0 = 0; x0 < width; x0 += 8)
+        int x0 = 0;
+        for (; x0 + 8 < width; x0 += 2 * 8)
         {
-            Vector256<float> nX = Vector256.Create(nxRow.Slice(x0, 8)), nY = Vector256.Create(nyRow.Slice(x0, 8));
-            Vector256<float> inverse = InverseRoot((nX * nX) + (nY * nY) + one);
-            Vector256<float> r = colorR, g = colorG, b = colorB, coefficient;
+            // The first block.
+            Vector256<float> rA = colorR, gA = colorG, bA = colorB, coefficientA = zero;
             if (TPositional.On)
             {
-                Vector256<float> lx = lxStart - Vector256.Create((float)x0);
-                Vector256<float> lz = lightZ - (scale * Vector256.Create(heights.Slice(x0, 8)));
-                Vector256<float> squared = (lx * lx) + lySquared + (lz * lz);
-                Vector256<float> positive = Vector256.GreaterThan(squared, zero);
-                Vector256<float> unit = Vector256.ConditionalSelect(positive, InverseRoot(squared), zero);
-                Vector256<float> nl = ((nX * lx) + (nY * ly) + lz) * (unit * inverse);
+                Vector256<float> lxA = lxStart - Vector256.Create((float)(x0));
+                Vector256<float> lzA = lightZ - (scale * Vector256.Create(heights.Slice(x0, 8)));
+                Vector256<float> squaredA = (lxA * lxA) + lySquared + (lzA * lzA);
+                Vector256<float> positiveA = Vector256.GreaterThan(squaredA, zero);
+                Vector256<float> unitA = Vector256.ConditionalSelect(positiveA, InverseRoot(squaredA), zero);
+                bool litA = true;
                 if (TSpot.On)
                 {
-                    Vector256<float> cosAngle = -(((lx * dirX) + (ly * dirY) + (lz * dirZ)) * unit);
-                    Vector256<float> spot = Power(cosAngle, spotPower);
-                    spot = Vector256.ConditionalSelect(Vector256.LessThan(cosAngle, coneSoft), spot * ((cosAngle - cone) * softness), spot);
-                    spot = Vector256.ConditionalSelect(Vector256.LessThan(cosAngle, cone), zero, spot);
-                    r *= spot;
-                    g *= spot;
-                    b *= spot;
+                    // A block wholly outside the cone is black: the normal and the shine are not needed.
+                    Vector256<float> cosAngleA = -(((lxA * dirX) + (ly * dirY) + (lzA * dirZ)) * unitA);
+                    litA = !Vector256.LessThanAll(cosAngleA, cone);
+                    if (litA)
+                    {
+                        Vector256<float> spotA = Power(cosAngleA, spotPower);
+                        spotA = Vector256.ConditionalSelect(Vector256.LessThan(cosAngleA, coneSoft), spotA * ((cosAngleA - cone) * softness), spotA);
+                        spotA = Vector256.ConditionalSelect(Vector256.LessThan(cosAngleA, cone), zero, spotA);
+                        rA *= spotA;
+                        gA *= spotA;
+                        bA *= spotA;
+                    }
                 }
 
-                if (TSpecular.On)
+                if (litA)
                 {
-                    // |H|² is 1 where L is zero (H is then (0, 0, 1)).
-                    Vector256<float> halfSquared = Vector256.ConditionalSelect(positive, two + (two * (lz * unit)), one);
-                    Vector256<float> halfUnit = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquared, zero), InverseRoot(halfSquared), zero);
-                    coefficient = Power(Vector256.MaxNative((nl + inverse) * halfUnit, zero), shinePower);
+                    Vector256<float> nXA = Vector256.Create(nxRow.Slice(x0, 8)), nYA = Vector256.Create(nyRow.Slice(x0, 8));
+                    Vector256<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                    Vector256<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    if (TSpecular.On)
+                    {
+                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        Vector256<float> halfSquaredA = Vector256.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
+                        Vector256<float> halfUnitA = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
+                        coefficientA = Power(Vector256.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                    }
+                    else
+                    {
+                        coefficientA = nlA;
+                    }
                 }
-                else
-                {
-                    coefficient = nl;
-                }
-            }
-            else if (TSpecular.On)
-            {
-                coefficient = Power(Vector256.MaxNative(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
             }
             else
             {
-                coefficient = ((nX * dirX) + (nY * dirY) + dirZ) * inverse;
+                Vector256<float> nXA = Vector256.Create(nxRow.Slice(x0, 8)), nYA = Vector256.Create(nyRow.Slice(x0, 8));
+                Vector256<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                coefficientA = TSpecular.On
+                    ? Power(Vector256.MaxNative(((nXA * hx) + (nYA * hy) + hz) * inverseA, zero), shinePower)
+                    : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
             }
 
-            r = Vector256.MinNative(Vector256.MaxNative(coefficient * r, zero), one);
-            g = Vector256.MinNative(Vector256.MaxNative(coefficient * g, zero), one);
-            b = Vector256.MinNative(Vector256.MaxNative(coefficient * b, zero), one);
-            Vector256<float> a = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(r, g), b) : one;
-            int count = Math.Min(8, width - x0);
+            rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
+            gA = Vector256.MinNative(Vector256.MaxNative(coefficientA * gA, zero), one);
+            bA = Vector256.MinNative(Vector256.MaxNative(coefficientA * bA, zero), one);
+            Vector256<float> aA = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(rA, gA), bA) : one;
+            // The second block, independent of the first.
+            Vector256<float> rB = colorR, gB = colorG, bB = colorB, coefficientB = zero;
+            if (TPositional.On)
+            {
+                Vector256<float> lxB = lxStart - Vector256.Create((float)(x0 + 8));
+                Vector256<float> lzB = lightZ - (scale * Vector256.Create(heights.Slice(x0 + 8, 8)));
+                Vector256<float> squaredB = (lxB * lxB) + lySquared + (lzB * lzB);
+                Vector256<float> positiveB = Vector256.GreaterThan(squaredB, zero);
+                Vector256<float> unitB = Vector256.ConditionalSelect(positiveB, InverseRoot(squaredB), zero);
+                bool litB = true;
+                if (TSpot.On)
+                {
+                    // A block wholly outside the cone is black: the normal and the shine are not needed.
+                    Vector256<float> cosAngleB = -(((lxB * dirX) + (ly * dirY) + (lzB * dirZ)) * unitB);
+                    litB = !Vector256.LessThanAll(cosAngleB, cone);
+                    if (litB)
+                    {
+                        Vector256<float> spotB = Power(cosAngleB, spotPower);
+                        spotB = Vector256.ConditionalSelect(Vector256.LessThan(cosAngleB, coneSoft), spotB * ((cosAngleB - cone) * softness), spotB);
+                        spotB = Vector256.ConditionalSelect(Vector256.LessThan(cosAngleB, cone), zero, spotB);
+                        rB *= spotB;
+                        gB *= spotB;
+                        bB *= spotB;
+                    }
+                }
+
+                if (litB)
+                {
+                    Vector256<float> nXB = Vector256.Create(nxRow.Slice(x0 + 8, 8)), nYB = Vector256.Create(nyRow.Slice(x0 + 8, 8));
+                    Vector256<float> inverseB = InverseRoot((nXB * nXB) + (nYB * nYB) + one);
+                    Vector256<float> nlB = ((nXB * lxB) + (nYB * ly) + lzB) * (unitB * inverseB);
+                    if (TSpecular.On)
+                    {
+                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        Vector256<float> halfSquaredB = Vector256.ConditionalSelect(positiveB, two + (two * (lzB * unitB)), one);
+                        Vector256<float> halfUnitB = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquaredB, zero), InverseRoot(halfSquaredB), zero);
+                        coefficientB = Power(Vector256.MaxNative((nlB + inverseB) * halfUnitB, zero), shinePower);
+                    }
+                    else
+                    {
+                        coefficientB = nlB;
+                    }
+                }
+            }
+            else
+            {
+                Vector256<float> nXB = Vector256.Create(nxRow.Slice(x0 + 8, 8)), nYB = Vector256.Create(nyRow.Slice(x0 + 8, 8));
+                Vector256<float> inverseB = InverseRoot((nXB * nXB) + (nYB * nYB) + one);
+                coefficientB = TSpecular.On
+                    ? Power(Vector256.MaxNative(((nXB * hx) + (nYB * hy) + hz) * inverseB, zero), shinePower)
+                    : ((nXB * dirX) + (nYB * dirY) + dirZ) * inverseB;
+            }
+
+            rB = Vector256.MinNative(Vector256.MaxNative(coefficientB * rB, zero), one);
+            gB = Vector256.MinNative(Vector256.MaxNative(coefficientB * gB, zero), one);
+            bB = Vector256.MinNative(Vector256.MaxNative(coefficientB * bB, zero), one);
+            Vector256<float> aB = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(rB, gB), bB) : one;
+            Put(x0, Math.Min(8, width - x0), rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
+            Put(x0 + 8, Math.Min(8, width - x0 - 8), rB, gB, bB, aB, lanes, map, bytes, bgr, toBytes);
+        }
+
+        if (x0 < width)
+        {
+            // The first block.
+            Vector256<float> rA = colorR, gA = colorG, bA = colorB, coefficientA = zero;
+            if (TPositional.On)
+            {
+                Vector256<float> lxA = lxStart - Vector256.Create((float)(x0));
+                Vector256<float> lzA = lightZ - (scale * Vector256.Create(heights.Slice(x0, 8)));
+                Vector256<float> squaredA = (lxA * lxA) + lySquared + (lzA * lzA);
+                Vector256<float> positiveA = Vector256.GreaterThan(squaredA, zero);
+                Vector256<float> unitA = Vector256.ConditionalSelect(positiveA, InverseRoot(squaredA), zero);
+                bool litA = true;
+                if (TSpot.On)
+                {
+                    // A block wholly outside the cone is black: the normal and the shine are not needed.
+                    Vector256<float> cosAngleA = -(((lxA * dirX) + (ly * dirY) + (lzA * dirZ)) * unitA);
+                    litA = !Vector256.LessThanAll(cosAngleA, cone);
+                    if (litA)
+                    {
+                        Vector256<float> spotA = Power(cosAngleA, spotPower);
+                        spotA = Vector256.ConditionalSelect(Vector256.LessThan(cosAngleA, coneSoft), spotA * ((cosAngleA - cone) * softness), spotA);
+                        spotA = Vector256.ConditionalSelect(Vector256.LessThan(cosAngleA, cone), zero, spotA);
+                        rA *= spotA;
+                        gA *= spotA;
+                        bA *= spotA;
+                    }
+                }
+
+                if (litA)
+                {
+                    Vector256<float> nXA = Vector256.Create(nxRow.Slice(x0, 8)), nYA = Vector256.Create(nyRow.Slice(x0, 8));
+                    Vector256<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                    Vector256<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    if (TSpecular.On)
+                    {
+                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        Vector256<float> halfSquaredA = Vector256.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
+                        Vector256<float> halfUnitA = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
+                        coefficientA = Power(Vector256.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                    }
+                    else
+                    {
+                        coefficientA = nlA;
+                    }
+                }
+            }
+            else
+            {
+                Vector256<float> nXA = Vector256.Create(nxRow.Slice(x0, 8)), nYA = Vector256.Create(nyRow.Slice(x0, 8));
+                Vector256<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                coefficientA = TSpecular.On
+                    ? Power(Vector256.MaxNative(((nXA * hx) + (nYA * hy) + hz) * inverseA, zero), shinePower)
+                    : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
+            }
+
+            rA = Vector256.MinNative(Vector256.MaxNative(coefficientA * rA, zero), one);
+            gA = Vector256.MinNative(Vector256.MaxNative(coefficientA * gA, zero), one);
+            bA = Vector256.MinNative(Vector256.MaxNative(coefficientA * bA, zero), one);
+            Vector256<float> aA = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(rA, gA), bA) : one;
+            Put(x0, width - x0, rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void Put(int x0, int count, Vector256<float> r, Vector256<float> g, Vector256<float> b, Vector256<float> a, Span<float> lanes, Span<float> map, Span<byte> bytes, bool bgr, bool toBytes)
+        {
             if (toBytes)
             {
                 StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On);
-                continue;
+                return;
             }
 
             r.CopyTo(lanes);
@@ -565,11 +702,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         }
     }
 
-    /// <summary>
-    /// <see cref="Shade8"/> four pixels at a time, for Arm64 and x86 without AVX2: the same arithmetic in each lane. For a light at a position, N·L is (nx lx + ny ly + lz) / (|N| |L|) with the raw vectors, and since L is a unit vector,
-    /// |L + (0, 0, 1)|² is 2 + 2 lz and N·H is N·L + Nz, so the half vector needs one inverse root and no sums of squares. A
-    /// distant light's half vector is the same everywhere and is normalised once.
-    /// </summary>
+    /// <summary><see cref="Shade8"/> four pixels at a time, for Arm64 and x86 without AVX2: the same arithmetic in each lane.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Shade4<TPositional, TSpot, TSpecular>(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
         where TPositional : struct, IFlag
@@ -594,60 +727,196 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         half = half == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(half);
         Vector128<float> hx = Vector128.Create(half.X), hy = Vector128.Create(half.Y), hz = Vector128.Create(half.Z);
         Span<float> lanes = stackalloc float[4 * 4];
-        for (int x0 = 0; x0 < width; x0 += 4)
+        int x0 = 0;
+        for (; x0 + 4 < width; x0 += 2 * 4)
         {
-            Vector128<float> nX = Vector128.Create(nxRow.Slice(x0, 4)), nY = Vector128.Create(nyRow.Slice(x0, 4));
-            Vector128<float> inverse = InverseRoot((nX * nX) + (nY * nY) + one);
-            Vector128<float> r = colorR, g = colorG, b = colorB, coefficient;
+            // The first block.
+            Vector128<float> rA = colorR, gA = colorG, bA = colorB, coefficientA = zero;
             if (TPositional.On)
             {
-                Vector128<float> lx = lxStart - Vector128.Create((float)x0);
-                Vector128<float> lz = lightZ - (scale * Vector128.Create(heights.Slice(x0, 4)));
-                Vector128<float> squared = (lx * lx) + lySquared + (lz * lz);
-                Vector128<float> positive = Vector128.GreaterThan(squared, zero);
-                Vector128<float> unit = Vector128.ConditionalSelect(positive, InverseRoot(squared), zero);
-                Vector128<float> nl = ((nX * lx) + (nY * ly) + lz) * (unit * inverse);
+                Vector128<float> lxA = lxStart - Vector128.Create((float)(x0));
+                Vector128<float> lzA = lightZ - (scale * Vector128.Create(heights.Slice(x0, 4)));
+                Vector128<float> squaredA = (lxA * lxA) + lySquared + (lzA * lzA);
+                Vector128<float> positiveA = Vector128.GreaterThan(squaredA, zero);
+                Vector128<float> unitA = Vector128.ConditionalSelect(positiveA, InverseRoot(squaredA), zero);
+                bool litA = true;
                 if (TSpot.On)
                 {
-                    Vector128<float> cosAngle = -(((lx * dirX) + (ly * dirY) + (lz * dirZ)) * unit);
-                    Vector128<float> spot = Power(cosAngle, spotPower);
-                    spot = Vector128.ConditionalSelect(Vector128.LessThan(cosAngle, coneSoft), spot * ((cosAngle - cone) * softness), spot);
-                    spot = Vector128.ConditionalSelect(Vector128.LessThan(cosAngle, cone), zero, spot);
-                    r *= spot;
-                    g *= spot;
-                    b *= spot;
+                    // A block wholly outside the cone is black: the normal and the shine are not needed.
+                    Vector128<float> cosAngleA = -(((lxA * dirX) + (ly * dirY) + (lzA * dirZ)) * unitA);
+                    litA = !Vector128.LessThanAll(cosAngleA, cone);
+                    if (litA)
+                    {
+                        Vector128<float> spotA = Power(cosAngleA, spotPower);
+                        spotA = Vector128.ConditionalSelect(Vector128.LessThan(cosAngleA, coneSoft), spotA * ((cosAngleA - cone) * softness), spotA);
+                        spotA = Vector128.ConditionalSelect(Vector128.LessThan(cosAngleA, cone), zero, spotA);
+                        rA *= spotA;
+                        gA *= spotA;
+                        bA *= spotA;
+                    }
                 }
 
-                if (TSpecular.On)
+                if (litA)
                 {
-                    // |H|² is 1 where L is zero (H is then (0, 0, 1)).
-                    Vector128<float> halfSquared = Vector128.ConditionalSelect(positive, two + (two * (lz * unit)), one);
-                    Vector128<float> halfUnit = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquared, zero), InverseRoot(halfSquared), zero);
-                    coefficient = Power(Vector128.MaxNative((nl + inverse) * halfUnit, zero), shinePower);
+                    Vector128<float> nXA = Vector128.Create(nxRow.Slice(x0, 4)), nYA = Vector128.Create(nyRow.Slice(x0, 4));
+                    Vector128<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                    Vector128<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    if (TSpecular.On)
+                    {
+                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        Vector128<float> halfSquaredA = Vector128.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
+                        Vector128<float> halfUnitA = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
+                        coefficientA = Power(Vector128.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                    }
+                    else
+                    {
+                        coefficientA = nlA;
+                    }
                 }
-                else
-                {
-                    coefficient = nl;
-                }
-            }
-            else if (TSpecular.On)
-            {
-                coefficient = Power(Vector128.MaxNative(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
             }
             else
             {
-                coefficient = ((nX * dirX) + (nY * dirY) + dirZ) * inverse;
+                Vector128<float> nXA = Vector128.Create(nxRow.Slice(x0, 4)), nYA = Vector128.Create(nyRow.Slice(x0, 4));
+                Vector128<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                coefficientA = TSpecular.On
+                    ? Power(Vector128.MaxNative(((nXA * hx) + (nYA * hy) + hz) * inverseA, zero), shinePower)
+                    : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
             }
 
-            r = Vector128.MinNative(Vector128.MaxNative(coefficient * r, zero), one);
-            g = Vector128.MinNative(Vector128.MaxNative(coefficient * g, zero), one);
-            b = Vector128.MinNative(Vector128.MaxNative(coefficient * b, zero), one);
-            Vector128<float> a = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(r, g), b) : one;
-            int count = Math.Min(4, width - x0);
+            rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
+            gA = Vector128.MinNative(Vector128.MaxNative(coefficientA * gA, zero), one);
+            bA = Vector128.MinNative(Vector128.MaxNative(coefficientA * bA, zero), one);
+            Vector128<float> aA = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(rA, gA), bA) : one;
+            // The second block, independent of the first.
+            Vector128<float> rB = colorR, gB = colorG, bB = colorB, coefficientB = zero;
+            if (TPositional.On)
+            {
+                Vector128<float> lxB = lxStart - Vector128.Create((float)(x0 + 4));
+                Vector128<float> lzB = lightZ - (scale * Vector128.Create(heights.Slice(x0 + 4, 4)));
+                Vector128<float> squaredB = (lxB * lxB) + lySquared + (lzB * lzB);
+                Vector128<float> positiveB = Vector128.GreaterThan(squaredB, zero);
+                Vector128<float> unitB = Vector128.ConditionalSelect(positiveB, InverseRoot(squaredB), zero);
+                bool litB = true;
+                if (TSpot.On)
+                {
+                    // A block wholly outside the cone is black: the normal and the shine are not needed.
+                    Vector128<float> cosAngleB = -(((lxB * dirX) + (ly * dirY) + (lzB * dirZ)) * unitB);
+                    litB = !Vector128.LessThanAll(cosAngleB, cone);
+                    if (litB)
+                    {
+                        Vector128<float> spotB = Power(cosAngleB, spotPower);
+                        spotB = Vector128.ConditionalSelect(Vector128.LessThan(cosAngleB, coneSoft), spotB * ((cosAngleB - cone) * softness), spotB);
+                        spotB = Vector128.ConditionalSelect(Vector128.LessThan(cosAngleB, cone), zero, spotB);
+                        rB *= spotB;
+                        gB *= spotB;
+                        bB *= spotB;
+                    }
+                }
+
+                if (litB)
+                {
+                    Vector128<float> nXB = Vector128.Create(nxRow.Slice(x0 + 4, 4)), nYB = Vector128.Create(nyRow.Slice(x0 + 4, 4));
+                    Vector128<float> inverseB = InverseRoot((nXB * nXB) + (nYB * nYB) + one);
+                    Vector128<float> nlB = ((nXB * lxB) + (nYB * ly) + lzB) * (unitB * inverseB);
+                    if (TSpecular.On)
+                    {
+                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        Vector128<float> halfSquaredB = Vector128.ConditionalSelect(positiveB, two + (two * (lzB * unitB)), one);
+                        Vector128<float> halfUnitB = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquaredB, zero), InverseRoot(halfSquaredB), zero);
+                        coefficientB = Power(Vector128.MaxNative((nlB + inverseB) * halfUnitB, zero), shinePower);
+                    }
+                    else
+                    {
+                        coefficientB = nlB;
+                    }
+                }
+            }
+            else
+            {
+                Vector128<float> nXB = Vector128.Create(nxRow.Slice(x0 + 4, 4)), nYB = Vector128.Create(nyRow.Slice(x0 + 4, 4));
+                Vector128<float> inverseB = InverseRoot((nXB * nXB) + (nYB * nYB) + one);
+                coefficientB = TSpecular.On
+                    ? Power(Vector128.MaxNative(((nXB * hx) + (nYB * hy) + hz) * inverseB, zero), shinePower)
+                    : ((nXB * dirX) + (nYB * dirY) + dirZ) * inverseB;
+            }
+
+            rB = Vector128.MinNative(Vector128.MaxNative(coefficientB * rB, zero), one);
+            gB = Vector128.MinNative(Vector128.MaxNative(coefficientB * gB, zero), one);
+            bB = Vector128.MinNative(Vector128.MaxNative(coefficientB * bB, zero), one);
+            Vector128<float> aB = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(rB, gB), bB) : one;
+            Put(x0, Math.Min(4, width - x0), rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
+            Put(x0 + 4, Math.Min(4, width - x0 - 4), rB, gB, bB, aB, lanes, map, bytes, bgr, toBytes);
+        }
+
+        if (x0 < width)
+        {
+            // The first block.
+            Vector128<float> rA = colorR, gA = colorG, bA = colorB, coefficientA = zero;
+            if (TPositional.On)
+            {
+                Vector128<float> lxA = lxStart - Vector128.Create((float)(x0));
+                Vector128<float> lzA = lightZ - (scale * Vector128.Create(heights.Slice(x0, 4)));
+                Vector128<float> squaredA = (lxA * lxA) + lySquared + (lzA * lzA);
+                Vector128<float> positiveA = Vector128.GreaterThan(squaredA, zero);
+                Vector128<float> unitA = Vector128.ConditionalSelect(positiveA, InverseRoot(squaredA), zero);
+                bool litA = true;
+                if (TSpot.On)
+                {
+                    // A block wholly outside the cone is black: the normal and the shine are not needed.
+                    Vector128<float> cosAngleA = -(((lxA * dirX) + (ly * dirY) + (lzA * dirZ)) * unitA);
+                    litA = !Vector128.LessThanAll(cosAngleA, cone);
+                    if (litA)
+                    {
+                        Vector128<float> spotA = Power(cosAngleA, spotPower);
+                        spotA = Vector128.ConditionalSelect(Vector128.LessThan(cosAngleA, coneSoft), spotA * ((cosAngleA - cone) * softness), spotA);
+                        spotA = Vector128.ConditionalSelect(Vector128.LessThan(cosAngleA, cone), zero, spotA);
+                        rA *= spotA;
+                        gA *= spotA;
+                        bA *= spotA;
+                    }
+                }
+
+                if (litA)
+                {
+                    Vector128<float> nXA = Vector128.Create(nxRow.Slice(x0, 4)), nYA = Vector128.Create(nyRow.Slice(x0, 4));
+                    Vector128<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                    Vector128<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    if (TSpecular.On)
+                    {
+                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        Vector128<float> halfSquaredA = Vector128.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
+                        Vector128<float> halfUnitA = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
+                        coefficientA = Power(Vector128.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                    }
+                    else
+                    {
+                        coefficientA = nlA;
+                    }
+                }
+            }
+            else
+            {
+                Vector128<float> nXA = Vector128.Create(nxRow.Slice(x0, 4)), nYA = Vector128.Create(nyRow.Slice(x0, 4));
+                Vector128<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
+                coefficientA = TSpecular.On
+                    ? Power(Vector128.MaxNative(((nXA * hx) + (nYA * hy) + hz) * inverseA, zero), shinePower)
+                    : ((nXA * dirX) + (nYA * dirY) + dirZ) * inverseA;
+            }
+
+            rA = Vector128.MinNative(Vector128.MaxNative(coefficientA * rA, zero), one);
+            gA = Vector128.MinNative(Vector128.MaxNative(coefficientA * gA, zero), one);
+            bA = Vector128.MinNative(Vector128.MaxNative(coefficientA * bA, zero), one);
+            Vector128<float> aA = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(rA, gA), bA) : one;
+            Put(x0, width - x0, rA, gA, bA, aA, lanes, map, bytes, bgr, toBytes);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void Put(int x0, int count, Vector128<float> r, Vector128<float> g, Vector128<float> b, Vector128<float> a, Span<float> lanes, Span<float> map, Span<byte> bytes, bool bgr, bool toBytes)
+        {
             if (toBytes)
             {
                 StoreBytes(bytes, x0, count, bgr ? b : r, g, bgr ? r : b, a, !TSpecular.On);
-                continue;
+                return;
             }
 
             r.CopyTo(lanes);
