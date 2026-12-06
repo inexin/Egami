@@ -575,18 +575,19 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 if (litA)
                 {
                     Vector256<float> nXA = Vector256.Create(nxRow.Slice(x0, 8)), nYA = Vector256.Create(nyRow.Slice(x0, 8));
-                    Vector256<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
-                    Vector256<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    Vector256<float> normalSquaredA = (nXA * nXA) + (nYA * nYA) + one;
+                    Vector256<float> dotA = (nXA * lxA) + (nYA * ly) + lzA;
                     if (TSpecular.On)
                     {
-                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        // With the raw normal N·H is (N · L/|L| + 1) / (|N| |H|): one inverse root of |N|² |H|². |H|² is 1 where L is zero (H is then (0, 0, 1)).
                         Vector256<float> halfSquaredA = Vector256.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
-                        Vector256<float> halfUnitA = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
-                        coefficientA = Power(Vector256.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                        Vector256<float> productA = normalSquaredA * halfSquaredA;
+                        Vector256<float> halfUnitA = Vector256.ConditionalSelect(Vector256.GreaterThan(productA, zero), InverseRoot(productA), zero);
+                        coefficientA = Power(Vector256.MaxNative(((dotA * unitA) + one) * halfUnitA, zero), shinePower);
                     }
                     else
                     {
-                        coefficientA = nlA;
+                        coefficientA = dotA * (unitA * InverseRoot(normalSquaredA));
                     }
                 }
             }
@@ -643,18 +644,19 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 if (litB)
                 {
                     Vector256<float> nXB = Vector256.Create(nxRow.Slice(x0 + 8, 8)), nYB = Vector256.Create(nyRow.Slice(x0 + 8, 8));
-                    Vector256<float> inverseB = InverseRoot((nXB * nXB) + (nYB * nYB) + one);
-                    Vector256<float> nlB = ((nXB * lxB) + (nYB * ly) + lzB) * (unitB * inverseB);
+                    Vector256<float> normalSquaredB = (nXB * nXB) + (nYB * nYB) + one;
+                    Vector256<float> dotB = (nXB * lxB) + (nYB * ly) + lzB;
                     if (TSpecular.On)
                     {
-                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        // With the raw normal N·H is (N · L/|L| + 1) / (|N| |H|): one inverse root of |N|² |H|². |H|² is 1 where L is zero (H is then (0, 0, 1)).
                         Vector256<float> halfSquaredB = Vector256.ConditionalSelect(positiveB, two + (two * (lzB * unitB)), one);
-                        Vector256<float> halfUnitB = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquaredB, zero), InverseRoot(halfSquaredB), zero);
-                        coefficientB = Power(Vector256.MaxNative((nlB + inverseB) * halfUnitB, zero), shinePower);
+                        Vector256<float> productB = normalSquaredB * halfSquaredB;
+                        Vector256<float> halfUnitB = Vector256.ConditionalSelect(Vector256.GreaterThan(productB, zero), InverseRoot(productB), zero);
+                        coefficientB = Power(Vector256.MaxNative(((dotB * unitB) + one) * halfUnitB, zero), shinePower);
                     }
                     else
                     {
-                        coefficientB = nlB;
+                        coefficientB = dotB * (unitB * InverseRoot(normalSquaredB));
                     }
                 }
             }
@@ -717,18 +719,19 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 if (litA)
                 {
                     Vector256<float> nXA = Vector256.Create(nxRow.Slice(x0, 8)), nYA = Vector256.Create(nyRow.Slice(x0, 8));
-                    Vector256<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
-                    Vector256<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    Vector256<float> normalSquaredA = (nXA * nXA) + (nYA * nYA) + one;
+                    Vector256<float> dotA = (nXA * lxA) + (nYA * ly) + lzA;
                     if (TSpecular.On)
                     {
-                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        // With the raw normal N·H is (N · L/|L| + 1) / (|N| |H|): one inverse root of |N|² |H|². |H|² is 1 where L is zero (H is then (0, 0, 1)).
                         Vector256<float> halfSquaredA = Vector256.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
-                        Vector256<float> halfUnitA = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
-                        coefficientA = Power(Vector256.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                        Vector256<float> productA = normalSquaredA * halfSquaredA;
+                        Vector256<float> halfUnitA = Vector256.ConditionalSelect(Vector256.GreaterThan(productA, zero), InverseRoot(productA), zero);
+                        coefficientA = Power(Vector256.MaxNative(((dotA * unitA) + one) * halfUnitA, zero), shinePower);
                     }
                     else
                     {
-                        coefficientA = nlA;
+                        coefficientA = dotA * (unitA * InverseRoot(normalSquaredA));
                     }
                 }
             }
@@ -840,18 +843,19 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 if (litA)
                 {
                     Vector128<float> nXA = Vector128.Create(nxRow.Slice(x0, 4)), nYA = Vector128.Create(nyRow.Slice(x0, 4));
-                    Vector128<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
-                    Vector128<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    Vector128<float> normalSquaredA = (nXA * nXA) + (nYA * nYA) + one;
+                    Vector128<float> dotA = (nXA * lxA) + (nYA * ly) + lzA;
                     if (TSpecular.On)
                     {
-                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        // With the raw normal N·H is (N · L/|L| + 1) / (|N| |H|): one inverse root of |N|² |H|². |H|² is 1 where L is zero (H is then (0, 0, 1)).
                         Vector128<float> halfSquaredA = Vector128.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
-                        Vector128<float> halfUnitA = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
-                        coefficientA = Power(Vector128.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                        Vector128<float> productA = normalSquaredA * halfSquaredA;
+                        Vector128<float> halfUnitA = Vector128.ConditionalSelect(Vector128.GreaterThan(productA, zero), InverseRoot(productA), zero);
+                        coefficientA = Power(Vector128.MaxNative(((dotA * unitA) + one) * halfUnitA, zero), shinePower);
                     }
                     else
                     {
-                        coefficientA = nlA;
+                        coefficientA = dotA * (unitA * InverseRoot(normalSquaredA));
                     }
                 }
             }
@@ -908,18 +912,19 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 if (litB)
                 {
                     Vector128<float> nXB = Vector128.Create(nxRow.Slice(x0 + 4, 4)), nYB = Vector128.Create(nyRow.Slice(x0 + 4, 4));
-                    Vector128<float> inverseB = InverseRoot((nXB * nXB) + (nYB * nYB) + one);
-                    Vector128<float> nlB = ((nXB * lxB) + (nYB * ly) + lzB) * (unitB * inverseB);
+                    Vector128<float> normalSquaredB = (nXB * nXB) + (nYB * nYB) + one;
+                    Vector128<float> dotB = (nXB * lxB) + (nYB * ly) + lzB;
                     if (TSpecular.On)
                     {
-                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        // With the raw normal N·H is (N · L/|L| + 1) / (|N| |H|): one inverse root of |N|² |H|². |H|² is 1 where L is zero (H is then (0, 0, 1)).
                         Vector128<float> halfSquaredB = Vector128.ConditionalSelect(positiveB, two + (two * (lzB * unitB)), one);
-                        Vector128<float> halfUnitB = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquaredB, zero), InverseRoot(halfSquaredB), zero);
-                        coefficientB = Power(Vector128.MaxNative((nlB + inverseB) * halfUnitB, zero), shinePower);
+                        Vector128<float> productB = normalSquaredB * halfSquaredB;
+                        Vector128<float> halfUnitB = Vector128.ConditionalSelect(Vector128.GreaterThan(productB, zero), InverseRoot(productB), zero);
+                        coefficientB = Power(Vector128.MaxNative(((dotB * unitB) + one) * halfUnitB, zero), shinePower);
                     }
                     else
                     {
-                        coefficientB = nlB;
+                        coefficientB = dotB * (unitB * InverseRoot(normalSquaredB));
                     }
                 }
             }
@@ -982,18 +987,19 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 if (litA)
                 {
                     Vector128<float> nXA = Vector128.Create(nxRow.Slice(x0, 4)), nYA = Vector128.Create(nyRow.Slice(x0, 4));
-                    Vector128<float> inverseA = InverseRoot((nXA * nXA) + (nYA * nYA) + one);
-                    Vector128<float> nlA = ((nXA * lxA) + (nYA * ly) + lzA) * (unitA * inverseA);
+                    Vector128<float> normalSquaredA = (nXA * nXA) + (nYA * nYA) + one;
+                    Vector128<float> dotA = (nXA * lxA) + (nYA * ly) + lzA;
                     if (TSpecular.On)
                     {
-                        // |H|² is 1 where L is zero (H is then (0, 0, 1)).
+                        // With the raw normal N·H is (N · L/|L| + 1) / (|N| |H|): one inverse root of |N|² |H|². |H|² is 1 where L is zero (H is then (0, 0, 1)).
                         Vector128<float> halfSquaredA = Vector128.ConditionalSelect(positiveA, two + (two * (lzA * unitA)), one);
-                        Vector128<float> halfUnitA = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquaredA, zero), InverseRoot(halfSquaredA), zero);
-                        coefficientA = Power(Vector128.MaxNative((nlA + inverseA) * halfUnitA, zero), shinePower);
+                        Vector128<float> productA = normalSquaredA * halfSquaredA;
+                        Vector128<float> halfUnitA = Vector128.ConditionalSelect(Vector128.GreaterThan(productA, zero), InverseRoot(productA), zero);
+                        coefficientA = Power(Vector128.MaxNative(((dotA * unitA) + one) * halfUnitA, zero), shinePower);
                     }
                     else
                     {
-                        coefficientA = nlA;
+                        coefficientA = dotA * (unitA * InverseRoot(normalSquaredA));
                     }
                 }
             }
