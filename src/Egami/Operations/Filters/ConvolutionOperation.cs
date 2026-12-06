@@ -208,7 +208,10 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
 
             // Separable and box rings hold filtered rows; the full-kernel ring holds padded source rows. Box keeps one extra row,
             // the one its running sum subtracts; separable keeps the rows for a block of outputs.
-            _block = op._column is not null ? ConvolutionKernels.Block : 1;
+            // Tall kernels on several threads make runs of blocks that share the ring through the cache, as the threads would
+            // otherwise wait on memory; short ones, whose ring stays in the cache anyway, and one thread, which has the memory to
+            // itself, go a block at a time. The arithmetic is the same either way.
+            _block = op._column is null ? 1 : op._ry >= ConvolutionKernels.TallKernel && input.Context.MaxParallelism != 1 ? ConvolutionKernels.Run : ConvolutionKernels.Block;
             _ringRows = (2 * op._ry) + _block + (op._box ? 1 : 0);
             _ringLength = (op._full is null ? _width : _width + (2 * op._rx)) * 4;
         }
@@ -256,7 +259,23 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
 
                     if (_op._column is not null)
                     {
-                        ConvolutionKernels.VerticalBlock(ring, rowFloats, _ringRows, Slot(y0 - ry), _op._column, outputs, count);
+                        // Strip by strip, every block of the run: a strip of the ring's rows stays in the cache while the blocks
+                        // read it, where whole rows would be read from memory once a block.
+                        if (_block == ConvolutionKernels.Block)
+                        {
+                            ConvolutionKernels.VerticalBlock(ring, rowFloats, _ringRows, Slot(y0 - ry), _op._column, outputs, count);
+                        }
+                        else
+                        {
+                            for (int from = 0; from < rowFloats; from += ConvolutionKernels.Strip)
+                            {
+                                int to = Math.Min(rowFloats, from + ConvolutionKernels.Strip);
+                                for (int b = 0; b < count; b += ConvolutionKernels.Block)
+                                {
+                                    ConvolutionKernels.VerticalStrip(ring, rowFloats, _ringRows, Slot(y0 + b - ry), _op._column, outputs[(b * rowFloats)..], Math.Min(ConvolutionKernels.Block, count - b), from, to);
+                                }
+                            }
+                        }
                     }
 
                     for (int j = 0; j < count; j++)
@@ -448,6 +467,15 @@ internal static class ConvolutionKernels
     /// <summary>The output rows the vertical pass makes per read of the ring: eight accumulators fit in the vector registers.</summary>
     internal const int Block = 8;
 
+    /// <summary>The output rows a separable band makes per filling of its ring: blocks that share their rows through the cache.</summary>
+    internal const int Run = 64;
+
+    /// <summary>The vertical radius from which a separable band works in runs of <see cref="Run"/> rows.</summary>
+    internal const int TallKernel = 21;
+
+    /// <summary>The floats of a row the vertical pass works through at a time, 256 pixels: a strip of a run's ring rows fits the L2 cache.</summary>
+    internal const int Strip = 1024;
+
     /// <summary>
     /// The vertical pass for <paramref name="count"/> (at most <see cref="Block"/>) consecutive output rows. Output j sums ring rows
     /// <c>first + j + k</c> (mod <paramref name="ringRows"/>) times <c>weights[k]</c>, from k = 0 up, as
@@ -541,6 +569,112 @@ internal static class ConvolutionKernels
         for (int j = 0; j < count; j++)
         {
             ResizeKernels.VerticalScalar(ring, rowLength, ringRows, (first + j) % ringRows, weights, outputs.Slice(j * rowLength, rowLength), i);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="VerticalBlock(ReadOnlySpan{float}, int, int, int, ReadOnlySpan{float}, Span{float}, int)"/> for the floats from
+    /// <paramref name="from"/> (a multiple of eight) to <paramref name="to"/> of each row, with the same arithmetic.
+    /// </summary>
+    internal static void VerticalStrip(ReadOnlySpan<float> ring, int rowLength, int ringRows, int first, ReadOnlySpan<float> weights, Span<float> outputs, int count, int from, int to)
+    {
+        int taps = weights.Length;
+        if (ring.Length < rowLength * ringRows || outputs.Length < rowLength * count || count < 1 || count > Block || taps + count - 1 > ringRows
+            || from < 0 || from % 8 != 0 || to > rowLength || from > to)
+        {
+            throw new ArgumentException("The ring or outputs are too short.");
+        }
+
+        int i = from;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            ref float r = ref MemoryMarshal.GetReference(ring);
+            ref float o = ref MemoryMarshal.GetReference(outputs);
+            Span<nuint> rows = stackalloc nuint[taps + count - 1];
+            for (int k = 0; k < rows.Length; k++)
+            {
+                rows[k] = (nuint)((first + k) % ringRows * rowLength);
+            }
+
+            for (; i <= to - Vector256<float>.Count; i += Vector256<float>.Count)
+            {
+                // One accumulator per output row, all in registers; output j takes ring row k with weight k − j.
+                Vector256<float> a0 = Vector256<float>.Zero, a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+                for (int k = 0; k < rows.Length; k++)
+                {
+                    Vector256<float> v = Vector256.LoadUnsafe(ref r, rows[k] + (nuint)i);
+                    AddTap(ref a0, v, weights, k, count, 0);
+                    AddTap(ref a1, v, weights, k, count, 1);
+                    AddTap(ref a2, v, weights, k, count, 2);
+                    AddTap(ref a3, v, weights, k, count, 3);
+                    AddTap(ref a4, v, weights, k, count, 4);
+                    AddTap(ref a5, v, weights, k, count, 5);
+                    AddTap(ref a6, v, weights, k, count, 6);
+                    AddTap(ref a7, v, weights, k, count, 7);
+                }
+
+                Store(a0, ref o, rowLength, i, count, 0);
+                Store(a1, ref o, rowLength, i, count, 1);
+                Store(a2, ref o, rowLength, i, count, 2);
+                Store(a3, ref o, rowLength, i, count, 3);
+                Store(a4, ref o, rowLength, i, count, 4);
+                Store(a5, ref o, rowLength, i, count, 5);
+                Store(a6, ref o, rowLength, i, count, 6);
+                Store(a7, ref o, rowLength, i, count, 7);
+            }
+        }
+        else if (Vector128.IsHardwareAccelerated)
+        {
+            ref float r = ref MemoryMarshal.GetReference(ring);
+            ref float o = ref MemoryMarshal.GetReference(outputs);
+            Span<nuint> rows = stackalloc nuint[taps + count - 1];
+            for (int k = 0; k < rows.Length; k++)
+            {
+                rows[k] = (nuint)((first + k) % ringRows * rowLength);
+            }
+
+            for (; i <= to - Vector128<float>.Count; i += Vector128<float>.Count)
+            {
+                // One accumulator per output row, all in registers; output j takes ring row k with weight k − j.
+                Vector128<float> a0 = Vector128<float>.Zero, a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+                for (int k = 0; k < rows.Length; k++)
+                {
+                    Vector128<float> v = Vector128.LoadUnsafe(ref r, rows[k] + (nuint)i);
+                    AddTap(ref a0, v, weights, k, count, 0);
+                    AddTap(ref a1, v, weights, k, count, 1);
+                    AddTap(ref a2, v, weights, k, count, 2);
+                    AddTap(ref a3, v, weights, k, count, 3);
+                    AddTap(ref a4, v, weights, k, count, 4);
+                    AddTap(ref a5, v, weights, k, count, 5);
+                    AddTap(ref a6, v, weights, k, count, 6);
+                    AddTap(ref a7, v, weights, k, count, 7);
+                }
+
+                Store(a0, ref o, rowLength, i, count, 0);
+                Store(a1, ref o, rowLength, i, count, 1);
+                Store(a2, ref o, rowLength, i, count, 2);
+                Store(a3, ref o, rowLength, i, count, 3);
+                Store(a4, ref o, rowLength, i, count, 4);
+                Store(a5, ref o, rowLength, i, count, 5);
+                Store(a6, ref o, rowLength, i, count, 6);
+                Store(a7, ref o, rowLength, i, count, 7);
+            }
+        }
+
+        // The scalar rest, as ResizeKernels.VerticalScalar sums it, up to the end of the stretch.
+        for (int j = 0; j < count; j++)
+        {
+            Span<float> output = outputs.Slice(j * rowLength, to);
+            for (int x = i; x < to; x++)
+            {
+                float sum = ring[((first + j) % ringRows * rowLength) + x] * weights[0];
+                for (int k = 1; k < taps; k++)
+                {
+                    sum += ring[((first + j + k) % ringRows * rowLength) + x] * weights[k];
+                }
+
+                output[x] = sum;
+            }
         }
     }
 
