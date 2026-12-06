@@ -268,6 +268,11 @@ Variable subsets.
   shine exponents raised without tables, the half vector from one inverse root, blocks outside a spot light's cone skipped,
   and the normals in one pass. A 2000 × 2000 spot light with a specular shine takes 9.2 ms instead of 36, a distant diffuse
   light 5.9 ms instead of 14.6. Results stay within one level of before and are the same at any thread count.
+- `Blur` with `BlurMethod.Fast` on opaque four-byte 8-bit rasters (RGBA, BGRA and the like) runs 1.5 to 1.9 times faster: both
+  sweeps keep their window sums in registers, run the three boxes one position apart and scale once at the end, and the vertical
+  sweep reads and writes whole rows with no extra plane. A 4000 × 3000 blur at σ 20 takes 55 ms instead of 101 on one thread, 12
+  ms instead of 20 on 24; at σ 60, 68 ms instead of 104. `Blur` above σ 100 takes the same path. Results stay within one level
+  of before and are the same at any thread count.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 

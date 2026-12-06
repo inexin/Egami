@@ -149,7 +149,8 @@ public class FastBlurTests
                 };
             },
             Ct);
-        Assert.Equal(PinnedHashes[$"{image}.{chain}"], Hash(result));
+        string key = $"{image}.{chain}";
+        Assert.Equal(OpaqueSweeps && OpaquePins.TryGetValue(key, out string? pin) ? pin : PinnedHashes[key], Hash(result));
     }
 
     private static readonly Dictionary<string, string> PinnedHashes = new()
@@ -162,6 +163,15 @@ public class FastBlurTests
         ["shapes.sharpen"] = "17539490832DCE75",
         ["zone.box-4"] = "6B8B1D44FC840016",
         ["zone.box-20"] = "80D1865279C5813B",
+    };
+
+    // With AVX2 and FMA, opaque four-byte rasters take the opaque sweeps from 2.5.11: within a level of the pins above.
+    private static readonly bool OpaqueSweeps = System.Runtime.Intrinsics.X86.Avx2.IsSupported && System.Runtime.Intrinsics.X86.Fma.IsSupported
+        && System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated;
+
+    private static readonly Dictionary<string, string> OpaquePins = new()
+    {
+        ["egret.blur-150"] = "FB4CFB2FF98B0DF9",
     };
 
     private static string Hash(Raster<Rgba8> raster)
