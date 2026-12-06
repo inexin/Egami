@@ -36,8 +36,8 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     private readonly float _scale;
     private readonly bool _luminance;
     private readonly BlendMode? _blend;
-    private readonly float[]? _spotPower;
-    private readonly float[]? _shinePower;
+    private readonly Exponent _spotPower;
+    private readonly Exponent _shinePower;
     private Vector3 _position;
 
     internal LightingOperation(Light light, LightingModel model, LightingOptions options)
@@ -71,8 +71,8 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         _scale = options.SurfaceScale;
         _luminance = options.Height == HeightSource.Luminance;
         _blend = options.Blend;
-        _spotPower = _kind == LightKind.Spot ? PowerTable(_exponent) : null;
-        _shinePower = _specular ? PowerTable(_shininess) : null;
+        _spotPower = new Exponent(_kind == LightKind.Spot ? _exponent : 1);
+        _shinePower = new Exponent(_specular ? _shininess : 1);
     }
 
     private enum LightKind
@@ -395,12 +395,9 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
 
     /// <summary>Lights row <paramref name="y"/> into <paramref name="map"/>: premultiplied RGBA, four floats per pixel.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private unsafe void Shade(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr)
+    private void Shade(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr)
     {
-        fixed (float* spotPower = _spotPower, shinePower = _shinePower)
-        {
-            Shade(y, heights, nxRow, nyRow, map, bytes, bgr, spotPower, shinePower);
-        }
+        Shade(y, heights, nxRow, nyRow, map, bytes, bgr, _spotPower, _shinePower);
     }
 
     /// <summary>
@@ -408,7 +405,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     /// straight into them as Rgba8 (Bgra8 when <paramref name="bgr"/>), divided by alpha and rounded as the float map would be
     /// stored.
     /// </summary>
-    private unsafe void Shade(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, float* spotPower, float* shinePower)
+    private void Shade(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
     {
         if (!Vector256.IsHardwareAccelerated && Vector128.IsHardwareAccelerated)
         {
@@ -506,61 +503,81 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     }
 
     /// <summary>
-    /// Returns x^<paramref name="e"/> at 4,096 even steps of x from 0 to 1, and a guard entry, for <see cref="Power(Vector256{float}, float*)"/>: 0^e is 0
-    /// (1 when e is 0), as the light's cone and shine have it.
+    /// An exponent of the spot light's cone or of the shine. A whole number up to 1,024 raises by repeated squaring, a handful of
+    /// multiplications; any other goes through 2^(e log2 x) (<see cref="Power(Vector256{float}, Exponent)"/>).
     /// </summary>
-    internal static float[] PowerTable(float e)
+    internal readonly struct Exponent
     {
-        // A handful of exponents are ever in use, so tables are kept by exponent and the cache simply emptied if it fills.
-        if (Powers.TryGetValue(e, out float[]? known))
+        internal Exponent(float value)
         {
-            return known;
+            Value = value;
+            Whole = value is >= 0 and <= 1024 && value == MathF.Floor(value) ? (int)value : -1;
         }
 
-        if (Powers.Count >= 64)
-        {
-            Powers.Clear();
-        }
+        /// <summary>Gets the exponent.</summary>
+        internal float Value { get; }
 
-        return Powers.GetOrAdd(e, BuildPowerTable);
+        /// <summary>Gets the exponent as a whole number, or −1 when it is not one.</summary>
+        internal int Whole { get; }
     }
 
-    private static float[] BuildPowerTable(float e)
-    {
-        float[] table = new float[PowerSteps + 2];
-        for (int i = 0; i <= PowerSteps; i++)
-        {
-            table[i] = e == 0 ? 1 : (float)Math.Pow(i / (double)PowerSteps, e);
-        }
+    // 2 / (k ln 2) for k = 1, 3, 5, 7: log2 m = (2 / ln 2) atanh t with t = (m − 1) / (m + 1), as a series in t.
+    private const float Log2C1 = 2.8853900817779268f;
+    private const float Log2C3 = 0.9617966939259756f;
+    private const float Log2C5 = 0.5770780163555854f;
+    private const float Log2C7 = 0.4121985831111324f;
+    private const float Ln2 = 0.6931471805599453f;
 
-        table[PowerSteps + 1] = table[PowerSteps];
-        return table;
-    }
-
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<float, float[]> Powers = new();
-
-    /// <summary>The steps of <see cref="PowerTable"/>: interpolating between them is within 0.03 of a level of x^e for e up to 128.</summary>
-    private const int PowerSteps = 4096;
-
-    /// <summary>x^e for each lane through a <see cref="PowerTable"/>, x clamped to 0..1, interpolated linearly between steps.</summary>
+    /// <summary>
+    /// x^e for each lane, x clamped to 0..1; 0^e is 0 (1 when e is 0). Whole exponents multiply; others take log2 from the
+    /// float's exponent bits and an atanh series on the mantissa folded into [√½, √2] (|t| ≤ 0.172, error under 1e-7), and
+    /// 2^f from its Taylor series on f in [−½, ½] (error about 1e-7): far inside a hundredth of a level.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe Vector256<float> Power(Vector256<float> x, float* table)
+    private static Vector256<float> Power(Vector256<float> x, Exponent e)
     {
-        Vector256<float> at = Vector256.Min(Vector256.Max(x, Vector256<float>.Zero), Vector256<float>.One) * PowerSteps;
-        Vector256<int> i = Vector256.ConvertToInt32(at);
-        Vector256<float> f = at - Vector256.ConvertToSingle(i), low, high;
-        if (Avx2.IsSupported)
+        Vector256<float> zero = Vector256<float>.Zero, one = Vector256<float>.One;
+        x = Vector256.Min(Vector256.Max(x, zero), one);
+        int n = e.Whole;
+        if (n >= 0)
         {
-            low = Avx2.GatherVector256(table, i, 4);
-            high = Avx2.GatherVector256(table + 1, i, 4);
-        }
-        else
-        {
-            low = Vector256.Create(table[i[0]], table[i[1]], table[i[2]], table[i[3]], table[i[4]], table[i[5]], table[i[6]], table[i[7]]);
-            high = Vector256.Create(table[i[0] + 1], table[i[1] + 1], table[i[2] + 1], table[i[3] + 1], table[i[4] + 1], table[i[5] + 1], table[i[6] + 1], table[i[7] + 1]);
+            Vector256<float> result = one;
+            while (n != 0)
+            {
+                if ((n & 1) != 0)
+                {
+                    result *= x;
+                }
+
+                n >>= 1;
+                if (n != 0)
+                {
+                    x *= x;
+                }
+            }
+
+            return result;
         }
 
-        return low + (f * (high - low));
+        Vector256<int> bits = x.AsInt32();
+        Vector256<float> m = ((bits & Vector256.Create(0x007FFFFF)) | Vector256.Create(0x3F800000)).AsSingle();
+        Vector256<float> big = Vector256.GreaterThan(m, Vector256.Create(1.41421356f));
+        m = Vector256.ConditionalSelect(big, m * 0.5f, m);
+        Vector256<float> k = Vector256.ConvertToSingle((bits >>> 23) - Vector256.Create(127)) + (big & one);
+        Vector256<float> t = (m - one) / (m + one), t2 = t * t;
+        Vector256<float> log2 = k + (t * (Vector256.Create(Log2C1) + (t2 * (Vector256.Create(Log2C3) + (t2 * (Vector256.Create(Log2C5) + (t2 * Vector256.Create(Log2C7))))))));
+        Vector256<float> y = Vector256.Max(log2 * e.Value, Vector256.Create(-126f));
+        Vector256<float> whole = Vector256.Floor(y + Vector256.Create(0.5f));
+        Vector256<float> g = (y - whole) * Ln2;
+        Vector256<float> p = Vector256.Create(1f / 720);
+        p = Vector256.Create(1f / 120) + (g * p);
+        p = Vector256.Create(1f / 24) + (g * p);
+        p = Vector256.Create(1f / 6) + (g * p);
+        p = Vector256.Create(0.5f) + (g * p);
+        p = one + (g * p);
+        p = one + (g * p);
+        Vector256<float> scale = ((Vector256.ConvertToInt32(whole) + Vector256.Create(127)) << 23).AsSingle();
+        return Vector256.ConditionalSelect(Vector256.GreaterThan(x, zero), p * scale, zero);
     }
 
     /// <summary>1 / √x for each lane: the hardware's estimate refined by one Newton step where there is one, else exactly.</summary>
@@ -622,8 +639,8 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         }
     }
 
-    /// <summary><see cref="Shade(int, ReadOnlySpan{float}, ReadOnlySpan{float}, ReadOnlySpan{float}, Span{float}, Span{byte}, bool, float*, float*)"/> four pixels at a time, for Arm64 and x86 without AVX2: the same arithmetic in each lane.</summary>
-    private unsafe void Shade4(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, float* spotPower, float* shinePower)
+    /// <summary><see cref="Shade(int, ReadOnlySpan{float}, ReadOnlySpan{float}, ReadOnlySpan{float}, Span{float}, Span{byte}, bool, Exponent, Exponent)"/> four pixels at a time, for Arm64 and x86 without AVX2: the same arithmetic in each lane.</summary>
+    private void Shade4(int y, ReadOnlySpan<float> heights, ReadOnlySpan<float> nxRow, ReadOnlySpan<float> nyRow, Span<float> map, Span<byte> bytes, bool bgr, Exponent spotPower, Exponent shinePower)
     {
         int width = map.Length / 4;
         Vector128<float> one = Vector128<float>.One, zero = Vector128<float>.Zero;
@@ -714,25 +731,52 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         }
     }
 
-    /// <summary>x^e for each lane through a <see cref="PowerTable"/>, x clamped to 0..1, interpolated linearly between steps.</summary>
+    /// <summary><see cref="Power(Vector256{float}, Exponent)"/> on four lanes, with the same arithmetic.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe Vector128<float> Power(Vector128<float> x, float* table)
+    private static Vector128<float> Power(Vector128<float> x, Exponent e)
     {
-        Vector128<float> at = Vector128.Min(Vector128.Max(x, Vector128<float>.Zero), Vector128<float>.One) * PowerSteps;
-        Vector128<int> i = Vector128.ConvertToInt32(at);
-        Vector128<float> f = at - Vector128.ConvertToSingle(i), low, high;
-        if (Avx2.IsSupported)
+        Vector128<float> zero = Vector128<float>.Zero, one = Vector128<float>.One;
+        x = Vector128.Min(Vector128.Max(x, zero), one);
+        int n = e.Whole;
+        if (n >= 0)
         {
-            low = Avx2.GatherVector128(table, i, 4);
-            high = Avx2.GatherVector128(table + 1, i, 4);
-        }
-        else
-        {
-            low = Vector128.Create(table[i[0]], table[i[1]], table[i[2]], table[i[3]]);
-            high = Vector128.Create(table[i[0] + 1], table[i[1] + 1], table[i[2] + 1], table[i[3] + 1]);
+            Vector128<float> result = one;
+            while (n != 0)
+            {
+                if ((n & 1) != 0)
+                {
+                    result *= x;
+                }
+
+                n >>= 1;
+                if (n != 0)
+                {
+                    x *= x;
+                }
+            }
+
+            return result;
         }
 
-        return low + (f * (high - low));
+        Vector128<int> bits = x.AsInt32();
+        Vector128<float> m = ((bits & Vector128.Create(0x007FFFFF)) | Vector128.Create(0x3F800000)).AsSingle();
+        Vector128<float> big = Vector128.GreaterThan(m, Vector128.Create(1.41421356f));
+        m = Vector128.ConditionalSelect(big, m * 0.5f, m);
+        Vector128<float> k = Vector128.ConvertToSingle((bits >>> 23) - Vector128.Create(127)) + (big & one);
+        Vector128<float> t = (m - one) / (m + one), t2 = t * t;
+        Vector128<float> log2 = k + (t * (Vector128.Create(Log2C1) + (t2 * (Vector128.Create(Log2C3) + (t2 * (Vector128.Create(Log2C5) + (t2 * Vector128.Create(Log2C7))))))));
+        Vector128<float> y = Vector128.Max(log2 * e.Value, Vector128.Create(-126f));
+        Vector128<float> whole = Vector128.Floor(y + Vector128.Create(0.5f));
+        Vector128<float> g = (y - whole) * Ln2;
+        Vector128<float> p = Vector128.Create(1f / 720);
+        p = Vector128.Create(1f / 120) + (g * p);
+        p = Vector128.Create(1f / 24) + (g * p);
+        p = Vector128.Create(1f / 6) + (g * p);
+        p = Vector128.Create(0.5f) + (g * p);
+        p = one + (g * p);
+        p = one + (g * p);
+        Vector128<float> scale = ((Vector128.ConvertToInt32(whole) + Vector128.Create(127)) << 23).AsSingle();
+        return Vector128.ConditionalSelect(Vector128.GreaterThan(x, zero), p * scale, zero);
     }
 
     /// <summary>1 / √x for each lane: the hardware's estimate refined by one Newton step where there is one, else exactly.</summary>
