@@ -153,6 +153,40 @@ public class FastBlurTests
         Assert.Equal(OpaqueSweeps && OpaquePins.TryGetValue(key, out string? pin) ? pin : PinnedHashes[key], Hash(result));
     }
 
+    [Theory]
+    [InlineData("late-clear", 5f, 1, "62734FF50E73B399")]
+    [InlineData("late-clear", 5f, 0, "62734FF50E73B399")]
+    [InlineData("late-clear", 20f, 1, "C60D817EF9FDD40C")]
+    [InlineData("late-clear", 20f, 0, "C60D817EF9FDD40C")]
+    [InlineData("mid-clear", 20f, 1, "3197D78F0E59A4AD")]
+    [InlineData("mid-clear", 20f, 0, "3197D78F0E59A4AD")]
+    public void BlurKeepsItsPixelsWhereOpaqueRowsTurnTranslucent(string image, float sigma, int threads, string pin)
+    {
+        // Opaque images blur only their colors until a row with transparency comes in; the bytes stay the 1.x ones. Pinned
+        // from 1.5, on the duck with a translucent patch near the bottom and the egret with one clear pixel in the middle.
+        EgamiContext context = threads == 0 ? EgamiContext.Default : EgamiContext.Default with { MaxParallelism = threads };
+        using Raster<Rgba8> source = Load(image == "late-clear" ? "duck" : "egret", context);
+        if (image == "late-clear")
+        {
+            for (int y = source.Height - 90; y < source.Height; y++)
+            {
+                Span<Rgba8> row = source.Row(y);
+                for (int x = 100; x < 300; x++)
+                {
+                    row[x] = row[x] with { A = 90 };
+                }
+            }
+        }
+        else
+        {
+            Span<Rgba8> row = source.Row(source.Height / 2);
+            row[7] = row[7] with { A = 0 };
+        }
+
+        using Raster<Rgba8> result = source.Derive(o => o.Blur(sigma), Ct);
+        Assert.Equal(pin, Hash(result));
+    }
+
     private static readonly Dictionary<string, string> PinnedHashes = new()
     {
         ["duck.blur-2"] = "98C0AD2C5C8B4F80",
