@@ -103,7 +103,14 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
         try
         {
             // Plane pixel (i, j) is canvas pixel (i − extX, j − extY), which reads the image at (i − extX − left − dx, …).
+            // With AVX2 the fast blur's first sweep reads the moved alpha as it is made, a band at a time, and writes the plane once.
             bool bytes = ShadowBytes.Supports<TPixel>();
+            if (bytes && _fast && ByteBlur.TryRun(alpha, new ShadowBytes.AlphaBands<TPixel>(source, extX + left + _dx, extY + top + _dy), bx!, by!, input.Context.MaxParallelism, input.CancellationToken))
+            {
+                ShadowBytes.Compose(alpha, source, destination, _color, _shadowOnly, extX, extY, left, top, input.Context.MaxParallelism, input.CancellationToken);
+                return;
+            }
+
             if (bytes)
             {
                 ShadowBytes.Fill(alpha, source, extX + left + _dx, extY + top + _dy, input.Context.MaxParallelism, input.CancellationToken);

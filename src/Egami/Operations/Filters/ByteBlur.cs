@@ -122,6 +122,12 @@ internal static partial class ByteBlur
     /// </summary>
     internal static void Run(PixelPlane<GrayF32> plane, BoxCascade x, BoxCascade y, int maxParallelism, CancellationToken cancellationToken)
     {
+        if (PlaneBlocks(plane))
+        {
+            RunPlaneBlocks(plane, null, x, y, maxParallelism, cancellationToken);
+            return;
+        }
+
         int width = plane.Width, height = plane.Height;
         int bands = (height + PlaneBand - 1) / PlaneBand;
         Chunks.Run(bands, (long)width * height * 4, maxParallelism, (start, end) =>
