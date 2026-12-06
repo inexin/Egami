@@ -523,7 +523,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     // |H|² is 1 where L is zero (H is then (0, 0, 1)).
                     Vector256<float> halfSquared = Vector256.ConditionalSelect(positive, two + (two * (lz * unit)), one);
                     Vector256<float> halfUnit = Vector256.ConditionalSelect(Vector256.GreaterThan(halfSquared, zero), InverseRoot(halfSquared), zero);
-                    coefficient = Power(Vector256.Max((nl + inverse) * halfUnit, zero), shinePower);
+                    coefficient = Power(Vector256.MaxNative((nl + inverse) * halfUnit, zero), shinePower);
                 }
                 else
                 {
@@ -532,17 +532,17 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
             }
             else if (TSpecular.On)
             {
-                coefficient = Power(Vector256.Max(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
+                coefficient = Power(Vector256.MaxNative(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
             }
             else
             {
                 coefficient = ((nX * dirX) + (nY * dirY) + dirZ) * inverse;
             }
 
-            r = Vector256.Min(Vector256.Max(coefficient * r, zero), one);
-            g = Vector256.Min(Vector256.Max(coefficient * g, zero), one);
-            b = Vector256.Min(Vector256.Max(coefficient * b, zero), one);
-            Vector256<float> a = TSpecular.On ? Vector256.Max(Vector256.Max(r, g), b) : one;
+            r = Vector256.MinNative(Vector256.MaxNative(coefficient * r, zero), one);
+            g = Vector256.MinNative(Vector256.MaxNative(coefficient * g, zero), one);
+            b = Vector256.MinNative(Vector256.MaxNative(coefficient * b, zero), one);
+            Vector256<float> a = TSpecular.On ? Vector256.MaxNative(Vector256.MaxNative(r, g), b) : one;
             int count = Math.Min(8, width - x0);
             if (toBytes)
             {
@@ -623,7 +623,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                     // |H|² is 1 where L is zero (H is then (0, 0, 1)).
                     Vector128<float> halfSquared = Vector128.ConditionalSelect(positive, two + (two * (lz * unit)), one);
                     Vector128<float> halfUnit = Vector128.ConditionalSelect(Vector128.GreaterThan(halfSquared, zero), InverseRoot(halfSquared), zero);
-                    coefficient = Power(Vector128.Max((nl + inverse) * halfUnit, zero), shinePower);
+                    coefficient = Power(Vector128.MaxNative((nl + inverse) * halfUnit, zero), shinePower);
                 }
                 else
                 {
@@ -632,17 +632,17 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
             }
             else if (TSpecular.On)
             {
-                coefficient = Power(Vector128.Max(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
+                coefficient = Power(Vector128.MaxNative(((nX * hx) + (nY * hy) + hz) * inverse, zero), shinePower);
             }
             else
             {
                 coefficient = ((nX * dirX) + (nY * dirY) + dirZ) * inverse;
             }
 
-            r = Vector128.Min(Vector128.Max(coefficient * r, zero), one);
-            g = Vector128.Min(Vector128.Max(coefficient * g, zero), one);
-            b = Vector128.Min(Vector128.Max(coefficient * b, zero), one);
-            Vector128<float> a = TSpecular.On ? Vector128.Max(Vector128.Max(r, g), b) : one;
+            r = Vector128.MinNative(Vector128.MaxNative(coefficient * r, zero), one);
+            g = Vector128.MinNative(Vector128.MaxNative(coefficient * g, zero), one);
+            b = Vector128.MinNative(Vector128.MaxNative(coefficient * b, zero), one);
+            Vector128<float> a = TSpecular.On ? Vector128.MaxNative(Vector128.MaxNative(r, g), b) : one;
             int count = Math.Min(4, width - x0);
             if (toBytes)
             {
@@ -700,7 +700,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     private static Vector256<float> Power(Vector256<float> x, Exponent e)
     {
         Vector256<float> zero = Vector256<float>.Zero, one = Vector256<float>.One;
-        x = Vector256.Min(Vector256.Max(x, zero), one);
+        x = Vector256.MinNative(Vector256.MaxNative(x, zero), one);
         int n = e.Whole;
         if (n >= 0)
         {
@@ -729,7 +729,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         Vector256<float> k = Vector256.ConvertToSingle((bits >>> 23) - Vector256.Create(127)) + (big & one);
         Vector256<float> t = (m - one) / (m + one), t2 = t * t;
         Vector256<float> log2 = k + (t * (Vector256.Create(Log2C1) + (t2 * (Vector256.Create(Log2C3) + (t2 * (Vector256.Create(Log2C5) + (t2 * Vector256.Create(Log2C7))))))));
-        Vector256<float> y = Vector256.Max(log2 * e.Value, Vector256.Create(-126f));
+        Vector256<float> y = Vector256.MaxNative(log2 * e.Value, Vector256.Create(-126f));
         Vector256<float> whole = Vector256.Floor(y + Vector256.Create(0.5f));
         Vector256<float> g = (y - whole) * Ln2;
         Vector256<float> p = Vector256.Create(1f / 720);
@@ -739,7 +739,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         p = Vector256.Create(0.5f) + (g * p);
         p = one + (g * p);
         p = one + (g * p);
-        Vector256<float> scale = ((Vector256.ConvertToInt32(whole) + Vector256.Create(127)) << 23).AsSingle();
+        Vector256<float> scale = ((Vector256.ConvertToInt32Native(whole) + Vector256.Create(127)) << 23).AsSingle();
         return Vector256.ConditionalSelect(Vector256.GreaterThan(x, zero), p * scale, zero);
     }
 
@@ -769,15 +769,15 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         {
             // A diffuse map is opaque: its colors are stored as they are, clamped.
             pixel = Vector256.Create(255 << 24);
-            pixel |= Vector256.ConvertToInt32((Vector256.Min(Vector256.Max(c0, zero), one) * scale) + half);
-            pixel |= Vector256.ConvertToInt32((Vector256.Min(Vector256.Max(c1, zero), one) * scale) + half) << 8;
-            pixel |= Vector256.ConvertToInt32((Vector256.Min(Vector256.Max(c2, zero), one) * scale) + half) << 16;
+            pixel |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(c0, zero), one) * scale) + half);
+            pixel |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(c1, zero), one) * scale) + half) << 8;
+            pixel |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(c2, zero), one) * scale) + half) << 16;
         }
         else
         {
             // One division for the three colors.
             Vector256<float> positive = Vector256.GreaterThan(a, zero), inverse = one / a;
-            pixel = Vector256.ConvertToInt32((Vector256.Min(Vector256.Max(a, zero), one) * scale) + half) << 24;
+            pixel = Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(a, zero), one) * scale) + half) << 24;
             pixel |= Channel(c0, inverse, positive);
             pixel |= Channel(c1, inverse, positive) << 8;
             pixel |= Channel(c2, inverse, positive) << 16;
@@ -797,8 +797,8 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
 
         static Vector256<int> Channel(Vector256<float> c, Vector256<float> inverse, Vector256<float> positive)
         {
-            Vector256<float> v = Vector256.ConditionalSelect(positive, Vector256.Min(Vector256.Max(c * inverse, Vector256<float>.Zero), Vector256<float>.One), Vector256<float>.Zero);
-            return Vector256.ConvertToInt32((v * Vector256.Create(255f)) + Vector256.Create(0.5f));
+            Vector256<float> v = Vector256.ConditionalSelect(positive, Vector256.MinNative(Vector256.MaxNative(c * inverse, Vector256<float>.Zero), Vector256<float>.One), Vector256<float>.Zero);
+            return Vector256.ConvertToInt32Native((v * Vector256.Create(255f)) + Vector256.Create(0.5f));
         }
     }
 
@@ -807,7 +807,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
     private static Vector128<float> Power(Vector128<float> x, Exponent e)
     {
         Vector128<float> zero = Vector128<float>.Zero, one = Vector128<float>.One;
-        x = Vector128.Min(Vector128.Max(x, zero), one);
+        x = Vector128.MinNative(Vector128.MaxNative(x, zero), one);
         int n = e.Whole;
         if (n >= 0)
         {
@@ -836,7 +836,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         Vector128<float> k = Vector128.ConvertToSingle((bits >>> 23) - Vector128.Create(127)) + (big & one);
         Vector128<float> t = (m - one) / (m + one), t2 = t * t;
         Vector128<float> log2 = k + (t * (Vector128.Create(Log2C1) + (t2 * (Vector128.Create(Log2C3) + (t2 * (Vector128.Create(Log2C5) + (t2 * Vector128.Create(Log2C7))))))));
-        Vector128<float> y = Vector128.Max(log2 * e.Value, Vector128.Create(-126f));
+        Vector128<float> y = Vector128.MaxNative(log2 * e.Value, Vector128.Create(-126f));
         Vector128<float> whole = Vector128.Floor(y + Vector128.Create(0.5f));
         Vector128<float> g = (y - whole) * Ln2;
         Vector128<float> p = Vector128.Create(1f / 720);
@@ -846,7 +846,7 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         p = Vector128.Create(0.5f) + (g * p);
         p = one + (g * p);
         p = one + (g * p);
-        Vector128<float> scale = ((Vector128.ConvertToInt32(whole) + Vector128.Create(127)) << 23).AsSingle();
+        Vector128<float> scale = ((Vector128.ConvertToInt32Native(whole) + Vector128.Create(127)) << 23).AsSingle();
         return Vector128.ConditionalSelect(Vector128.GreaterThan(x, zero), p * scale, zero);
     }
 
@@ -877,15 +877,15 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
         {
             // A diffuse map is opaque: its colors are stored as they are, clamped.
             pixel = Vector128.Create(255 << 24);
-            pixel |= Vector128.ConvertToInt32((Vector128.Min(Vector128.Max(c0, zero), one) * scale) + half);
-            pixel |= Vector128.ConvertToInt32((Vector128.Min(Vector128.Max(c1, zero), one) * scale) + half) << 8;
-            pixel |= Vector128.ConvertToInt32((Vector128.Min(Vector128.Max(c2, zero), one) * scale) + half) << 16;
+            pixel |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(c0, zero), one) * scale) + half);
+            pixel |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(c1, zero), one) * scale) + half) << 8;
+            pixel |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(c2, zero), one) * scale) + half) << 16;
         }
         else
         {
             // One division for the three colors.
             Vector128<float> positive = Vector128.GreaterThan(a, zero), inverse = one / a;
-            pixel = Vector128.ConvertToInt32((Vector128.Min(Vector128.Max(a, zero), one) * scale) + half) << 24;
+            pixel = Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(a, zero), one) * scale) + half) << 24;
             pixel |= Channel(c0, inverse, positive);
             pixel |= Channel(c1, inverse, positive) << 8;
             pixel |= Channel(c2, inverse, positive) << 16;
@@ -905,8 +905,8 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
 
         static Vector128<int> Channel(Vector128<float> c, Vector128<float> inverse, Vector128<float> positive)
         {
-            Vector128<float> v = Vector128.ConditionalSelect(positive, Vector128.Min(Vector128.Max(c * inverse, Vector128<float>.Zero), Vector128<float>.One), Vector128<float>.Zero);
-            return Vector128.ConvertToInt32((v * Vector128.Create(255f)) + Vector128.Create(0.5f));
+            Vector128<float> v = Vector128.ConditionalSelect(positive, Vector128.MinNative(Vector128.MaxNative(c * inverse, Vector128<float>.Zero), Vector128<float>.One), Vector128<float>.Zero);
+            return Vector128.ConvertToInt32Native((v * Vector128.Create(255f)) + Vector128.Create(0.5f));
         }
     }
 }
