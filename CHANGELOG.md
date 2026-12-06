@@ -277,6 +277,10 @@ Variable subsets.
   blurred by the same register sweeps, read as it is moved instead of from a separate pass, with bands and rows that stay clear
   skipped. A 1000 × 1000 logo's shadow at σ 10 takes 2.8 ms instead of 5.4 on one thread, 0.9 ms instead of 1.5 on 24; at σ 30,
   3.9 ms instead of 7.7. Results stay within one level of before and are the same at any thread count.
+- The exact `Blur` gives the same bytes faster. Opaque 8-bit RGBA and BGRA images blur their three colors alone, a quarter less
+  arithmetic, and on several threads kernels from about σ 7 work through their rows in runs, strip by strip, so the threads no
+  longer wait on memory. A 4000 × 3000 photo at σ 20 takes 406 ms instead of 510 on one thread and 70 ms instead of 197 on 24;
+  at σ 5, 138 ms instead of 155 and 22 ms instead of 34.
 
 ## Egami.Formats.Extended 1.6.0 (unreleased)
 
