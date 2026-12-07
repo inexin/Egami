@@ -63,3 +63,5 @@ Egami.Video.VideoWriterOptions.Orientation.get -> Egami.Metadata.ImageOrientatio
 Egami.Video.VideoWriterOptions.Orientation.init -> void
 Egami.Video.VideoTracing
 const Egami.Video.VideoTracing.SourceName = "Egami.Video" -> string!
+Egami.Video.Codecs.VideoDecoderOptions.LowDelay.get -> bool
+Egami.Video.Codecs.VideoDecoderOptions.LowDelay.init -> void

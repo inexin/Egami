@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Intrinsics;
 
 using Egami.Colors;
+using Egami.FrameThreads;
 using Egami.Pixels;
 using Egami.Video.Codecs.H264;
 
@@ -11,7 +12,11 @@ namespace Egami.Video.Codecs;
 /// The H.264 codec adapter: the send and receive loop over <see cref="H264Decoder"/>. Packets are access units, length-prefixed
 /// after an avcC record (MP4, Matroska) or Annex B (raw streams, AVI, MPEG-TS). Frames come out in output order, which B-frames
 /// make different from decode order, so each frame takes the smallest packet timestamp still waiting. Frames come out at their
-/// cropped size, as YuvRaster&lt;byte&gt; at 8 bits and YuvRaster&lt;ushort&gt; above.
+/// cropped size, as YuvRaster&lt;byte&gt; at 8 bits and YuvRaster&lt;ushort&gt; above. With frame threads (the default where
+/// <see cref="EgamiContext.MaxParallelism"/> is above 1, unless <see cref="VideoDecoderOptions.LowDelay"/>) a frame the decoder
+/// outputs may still be decoding: it waits, in output order, until it is whole and is copied then, so frames come out a few
+/// packets later. A broken picture's error in Throw mode is raised when its frame comes out, and Skip mode drops a frame its
+/// worker found broken then.
 /// </summary>
 internal sealed class H264VideoDecoder : IVideoDecoder
 {
@@ -20,6 +25,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
     private readonly DecodeErrorMode _errors;
     private readonly H264Decoder _decoder;
     private readonly Queue<YuvVideoFrame> _ready = new();
+    private readonly FrameOutputQueue<(H264Picture Picture, MediaTime Time, MediaTime? Duration)> _decoding = new();
     private readonly PriorityQueue<(MediaTime Time, MediaTime? Duration), MediaTime> _times = new();
     private DiagnosticReporter? _diagnostics;
     private HdrMetadata? _hdr;
@@ -37,7 +43,9 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         _decoder = new H264Decoder(_egami.Limits, _errors)
         {
             MaxParallelism = Math.Max(1, _egami.MaxParallelism),
-            Report = (id, message) => Report(DiagnosticLevel.Warning, id, message),
+            FrameThreads = H264Decoder.DefaultFrameThreads(_egami.MaxParallelism, options.LowDelay),
+            Packet = _packet,
+            Report = (id, message, packet) => Report(DiagnosticLevel.Warning, id, message, packet),
         };
         _hdr = track.Hdr;
         if (!track.CodecPrivate.IsEmpty)
@@ -51,7 +59,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
             }
             catch (CorruptDataException e)
             {
-                Report(DiagnosticLevel.Warning, "H264.CorruptFrame", $"The track's avcC record cannot be read ({e.Message}).");
+                Report(DiagnosticLevel.Warning, "H264.CorruptFrame", $"The track's avcC record cannot be read ({e.Message}).", _packet);
                 if (_errors == DecodeErrorMode.Throw)
                 {
                     throw;
@@ -68,6 +76,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         ArgumentNullException.ThrowIfNull(packet);
         ObjectDisposedException.ThrowIf(_disposed, this);
         _packet++;
+        _decoder.Packet = _packet;
         int started = _decoder.PicturesStarted;
         try
         {
@@ -75,7 +84,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         }
         catch (CorruptDataException e) when (_errors != DecodeErrorMode.Throw)
         {
-            Report(DiagnosticLevel.Warning, "H264.CorruptFrame", $"Packet {_packet} cannot be decoded ({e.Message}).");
+            Report(DiagnosticLevel.Warning, "H264.CorruptFrame", $"Packet {_packet} cannot be decoded ({e.Message}).", _packet);
         }
         finally
         {
@@ -85,6 +94,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
             }
         }
 
+        _decoder.CollectFinished();
         TakeOutput();
     }
 
@@ -92,11 +102,28 @@ internal sealed class H264VideoDecoder : IVideoDecoder
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _decoder.Flush();
+        _decoder.CollectFinished();
         TakeOutput();
         _times.Clear();
+        Copy(wait: true);
     }
 
-    public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame) => _ready.TryDequeue(out frame);
+    public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame)
+    {
+        if (_ready.TryDequeue(out frame))
+        {
+            return true;
+        }
+
+        if (_decoding.Count == 0 || _disposed)
+        {
+            return false;
+        }
+
+        _decoder.CollectFinished();
+        Copy(wait: false);
+        return _ready.TryDequeue(out frame);
+    }
 
     public void Reset()
     {
@@ -106,6 +133,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         }
 
         _decoder.Reset();
+        _decoding.Clear(static entry => entry.Picture.UseCount--);
         _times.Clear();
     }
 
@@ -122,6 +150,8 @@ internal sealed class H264VideoDecoder : IVideoDecoder
             frame.Dispose();
         }
 
+        _decoder.Close();
+        _decoding.Clear(static entry => entry.Picture.UseCount--);
         _diagnostics?.Dispose();
     }
 
@@ -159,6 +189,14 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         foreach (H264Picture picture in _decoder.Output)
         {
             (MediaTime time, MediaTime? duration) = _times.TryDequeue(out var t, out _) ? t : (MediaTime.Zero, null);
+            if (picture.Progress is { } progress)
+            {
+                // Decoding on frame workers: kept, in output order, until it is whole.
+                picture.UseCount++;
+                _decoding.Enqueue((picture, time, duration), progress);
+                continue;
+            }
+
             if (picture.Sei?.Hdr is { } hdr)
             {
                 _hdr = hdr;
@@ -168,6 +206,45 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         }
 
         _decoder.Output.Clear();
+        if (_decoding.Count > 0)
+        {
+            Copy(wait: false);
+        }
+    }
+
+    /// <summary>Copies out the frames decoded on frame workers that are whole, in output order; all of them with <paramref name="wait"/>.</summary>
+    private void Copy(bool wait)
+    {
+        while (_decoding.TryDequeue(wait, out (H264Picture Picture, MediaTime Time, MediaTime? Duration) entry))
+        {
+            H264Picture picture = entry.Picture;
+            picture.UseCount--;
+            Exception? error = picture.Error;
+            picture.Error = null;
+            if (picture.Damaged && _errors == DecodeErrorMode.Skip)
+            {
+                // A worker found it broken: Skip mode drops it, as the decoder drops a frame it knows is broken when it stores it.
+                if (error is null or CorruptDataException)
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                if (picture.Sei?.Hdr is { } hdr)
+                {
+                    _hdr = hdr;
+                }
+
+                _ready.Enqueue(MakeFrame(picture, entry.Time, entry.Duration));
+            }
+
+            if (error is not null && (_errors == DecodeErrorMode.Throw || error is not CorruptDataException))
+            {
+                // Raised as the frame comes out; the frame itself comes from the next TryReceive, as without frame threads.
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+            }
+        }
     }
 
     private YuvVideoFrame MakeFrame(H264Picture picture, MediaTime time, MediaTime? duration)
@@ -260,7 +337,7 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         }
     }
 
-    private void Report(DiagnosticLevel level, string id, string message)
+    private void Report(DiagnosticLevel level, string id, string message, int packet)
     {
         if (_egami.Diagnostics is null)
         {
@@ -268,6 +345,6 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         }
 
         _diagnostics ??= _egami.StartDiagnostics();
-        _diagnostics.Report(level, id, message, frame: _packet);
+        _diagnostics.Report(level, id, message, frame: packet);
     }
 }

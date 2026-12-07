@@ -324,9 +324,13 @@ internal sealed class CabacEngine
         return 0;
     }
 
-    /// <summary>Reads raw bits from the byte position (pcm_sample after a terminating pcm_flag), most significant first.</summary>
-    internal sealed class RawReader(byte[] data, int position)
+    /// <summary>
+    /// Reads raw bits from the byte position (pcm_sample after a terminating pcm_flag), most significant first. Bits past
+    /// <paramref name="end"/> (the data's end, when the buffer is longer) read as zeros.
+    /// </summary>
+    internal sealed class RawReader(byte[] data, int position, int end = int.MaxValue)
     {
+        private readonly int _limit = Math.Min(end, data.Length);
         private long _bit = (long)position * 8;
 
         internal int Read(int n)
@@ -335,7 +339,7 @@ internal sealed class CabacEngine
             for (int i = 0; i < n; i++)
             {
                 int index = (int)(_bit >> 3);
-                int b = index < data.Length ? (data[index] >> (7 - (int)(_bit & 7))) & 1 : 0;
+                int b = index < _limit ? (data[index] >> (7 - (int)(_bit & 7))) & 1 : 0;
                 value = (value << 1) | b;
                 _bit++;
             }

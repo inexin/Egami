@@ -945,6 +945,18 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
 
 An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
+- **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
+  fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
+  picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
+  reference pictures that its motion vectors reach. The frames are the same, byte for byte, at any thread count, and come out
+  in the same order; an error in Throw mode is raised when its frame comes out. A single-slice 1080p stream decodes about 7
+  times faster on 24 threads than on one (16.2 to 2.3 ms a frame). `VideoDecoderOptions.LowDelay` turns frame threads off, so
+  each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
+  no code of theirs was read.
+- **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
+  that breaks part way is filled from the frame before like the missing ones, an I_PCM macroblock that runs past a CABAC
+  slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and the picture
+  decoded last is not reused while it may stand in for a missing one. Valid streams decode as before.
 - Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
   `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
   `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`
