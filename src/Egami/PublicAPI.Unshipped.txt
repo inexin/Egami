@@ -49,6 +49,21 @@ Egami.Formats.Eps.EpsPreviewKind.Tiff = 1 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Eps.EpsPreviewKind.Wmf = 2 -> Egami.Formats.Eps.EpsPreviewKind
 Egami.Formats.Jxl.JxlWriterOptions.GainMap.get -> Egami.Colors.GainMapOptions?
 Egami.Formats.Jxl.JxlWriterOptions.GainMap.init -> void
+Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.Float32 = 6 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.Int16 = 3 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.Int32 = 5 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.Int8 = 1 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.UInt16 = 2 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.UInt32 = 4 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffBandType.UInt8 = 0 -> Egami.Formats.Tiff.TiffBandType
+Egami.Formats.Tiff.TiffDetails.BandCount.get -> int
+Egami.Formats.Tiff.TiffDetails.BandCount.set -> void
+Egami.Formats.Tiff.TiffImage
+static Egami.Formats.Tiff.TiffImage.ReadBand(string! path, int band, Egami.Formats.ReaderOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Raster<Egami.Pixels.GrayF32>!
+static Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream! stream, int band, Egami.Formats.ReaderOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Raster<Egami.Pixels.GrayF32>!
+static Egami.Formats.Tiff.TiffImage.WriteBands(string! path, System.Collections.Generic.IReadOnlyList<Egami.Raster<Egami.Pixels.GrayF32>!>! bands, Egami.Formats.Tiff.TiffBandType? type = null, Egami.Formats.Tiff.TiffWriterOptions? options = null, Egami.EgamiContext? context = null) -> void
+static Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream! stream, System.Collections.Generic.IReadOnlyList<Egami.Raster<Egami.Pixels.GrayF32>!>! bands, Egami.Formats.Tiff.TiffBandType? type = null, Egami.Formats.Tiff.TiffWriterOptions? options = null, Egami.EgamiContext? context = null) -> void
 Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.get -> float?
 Egami.Formats.Tiff.TiffWriterOptions.JxlDistance.init -> void
 Egami.Formats.Tiff.TiffWriterOptions.JxlEffort.get -> int

@@ -265,6 +265,77 @@ public class Tiff
     }
 
     [Fact]
+    public void Bands()
+    {
+        using SampleFiles files = new();
+        using (Raster<GrayF32> b4 = Raster.Create(64, 64, new GrayF32(1200)))
+        using (Raster<GrayF32> b8 = Raster.Create(64, 64, new GrayF32(3600)))
+        {
+            b4.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 10, -10), GeoCrs.FromEpsg(32633));
+            TiffImage.WriteBands("scene.tif", [b4, b8], TiffBandType.UInt16);
+        }
+
+        #region tiff-bands
+        // A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+        using Raster scene = Raster.Load("scene.tif");
+        TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+        Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+        using Raster<GrayF32> red = TiffImage.ReadBand("scene.tif", 0);
+        using Raster<GrayF32> nir = TiffImage.ReadBand("scene.tif", 1);
+
+        // Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+        using Raster<GrayF32> ndvi = Raster.Create<GrayF32>(red.Width, red.Height);
+        for (int y = 0; y < ndvi.Height; y++)
+        {
+            Span<GrayF32> r = red.Row(y);
+            Span<GrayF32> n = nir.Row(y);
+            Span<GrayF32> v = ndvi.Row(y);
+            for (int x = 0; x < v.Length; x++)
+            {
+                v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+            }
+        }
+
+        ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+        TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+        // With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+        TiffImage.WriteBands("copy.tif", [red, nir]);
+        #endregion
+
+        Assert.Equal(2, details.BandCount);
+        Assert.Equal(3600, nir.Row(10)[10].L);
+        using Raster<GrayF32> back = TiffImage.ReadBand("ndvi.tif", 0);
+        Assert.Equal(0.5f, back.Row(0)[0].L);
+        Assert.NotNull(back.Metadata.GeoReference);
+        using Raster copy = Raster.Load("copy.tif");
+        Assert.Equal(16, ((TiffDetails)copy.Metadata.FormatDetails!).BitsPerSample);
+    }
+
+    [Fact]
+    public void SignedSamples()
+    {
+        using SampleFiles files = new();
+        using (Raster<GrayF32> made = Raster.Create(16, 16, new GrayF32(-12)))
+        {
+            TiffImage.WriteBands("dem16.tif", [made], TiffBandType.Int16);
+        }
+
+        #region tiff-signed
+        // Load offsets signed samples so 0 is the middle value; Save offsets them back and writes them signed again.
+        using Raster dem = Raster.Load("dem16.tif");
+        dem.Save("dem-copy.tif");
+
+        // ReadBand gives the heights themselves: -12 m reads as -12.
+        using Raster<GrayF32> heights = TiffImage.ReadBand("dem-copy.tif", 0);
+        Console.WriteLine($"{heights.Row(0)[0].L} m");
+        #endregion
+
+        Assert.Equal(-12, heights.Row(0)[0].L);
+        Assert.Equal(TiffSampleFormat.SignedInteger, ((TiffDetails)heights.Metadata.FormatDetails!).SampleFormat);
+    }
+
+    [Fact]
     public void GeoTiffOperations()
     {
         using SampleFiles files = new();

@@ -57,7 +57,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
-        using TiffImage image = TiffImage.Open(input, options);
+        using TiffContainer image = TiffContainer.Open(input, options);
         (int index, int sub) = image.PageToLoad(options);
         TiffPage page = image.Page(index, sub);
         input.Limits.CheckFrameSize(page.Width, page.Height);
@@ -84,7 +84,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        using TiffImage image = TiffImage.Open(input, options);
+        using TiffContainer image = TiffContainer.Open(input, options);
         (int index, int sub) = image.PageToLoad(options);
         TiffPage page = image.Page(index, sub);
         return ReadPage<TPixel>(input, image, page, options);
@@ -92,14 +92,14 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
 
     public Raster Read(EgamiInput input, ReaderOptions options)
     {
-        using TiffImage image = TiffImage.Open(input, options);
+        using TiffContainer image = TiffContainer.Open(input, options);
         (int index, int sub) = image.PageToLoad(options);
         TiffPage page = image.Page(index, sub);
         return page.WithNaturalType(new NaturalRead(input, image, page, options));
     }
 
     /// <summary>Decodes a page into a new raster of <typeparamref name="TPixel"/>.</summary>
-    internal static Raster<TPixel> ReadPage<TPixel>(EgamiInput input, TiffImage image, TiffPage page, ReaderOptions options)
+    internal static Raster<TPixel> ReadPage<TPixel>(EgamiInput input, TiffContainer image, TiffPage page, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         input.Limits.CheckFrameSize(page.Width, page.Height);
@@ -126,7 +126,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
 
     public RowSource Open(EgamiInput input, ReaderOptions options)
     {
-        TiffImage image = TiffImage.Open(input, options);
+        TiffContainer image = TiffContainer.Open(input, options);
         try
         {
             (int index, int sub) = image.PageToLoad(options);
@@ -148,7 +148,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
 
     public IReadOnlyList<ReaderOptions> Images(EgamiInput input, ReaderOptions options)
     {
-        using TiffImage image = TiffImage.Open(input, options);
+        using TiffContainer image = TiffContainer.Open(input, options);
         TiffReaderOptions tiff = options as TiffReaderOptions ?? new TiffReaderOptions
         {
             Recovery = options.Recovery,
@@ -161,7 +161,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
         return [.. image.Images(options).Select(d => tiff with { Directory = d })];
     }
 
-    private sealed class OpenRows(EgamiInput input, TiffImage image, TiffPage page, ReaderOptions options, bool ownsInput, Pyramid? pyramid = null)
+    private sealed class OpenRows(EgamiInput input, TiffContainer image, TiffPage page, ReaderOptions options, bool ownsInput, Pyramid? pyramid = null)
         : INaturalTypeVisitor<RowSource>
     {
         public RowSource Visit<TPixel>()
@@ -171,7 +171,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
         }
     }
 
-    private sealed class NaturalRead(EgamiInput input, TiffImage image, TiffPage page, ReaderOptions options) : INaturalTypeVisitor<Raster>
+    private sealed class NaturalRead(EgamiInput input, TiffContainer image, TiffPage page, ReaderOptions options) : INaturalTypeVisitor<Raster>
     {
         public Raster Visit<TPixel>()
             where TPixel : unmanaged, IPixelType<TPixel>

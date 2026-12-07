@@ -231,6 +231,9 @@ internal enum TiffStore
     Cmyk16,
     PremulRgba8,
     PremulRgbaF32,
+
+    /// <summary>Gray bands of any count, written by <see cref="TiffImage"/>'s WriteBands from rows it stores itself.</summary>
+    Bands,
 }
 
 /// <summary>The choices for one page: what its samples are, how they are compressed, and how they are laid out.</summary>
@@ -429,6 +432,12 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             lossless = tiff.JxlDistance is null;
         }
 
+        if (format == 1 && Signed(source, store, bits, compression))
+        {
+            // A page loaded from signed samples was offset so 0 is the middle value; it is written signed again.
+            format = 2;
+        }
+
         int predictor = 1;
         if (compression is TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma && bits >= 8 && store != TiffStore.Palette)
         {
@@ -451,6 +460,17 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             Lossless = lossless,
         };
     }
+
+    /// <summary>
+    /// Returns whether a page is written with signed samples: its TIFF source had signed 8 or 16-bit gray, RGB or CMYK samples of
+    /// the stored depth, and the compression keeps samples exactly. Lossy, palette and 1-bit pages are written unsigned.
+    /// </summary>
+    private static bool Signed(TiffDetails? source, TiffStore store, int bits, int compression) =>
+        source is { SampleFormat: TiffSampleFormat.SignedInteger, Photometric: TiffPhotometric.BlackIsZero or TiffPhotometric.Rgb or TiffPhotometric.Separated }
+        && source.BitsPerSample == bits && bits is 8 or 16
+        && store is TiffStore.Gray8 or TiffStore.GrayAlpha8 or TiffStore.Gray16 or TiffStore.GrayAlpha16 or TiffStore.Rgb8 or TiffStore.Rgba8
+            or TiffStore.Rgb16 or TiffStore.Rgba16 or TiffStore.Cmyk8 or TiffStore.Cmyk16
+        && compression is TiffCodes.None or TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma or TiffCodes.PackBits;
 
     /// <summary>
     /// Returns a TIFF source's compression when the writer can write it and the options leave it, else Deflate. JPEG, WebP and

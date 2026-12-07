@@ -1,284 +1,149 @@
-using Egami.Metadata;
+using Egami.Pixels;
 
 namespace Egami.Formats.Tiff;
 
 /// <summary>
-/// An open TIFF file: its source, header and chain of IFDs, read once. Pages are found by walking the chain, which reads only
-/// each IFD's entries, never pixels.
+/// Reads and writes the bands of a multi-band TIFF, such as a GeoTIFF of several spectral bands, an elevation model of signed
+/// samples or any page whose samples are data rather than color: one gray raster for each band, holding the values as stored.
 /// </summary>
-internal sealed class TiffImage : IDisposable
+/// <example>
+/// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-bands"/>
+/// </example>
+public static class TiffImage
 {
-    private readonly List<TiffIfd> _chain = [];
-
-    private TiffImage(TiffSource source, TiffFile file, bool strict)
+    /// <summary>
+    /// Reads one band, one sample of every pixel, of the page Load reads into a gray raster: the values as stored, not scaled, so a
+    /// signed 16-bit -12 reads as -12.0 and an 8-bit 200 as 200.0. Floats are read as they are (64-bit ones narrowed to 32-bit);
+    /// 32-bit integers above 2²⁴ in magnitude round to the nearest float. The raster carries the page's metadata, its
+    /// <see cref="Metadata.GeoReference"/> and <see cref="TiffDetails"/> included, so saving it keeps its place.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="band">The band, 0 for the first (GDAL's band 1), up to <see cref="TiffDetails.BandCount"/> − 1.</param>
+    /// <param name="options">The page to read (<see cref="TiffReaderOptions.Page"/>) and the general options; the region and minimum size are ignored.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>The band's values. The caller must dispose it.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The page has no band <paramref name="band"/>, or the file has no such page.</exception>
+    /// <exception cref="NotSupportedException">The page's strips or tiles are JPEG, WebP or JPEG XL streams, subsampled YCbCr or SGILog, whose samples are not stored as values.</exception>
+    /// <exception cref="CorruptDataException">The data breaks the format's rules, including data of another format.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-bands"/>
+    /// </example>
+    public static Raster<GrayF32> ReadBand(string path, int band, ReaderOptions? options = null, EgamiContext? context = null)
     {
-        Source = source;
-        File = file;
-        Strict = strict;
+        ArgumentNullException.ThrowIfNull(path);
+        using FileStream stream = File.OpenRead(path);
+        return ReadBand(stream, band, options, context);
     }
 
-    public TiffSource Source { get; }
-
-    public TiffFile File { get; }
-
-    public bool Strict { get; }
-
-    /// <summary>Gets every IFD of the main chain, in order.</summary>
-    public IReadOnlyList<TiffIfd> Chain => _chain;
-
-    /// <summary>Gets the warnings walking the chain gave.</summary>
-    public WarningList Warnings { get; } = new();
-
-    /// <summary>Opens the file and walks its chain of IFDs, checking each offset against the file and against a loop.</summary>
-    public static TiffImage Open(EgamiInput input, ReaderOptions options)
+    /// <summary>Reads one band from a stream; see <see cref="ReadBand(string, int, ReaderOptions?, EgamiContext?)"/>.</summary>
+    /// <param name="stream">The file's data, from its start.</param>
+    /// <param name="band">The band, 0 for the first (GDAL's band 1), up to <see cref="TiffDetails.BandCount"/> − 1.</param>
+    /// <param name="options">The page to read (<see cref="TiffReaderOptions.Page"/>) and the general options; the region and minimum size are ignored.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>The band's values. The caller must dispose it.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The page has no band <paramref name="band"/>, or the file has no such page.</exception>
+    /// <exception cref="NotSupportedException">The page's strips or tiles are JPEG, WebP or JPEG XL streams, subsampled YCbCr or SGILog, whose samples are not stored as values.</exception>
+    /// <exception cref="CorruptDataException">The data breaks the format's rules, including data of another format.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-bands"/>
+    /// </example>
+    public static Raster<GrayF32> ReadBand(Stream stream, int band, ReaderOptions? options = null, EgamiContext? context = null)
     {
-        TiffSource source = TiffSource.Open(input);
-        try
-        {
-            bool strict = options.Recovery == RecoveryMode.Strict;
-            TiffImage image = new(source, TiffFile.Open(source, input), strict);
-            image.Walk();
-            return image;
-        }
-        catch
-        {
-            source.Dispose();
-            throw;
-        }
-    }
-
-    private void Walk()
-    {
-        HashSet<long> seen = [];
-        long offset = File.FirstIfd;
-        long limit = File.Input.Limits.MaxFrames;
-        while (offset != 0)
-        {
-            if (!seen.Add(offset))
-            {
-                Problem("Tiff.IfdLoop", offset, $"The IFD chain loops back to {offset}; it was read up to there.");
-                return;
-            }
-
-            if (offset < 0 || offset > Source.Length - (File.Big ? 8 : 2))
-            {
-                if (_chain.Count == 0)
-                {
-                    throw File.OutOfFile(offset, $"The IFD at {offset} lies outside the {Source.Length}-byte file.");
-                }
-
-                Problem("Tiff.IfdOutside", offset, $"The next IFD at {offset} lies outside the file; the pages before it were read.");
-                return;
-            }
-
-            if (_chain.Count + 1 > limit)
-            {
-                File.Input.CheckFrameCount(_chain.Count + 1L);
-            }
-
-            TiffIfd ifd;
-            try
-            {
-                ifd = File.ReadIfd(offset);
-            }
-            catch (CorruptDataException) when (!Strict && _chain.Count > 0)
-            {
-                Warnings.Add("Tiff.IfdDamaged", $"The IFD at {offset} is damaged; the pages before it were read.", offset);
-                return;
-            }
-
-            _chain.Add(ifd);
-            offset = ifd.Next;
-        }
-    }
-
-    private void Problem(string id, long offset, string problem)
-    {
-        if (Strict)
-        {
-            throw File.Input.Corrupt(offset, problem);
-        }
-
-        Warnings.Add(id, problem, offset);
-    }
-
-    /// <summary>Returns whether an IFD of the main chain is a full-resolution page: not reduced, not a transparency mask.</summary>
-    public bool IsFullPage(int index)
-    {
-        (uint subfile, int photometric) = TiffPage.Kind(File, _chain[index]);
-        return (subfile & 5) == 0 && photometric != 4;
-    }
-
-    /// <summary>Gets the chain indexes of the full-resolution pages.</summary>
-    public List<int> FullPages()
-    {
-        List<int> pages = [];
-        for (int i = 0; i < _chain.Count; i++)
-        {
-            if (IsFullPage(i))
-            {
-                pages.Add(i);
-            }
-        }
-
-        return pages;
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentOutOfRangeException.ThrowIfNegative(band);
+        ReaderOptions read = (options ?? ReaderOptions.Default) with { Format = TiffFormat.Info };
+        return FormatPipeline.Run(stream, context ?? EgamiContext.Default, read, (_, input) => TiffBands.Read(input, read, band), CancellationToken.None);
     }
 
     /// <summary>
-    /// Returns the chain index of the page Load reads: <see cref="TiffReaderOptions.Page"/> among the full-resolution pages, the
-    /// first by default, or the first IFD when the file has no full-resolution page.
+    /// Writes gray rasters as the bands of one page: a gray (BlackIsZero) page of as many samples as there are bands, every one
+    /// past the first an extra sample of unspecified meaning, as GDAL writes a multi-band GeoTIFF. Each value is stored as
+    /// <paramref name="type"/> says, rounded to the nearest integer (halves away from zero) and clamped to the type's range for the
+    /// integer types, NaN as 0. The first band's metadata gives the page's <see cref="Metadata.GeoReference"/> (with its no-data
+    /// value and GDAL metadata), resolution and other tags.
     /// </summary>
-    public (int Chain, int Sub) PageToLoad(ReaderOptions options)
+    /// <param name="path">The file.</param>
+    /// <param name="bands">The bands, in order, all the same size.</param>
+    /// <param name="type">
+    /// How the values are stored, or <see langword="null"/> for the first band's <see cref="TiffDetails"/> when it came from a TIFF of
+    /// integer or float samples of 8, 16 or 32 bits, else <see cref="TiffBandType.Float32"/>.
+    /// </param>
+    /// <param name="options">
+    /// The compression, predictor, tiles and layout, or <see langword="null"/> for the defaults. Compressions that keep values
+    /// exactly are taken: none, LZW, Deflate, Zstandard, LZMA and PackBits.
+    /// </param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="bands"/> is <see langword="null"/>, or holds <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="bands"/> is empty, holds more than 65,535 bands or bands of different sizes, or the options ask for a
+    /// compression that does not keep values exactly.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="type"/> is not a defined type.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-bands"/>
+    /// </example>
+    public static void WriteBands(string path, IReadOnlyList<Raster<GrayF32>> bands, TiffBandType? type = null, TiffWriterOptions? options = null, EgamiContext? context = null)
     {
-        if (options is TiffReaderOptions { Directory: (int chain, int sub) } && chain >= 0 && chain < _chain.Count)
-        {
-            return (chain, sub);
-        }
-
-        List<int> pages = FullPages();
-        int wanted = (options as TiffReaderOptions)?.Page ?? 0;
-        if (wanted < 0 || (pages.Count > 0 && wanted >= pages.Count) || (pages.Count == 0 && wanted > 0))
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), wanted, $"TIFF: the file has {pages.Count} full-resolution page{(pages.Count == 1 ? string.Empty : "s")}.");
-        }
-
-        return (pages.Count > 0 ? pages[wanted] : 0, -1);
+        ArgumentNullException.ThrowIfNull(path);
+        TiffBands.Check(bands, type, options);
+        using FileStream stream = File.Create(path);
+        TiffBands.Write(stream, bands, type, options ?? TiffWriterOptions.Default, context ?? EgamiContext.Default);
     }
 
-    /// <summary>
-    /// Returns every directory LoadAll reads, in order: each full-resolution page, and with <see cref="TiffReaderOptions.IncludeReducedPages"/>
-    /// the reduced-resolution pages and each page's SubIFDs after it. Transparency masks are never images.
-    /// </summary>
-    public List<(int Chain, int Sub)> Images(ReaderOptions options)
+    /// <summary>Writes gray rasters as the bands of one page to a stream; see <see cref="WriteBands(string, IReadOnlyList{Raster{GrayF32}}, TiffBandType?, TiffWriterOptions?, EgamiContext?)"/>.</summary>
+    /// <param name="stream">Where to write the file.</param>
+    /// <param name="bands">The bands, in order, all the same size.</param>
+    /// <param name="type">
+    /// How the values are stored, or <see langword="null"/> for the first band's <see cref="TiffDetails"/> when it came from a TIFF of
+    /// integer or float samples of 8, 16 or 32 bits, else <see cref="TiffBandType.Float32"/>.
+    /// </param>
+    /// <param name="options">
+    /// The compression, predictor, tiles and layout, or <see langword="null"/> for the defaults. Compressions that keep values
+    /// exactly are taken: none, LZW, Deflate, Zstandard, LZMA and PackBits.
+    /// </param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> or <paramref name="bands"/> is <see langword="null"/>, or holds <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="bands"/> is empty, holds more than 65,535 bands or bands of different sizes, or the options ask for a
+    /// compression that does not keep values exactly.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="type"/> is not a defined type.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-bands"/>
+    /// </example>
+    public static void WriteBands(Stream stream, IReadOnlyList<Raster<GrayF32>> bands, TiffBandType? type = null, TiffWriterOptions? options = null, EgamiContext? context = null)
     {
-        bool reduced = options is TiffReaderOptions { IncludeReducedPages: true };
-        List<(int, int)> images = [];
-        for (int i = 0; i < _chain.Count; i++)
-        {
-            (uint subfile, int photometric) = TiffPage.Kind(File, _chain[i]);
-            if ((subfile & 4) != 0 || photometric == 4)
-            {
-                continue;
-            }
-
-            if ((subfile & 1) == 0 || reduced)
-            {
-                images.Add((i, -1));
-            }
-
-            if (reduced)
-            {
-                for (int s = 0; s < SubIfdOffsets(i).Length; s++)
-                {
-                    images.Add((i, s));
-                }
-            }
-        }
-
-        if (images.Count == 0 && _chain.Count > 0)
-        {
-            images.Add((0, -1));
-        }
-
-        return images;
+        ArgumentNullException.ThrowIfNull(stream);
+        TiffBands.Check(bands, type, options);
+        TiffBands.Write(stream, bands, type, options ?? TiffWriterOptions.Default, context ?? EgamiContext.Default);
     }
+}
 
-    /// <summary>Reads a page's description: a main-chain IFD, or one of its SubIFDs.</summary>
-    public TiffPage Page(int index, int sub = -1)
-    {
-        TiffIfd ifd = _chain[index];
-        if (sub >= 0)
-        {
-            ifd = File.ReadIfd(SubIfdOffsets(index)[sub]);
-        }
+/// <summary>How <see cref="TiffImage.WriteBands(string, IReadOnlyList{Raster{GrayF32}}, TiffBandType?, TiffWriterOptions?, EgamiContext?)"/> stores each value.</summary>
+/// <example>
+/// <code language="csharp" source="../../../../tests/Egami.DocSamples/Tiff.cs" region="tiff-bands"/>
+/// </example>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "These are the stored types, by GDAL's and .NET's names.")]
+public enum TiffBandType
+{
+    /// <summary>Unsigned 8-bit integers, 0 to 255 (GDAL's Byte).</summary>
+    UInt8,
 
-        return TiffPage.Read(File, ifd, index, sub, Strict);
-    }
+    /// <summary>Signed 8-bit integers, -128 to 127 (GDAL's Int8).</summary>
+    Int8,
 
-    /// <summary>
-    /// Returns the reduced-resolution page that serves a reduced decode of <paramref name="page"/>, when the file has a pyramid:
-    /// SubIFDs of the page, or reduced pages right after it in the chain, of exactly ceil(size / 2^k) for k = 1, 2 and so on, with
-    /// the page's pixel type. 2.2's plan then picks the largest power of two the minimum size allows, and the box average does the
-    /// rest. Returns <see langword="null"/> when no level is used.
-    /// </summary>
-    public (TiffPage Level, Pyramid Pyramid)? PyramidFor(TiffPage page, ReaderOptions options)
-    {
-        Dictionary<int, TiffPage> levels = [];
-        void Consider(Func<TiffPage> read)
-        {
-            try
-            {
-                TiffPage level = read();
-                for (int k = 2; k <= 1 << 16; k *= 2)
-                {
-                    if (level.Width == (page.Width + k - 1) / k && level.Height == (page.Height + k - 1) / k && level.Natural == page.Natural)
-                    {
-                        levels.TryAdd(k, level);
-                        return;
-                    }
-                }
-            }
-            catch (Exception e) when (e is CorruptDataException or NotSupportedException)
-            {
-                // A damaged or unsupported level is simply not used.
-            }
-        }
+    /// <summary>Unsigned 16-bit integers, 0 to 65,535 (GDAL's UInt16).</summary>
+    UInt16,
 
-        for (int s = 0; s < SubIfdOffsets(page.Index).Length && s < 32; s++)
-        {
-            int sub = s;
-            Consider(() => Page(page.Index, sub));
-        }
+    /// <summary>Signed 16-bit integers, -32,768 to 32,767 (GDAL's Int16).</summary>
+    Int16,
 
-        for (int i = page.Index + 1; i < _chain.Count && !IsFullPage(i); i++)
-        {
-            int index = i;
-            if ((TiffPage.Kind(File, _chain[i]).SubfileType & 1) != 0)
-            {
-                Consider(() => Page(index));
-            }
-        }
+    /// <summary>Unsigned 32-bit integers, 0 to 4,294,967,295 (GDAL's UInt32).</summary>
+    UInt32,
 
-        int max = 1;
-        while (levels.ContainsKey(max * 2))
-        {
-            max *= 2;
-        }
+    /// <summary>Signed 32-bit integers, -2,147,483,648 to 2,147,483,647 (GDAL's Int32).</summary>
+    Int32,
 
-        if (max == 1)
-        {
-            return null;
-        }
-
-        Streaming.ReadPlan plan = Streaming.ReadPlan.Create(page.Width, page.Height, options.Region, options.MinimumSize, max);
-        return plan.NativeScale > 1 ? (levels[plan.NativeScale], new Pyramid(page.Width, page.Height, plan.NativeScale, max, page)) : null;
-    }
-
-    /// <summary>Returns the offsets of a page's SubIFDs that lie inside the file.</summary>
-    public long[] SubIfdOffsets(int index)
-    {
-        if (!_chain[index].TryGet(TiffTags.SubIfds, out TiffEntry entry) || entry.ValueAt < 0)
-        {
-            return [];
-        }
-
-        ulong[] values = File.Integers(entry, 1024);
-        return [.. values.Where(v => v > 0 && v < (ulong)Source.Length).Select(v => (long)v)];
-    }
-
-    /// <summary>Builds the metadata of a page: format details, resolution, ICC, XMP, IPTC, EXIF and the warnings so far.</summary>
-    public RasterMetadata Metadata(TiffPage page, ReaderOptions options)
-    {
-        RasterMetadata metadata = new() { FormatName = TiffFormat.Info.Name };
-        TiffMetadata.Read(this, page, metadata, options);
-        metadata.WarningList.AddRange(Warnings);
-        metadata.WarningList.AddRange(page.Warnings, page.Index);
-
-        return metadata;
-    }
-
-    public void Dispose()
-    {
-        Source.Dispose();
-    }
+    /// <summary>32-bit IEEE floats, every value as it is (GDAL's Float32).</summary>
+    Float32,
 }

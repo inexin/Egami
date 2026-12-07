@@ -374,7 +374,10 @@ public enum TiffPhotometric
 /// </example>
 public enum TiffExtraSample
 {
-    /// <summary>Unspecified data (0), which Egami drops with a warning.</summary>
+    /// <summary>
+    /// Unspecified data (0), such as the further bands of a GeoTIFF, which Load drops with a warning;
+    /// <see cref="TiffImage.ReadBand(string, int, ReaderOptions?, EgamiContext?)"/> reads them.
+    /// </summary>
     Unspecified = 0,
 
     /// <summary>Associated (premultiplied) alpha (1).</summary>
@@ -394,7 +397,11 @@ public enum TiffSampleFormat
     /// <summary>Unsigned integers (1).</summary>
     UnsignedInteger = 1,
 
-    /// <summary>Two's complement integers (2), read offset to unsigned so 0 becomes the middle value.</summary>
+    /// <summary>
+    /// Two's complement integers (2). Load offsets them to unsigned so 0 becomes the middle value, and saving a raster loaded from
+    /// signed 8 or 16-bit samples, at that depth and with a lossless compression, offsets them back and writes them signed.
+    /// <see cref="TiffImage.ReadBand(string, int, ReaderOptions?, EgamiContext?)"/> reads their values as they are.
+    /// </summary>
     SignedInteger = 2,
 
     /// <summary>IEEE floating point (3).</summary>
@@ -443,8 +450,18 @@ public sealed class TiffDetails : FormatDetails
     /// <summary>Gets or sets the bits of each sample as stored. Defaults to 8.</summary>
     public int BitsPerSample { get; set; } = 8;
 
-    /// <summary>Gets or sets how the samples are numbers. Defaults to unsigned integers.</summary>
+    /// <summary>
+    /// Gets or sets how the samples are numbers. Defaults to unsigned integers. A page loaded with
+    /// <see cref="TiffSampleFormat.SignedInteger"/> 8 or 16-bit samples is saved signed again; set this to
+    /// <see cref="TiffSampleFormat.UnsignedInteger"/> to save the offset values as unsigned.
+    /// </summary>
     public TiffSampleFormat SampleFormat { get; set; } = TiffSampleFormat.UnsignedInteger;
+
+    /// <summary>
+    /// Gets or sets the samples each pixel has (SamplesPerPixel), extra samples included: the bands
+    /// <see cref="TiffImage.ReadBand(string, int, ReaderOptions?, EgamiContext?)"/> can read. Defaults to 1.
+    /// </summary>
+    public int BandCount { get; set; } = 1;
 
     /// <summary>Gets or sets whether each sample has its own plane (PlanarConfiguration 2).</summary>
     public bool Planar { get; set; }
@@ -496,6 +513,7 @@ public sealed class TiffDetails : FormatDetails
             Photometric = Photometric,
             BitsPerSample = BitsPerSample,
             SampleFormat = SampleFormat,
+            BandCount = BandCount,
             Planar = Planar,
             TileWidth = TileWidth,
             TileHeight = TileHeight,

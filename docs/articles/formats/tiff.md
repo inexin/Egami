@@ -44,10 +44,37 @@ to 16, scaled so the maximum stays the maximum; 24 and 32-bit integers and 16 to
 | CIE Lab, ICC Lab, ITU Lab | `Rgb8` | `Rgb16` | `RgbF32` |
 
 Associated (premultiplied) alpha loads as straight alpha, and `TiffDetails.ExtraSamples` says which kind the file had; extra
-samples that are not alpha are dropped with a warning. Signed samples are offset so 0 becomes the middle value. Lab is relative
+samples that are not alpha are dropped with a warning that names `TiffImage.ReadBand`. Signed samples are offset so 0 becomes the
+middle value. Lab is relative
 to the page's white point, D50 when the file gives none (as Adobe's note and libtiff have it), and converted to sRGB with
 Bradford adaptation, as ICC does. Float pages are linear light. CMYK pages keep their ICC profile, so `ConvertColorTo` converts
 them through it.
+
+### Bands and signed samples
+
+A page can hold samples that are data rather than color: the bands of a multispectral GeoTIFF, which GDAL writes as a gray page
+whose samples past the first are extra samples of unspecified meaning, or an elevation model of signed 16-bit heights. `Load`
+reads such a page by its photometric tag, as libtiff's RGBA reader does: the first band as gray, the rest dropped with
+`Tiff.ExtraSamplesDropped`. `TiffDetails.BandCount` says how many samples each pixel has, and `TiffImage.ReadBand` reads any one
+of them, 0 for the first (GDAL's band 1), into a `Raster<GrayF32>` of the values as stored: not scaled, signed values negative,
+floats as they are. 8, 16 and 24-bit integers are exact; 32-bit integers above 2²⁴ in magnitude round to the nearest float.
+Chunky and planar pages, strips and tiles and every compression whose samples are stored as values are read; JPEG, WebP and JPEG
+XL units, subsampled YCbCr and SGILog are not. The raster carries the page's metadata, so it saves back placed.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-bands)]
+
+`TiffImage.WriteBands` writes gray rasters as the bands of one page, the way GDAL writes them, stored as `TiffBandType` says:
+`UInt8`, `Int8`, `UInt16`, `Int16`, `UInt32`, `Int32` or `Float32`. Integer types round to the nearest (halves away from zero) and
+clamp to their range, NaN as 0; with no type, the first band's `TiffDetails` decides, so bands read with `ReadBand` go back as
+they came. The compression, predictor, tiles and layout come from `TiffWriterOptions`, among the compressions that keep values
+exactly; the geo-reference, no-data value and GDAL metadata come from the first band.
+
+`Load` offsets signed samples so 0 is the middle value, which keeps every operation working. When a raster loaded from signed 8
+or 16-bit gray, RGB or CMYK samples is saved at that depth with a lossless compression, the writer offsets them back and writes
+SampleFormat 2, so a load and save keeps the file's meaning. JPEG, WebP and JPEG XL pages, palettes and other depths are written
+unsigned. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` writes the offset values unsigned instead.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-signed)]
 
 ## Writing
 
@@ -236,6 +263,12 @@ Short answers to common tasks in this area. Each one compiles and runs in Egami'
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-split)]
 
 Each page keeps its own size and pixel type; see [Reading](#reading).
+
+### Read and write the bands of a multi-band GeoTIFF
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-bands)]
+
+Each band is a `Raster<GrayF32>` of the values as stored; see [Bands and signed samples](#bands-and-signed-samples).
 
 ### Combine pages into one TIFF
 
