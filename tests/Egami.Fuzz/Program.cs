@@ -726,6 +726,7 @@ static void LoadTiff(Stream stream)
 
             using Raster<Rgba16> reduced = Raster.Load<Rgba16>(data, context, options with { MinimumSize = new Size(Math.Max(1, info.Width / 3), Math.Max(1, info.Height / 3)) });
             using Raster<Gray8> cropped = Raster.Load<Gray8>(data, context, options with { Region = new Rect(info.Width / 4, info.Height / 4, Math.Max(1, info.Width / 2), Math.Max(1, info.Height / 2)) });
+            ReadTiffBands(data, context, options, raster);
         }
         catch (EgamiException)
         {
@@ -733,6 +734,34 @@ static void LoadTiff(Stream stream)
         catch (NotSupportedException)
         {
             // Compressions and layouts Egami does not read say so.
+        }
+    }
+}
+
+// TIFF bands: the first and last band read with ReadBand, each written alone with WriteBands as stored floats and read back
+// unchanged, bit for bit.
+static void ReadTiffBands(byte[] data, EgamiContext context, ReaderOptions options, Raster loaded)
+{
+    int count = (loaded.Metadata.FormatDetails as Egami.Formats.Tiff.TiffDetails)?.BandCount ?? 1;
+    foreach (int b in count > 1 ? new[] { 0, count - 1 } : [0])
+    {
+        try
+        {
+            using Raster<GrayF32> band = Egami.Formats.Tiff.TiffImage.ReadBand(new MemoryStream(data), b, options, context);
+            using MemoryStream written = new();
+            Egami.Formats.Tiff.TiffImage.WriteBands(written, [band], Egami.Formats.Tiff.TiffBandType.Float32, context: context);
+            using Raster<GrayF32> back = Egami.Formats.Tiff.TiffImage.ReadBand(new MemoryStream(written.ToArray()), 0, null, context);
+            for (int y = 0; y < band.Height; y++)
+            {
+                if (!System.Runtime.InteropServices.MemoryMarshal.AsBytes(band.Row(y)).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(back.Row(y))))
+                {
+                    throw new InvalidOperationException($"Band {b} written with WriteBands reads back differently in row {y}.");
+                }
+            }
+        }
+        catch (NotSupportedException)
+        {
+            // JPEG, WebP, JPEG XL, subsampled and SGILog pages have no stored values to read.
         }
     }
 }
