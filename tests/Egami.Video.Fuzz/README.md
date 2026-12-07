@@ -15,6 +15,7 @@ reports hangs. Limits are lowered so a valid but huge file cannot exhaust memory
 | `vp9` | A VP9 IVF, WebM or Matroska file read through VideoReader with Skip, Conceal and Throw, the first frame converted to RGB; then an exact seek | `tests/video/fuzz-seeds/vp9/*` |
 | `vp9raw` | VP9 packets without a container (a CodecPrivate, then length-prefixed packets): each described, split and joined as a superframe, then decoded on one thread and on two | `tests/video/fuzz-seeds/vp9raw/*` |
 | `h264` | A raw H.264 stream, MP4 or Matroska file with Egami.Video.H264 registered, read through VideoReader with Skip, Conceal and Throw as for VP9, then again on two threads. Instruments Egami.Video.H264.dll too | `tests/video/fuzz-seeds/h264/*` |
+| `h264threads` | The same files decoded in Conceal mode on one thread and with frame threads on 2 and 8 (V10), which must give the same frames, then on 8 in Throw and Skip mode. Instruments Egami.Video.H264.dll too | `tests/video/fuzz-seeds/h264/*` |
 | `obu` | The container path, seeded with AV1 low-overhead OBU and Annex B files | `tests/video/fuzz-seeds/obu/*` |
 | `ac3` | The container path, seeded with raw AC-3 and E-AC-3 streams (sync search, E-AC-3 substreams, the seek index) and AC-3 in MP4 (dac3, dec3) | `tests/video/fuzz-seeds/ac3/*` |
 | `adts` | The container path, seeded with raw AAC in ADTS frames (sync search, ID3v2 tags, the seek index), MPEG-2 headers and HE-AAC | `tests/video/fuzz-seeds/adts/*` |

@@ -365,6 +365,11 @@ internal sealed partial class H264SliceDecoder
             throw H264Errors.Corrupt("A B slice has an empty reference list.");
         }
 
+        if (_list1[0].Progress is { IsComplete: false })
+        {
+            WaitColocated();
+        }
+
         _directUniform = -1;
         _directQuarters = false;
 
@@ -375,6 +380,37 @@ internal sealed partial class H264SliceDecoder
         else
         {
             PredictTemporalDirect(mask);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the co-located picture's motion for the current macroblock is final, when frame workers decode it: the rows of
+    /// the macroblock, or of the pair of frame macroblocks or field macroblock a field and a frame map it to (8.4.1.2.1). An MBAFF
+    /// frame waits for the whole co-located frame, as an MBAFF frame finishes all at once.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void WaitColocated()
+    {
+        H264Picture first = _list1[0];
+        H264Picture g = first.Frame;
+        if (_h.Mbaff)
+        {
+            g.WaitRows(int.MaxValue);
+        }
+        else if (_h.FieldPic)
+        {
+            if (g.CodedAs == H264Coding.Fields)
+            {
+                first.WaitRows(((_mbY + 1) * 16) - 1);
+            }
+            else
+            {
+                g.WaitRows(((_mbY + 1) * 32) - 1);
+            }
+        }
+        else
+        {
+            g.WaitRows(g.CodedAs == H264Coding.Fields ? (((_mbY >> 1) + 1) * 32) - 1 : ((_mbY + 1) * 16) - 1);
         }
     }
 

@@ -1,3 +1,4 @@
+using Egami.FrameThreads;
 using Egami.Nal;
 
 namespace Egami.Video.Codecs.H264;
@@ -6,7 +7,12 @@ namespace Egami.Video.Codecs.H264;
 /// The H.264 decoding process (clause 8): parameter sets, picture boundaries, picture order count, reference marking, reference
 /// lists, the slices of each picture, deblocking and the decoded picture buffer with its output order. A picture is a frame or
 /// a field; the two fields of a frame are decoded into the same frame buffer, woven. Access units go in; decoded frames come out
-/// in <see cref="Output"/> in output order, to be copied before the next call.
+/// in <see cref="Output"/> in output order, to be copied before the next call. With <see cref="FrameThreads"/> above 1 the
+/// pictures decode on frame workers (V10): the caller's thread does the serial part (parameter sets, slice headers, picture
+/// order count, reference lists and marking, the buffer and its output order) and hands each picture's slices to a
+/// <see cref="H264FrameJob"/>; a frame in <see cref="Output"/> may then still be decoding, until its
+/// <see cref="H264Picture.Progress"/> is complete. The frame-threading idea is the one FFmpeg and dav1d document (pictures in
+/// flight, rows published as they are final, readers waiting for the rows they read); none of their code was read.
 /// </summary>
 internal sealed class H264Decoder
 {
@@ -25,6 +31,14 @@ internal sealed class H264Decoder
     private readonly List<H264Deblock> _deblocks = [];
     private Action<int>? _deblockBehind;
     private int[] _rowProgress = [];
+
+    // Frame threads: the workers, the jobs in flight in decode order, spare jobs, the current picture's job, how many pictures
+    // may be in flight at the current size.
+    private readonly List<H264FrameJob> _inFlight = [];
+    private readonly Stack<H264FrameJob> _spareJobs = new();
+    private FrameWorkers? _workers;
+    private H264FrameJob? _curJob;
+    private int _frameLimit = 2;
 
     // Macroblock rows of the current picture decoded from the top without a gap, and deblocked.
     private int _decodedRows;
@@ -81,8 +95,27 @@ internal sealed class H264Decoder
     /// <summary>Gets or sets the size of the NAL unit lengths of each packet, or 0 for Annex B packets.</summary>
     internal int LengthSize { get; set; }
 
-    /// <summary>Gets or sets where problems are reported: a diagnostic id and a message.</summary>
-    internal Action<string, string>? Report { get; set; }
+    /// <summary>Gets or sets where problems are reported: a diagnostic id, a message and the <see cref="Packet"/> they came from.</summary>
+    internal Action<string, string, int>? Report { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many pictures may decode at once on frame workers, at most; 0 or 1 decodes each picture before
+    /// <see cref="Decode"/> returns. Fewer are in flight at large sizes, so the extra frame buffers stay near 100 MB. Set before
+    /// the first picture.
+    /// </summary>
+    internal int FrameThreads { get; set; }
+
+    /// <summary>Gets or sets the number of the packet being decoded, which diagnostics carry.</summary>
+    internal int Packet { get; set; }
+
+    /// <summary>Gets whether pictures decode on frame workers.</summary>
+    private bool Threaded => FrameThreads > 1;
+
+    /// <summary>
+    /// Gets the frame threads a decoder uses by default: none when low delay is asked for or there is one thread, else up to 8
+    /// pictures in flight, as many as there are threads.
+    /// </summary>
+    internal static int DefaultFrameThreads(int maxParallelism, bool lowDelay) => lowDelay || maxParallelism <= 1 ? 0 : Math.Min(8, maxParallelism);
 
     /// <summary>Gets the decoded frames ready for output, in output order. The caller copies them before the next call.</summary>
     internal List<H264Picture> Output { get; } = [];
@@ -143,7 +176,7 @@ internal sealed class H264Decoder
         }
     }
 
-    /// <summary>Ends the stream: outputs every waiting frame.</summary>
+    /// <summary>Ends the stream: outputs every waiting frame, and with frame threads waits until every picture is decoded.</summary>
     internal void Flush()
     {
         Output.Clear();
@@ -153,11 +186,36 @@ internal sealed class H264Decoder
         {
             Emit(picture);
         }
+
+        WaitForJobs();
+    }
+
+    /// <summary>
+    /// Retires the frame workers' finished jobs, oldest first: their diagnostics go to <see cref="Report"/> and the frames they read
+    /// are free again. An error a worker found stays on its frame (<see cref="H264Picture.Error"/>). Without frame threads there are
+    /// none.
+    /// </summary>
+    internal void CollectFinished() => RetireFinished();
+
+    /// <summary>Waits for the frame workers to finish every picture in flight, and stops their threads.</summary>
+    internal void Close()
+    {
+        WaitForJobs();
+        _workers?.Dispose();
+        _workers = null;
     }
 
     /// <summary>Drops every frame and the decoding state, for a seek: decoding restarts at the next IDR or recovery point.</summary>
     internal void Reset()
     {
+        // Pictures in flight finish first: their buffers and the frames they read stay in use until then.
+        WaitForJobs();
+        if (_curJob is { } job)
+        {
+            _spareJobs.Push(job);
+            _curJob = null;
+        }
+
         Output.Clear();
         _cur = null;
         _curPic = null;
@@ -349,11 +407,22 @@ internal sealed class H264Decoder
             _lastDecoded = null;
             _pending = null;
             second = false;
-            _mb = new H264MbState(sps.WidthInMbs, sps.HeightInMbs, sps.ChromaFormatIdc);
+            _mb = Threaded ? null : new H264MbState(sps.WidthInMbs, sps.HeightInMbs, sps.ChromaFormatIdc);
             _fieldMb = null;
+            _frameLimit = FrameLimit(sps);
         }
 
-        if (h.FieldPic && _fieldMb is null)
+        if (Threaded)
+        {
+            // A picture in flight more than the limit waits for the oldest to finish.
+            RetireFinished();
+            while (_inFlight.Count >= _frameLimit)
+            {
+                _inFlight[0].WaitDone();
+                RetireFinished();
+            }
+        }
+        else if (h.FieldPic && _fieldMb is null)
         {
             // Made when the first field picture comes: a stream can turn interlaced at the same size without a new buffer set.
             _fieldMb = new H264MbState(sps.WidthInMbs, sps.HeightInMbs / 2, sps.ChromaFormatIdc, fieldPicture: true);
@@ -391,9 +460,22 @@ internal sealed class H264Decoder
         _cur = pic;
         _curSecondField = second;
         _curPic = h.FieldPic ? pic.Field(h.BottomField ? 1 : 0) : pic;
-        _curMb = h.FieldPic ? _fieldMb! : _mb!;
         _first = h;
         PicturesStarted++;
+        if (Threaded)
+        {
+            H264FrameJob job = _spareJobs.TryPop(out H264FrameJob? spare) ? spare : new H264FrameJob();
+            job.Prepare(sps, h.FieldPic);
+            job.Frame = pic;
+            job.Picture = _curPic;
+            job.First = h;
+            job.Packet = Packet;
+            _curJob = job;
+            _curMb = job.Mb;
+            return true;
+        }
+
+        _curMb = h.FieldPic ? _fieldMb! : _mb!;
         _sliceParams.Clear();
         _curMb.Clear();
         _decodedRows = 0;
@@ -423,9 +505,11 @@ internal sealed class H264Decoder
         _pending = null;
         _pendingHeader = null;
         int decoded = pic.DecodedFields == 1 ? 0 : 1;
-        Report?.Invoke("H264.UnpairedField", $"The {(decoded == 0 ? "top" : "bottom")} field of frame_num {pic.FrameNum} has no second field; its rows fill the frame.");
+        pic.Field(decoded).WaitRows(int.MaxValue);
+        Report?.Invoke("H264.UnpairedField", $"The {(decoded == 0 ? "top" : "bottom")} field of frame_num {pic.FrameNum} has no second field; its rows fill the frame.", Packet);
         CopyField(pic, decoded);
         pic.ExtendEdges();
+        pic.Progress?.Release();
         StoreFrame(pic);
     }
 
@@ -450,9 +534,14 @@ internal sealed class H264Decoder
 
     private H264Picture Allocate(H264Sps sps)
     {
+        // The picture decoded last stays as it is: a broken picture after it is filled from it and a missing reference is
+        // replaced by it, so it must not be the buffer the next picture decodes into. With frame threads a worker would wait for
+        // its own rows; without, the copy would read the picture being decoded.
         foreach (H264Picture candidate in _all)
         {
-            if (candidate == _cur || candidate == _pending || Output.Contains(candidate) || InDpb(candidate))
+            if (candidate == _cur || candidate == _pending || candidate == _lastDecoded || candidate.UseCount > 0
+                || candidate.Progress is { IsComplete: false }
+                || Output.Contains(candidate) || InDpb(candidate))
             {
                 continue;
             }
@@ -462,6 +551,11 @@ internal sealed class H264Decoder
         }
 
         H264Picture pic = new(sps.WidthInMbs, sps.HeightInMbs, sps.ChromaFormatIdc, sps.BitDepthLuma == 8 && sps.BitDepthChroma == 8);
+        if (Threaded)
+        {
+            pic.Progress = new FrameProgress();
+        }
+
         pic.Reset();
         _all.Add(pic);
         return pic;
@@ -592,7 +686,7 @@ internal sealed class H264Decoder
         H264Sps sps = h.Sps;
         if (!sps.GapsInFrameNumAllowed)
         {
-            Report?.Invoke("H264.MissingReference", $"frame_num jumps from {_prevRefFrameNum} to {h.FrameNum}; the frames between are missing.");
+            Report?.Invoke("H264.MissingReference", $"frame_num jumps from {_prevRefFrameNum} to {h.FrameNum}; the frames between are missing.", Packet);
         }
 
         int frameNum = (_prevRefFrameNum + 1) % sps.MaxFrameNum;
@@ -608,6 +702,7 @@ internal sealed class H264Decoder
             if (_lastDecoded is not null && _lastDecoded.Narrow == gap.Narrow && _lastDecoded.YPlane.Length == gap.YPlane.Length
                 && _lastDecoded.CbPlane.Length == gap.CbPlane.Length)
             {
+                _lastDecoded.WaitRows(int.MaxValue);
                 Array.Copy(_lastDecoded.YPlane, gap.YPlane, gap.YPlane.Length);
                 Array.Copy(_lastDecoded.CbPlane, gap.CbPlane, gap.CbPlane.Length);
                 Array.Copy(_lastDecoded.CrPlane, gap.CrPlane, gap.CrPlane.Length);
@@ -617,6 +712,7 @@ internal sealed class H264Decoder
                 FillGray(gap, sps);
             }
 
+            gap.Progress?.Release();
             int offset = _prevFrameNum > frameNum ? _prevFrameNumOffset + sps.MaxFrameNum : _prevFrameNumOffset;
             int poc = 2 * (offset + frameNum);
             gap.TopPoc = gap.BottomPoc = poc;
@@ -649,8 +745,9 @@ internal sealed class H264Decoder
     private void DecodeSliceData(H264SliceHeader h, byte[] rbsp)
     {
         H264Picture pic = _curPic!;
-        int sliceNum = _sliceParams.Count;
-        _sliceParams.Add(new H264FilterParams(h.DisableDeblockingFilterIdc, h.FilterOffsetA, h.FilterOffsetB));
+        List<H264FilterParams> sliceParams = _curJob?.SliceParams ?? _sliceParams;
+        int sliceNum = sliceParams.Count;
+        sliceParams.Add(new H264FilterParams(h.DisableDeblockingFilterIdc, h.FilterOffsetA, h.FilterOffsetB));
         H264Picture[] list0 = [], list1 = [];
         int[] implicitWeights = [];
         try
@@ -666,6 +763,13 @@ internal sealed class H264Decoder
                         implicitWeights = ImplicitWeights(pic, list0, list1);
                     }
                 }
+            }
+
+            if (_curJob is { } job)
+            {
+                // Kept until the picture ends, when a frame worker decodes them.
+                job.Jobs.Add(new SliceJob(h, job.Pad(job.Jobs.Count, rbsp), rbsp.Length, sliceNum, list0, list1, implicitWeights));
+                return;
             }
 
             if (MaxParallelism > 1)
@@ -754,7 +858,7 @@ internal sealed class H264Decoder
             if (errors[i] is CorruptDataException e)
             {
                 _curDamaged = true;
-                Report?.Invoke("H264.CorruptFrame", $"A slice of frame_num {_jobs[i].Header.FrameNum} cannot be decoded ({e.Message}).");
+                Report?.Invoke("H264.CorruptFrame", $"A slice of frame_num {_jobs[i].Header.FrameNum} cannot be decoded ({e.Message}).", Packet);
                 first ??= e;
             }
         }
@@ -866,7 +970,7 @@ internal sealed class H264Decoder
 
     private void Fail(string id, string message, Exception e)
     {
-        Report?.Invoke(id, message);
+        Report?.Invoke(id, message, Packet);
         if (Errors == DecodeErrorMode.Throw)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
@@ -941,6 +1045,7 @@ internal sealed class H264Decoder
                 FillGray(stand, sps);
                 Array.Fill(stand.MbIntra, true);
                 stand.ExtendEdges();
+                stand.Progress?.Release();
             }
 
             for (int i = 0; i < initial.Count; i++)
@@ -1036,6 +1141,7 @@ internal sealed class H264Decoder
                 FillGray(gray, sps);
                 Array.Fill(gray.MbIntra, true);
                 gray.ExtendEdges();
+                gray.Progress?.Release();
                 stand = gray.Field(parity);
                 Array.Fill(stand.MbIntra, true);
             }
@@ -1144,7 +1250,7 @@ internal sealed class H264Decoder
             if (pic is null)
             {
                 _curMissingReference = true;
-                Report?.Invoke("H264.MissingReference", $"A reference list names {(isLong ? "long-term" : "short-term")} picture {num}, which is not in the buffer.");
+                Report?.Invoke("H264.MissingReference", $"A reference list names {(isLong ? "long-term" : "short-term")} picture {num}, which is not in the buffer.", Packet);
             }
 
             for (int c = count; c > refIdx; c--)
@@ -1212,6 +1318,12 @@ internal sealed class H264Decoder
         }
 
         H264Picture pic = _curPic!;
+        if (_curJob is not null)
+        {
+            FinishThreadedPicture(frame, pic, h);
+            return;
+        }
+
         CorruptDataException? pending = RunJobs();
         pending = Errors == DecodeErrorMode.Throw ? pending : null;
         H264Sps sps = h.Sps;
@@ -1226,8 +1338,8 @@ internal sealed class H264Decoder
         {
             _curDamaged = true;
             string problem = $"{missing} of {mb.Slice.Length} macroblocks of frame_num {h.FrameNum} are missing";
-            Report?.Invoke("H264.CorruptFrame", problem + "; they are filled from the frame before.");
-            Conceal(pic, mb, sps);
+            Report?.Invoke("H264.CorruptFrame", problem + "; they are filled from the frame before.", Packet);
+            Conceal(pic, mb, sps, pic.Parity >= 0 ? _lastDecoded?.Field(pic.Parity) : _lastDecoded);
 
             // In Throw mode the picture is still finished, so the decoder stays whole, and the error comes after.
             pending ??= Errors == DecodeErrorMode.Throw ? H264Errors.Corrupt(problem + ".") : null;
@@ -1248,8 +1360,22 @@ internal sealed class H264Decoder
 
         Deblock(pic, mb, sps);
         frame.ExtendEdges();
-        frame.DecodedFields |= h.FieldPic ? 1 << pic.Parity : 3;
         frame.Damaged = _curDamaged;
+        FinishMarking(frame, pic, h);
+        if (pending is not null)
+        {
+            throw pending;
+        }
+    }
+
+    /// <summary>
+    /// The serial end of a picture: its fields, SEI, reference marking, an IDR picture's or MMCO 5's flush, the order count after
+    /// MMCO 5, whether it is output, the state the next picture's order count starts from, and the frame's store, or the wait for
+    /// its second field.
+    /// </summary>
+    private void FinishMarking(H264Picture frame, H264Picture pic, H264SliceHeader h)
+    {
+        frame.DecodedFields |= h.FieldPic ? 1 << pic.Parity : 3;
         if (!_curSecondField)
         {
             frame.Sei = _sei;
@@ -1333,17 +1459,166 @@ internal sealed class H264Decoder
         {
             StoreFrame(frame);
         }
+    }
 
-        if (pending is not null)
+    /// <summary>
+    /// Ends a picture decoded on a frame worker: hands its job to the workers, then does the serial end at once, so the next
+    /// picture is parsed while this one decodes. Reference marking that changes long-term marks, or MMCO 5's order count, waits
+    /// first for every picture in flight, as their workers read those.
+    /// </summary>
+    private void FinishThreadedPicture(H264Picture frame, H264Picture pic, H264SliceHeader h)
+    {
+        H264FrameJob job = _curJob!;
+        _curJob = null;
+        job.ConcealSource = pic.Parity >= 0 ? _lastDecoded?.Field(pic.Parity) : _lastDecoded;
+        Use(job, frame);
+        if (job.ConcealSource is { } source)
         {
-            throw pending;
+            Use(job, source.Frame);
         }
+
+        foreach (SliceJob slice in job.Jobs)
+        {
+            foreach (H264Picture p in slice.List0)
+            {
+                Use(job, p.Frame);
+            }
+
+            foreach (H264Picture p in slice.List1)
+            {
+                Use(job, p.Frame);
+            }
+        }
+
+        _inFlight.Add(job);
+        _workers ??= new FrameWorkers(Math.Min(MaxParallelism, FrameThreads), "Egami H.264 frame worker");
+        _workers.Start(job);
+        if (_curMissingReference)
+        {
+            _curDamaged = true;
+        }
+
+        if (_curDamaged)
+        {
+            frame.ReferenceMissing = true;
+            frame.Damaged = true;
+        }
+
+        if (MarkingWaits(h))
+        {
+            WaitForJobs();
+        }
+
+        FinishMarking(frame, pic, h);
+    }
+
+    private static void Use(H264FrameJob job, H264Picture frame)
+    {
+        if (!job.Uses.Contains(frame))
+        {
+            job.Uses.Add(frame);
+            frame.UseCount++;
+        }
+    }
+
+    /// <summary>
+    /// Whether a picture's reference marking changes what frame workers read of other pictures: long-term marks (temporal direct
+    /// and implicit weights read them) or, with MMCO 5, the picture's own order count.
+    /// </summary>
+    private bool MarkingWaits(H264SliceHeader h)
+    {
+        if (h.NalRefIdc == 0)
+        {
+            return false;
+        }
+
+        if (h.Idr)
+        {
+            foreach (H264Picture p in _dpb.Pictures())
+            {
+                if (p.HasLongTermField)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (h.AdaptiveRefPicMarking)
+        {
+            foreach (H264Mmco op in h.Mmcos)
+            {
+                if (op.Op != 1)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Retires the jobs at the front of the flight that have finished, in decode order.</summary>
+    private void RetireFinished()
+    {
+        int done = 0;
+        while (done < _inFlight.Count && _inFlight[done].IsDone)
+        {
+            Retire(_inFlight[done]);
+            done++;
+        }
+
+        _inFlight.RemoveRange(0, done);
+    }
+
+    /// <summary>Waits for every job in flight and retires them.</summary>
+    private void WaitForJobs()
+    {
+        foreach (H264FrameJob job in _inFlight)
+        {
+            job.WaitDone();
+        }
+
+        RetireFinished();
+    }
+
+    private void Retire(H264FrameJob job)
+    {
+        foreach ((string id, string message) in job.Reports)
+        {
+            Report?.Invoke(id, message, job.Packet);
+        }
+
+        foreach (H264Picture frame in job.Uses)
+        {
+            frame.UseCount--;
+        }
+
+        job.Uses.Clear();
+        job.ConcealSource = null;
+        job.Jobs.Clear();
+        _spareJobs.Push(job);
+    }
+
+    /// <summary>
+    /// How many pictures may be in flight at the SPS's size: up to <see cref="FrameThreads"/>, and as many as fit about 100 MB of
+    /// frame buffers and macroblock state, at least 2.
+    /// </summary>
+    private int FrameLimit(H264Sps sps)
+    {
+        long samples = (long)(sps.Width + (2 * H264Picture.Pad)) * (sps.Height + (2 * H264Picture.Pad));
+        long chroma = sps.ChromaFormatIdc switch { 0 => 0, 1 => samples / 2, 2 => samples, _ => 2 * samples };
+        long bytes = ((samples + chroma) * (sps.BitDepthLuma == 8 && sps.BitDepthChroma == 8 ? 1 : 2)) + ((long)sps.WidthInMbs * sps.HeightInMbs * 16 * 30);
+        return (int)Math.Clamp(100_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
     }
 
     /// <summary>Stores a finished frame for output, unless it is damaged in Skip mode or before a recovery point.</summary>
     private void StoreFrame(H264Picture frame)
     {
-        Store(frame, frame.Output && !(frame.Damaged && Errors == DecodeErrorMode.Skip));
+        // With frame threads only the damage the caller's thread knows decides here; the adapter drops the rest in Skip mode.
+        bool damaged = frame.Progress is null ? frame.Damaged : frame.ReferenceMissing;
+        Store(frame, frame.Output && !(damaged && Errors == DecodeErrorMode.Skip));
         _lastDecoded = frame;
     }
 
@@ -1654,10 +1929,9 @@ internal sealed class H264Decoder
         return null;
     }
 
-    /// <summary>Fills the macroblocks no slice decoded from the last decoded frame, or gray before any.</summary>
-    private void Conceal(H264Picture pic, H264MbState mb, H264Sps sps)
+    /// <summary>Fills the macroblocks no slice decoded from the frame or field decoded last, or gray before any.</summary>
+    internal static void Conceal(H264Picture pic, H264MbState mb, H264Sps sps, H264Picture? source)
     {
-        H264Picture? source = pic.Parity >= 0 ? _lastDecoded?.Field(pic.Parity) : _lastDecoded;
         int w4 = mb.W4;
         for (int addr = 0; addr < mb.Slice.Length; addr++)
         {
@@ -1727,5 +2001,5 @@ internal sealed class H264Decoder
     }
 
     /// <summary>A slice kept for decoding at the end of its picture.</summary>
-    private readonly record struct SliceJob(H264SliceHeader Header, byte[] Data, int Length, int SliceNum, H264Picture[] List0, H264Picture[] List1, int[] ImplicitWeights);
+    internal readonly record struct SliceJob(H264SliceHeader Header, byte[] Data, int Length, int SliceNum, H264Picture[] List0, H264Picture[] List1, int[] ImplicitWeights);
 }

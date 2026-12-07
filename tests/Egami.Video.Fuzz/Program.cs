@@ -1,4 +1,7 @@
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 using Egami;
 using Egami.Pixels;
@@ -89,6 +92,7 @@ static Action<Stream> Target(string name) => name switch
     "vp9" => ReadVp9,
     "vp9raw" => DecodeVp9Packets,
     "h264" => ReadH264,
+    "h264threads" => CompareH264Threads,
     "hevc" => ReadHevc,
     "wav" or "flac" or "ogg" or "aiff" or "caf" => ReadAudio,
     "opusraw" => DecodeOpusPackets,
@@ -115,7 +119,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -1240,6 +1244,86 @@ static void ReadH264(Stream stream)
     ReadVideo(new MemoryStream(data), "H.264", Context().WithH264());
     MediaContext threaded = Context().WithH264() with { Egami = Context().Egami with { MaxParallelism = 2 } };
     ReadVideo(new MemoryStream(data), "H.264", threaded);
+}
+
+// A raw H.264 stream, MP4 or Matroska file decoded in Conceal mode on one thread and with frame threads on 2 and 8 (V10): every
+// frame must be the same, the frame workers waiting for the rows they read whatever the stream does. Then 8 threads in Throw
+// and Skip mode, which may fail only with H.264's own errors.
+static void CompareH264Threads(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    List<string>? one = H264Frames(data, 1, DecodeErrorMode.Conceal);
+    if (one is null)
+    {
+        return;
+    }
+
+    foreach (int threads in (ReadOnlySpan<int>)[2, 8])
+    {
+        List<string>? many = H264Frames(data, threads, DecodeErrorMode.Conceal);
+        if (many is null || !one.SequenceEqual(many))
+        {
+            throw new InvalidOperationException($"{threads} threads gave {many?.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} frames, one thread {one.Count}, or other samples.");
+        }
+    }
+
+    H264Frames(data, 8, DecodeErrorMode.Throw);
+    H264Frames(data, 8, DecodeErrorMode.Skip);
+}
+
+// The MD5 of each frame's planes, up to 40 frames, or null when the file cannot be opened or a frame throws in Throw mode.
+static List<string>? H264Frames(byte[] data, int threads, DecodeErrorMode mode)
+{
+    MediaContext context = Context().WithH264() with { Egami = Context().Egami with { MaxParallelism = threads, Diagnostics = _ => { } } };
+    List<string> hashes = [];
+    try
+    {
+        using VideoReader reader = VideoReader.Open(new MemoryStream(data), new VideoReaderOptions { Errors = mode }, context);
+        if (reader.Track.Width > 2048 || reader.Track.Height > 2048)
+        {
+            return null;
+        }
+
+        while (hashes.Count < 40 && reader.ReadFrame() is { } frame)
+        {
+            using (frame)
+            {
+                using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+                switch (frame.Raster)
+                {
+                    case YuvRaster<byte> r8:
+                        foreach (YuvPlane<byte>? plane in new[] { r8.Y, r8.U, r8.V })
+                        {
+                            for (int y = 0; plane is not null && y < plane.Height; y++)
+                            {
+                                md5.AppendData(plane.Row(y));
+                            }
+                        }
+
+                        break;
+                    case YuvRaster<ushort> r16:
+                        foreach (YuvPlane<ushort>? plane in new[] { r16.Y, r16.U, r16.V })
+                        {
+                            for (int y = 0; plane is not null && y < plane.Height; y++)
+                            {
+                                md5.AppendData(MemoryMarshal.AsBytes(plane.Row(y)));
+                            }
+                        }
+
+                        break;
+                }
+
+                hashes.Add(Convert.ToHexString(md5.GetHashAndReset()));
+            }
+        }
+    }
+    catch (EgamiException e) when (mode == DecodeErrorMode.Throw || !(e is CorruptDataException corrupt && corrupt.FormatName == "H.264"))
+    {
+        // Broken containers, unsupported streams and safety limits in any mode; broken frames only in Throw mode.
+        return null;
+    }
+
+    return hashes;
 }
 
 // A raw HEVC stream, MP4 or Matroska file with Egami.Video.Hevc registered, as for H.264; then decoded again on two threads.

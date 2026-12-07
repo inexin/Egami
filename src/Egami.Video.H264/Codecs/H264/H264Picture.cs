@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
+using Egami.FrameThreads;
 using Egami.Nal;
 
 namespace Egami.Video.Codecs.H264;
@@ -40,6 +41,7 @@ internal sealed class H264Picture : INalDpbPicture
     // Which fields (bit 0 top, bit 1 bottom) are marked for short- and long-term reference.
     private int _shortTerm;
     private int _longTerm;
+    private FrameProgress? _progress;
     private readonly Array _cb;
     private readonly Array _cr;
 
@@ -310,11 +312,162 @@ internal sealed class H264Picture : INalDpbPicture
     /// <summary>Gets or sets the SEI messages of the frame's access unit.</summary>
     internal H264Sei? Sei { get; set; }
 
+    /// <summary>
+    /// Gets or sets how far the frame is decoded when frame workers decode it, or null when it is decoded on the caller's thread
+    /// and is whole once its picture is finished. Lane 0 counts the top field's rows, lane 1 the bottom field's. A field's is its
+    /// frame's.
+    /// </summary>
+    internal FrameProgress? Progress
+    {
+        get => Frame._progress;
+        set => Frame._progress = value;
+    }
+
+    /// <summary>
+    /// Gets or sets, on a frame, how many pictures being decoded on frame workers, and frames waiting for output, use it, which
+    /// keeps its buffer from being reused. Only the decoder's caller thread changes it.
+    /// </summary>
+    internal int UseCount { get; set; }
+
+    /// <summary>
+    /// Gets or sets, on a frame, whether a picture of it was decoded with a reference picture missing: damage the caller's thread
+    /// knows when the picture is finished, before frame workers have decoded it.
+    /// </summary>
+    internal bool ReferenceMissing { get; set; }
+
+    /// <summary>
+    /// Gets or sets, on a frame, the error a frame worker found decoding it: a broken slice or missing macroblocks, or anything
+    /// the worker failed with. The adapter raises it when the frame comes out, in Throw mode (any mode for a failure that is not
+    /// broken data).
+    /// </summary>
+    internal Exception? Error { get; set; }
+
     /// <summary>Gets a view of one of the frame's fields: 0 top, 1 bottom.</summary>
     internal H264Picture Field(int parity)
     {
         Debug.Assert(_frame is null, "Fields are views of frames.");
-        return parity == 0 ? _top ??= new H264Picture(this, 0) { _id = _id + 1 } : _bottom ??= new H264Picture(this, 1) { _id = _id + 2 };
+        H264Picture? view = parity == 0 ? _top : _bottom;
+        if (view is not null)
+        {
+            return view;
+        }
+
+        // Frame workers and the caller's thread may make a view at once: the first one made is the one kept.
+        view = new H264Picture(this, parity) { _id = _id + 1 + parity };
+        return (parity == 0 ? Interlocked.CompareExchange(ref _top, view, null) : Interlocked.CompareExchange(ref _bottom, view, null)) ?? view;
+    }
+
+    /// <summary>
+    /// Waits until the rows of this frame or field up to <paramref name="lastRow"/> (luma rows of this picture; any value) are
+    /// final, when frame workers decode its frame. A frame's rows need both fields' rows; rows past the last need the whole frame,
+    /// whose border is filled last, and rows above the first need the first.
+    /// </summary>
+    internal void WaitRows(int lastRow)
+    {
+        if (Frame._progress is not { } progress || progress.IsComplete)
+        {
+            return;
+        }
+
+        int row = Math.Clamp(lastRow, 0, Height - 1);
+        if (Parity >= 0)
+        {
+            progress.Wait(Parity, row == Height - 1 ? int.MaxValue : row + 1);
+            return;
+        }
+
+        int lines = row == Height - 1 ? int.MaxValue : (row >> 1) + 1;
+        progress.Wait(0, lines);
+        progress.Wait(1, lines);
+    }
+
+    /// <summary>
+    /// Copies the edge samples of rows [from, to) of this frame or field (luma rows; chroma rows in proportion) into the border
+    /// to their left and right, as <see cref="ExtendEdges()"/> does for every row.
+    /// </summary>
+    internal void ExtendSides(int from, int to)
+    {
+        if (Narrow)
+        {
+            ExtendSides<byte>(from, to);
+        }
+        else
+        {
+            ExtendSides<ushort>(from, to);
+        }
+    }
+
+    /// <summary>Copies the frame's first row, border included, into the border rows above it, as <see cref="ExtendEdges()"/> does.</summary>
+    internal void ExtendTop()
+    {
+        H264Picture f = Frame;
+        f.CopyRows(Pad, 0);
+    }
+
+    /// <summary>Copies the frame's last row, border included, into the border rows below it, as <see cref="ExtendEdges()"/> does.</summary>
+    internal void ExtendBottom()
+    {
+        H264Picture f = Frame;
+        f.CopyRows(Pad + f.Height - 1, Pad + f.Height);
+    }
+
+    private void ExtendSides<T>(int from, int to)
+        where T : unmanaged
+    {
+        Sides(Y<T>(), Origin, Stride, Width, from, to);
+        if (ChromaFormatIdc != 0)
+        {
+            int cf = from * ChromaHeight / Height, ct = to * ChromaHeight / Height;
+            Sides(Cb<T>(), ChromaOrigin, ChromaStride, ChromaWidth, cf, ct);
+            Sides(Cr<T>(), ChromaOrigin, ChromaStride, ChromaWidth, cf, ct);
+        }
+
+        static void Sides(T[] plane, int origin, int stride, int width, int from, int to)
+        {
+            Span<T> p = plane;
+            for (int y = from; y < to; y++)
+            {
+                int row = origin + (y * stride);
+                p.Slice(row - Pad, Pad).Fill(p[row]);
+                p.Slice(row + width, Pad).Fill(p[row + width - 1]);
+            }
+        }
+    }
+
+    /// <summary>Copies padded frame row <paramref name="source"/> (counted from the top of the border) over Pad rows from <paramref name="first"/>.</summary>
+    private void CopyRows(int source, int first)
+    {
+        if (Narrow)
+        {
+            CopyRows<byte>(source, first);
+        }
+        else
+        {
+            CopyRows<ushort>(source, first);
+        }
+    }
+
+    private void CopyRows<T>(int source, int first)
+        where T : unmanaged
+    {
+        Copy(Y<T>(), Stride, source, first);
+        if (ChromaFormatIdc != 0)
+        {
+            // The chroma planes' border rows: the first or last chroma row, as luma's.
+            int cs = source == Pad ? Pad : Pad + ChromaHeight - 1, cf = first == 0 ? 0 : Pad + ChromaHeight;
+            Copy(Cb<T>(), ChromaStride, cs, cf);
+            Copy(Cr<T>(), ChromaStride, cs, cf);
+        }
+
+        static void Copy(T[] plane, int stride, int source, int first)
+        {
+            Span<T> p = plane;
+            Span<T> row = p.Slice(source * stride, stride);
+            for (int y = first; y < first + Pad; y++)
+            {
+                row.CopyTo(p.Slice(y * stride, stride));
+            }
+        }
     }
 
     private void Mark(ref int marks, bool value)
@@ -338,6 +491,9 @@ internal sealed class H264Picture : INalDpbPicture
         }
 
         _shortTerm = _longTerm = 0;
+        ReferenceMissing = false;
+        Error = null;
+        _progress?.Reset(Height / 2, Height / 2);
         DecodedFields = 3;
         NonExisting = false;
         Damaged = false;
