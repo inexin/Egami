@@ -243,7 +243,7 @@ on 30 October 2026 and JPEG encode on 3 November; the rest come from runs betwee
 <td>Operations (resize, blur, rotate, fill and more)</td>
 <td>36</td>
 <td>1.00×</td>
-<td>3.39×</td>
+<td>3.44×</td>
 <td></td>
 <td></td>
 </tr>
@@ -385,7 +385,7 @@ on 30 October 2026 and JPEG encode on 3 November; the rest come from runs betwee
 <p>The numbers come from a comparison harness kept apart from the Egami repository, so that Egami itself never references the
 other libraries. Most areas were run between 9 and 22 October 2026 against Egami's main branch on that day. JPEG and PNG were
 rerun on 30 October against Egami cd0e6b41 (decode, after the speed work in #208) and 35d45808 (encode), and JPEG encode again
-on 3 November against c7adaa2e (after the encode speed work in #244 to #246); WebP was rerun on 30 October against 6b8b07b9. Compare libraries within one run only: absolute times differ a little between runs.</p>
+on 3 November against c7adaa2e (after the encode speed work in #244 to #246); WebP was rerun on 30 October against 6b8b07b9. The four blur rows under Operations were rerun on 7 December against b627b2c2 (after #533 to #536). Compare libraries within one run only: absolute times differ a little between runs.</p>
 <ul>
 <li><strong>Machine:</strong> AMD Ryzen 9 3900X, 12 cores and 24 threads, Windows 10 22H2, .NET 10.0.12 x64 (AVX2).</li>
 <li><strong>Libraries:</strong> ImageSharp 3.1.12, SkiaSharp (native Skia, libpng and libwebp), Magick.NET Q16 (native ImageMagick).</li>
@@ -1646,7 +1646,7 @@ at quality 90 4:4:4 with optimized tables (<code>cjpeg -optimize</code>). The fi
 </tbody>
 </table>
 <h3 id="operations-resize-blur-rotate-fill-and-more">Operations (resize, blur, rotate, fill and more)</h3>
-<p>Run Oct 18.</p>
+<p>Run Oct 18; the blur rows rerun on 7 December 2026 against Egami b627b2c2, after the blur speed work in #533 to #536.</p>
 <table>
 <thead>
 <tr>
@@ -1661,30 +1661,30 @@ at quality 90 4:4:4 with optimized tables (<code>cjpeg -optimize</code>). The fi
 <tr>
 <td>Blur, radius 25</td>
 <td>All cores</td>
-<td>48.10 ms</td>
-<td>79.65 ms</td>
-<td>1.66×</td>
+<td>22.78 ms</td>
+<td>74.31 ms</td>
+<td>3.26×</td>
 </tr>
 <tr>
 <td>Blur, radius 25</td>
 <td>1 thread</td>
-<td>119 ms</td>
-<td>1,183 ms</td>
-<td>9.97×</td>
+<td>92.24 ms</td>
+<td>1,229 ms</td>
+<td>13.33×</td>
 </tr>
 <tr>
 <td>Blur, radius 3</td>
 <td>All cores</td>
-<td>2.48 ms</td>
-<td>9.78 ms</td>
-<td>3.94×</td>
+<td>2.24 ms</td>
+<td>9.79 ms</td>
+<td>4.38×</td>
 </tr>
 <tr>
 <td>Blur, radius 3</td>
 <td>1 thread</td>
-<td>19.44 ms</td>
-<td>280 ms</td>
-<td>14.42×</td>
+<td>17.26 ms</td>
+<td>142 ms</td>
+<td>8.22×</td>
 </tr>
 <tr>
 <td>Color chain</td>
