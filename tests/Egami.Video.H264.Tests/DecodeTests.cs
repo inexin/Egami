@@ -97,6 +97,20 @@ public sealed class DecodeTests
         }
     }
 
+    [Fact]
+    public void FieldStandInIsNeverTheFieldDecoded()
+    {
+        // A second field whose list is all missing, at the start of a stream: its own frame is the only reference, and its own
+        // parity there is the field being decoded, which a frame worker would wait for forever. The other parity may stand in.
+        Codecs.H264.H264Picture frame = new(1, 1, 1, true);
+        Codecs.H264.H264Picture current = frame.Field(1);
+        Assert.Null(Codecs.H264.H264Decoder.FieldStandIn([null!, null!], null, [frame], [], 1, current));
+        Assert.Same(frame.Field(0), Codecs.H264.H264Decoder.FieldStandIn([null!, null!], null, [frame], [], 0, current));
+        Codecs.H264.H264Picture other = new(1, 1, 1, true);
+        Assert.Same(other.Field(1), Codecs.H264.H264Decoder.FieldStandIn([null!], frame, [frame], [other], 1, current));
+        Assert.Same(frame.Field(0), Codecs.H264.H264Decoder.FieldStandIn([current, frame.Field(0)], null, [], [], 1, current));
+    }
+
     [Theory]
     [MemberData(nameof(InterlacedClips))]
     public void FieldOrderMatchesFfprobe(string clip)

@@ -954,9 +954,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
   no code of theirs was read.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
-  that breaks part way is filled from the frame before like the missing ones, an I_PCM macroblock that runs past a CABAC
-  slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and the picture
-  decoded last is not reused while it may stand in for a missing one. Valid streams decode as before.
+  that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
+  runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and
+  the picture decoded last is not reused while it may stand in for a missing one. A seek between the two fields of a field
+  pair no longer keeps a frame buffer with frame threads. Valid streams decode as before.
 - Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
   `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
   `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`

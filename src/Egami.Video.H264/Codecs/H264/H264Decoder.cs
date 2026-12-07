@@ -216,6 +216,10 @@ internal sealed class H264Decoder
             _curJob = null;
         }
 
+        // A first field waiting for its second, or a picture begun in the last packet, never gets the rest of its rows: its
+        // progress is released so the buffer is free again.
+        _pending?.Progress?.Release();
+        _cur?.Progress?.Release();
         Output.Clear();
         _cur = null;
         _curPic = null;
@@ -1134,7 +1138,7 @@ internal sealed class H264Decoder
         if (initial.Count < count || initial.Contains(null!))
         {
             _curMissingReference = true;
-            H264Picture? stand = initial.FirstOrDefault(p => p is not null) ?? _lastDecoded?.Field(parity) ?? shortTerm.FirstOrDefault()?.Field(parity) ?? longTerm.FirstOrDefault()?.Field(parity);
+            H264Picture? stand = FieldStandIn(initial, _lastDecoded, shortTerm, longTerm, parity, _curPic);
             if (stand is null)
             {
                 H264Picture gray = Allocate(sps);
@@ -1654,6 +1658,40 @@ internal sealed class H264Decoder
         {
             Output.Add(picture);
         }
+    }
+
+    /// <summary>
+    /// The field that stands in for the missing entries of a field's reference list: the first entry there is, else the picture
+    /// decoded last, else the first short-term or long-term reference, in the parity of the field decoded; never that field
+    /// itself, which a second field's list may reach through its own frame and which a frame worker would wait for forever.
+    /// Null when there is none: the caller makes a gray one.
+    /// </summary>
+    internal static H264Picture? FieldStandIn(List<H264Picture> initial, H264Picture? lastDecoded, List<H264Picture> shortTerm, List<H264Picture> longTerm, int parity, H264Picture? current)
+    {
+        foreach (H264Picture? p in initial)
+        {
+            if (p is not null && p != current)
+            {
+                return p;
+            }
+        }
+
+        H264Picture? last = lastDecoded?.Field(parity);
+        if (last is not null && last != current)
+        {
+            return last;
+        }
+
+        foreach (H264Picture frame in shortTerm.Concat(longTerm))
+        {
+            H264Picture field = frame.Field(parity);
+            if (field != current)
+            {
+                return field;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
