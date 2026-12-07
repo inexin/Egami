@@ -100,7 +100,7 @@ internal sealed class H264Decoder
 
     /// <summary>
     /// Gets or sets how many pictures may decode at once on frame workers, at most; 0 or 1 decodes each picture before
-    /// <see cref="Decode"/> returns. Fewer are in flight at large sizes, so the extra frame buffers stay near 100 MB. Set before
+    /// <see cref="Decode"/> returns. Fewer are in flight at large sizes, so the extra frame buffers stay near 200 MB. Set before
     /// the first picture.
     /// </summary>
     internal int FrameThreads { get; set; }
@@ -112,10 +112,10 @@ internal sealed class H264Decoder
     private bool Threaded => FrameThreads > 1;
 
     /// <summary>
-    /// Gets the frame threads a decoder uses by default: none when low delay is asked for or there is one thread, else up to 8
+    /// Gets the frame threads a decoder uses by default: none when low delay is asked for or there is one thread, else up to 16
     /// pictures in flight, as many as there are threads.
     /// </summary>
-    internal static int DefaultFrameThreads(int maxParallelism, bool lowDelay) => lowDelay || maxParallelism <= 1 ? 0 : Math.Min(8, maxParallelism);
+    internal static int DefaultFrameThreads(int maxParallelism, bool lowDelay) => lowDelay || maxParallelism <= 1 ? 0 : Math.Min(16, maxParallelism);
 
     /// <summary>Gets the decoded frames ready for output, in output order. The caller copies them before the next call.</summary>
     internal List<H264Picture> Output { get; } = [];
@@ -1602,7 +1602,7 @@ internal sealed class H264Decoder
     }
 
     /// <summary>
-    /// How many pictures may be in flight at the SPS's size: up to <see cref="FrameThreads"/>, and as many as fit about 100 MB of
+    /// How many pictures may be in flight at the SPS's size: up to <see cref="FrameThreads"/>, and as many as fit about 200 MB of
     /// frame buffers and macroblock state, at least 2.
     /// </summary>
     private int FrameLimit(H264Sps sps)
@@ -1610,7 +1610,7 @@ internal sealed class H264Decoder
         long samples = (long)(sps.Width + (2 * H264Picture.Pad)) * (sps.Height + (2 * H264Picture.Pad));
         long chroma = sps.ChromaFormatIdc switch { 0 => 0, 1 => samples / 2, 2 => samples, _ => 2 * samples };
         long bytes = ((samples + chroma) * (sps.BitDepthLuma == 8 && sps.BitDepthChroma == 8 ? 1 : 2)) + ((long)sps.WidthInMbs * sps.HeightInMbs * 16 * 30);
-        return (int)Math.Clamp(100_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
+        return (int)Math.Clamp(200_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
     }
 
     /// <summary>Stores a finished frame for output, unless it is damaged in Skip mode or before a recovery point.</summary>
