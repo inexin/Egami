@@ -34,7 +34,7 @@ on 30 October 2026 and JPEG encode on 3 November; the rest come from runs betwee
 | Simple formats encode (BMP, PNM, QOI, TGA) | 18 | 1.00× | 3.25× |  |  |
 | GIF and APNG | 24 | 1.00× | 2.57× |  |  |
 | Reduced-size decode | 12 | 1.00× | 1.09× |  |  |
-| Operations (resize, blur, rotate, fill and more) | 36 | 1.00× | 3.39× |  |  |
+| Operations (resize, blur, rotate, fill and more) | 36 | 1.00× | 3.44× |  |  |
 | Blend modes (DrawImage) | 18 | 1.00× | 1.43× | 3.36× |  |
 | Compositor blend | 3 | 1.00× | 1.06× |  |  |
 | Scoped operations (rectangle, mask) | 4 | 1.00× | 5.40× |  | 35.46× |
@@ -69,7 +69,7 @@ The JPEG quality 90 case is not like for like: Egami writes optimized Huffman ta
 The numbers come from a comparison harness kept apart from the Egami repository, so that Egami itself never references the
 other libraries. Most areas were run between 9 and 22 October 2026 against Egami's main branch on that day. JPEG and PNG were
 rerun on 30 October against Egami cd0e6b41 (decode, after the speed work in #208) and 35d45808 (encode), and JPEG encode again
-on 3 November against c7adaa2e (after the encode speed work in #244 to #246); WebP was rerun on 30 October against 6b8b07b9. Compare libraries within one run only: absolute times differ a little between runs.
+on 3 November against c7adaa2e (after the encode speed work in #244 to #246); WebP was rerun on 30 October against 6b8b07b9. The four blur rows under Operations were rerun on 7 December against b627b2c2 (after #533 to #536). Compare libraries within one run only: absolute times differ a little between runs.
 
 - **Machine:** AMD Ryzen 9 3900X, 12 cores and 24 threads, Windows 10 22H2, .NET 10.0.12 x64 (AVX2).
 - **Libraries:** ImageSharp 3.1.12, SkiaSharp (native Skia, libpng and libwebp), Magick.NET Q16 (native ImageMagick).
@@ -313,14 +313,14 @@ Run Oct 11.
 
 ### Operations (resize, blur, rotate, fill and more)
 
-Run Oct 18.
+Run Oct 18; the blur rows rerun on 7 December 2026 against Egami b627b2c2, after the blur speed work in #533 to #536.
 
 | Scenario | Threads | Egami | ImageSharp | ImageSharp ÷ Egami |
 | --- | --- | --- | --- | --- |
-| Blur, radius 25 | All cores | 48.10 ms | 79.65 ms | 1.66× |
-| Blur, radius 25 | 1 thread | 119 ms | 1,183 ms | 9.97× |
-| Blur, radius 3 | All cores | 2.48 ms | 9.78 ms | 3.94× |
-| Blur, radius 3 | 1 thread | 19.44 ms | 280 ms | 14.42× |
+| Blur, radius 25 | All cores | 22.78 ms | 74.31 ms | 3.26× |
+| Blur, radius 25 | 1 thread | 92.24 ms | 1,229 ms | 13.33× |
+| Blur, radius 3 | All cores | 2.24 ms | 9.79 ms | 4.38× |
+| Blur, radius 3 | 1 thread | 17.26 ms | 142 ms | 8.22× |
 | Color chain | All cores | 4.44 ms | 8.84 ms | 1.99× |
 | Color chain | 1 thread | 34.99 ms | 80.51 ms | 2.30× |
 | DrawImage | All cores | 106.4 µs | 305.3 µs | 2.87× |
