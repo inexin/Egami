@@ -134,9 +134,46 @@ foreach (VideoFrame&lt;Rgb8&gt; frame in reader.ReadFrames&lt;Rgb8&gt;())
 it leaves out are filled from the previous frame (<code>Conceal</code>, and <code>Skip</code>, the default) or the frame is finished and the error
 thrown (<code>Throw</code>). Decoding that starts in the middle of a stream waits for the next IDR or recovery point; a reference frame
 that is missing is replaced by the nearest one.</p>
-<p>Slices decode in parallel when a frame has several, and deblocking runs on <code>EgamiContext.MaxParallelism</code> threads as a wave
-down the frame.</p>
-<h2 id="interlaced-video">Interlaced video</h2>
+<h3 id="threads">Threads</h3>
+<p>With <code>EgamiContext.MaxParallelism</code> above 1 (the default is the processor count) the decoder uses frame threads: it reads each
+frame's headers and reference lists on the calling thread and decodes the frame on a worker while it reads the next ones, up to
+16 frames at once (fewer at 4K, so the extra frame buffers stay near 200 MB). A worker that predicts from a reference frame
+still being decoded waits until the rows it reads are finished, deblocked and bordered, so the frames are the same, bit for bit,
+on any number of threads. Single-slice streams, the usual kind, decode about seven times faster on 16 cores or more (1080p: 16.2
+ms a frame on one thread, 2.3 on 24).</p>
+<p>A frame then comes out of <code>TryReceive</code> a few packets after it was sent, and an error a worker finds in <code>Throw</code> mode is raised
+when its frame comes out, by the <code>Send</code>, <code>TryReceive</code> or <code>Flush</code> that would give the frame; the next <code>TryReceive</code> gives it. Set
+<code>VideoDecoderOptions.LowDelay</code> to decode each frame before <code>Send</code> returns, for real-time playback and streaming; slices then
+decode in parallel when a frame has several, and deblocking runs on the threads as a wave down the frame, as before frame
+threads. <code>MaxParallelism = 1</code> decodes on the calling thread only.</p>
+<pre><code class="lang-csharp">// Frame threads decode several frames at once, so a frame comes out a few packets after it was sent. LowDelay decodes
+// each frame before Send returns (B-frames still wait for the frames shown before them), for real-time playback.
+VideoDecoderOptions options = new() { LowDelay = true };
+using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, options, context);
+while (demuxer.ReadPacket() is { } packet)
+{
+    using (packet)
+    {
+        decoder.Send(packet);
+    }
+
+    sent++;
+    while (decoder.TryReceive(out YuvVideoFrame? frame))
+    {
+        using (frame)
+        {
+            received++;
+        }
+    }
+}
+
+decoder.Flush();
+while (decoder.TryReceive(out YuvVideoFrame? frame))
+{
+    frame.Dispose();
+    received++;
+}
+</code></pre><h2 id="interlaced-video">Interlaced video</h2>
 <p>An interlaced frame holds two fields, every other row each, filmed one after the other. The decoder gives the frame with both
 fields woven together and says how on the frame: <code>FieldOrder</code> is <code>TopFieldFirst</code> or <code>BottomFieldFirst</code> for an interlaced
 frame and <code>Progressive</code> otherwise, and <code>RepeatFields</code> counts the fields a frame is shown for beyond its two (3:2 pulldown and

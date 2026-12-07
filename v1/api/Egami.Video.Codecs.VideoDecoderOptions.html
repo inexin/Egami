@@ -299,6 +299,72 @@ codec can. See <a class="xref" href="Egami.Video.DecodeErrorMode.html">DecodeErr
 
 
 
+  <a id="Egami_Video_Codecs_VideoDecoderOptions_LowDelay_" data-uid="Egami.Video.Codecs.VideoDecoderOptions.LowDelay*"></a>
+
+  <h3 id="Egami_Video_Codecs_VideoDecoderOptions_LowDelay" data-uid="Egami.Video.Codecs.VideoDecoderOptions.LowDelay">
+  LowDelay
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodec.cs/#L104"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether each frame is decoded before <a class="xref" href="Egami.Video.Codecs.IVideoDecoder.html#Egami_Video_Codecs_IVideoDecoder_Send_Egami_Video_EncodedPacket_">Send(EncodedPacket)</a> returns, so it can be received at once. Default
+off: where <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> allows more than one thread, a decoder that has frame threads (H.264)
+decodes several frames at once on worker threads, and a frame comes out of <a class="xref" href="Egami.Video.Codecs.IVideoDecoder.html#Egami_Video_Codecs_IVideoDecoder_TryReceive_Egami_Video_YuvVideoFrame__">TryReceive(out YuvVideoFrame?)</a> a few
+packets later, or at <a class="xref" href="Egami.Video.Codecs.IVideoDecoder.html#Egami_Video_Codecs_IVideoDecoder_Flush">Flush()</a>. The frames are the same either way. Turn it on for real-time
+playback or streaming, where each frame is wanted as soon as its packet is sent; decoders then use threads only inside a
+frame, as they did before frame threads.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool LowDelay { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Video_Codecs_VideoDecoderOptions_LowDelay_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Frame threads decode several frames at once, so a frame comes out a few packets after it was sent. LowDelay decodes
+// each frame before Send returns (B-frames still wait for the frames shown before them), for real-time playback.
+VideoDecoderOptions options = new() { LowDelay = true };
+using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, options, context);
+while (demuxer.ReadPacket() is { } packet)
+{
+    using (packet)
+    {
+        decoder.Send(packet);
+    }
+
+    sent++;
+    while (decoder.TryReceive(out YuvVideoFrame? frame))
+    {
+        using (frame)
+        {
+            received++;
+        }
+    }
+}
+
+decoder.Flush();
+while (decoder.TryReceive(out YuvVideoFrame? frame))
+{
+    frame.Dispose();
+    received++;
+}</code></pre>
+
+
+
+
+
+
   <a id="Egami_Video_Codecs_VideoDecoderOptions_ScaleDenominator_" data-uid="Egami.Video.Codecs.VideoDecoderOptions.ScaleDenominator*"></a>
 
   <h3 id="Egami_Video_Codecs_VideoDecoderOptions_ScaleDenominator" data-uid="Egami.Video.Codecs.VideoDecoderOptions.ScaleDenominator">

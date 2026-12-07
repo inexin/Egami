@@ -135067,6 +135067,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Codecs.VideoDecoderOptions.Errors
   nameWithType: VideoDecoderOptions.Errors
+- uid: Egami.Video.Codecs.VideoDecoderOptions.LowDelay
+  name: LowDelay
+  href: api/Egami.Video.Codecs.VideoDecoderOptions.html#Egami_Video_Codecs_VideoDecoderOptions_LowDelay
+  commentId: P:Egami.Video.Codecs.VideoDecoderOptions.LowDelay
+  fullName: Egami.Video.Codecs.VideoDecoderOptions.LowDelay
+  nameWithType: VideoDecoderOptions.LowDelay
+- uid: Egami.Video.Codecs.VideoDecoderOptions.LowDelay*
+  name: LowDelay
+  href: api/Egami.Video.Codecs.VideoDecoderOptions.html#Egami_Video_Codecs_VideoDecoderOptions_LowDelay_
+  commentId: Overload:Egami.Video.Codecs.VideoDecoderOptions.LowDelay
+  isSpec: "True"
+  fullName: Egami.Video.Codecs.VideoDecoderOptions.LowDelay
+  nameWithType: VideoDecoderOptions.LowDelay
 - uid: Egami.Video.Codecs.VideoDecoderOptions.ScaleDenominator
   name: ScaleDenominator
   href: api/Egami.Video.Codecs.VideoDecoderOptions.html#Egami_Video_Codecs_VideoDecoderOptions_ScaleDenominator
