@@ -16,9 +16,7 @@ internal sealed class HevcFrameJob : FrameWork
     private int[] _rowCtbs = [];
     private Action<int>? _ctbDecoded;
     private HevcPicture _picture = null!;
-    private readonly object _gate = new();
     private bool _sao;
-    private bool _shared;
 
     // CTB rows decoded from the top without a gap, deblocked but their last eight lines, and given SAO (final); luma lines
     // copied for SAO.
@@ -32,12 +30,6 @@ internal sealed class HevcFrameJob : FrameWork
 
     /// <summary>Gets the pictures whose <see cref="HevcPicture.UseCount"/> the job holds.</summary>
     internal List<HevcPicture> Uses { get; } = [];
-
-    /// <summary>
-    /// Gets or sets how many threads the picture's chains (wavefront rows, tiles) decode on: more than one only when few pictures
-    /// fit in flight, as at 4K. Its rows are then published only when the picture is done.
-    /// </summary>
-    internal int Parallelism { get; set; } = 1;
 
     /// <summary>Gets the picture's buffer entry.</summary>
     internal HevcDpbPicture Current { get; private set; } = null!;
@@ -125,35 +117,16 @@ internal sealed class HevcFrameJob : FrameWork
         HevcPicture picture = _picture;
         HevcSps sps = picture.Sps;
         Segments[^1].EndTs = picture.Layout.TsToRs.Length;
-        HevcChainSet set = new(HevcDecoder.Chains(picture, Segments), Parallelism, CancellationToken.None) { CtbDecoded = _ctbDecoded ??= CtbDecoded };
-        _shared = set.Shared;
+        HevcChainSet set = new(HevcDecoder.Chains(picture, Segments), 1, CancellationToken.None) { CtbDecoded = _ctbDecoded ??= CtbDecoded };
         try
         {
             set.Decode(picture);
         }
         catch (CorruptDataException e)
         {
-            Exception error = e;
-            if (_shared)
-            {
-                // Chains on several threads stop wherever they were: decoded again one after another, the picture keeps what
-                // a single thread decodes, and is filtered again from the top. None of its rows was published yet.
-                set = new HevcChainSet(HevcDecoder.Chains(picture, Segments), 1, CancellationToken.None);
-                try
-                {
-                    set.Decode(picture);
-                }
-                catch (CorruptDataException again)
-                {
-                    error = again;
-                }
-
-                _decodedRows = _filteredRows = _finalRows = _copiedLines = 0;
-            }
-
             // The coding tree blocks before the damage stay; the rest are concealed the same way on any number of threads.
             HevcDecoder.Conceal(picture, set.Decoded);
-            Current.Error = error;
+            Current.Error = e;
         }
 
         // The rows left: their motion, filters and SAO, then every row is final.
@@ -189,22 +162,6 @@ internal sealed class HevcFrameJob : FrameWork
     /// </summary>
     private void CtbDecoded(int ctbAddrRs)
     {
-        if (_shared)
-        {
-            lock (_gate)
-            {
-                RowsDecoded(ctbAddrRs);
-            }
-        }
-        else
-        {
-            RowsDecoded(ctbAddrRs);
-        }
-    }
-
-    /// <summary>The work of <see cref="CtbDecoded"/>, on one thread at a time.</summary>
-    private void RowsDecoded(int ctbAddrRs)
-    {
         HevcPicture picture = _picture;
         HevcSps sps = picture.Sps;
         int widthCtbs = sps.WidthInCtbs;
@@ -228,10 +185,7 @@ internal sealed class HevcFrameJob : FrameWork
         picture.ColMotion!.Update(picture, _decodedRows << (log2 - 4), decoded << (log2 - 4));
         _decodedRows = decoded;
         FrameProgress progress = picture.Progress!;
-        if (!_shared)
-        {
-            progress.Publish(1, decoded << log2);
-        }
+        progress.Publish(1, decoded << log2);
 
         while (_filteredRows < decoded)
         {
@@ -250,19 +204,13 @@ internal sealed class HevcFrameJob : FrameWork
                 CopyDeblocked((final << log2) + 1);
                 HevcLoopFilter.SaoRows(picture, _deblocked, _finalRows, final);
                 _finalRows = final;
-                if (!_shared)
-                {
-                    progress.Publish(0, final << log2);
-                }
+                progress.Publish(0, final << log2);
             }
         }
         else
         {
             _finalRows = final;
-            if (!_shared)
-            {
-                progress.Publish(0, Math.Min((_filteredRows << log2) - 12, sps.Height - 1));
-            }
+            progress.Publish(0, Math.Min((_filteredRows << log2) - 12, sps.Height - 1));
         }
     }
 

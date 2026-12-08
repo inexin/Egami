@@ -251,13 +251,15 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         HevcDpbPicture current = _current;
         _picture = null;
         _current = null;
-        if (Threaded)
+        if (Threaded && !InFrameFaster(picture))
         {
             StartJob(current);
             _dpb.Finish(current, _picOutput, output);
             return;
         }
 
+        // Decoded here, the picture is whole when it leaves: readers need not wait for it.
+        picture.Progress = null;
         try
         {
             if (DecodeSamples)
@@ -330,13 +332,18 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         current.Error = null;
         HevcFrameJob job = _spareJobs.TryPop(out HevcFrameJob? spare) ? spare : new HevcFrameJob();
         _segments = job.Prepare(current, _segments);
-
-        // When few pictures fit in flight (4K), each decodes its wavefront rows and tiles on the threads the others leave.
-        job.Parallelism = _frameLimit <= 4 ? Math.Max(1, parallelism * 2 / _frameLimit) : 1;
         _inFlight.Add(job);
         _workers ??= new FrameWorkers(FrameThreads, "Egami HEVC frame worker");
         _workers.Start(job);
     }
+
+    /// <summary>
+    /// Whether a picture with wavefront rows or tiles decodes faster on the calling thread with its rows and tiles on the
+    /// parallelism's threads than on a frame worker: when only a few pictures fit in flight, as at 4K. Pictures on frame workers
+    /// that it predicts from are waited for row by row as on a worker.
+    /// </summary>
+    private bool InFrameFaster(HevcPicture picture) =>
+        parallelism > 1 && (picture.Pps.EntropyCodingSync || picture.Pps.TilesEnabled) && FrameLimit(picture.Sps) <= 4;
 
     /// <summary>Retires the jobs at the front of the flight that have finished, in decode order.</summary>
     private void RetireFinished()

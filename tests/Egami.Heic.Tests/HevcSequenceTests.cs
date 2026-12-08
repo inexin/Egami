@@ -19,8 +19,8 @@ public class HevcSequenceTests
     public static TheoryData<string, int> SuitesAndThreads() => new() { { "HEVC_v1", 1 }, { "RExt", 1 }, { "HEVC_v1", 5 }, { "RExt", 5 } };
 
     /// <summary>The suites on frame threads (V10 stage B): several pictures decoding at once, on 2, 8 and 24 threads.</summary>
-    // Threads, and the pictures in flight at most (0: as many as the size allows): two in flight leave each picture's wavefront
-    // rows and tiles threads of their own, as at 4K.
+    // Threads, and the pictures in flight at most (0: as many as the size allows): with two in flight, as at 4K, pictures with
+    // wavefront rows or tiles decode on the calling thread, their rows and tiles on several threads, between the others.
     public static TheoryData<string, int, int> SuitesAndFrameThreads() =>
         new()
         {
@@ -235,15 +235,15 @@ public class HevcSequenceTests
 
     [Fact]
     [Trait("Category", "Slow")]
-    public void BrokenWavefrontStreamsConcealAlikeWithChainsInsideFrames()
+    public void BrokenWavefrontStreamsConcealAlikeWhenFewPicturesFit()
     {
         if (HevcTestFiles.Cache() is not string cache)
         {
             return;
         }
 
-        // A byte of every fifth picture's slice data flipped: decoded on one thread, and with two pictures in flight whose
-        // wavefront rows decode on threads of their own, the concealed frames are the same.
+        // A byte of every fifth picture's slice data flipped: decoded on one thread, and with two pictures in flight (wavefront
+        // pictures then decode on the calling thread, their rows on several threads), the concealed frames are the same.
         string[] files = [.. Directory.GetFiles(Path.Combine(cache, "hevc", "HEVC_v1"), "WPP_*", SearchOption.AllDirectories)];
         Assert.NotEmpty(files);
         foreach (string path in files)
@@ -263,7 +263,7 @@ public class HevcSequenceTests
 
             List<string> one = DecodeBroken(units, new HevcSequenceDecoder(SafetyLimits.Default, 1) { ConcealErrors = true });
             List<string> chains = DecodeBroken(units, new HevcSequenceDecoder(SafetyLimits.Default, 8) { ConcealErrors = true, FrameThreads = 8, MaxFramesInFlight = 2 });
-            Assert.True(one.SequenceEqual(chains), $"{Path.GetFileName(path)}: {one.Count} frames on one thread, {chains.Count} with chains inside frames");
+            Assert.True(one.SequenceEqual(chains), $"{Path.GetFileName(path)}: {one.Count} frames on one thread, {chains.Count} with two in flight");
         }
     }
 

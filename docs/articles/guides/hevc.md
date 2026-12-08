@@ -44,10 +44,10 @@ picture's headers, reference picture set and lists on the calling thread and dec
 the next ones, up to 16 pictures at once (fewer at 4K, so the extra picture buffers stay near 200 MB). Each worker deblocks and
 applies SAO a few CTB rows behind its decoding, and a worker that predicts from a reference picture still being decoded waits
 until the rows its motion vectors reach are final, so the frames are the same, bit for bit, on any number of threads.
-At 4K, where only three pictures fit, each picture also decodes its wavefront rows and tiles on the threads the others leave.
-On a 24-thread PC a single-slice 1080p stream decodes about 4 times faster than on one thread (21.0 to 5.4 ms a frame), a
-wavefront 1080p stream 4 times (20.8 to 5.1 ms) and a wavefront 4K stream 3.6 times (65.5 to 18.3 ms), for about 0.6 to
-0.9 GB more peak memory at 1080p and 0.85 GB at 4K.
+Where only a few pictures fit, as at 4K, pictures with wavefront rows or tiles decode one at a time with their rows and tiles
+on all threads instead, as before frame threads, which is faster there. On a 24-thread PC a single-slice 1080p stream decodes
+about 4 times faster than on one thread (20.5 to 5.0 ms a frame) and a wavefront 1080p stream 4 times (20.0 to 5.0 ms,
+against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
 
 A frame then comes out of `TryReceive` a few packets after it was sent. Damaged slice data a worker finds is known when its
 frame comes out: `Throw` raises it then and `Skip` drops that frame, while `Conceal` gives it as described above. Set `VideoDecoderOptions.LowDelay` to decode each frame before `Send` returns, for real-time playback and
