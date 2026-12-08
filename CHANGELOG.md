@@ -1022,8 +1022,10 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   damaged slice data in Throw mode is raised when its frame comes out, and Skip drops that frame. On 24 threads a
   single-slice 1080p stream decodes about 4 times faster than on one (20.5 to 5.0 ms a frame) and a wavefront 1080p stream
   4 times (20.0 to 5.0 ms, against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
-  `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Frame threading follows the idea FFmpeg and dav1d
-  document; no code of theirs was read.
+  `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Egami.Video.Hevc is packed against the released
+  Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
+  each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
+  was read.
 - `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264 and HEVC decoders decode at once with frame threads,
   and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
   frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.

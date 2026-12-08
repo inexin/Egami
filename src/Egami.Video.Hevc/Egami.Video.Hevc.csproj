@@ -39,6 +39,11 @@
     <PackageReference Include="Egami.Heic" VersionOverride="1.4.0" />
   </ItemGroup>
 
+  <!-- The released Egami.Heic has no frame threads in HevcStreamDecoder: the package built against it decodes without them. -->
+  <PropertyGroup Condition="'$(UseReleasedDependencies)' == 'true'">
+    <DefineConstants>$(DefineConstants);EGAMI_RELEASED_DEPENDENCIES</DefineConstants>
+  </PropertyGroup>
+
   <!-- The shared NAL code and Egami.Heic's HEVC coding layer, compiled in as internal source (H.264 and HEVC design, Q1; HEVC
        encoder design, Q1). The raw .h265 reader takes the track's size, colour and frame rate from the stream's SPS before any
        decoding, and the encoder builds on the HEIC encoder's intra search, syntax and parameter set writers, transforms, loop
