@@ -162,13 +162,75 @@ their ISO 639 descriptor in <code>TrackInfo.Language</code>.</p>
 <td>AAC or AC-3 when its first bytes are their frames, as FFmpeg writes AAC in M2TS</td>
 <td>As above</td>
 </tr>
+<tr>
+<td>0x80 in Blu-ray streams</td>
+<td>LPCM (<code>CodecIds.PcmBigEndian</code>)</td>
+<td>One PES packet each, as big-endian PCM without its 4-byte header or padding channel, in WAVE channel order; decodes with the PCM decoder</td>
+</tr>
 </tbody>
 </table>
 <p>The video track's size, bit depth, chroma format, colour, sample aspect ratio and frame rate come from the first sequence
 parameter set. Video keyframes are H.264 IDR pictures and pictures with a recovery point SEI, and HEVC IRAP pictures; the
-packets' random access indicator is not trusted. Other streams (MPEG-2 video, E-AC-3, DTS, subtitles, teletext and the like)
-are left out with a <code>ts-stream-unsupported</code> warning, and a stream that shows no header or timestamp within
-<code>MediaLimits.MaxHeaderBytes</code> with <code>ts-stream-skipped</code>.</p>
+packets' random access indicator is not trusted.</p>
+<p>Streams Egami.Video has no decoder for are listed too and passed through byte for byte, so that <code>MediaFile.Remux</code> copies them:</p>
+<table>
+<thead>
+<tr>
+<th>Stream type</th>
+<th>Codec</th>
+<th>Packets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x01, 0x02</td>
+<td>MPEG-1 and MPEG-2 video (<code>CodecIds.Mpeg1Video</code>, <code>Mpeg2Video</code>)</td>
+<td>One picture each with the headers before it; keyframes are I pictures; size, frame rate and aspect ratio from the sequence header</td>
+</tr>
+<tr>
+<td>0x87, or 0x06 with the E-AC-3 descriptor or &quot;EAC3&quot; registration; 0x84 and 0xA1 in Blu-ray streams</td>
+<td>E-AC-3 (<code>CodecIds.EAc3</code>)</td>
+<td>An independent frame and its dependent substreams each</td>
+</tr>
+<tr>
+<td>0x82; 0x85, 0x86 and 0xA2 in Blu-ray streams; 0x06 with the DTS descriptor or a &quot;DTS1&quot; to &quot;DTS3&quot; registration</td>
+<td>DTS (<code>CodecIds.Dts</code>)</td>
+<td>A core frame and the extension substream after it each</td>
+</tr>
+<tr>
+<td>0x83</td>
+<td>Dolby TrueHD (<code>CodecIds.TrueHd</code>)</td>
+<td>One access unit each; keyframes are those with a major sync. The AC-3 that Blu-ray interleaves on the same PID (stream_id_extension 0x76) is left out</td>
+</tr>
+<tr>
+<td>0x11</td>
+<td>AAC in LATM (<code>CodecIds.AacLatm</code>)</td>
+<td>One LOAS frame each. Matroska has no id for it and refuses it</td>
+</tr>
+<tr>
+<td>0x06 with the subtitling descriptor</td>
+<td>DVB subtitles (<code>CodecIds.DvbSubtitle</code>)</td>
+<td>The segments of one PES packet each; <code>TrackInfo.CodecPrivate</code> holds the page ids and subtitling type as Matroska stores them</td>
+</tr>
+<tr>
+<td>0x06 with the teletext descriptor</td>
+<td>DVB teletext (<code>CodecIds.Teletext</code>)</td>
+<td>One PES data field each. Matroska has no id for it and refuses it</td>
+</tr>
+<tr>
+<td>0x90</td>
+<td>Blu-ray PGS subtitles (<code>CodecIds.Pgs</code>)</td>
+<td>One PES packet (a segment) each</td>
+</tr>
+</tbody>
+</table>
+<p>Stream types 0x80 to 0x90 mean other things in ATSC streams (0x86 is SCTE-35 cues there), so their Blu-ray meanings are
+taken only in M2TS files and programs with the &quot;HDMV&quot; registration. SCTE-35, ID3 and other private data are left out with a
+<code>ts-stream-unsupported</code> warning, and a stream that shows no header or timestamp within <code>MediaLimits.MaxHeaderBytes</code> with
+<code>ts-stream-skipped</code>. Subtitle tracks are listed even when their first packet comes later than that.</p>
+<p>The tracks are fixed once the file is open. When the program map table changes mid-stream, a stream that keeps its PID and
+codec reads on (its codec data comes in its own headers), one that left gives no more packets and a new one is not read; a
+change other than a new version of the same streams is reported as <code>ts-pmt-changed</code>.</p>
 <h2 id="timestamps">Timestamps</h2>
 <p>Packet times are in 90 kHz ticks (<code>TrackInfo.TimeBase</code> is 1/90000) and start at zero: the program's first presentation time
 is subtracted, so trimming and remuxing line up as with MP4, and the file's own start goes in the <code>start_time</code> tag of
@@ -177,16 +239,27 @@ a splice or an encoder restart, the times after the jump are moved to follow on 
 the same amount, with a <code>ts-discontinuity</code> warning. Each PES packet's presentation time goes to the first audio frame that
 starts in it; the frames after it are timed by their sample counts.</p>
 <h2 id="seeking-and-duration">Seeking and duration</h2>
-<p><code>Seek</code> reads forward from the start once, keeping the keyframes of the first video track (or the first track) it passes, and
-goes back to the last one at or before the time. Transport streams have no index, and the reader gives no duration
-(<code>MediaInfo.Duration</code> is null).</p>
+<p>Transport streams have no index. <code>Seek</code> bisects the file by the presentation times of the track asked for (the first video
+track by default; a subtitle track uses that one), then reads on from the place found until the track's decoding times pass
+the target, and goes to the last keyframe at or before it; when there is none in between it looks further back, twice as far
+each time. A time before the first keyframe goes to the start. The other tracks follow from the same place in the file. On a
+1 GB, 280-second file a seek takes about 13 ms (the median of 50; the most was 98 ms).</p>
+<p>Bisection needs times that rise through the file. Before the first seek the times are sampled at 16 places; when they fall
+somewhere (a splice, or an encoder restarted mid-file), seeking instead reads forward from the start, keeping the keyframes
+it passes, as far as each seek needs. A splice between two of the sampled places is not seen.</p>
+<p><code>MediaInfo.Duration</code>, for a stream that can seek, is the last presentation time near the end of the file (and its packet's
+length) minus the first, over the program's streams; it counts 33-bit wraps once and does not see splices. A stream that cannot
+seek has no duration.</p>
 <h2 id="limits">Limits</h2>
 <p>PES packets are checked against <code>MediaLimits.MaxPacketBytes</code>, sections are at most 4096 bytes, a program's streams at most
 <code>MediaLimits.MaxTracks</code>, and the tables and first headers must come within <code>MediaLimits.MaxHeaderBytes</code> of the start. Reading
 allocates for each packet it gives out, never for each transport packet.</p>
 <h2 id="sources">Sources</h2>
-<p>Written from ITU-T H.222.0 (transport stream packets, PSI sections and PES packets), ETSI EN 300 468 (the AC-3 descriptor),
-ATSC A/52 Annex A (AC-3 carriage) and the H.264 and H.265 parameter set syntax. The test clips were made with FFmpeg and checked
+<p>Written from ITU-T H.222.0 (transport stream packets, PSI sections and PES packets), ETSI EN 300 468 (the AC-3, E-AC-3, DTS,
+subtitling and teletext descriptors), ETSI EN 300 743 (DVB subtitle PES packets), ATSC A/52 Annex A and E (AC-3 and E-AC-3 carriage
+and frames), ETSI TS 102 114 (DTS frames), ISO/IEC 14496-3 (LOAS and LATM), ISO/IEC 13818-2 (MPEG-2 video headers), the Matroska
+codec mappings, public descriptions of the Blu-ray LPCM header and of TrueHD access units, and the H.264 and H.265 parameter
+set syntax. Blu-ray LPCM's channel order was checked against FFmpeg's pcm_bluray output. The test clips were made with FFmpeg and checked
 against ffprobe's packets, with FFmpeg as a black box only.</p>
 
 </article>

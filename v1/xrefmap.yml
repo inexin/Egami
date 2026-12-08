@@ -137420,6 +137420,12 @@ references:
   commentId: F:Egami.Video.CodecIds.Aac
   fullName: Egami.Video.CodecIds.Aac
   nameWithType: CodecIds.Aac
+- uid: Egami.Video.CodecIds.AacLatm
+  name: AacLatm
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_AacLatm
+  commentId: F:Egami.Video.CodecIds.AacLatm
+  fullName: Egami.Video.CodecIds.AacLatm
+  nameWithType: CodecIds.AacLatm
 - uid: Egami.Video.CodecIds.Ac3
   name: Ac3
   href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Ac3
@@ -137456,6 +137462,18 @@ references:
   commentId: F:Egami.Video.CodecIds.Avc
   fullName: Egami.Video.CodecIds.Avc
   nameWithType: CodecIds.Avc
+- uid: Egami.Video.CodecIds.Dts
+  name: Dts
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Dts
+  commentId: F:Egami.Video.CodecIds.Dts
+  fullName: Egami.Video.CodecIds.Dts
+  nameWithType: CodecIds.Dts
+- uid: Egami.Video.CodecIds.DvbSubtitle
+  name: DvbSubtitle
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_DvbSubtitle
+  commentId: F:Egami.Video.CodecIds.DvbSubtitle
+  fullName: Egami.Video.CodecIds.DvbSubtitle
+  nameWithType: CodecIds.DvbSubtitle
 - uid: Egami.Video.CodecIds.EAc3
   name: EAc3
   href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_EAc3
@@ -137528,6 +137546,18 @@ references:
   commentId: F:Egami.Video.CodecIds.Mp4WebVtt
   fullName: Egami.Video.CodecIds.Mp4WebVtt
   nameWithType: CodecIds.Mp4WebVtt
+- uid: Egami.Video.CodecIds.Mpeg1Video
+  name: Mpeg1Video
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Mpeg1Video
+  commentId: F:Egami.Video.CodecIds.Mpeg1Video
+  fullName: Egami.Video.CodecIds.Mpeg1Video
+  nameWithType: CodecIds.Mpeg1Video
+- uid: Egami.Video.CodecIds.Mpeg2Video
+  name: Mpeg2Video
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Mpeg2Video
+  commentId: F:Egami.Video.CodecIds.Mpeg2Video
+  fullName: Egami.Video.CodecIds.Mpeg2Video
+  nameWithType: CodecIds.Mpeg2Video
 - uid: Egami.Video.CodecIds.Mpeg4Visual
   name: Mpeg4Visual
   href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Mpeg4Visual
@@ -137558,6 +137588,12 @@ references:
   commentId: F:Egami.Video.CodecIds.PcmLittleEndian
   fullName: Egami.Video.CodecIds.PcmLittleEndian
   nameWithType: CodecIds.PcmLittleEndian
+- uid: Egami.Video.CodecIds.Pgs
+  name: Pgs
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Pgs
+  commentId: F:Egami.Video.CodecIds.Pgs
+  fullName: Egami.Video.CodecIds.Pgs
+  nameWithType: CodecIds.Pgs
 - uid: Egami.Video.CodecIds.QuickTimeAudio
   name: QuickTimeAudio
   href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_QuickTimeAudio
@@ -137588,6 +137624,18 @@ references:
   commentId: F:Egami.Video.CodecIds.SubRip
   fullName: Egami.Video.CodecIds.SubRip
   nameWithType: CodecIds.SubRip
+- uid: Egami.Video.CodecIds.Teletext
+  name: Teletext
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Teletext
+  commentId: F:Egami.Video.CodecIds.Teletext
+  fullName: Egami.Video.CodecIds.Teletext
+  nameWithType: CodecIds.Teletext
+- uid: Egami.Video.CodecIds.TrueHd
+  name: TrueHd
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_TrueHd
+  commentId: F:Egami.Video.CodecIds.TrueHd
+  fullName: Egami.Video.CodecIds.TrueHd
+  nameWithType: CodecIds.TrueHd
 - uid: Egami.Video.CodecIds.Uncompressed
   name: Uncompressed
   href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Uncompressed
