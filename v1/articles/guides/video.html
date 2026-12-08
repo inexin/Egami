@@ -930,7 +930,8 @@ before the one before it), <code>metadata-dropped</code>, and for fragmented fil
 <h2 id="containers">Containers</h2>
 <p>Each container is a <code>ContainerFormat</code>: <code>MatroskaFormat</code> (WebM and Matroska), <code>Mp4Format</code> (MP4, and reading QuickTime), <code>MovFormat</code> (writing QuickTime), <code>AviFormat</code>,
 <code>IvfFormat</code>, <code>Y4mFormat</code>, <code>Av1ObuFormat</code> and <code>Av1AnnexBFormat</code> for raw AV1, <code>MpegTsFormat</code> (reading MPEG transport streams; see
-<a href="mpeg-ts.html">MPEG transport streams</a>), and for audio <code>WavFormat</code> and <code>FlacFormat</code>.
+<a href="mpeg-ts.html">MPEG transport streams</a>), <code>HlsFormat</code> (reading HLS playlists and their segments; see
+<a href="hls.html">HTTP Live Streaming</a>), and for audio <code>WavFormat</code> and <code>FlacFormat</code>.
 <code>RawVideo</code> reads and writes headerless frames in a layout you give.</p>
 <pre><code class="lang-csharp">// The containers, by name or extension, and headerless raw frames in a layout you give.
 ContainerFormat? webm = MediaContext.Default.FindContainer(&quot;webm&quot;);

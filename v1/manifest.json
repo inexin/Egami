@@ -20489,6 +20489,188 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsByteRange.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsByteRange.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsByteRange",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsByteRange.yml\" sourcestartlinenumber=\"1\">A byte range of a resource: EXT-X-BYTERANGE, or the BYTERANGE attribute of EXT-X-MAP.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsFormat.yml\" sourcestartlinenumber=\"1\">HTTP Live Streaming playlists (.m3u8; draft-pantos-hls-rfc8216bis-22): a multivariant or media playlist and the segments it\nlists, read as one file. Reading only, from local files or through <xref href=\"Egami.Video.Containers.HlsFormat.Open\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsKey.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsKey.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsKey",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsKey.yml\" sourcestartlinenumber=\"1\">An encryption key: EXT-X-KEY.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsMap.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsMap.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsMap",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsMap.yml\" sourcestartlinenumber=\"1\">A media initialization section: EXT-X-MAP, such as the init segment of fragmented MP4.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsPlaylist.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsPlaylist.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsPlaylist",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsPlaylist.yml\" sourcestartlinenumber=\"1\">An HLS playlist (draft-pantos-hls-rfc8216bis), read but not changed: a multivariant playlist, with its variant streams and\nrenditions, or a media playlist, with its segments. URIs are resolved against the playlist's location and EXT-X-DEFINE\nvariables are substituted. <xref href=\"Egami.Video.Containers.HlsFormat\" data-throw-if-not-resolved=\"false\"></xref> reads the media through it; parse one directly to list what a stream\noffers.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsPlaylistType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsPlaylistType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsPlaylistType",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsPlaylistType.yml\" sourcestartlinenumber=\"1\">Whether a media playlist can change: EXT-X-PLAYLIST-TYPE.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsRendition.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsRendition.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsRendition",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsRendition.yml\" sourcestartlinenumber=\"1\">A rendition: EXT-X-MEDIA.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsRenditionType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsRenditionType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsRenditionType",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsRenditionType.yml\" sourcestartlinenumber=\"1\">The TYPE of an EXT-X-MEDIA rendition.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsRequest.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsRequest.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsRequest",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsRequest.yml\" sourcestartlinenumber=\"1\">One resource an HLS reader needs, given to <xref href=\"Egami.Video.Containers.HlsFormat.Open\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsResourceKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsResourceKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsResourceKind",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsResourceKind.yml\" sourcestartlinenumber=\"1\">What an HLS reader asks for: a playlist, a media segment, a media initialization section or a key.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsSegment.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsSegment.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsSegment",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsSegment.yml\" sourcestartlinenumber=\"1\">A media segment: EXTINF and the tags before it, and its URI.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsVariant.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsVariant.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsVariant",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsVariant.yml\" sourcestartlinenumber=\"1\">A variant stream: EXT-X-STREAM-INF and the URI after it, or EXT-X-I-FRAME-STREAM-INF.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsVariantSelector.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsVariantSelector.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsVariantSelector",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsVariantSelector.yml\" sourcestartlinenumber=\"1\">Picks the variant stream an <xref href=\"Egami.Video.Containers.HlsFormat\" data-throw-if-not-resolved=\"false\"></xref> reader reads from a multivariant playlist. The default,\n<xref href=\"Egami.Video.Containers.HlsVariantSelector.HighestBandwidth\" data-throw-if-not-resolved=\"false\"></xref>, takes the best quality.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.Containers.IDemuxer.yml",
       "output": {
         ".html": {
@@ -23134,6 +23316,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/hevc.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/hls.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/hls.html"
         }
       },
       "version": ""
