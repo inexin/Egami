@@ -64,8 +64,10 @@ public sealed partial class Graphics
 
         format ??= StringFormat.GenericDefault;
         bool clearType = ClearTypes(brush, format);
-        // GDI+ places ClearType glyphs, and every glyph on a printer, by their hinted advances at the device size.
-        GdiTextLayout layout = GdiTextLayout.Create(s, font, font.EmIn(this), layoutRectangle.Size, format, clearType || (_printer && Unskewed) ? TextTransform.M11 : 0);
+        // GDI+ places ClearType glyphs, and every glyph on a printer, by their hinted advances at the device size; a printer that
+        // antialiases (an image printer) places them as GDI+ places antialiased text on a bitmap, by their design advances.
+        bool printerGrid = _printer && Unskewed && _recording is not PageTarget { Antialias: true };
+        GdiTextLayout layout = GdiTextLayout.Create(s, font, font.EmIn(this), layoutRectangle.Size, format, clearType || printerGrid ? TextTransform.M11 : 0);
         Vector2 corner = new(layoutRectangle.X, layoutRectangle.Y);
         Path? clip = null;
         if ((format.FormatFlags & StringFormatFlags.NoClip) == 0 && layoutRectangle.Width > 0 && layoutRectangle.Height > 0)

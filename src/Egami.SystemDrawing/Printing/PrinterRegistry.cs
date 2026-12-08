@@ -100,9 +100,9 @@ public sealed class PrinterRegistry
 
     /// <summary>
     /// Registers Egami's image printer (<see cref="ImagePageWriter"/>) under a name, and for files ending in .png, .jpg, .jpeg,
-    /// .bmp, .tif, .tiff and .emf, so printing to such a file writes that format. It has Microsoft Print to PDF's paper sizes and
-    /// resolution (600 DPI), so pages lay out as they do there, and draws them at the options' resolution (300 DPI unless set),
-    /// antialiased (black and white thresholds the antialiased page). A job printed to the printer rather than to a file goes
+    /// .bmp, .tif, .tiff and .emf, so printing to such a file writes that format. It has Microsoft Print to PDF's paper sizes and the
+    /// options' resolution (300 DPI unless set), and draws pages antialiased, as System.Drawing draws a page on a bitmap of that
+    /// resolution with antialiased shapes and text (black and white thresholds the antialiased page). A job printed to the printer rather than to a file goes
     /// to a file named after the document in the options' folder.
     /// </summary>
     /// <param name="name">The printer's name; <see cref="ImagePrinterName"/> by default.</param>
@@ -118,6 +118,7 @@ public sealed class PrinterRegistry
         PrinterCapabilities capabilities = new()
         {
             PaperSizes = PrinterCapabilities.PdfPrinter.PaperSizes,
+            Resolution = o.Resolution ?? 300,
             SupportsColor = o.ColorMode == ImageColorMode.Color,
             Collate = true,
             Antialias = true,

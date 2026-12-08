@@ -134,11 +134,11 @@ public sealed class ImagePrinterTests : IDisposable
     }
 
     [Fact]
-    public void PagesLayOutAsOnThePdfPrinter()
+    public void PagesHaveThePdfPrintersPapersAtTheChosenResolution()
     {
         SystemDrawingOptions.Printers.AddImagePrinter(Printer, new ImagePrinterOptions { Resolution = 150 });
         PrinterSettings settings = new() { PrinterName = Printer };
-        Assert.Equal((PrinterResolutionKind.Custom, 600, 600), (settings.DefaultPageSettings.PrinterResolution.Kind, settings.DefaultPageSettings.PrinterResolution.X, settings.DefaultPageSettings.PrinterResolution.Y));
+        Assert.Equal((PrinterResolutionKind.Custom, 150, 150), (settings.DefaultPageSettings.PrinterResolution.Kind, settings.DefaultPageSettings.PrinterResolution.X, settings.DefaultPageSettings.PrinterResolution.Y));
         Assert.Equal(new Rectangle(0, 0, 850, 1100), settings.DefaultPageSettings.Bounds);
     }
 

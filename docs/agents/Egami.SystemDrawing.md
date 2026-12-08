@@ -100,8 +100,8 @@ SystemDrawingOptions.Printers.Default = PrinterRegistry.PdfPrinterName;  // for 
 Printing to images (PNG, JPEG, BMP, TIFF or EMF), with Egami's image printer:
 
 ```csharp
-// At startup: Egami's image printer, under its own name and for .png, .jpg, .bmp, .tif and .emf files. Pages lay out
-// as on Windows' PDF printer and are drawn at 150 DPI here (300 unless set), antialiased.
+// At startup: Egami's image printer, under its own name and for .png, .jpg, .bmp, .tif and .emf files. Pages are drawn
+// at 150 DPI here (300 unless set) as System.Drawing draws them on a bitmap, antialiased, on the PDF printer's papers.
 SystemDrawingOptions.Printers.AddImagePrinter(options: new ImagePrinterOptions { Resolution = 150 });
 
 using PrintDocument document = new();

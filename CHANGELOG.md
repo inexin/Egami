@@ -441,10 +441,10 @@ writers as printers.
 - An image printer, which System.Drawing has not: `Printers.AddImagePrinter` adds "Egami Image Printer" (or a name of the
   app's), and for .png, .jpg, .bmp, .tif and .emf files. `ImagePageWriter` writes a PNG, JPEG, BMP or EMF per page (numbered
   past one page) or one multi-page TIFF, Group 4 in black and white, at a chosen resolution (300 DPI unless set) and in color,
-  gray or black and white (`ImagePrinterOptions`, `ImagePrintFormat`, `ImageColorMode`). Pages lay out as on the PDF printer
-  at 600 DPI and are drawn antialiased (`PrinterCapabilities.Antialias`). At 150 DPI they look like the PDF printer's pages
-  with a median SSIM of 0.93 (text sits up to a few pixels apart, as the PDF printer places glyphs by GDI's widths), and a
-  page takes 0.43 times as long as drawing it on a 150 DPI bitmap and saving a PNG.
+  gray or black and white (`ImagePrinterOptions`, `ImagePrintFormat`, `ImageColorMode`). Pages are drawn as System.Drawing
+  draws them on a bitmap of that resolution, antialiased (`PrinterCapabilities.Antialias`): against System.Drawing on 150 DPI
+  bitmaps their median SSIM is 0.985 (lowest 0.959), against the PDF printer's pages 0.825 (it places glyphs by GDI's own
+  widths), and a page takes 0.35 times as long as drawing it on a 150 DPI bitmap and saving a PNG.
 - `PrintJob.PageSettings` gives a writer the document's default page settings.
 
 ## Egami.Metafiles 1.1.0 (unreleased)
