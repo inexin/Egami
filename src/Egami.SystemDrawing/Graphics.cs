@@ -561,7 +561,7 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     private Matrix3x2 Page => Matrix3x2.CreateScale(PageFactor);
 
     /// <summary>Device pixels per page unit; GDI+ ignores the page scale for Display units on a bitmap.</summary>
-    internal float PageFactor => State.PageUnit == GraphicsUnit.Display ? UnitScale(GraphicsUnit.Display) : UnitScale(State.PageUnit) * State.PageScale;
+    internal float PageFactor => State.PageUnit == GraphicsUnit.Display ? (_printer ? DpiX / 100 : 1) : UnitScale(State.PageUnit) * State.PageScale;
 
     /// <summary>Device pixels for one unit, at the bitmap's resolution; display units are pixels on a bitmap, 1/100 inch on a printer.</summary>
     internal float UnitScale(GraphicsUnit unit) => unit switch
@@ -574,7 +574,6 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
         _ => 1,
     };
 
-    /// <summary>Runs a drawing call on the bitmap, clipped, with device coordinates.</summary>
     /// <summary>A printer page's graphics, drawing as vectors on a page target.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The graphics.</returns>
@@ -596,6 +595,7 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
         }
     }
 
+    /// <summary>Runs a drawing call on the bitmap, clipped, with device coordinates.</summary>
     internal void Draw(RectF? bounds, Action<Canvas> draw)
     {
         Path? clip = EffectiveClip;
