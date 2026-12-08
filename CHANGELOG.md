@@ -1021,6 +1021,14 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
   refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
   changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
+- **Annex B H.264 and HEVC into MP4, QuickTime and Matroska.** Copies of a transport stream's video, or of a raw .h264 or
+  .h265 file, used to keep the start codes and leave the avcC or hvcC record empty, which only lenient players read. The MP4,
+  QuickTime, fragmented MP4 and Matroska writers now store each access unit length-prefixed without its access unit
+  delimiters, and move the parameter sets into the record; sets that change mid-stream stay in the samples, with the avc3 or
+  hev1 sample entry in MP4 and QuickTime. FFmpeg decodes the copies to the same frames as the sources. `MediaFile.Remux`,
+  `MediaFile.Trim` and `egami-video remux` all go through these writers.
+- **MP4 and QuickTime hold more of what transport streams carry**: MP4 writes MPEG-1 and MPEG-2 video (mp4v with the sequence
+  header, and reads it back), and QuickTime writes AC-3 and E-AC-3 (ac-3 with dac3, ec-3 with dec3).
 - **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
   presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
   bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions

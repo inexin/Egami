@@ -1,5 +1,6 @@
 using Egami.Colors;
 using Egami.Pixels;
+using Egami.Video.Codecs;
 using Egami.Video.Codecs.Vp9;
 
 namespace Egami.Video.Containers.Matroska;
@@ -14,6 +15,9 @@ internal sealed class MatroskaMuxer : IMuxer
 {
     private const long TimestampScale = 1_000_000;
     private const int SeekHeadReserve = 160;
+
+    // The most packets held while an Annex B track waits for its parameter sets.
+    private const int MaxHeld = 1000;
     private const long ClusterMilliseconds = 1000;
     private const long ClusterBytes = 5L << 20;
 
@@ -107,8 +111,9 @@ internal sealed class MatroskaMuxer : IMuxer
         _docType = docType;
 
         // An AV1 track needs its av1C in CodecPrivate; a track from IVF or raw OBUs has none, so the headers wait for its first
-        // packet's sequence header, and packets of other tracks before it are held.
-        if (!_tracks.Any(NeedsAv1Config))
+        // packet's sequence header, and packets of other tracks before it are held. An Annex B H.264 or HEVC track (from a
+        // transport stream or a raw file) waits the same way for the parameter sets that make its avcC or hvcC.
+        if (!_tracks.Any(NeedsConfig))
         {
             WriteHeaders();
         }
@@ -131,14 +136,39 @@ internal sealed class MatroskaMuxer : IMuxer
 
         if (!_headersWritten)
         {
-            if (NeedsAv1Config(track))
+            if (NeedsConfig(track) && track.AnnexB is { } annexB)
+            {
+                if (annexB.Look(packet.Data.Span))
+                {
+                    // The record holds the first parameter sets; any others stay in the blocks.
+                    track.Input = track.Input with { CodecPrivate = annexB.Record(complete: false) };
+                }
+                else if (packet.IsKeyframe)
+                {
+                    // No parameter sets where a decoder would start: the packets go as they came, Annex B, as before.
+                    track.AnnexB = null;
+                }
+            }
+            else if (NeedsConfig(track))
             {
                 track.Input = track.Input with { CodecPrivate = Av1ConfigOf(packet.Data.Span) };
                 track.Av1ConfigLooked = true;
             }
 
             _held.Add(packet.Clone());
-            if (_tracks.Any(NeedsAv1Config))
+            if (_held.Count >= MaxHeld)
+            {
+                // Waited long enough: Annex B tracks still without parameter sets go as they came.
+                foreach (TrackWriter t in _tracks)
+                {
+                    if (t.AnnexB is { HasRecord: false })
+                    {
+                        t.AnnexB = null;
+                    }
+                }
+            }
+
+            if (_tracks.Any(NeedsConfig))
             {
                 return;
             }
@@ -157,7 +187,11 @@ internal sealed class MatroskaMuxer : IMuxer
         }
 
         ReadOnlySpan<byte> data = packet.Data.Span;
-        if (track.Input.CodecId == CodecIds.Vp9)
+        if (track.AnnexB is { } samples)
+        {
+            data = samples.Convert(data);
+        }
+        else if (track.Input.CodecId == CodecIds.Vp9)
         {
             // WebM players expect one block per shown frame, so VP9 hidden frames that arrive as packets of their own (some IVF
             // and raw sources) are held and joined with the next shown frame into a superframe.
@@ -322,10 +356,15 @@ internal sealed class MatroskaMuxer : IMuxer
 
         if (!_headersWritten)
         {
-            // An AV1 track that never sent a packet is written without av1C.
+            // An AV1 track that never sent a packet is written without av1C, and an Annex B track that never sent parameter
+            // sets as it came.
             foreach (TrackWriter track in _tracks)
             {
                 track.Av1ConfigLooked = true;
+                if (track.AnnexB is { HasRecord: false })
+                {
+                    track.AnnexB = null;
+                }
             }
 
             WriteHeaders();
@@ -462,8 +501,8 @@ internal sealed class MatroskaMuxer : IMuxer
         _clusterHasCue = false;
     }
 
-    private static bool NeedsAv1Config(TrackWriter track) =>
-        track.Input.CodecId == CodecIds.Av1 && track.Input.CodecPrivate.IsEmpty && !track.Av1ConfigLooked;
+    private static bool NeedsConfig(TrackWriter track) =>
+        track.AnnexB is { HasRecord: false } || (track.Input.CodecId == CodecIds.Av1 && track.Input.CodecPrivate.IsEmpty && !track.Av1ConfigLooked);
 
     /// <summary>The av1C of a packet's first sequence header, or nothing when it has none or it cannot be read.</summary>
     private static ReadOnlyMemory<byte> Av1ConfigOf(ReadOnlySpan<byte> unit)
@@ -648,7 +687,11 @@ internal sealed class MatroskaMuxer : IMuxer
             Output = input with { Number = number, TimeBase = Milliseconds };
             DelayMilliseconds = input.CodecDelay is { } delay ? delay.Rescale(Milliseconds).Ticks : 0;
             DefaultMilliseconds = input is VideoTrackInfo { FrameRate: { Numerator: > 0 } rate } ? new MediaTime(1, rate.Reciprocal()).Rescale(Milliseconds).Ticks : 0;
+            AnnexB = AnnexBSamples.For(input);
         }
+
+        /// <summary>Gets or sets the converter of an Annex B H.264 or HEVC track's packets, or null when they go as they are.</summary>
+        public AnnexBSamples? AnnexB { get; set; }
 
         public int Number { get; }
 

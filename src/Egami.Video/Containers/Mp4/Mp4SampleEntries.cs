@@ -8,8 +8,8 @@ using Egami.Video.Audio.Codecs.Alac;
 namespace Egami.Video.Containers.Mp4;
 
 /// <summary>
-/// Writes the sample description of a track for ISO MP4 (V4.1 Design Q2 and Q11): av01, vp09, vp08, mp4v (Motion JPEG and MPEG-4
-/// Part 2), avc1, hvc1, Opus, fLaC, mp4a (AAC and MP3), ipcm and fpcm, tx3g, and a pass-through track's own entry unchanged.
+/// Writes the sample description of a track for ISO MP4 (V4.1 Design Q2 and Q11): av01, vp09, vp08, mp4v (Motion JPEG, MPEG-1,
+/// MPEG-2 and MPEG-4 Part 2), avc1 or avc3, hvc1 or hev1, Opus, fLaC, mp4a (AAC and MP3), ipcm and fpcm, tx3g, and a pass-through track's own entry unchanged.
 /// </summary>
 internal static class Mp4SampleEntries
 {
@@ -23,11 +23,33 @@ internal static class Mp4SampleEntries
         _ => track.CodecPrivate.Length >= 8 && track.CodecPrivate.Span[4..8].SequenceEqual("tmcd"u8) ? "tmcd" : "meta",
     };
 
+    /// <summary>
+    /// Writes an AC-3 track's dac3 or an E-AC-3 track's dec3 (ETSI TS 102 366 F.4 and F.6): the muxer puts the first frame's in
+    /// CodecPrivate; else one from the rate and layout.
+    /// </summary>
+    internal static void Ac3Box(BoxWriter w, AudioTrackInfo audio)
+    {
+        ReadOnlySpan<byte> priv = audio.CodecPrivate.Span;
+        if (audio.CodecId == CodecIds.Ac3)
+        {
+            w.Start("dac3");
+            w.Bytes(priv.Length == 3 ? priv : Ac3Config.Dac3(audio));
+        }
+        else
+        {
+            w.Start("dec3");
+            w.Bytes(priv.Length >= 5 ? priv : Ac3Config.Dec3(audio));
+        }
+
+        w.End();
+    }
+
     /// <summary>Returns why MP4 cannot hold a track, or <see langword="null"/> when it can.</summary>
     public static string? Unsupported(TrackInfo track) => track.CodecId switch
     {
         CodecIds.Av1 when track.CodecPrivate.IsEmpty => "an AV1 track needs its av1C configuration in CodecPrivate",
         CodecIds.Av1 or CodecIds.Vp9 or CodecIds.Vp8 or CodecIds.MotionJpeg or CodecIds.Avc or CodecIds.Hevc or CodecIds.Mpeg4Visual => null,
+        CodecIds.Mpeg1Video or CodecIds.Mpeg2Video => null,
         CodecIds.Alac when AlacSpecificConfig.Extract(track.CodecPrivate.Span).Length == 0 => "an ALAC track needs its ALACSpecificConfig in CodecPrivate",
         CodecIds.Alac => null,
         CodecIds.Opus or CodecIds.Flac or CodecIds.Aac or CodecIds.Mp3 or CodecIds.Vorbis or CodecIds.Ac3 or CodecIds.EAc3 => null,
@@ -38,8 +60,11 @@ internal static class Mp4SampleEntries
         _ => $"MP4 cannot hold codec '{track.CodecId}'",
     };
 
-    /// <summary>Writes the track's one sample description, inside stsd.</summary>
-    public static void Write(BoxWriter w, TrackInfo track)
+    /// <summary>
+    /// Writes the track's one sample description, inside stsd; <paramref name="inBand"/> marks H.264 and HEVC samples that carry
+    /// parameter sets themselves (avc3 and hev1 rather than avc1 and hvc1).
+    /// </summary>
+    public static void Write(BoxWriter w, TrackInfo track, bool inBand = false)
     {
         ReadOnlySpan<byte> priv = track.CodecPrivate.Span;
         switch (track.CodecId)
@@ -94,8 +119,8 @@ internal static class Mp4SampleEntries
                 CodecIds.Av1 => "av01",
                 CodecIds.Vp9 => "vp09",
                 CodecIds.Vp8 => "vp08",
-                CodecIds.Avc => "avc1",
-                CodecIds.Hevc => "hvc1",
+                CodecIds.Avc => inBand ? "avc3" : "avc1",
+                CodecIds.Hevc => inBand ? "hev1" : "hvc1",
                 _ => "mp4v",
             };
             w.Start(type);
@@ -122,6 +147,11 @@ internal static class Mp4SampleEntries
                     break;
                 case CodecIds.MotionJpeg:
                     Esds(w, 0x6C, 0x04, []);
+                    break;
+                case CodecIds.Mpeg2Video or CodecIds.Mpeg1Video:
+                    // ISO/IEC 14496-1's object types: 0x61 MPEG-2 video (Main profile, as FFmpeg writes every profile), 0x6A
+                    // MPEG-1; the sequence header (with its extensions) as decoder specific info.
+                    Esds(w, video.CodecId == CodecIds.Mpeg2Video ? 0x61 : 0x6A, 0x04, priv);
                     break;
                 default:
                     Esds(w, 0x20, 0x04, priv);
@@ -180,16 +210,8 @@ internal static class Mp4SampleEntries
             case CodecIds.Mp3:
                 Esds(w, 0x6B, 0x05, []);
                 break;
-            case CodecIds.Ac3:
-                // dac3 (ETSI TS 102 366 F.4): the muxer puts the first frame's in CodecPrivate; else one from the rate and layout.
-                w.Start("dac3");
-                w.Bytes(priv.Length == 3 ? priv : Ac3Config.Dac3(audio));
-                w.End();
-                break;
-            case CodecIds.EAc3:
-                w.Start("dec3");
-                w.Bytes(priv.Length >= 5 ? priv : Ac3Config.Dec3(audio));
-                w.End();
+            case CodecIds.Ac3 or CodecIds.EAc3:
+                Ac3Box(w, audio);
                 break;
             case CodecIds.Vorbis:
                 // Object type 0xDD, as FFmpeg writes Vorbis in MP4: the three headers, Xiph-laced, as the decoder specific info.

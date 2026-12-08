@@ -371,7 +371,9 @@ recovered from. VP9 decodes tile columns and loop filter rows on up to `MaxParal
 
 `Mp4Format` reads .mp4, .m4v, .m4a and .mov files, flat or fragmented (CMAF and DASH segments, phone recordings), and writes
 ISO MP4; a .mov output is written as QuickTime by `MovFormat` (see [QuickTime movies](quicktime.md)). Every track is read: AV1, VP9, VP8, Motion JPEG, Opus, FLAC, PCM and mov_text with their settings, and H.264, HEVC,
-AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index.
+AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index. Writing
+also takes MPEG-1 and MPEG-2 video (mp4v), AC-3 and E-AC-3, and H.264 and HEVC in Annex B form, which it makes length-prefixed
+with an avcC or hvcC record (see [MPEG transport streams](mpeg-ts.md#copying-into-mp4-quicktime-and-matroska)).
 
 - Edit lists are applied, as FFmpeg shows them: a delayed track starts later, and packets before the start are marked
   `EncodedPacket.IsDiscardable` (the reader decodes them and drops their frames). `new Mp4Format { IgnoreEditLists = true }`
