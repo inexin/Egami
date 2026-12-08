@@ -960,8 +960,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
   audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
   in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
-  lost packet drops its PES packet with a `ts-continuity` warning. Seeking reads forward once; there is no duration yet, and
-  other stream types are left out for now. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+  lost packet drops its PES packet with a `ts-continuity` warning. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+- **MPEG-TS seeking and duration.** `Seek` bisects the file by the track's timestamps and reads on to the last keyframe at or
+  before the time (about 13 ms on a 1 GB file), falling back to reading forward where the timestamps fall at a splice;
+  `MediaInfo.Duration` comes from the last timestamps near the end of the file.
+- **MPEG-TS pass-through streams.** MPEG-1 and MPEG-2 video, E-AC-3, DTS, Dolby TrueHD, AAC in LATM, DVB subtitles, DVB teletext
+  and Blu-ray PGS are listed as tracks and copied byte for byte, with new `CodecIds` (`Mpeg1Video`, `Mpeg2Video`, `Dts`,
+  `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
+  refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
+  changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its

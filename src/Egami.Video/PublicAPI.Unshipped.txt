@@ -75,3 +75,11 @@ override Egami.Video.Containers.MpegTsFormat.Name.get -> string!
 override Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream! stream, Egami.Video.MediaContext! context, bool leaveOpen) -> Egami.Video.Containers.IDemuxer!
 override Egami.Video.Containers.MpegTsFormat.SignatureLength.get -> int
 static Egami.Video.Containers.MpegTsFormat.Instance.get -> Egami.Video.Containers.MpegTsFormat!
+const Egami.Video.CodecIds.Mpeg1Video = "V_MPEG1" -> string!
+const Egami.Video.CodecIds.Mpeg2Video = "V_MPEG2" -> string!
+const Egami.Video.CodecIds.AacLatm = "X_AAC/LATM" -> string!
+const Egami.Video.CodecIds.Dts = "A_DTS" -> string!
+const Egami.Video.CodecIds.TrueHd = "A_TRUEHD" -> string!
+const Egami.Video.CodecIds.DvbSubtitle = "S_DVBSUB" -> string!
+const Egami.Video.CodecIds.Teletext = "X_TELETEXT" -> string!
+const Egami.Video.CodecIds.Pgs = "S_HDMV/PGS" -> string!

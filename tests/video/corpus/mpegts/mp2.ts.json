@@ -1,7 +1,8 @@
 {"ffmpeg":"ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+"duration":1.872,
 "programs":[{"number": 1, "streams": [0]}],
 "streams":[
-{"index": 0, "pid": 256, "codec": "mp2", "type": "audio"}],
+{"index": 0, "pid": 256, "codec": "mp2", "type": "audio", "rate": 48000, "channels": 1}],
 "packets":[
 {"s": 0, "pts": 126000, "dts": 126000, "k": true, "size": 384, "sha256": "5a854dc5e25c33284726e952b5171c3ff05910f28fa2a73f62b07eb3ec869000"},
 {"s": 0, "pts": 128160, "dts": 128160, "k": true, "size": 384, "sha256": "8ce73e83f5347f540e092711c4795b42eb4f3bb86738a817bfc402f0e3239dec"},

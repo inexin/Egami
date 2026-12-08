@@ -9,6 +9,12 @@ namespace Egami.Video;
 /// </example>
 public static class CodecIds
 {
+    /// <summary>MPEG-1 video (ISO/IEC 11172-2), each packet one picture with any headers before it. Passed through, not decoded.</summary>
+    public const string Mpeg1Video = "V_MPEG1";
+
+    /// <summary>MPEG-2 video (ISO/IEC 13818-2, H.262), each packet one picture with any headers before it. Passed through, not decoded.</summary>
+    public const string Mpeg2Video = "V_MPEG2";
+
     /// <summary>Motion JPEG: every frame a complete JPEG image.</summary>
     public const string MotionJpeg = "V_MJPEG";
 
@@ -115,6 +121,18 @@ public static class CodecIds
     /// <summary>AAC.</summary>
     public const string Aac = "A_AAC";
 
+    /// <summary>
+    /// AAC in LATM, each packet one LOAS AudioSyncStream frame (ISO/IEC 14496-3 1.7) as transport streams carry it. Matroska has no
+    /// id for it, so this one is Egami.Video's and Matroska writers refuse it. Passed through, not decoded.
+    /// </summary>
+    public const string AacLatm = "X_AAC/LATM";
+
+    /// <summary>DTS (ETSI TS 102 114), each packet a core frame and any extension substream after it. Passed through, not decoded.</summary>
+    public const string Dts = "A_DTS";
+
+    /// <summary>Dolby TrueHD, each packet one access unit. Passed through, not decoded.</summary>
+    public const string TrueHd = "A_TRUEHD";
+
     /// <summary>Opus.</summary>
     public const string Opus = "A_OPUS";
 
@@ -141,4 +159,19 @@ public static class CodecIds
 
     /// <summary>Any Audio Compression Manager codec; <see cref="TrackInfo.CodecPrivate"/> holds its WAVEFORMATEX.</summary>
     public const string AcmAudio = "A_MS/ACM";
+
+    /// <summary>
+    /// DVB subtitles (ETSI EN 300 743), each packet the subtitling segments of one display set; <see cref="TrackInfo.CodecPrivate"/>
+    /// holds the composition and ancillary page ids and the subtitling type, five bytes, as Matroska stores them. Passed through.
+    /// </summary>
+    public const string DvbSubtitle = "S_DVBSUB";
+
+    /// <summary>
+    /// DVB teletext (ETSI EN 300 472), each packet a PES packet's data field: its data_identifier and data units. Matroska has no id
+    /// for it, so this one is Egami.Video's and Matroska writers refuse it. Passed through.
+    /// </summary>
+    public const string Teletext = "X_TELETEXT";
+
+    /// <summary>Blu-ray presentation graphics subtitles (HDMV PGS), each packet one segment. Passed through.</summary>
+    public const string Pgs = "S_HDMV/PGS";
 }

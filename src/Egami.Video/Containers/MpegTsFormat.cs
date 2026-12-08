@@ -10,9 +10,10 @@ namespace Egami.Video.Containers;
 /// <remarks>
 /// <para>
 /// One program is read: <see cref="ProgramNumber"/>, or else the first program in the file's program association table that
-/// has video, or else its first program. Other programs' streams are not listed. H.264, HEVC, AAC (ADTS), MPEG audio and AC-3
-/// streams become tracks, in the order the program map table lists them, with their language from its ISO 639 descriptor;
-/// other streams are left out with a "ts-stream-unsupported" <see cref="MediaWarning"/>.
+/// has video, or else its first program. Other programs' streams are not listed. H.264, HEVC, AAC (ADTS), MPEG audio, AC-3 and
+/// Blu-ray LPCM streams become tracks, in the order the program map table lists them, with their language from its ISO 639
+/// descriptor. MPEG-1 and MPEG-2 video, E-AC-3, DTS, TrueHD, AAC in LATM, DVB subtitles, teletext and PGS are listed too and
+/// passed through without a decoder; other streams are left out with a "ts-stream-unsupported" <see cref="MediaWarning"/>.
 /// </para>
 /// <para>
 /// Video packets are one access unit each, in Annex B form as raw .h264 and .h265 files give them; keyframes are H.264 IDR and
@@ -22,7 +23,9 @@ namespace Egami.Video.Containers;
 /// tag, in seconds. A packet whose continuity counter skips loses its PES packet, reported as "ts-continuity".
 /// </para>
 /// <para>
-/// Seeking reads forward from the start once, keeping the keyframes it passes; there is no duration.
+/// Seeking bisects the file by the track's timestamps, then reads on to the last keyframe at or before the time; where the
+/// timestamps fall (a splice), it reads forward from the start instead. The duration, for a stream that can seek, comes from the
+/// last timestamps near the end of the file.
 /// </para>
 /// </remarks>
 /// <example>

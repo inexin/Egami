@@ -1,3 +1,4 @@
+using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs.Aac;
 using Egami.Video.Audio.Codecs.Ac3;
 
@@ -8,9 +9,19 @@ internal enum TsCodec
 {
     H264,
     Hevc,
+    Mpeg1Video,
+    Mpeg2Video,
     Aac,
     MpegAudio,
     Ac3,
+    Eac3,
+    Dts,
+    TrueHd,
+    AacLatm,
+    Lpcm,
+    DvbSubtitle,
+    Teletext,
+    Pgs,
 
     /// <summary>A private stream (type 0x06) without a descriptor that names it, recognized by its first bytes.</summary>
     Private,
@@ -33,7 +44,45 @@ internal sealed class TsStream(int pid, TsCodec codec, string? language, int tra
 
     public string? Language { get; } = language;
 
-    public bool IsVideo => Codec is TsCodec.H264 or TsCodec.Hevc;
+    public bool IsVideo => Codec is TsCodec.H264 or TsCodec.Hevc or TsCodec.Mpeg1Video or TsCodec.Mpeg2Video;
+
+    /// <summary>Gets whether each PES packet becomes one packet: LPCM and the subtitle streams.</summary>
+    public bool IsPerPes => Codec is TsCodec.Lpcm or TsCodec.DvbSubtitle or TsCodec.Teletext or TsCodec.Pgs;
+
+    /// <summary>Gets whether the stream is subtitles, which may show nothing for a long time, so opening does not wait for them.</summary>
+    public bool IsSubtitle => Codec is TsCodec.DvbSubtitle or TsCodec.Teletext or TsCodec.Pgs;
+
+    /// <summary>Gets or sets the S_DVBSUB codec private from the subtitling descriptor.</summary>
+    public byte[]? Subtitling { get; set; }
+
+    /// <summary>Gets or sets the presentation time of the PES packet being gathered (per-PES streams), or null.</summary>
+    public long? PesTime { get; set; }
+
+    /// <summary>Gets or sets whether the PES packet being read is skipped: TrueHD's interleaved AC-3 (stream_id_extension 0x76).</summary>
+    public bool SkipPes { get; set; }
+
+    /// <summary>Gets or sets the presentation time of the latest packet given, for a PES packet without one.</summary>
+    public long LastTime { get; set; }
+
+    /// <summary>Gets or sets the duration of the stream's latest packet, in ticks, for the file's duration.</summary>
+    public long FrameTicks { get; set; }
+
+    /// <summary>Gets or sets the first raw (33-bit) decoding time and where it was placed, for seeking and the duration.</summary>
+    public (long Raw, long Placed)? FirstDts { get; set; }
+
+    // Pass-through audio: what the first frame header said.
+    public int AudioRate { get; set; }
+
+    public int AudioChannels { get; set; }
+
+    public ChannelLayout? AudioLayout { get; set; }
+
+    public int AudioBits { get; set; }
+
+    /// <summary>Gets or sets the coded channel for each LPCM channel, and the coded (padded) channels.</summary>
+    public byte[] LpcmOrder { get; set; } = [];
+
+    public int LpcmCoded { get; set; }
 
     /// <summary>Gets or sets the track number: the stream's place among those read, renumbered once the unreadable ones are dropped.</summary>
     public int TrackNumber { get; set; } = trackNumber;
@@ -101,14 +150,15 @@ internal sealed class TsStream(int pid, TsCodec codec, string? language, int tra
     public long SamplesSinceAnchor { get; set; }
 
     /// <summary>Gets whether the stream has shown its first header and timestamp.</summary>
-    public bool Ready => FirstTime is not null && Codec switch
+    public bool Ready => IsSubtitle || (FirstTime is not null && Codec switch
     {
-        TsCodec.H264 or TsCodec.Hevc => Sequence is not null,
+        TsCodec.H264 or TsCodec.Hevc or TsCodec.Mpeg1Video or TsCodec.Mpeg2Video => Sequence is not null,
         TsCodec.Aac => Adts is not null,
         TsCodec.MpegAudio => MpegHeader.Length > 0,
         TsCodec.Ac3 => Ac3 is not null,
+        TsCodec.Eac3 or TsCodec.Dts or TsCodec.TrueHd or TsCodec.AacLatm or TsCodec.Lpcm => AudioRate > 0,
         _ => false,
-    };
+    });
 
     public void Append(ReadOnlySpan<byte> bytes)
     {
@@ -179,6 +229,8 @@ internal sealed class TsStream(int pid, TsCodec codec, string? language, int tra
         PesRemaining = -1;
         _anchors.Clear();
         HasTime = false;
+        PesTime = null;
+        SkipPes = false;
     }
 
     /// <summary>Forgets all state of the position, after a seek.</summary>
