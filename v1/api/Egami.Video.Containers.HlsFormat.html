@@ -273,6 +273,40 @@ unless every URI is absolute.
 
 
 
+  <a id="Egami_Video_Containers_HlsFormat_HttpClient_" data-uid="Egami.Video.Containers.HlsFormat.HttpClient*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsFormat_HttpClient" data-uid="Egami.Video.Containers.HlsFormat.HttpClient">
+  HttpClient
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L93"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the client that fetches http and https URIs when <a class="xref" href="Egami.Video.Containers.HlsFormat.html#Egami_Video_Containers_HlsFormat_Open">Open</a> is not set, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default)
+for one shared client with a 15-second connect timeout and a 100-second timeout per request. Give your own for proxies,
+headers, cookies or other timeouts; its <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.timeout">Timeout</a> limits each attempt, the body included.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public HttpClient? HttpClient { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.http.httpclient">HttpClient</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Video_Containers_HlsFormat_Instance_" data-uid="Egami.Video.Containers.HlsFormat.Instance*"></a>
 
   <h3 id="Egami_Video_Containers_HlsFormat_Instance" data-uid="Egami.Video.Containers.HlsFormat.Instance">
@@ -371,11 +405,78 @@ key from the URI like a segment. Each key URI is asked for once.</p>
 
 
 
+  <a id="Egami_Video_Containers_HlsFormat_MaxRetries_" data-uid="Egami.Video.Containers.HlsFormat.MaxRetries*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsFormat_MaxRetries" data-uid="Egami.Video.Containers.HlsFormat.MaxRetries">
+  MaxRetries
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L99"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how many times a request that failed in a way that may pass (a 5xx, 408 or 429 answer, a timeout, a dropped
+connection or a body cut short) is sent again before the failure counts. Default 3.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int MaxRetries { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Containers_HlsFormat_MaxStalledReloads_" data-uid="Egami.Video.Containers.HlsFormat.MaxStalledReloads*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsFormat_MaxStalledReloads" data-uid="Egami.Video.Containers.HlsFormat.MaxStalledReloads">
+  MaxStalledReloads
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L112"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how many reloads in a row of a live playlist may bring no new segment before reading ends with an &quot;hls-live-stalled&quot;
+warning, as when an encoder stops without writing EXT-X-ENDLIST. Default 15: with the half target duration waited after an
+unchanged reload, about 45 seconds of a playlist with 6-second segments.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int MaxStalledReloads { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Video_Containers_HlsFormat_MissingSegments_" data-uid="Egami.Video.Containers.HlsFormat.MissingSegments*"></a>
 
   <h3 id="Egami_Video_Containers_HlsFormat_MissingSegments" data-uid="Egami.Video.Containers.HlsFormat.MissingSegments">
   MissingSegments
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L92"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L121"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what a segment that cannot be fetched or read does: <a class="xref" href="Egami.Video.DecodeErrorMode.html#Egami_Video_DecodeErrorMode_Skip">Skip</a> (the default) and
@@ -471,6 +572,39 @@ not read. The reader disposes the stream.</p>
 
 
 
+  <a id="Egami_Video_Containers_HlsFormat_RetryDelay_" data-uid="Egami.Video.Containers.HlsFormat.RetryDelay*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsFormat_RetryDelay" data-uid="Egami.Video.Containers.HlsFormat.RetryDelay">
+  RetryDelay
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L105"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the wait before the first retry; each retry after it waits twice as long, at most 10 seconds, or longer when the
+server's Retry-After asks (up to the same 10 seconds). Default half a second.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TimeSpan RetryDelay { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timespan">TimeSpan</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Video_Containers_HlsFormat_SignatureLength_" data-uid="Egami.Video.Containers.HlsFormat.SignatureLength*"></a>
 
   <h3 id="Egami_Video_Containers_HlsFormat_SignatureLength" data-uid="Egami.Video.Containers.HlsFormat.SignatureLength">
@@ -543,7 +677,7 @@ not read. The reader disposes the stream.</p>
 
   <h3 id="Egami_Video_Containers_HlsFormat_IsMatch_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Video.Containers.HlsFormat.IsMatch(System.ReadOnlySpan{System.Byte})">
   IsMatch(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L100"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns whether the data is an HLS playlist: #EXTM3U on the first line (after a byte order mark) and an #EXT-X- tag in the
@@ -583,7 +717,7 @@ bytes given, which a plain M3U music playlist lacks.</p>
 
   <h3 id="Egami_Video_Containers_HlsFormat_OpenDemuxer_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.Containers.HlsFormat.OpenDemuxer(System.IO.Stream,Egami.Video.MediaContext,System.Boolean)">
   OpenDemuxer(Stream, MediaContext, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L125"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsFormat.cs/#L154"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a demuxer for the playlist in <code class="paramref">stream</code>. A <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filestream">FileStream</a> resolves relative URIs against its

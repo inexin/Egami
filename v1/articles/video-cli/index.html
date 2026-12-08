@@ -554,8 +554,11 @@ egami-video encode in.mkv --codec ffv1 -o archive.mkv
 egami-video verify archive.mkv
 </code></pre>
 <h2 id="files-batches-and-pipes">Files, batches and pipes</h2>
-<p>Inputs are files, globs (<code>*</code>, <code>?</code>, <code>[abc]</code>, <code>**</code>, expanded the same way in every shell), folders with <code>--recursive</code>, or <code>-</code> for
-standard input. Outputs are a file, a folder, a template with <code>{name}</code>, <code>{ext}</code>, <code>{dir}</code>, <code>{index}</code>, <code>{format}</code> and the
+<p>Inputs are files, globs (<code>*</code>, <code>?</code>, <code>[abc]</code>, <code>**</code>, expanded the same way in every shell), folders with <code>--recursive</code>, <code>-</code> for
+standard input, or http and https URLs, read forward: an HLS playlist (.m3u8) with its segments, a live one until it ends or Ctrl+C,
+or another media file. <code>--variant</code> picks the variant of a multivariant playlist: its index as <code>info</code> lists it, a height such as
+<code>720p</code> (the best variant no taller) or <code>max-bandwidth</code>, the default. Commands that read an input twice, such as <code>analyze</code> and
+<code>segment --scenes</code>, need a file. Outputs are a file, a folder, a template with <code>{name}</code>, <code>{ext}</code>, <code>{dir}</code>, <code>{index}</code>, <code>{format}</code> and the
 command's part (<code>{frame}</code>, <code>{part}</code>, <code>{scene}</code>, <code>{track}</code>), or <code>-</code> for standard output with <code>--format</code>. Several inputs run at
 once (<code>--jobs</code>), a failed file is reported and the rest go on unless <code>--fail-fast</code>, and an output never replaces its input
 without <code>--in-place</code>.</p>

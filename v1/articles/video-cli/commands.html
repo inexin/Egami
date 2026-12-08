@@ -97,15 +97,16 @@ Usage:
   egami-video [command] [options]
 
 Options:
-  -v, --verbose                  Write information to standard error.
-  -vv, --debug                   Write debugging detail to standard error.
-  -q, --quiet                    Write only errors to standard error: no warnings and no progress line.
-  --limit &lt;name=value,...&gt;       Safety limits for decoded frames, such as pixels=100M,memory=2GB (names: pixels, width, height, frames, memory, metadata). EGAMI_LIMITS sets them too.
-  --progress &lt;file|-&gt;            Write progress to a file, or - for standard output: key=value lines as ffmpeg -progress writes them, or JSON with --progress-format json.
-  --progress-format &lt;keys|json&gt;  How --progress writes: keys (the default, ffmpeg's key=value blocks) or json (one object per line).
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
-  -?, -h, --help                 Show help and usage information
-  --version                      Show version information
+  -v, --verbose                         Write information to standard error.
+  -vv, --debug                          Write debugging detail to standard error.
+  -q, --quiet                           Write only errors to standard error: no warnings and no progress line.
+  --limit &lt;name=value,...&gt;              Safety limits for decoded frames, such as pixels=100M,memory=2GB (names: pixels, width, height, frames, memory, metadata). EGAMI_LIMITS sets them too.
+  --progress &lt;file|-&gt;                   Write progress to a file, or - for standard output: key=value lines as ffmpeg -progress writes them, or JSON with --progress-format json.
+  --progress-format &lt;keys|json&gt;         How --progress writes: keys (the default, ffmpeg's key=value blocks) or json (one object per line).
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -?, -h, --help                        Show help and usage information
+  --version                             Show version information
 
 Commands:
   info &lt;inputs&gt;                 Show what media files hold: container, duration, tracks and codecs, tags, chapters and attachments; with options, packets and frames. Like ffprobe.
@@ -175,6 +176,7 @@ Options:
   -f, --format &lt;text|json|csv|xml|ffprobe&gt;  How to write: text (the default), json, csv (packet and frame lists), xml (the json fields), or ffprobe (JSON with ffprobe's field names).
   --json                                    Write JSON (schema 1); the same as --format json.
   --csv                                     Write CSV; the same as --format csv.
+  --variant &lt;index|720p|max-bandwidth&gt;      Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
   --trace &lt;file.json&gt;                       Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="remux">remux</h2>
@@ -188,18 +190,19 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --fragment &lt;length&gt;            Write fragmented MP4, for streaming and browsers' Media Source Extensions: fragments start at the first video keyframe after this long (2s without a value), or at every one with --fragment=keyframe. Give a length as --fragment=4s.
-  --timecode &lt;HH:MM:SS:FF&gt;       QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --fragment &lt;length&gt;                   Write fragmented MP4, for streaming and browsers' Media Source Extensions: fragments start at the first video keyframe after this long (2s without a value), or at every one with --fragment=keyframe. Give a length as --fragment=4s.
+  --timecode &lt;HH:MM:SS:FF&gt;              QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="trim">trim</h2>
 <pre><code class="lang-text">Description:
@@ -212,21 +215,22 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --from &lt;time&gt;                  Where the cut starts: seconds, [HH:]MM:SS[.mmm] or a frame number such as #250; the copy starts at the video keyframe at or before it.
-  --to &lt;time&gt;                    Where the cut ends, written as for --from; nothing that starts at or after it is kept.
-  --duration &lt;time&gt;              How long the cut is, counted from --from, instead of --to.
-  --smart                        Cut on the exact frame: encode again only the VP8, VP9 or AV1 frames from --from up to the next keyframe, matching the stream at its own quantizer, and copy every other packet. Audio is cut at the sample where the container can say so (PCM, MP4, Matroska Opus).
-  --reencode                     Cut on the exact frame by encoding the whole cut's video again, with the same codec at the source's quantizer.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --from &lt;time&gt;                         Where the cut starts: seconds, [HH:]MM:SS[.mmm] or a frame number such as #250; the copy starts at the video keyframe at or before it.
+  --to &lt;time&gt;                           Where the cut ends, written as for --from; nothing that starts at or after it is kept.
+  --duration &lt;time&gt;                     How long the cut is, counted from --from, instead of --to.
+  --smart                               Cut on the exact frame: encode again only the VP8, VP9 or AV1 frames from --from up to the next keyframe, matching the stream at its own quantizer, and copy every other packet. Audio is cut at the sample where the container can say so (PCM, MP4, Matroska Opus).
+  --reencode                            Cut on the exact frame by encoding the whole cut's video again, with the same codec at the source's quantizer.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="concat">concat</h2>
 <pre><code class="lang-text">Description:
@@ -239,16 +243,17 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="segment">segment</h2>
 <pre><code class="lang-text">Description:
@@ -261,25 +266,26 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --every &lt;time&gt;                 Split every so often, such as 10 or 1:00; each part starts at the first video keyframe at or after its split point.
-  --at &lt;times&gt;                   Split at these times, separated by commas, such as 1:00,2:30 or #250,#500; each part starts at the first video keyframe at or after its split point.
-  --keep-timestamps              Keep the input's timestamps in every part instead of starting each part at 0.
-  --scenes                       Split at scene changes, as the scenes command finds them; each part starts at the video keyframe at or before its scene's first frame, and the gap is reported.
-  --threshold &lt;0-1&gt;              With --scenes: how sharp a change starts a scene, from 0 to 1. Default 0.15.
-  --min-length &lt;time&gt;            With --scenes: the shortest scene. Default 0.6s.
-  --exact                        With --scenes: start every part on its scene's first frame, by smart cut (trim --smart): only the frames from there up to the next keyframe are encoded again.
-  --hls                          Write HLS: CMAF segments of the audio and video tracks into the folder -o names, with master.m3u8 and a playlist a track. --every sets the segment length (6s by default).
-  --dash                         Write DASH: the same CMAF segments with manifest.mpd; give it with --hls for both from one set of segments.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --every &lt;time&gt;                        Split every so often, such as 10 or 1:00; each part starts at the first video keyframe at or after its split point.
+  --at &lt;times&gt;                          Split at these times, separated by commas, such as 1:00,2:30 or #250,#500; each part starts at the first video keyframe at or after its split point.
+  --keep-timestamps                     Keep the input's timestamps in every part instead of starting each part at 0.
+  --scenes                              Split at scene changes, as the scenes command finds them; each part starts at the video keyframe at or before its scene's first frame, and the gap is reported.
+  --threshold &lt;0-1&gt;                     With --scenes: how sharp a change starts a scene, from 0 to 1. Default 0.15.
+  --min-length &lt;time&gt;                   With --scenes: the shortest scene. Default 0.6s.
+  --exact                               With --scenes: start every part on its scene's first frame, by smart cut (trim --smart): only the frames from there up to the next keyframe are encoded again.
+  --hls                                 Write HLS: CMAF segments of the audio and video tracks into the folder -o names, with master.m3u8 and a playlist a track. --every sets the segment length (6s by default).
+  --dash                                Write DASH: the same CMAF segments with manifest.mpd; give it with --hls for both from one set of segments.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="timestamps">timestamps</h2>
 <pre><code class="lang-text">Description:
@@ -292,20 +298,21 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --shift &lt;time&gt;                 Move timestamps later, or earlier with a minus sign: seconds or [HH:]MM:SS[.mmm], such as 1.5, -1.5 or --shift=-0:01.
-  --rate &lt;fps&gt;                   Re-time video packets to a constant frame rate in presentation order, such as 25 or 30000/1001; audio stays as it is.
-  --fix                          Repair duplicated or out-of-order timestamps and missing durations: decode order, strictly increasing times per track (subtitle cues may start together), durations from the frame rate or the next packet.
-  --start-at-zero                Move every track by the same amount so the earliest packet starts at 0.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --shift &lt;time&gt;                        Move timestamps later, or earlier with a minus sign: seconds or [HH:]MM:SS[.mmm], such as 1.5, -1.5 or --shift=-0:01.
+  --rate &lt;fps&gt;                          Re-time video packets to a constant frame rate in presentation order, such as 25 or 30000/1001; audio stays as it is.
+  --fix                                 Repair duplicated or out-of-order timestamps and missing durations: decode order, strictly increasing times per track (subtitle cues may start together), durations from the frame rate or the next packet.
+  --start-at-zero                       Move every track by the same amount so the earliest packet starts at 0.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="extract">extract</h2>
 <pre><code class="lang-text">Description:
@@ -318,18 +325,19 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --attachment &lt;name|index|all&gt;  Write attachments as files instead of a track: by name, by index counted from 0, or all.
-  --cover                        Write the cover art as a file instead of a track.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --attachment &lt;name|index|all&gt;         Write attachments as files instead of a track: by name, by index counted from 0, or all.
+  --cover                               Write the cover art as a file instead of a track.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="embed">embed</h2>
 <pre><code class="lang-text">Description:
@@ -342,22 +350,23 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --add &lt;file[:tracks]&gt;          Add the tracks of another file, all of them or those a track spec after ':' picks (audio.flac, other.mkv:a:1).
-  --attach &lt;file&gt;                Add a file as an attachment, such as a font for subtitles.
-  --cover &lt;image&gt;                Add a JPEG, PNG or WebP image as cover art, replacing any cover art the input has.
-  --language &lt;track=language&gt;    Set an output track's language, such as 2=eng or a:0=nor.
-  --name &lt;track=name&gt;            Set an output track's name, such as s:0=Commentary.
-  --default &lt;track&gt;              Make an output track the default one of its kind; the others of that kind are not.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --add &lt;file[:tracks]&gt;                 Add the tracks of another file, all of them or those a track spec after ':' picks (audio.flac, other.mkv:a:1).
+  --attach &lt;file&gt;                       Add a file as an attachment, such as a font for subtitles.
+  --cover &lt;image&gt;                       Add a JPEG, PNG or WebP image as cover art, replacing any cover art the input has.
+  --language &lt;track=language&gt;           Set an output track's language, such as 2=eng or a:0=nor.
+  --name &lt;track=name&gt;                   Set an output track's name, such as s:0=Commentary.
+  --default &lt;track&gt;                     Make an output track the default one of its kind; the others of that kind are not.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="metadata">metadata</h2>
 <pre><code class="lang-text">Description:
@@ -370,22 +379,23 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;       The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --load &lt;file.json&gt;             Take tags, chapters, track fields and attachments from a JSON file as metadata writes it; keys it leaves out stay.
-  --clear                        Drop the tags, chapters, track names, languages and attachments that --load's JSON leaves out (all of them without --load).
-  --set &lt;KEY=value&gt;              Set a file tag, such as TITLE=Holiday; repeat it for more.
-  --remove &lt;KEY&gt;                 Remove a file tag; repeat it for more.
-  --chapter &lt;start[-end]=title&gt;  Add a chapter, such as 1:30-2:45=Intro or 90=Part two; repeat it for more.
-  --timecode &lt;HH:MM:SS:FF&gt;       QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --load &lt;file.json&gt;                    Take tags, chapters, track fields and attachments from a JSON file as metadata writes it; keys it leaves out stay.
+  --clear                               Drop the tags, chapters, track names, languages and attachments that --load's JSON leaves out (all of them without --load).
+  --set &lt;KEY=value&gt;                     Set a file tag, such as TITLE=Holiday; repeat it for more.
+  --remove &lt;KEY&gt;                        Remove a file tag; repeat it for more.
+  --chapter &lt;start[-end]=title&gt;         Add a chapter, such as 1:30-2:45=Intro or 90=Part two; repeat it for more.
+  --timecode &lt;HH:MM:SS:FF&gt;              QuickTime (.mov) only: write a timecode track starting at this SMPTE timecode, such as 01:00:00:00, or 01:00:00;00 (';' before the frames) for drop-frame timecode at 29.97 or 59.94 frames a second. It counts at the first video track's frame rate and replaces the input's timecode; without it, a .mov input's timecode is kept.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="subs">subs</h2>
 <pre><code class="lang-text">Description:
@@ -395,7 +405,8 @@ Usage:
   egami-video subs [command] [options]
 
 Options:
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Commands:
   convert &lt;inputs&gt;  Write subtitle files in another format (SRT, WebVTT, ASS), optionally cut to a time range, sorted or with overlaps fixed. What the target cannot hold is reported once per kind.
@@ -416,22 +427,23 @@ Arguments:
   &lt;inputs&gt;  SRT, WebVTT, ASS or SSA files, globs (*, ?, **) expanded the same way in every shell, media files with a subtitle track, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;srt|vtt|ass&gt;     The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
-  --encoding &lt;name&gt;              Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
-  --strict                       Fail on a malformed file instead of repairing it with a warning.
-  --bom                          Start the written files with a UTF-8 byte order mark.
-  --crlf                         End lines with CR LF, as Windows tools write them, instead of LF.
-  -t, --track &lt;track&gt;            The subtitle track of a media file input: s:1, s:eng or a track number as info shows it; the first one by default.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Replace each input with its changed file when there is no -o, or allow -o to name an input.
-  --fail-fast                    Stop at the first file that fails.
-  --from &lt;time&gt;                  Keep only what shows from this time on; cues across it are cut there.
-  --to &lt;time&gt;                    Keep only what shows before this time; cues across it are cut there.
-  --rebase                       Move the cues so --from becomes 0, as trim does to a video.
-  --sort                         Put the cues in time order.
-  --fix-overlaps                 Sort, and end each cue when the next one on its layer starts, so lines never show at once by accident.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;srt|vtt|ass&gt;            The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
+  --encoding &lt;name&gt;                     Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
+  --strict                              Fail on a malformed file instead of repairing it with a warning.
+  --bom                                 Start the written files with a UTF-8 byte order mark.
+  --crlf                                End lines with CR LF, as Windows tools write them, instead of LF.
+  -t, --track &lt;track&gt;                   The subtitle track of a media file input: s:1, s:eng or a track number as info shows it; the first one by default.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Replace each input with its changed file when there is no -o, or allow -o to name an input.
+  --fail-fast                           Stop at the first file that fails.
+  --from &lt;time&gt;                         Keep only what shows from this time on; cues across it are cut there.
+  --to &lt;time&gt;                           Keep only what shows before this time; cues across it are cut there.
+  --rebase                              Move the cues so --from becomes 0, as trim does to a video.
+  --sort                                Put the cues in time order.
+  --fix-overlaps                        Sort, and end each cue when the next one on its layer starts, so lines never show at once by accident.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-shift">subs shift</h3>
 <pre><code class="lang-text">Description:
@@ -444,20 +456,21 @@ Arguments:
   &lt;inputs&gt;  SRT, WebVTT, ASS or SSA files, globs (*, ?, **) expanded the same way in every shell, media files with a subtitle track, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;srt|vtt|ass&gt;     The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
-  --encoding &lt;name&gt;              Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
-  --strict                       Fail on a malformed file instead of repairing it with a warning.
-  --bom                          Start the written files with a UTF-8 byte order mark.
-  --crlf                         End lines with CR LF, as Windows tools write them, instead of LF.
-  -t, --track &lt;track&gt;            The subtitle track of a media file input: s:1, s:eng or a track number as info shows it; the first one by default.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Replace each input with its changed file when there is no -o, or allow -o to name an input.
-  --fail-fast                    Stop at the first file that fails.
-  --by &lt;time&gt;                    Move every cue: positive to show later, negative to show sooner, such as 2.5, -1:30 or -500ms.
-  --scale &lt;factor&gt;               Multiply every time first, such as 1001/1000 or 0.96.
-  --fps &lt;from:to&gt;                Retime for a frame rate change first, such as 23.976:25 for a film sped up to 25 fps.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;srt|vtt|ass&gt;            The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
+  --encoding &lt;name&gt;                     Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
+  --strict                              Fail on a malformed file instead of repairing it with a warning.
+  --bom                                 Start the written files with a UTF-8 byte order mark.
+  --crlf                                End lines with CR LF, as Windows tools write them, instead of LF.
+  -t, --track &lt;track&gt;                   The subtitle track of a media file input: s:1, s:eng or a track number as info shows it; the first one by default.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Replace each input with its changed file when there is no -o, or allow -o to name an input.
+  --fail-fast                           Stop at the first file that fails.
+  --by &lt;time&gt;                           Move every cue: positive to show later, negative to show sooner, such as 2.5, -1:30 or -500ms.
+  --scale &lt;factor&gt;                      Multiply every time first, such as 1001/1000 or 0.96.
+  --fps &lt;from:to&gt;                       Retime for a frame rate change first, such as 23.976:25 for a film sped up to 25 fps.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-sync">subs sync</h3>
 <pre><code class="lang-text">Description:
@@ -470,18 +483,19 @@ Arguments:
   &lt;inputs&gt;  SRT, WebVTT, ASS or SSA files, globs (*, ?, **) expanded the same way in every shell, media files with a subtitle track, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;                Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;srt|vtt|ass&gt;         The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
-  --encoding &lt;name&gt;                  Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
-  --strict                           Fail on a malformed file instead of repairing it with a warning.
-  --bom                              Start the written files with a UTF-8 byte order mark.
-  --crlf                             End lines with CR LF, as Windows tools write them, instead of LF.
-  -t, --track &lt;track&gt;                The subtitle track of a media file input: s:1, s:eng or a track number as info shows it; the first one by default.
-  -j, --jobs &lt;count&gt;                 How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                         Replace each input with its changed file when there is no -o, or allow -o to name an input.
-  --fail-fast                        Stop at the first file that fails.
-  --map &lt;subtitle=video&gt; (REQUIRED)  A time in the subtitles and where it should be in the video, such as 1:02.5=1:04; give two, far apart, to fix a speed difference too.
-  --trace &lt;file.json&gt;                Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;srt|vtt|ass&gt;            The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
+  --encoding &lt;name&gt;                     Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
+  --strict                              Fail on a malformed file instead of repairing it with a warning.
+  --bom                                 Start the written files with a UTF-8 byte order mark.
+  --crlf                                End lines with CR LF, as Windows tools write them, instead of LF.
+  -t, --track &lt;track&gt;                   The subtitle track of a media file input: s:1, s:eng or a track number as info shows it; the first one by default.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Replace each input with its changed file when there is no -o, or allow -o to name an input.
+  --fail-fast                           Stop at the first file that fails.
+  --map &lt;subtitle=video&gt; (REQUIRED)     A time in the subtitles and where it should be in the video, such as 1:02.5=1:04; give two, far apart, to fix a speed difference too.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-extract">subs extract</h3>
 <pre><code class="lang-text">Description:
@@ -494,18 +508,19 @@ Arguments:
   &lt;inputs&gt;  Media files with text subtitle tracks, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                    Stop at the first file that fails.
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {track} (the track number) and {format}, or - for standard output.
-  -t, --track &lt;track&gt;            Which subtitle tracks: s:1, s:eng or track numbers as info shows them; repeat it or separate with commas. Every subtitle track by default.
-  -f, --format &lt;srt|vtt|ass&gt;     The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
-  --encoding &lt;name&gt;              Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
-  --strict                       Fail on a malformed file instead of repairing it with a warning.
-  --bom                          Start the written files with a UTF-8 byte order mark.
-  --crlf                         End lines with CR LF, as Windows tools write them, instead of LF.
-  --in-place                     Allow outputs to replace their inputs.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                           Stop at the first file that fails.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {track} (the track number) and {format}, or - for standard output.
+  -t, --track &lt;track&gt;                   Which subtitle tracks: s:1, s:eng or track numbers as info shows them; repeat it or separate with commas. Every subtitle track by default.
+  -f, --format &lt;srt|vtt|ass&gt;            The subtitle format to write: srt, vtt or ass, when -o's extension does not say.
+  --encoding &lt;name&gt;                     Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
+  --strict                              Fail on a malformed file instead of repairing it with a warning.
+  --bom                                 Start the written files with a UTF-8 byte order mark.
+  --crlf                                End lines with CR LF, as Windows tools write them, instead of LF.
+  --in-place                            Allow outputs to replace their inputs.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-embed">subs embed</h3>
 <pre><code class="lang-text">Description:
@@ -518,22 +533,23 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;                 Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
-  -f, --format &lt;container&gt;            The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
-  -t, --track &lt;track&gt;                 Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                     Leave out audio tracks.
-  -sn, --no-subtitles                 Leave out subtitle tracks.
-  -r, --recursive                     Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;                  How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                          Allow outputs to replace their inputs.
-  --fail-fast                         Stop at the first file that fails.
-  --add &lt;file[=language]&gt; (REQUIRED)  A subtitle file to add as a track, with an optional language after '=' (movie.nor.srt=nor); repeat it for more.
-  --name &lt;index=name&gt;                 Name an added track, in --add's order from 1: 1=Commentary.
-  --default &lt;index&gt;                   Make an added track the default subtitles, in --add's order from 1.
-  --replace                           Leave out the input's own subtitle tracks.
-  --encoding &lt;name&gt;                   Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
-  --strict                            Fail on a malformed file instead of repairing it with a warning.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output (with --format).
+  -f, --format &lt;container&gt;              The output container by name or extension (mkv, webm, mp4, m4a, avi, ivf, y4m, wav, flac, ogg, aiff, caf, ac3), when -o's extension does not say; always for -o -.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --add &lt;file[=language]&gt; (REQUIRED)    A subtitle file to add as a track, with an optional language after '=' (movie.nor.srt=nor); repeat it for more.
+  --name &lt;index=name&gt;                   Name an added track, in --add's order from 1: 1=Commentary.
+  --default &lt;index&gt;                     Make an added track the default subtitles, in --add's order from 1.
+  --replace                             Leave out the input's own subtitle tracks.
+  --encoding &lt;name&gt;                     Read files without a byte order mark that are not UTF-8 in this code page, such as windows-1250, instead of Windows-1252.
+  --strict                              Fail on a malformed file instead of repairing it with a warning.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h3 id="subs-burn">subs burn</h3>
 <pre><code class="lang-text">Description:
@@ -569,6 +585,7 @@ Options:
   --strict                              Fail on a malformed subtitle file instead of repairing it with a warning.
   -an, --no-audio                       Leave out the audio tracks.
   -sn, --no-subtitles                   Leave out the subtitle tracks, which are copied as they are by default.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
   --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="frames">frames</h2>
@@ -582,26 +599,27 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -r, --recursive                     Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;                  How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                         Stop at the first file that fails.
-  -o, --output &lt;template&gt;             Where to write: a template with {frame} (the frame number from 0, padded as in {frame:0000}), {name}, {dir}, {index} and {format}, a folder, or - for standard output (one frame, with --format).
-  -f, --format &lt;format&gt;               The image format by name or extension (png, jpg, webp, ...), when -o's extension does not say; always for -o -.
-  --quality &lt;0-100&gt;                   Lossy quality from 0 to 100 (JPEG, WebP, AVIF, JPEG XL).
-  --set &lt;fmt.key=value&gt;               Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
-  -t, --track &lt;track&gt;                 Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  --every &lt;time|#n&gt;                   One frame per length of time (10s, 1:00), or every nth frame with #n (#25).
-  --at &lt;t1,t2,...&gt;                    Only the frames shown at these times, separated by commas (5, 1:30, #100).
-  --keyframes                         Only the keyframes.
-  --count &lt;n&gt;                         This many frames, evenly spaced from the first frame to the last.
-  --from &lt;time&gt;                       Start at this time, or at a frame number with #n.
-  --to &lt;time&gt;                         Stop before this time, or before a frame number with #n.
-  --auto-orient                       Turn the frames upright by the track's rotation, as players show them.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                           Stop at the first file that fails.
+  -o, --output &lt;template&gt;               Where to write: a template with {frame} (the frame number from 0, padded as in {frame:0000}), {name}, {dir}, {index} and {format}, a folder, or - for standard output (one frame, with --format).
+  -f, --format &lt;format&gt;                 The image format by name or extension (png, jpg, webp, ...), when -o's extension does not say; always for -o -.
+  --quality &lt;0-100&gt;                     Lossy quality from 0 to 100 (JPEG, WebP, AVIF, JPEG XL).
+  --set &lt;fmt.key=value&gt;                 Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  --every &lt;time|#n&gt;                     One frame per length of time (10s, 1:00), or every nth frame with #n (#25).
+  --at &lt;t1,t2,...&gt;                      Only the frames shown at these times, separated by commas (5, 1:30, #100).
+  --keyframes                           Only the keyframes.
+  --count &lt;n&gt;                           This many frames, evenly spaced from the first frame to the last.
+  --from &lt;time&gt;                         Start at this time, or at a frame number with #n.
+  --to &lt;time&gt;                           Stop before this time, or before a frame number with #n.
+  --auto-orient                         Turn the frames upright by the track's rotation, as players show them.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="encode">encode</h2>
 <pre><code class="lang-text">Description:
@@ -643,6 +661,7 @@ Options:
   --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
   --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
   --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
   --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="run">run</h2>
@@ -688,6 +707,7 @@ Options:
   -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 for one per processor.
   --in-place                            Allow outputs to replace their inputs.
   --fail-fast                           Stop at the first file that fails.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
   --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Additional Arguments:
@@ -704,18 +724,19 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
-  -f, --format &lt;format&gt;          The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
-  -t, --track &lt;track&gt;            Which video track: v:1 for the second, or a track number as info shows it; the first video track by default.
-  --quality &lt;0-100&gt;              Lossy quality from 0 to 100 for formats that have one.
-  --set &lt;fmt.key=value&gt;          Writer settings as fmt.key=value, as egami takes them.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  -s, --size &lt;size&gt;              The thumbnail's size in egami's size syntax: 320x, x180, 320x180 (fits inside), 50%.
-  --at &lt;time&gt;                    Take the frame shown at this time (seconds, [HH:]MM:SS[.mmm] or #frame) instead of choosing one.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
+  -f, --format &lt;format&gt;                 The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
+  -t, --track &lt;track&gt;                   Which video track: v:1 for the second, or a track number as info shows it; the first video track by default.
+  --quality &lt;0-100&gt;                     Lossy quality from 0 to 100 for formats that have one.
+  --set &lt;fmt.key=value&gt;                 Writer settings as fmt.key=value, as egami takes them.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  -s, --size &lt;size&gt;                     The thumbnail's size in egami's size syntax: 320x, x180, 320x180 (fits inside), 50%.
+  --at &lt;time&gt;                           Take the frame shown at this time (seconds, [HH:]MM:SS[.mmm] or #frame) instead of choosing one.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="scenes">scenes</h2>
 <pre><code class="lang-text">Description:
@@ -746,6 +767,7 @@ Options:
   --series &lt;file.csv&gt;                    Also write every frame's change score to this CSV file.
   --json                                 Write the scenes as JSON.
   --csv                                  Write the scenes as CSV, one row per scene.
+  --variant &lt;index|720p|max-bandwidth&gt;   Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
   --trace &lt;file.json&gt;                    Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="analyze">analyze</h2>
@@ -759,38 +781,39 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                    Stop at the first file that fails.
-  -d, --detect &lt;detectors&gt;       What to look for, separated by commas or repeated: scenes, black, freeze, crop, interlace, duplicates, signal, blur, blockiness, silence, levels, loudness.
-  --all                          Run every detector the file has a track for; blur and blockiness come with signal.
-  -ss, --start &lt;time&gt;            Start here instead of at the beginning.
-  --duration &lt;time&gt;              Look at this much and stop.
-  --series &lt;file.csv&gt;            Also write per-frame and per-100 ms values (scene scores, black share, signal levels, loudness) to this CSV file.
-  --json                         Write the findings as JSON.
-  --csv                          Write the findings as CSV, one row per range or value.
-  --ffmpeg-log &lt;filters&gt;         Instead of the report, print the findings on standard error in the shape these ffmpeg filters log them, for scripts that read ffmpeg's output: blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats, ebur128.
-  --scene-method &lt;method&gt;        How scene changes are scored: adaptive (the default), content or histogram.
-  --scene-threshold &lt;0-1&gt;        How sharp a change starts a scene, from 0 to 1. Default 0.15 for adaptive, 0.4 otherwise.
-  --scene-min &lt;time&gt;             The shortest scene. Default 0.6s.
-  --black-min &lt;time&gt;             The shortest black stretch reported, as blackdetect's d. Default 2s.
-  --black-ratio &lt;0-1&gt;            The share of black pixels that makes a frame black, as blackdetect's pic_th. Default 0.98.
-  --black-pixel &lt;0-1&gt;            How dark a pixel must be to count as black, as a share of the luma range, as blackdetect's pix_th. Default 0.10.
-  --freeze-min &lt;time&gt;            The shortest frozen stretch reported, as freezedetect's d. Default 2s.
-  --freeze-noise &lt;level&gt;         How much change still counts as frozen, as a ratio (0.001) or in dB (-60dB), as freezedetect's n. Default 0.001.
-  --silence-min &lt;time&gt;           The shortest silence reported, as silencedetect's d. Default 2s.
-  --silence-noise &lt;level&gt;        The level under which audio is silent, in dB (-50dB) or as a ratio (0.003), as silencedetect's n. Default -60dB.
-  --silence-per-channel          Also report each channel's silences, as silencedetect's mono.
-  --crop-limit &lt;level&gt;           The brightest a border may be, as a share of the range (0.094) or an 8-bit value (24), as cropdetect's limit. Default 24.
-  --crop-round &lt;n&gt;               Round the width and height down to a multiple of this, as cropdetect's round. Default 2.
-  --crop-skip &lt;n&gt;                Frames at the start not measured, as cropdetect's skip. Default 2.
-  --dup-hi &lt;n&gt;                   The block difference no 8x8 block may pass, as mpdecimate's hi. Default 768.
-  --dup-lo &lt;n&gt;                   The block difference only --dup-frac of blocks may pass, as mpdecimate's lo. Default 320.
-  --dup-frac &lt;0-1&gt;               The share of blocks that may pass --dup-lo, as mpdecimate's frac. Default 0.33.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                           Stop at the first file that fails.
+  -d, --detect &lt;detectors&gt;              What to look for, separated by commas or repeated: scenes, black, freeze, crop, interlace, duplicates, signal, blur, blockiness, silence, levels, loudness.
+  --all                                 Run every detector the file has a track for; blur and blockiness come with signal.
+  -ss, --start &lt;time&gt;                   Start here instead of at the beginning.
+  --duration &lt;time&gt;                     Look at this much and stop.
+  --series &lt;file.csv&gt;                   Also write per-frame and per-100 ms values (scene scores, black share, signal levels, loudness) to this CSV file.
+  --json                                Write the findings as JSON.
+  --csv                                 Write the findings as CSV, one row per range or value.
+  --ffmpeg-log &lt;filters&gt;                Instead of the report, print the findings on standard error in the shape these ffmpeg filters log them, for scripts that read ffmpeg's output: blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats, ebur128.
+  --scene-method &lt;method&gt;               How scene changes are scored: adaptive (the default), content or histogram.
+  --scene-threshold &lt;0-1&gt;               How sharp a change starts a scene, from 0 to 1. Default 0.15 for adaptive, 0.4 otherwise.
+  --scene-min &lt;time&gt;                    The shortest scene. Default 0.6s.
+  --black-min &lt;time&gt;                    The shortest black stretch reported, as blackdetect's d. Default 2s.
+  --black-ratio &lt;0-1&gt;                   The share of black pixels that makes a frame black, as blackdetect's pic_th. Default 0.98.
+  --black-pixel &lt;0-1&gt;                   How dark a pixel must be to count as black, as a share of the luma range, as blackdetect's pix_th. Default 0.10.
+  --freeze-min &lt;time&gt;                   The shortest frozen stretch reported, as freezedetect's d. Default 2s.
+  --freeze-noise &lt;level&gt;                How much change still counts as frozen, as a ratio (0.001) or in dB (-60dB), as freezedetect's n. Default 0.001.
+  --silence-min &lt;time&gt;                  The shortest silence reported, as silencedetect's d. Default 2s.
+  --silence-noise &lt;level&gt;               The level under which audio is silent, in dB (-50dB) or as a ratio (0.003), as silencedetect's n. Default -60dB.
+  --silence-per-channel                 Also report each channel's silences, as silencedetect's mono.
+  --crop-limit &lt;level&gt;                  The brightest a border may be, as a share of the range (0.094) or an 8-bit value (24), as cropdetect's limit. Default 24.
+  --crop-round &lt;n&gt;                      Round the width and height down to a multiple of this, as cropdetect's round. Default 2.
+  --crop-skip &lt;n&gt;                       Frames at the start not measured, as cropdetect's skip. Default 2.
+  --dup-hi &lt;n&gt;                          The block difference no 8x8 block may pass, as mpdecimate's hi. Default 768.
+  --dup-lo &lt;n&gt;                          The block difference only --dup-frac of blocks may pass, as mpdecimate's lo. Default 320.
+  --dup-frac &lt;0-1&gt;                      The share of blocks that may pass --dup-lo, as mpdecimate's frac. Default 0.33.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="waveform">waveform</h2>
 <pre><code class="lang-text">Description:
@@ -803,24 +826,25 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
-  -f, --format &lt;format&gt;          The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
-  -t, --track &lt;track&gt;            Which audio track: a:1 for the second, or a track number as info shows it; the first audio track by default.
-  --quality &lt;0-100&gt;              Lossy quality from 0 to 100 for formats that have one.
-  --set &lt;fmt.key=value&gt;          Writer settings as fmt.key=value, as egami takes them.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  -s, --size &lt;WxH&gt;               The picture's size, width x height. Default 1800x280. [default: 1800x280]
-  --channels &lt;mixed|stacked&gt;     mixed (the default) draws every channel in one strip; stacked gives each its own. [default: mixed]
-  --scale &lt;linear|db&gt;            linear (the default) or db, which shows quiet passages; --floor sets the lowest level. [default: linear]
-  --floor &lt;dB&gt;                   The lowest level --scale db shows, in dBFS. Default -60. [default: -60]
-  --color &lt;color&gt;                The outline color as #rrggbb or #rrggbbaa. Default a mid blue.
-  --rms-color &lt;color|none&gt;       The color of the RMS band inside the outline, or none. Default a light blue.
-  --background &lt;color&gt;           The background color. Default transparent, or dark gray with --legend.
-  --legend                       Add a time axis and level labels around the picture.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
+  -f, --format &lt;format&gt;                 The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
+  -t, --track &lt;track&gt;                   Which audio track: a:1 for the second, or a track number as info shows it; the first audio track by default.
+  --quality &lt;0-100&gt;                     Lossy quality from 0 to 100 for formats that have one.
+  --set &lt;fmt.key=value&gt;                 Writer settings as fmt.key=value, as egami takes them.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  -s, --size &lt;WxH&gt;                      The picture's size, width x height. Default 1800x280. [default: 1800x280]
+  --channels &lt;mixed|stacked&gt;            mixed (the default) draws every channel in one strip; stacked gives each its own. [default: mixed]
+  --scale &lt;linear|db&gt;                   linear (the default) or db, which shows quiet passages; --floor sets the lowest level. [default: linear]
+  --floor &lt;dB&gt;                          The lowest level --scale db shows, in dBFS. Default -60. [default: -60]
+  --color &lt;color&gt;                       The outline color as #rrggbb or #rrggbbaa. Default a mid blue.
+  --rms-color &lt;color|none&gt;              The color of the RMS band inside the outline, or none. Default a light blue.
+  --background &lt;color&gt;                  The background color. Default transparent, or dark gray with --legend.
+  --legend                              Add a time axis and level labels around the picture.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="spectrum">spectrum</h2>
 <pre><code class="lang-text">Description:
@@ -833,25 +857,26 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
-  -f, --format &lt;format&gt;          The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
-  -t, --track &lt;track&gt;            Which audio track: a:1 for the second, or a track number as info shows it; the first audio track by default.
-  --quality &lt;0-100&gt;              Lossy quality from 0 to 100 for formats that have one.
-  --set &lt;fmt.key=value&gt;          Writer settings as fmt.key=value, as egami takes them.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  -s, --size &lt;WxH&gt;               The picture's size, width x height. Default 1800x512. [default: 1800x512]
-  --window &lt;samples&gt;             The FFT window in samples, a power of two from 256 to 32768; longer resolves frequency finer and time coarser. Default 2048. [default: 2048]
-  --scale &lt;linear|log&gt;           The frequency axis: linear (the default) or log, which gives each octave the same height. [default: linear]
-  --min-frequency &lt;Hz&gt;           The lowest frequency on the log axis, in hertz. Default 20. [default: 20]
-  --floor &lt;dB&gt;                   The level drawn darkest, in dBFS. Default -120. [default: -120]
-  --ceiling &lt;dB&gt;                 The level drawn brightest, in dBFS, where a full-scale sine reads 0. Default 0. [default: 0]
-  --channels &lt;mixed|stacked&gt;     mixed (the default) shows the mix of every channel; stacked gives each its own strip. [default: mixed]
-  --colors &lt;magma|gray&gt;          The color map: magma (the default) or gray. [default: magma]
-  --legend                       Add a time axis and frequency labels around the picture.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
+  -f, --format &lt;format&gt;                 The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
+  -t, --track &lt;track&gt;                   Which audio track: a:1 for the second, or a track number as info shows it; the first audio track by default.
+  --quality &lt;0-100&gt;                     Lossy quality from 0 to 100 for formats that have one.
+  --set &lt;fmt.key=value&gt;                 Writer settings as fmt.key=value, as egami takes them.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  -s, --size &lt;WxH&gt;                      The picture's size, width x height. Default 1800x512. [default: 1800x512]
+  --window &lt;samples&gt;                    The FFT window in samples, a power of two from 256 to 32768; longer resolves frequency finer and time coarser. Default 2048. [default: 2048]
+  --scale &lt;linear|log&gt;                  The frequency axis: linear (the default) or log, which gives each octave the same height. [default: linear]
+  --min-frequency &lt;Hz&gt;                  The lowest frequency on the log axis, in hertz. Default 20. [default: 20]
+  --floor &lt;dB&gt;                          The level drawn darkest, in dBFS. Default -120. [default: -120]
+  --ceiling &lt;dB&gt;                        The level drawn brightest, in dBFS, where a full-scale sine reads 0. Default 0. [default: 0]
+  --channels &lt;mixed|stacked&gt;            mixed (the default) shows the mix of every channel; stacked gives each its own strip. [default: mixed]
+  --colors &lt;magma|gray&gt;                 The color map: magma (the default) or gray. [default: magma]
+  --legend                              Add a time axis and frequency labels around the picture.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="generate">generate</h2>
 <pre><code class="lang-text">Description:
@@ -865,28 +890,29 @@ Arguments:
   &lt;file&gt;    The file to write; or give -o.
 
 Options:
-  -o, --output &lt;path&gt;            The file to write: the container comes from its extension or --format.
-  -f, --format &lt;container&gt;       The container by name or extension, when the file's extension does not say.
-  -t, --duration &lt;time&gt;          How long, in seconds or [HH:]MM:SS[.mmm]. Default 10. [default: 10]
-  -s, --size &lt;WxH&gt;               The picture size. Default 1280x720. [default: 1280x720]
-  -r, --rate &lt;fps&gt;               Frames per second, such as 25, 29.97 or 30000/1001. Default 30. [default: 30]
-  --color &lt;color&gt;                solid's color, and gradient's first, as #rrggbb. Default black for solid, black to white for gradient.
-  --to-color &lt;color&gt;             gradient's last color as #rrggbb.
-  --vertical                     Run gradient from top to bottom instead of left to right.
-  --bars &lt;auto|hd|sd&gt;            Which bars: auto (the default; SMPTE RP 219 for HD sizes, EG 1 for SD), hd or sd. [default: auto]
-  --tone                         Add a 1 kHz tone at -18 dBFS to a picture source: the same as --audio sine.
-  --audio &lt;source&gt;               Add a sound to a picture source: sine, silence, noise or sweep.
-  --frequency &lt;Hz&gt;               sine's frequency in hertz. Default 1000. [default: 1000]
-  --level &lt;dB&gt;                   The level of sine (its peak), noise (its RMS) and sweep in dBFS. Default -18. [default: -18]
-  --noise &lt;white|pink&gt;           noise's color: white (the default) or pink. [default: white]
-  --from &lt;Hz&gt;                    sweep's start frequency in hertz. Default 20. [default: 20]
-  --to &lt;Hz&gt;                      sweep's end frequency in hertz. Default just below half the sample rate.
-  -ar, --sample-rate &lt;Hz&gt;        The sample rate in hertz. Default 48000. [default: 48000]
-  -ac, --channels &lt;layout&gt;       A channel count or a layout (mono, stereo, 5.1 …). Default stereo. [default: stereo]
-  -c, --codec &lt;codec&gt;            The video codec: mjpeg (the default), vp8, vp9 or raw (the default for y4m).
-  --audio-codec &lt;codec&gt;          The audio codec: flac, pcm or opus; by default Opus in WebM and .opus, PCM in WAV and AVI, and FLAC otherwise.
-  --quality &lt;0-100&gt;              The video quality from 0 to 100.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   The file to write: the container comes from its extension or --format.
+  -f, --format &lt;container&gt;              The container by name or extension, when the file's extension does not say.
+  -t, --duration &lt;time&gt;                 How long, in seconds or [HH:]MM:SS[.mmm]. Default 10. [default: 10]
+  -s, --size &lt;WxH&gt;                      The picture size. Default 1280x720. [default: 1280x720]
+  -r, --rate &lt;fps&gt;                      Frames per second, such as 25, 29.97 or 30000/1001. Default 30. [default: 30]
+  --color &lt;color&gt;                       solid's color, and gradient's first, as #rrggbb. Default black for solid, black to white for gradient.
+  --to-color &lt;color&gt;                    gradient's last color as #rrggbb.
+  --vertical                            Run gradient from top to bottom instead of left to right.
+  --bars &lt;auto|hd|sd&gt;                   Which bars: auto (the default; SMPTE RP 219 for HD sizes, EG 1 for SD), hd or sd. [default: auto]
+  --tone                                Add a 1 kHz tone at -18 dBFS to a picture source: the same as --audio sine.
+  --audio &lt;source&gt;                      Add a sound to a picture source: sine, silence, noise or sweep.
+  --frequency &lt;Hz&gt;                      sine's frequency in hertz. Default 1000. [default: 1000]
+  --level &lt;dB&gt;                          The level of sine (its peak), noise (its RMS) and sweep in dBFS. Default -18. [default: -18]
+  --noise &lt;white|pink&gt;                  noise's color: white (the default) or pink. [default: white]
+  --from &lt;Hz&gt;                           sweep's start frequency in hertz. Default 20. [default: 20]
+  --to &lt;Hz&gt;                             sweep's end frequency in hertz. Default just below half the sample rate.
+  -ar, --sample-rate &lt;Hz&gt;               The sample rate in hertz. Default 48000. [default: 48000]
+  -ac, --channels &lt;layout&gt;              A channel count or a layout (mono, stereo, 5.1 …). Default stereo. [default: stereo]
+  -c, --codec &lt;codec&gt;                   The video codec: mjpeg (the default), vp8, vp9 or raw (the default for y4m).
+  --audio-codec &lt;codec&gt;                 The audio codec: flac, pcm or opus; by default Opus in WebM and .opus, PCM in WAV and AVI, and FLAC otherwise.
+  --quality &lt;0-100&gt;                     The video quality from 0 to 100.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="sheet">sheet</h2>
 <pre><code class="lang-text">Description:
@@ -899,20 +925,21 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
-  -f, --format &lt;format&gt;          The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
-  -t, --track &lt;track&gt;            Which video track: v:1 for the second, or a track number as info shows it; the first video track by default.
-  --quality &lt;0-100&gt;              Lossy quality from 0 to 100 for formats that have one.
-  --set &lt;fmt.key=value&gt;          Writer settings as fmt.key=value, as egami takes them.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --grid &lt;CxR&gt;                   Columns and rows of frames, such as 4x4 or 5x3. [default: 4x4]
-  --width &lt;pixels&gt;               The sheet's width in pixels; the tiles share it and keep the video's shape. [default: 1280]
-  --timestamps                   Write each frame's time under it.
-  --title                        Write the file's name, length, size and codec above the frames.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index}, or - for standard output.
+  -f, --format &lt;format&gt;                 The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
+  -t, --track &lt;track&gt;                   Which video track: v:1 for the second, or a track number as info shows it; the first video track by default.
+  --quality &lt;0-100&gt;                     Lossy quality from 0 to 100 for formats that have one.
+  --set &lt;fmt.key=value&gt;                 Writer settings as fmt.key=value, as egami takes them.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --grid &lt;CxR&gt;                          Columns and rows of frames, such as 4x4 or 5x3. [default: 4x4]
+  --width &lt;pixels&gt;                      The sheet's width in pixels; the tiles share it and keep the video's shape. [default: 1280]
+  --timestamps                          Write each frame's time under it.
+  --title                               Write the file's name, length, size and codec above the frames.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="animate">animate</h2>
 <pre><code class="lang-text">Description:
@@ -925,22 +952,23 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -o, --output &lt;path&gt;            The animation to write: .gif, .webp or .png (APNG); a folder, or a template with {name}, {dir} and {index}.
-  -f, --format &lt;format&gt;          The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
-  -t, --track &lt;track&gt;            Which video track: v:1 for the second, or a track number as info shows it; the first video track by default.
-  --quality &lt;0-100&gt;              Lossy quality from 0 to 100 for formats that have one.
-  --set &lt;fmt.key=value&gt;          Writer settings as fmt.key=value, as egami takes them.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --in-place                     Allow outputs to replace their inputs.
-  --fail-fast                    Stop at the first file that fails.
-  --rate &lt;fps&gt;                   Frames per second of the animation; frames of the video are dropped or held to match. [default: 10]
-  -s, --size &lt;size&gt;              The animation's size in egami's size syntax: 320x, x180, 320x180 (fits inside), 50%.
-  --from &lt;time&gt;                  Start at this time (seconds, [HH:]MM:SS[.mmm] or #frame); the start of the video by default.
-  --to &lt;time&gt;                    End at this time; the end of the video by default.
-  --loop &lt;count&gt;                 How many times the animation plays; 0 (the default) loops forever.
-  --lossless                     Write lossless WebP.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   The animation to write: .gif, .webp or .png (APNG); a folder, or a template with {name}, {dir} and {index}.
+  -f, --format &lt;format&gt;                 The image format by name or extension (png, jpg, webp, gif …), when -o's extension does not say.
+  -t, --track &lt;track&gt;                   Which video track: v:1 for the second, or a track number as info shows it; the first video track by default.
+  --quality &lt;0-100&gt;                     Lossy quality from 0 to 100 for formats that have one.
+  --set &lt;fmt.key=value&gt;                 Writer settings as fmt.key=value, as egami takes them.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --in-place                            Allow outputs to replace their inputs.
+  --fail-fast                           Stop at the first file that fails.
+  --rate &lt;fps&gt;                          Frames per second of the animation; frames of the video are dropped or held to match. [default: 10]
+  -s, --size &lt;size&gt;                     The animation's size in egami's size syntax: 320x, x180, 320x180 (fits inside), 50%.
+  --from &lt;time&gt;                         Start at this time (seconds, [HH:]MM:SS[.mmm] or #frame); the start of the video by default.
+  --to &lt;time&gt;                           End at this time; the end of the video by default.
+  --loop &lt;count&gt;                        How many times the animation plays; 0 (the default) loops forever.
+  --lossless                            Write lossless WebP.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="hash">hash</h2>
 <pre><code class="lang-text">Description:
@@ -953,21 +981,22 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                    Stop at the first file that fails.
-  --packets                      Hash every packet as stored instead of every decoded frame, as ffmpeg -c copy -f framemd5 does.
-  --algorithm &lt;md5|sha256&gt;       The hash: md5 (the default, as framemd5) or sha256. [default: md5]
-  --total                        End with a line per track that hashes all its frames or packets together.
-  --sample-format &lt;format&gt;       Convert decoded audio to u8, s16, s32, f32 or f64 before hashing; s16 matches ffmpeg's framemd5 default.
-  -f, --format &lt;text|json|csv&gt;   How to write: text (the default, framemd5's lines), json or csv.
-  --json                         Write JSON; the same as --format json.
-  --csv                          Write CSV; the same as --format csv.
-  -o, --output &lt;file&gt;            Write the hashes to this file instead of standard output.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                           Stop at the first file that fails.
+  --packets                             Hash every packet as stored instead of every decoded frame, as ffmpeg -c copy -f framemd5 does.
+  --algorithm &lt;md5|sha256&gt;              The hash: md5 (the default, as framemd5) or sha256. [default: md5]
+  --total                               End with a line per track that hashes all its frames or packets together.
+  --sample-format &lt;format&gt;              Convert decoded audio to u8, s16, s32, f32 or f64 before hashing; s16 matches ffmpeg's framemd5 default.
+  -f, --format &lt;text|json|csv&gt;          How to write: text (the default, framemd5's lines), json or csv.
+  --json                                Write JSON; the same as --format json.
+  --csv                                 Write CSV; the same as --format csv.
+  -o, --output &lt;file&gt;                   Write the hashes to this file instead of standard output.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="compare">compare</h2>
 <pre><code class="lang-text">Description:
@@ -981,21 +1010,22 @@ Arguments:
   &lt;inputs&gt;     The clips to measure against the reference: files, globs (*, ?, **), folders with --recursive, or - for standard input.
 
 Options:
-  -t, --track &lt;track&gt;            Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
-  -an, --no-audio                Leave out audio tracks.
-  -sn, --no-subtitles            Leave out subtitle tracks.
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                    Stop at the first file that fails.
-  -m, --metric &lt;psnr,ssim&gt;       What to measure: psnr, ssim, or both separated by a comma (the default). [default: psnr,ssim]
-  --per-frame                    Also list the scores of every frame.
-  --scale                        Resize frames to the reference's size (bicubic) when the sizes differ.
-  --min-psnr &lt;dB&gt;                Exit with 1 when a clip's average PSNR is below this many decibels.
-  --min-ssim &lt;value&gt;             Exit with 1 when a clip's average SSIM is below this, from 0 to 1.
-  -f, --format &lt;text|json|csv&gt;   How to write: text (the default), json or csv.
-  --json                         Write JSON; the same as --format json.
-  --csv                          Write CSV; the same as --format csv.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -t, --track &lt;track&gt;                   Which tracks: v, a, s or d with an optional :index or :language (a:1, s:eng), or a track number as info shows it. Repeat it or separate with commas; all tracks by default.
+  -an, --no-audio                       Leave out audio tracks.
+  -sn, --no-subtitles                   Leave out subtitle tracks.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                           Stop at the first file that fails.
+  -m, --metric &lt;psnr,ssim&gt;              What to measure: psnr, ssim, or both separated by a comma (the default). [default: psnr,ssim]
+  --per-frame                           Also list the scores of every frame.
+  --scale                               Resize frames to the reference's size (bicubic) when the sizes differ.
+  --min-psnr &lt;dB&gt;                       Exit with 1 when a clip's average PSNR is below this many decibels.
+  --min-ssim &lt;value&gt;                    Exit with 1 when a clip's average SSIM is below this, from 0 to 1.
+  -f, --format &lt;text|json|csv&gt;          How to write: text (the default), json or csv.
+  --json                                Write JSON; the same as --format json.
+  --csv                                 Write CSV; the same as --format csv.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="verify">verify</h2>
 <pre><code class="lang-text">Description:
@@ -1008,11 +1038,12 @@ Arguments:
   &lt;inputs&gt;  Media files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
 
 Options:
-  -r, --recursive                Take every media file in folders given as inputs, at any depth.
-  -j, --jobs &lt;count&gt;             How many files to work on at once; 0 (the default) for one per processor.
-  --fail-fast                    Stop at the first file that fails.
-  --json                         Write the results as JSON.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -r, --recursive                       Take every media file in folders given as inputs, at any depth.
+  -j, --jobs &lt;count&gt;                    How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                           Stop at the first file that fails.
+  --json                                Write the results as JSON.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="audio">audio</h2>
 <pre><code class="lang-text">Description:
@@ -1049,6 +1080,7 @@ Options:
   --normalize &lt;target&gt;                  Bring the loudness to a target in two passes: ebu (-23 LUFS), atsc (-24), streaming (-14), podcast (-16) or a number of LUFS.
   --trim-silence                        Cut the silence at the start and the end (audio files only: it would put the sound out of step with video).
   --af &lt;filters&gt;                        Audio filters in ffmpeg's -af syntax: volume, afade, atempo, adelay, apad, atrim, asetpts, highpass, lowpass, bandpass, bandreject, allpass, equalizer, bass, lowshelf, treble, highshelf, acompressor, agate, alimiter, loudnorm, silenceremove.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
   --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="join">join</h2>
@@ -1062,22 +1094,23 @@ Arguments:
   &lt;inputs&gt;  The clips, in order.
 
 Options:
-  --transition &lt;kind:time&gt;            The transition between clips, as kind:duration, such as dissolve:1s or wipeleft:0.5; kinds: fade, fadeblack, fadewhite, dissolve, wipeleft, wiperight, wipeup, wipedown, slideleft, slideright, slideup, slidedown, circleopen, circleclose, clock, zoom, pixelize, blur. A cut by default.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --transition &lt;kind:time&gt;              The transition between clips, as kind:duration, such as dissolve:1s or wipeleft:0.5; kinds: fade, fadeblack, fadewhite, dissolve, wipeleft, wiperight, wipeup, wipedown, slideleft, slideright, slideup, slidedown, circleopen, circleclose, clock, zoom, pixelize, blur. A cut by default.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="fade">fade</h2>
 <pre><code class="lang-text">Description:
@@ -1090,24 +1123,25 @@ Arguments:
   &lt;input&gt;  The clip.
 
 Options:
-  --in &lt;time&gt;                         Fade in from the colour over this long at the start, such as 1s.
-  --out &lt;time&gt;                        Fade out to the colour over this long at the end.
-  --color &lt;color&gt;                     The colour, as a name or hex such as #000000. Default black.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --in &lt;time&gt;                           Fade in from the colour over this long at the start, such as 1s.
+  --out &lt;time&gt;                          Fade out to the colour over this long at the end.
+  --color &lt;color&gt;                       The colour, as a name or hex such as #000000. Default black.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="overlay">overlay</h2>
 <pre><code class="lang-text">Description:
@@ -1121,34 +1155,35 @@ Arguments:
   &lt;over&gt;  The clip drawn over it.
 
 Options:
-  --at &lt;x,y&gt;                          Where the top-left corner goes, as x,y in pixels, or right-N,top-N and the like from the edges (left, right, top, bottom, center). Centred by default.
-  --scale &lt;factor&gt;                    The overlay's size as a factor of its own. Default 1.
-  --key &lt;color&gt;                       Chroma key the overlay: auto (the screen colour read from its first frame), green, blue or a hex colour such as #00b140.
-  --similarity &lt;0-1&gt;                  With --key: how close to the colour is keyed out, from 0 to 1. Default 0.05.
-  --blend &lt;0-1&gt;                       With --key: the soft edge beyond --similarity, from 0 to 1. Default 0.35.
-  --despill &lt;0-1&gt;                     With --key: how much of the screen's colour to take out of the edges, from 0 to 1. Default 0.5.
-  --from &lt;time&gt;                       When the layer appears, in the main clip's time: seconds or [HH:]MM:SS[.mmm]. Default the start.
-  --to &lt;time&gt;                         When it disappears. Default when its clip ends.
-  --opacity &lt;0-1&gt;                     Its opacity, from 0 to 1. Default 1.
-  --fade-in &lt;time&gt;                    Fade it in over this long.
-  --fade-out &lt;time&gt;                   Fade it out over this long.
-  --hold                              Keep showing its last frame until --to or the end, when its clip is shorter.
-  --mute                              Leave out its audio.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --at &lt;x,y&gt;                            Where the top-left corner goes, as x,y in pixels, or right-N,top-N and the like from the edges (left, right, top, bottom, center). Centred by default.
+  --scale &lt;factor&gt;                      The overlay's size as a factor of its own. Default 1.
+  --key &lt;color&gt;                         Chroma key the overlay: auto (the screen colour read from its first frame), green, blue or a hex colour such as #00b140.
+  --similarity &lt;0-1&gt;                    With --key: how close to the colour is keyed out, from 0 to 1. Default 0.05.
+  --blend &lt;0-1&gt;                         With --key: the soft edge beyond --similarity, from 0 to 1. Default 0.35.
+  --despill &lt;0-1&gt;                       With --key: how much of the screen's colour to take out of the edges, from 0 to 1. Default 0.5.
+  --from &lt;time&gt;                         When the layer appears, in the main clip's time: seconds or [HH:]MM:SS[.mmm]. Default the start.
+  --to &lt;time&gt;                           When it disappears. Default when its clip ends.
+  --opacity &lt;0-1&gt;                       Its opacity, from 0 to 1. Default 1.
+  --fade-in &lt;time&gt;                      Fade it in over this long.
+  --fade-out &lt;time&gt;                     Fade it out over this long.
+  --hold                                Keep showing its last frame until --to or the end, when its clip is shorter.
+  --mute                                Leave out its audio.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="pip">pip</h2>
 <pre><code class="lang-text">Description:
@@ -1162,31 +1197,32 @@ Arguments:
   &lt;inset&gt;  The clip shown small in a corner.
 
 Options:
-  --corner &lt;corner&gt;                   The corner: top-left, top-right, bottom-left or bottom-right (the default).
-  --scale &lt;fraction&gt;                  The inset's width as a fraction of the canvas. Default 0.3.
-  --margin &lt;pixels&gt;                   The space to the canvas edges in pixels. Default 16.
-  --from &lt;time&gt;                       When the layer appears, in the main clip's time: seconds or [HH:]MM:SS[.mmm]. Default the start.
-  --to &lt;time&gt;                         When it disappears. Default when its clip ends.
-  --opacity &lt;0-1&gt;                     Its opacity, from 0 to 1. Default 1.
-  --fade-in &lt;time&gt;                    Fade it in over this long.
-  --fade-out &lt;time&gt;                   Fade it out over this long.
-  --hold                              Keep showing its last frame until --to or the end, when its clip is shorter.
-  --mute                              Leave out its audio.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --corner &lt;corner&gt;                     The corner: top-left, top-right, bottom-left or bottom-right (the default).
+  --scale &lt;fraction&gt;                    The inset's width as a fraction of the canvas. Default 0.3.
+  --margin &lt;pixels&gt;                     The space to the canvas edges in pixels. Default 16.
+  --from &lt;time&gt;                         When the layer appears, in the main clip's time: seconds or [HH:]MM:SS[.mmm]. Default the start.
+  --to &lt;time&gt;                           When it disappears. Default when its clip ends.
+  --opacity &lt;0-1&gt;                       Its opacity, from 0 to 1. Default 1.
+  --fade-in &lt;time&gt;                      Fade it in over this long.
+  --fade-out &lt;time&gt;                     Fade it out over this long.
+  --hold                                Keep showing its last frame until --to or the end, when its clip is shorter.
+  --mute                                Leave out its audio.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="stack">stack</h2>
 <pre><code class="lang-text">Description:
@@ -1199,26 +1235,27 @@ Arguments:
   &lt;inputs&gt;  The clips, in order.
 
 Options:
-  --vertical                          One above the other, like vstack, instead of side by side.
-  --grid &lt;CxR&gt;                        A grid of columns by rows, such as 2x2, filled row by row.
-  --gap &lt;pixels&gt;                      The gap between clips in pixels. Default 0.
-  --shortest                          End with the shortest clip instead of the longest.
-  --mix-audio                         Mix every clip's audio instead of keeping the first clip's.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --vertical                            One above the other, like vstack, instead of side by side.
+  --grid &lt;CxR&gt;                          A grid of columns by rows, such as 2x2, filled row by row.
+  --gap &lt;pixels&gt;                        The gap between clips in pixels. Default 0.
+  --shortest                            End with the shortest clip instead of the longest.
+  --mix-audio                           Mix every clip's audio instead of keeping the first clip's.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="speed">speed</h2>
 <pre><code class="lang-text">Description:
@@ -1232,22 +1269,23 @@ Arguments:
   &lt;factor&gt;  How much faster, from 0.1 to 10: 2 is twice as fast, 0.5 half as fast.
 
 Options:
-  --pitch                             Let the sound's pitch follow the speed, like a tape, instead of keeping it.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --pitch                               Let the sound's pitch follow the speed, like a tape, instead of keeping it.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="reverse">reverse</h2>
 <pre><code class="lang-text">Description:
@@ -1260,21 +1298,22 @@ Arguments:
   &lt;input&gt;  The clip.
 
 Options:
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="loop">loop</h2>
 <pre><code class="lang-text">Description:
@@ -1287,22 +1326,23 @@ Arguments:
   &lt;input&gt;  The clip.
 
 Options:
-  --count &lt;times&gt;                     How many times it plays in all. Default 2. [default: 2]
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --count &lt;times&gt;                       How many times it plays in all. Default 2. [default: 2]
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="freeze">freeze</h2>
 <pre><code class="lang-text">Description:
@@ -1315,23 +1355,24 @@ Arguments:
   &lt;input&gt;  The clip.
 
 Options:
-  --at &lt;time&gt;                         The time of the frame to freeze, or end for the last one.
-  --for &lt;time&gt;                        How long it stays, such as 2s. Default 1s.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --at &lt;time&gt;                           The time of the frame to freeze, or end for the last one.
+  --for &lt;time&gt;                          How long it stays, such as 2s. Default 1s.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="slideshow">slideshow</h2>
 <pre><code class="lang-text">Description:
@@ -1344,25 +1385,26 @@ Arguments:
   &lt;images&gt;  The images, in order (files or globs, sorted by name).
 
 Options:
-  --each &lt;time&gt;                       How long each image shows, its transitions included. Default 4s.
-  --transition &lt;kind:time&gt;            The transition between images, as kind:duration; fade:0.5 by default, cut for none.
-  --pan-zoom                          Slowly pan and zoom each image (Ken Burns).
-  --seed &lt;number&gt;                     The seed the pan and zoom directions come from. Default 1. [default: 1]
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --each &lt;time&gt;                         How long each image shows, its transitions included. Default 4s.
+  --transition &lt;kind:time&gt;              The transition between images, as kind:duration; fade:0.5 by default, cut for none.
+  --pan-zoom                            Slowly pan and zoom each image (Ken Burns).
+  --seed &lt;number&gt;                       The seed the pan and zoom directions come from. Default 1. [default: 1]
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="stabilize">stabilize</h2>
 <pre><code class="lang-text">Description:
@@ -1375,26 +1417,27 @@ Arguments:
   &lt;input&gt;  The shaky clip.
 
 Options:
-  --smoothing &lt;frames&gt;                How many frames either way the camera path is smoothed over: more keeps only slow intended motion. Default 15.
-  --edges &lt;mode&gt;                      What fills the edges a correction uncovers: zoom (the default, the least zoom that hides them), black or blur.
-  --zoom &lt;auto|none&gt;                  auto (the default) zooms to hide the edges, the same as --edges zoom; none keeps the size and fills them with black.
-  --motion &lt;file.json&gt;                Use a camera motion saved by --save-motion instead of measuring it again.
-  --save-motion &lt;file.json&gt;           Write the measured camera motion (pass 1) to a JSON file; with no -o, only that.
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --smoothing &lt;frames&gt;                  How many frames either way the camera path is smoothed over: more keeps only slow intended motion. Default 15.
+  --edges &lt;mode&gt;                        What fills the edges a correction uncovers: zoom (the default, the least zoom that hides them), black or blur.
+  --zoom &lt;auto|none&gt;                    auto (the default) zooms to hide the edges, the same as --edges zoom; none keeps the size and fills them with black.
+  --motion &lt;file.json&gt;                  Use a camera motion saved by --save-motion instead of measuring it again.
+  --save-motion &lt;file.json&gt;             Write the measured camera motion (pass 1) to a JSON file; with no -o, only that.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="edit">edit</h2>
 <pre><code class="lang-text">Description:
@@ -1407,21 +1450,22 @@ Arguments:
   &lt;file&gt;  The edit file: JSON as --save-edit writes it, with effects as egami run steps such as &quot;blur 8&quot;.
 
 Options:
-  -o, --output &lt;path&gt;                 The file to write; its extension names the container (webm, mkv, mp4, avi).
-  --size &lt;WxH&gt;                        The canvas size, such as 1920x1080. Default the first clip's.
-  --rate &lt;fps&gt;                        The frame rate, such as 30 or 30000/1001. Default the first clip's.
-  --fit &lt;mode&gt;                        How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
-  --background &lt;color&gt;                The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec &lt;codec&gt;                 The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
-  --quality &lt;0-100&gt;                   Quality from 0 to 100.
-  -an, --no-audio                     Write no audio track.
-  --smart                             Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
-  --save-edit &lt;file.json&gt;             Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
-  --deinterlace &lt;adaptive|bob&gt;        Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
-  --deinterlace-rate &lt;frame|field&gt;    With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
-  --deinterlace-frames &lt;flagged|all&gt;  With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
-  --field-order &lt;tff|bff&gt;             With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
-  --trace &lt;file.json&gt;                 Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  -o, --output &lt;path&gt;                   The file to write; its extension names the container (webm, mkv, mp4, avi).
+  --size &lt;WxH&gt;                          The canvas size, such as 1920x1080. Default the first clip's.
+  --rate &lt;fps&gt;                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
+  --fit &lt;mode&gt;                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
+  --background &lt;color&gt;                  The colour behind clips that do not cover the canvas. Default black.
+  -c, --codec &lt;codec&gt;                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  --quality &lt;0-100&gt;                     Quality from 0 to 100.
+  -an, --no-audio                       Write no audio track.
+  --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
+  --save-edit &lt;file.json&gt;               Also write the edit as a JSON file that 'egami-video edit' renders; with no -o, write only the file.
+  --deinterlace &lt;adaptive|bob&gt;          Deinterlace the frames the decoder or container flags as interlaced: adaptive (the default) keeps the still parts sharp and guesses the moving ones, bob makes each frame from one field alone.
+  --deinterlace-rate &lt;frame|field&gt;      With --deinterlace: frame (the default) gives one frame per frame, field one per field, doubling the frame rate (50i becomes 50p).
+  --deinterlace-frames &lt;flagged|all&gt;    With --deinterlace: flagged (the default) deinterlaces the frames flagged as interlaced, all every frame, for sources that flag none.
+  --field-order &lt;tff|bff&gt;               With --deinterlace: the field order to use, tff (top field first) or bff, instead of what the frames and the track say.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="formats">formats</h2>
 <pre><code class="lang-text">Description:
@@ -1431,8 +1475,9 @@ Usage:
   egami-video formats [options]
 
 Options:
-  --json                         Write JSON instead of text.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --json                                Write JSON instead of text.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="hwprobe">hwprobe</h2>
 <pre><code class="lang-text">Description:
@@ -1442,8 +1487,9 @@ Usage:
   egami-video hwprobe [options]
 
 Options:
-  --json                         Write JSON instead of text.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --json                                Write JSON instead of text.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 <h2 id="ffmpeg">ffmpeg</h2>
 <pre><code class="lang-text">Description:
@@ -1456,8 +1502,9 @@ Arguments:
   &lt;arguments&gt;  ffmpeg's arguments, as ffmpeg takes them.
 
 Options:
-  --explain                      Print the egami-video command the line stands for, and stop.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --explain                             Print the egami-video command the line stands for, and stop.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Additional Arguments:
   Arguments passed to the application that is being run.
@@ -1473,8 +1520,9 @@ Arguments:
   &lt;arguments&gt;  ffprobe's arguments, as ffprobe takes them.
 
 Options:
-  --explain                      Print the egami-video command the line stands for, and stop.
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --explain                             Print the egami-video command the line stands for, and stop.
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 
 Additional Arguments:
   Arguments passed to the application that is being run.
@@ -1487,9 +1535,10 @@ Usage:
   egami-video mcp [options]
 
 Options:
-  --allow &lt;folder&gt;               A folder the tools may read and write, besides the folders the assistant opened; give it once per folder. With neither, the working folder.
-  --max-inputs &lt;count&gt;           The most files one tool call may take; 1000 by default. [default: 1000]
-  --trace &lt;file.json&gt;            Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --allow &lt;folder&gt;                      A folder the tools may read and write, besides the folders the assistant opened; give it once per folder. With neither, the working folder.
+  --max-inputs &lt;count&gt;                  The most files one tool call may take; 1000 by default. [default: 1000]
+  --variant &lt;index|720p|max-bandwidth&gt;  Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).
+  --trace &lt;file.json&gt;                   Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
 </code></pre>
 
 </article>

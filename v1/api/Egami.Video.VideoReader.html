@@ -274,7 +274,7 @@ foreach (VideoFrame&lt;Rgb8&gt; frame in reader.ReadFrames&lt;Rgb8&gt;())
 
   <h3 id="Egami_Video_VideoReader_Dispose" data-uid="Egami.Video.VideoReader.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L367"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L422"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Closes the file and drops frames in flight.</p>
@@ -301,7 +301,7 @@ foreach (VideoFrame&lt;Rgb8&gt; frame in reader.ReadFrames&lt;Rgb8&gt;())
 
   <h3 id="Egami_Video_VideoReader_Open_System_IO_Stream_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.VideoReader.Open(System.IO.Stream,Egami.Video.VideoReaderOptions,Egami.Video.MediaContext,System.Boolean)">
   Open(Stream, VideoReaderOptions?, MediaContext?, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L108"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a video from a stream, seekable or not.</p>
@@ -432,11 +432,81 @@ foreach (VideoFrame&lt;Rgba8&gt; frame in reader.ReadFrames&lt;Rgba8&gt;())
 
 
 
+  <a id="Egami_Video_VideoReader_Open_" data-uid="Egami.Video.VideoReader.Open*"></a>
+
+  <h3 id="Egami_Video_VideoReader_Open_System_Uri_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.VideoReader.Open(System.Uri,Egami.Video.VideoReaderOptions,Egami.Video.MediaContext)">
+  Open(Uri, VideoReaderOptions?, MediaContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L110"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Opens video at a URI: a file, or over http or https a media file (read forward) or an HLS playlist, a live one reloaded as
+it grows. See <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_OpenRead_System_Uri_Egami_Video_MediaContext_System_Threading_CancellationToken_">OpenRead(Uri, MediaContext?, CancellationToken)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static VideoReader Open(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>uri</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uri">Uri</a></dt>
+    <dd><p>The absolute URI: file, http or https.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Video.VideoReaderOptions.html">VideoReaderOptions</a></dt>
+    <dd><p>Which track and how to read it, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.VideoReader.html">VideoReader</a></dt>
+    <dd><p>The reader. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_VideoReader_Open_System_Uri_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A client of your own, for headers, a proxy or timeouts; here its handler answers from a folder instead of a server.
+HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+client.DefaultRequestHeaders.Add("Authorization", "Bearer sample-token");
+MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { HttpClient = client, MaxRetries = 5 });
+
+// The token cancels the open, every segment request and the reloads of a live playlist.
+using CancellationTokenSource stop = new(TimeSpan.FromMinutes(10));
+using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri("https://media.example/show/master.m3u8"), context, stop.Token);
+Console.WriteLine(demuxer.Info.Tags["hls_playlist_type"]); // VOD, EVENT or LIVE
+while (demuxer.ReadPacket() is { } packet)
+{
+    packet.Dispose();
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered container matches, or no track or codec fits.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.http.httprequestexception">HttpRequestException</a></dt>
+    <dd><p>The server answered with an error, or could not be reached.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Video_VideoReader_OpenAsync_" data-uid="Egami.Video.VideoReader.OpenAsync*"></a>
 
   <h3 id="Egami_Video_VideoReader_OpenAsync_System_IO_Stream_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoReader.OpenAsync(System.IO.Stream,Egami.Video.VideoReaderOptions,Egami.Video.MediaContext,System.Boolean,System.Threading.CancellationToken)">
   OpenAsync(Stream, VideoReaderOptions?, MediaContext?, bool, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L157"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L187"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a video from a stream. A <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filestream">FileStream</a> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.memorystream">MemoryStream</a> is opened on the thread pool. Any
@@ -505,7 +575,7 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
 
   <h3 id="Egami_Video_VideoReader_OpenAsync_System_String_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoReader.OpenAsync(System.String,Egami.Video.VideoReaderOptions,Egami.Video.MediaContext,System.Threading.CancellationToken)">
   OpenAsync(string, VideoReaderOptions?, MediaContext?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L134"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a video file on the thread pool. See <a class="xref" href="Egami.Video.VideoReader.html#Egami_Video_VideoReader_Open_System_String_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_">Open(string, VideoReaderOptions?, MediaContext?)</a>.</p>
@@ -554,11 +624,74 @@ using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
 
 
 
+  <a id="Egami_Video_VideoReader_OpenAsync_" data-uid="Egami.Video.VideoReader.OpenAsync*"></a>
+
+  <h3 id="Egami_Video_VideoReader_OpenAsync_System_Uri_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoReader.OpenAsync(System.Uri,Egami.Video.VideoReaderOptions,Egami.Video.MediaContext,System.Threading.CancellationToken)">
+  OpenAsync(Uri, VideoReaderOptions?, MediaContext?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L164"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Opens video at a URI on the thread pool. See <a class="xref" href="Egami.Video.VideoReader.html#Egami_Video_VideoReader_Open_System_Uri_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_">Open(Uri, VideoReaderOptions?, MediaContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task&lt;VideoReader&gt; OpenAsync(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>uri</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uri">Uri</a></dt>
+    <dd><p>The absolute URI: file, http or https.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Video.VideoReaderOptions.html">VideoReaderOptions</a></dt>
+    <dd><p>Which track and how to decode.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the open, and the reader's later requests and live reloads.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="Egami.Video.VideoReader.html">VideoReader</a>&gt;</dt>
+    <dd><p>The reader. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_VideoReader_OpenAsync_System_Uri_Egami_Video_VideoReaderOptions_Egami_Video_MediaContext_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A client of your own, for headers, a proxy or timeouts; here its handler answers from a folder instead of a server.
+HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+client.DefaultRequestHeaders.Add("Authorization", "Bearer sample-token");
+MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { HttpClient = client, MaxRetries = 5 });
+
+// The token cancels the open, every segment request and the reloads of a live playlist.
+using CancellationTokenSource stop = new(TimeSpan.FromMinutes(10));
+using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri("https://media.example/show/master.m3u8"), context, stop.Token);
+Console.WriteLine(demuxer.Info.Tags["hls_playlist_type"]); // VOD, EVENT or LIVE
+while (demuxer.ReadPacket() is { } packet)
+{
+    packet.Dispose();
+}</code></pre>
+
+
+
+
+
+
   <a id="Egami_Video_VideoReader_ReadFrame_" data-uid="Egami.Video.VideoReader.ReadFrame*"></a>
 
   <h3 id="Egami_Video_VideoReader_ReadFrame" data-uid="Egami.Video.VideoReader.ReadFrame">
   ReadFrame()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L171"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L226"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the next frame in the codec's own planes, or returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> at the end.</p>
@@ -597,7 +730,7 @@ using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
 
   <h3 id="Egami_Video_VideoReader_ReadFrames" data-uid="Egami.Video.VideoReader.ReadFrames">
   ReadFrames()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L303"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L358"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every remaining frame in the codec's own planes. Dispose each frame.</p>
@@ -630,7 +763,7 @@ using YuvVideoFrame? frame = reader.ReadFrame();</code></pre>
 
   <h3 id="Egami_Video_VideoReader_ReadFrames__1" data-uid="Egami.Video.VideoReader.ReadFrames``1">
   ReadFrames&lt;TPixel&gt;()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L317"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L372"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every remaining frame converted to <code class="typeparamref">TPixel</code>, such as <a class="xref" href="Egami.Pixels.Rgb8.html">Rgb8</a>. Dispose each frame;
@@ -670,7 +803,7 @@ its raster comes from the context's memory source.</p>
 
   <h3 id="Egami_Video_VideoReader_Seek_Egami_Video_MediaTime_" data-uid="Egami.Video.VideoReader.Seek(Egami.Video.MediaTime)">
   Seek(MediaTime)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L346"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L401"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves so that the next frame is the one shown at <code class="paramref">time</code>: the last frame starting at or before it (the first
@@ -712,7 +845,7 @@ seek. Frames in flight are dropped.</p>
 
   <h3 id="Egami_Video_VideoReader_Seek_Egami_Video_MediaTime_Egami_Video_SeekMode_" data-uid="Egami.Video.VideoReader.Seek(Egami.Video.MediaTime,Egami.Video.SeekMode)">
   Seek(MediaTime, SeekMode)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L355"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoReader.cs/#L410"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves to <code class="paramref">time</code>: to the frame shown then (<a class="xref" href="Egami.Video.SeekMode.html#Egami_Video_SeekMode_Exact">Exact</a>), or to the keyframe at or before it
