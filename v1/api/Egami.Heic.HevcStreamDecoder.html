@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Heic_HevcStreamDecoder" data-uid="Egami.Heic.HevcStreamDecoder" class="text-break">
-Class HevcStreamDecoder  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L35"><i class="bi bi-code-slash"></i></a>
+Class HevcStreamDecoder  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L46"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -176,8 +176,19 @@ the end of the stream.
 <p>
 Decoding starts at an IRAP picture (IDR, CRA or BLA); leading pictures of a CRA or BLA picture that starts the stream are left
 out, as the specification says. Only the base layer of a layered stream (Dolby Vision's enhancement layer, MV-HEVC) decodes.
-The decoder decodes a picture's tiles and wavefront rows on up to <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> threads and checks
-its size against the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Limits">Limits</a>. An instance is not thread-safe.
+The decoder checks each picture's size against the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Limits">Limits</a>. An instance is not
+thread-safe.
+</p>
+<p>
+With <a class="xref" href="Egami.Heic.HevcDecoderOptions.html#Egami_Heic_HevcDecoderOptions_FrameThreads">FrameThreads</a>, where <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> is above 1, the decoder has
+frame threads: it decodes up to 16 pictures at once
+(fewer for large pictures) on threads of its own, each as soon as the rows its motion vectors reach in its references are
+done. A picture then comes out of <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_TryReceiveFrame_Egami_YuvRaster_Egami_Heic_HevcFrameInfo__">TryReceiveFrame(YuvRaster, out HevcFrameInfo)</a> once it is whole, a few calls to <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> later, or
+at <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_Flush">Flush()</a>; the pictures are the same as on one thread. Damaged slice data that <a class="xref" href="Egami.Heic.HevcDecoderOptions.html#Egami_Heic_HevcDecoderOptions_ConcealErrors">ConcealErrors</a>
+does not conceal is then raised by <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_TryReceiveFrame_Egami_YuvRaster_Egami_Heic_HevcFrameInfo__">TryReceiveFrame(YuvRaster, out HevcFrameInfo)</a> when its picture comes out, and so is a picture hash that does
+not match. Without frame threads (the default), with <a class="xref" href="Egami.Heic.HevcDecoderOptions.html#Egami_Heic_HevcDecoderOptions_LowDelay">LowDelay</a>, or on one thread, each picture
+decodes in <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a>, its tiles and wavefront rows on up to <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> threads, comes
+out as soon as the stream's order allows, and <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> throws for its damage.
 </p>
 </div>
 
@@ -190,7 +201,7 @@ its size against the context's <a class="xref" href="Egami.EgamiContext.html#Ega
 
   <h3 id="Egami_Heic_HevcStreamDecoder__ctor_Egami_Heic_HevcDecoderOptions_Egami_EgamiContext_" data-uid="Egami.Heic.HevcStreamDecoder.#ctor(Egami.Heic.HevcDecoderOptions,Egami.EgamiContext)">
   HevcStreamDecoder(HevcDecoderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts a stream.</p>
@@ -243,7 +254,7 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
   <h3 id="Egami_Heic_HevcStreamDecoder_NextFrame" data-uid="Egami.Heic.HevcStreamDecoder.NextFrame">
   NextFrame
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the information of the next frame <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_TryReceiveFrame_Egami_YuvRaster_Egami_Heic_HevcFrameInfo__">TryReceiveFrame(YuvRaster, out HevcFrameInfo)</a> gives, to size its raster, or null when there is none.</p>
@@ -267,6 +278,9 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
 
 
+  <h4 class="section" id="Egami_Heic_HevcStreamDecoder_NextFrame_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>With frame threads it is null while the next picture still decodes.</p>
+</div>
 
 
 
@@ -279,7 +293,7 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
   <h3 id="Egami_Heic_HevcStreamDecoder_Dispose" data-uid="Egami.Heic.HevcStreamDecoder.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L261"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L311"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Drops the pictures.</p>
@@ -306,10 +320,10 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
   <h3 id="Egami_Heic_HevcStreamDecoder_Flush" data-uid="Egami.Heic.HevcStreamDecoder.Flush">
   Flush()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L163"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L193"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Ends the stream: the last picture completes and every picture still waiting comes out.</p>
+  <div class="markdown level1 summary"><p>Ends the stream: the last picture completes and every picture still waiting comes out, with frame threads once they are decoded.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -333,7 +347,7 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
   <h3 id="Egami_Heic_HevcStreamDecoder_Reset" data-uid="Egami.Heic.HevcStreamDecoder.Reset">
   Reset()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L252"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L301"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Drops the pictures, decoded and waiting, and the parameter sets' pictures; the next data must start at an IRAP picture.</p>
@@ -360,7 +374,7 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
   <h3 id="Egami_Heic_HevcStreamDecoder_Send_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan{System.Byte})">
   Send(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L144"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L164"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Decodes NAL units: an Annex B byte stream, or after <a class="xref" href="Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_SetConfiguration_System_ReadOnlySpan_System_Byte__">SetConfiguration(ReadOnlySpan&lt;byte&gt;)</a> NAL units after size fields. Pictures that
@@ -406,7 +420,7 @@ are ready in output order wait for <a class="xref" href="Egami.Heic.HevcStreamDe
 
   <h3 id="Egami_Heic_HevcStreamDecoder_SetConfiguration_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Heic.HevcStreamDecoder.SetConfiguration(System.ReadOnlySpan{System.Byte})">
   SetConfiguration(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L116"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Takes an MP4 or Matroska codec configuration record (hvcC, ISO/IEC 14496-15 8.3.3): its parameter sets, and the size of
@@ -446,7 +460,7 @@ the NAL unit size fields that <a class="xref" href="Egami.Heic.HevcStreamDecoder
 
   <h3 id="Egami_Heic_HevcStreamDecoder_TryReceiveFrame_Egami_YuvRaster_Egami_Heic_HevcFrameInfo__" data-uid="Egami.Heic.HevcStreamDecoder.TryReceiveFrame(Egami.YuvRaster,Egami.Heic.HevcFrameInfo@)">
   TryReceiveFrame(YuvRaster, out HevcFrameInfo)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L179"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L213"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies the next picture in output order into <code class="paramref">destination</code>, cropped to its conformance window.</p>
@@ -488,6 +502,10 @@ bits, with the samples shifted up one bit. Its color is left as it is.</p>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
     <dd><p><code class="paramref">destination</code> does not match the frame.</p>
 </dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>With frame threads, the picture's slice data is damaged and errors are not concealed, or it does not match its decoded
+picture hash: the picture is dropped, and the next call goes on with the one after it.</p>
+</dd>
   </dl>
 
 
@@ -496,7 +514,7 @@ bits, with the samples shifted up one bit. Its color is left as it is.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L35" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L46" class="edit-link">Edit this page</a>
         </div>
 
 

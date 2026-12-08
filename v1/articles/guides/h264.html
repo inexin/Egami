@@ -173,6 +173,36 @@ while (decoder.TryReceive(out YuvVideoFrame? frame))
     frame.Dispose();
     received++;
 }
+</code></pre>
+<p>The frames in flight take memory: up to about 1 GB more at peak at 1080p on many threads. Set
+<code>VideoDecoderOptions.MaxFramesInFlight</code> to decode fewer at once (1 is the same as <code>LowDelay</code>); the HEVC decoder takes it too.
+The frames are the same; fewer in flight is slower on many threads.</p>
+<pre><code class="lang-csharp">// Frame threads decode up to 16 frames at once by default, which can take about 1 GB at 1080p. Four at most bound the
+// memory; the frames are the same.
+VideoDecoderOptions options = new() { MaxFramesInFlight = 4 };
+using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, options, context);
+while (demuxer.ReadPacket() is { } packet)
+{
+    using (packet)
+    {
+        decoder.Send(packet);
+    }
+
+    while (decoder.TryReceive(out YuvVideoFrame? frame))
+    {
+        using (frame)
+        {
+            received++;
+        }
+    }
+}
+
+decoder.Flush();
+while (decoder.TryReceive(out YuvVideoFrame? frame))
+{
+    frame.Dispose();
+    received++;
+}
 </code></pre><h2 id="interlaced-video">Interlaced video</h2>
 <p>An interlaced frame holds two fields, every other row each, filmed one after the other. The decoder gives the frame with both
 fields woven together and says how on the frame: <code>FieldOrder</code> is <code>TopFieldFirst</code> or <code>BottomFieldFirst</code> for an interlaced

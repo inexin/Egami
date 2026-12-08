@@ -138,7 +138,21 @@ foreach (VideoFrame&lt;Rgb16&gt; frame in reader.ReadFrames&lt;Rgb16&gt;())
 damaged keeps what decoded before the damage and comes out; with <code>Skip</code>, the default, and when concealing cannot help (a
 broken slice header or parameter set), frames are dropped up to the next IRAP picture; <code>Throw</code> throws. Decoding that starts
 in the middle of a stream waits for the next IRAP picture, and the leading pictures a CRA picture skips there are not output.</p>
-<p>Tiles, wavefront rows and slices decode on <code>EgamiContext.MaxParallelism</code> threads, and so do the deblocking filter and SAO.</p>
+<p>With <code>EgamiContext.MaxParallelism</code> above 1 (the default is the processor count) the decoder uses frame threads: it reads each
+picture's headers, reference picture set and lists on the calling thread and decodes the picture on a worker while it reads
+the next ones, up to 16 pictures at once (fewer at 4K, so the extra picture buffers stay near 200 MB). Each worker deblocks and
+applies SAO a few CTB rows behind its decoding, and a worker that predicts from a reference picture still being decoded waits
+until the rows its motion vectors reach are final, so the frames are the same, bit for bit, on any number of threads.
+Where only a few pictures fit, as at 4K, pictures with wavefront rows or tiles decode one at a time with their rows and tiles
+on all threads instead, as before frame threads, which is faster there. On a 24-thread PC a single-slice 1080p stream decodes
+about 4 times faster than on one thread (20.5 to 5.0 ms a frame) and a wavefront 1080p stream 4 times (20.0 to 5.0 ms,
+against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.</p>
+<p>A frame then comes out of <code>TryReceive</code> a few packets after it was sent. Damaged slice data a worker finds is known when its
+frame comes out: <code>Throw</code> raises it then and <code>Skip</code> drops that frame, while <code>Conceal</code> gives it as described above. Set <code>VideoDecoderOptions.LowDelay</code> to decode each frame before <code>Send</code> returns, for real-time playback and
+streaming: tiles, wavefront rows and slices then decode on <code>EgamiContext.MaxParallelism</code> threads, and so do the deblocking
+filter and SAO, as before frame threads. Set <code>VideoDecoderOptions.MaxFramesInFlight</code> to bound the pictures in flight, and
+so the memory, below the decoder's own choice (1 is the same as <code>LowDelay</code>). Egami.Heic's <code>HevcStreamDecoder</code> has frame
+threads only with <code>HevcDecoderOptions.FrameThreads</code>, and takes <code>HevcDecoderOptions.MaxFramesInFlight</code> too.</p>
 <h2 id="raw-h265-files">Raw .h265 files</h2>
 <p><code>HevcFormat</code> reads raw Annex B streams (<code>.h265</code>, <code>.265</code> and <code>.hevc</code>), as encoders and <code>ffmpeg -f hevc</code> write them. Such a
 stream has no timestamps, so frames are timed by the stream's VUI frame rate, or 25 frames a second, unless <code>FrameRate</code> is
