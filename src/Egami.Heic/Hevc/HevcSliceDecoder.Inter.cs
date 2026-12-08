@@ -745,6 +745,9 @@ internal sealed partial class HevcSliceDecoder
             return false;
         }
 
+        // With frame threads the collocated picture may still be decoding: its motion of this CTB row must be there.
+        colPic.Picture.Progress?.Wait(1, ((yPb >> _sps.CtbLog2Size) + 1) << _sps.CtbLog2Size);
+
         int xBr = xPb + nPbW, yBr = yPb + nPbH;
         if (yPb >> _sps.CtbLog2Size == yBr >> _sps.CtbLog2Size && yBr < _sps.Height && xBr < _sps.Width
             && Collocated(col, colPic, xBr, yBr, list, refIdx, out mv))

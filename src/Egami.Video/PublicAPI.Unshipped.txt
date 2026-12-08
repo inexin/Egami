@@ -65,6 +65,8 @@ Egami.Video.VideoTracing
 const Egami.Video.VideoTracing.SourceName = "Egami.Video" -> string!
 Egami.Video.Codecs.VideoDecoderOptions.LowDelay.get -> bool
 Egami.Video.Codecs.VideoDecoderOptions.LowDelay.init -> void
+Egami.Video.Codecs.VideoDecoderOptions.MaxFramesInFlight.get -> int?
+Egami.Video.Codecs.VideoDecoderOptions.MaxFramesInFlight.init -> void
 Egami.Video.Containers.MpegTsFormat
 Egami.Video.Containers.MpegTsFormat.MpegTsFormat() -> void
 Egami.Video.Containers.MpegTsFormat.ProgramNumber.get -> int?
