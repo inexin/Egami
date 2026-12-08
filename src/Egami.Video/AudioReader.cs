@@ -112,6 +112,21 @@ public sealed class AudioReader : IDisposable
         }
     }
 
+    /// <summary>
+    /// Opens audio at a URI: a file, or over http or https a media file (read forward) or an HLS playlist, a live one reloaded as
+    /// it grows. See <see cref="MediaFile.OpenRead(Uri, MediaContext?, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="options">Which track and how to read it, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <returns>The reader. The caller must dispose it.</returns>
+    /// <exception cref="UnsupportedFormatException">No registered container matches, or no track or codec fits.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static AudioReader Open(Uri uri, AudioReaderOptions? options = null, MediaContext? context = null) => OpenUri(uri, options, context, CancellationToken.None);
+
     /// <summary>Opens audio from a stream, seekable or not.</summary>
     /// <param name="stream">The file, read from its current position.</param>
     /// <param name="options">Which track and what to convert to.</param>
@@ -128,6 +143,31 @@ public sealed class AudioReader : IDisposable
         try
         {
             return Create(MediaFile.OpenDemuxer(stream, context, leaveOpen), options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
+    }
+
+    private static AudioReader OpenUri(Uri uri, AudioReaderOptions? options, MediaContext? context, CancellationToken cancellationToken)
+    {
+        context ??= MediaContext.Default;
+        PackageSession? trace = VideoTracer.Session(VideoTracer.AudioRead);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenUri(uri, context, cancellationToken);
+            try
+            {
+                return Create(demuxer, options, context, trace);
+            }
+            catch
+            {
+                demuxer.Dispose();
+                throw;
+            }
         }
         catch (Exception e) when (trace is not null)
         {

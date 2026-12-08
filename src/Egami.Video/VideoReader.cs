@@ -94,6 +94,21 @@ public sealed class VideoReader : IDisposable
         }
     }
 
+    /// <summary>
+    /// Opens video at a URI: a file, or over http or https a media file (read forward) or an HLS playlist, a live one reloaded as
+    /// it grows. See <see cref="MediaFile.OpenRead(Uri, MediaContext?, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="options">Which track and how to read it, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <returns>The reader. The caller must dispose it.</returns>
+    /// <exception cref="UnsupportedFormatException">No registered container matches, or no track or codec fits.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static VideoReader Open(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null) => OpenUri(uri, options, context, CancellationToken.None);
+
     /// <summary>Opens a video from a stream, seekable or not.</summary>
     /// <param name="stream">The file, read from its current position.</param>
     /// <param name="options">Which track and how to decode, or <see langword="null"/> for the first video track.</param>
@@ -137,6 +152,21 @@ public sealed class VideoReader : IDisposable
         return Task.Run(() => Open(path, options, context), cancellationToken);
     }
 
+    /// <summary>Opens video at a URI on the thread pool. See <see cref="Open(Uri, VideoReaderOptions?, MediaContext?)"/>.</summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="options">Which track and how to decode.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the open, and the reader's later requests and live reloads.</param>
+    /// <returns>The reader. The caller must dispose it.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static Task<VideoReader> OpenAsync(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        return Task.Run(() => OpenUri(uri, options, context, cancellationToken), cancellationToken);
+    }
+
     /// <summary>
     /// Opens a video from a stream. A <see cref="FileStream"/> or <see cref="MemoryStream"/> is opened on the thread pool. Any
     /// other stream, such as an upload or a network response, has its headers read asynchronously, only as far as detection,
@@ -163,6 +193,31 @@ public sealed class VideoReader : IDisposable
         }
 
         return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen, context ?? MediaContext.Default, s => Open(s, options, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static VideoReader OpenUri(Uri uri, VideoReaderOptions? options, MediaContext? context, CancellationToken cancellationToken)
+    {
+        context ??= MediaContext.Default;
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenUri(uri, context, cancellationToken);
+            try
+            {
+                return Create(demuxer, options, context, trace);
+            }
+            catch
+            {
+                demuxer.Dispose();
+                throw;
+            }
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Reads the next frame in the codec's own planes, or returns <see langword="null"/> at the end.</summary>

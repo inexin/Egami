@@ -171,10 +171,7 @@ internal static class AudioPictureCommands
         string? format = result.GetValue(options.Format);
         return Batch.Run(session, inputs, batch, input =>
         {
-            if (input.Path is null)
-            {
-                throw new UsageException("The audio pictures read the file to find its length first, so they need a file, not standard input.");
-            }
+            MediaIO.LocalPath(input, "The audio pictures");
 
             MediaInfo info = MediaIO.Probe(session, input);
             AudioTrackInfo track = (AudioTrackInfo)selection.SelectOne(info.Tracks, TrackKind.Audio, input.Display);

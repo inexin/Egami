@@ -13,11 +13,22 @@ internal sealed record InputFile(string? Path, string Display, string Directory,
     /// <summary>Gets a value indicating whether the input is standard input.</summary>
     public bool IsStdin => Path is null;
 
-    /// <summary>Gets the file name without its extension, <c>stdin</c> for standard input.</summary>
-    public string Name => Path is null ? "stdin" : System.IO.Path.GetFileNameWithoutExtension(Path);
+    /// <summary>Gets a value indicating whether the input is an http or https URL, which <see cref="Path"/> then holds.</summary>
+    public bool IsUrl => IsUrlText(Path);
+
+    /// <summary>Gets the file name without its extension (a URL's from its path), <c>stdin</c> for standard input.</summary>
+    public string Name => Path is null ? "stdin" : System.IO.Path.GetFileNameWithoutExtension(FilePart);
 
     /// <summary>Gets the extension without its dot, empty for standard input.</summary>
-    public string Extension => Path is null ? string.Empty : System.IO.Path.GetExtension(Path).TrimStart('.');
+    public string Extension => Path is null ? string.Empty : System.IO.Path.GetExtension(FilePart).TrimStart('.');
+
+    /// <summary>Gets the part a name is taken from: the path, or a URL's path without its query.</summary>
+    private string FilePart => IsUrl && Uri.TryCreate(Path, UriKind.Absolute, out Uri? uri) ? Uri.UnescapeDataString(uri.AbsolutePath) : Path!;
+
+    /// <summary>Whether text is an absolute http or https URL.</summary>
+    public static bool IsUrlText(string? text) => text is not null
+        && (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        && Uri.TryCreate(text, UriKind.Absolute, out _);
 }
 
 /// <summary>

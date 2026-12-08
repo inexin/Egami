@@ -32,8 +32,8 @@ their ISO 639 descriptor in `TrackInfo.Language`.
 
 | Stream type | Codec | Packets |
 | --- | --- | --- |
-| 0x1B | H.264 (`CodecIds.Avc`) | One access unit each, in Annex B form as raw .h264 files give them; decode with Egami.Video.H264 |
-| 0x24 | HEVC (`CodecIds.Hevc`) | One access unit each, in Annex B form; decode with Egami.Video.Hevc |
+| 0x1B | H.264 (`CodecIds.Avc`) | One access unit each, in Annex B form as raw .h264 files give them; decode with Egami.Video.H264. Copies into MP4, QuickTime and Matroska are converted (see below) |
+| 0x24 | HEVC (`CodecIds.Hevc`) | One access unit each, in Annex B form; decode with Egami.Video.Hevc. Copies are converted as for H.264 |
 | 0x0F | AAC in ADTS (`CodecIds.Aac`) | One frame each without its ADTS header, as MP4 and Matroska store AAC; the AudioSpecificConfig comes from the first header |
 | 0x03, 0x04 | MPEG audio layers I, II and III (`CodecIds.Mp1`, `Mp2`, `Mp3`) | One frame each |
 | 0x81, or 0x06 with the AC-3 descriptor or the "AC-3" registration | AC-3 (`CodecIds.Ac3`) | One frame each |
@@ -91,6 +91,29 @@ it passes, as far as each seek needs. A splice between two of the sampled places
 length) minus the first, over the program's streams; it counts 33-bit wraps once and does not see splices. A stream that cannot
 seek has no duration.
 
+## Copying into MP4, QuickTime and Matroska
+
+`MediaFile.Remux` and `egami-video remux` copy a transport stream's packets into another container without decoding. The
+H.264 and HEVC packets come in Annex B form (start codes, with the parameter sets and access unit delimiters in each keyframe),
+which MP4, QuickTime and Matroska do not store: their writers make each packet a length-prefixed sample, leave out the
+delimiters, and move the parameter sets into the track's avcC or hvcC record. Sets that repeat unchanged are dropped; when they
+change mid-stream (a new resolution after a splice) they stay in the samples from there on, and MP4 and QuickTime name the
+track avc3 or hev1 instead of avc1 or hvc1. Raw .h264 and .h265 files copy the same way.
+
+MP4 holds AC-3, E-AC-3 (dac3 and dec3 from the first frame) and MPEG-1 and MPEG-2 video (with the sequence header as decoder
+specific info), and QuickTime holds AC-3 and E-AC-3 too. MPEG audio layer II, DTS, TrueHD, LATM and the subtitle streams go to
+Matroska only (LATM and teletext not even there), and writing them elsewhere throws `NotSupportedException` naming the
+codec; pick the tracks to copy, or write .mkv.
+
+## Recipes
+
+### Convert a .ts recording to MP4 without re-encoding
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-mpegts-to-mp4)]
+
+From the command line, `egami-video remux recording.ts -o recording.mp4` does the same; `-t v,a:0` picks tracks when the
+recording has some MP4 cannot hold.
+
 ## Limits
 
 PES packets are checked against `MediaLimits.MaxPacketBytes`, sections are at most 4096 bytes, a program's streams at most
@@ -102,6 +125,6 @@ allocates for each packet it gives out, never for each transport packet.
 Written from ITU-T H.222.0 (transport stream packets, PSI sections and PES packets), ETSI EN 300 468 (the AC-3, E-AC-3, DTS,
 subtitling and teletext descriptors), ETSI EN 300 743 (DVB subtitle PES packets), ATSC A/52 Annex A and E (AC-3 and E-AC-3 carriage
 and frames), ETSI TS 102 114 (DTS frames), ISO/IEC 14496-3 (LOAS and LATM), ISO/IEC 13818-2 (MPEG-2 video headers), the Matroska
-codec mappings, public descriptions of the Blu-ray LPCM header and of TrueHD access units, and the H.264 and H.265 parameter
-set syntax. Blu-ray LPCM's channel order was checked against FFmpeg's pcm_bluray output. The test clips were made with FFmpeg and checked
+codec mappings, public descriptions of the Blu-ray LPCM header and of TrueHD access units, the H.264 and H.265 parameter
+set syntax, and ISO/IEC 14496-15 (the avcC and hvcC records and the avc3 and hev1 sample entries). Blu-ray LPCM's channel order was checked against FFmpeg's pcm_bluray output. The test clips were made with FFmpeg and checked
 against ffprobe's packets, with FFmpeg as a black box only.

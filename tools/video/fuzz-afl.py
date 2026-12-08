@@ -21,7 +21,7 @@ SEEDS = {"avi": "tests/video/fuzz-seeds/avi/*", "mkv": "tests/video/fuzz-seeds/m
          "vp9": "tests/video/fuzz-seeds/vp9/*", "vp9raw": "tests/video/fuzz-seeds/vp9raw/*",
          "h264": "tests/video/fuzz-seeds/h264/*", "h264threads": "tests/video/fuzz-seeds/h264/*", "hevc": "tests/video/fuzz-seeds/hevc/*", "hevcthreads": "tests/video/fuzz-seeds/hevc/*", "vp8threads": "tests/video/fuzz-seeds/vp8/* tests/images/vp8/v0-odd-17x9.ivf tests/images/vp8/v1-odd-33x47.ivf",
          "av1": "tests/video/fuzz-seeds/av1/*", "av1raw": "tests/video/fuzz-seeds/av1raw/*", "obu": "tests/video/fuzz-seeds/obu/*",
-         "mp4": "tests/video/fuzz-seeds/mp4/*", "mp4mux": "tests/video/fuzz-seeds/mp4/*",
+         "mp4": "tests/video/fuzz-seeds/mp4/*", "mp4mux": "tests/video/fuzz-seeds/mp4/*", "tsmux": "tests/video/fuzz-seeds/ts/*",
          "wav": "tests/video/fuzz-seeds/wav/*", "flac": "tests/video/fuzz-seeds/flac/*",
          "ogg": "tests/video/fuzz-seeds/ogg/*", "aiff": "tests/video/fuzz-seeds/aiff/*", "caf": "tests/video/fuzz-seeds/caf/*",
          "ac3": "tests/video/fuzz-seeds/ac3/*", "adts": "tests/video/fuzz-seeds/adts/*", "ts": "tests/video/fuzz-seeds/ts/*", "hls": "tests/video/fuzz-seeds/hls/*", "ac3raw": "tests/video/fuzz-seeds/ac3raw/*", "alac": "tests/video/fuzz-seeds/alac/*",

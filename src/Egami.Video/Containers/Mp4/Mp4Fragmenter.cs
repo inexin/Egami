@@ -1,6 +1,7 @@
 using System.Text;
 
 using Egami.Metadata;
+using Egami.Video.Codecs;
 
 namespace Egami.Video.Containers.Mp4;
 
@@ -21,6 +22,7 @@ internal struct FragmentSample
 /// </summary>
 internal sealed class FragmentTrack
 {
+    private readonly AnnexBSamples? _annexB;
     private long? _lastDelta;
     private long? _lastDuration;
     private bool _any;
@@ -33,9 +35,16 @@ internal sealed class FragmentTrack
         Output = input with { Number = id };
         Timescale = Mp4Muxer.TimescaleOf(input);
         TimeBase = new Rational(1, Timescale);
+        _annexB = AnnexBSamples.For(input);
     }
 
     public TrackInfo Input { get; }
+
+    /// <summary>Gets whether Annex B samples carry changed parameter sets, as far as the packets added so far show (avc3 or hev1).</summary>
+    public bool InBand => _annexB?.InBand ?? false;
+
+    /// <summary>Gets the track as its sample entry describes it: an Annex B track with the configuration record its packets gave.</summary>
+    public TrackInfo EntryInput => _annexB is { HasRecord: true } annexB ? Input with { CodecPrivate = annexB.Record(complete: !annexB.InBand) } : Input;
 
     public TrackInfo Output { get; }
 
@@ -116,8 +125,9 @@ internal sealed class FragmentTrack
         }
 
         int composition = (int)Math.Clamp(pts - dts, int.MinValue, int.MaxValue);
-        Samples.Add(new FragmentSample { Size = packet.Data.Length, Dts = media, Composition = composition, Key = packet.IsKeyframe, Discard = packet.IsDiscardable, Duration = -1 });
-        Data.Write(packet.Data.Span);
+        ReadOnlySpan<byte> data = _annexB is null ? packet.Data.Span : _annexB.Convert(packet.Data.Span);
+        Samples.Add(new FragmentSample { Size = data.Length, Dts = media, Composition = composition, Key = packet.IsKeyframe, Discard = packet.IsDiscardable, Duration = -1 });
+        Data.Write(data);
         long shown = media + composition;
         FirstPts = Math.Min(FirstPts, shown);
         if (!packet.IsDiscardable)
@@ -398,7 +408,7 @@ internal static class Mp4FragmentBoxes
 
     private static void Trak(BoxWriter w, FragmentTrack track, long moovStart)
     {
-        TrackInfo input = track.Input;
+        TrackInfo input = track.EntryInput;
         VideoTrackInfo? video = input as VideoTrackInfo;
 
         // An edit list only when the times need one: the media starts after an offset that kept decode times from going
@@ -470,7 +480,7 @@ internal static class Mp4FragmentBoxes
         w.Start("stbl");
         w.StartFull("stsd", 0, 0);
         w.U32(1);
-        Mp4SampleEntries.Write(w, input);
+        Mp4SampleEntries.Write(w, input, track.InBand);
         w.End();
         foreach (string empty in new[] { "stts", "stsc", "stco" })
         {

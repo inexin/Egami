@@ -8,7 +8,7 @@ namespace Egami.Video;
 /// costs the ftyp, the mdat header and the moov). Once open, reads go to the stream itself, on the caller's thread, after the
 /// prefix of a non-seekable stream is replayed.
 /// </summary>
-internal sealed class HeaderPrefetchStream : Stream
+internal sealed class HeaderPrefetchStream : Stream, IMediaSource
 {
     /// <summary>The least fetched at a time, so field-by-field parsing does not fetch per field.</summary>
     private const int MinimumFetch = 1 << 16;
@@ -40,6 +40,10 @@ internal sealed class HeaderPrefetchStream : Stream
             _position = _innerPosition = _start;
         }
     }
+
+    public Uri? SourceUri => MediaSource.UriOf(_inner);
+
+    public CancellationToken Cancellation => MediaSource.CancellationOf(_inner);
 
     public override bool CanRead => true;
 

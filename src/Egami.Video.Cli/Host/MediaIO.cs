@@ -18,12 +18,28 @@ internal sealed record MediaTarget(string Path, ContainerFormat Container)
 /// </summary>
 internal static class MediaIO
 {
-    /// <summary>Opens an input's bytes: the file, or standard input.</summary>
+    /// <summary>
+    /// Opens an input's bytes: the file, standard input, or an http or https URL read forward, which an HLS playlist read from it
+    /// resolves its segments against.
+    /// </summary>
     public static Stream OpenStream(VideoSession session, InputFile input)
     {
+        if (input.IsUrl)
+        {
+            return MediaFile.OpenRead(new Uri(input.Path!), session.Context, session.Cancellation);
+        }
+
         return input.Path is { } path
             ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan)
             : session.Console.In();
+    }
+
+    /// <summary>The input's file path, for work that reads the file more than once; a URL or standard input is refused.</summary>
+    public static string LocalPath(InputFile input, string why)
+    {
+        return input.IsUrl
+            ? throw new UsageException($"{why} reads the input more than once, so it needs a file, not a URL: save {input.Display} to a file first, such as with egami-video remux.")
+            : input.Path ?? throw new UsageException($"{why} reads the input more than once, so it needs a file, not standard input: save the stream to a file first.");
     }
 
     /// <summary>Opens an input for reading packets.</summary>

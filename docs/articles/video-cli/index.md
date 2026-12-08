@@ -367,8 +367,11 @@ egami-video verify archive.mkv
 
 ## Files, batches and pipes
 
-Inputs are files, globs (`*`, `?`, `[abc]`, `**`, expanded the same way in every shell), folders with `--recursive`, or `-` for
-standard input. Outputs are a file, a folder, a template with `{name}`, `{ext}`, `{dir}`, `{index}`, `{format}` and the
+Inputs are files, globs (`*`, `?`, `[abc]`, `**`, expanded the same way in every shell), folders with `--recursive`, `-` for
+standard input, or http and https URLs, read forward: an HLS playlist (.m3u8) with its segments, a live one until it ends or Ctrl+C,
+or another media file. `--variant` picks the variant of a multivariant playlist: its index as `info` lists it, a height such as
+`720p` (the best variant no taller) or `max-bandwidth`, the default. Commands that read an input twice, such as `analyze` and
+`segment --scenes`, need a file. Outputs are a file, a folder, a template with `{name}`, `{ext}`, `{dir}`, `{index}`, `{format}` and the
 command's part (`{frame}`, `{part}`, `{scene}`, `{track}`), or `-` for standard output with `--format`. Several inputs run at
 once (`--jobs`), a failed file is reported and the rest go on unless `--fail-fast`, and an output never replaces its input
 without `--in-place`.

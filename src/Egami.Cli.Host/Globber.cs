@@ -25,6 +25,13 @@ internal static class Globber
                 continue;
             }
 
+            if (session.AcceptsUrls && InputFile.IsUrlText(pattern))
+            {
+                // Read as it is: no glob, no folder, and no path policy, which is about local files.
+                files.Add(new InputFile(pattern, pattern, string.Empty, files.Count));
+                continue;
+            }
+
             List<(string Path, string Directory)> found = [];
             if (!HasWildcard(pattern))
             {

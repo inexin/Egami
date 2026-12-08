@@ -31,19 +31,20 @@ internal struct RentedBytes : IDisposable
 }
 
 /// <summary>
-/// Fetches what a playlist names: through <see cref="HlsFormat.Open"/> when it is set, else file URIs from disk. A playlist that
-/// came from the network never reaches a local file. AES-128 segments are decrypted here (draft-pantos-hls-rfc8216bis 5.2).
+/// Fetches what a playlist names: through <see cref="HlsFormat.Open"/> when it is set, else file URIs from disk and http and
+/// https URIs over the network. A playlist that came from the network never reaches a local file. AES-128 segments are
+/// decrypted here (draft-pantos-hls-rfc8216bis 5.2).
 /// </summary>
-internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? root)
+internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? root, CancellationToken cancellation)
 {
     private readonly Dictionary<Uri, byte[]> _keys = [];
     private readonly bool _remote = root is { IsAbsoluteUri: true } && !root.IsFile;
 
-    /// <summary>Reads a playlist's text, at most <see cref="MediaLimits.MaxHeaderBytes"/> bytes.</summary>
-    public string Playlist(Uri uri)
+    /// <summary>Reads a playlist's text, at most <see cref="MediaLimits.MaxHeaderBytes"/> bytes, and where it was found after redirects.</summary>
+    public (string Text, Uri Uri) Playlist(Uri uri)
     {
-        using RentedBytes bytes = Fetch(uri, HlsResourceKind.Playlist, null, context.Limits.MaxHeaderBytes, nameof(MediaLimits.MaxHeaderBytes));
-        return Text(bytes.Span);
+        using RentedBytes bytes = Fetch(uri, HlsResourceKind.Playlist, null, context.Limits.MaxHeaderBytes, nameof(MediaLimits.MaxHeaderBytes), out Uri final);
+        return (Text(bytes.Span), final);
     }
 
     /// <summary>Decodes playlist bytes as UTF-8.</summary>
@@ -52,7 +53,7 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
     /// <summary>Reads a segment or initialization section, decrypting it when <paramref name="keys"/> say so.</summary>
     public RentedBytes Media(Uri uri, HlsResourceKind kind, HlsByteRange? range, IReadOnlyList<HlsKey> keys, long sequence)
     {
-        RentedBytes data = Fetch(uri, kind, range, context.Limits.MaxPacketBytes, nameof(MediaLimits.MaxPacketBytes));
+        RentedBytes data = Fetch(uri, kind, range, context.Limits.MaxPacketBytes, nameof(MediaLimits.MaxPacketBytes), out _);
         HlsKey? key = Key(keys);
         if (key is null)
         {
@@ -128,11 +129,11 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         byte[] bytes;
         if (format.Keys is { } keys)
         {
-            bytes = keys(uri, CancellationToken.None).GetAwaiter().GetResult() ?? throw new InvalidOperationException($"HlsFormat.Keys returned null for {uri}.");
+            bytes = keys(uri, cancellation).GetAwaiter().GetResult() ?? throw new InvalidOperationException($"HlsFormat.Keys returned null for {uri}.");
         }
         else
         {
-            using RentedBytes fetched = Fetch(uri, HlsResourceKind.Key, null, 1024, "key size");
+            using RentedBytes fetched = Fetch(uri, HlsResourceKind.Key, null, 1024, "key size", out _);
             bytes = fetched.Span.ToArray();
         }
 
@@ -161,8 +162,106 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         _ => "segment",
     };
 
-    private RentedBytes Fetch(Uri uri, HlsResourceKind kind, HlsByteRange? range, long limit, string limitName)
+    /// <summary>Reads and drops <paramref name="count"/> bytes, as when a server answers a range request with the whole resource.</summary>
+    public static void Skip(Stream stream, long count, Uri uri, string what)
     {
+        byte[] scratch = ArrayPool<byte>.Shared.Rent(1 << 16);
+        try
+        {
+            while (count > 0)
+            {
+                int n = stream.Read(scratch, 0, (int)Math.Min(scratch.Length, count));
+                if (n == 0)
+                {
+                    throw new CorruptDataException("HLS", -1, $"The {what} {uri} ends before its byte range starts.");
+                }
+
+                count -= n;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
+    }
+
+    /// <summary>
+    /// Reads a stream to its end, or <paramref name="want"/> bytes when that is known (not negative), at most
+    /// <paramref name="limit"/>; <paramref name="exact"/> makes fewer than <paramref name="want"/> bytes corrupt.
+    /// </summary>
+    public static RentedBytes ReadAll(Stream stream, long want, bool exact, long limit, string limitName, Uri uri, string what)
+    {
+        if (want > limit)
+        {
+            throw new LimitExceededException(limitName, limit, want);
+        }
+
+        if (want >= 0)
+        {
+            byte[] buffer = ArrayPool<byte>.Shared.Rent((int)Math.Max(1, want));
+            try
+            {
+                int read = stream.ReadAtLeast(buffer.AsSpan(0, (int)want), (int)want, throwOnEndOfStream: false);
+                if (exact && read < want)
+                {
+                    throw new CorruptDataException("HLS", -1, $"The {what} {uri} ends after {read} of the {want} bytes its byte range needs.");
+                }
+
+                return new RentedBytes(buffer, read);
+            }
+            catch
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                throw;
+            }
+        }
+
+        // Length unknown: grow the buffer as the stream goes.
+        byte[] grow = ArrayPool<byte>.Shared.Rent(1 << 16);
+        int length = 0;
+        try
+        {
+            while (true)
+            {
+                if (length == grow.Length)
+                {
+                    if (length >= limit)
+                    {
+                        throw new LimitExceededException(limitName, limit, length + 1L);
+                    }
+
+                    byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(limit, (long)grow.Length * 2));
+                    grow.AsSpan(0, length).CopyTo(larger);
+                    ArrayPool<byte>.Shared.Return(grow);
+                    grow = larger;
+                }
+
+                int n = stream.Read(grow, length, (int)Math.Min(grow.Length - length, limit - length + 1));
+                if (n == 0)
+                {
+                    break;
+                }
+
+                length += n;
+                if (length > limit)
+                {
+                    throw new LimitExceededException(limitName, limit, length);
+                }
+            }
+
+            return new RentedBytes(grow, length);
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(grow);
+            throw;
+        }
+    }
+
+    private RentedBytes Fetch(Uri uri, HlsResourceKind kind, HlsByteRange? range, long limit, string limitName, out Uri final)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        final = uri;
         if (_remote && uri.IsAbsoluteUri && uri.IsFile)
         {
             throw new NotSupportedException($"The playlist {root} came from the network and names the local file {uri}, which is not read.");
@@ -176,7 +275,7 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         Stream stream;
         if (format.Open is { } open)
         {
-            stream = open(new HlsRequest(uri, kind, range), CancellationToken.None).GetAwaiter().GetResult()
+            stream = open(new HlsRequest(uri, kind, range), cancellation).GetAwaiter().GetResult()
                 ?? throw new InvalidOperationException($"HlsFormat.Open returned null for {uri}.");
         }
         else if (!uri.IsAbsoluteUri)
@@ -191,6 +290,10 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
                 stream.Position = fileRange.Offset;
             }
         }
+        else if (HlsHttp.IsHttp(uri))
+        {
+            return HlsHttp.Fetch(format, uri, range, limit, limitName, Describe(kind), cancellation, out final);
+        }
         else
         {
             throw new NotSupportedException($"Reading {uri.Scheme} URIs such as {uri} needs HlsFormat.Open.");
@@ -199,64 +302,7 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         using (stream)
         {
             long want = range?.Length ?? (stream.CanSeek ? Math.Max(0, stream.Length - stream.Position) : -1);
-            if (want > limit)
-            {
-                throw new LimitExceededException(limitName, limit, want);
-            }
-
-            if (want >= 0)
-            {
-                byte[] buffer = ArrayPool<byte>.Shared.Rent((int)Math.Max(1, want));
-                int read = stream.ReadAtLeast(buffer.AsSpan(0, (int)want), (int)want, throwOnEndOfStream: false);
-                if (range is not null && read < want)
-                {
-                    ArrayPool<byte>.Shared.Return(buffer);
-                    throw new CorruptDataException("HLS", -1, $"The {Describe(kind)} {uri} ends after {read} of the {want} bytes its byte range needs.");
-                }
-
-                return new RentedBytes(buffer, read);
-            }
-
-            // Length unknown: grow the buffer as the stream goes.
-            byte[] grow = ArrayPool<byte>.Shared.Rent(1 << 16);
-            int length = 0;
-            try
-            {
-                while (true)
-                {
-                    if (length == grow.Length)
-                    {
-                        if (length >= limit)
-                        {
-                            throw new LimitExceededException(limitName, limit, length + 1L);
-                        }
-
-                        byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(limit, (long)grow.Length * 2));
-                        grow.AsSpan(0, length).CopyTo(larger);
-                        ArrayPool<byte>.Shared.Return(grow);
-                        grow = larger;
-                    }
-
-                    int n = stream.Read(grow, length, (int)Math.Min(grow.Length - length, limit - length + 1));
-                    if (n == 0)
-                    {
-                        break;
-                    }
-
-                    length += n;
-                    if (length > limit)
-                    {
-                        throw new LimitExceededException(limitName, limit, length);
-                    }
-                }
-
-                return new RentedBytes(grow, length);
-            }
-            catch
-            {
-                ArrayPool<byte>.Shared.Return(grow);
-                throw;
-            }
+            return ReadAll(stream, want, range is not null, limit, limitName, uri, Describe(kind));
         }
     }
 }

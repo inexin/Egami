@@ -129,6 +129,12 @@ internal static class Mp4Codecs
                         codecId = CodecIds.Mpeg4Visual;
                         codecPrivate = specific;
                     }
+                    else if (objectType is >= 0x60 and <= 0x65 or 0x6A)
+                    {
+                        // MPEG-2 video's profiles (ISO/IEC 14496-1 Table 5) and MPEG-1 video, with the sequence header.
+                        codecId = objectType == 0x6A ? CodecIds.Mpeg1Video : CodecIds.Mpeg2Video;
+                        codecPrivate = specific;
+                    }
 
                     break;
                 case "colr" when c.Length >= 10 && (c[..4].SequenceEqual("nclx"u8) || c[..4].SequenceEqual("nclc"u8)):

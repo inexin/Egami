@@ -589,7 +589,7 @@ internal static class RunVideoCommand
         /// </summary>
         private static BoundStep? AutoCrop(VideoSession session, InputFile input, VideoTrackInfo track, int count)
         {
-            string path = input.Path ?? throw new UsageException("--crop auto reads the video twice, so it needs a file, not standard input.");
+            string path = MediaIO.LocalPath(input, "--crop auto");
             Analysis.CropDetector detector = new(new Analysis.CropOptions());
             Analysis.MediaAnalysis.Run(path, new Analysis.MediaAnalysisOptions { VideoDetectors = [detector], VideoTrack = track.Number },
                 session.Context, session.ProgressSink?.For(input, input.Index, count), session.Cancellation);

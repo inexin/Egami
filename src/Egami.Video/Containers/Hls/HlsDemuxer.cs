@@ -24,14 +24,16 @@ internal sealed class HlsDemuxer : IDemuxer
     private readonly Dictionary<long, MediaTime> _offsets = [];
     private readonly HashSet<string> _warnedTags = new(StringComparer.Ordinal);
     private readonly MediaTime _origin;
+    private readonly CancellationTokenSource _stop;
     private (Uri Uri, HlsByteRange? Range, ReadOnlyMemory<byte> Data)? _init;
     private bool _disposed;
 
-    public HlsDemuxer(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context)
+    public HlsDemuxer(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context, CancellationToken cancellation)
     {
         _format = format;
         _context = context;
-        _loader = new HlsLoader(format, context, baseUri);
+        _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        _loader = new HlsLoader(format, context, baseUri, _stop.Token);
         string text = ReadPlaylist(stream, context.Limits.MaxHeaderBytes);
         HlsPlaylist root = Parse(text, baseUri, null);
         Dictionary<string, string> tags = new(StringComparer.Ordinal);
@@ -52,13 +54,14 @@ internal sealed class HlsDemuxer : IDemuxer
                 }
 
                 tags["hls_variant"] = chosen.ToString(CultureInfo.InvariantCulture);
-                _lanes.Add(new Lane(this, Load(variant.Uri, root.Definitions), null));
+                (HlsPlaylist media, Uri mediaUri) = Load(variant.Uri, root.Definitions);
+                _lanes.Add(new Lane(this, media, null, mediaUri, root.Definitions));
                 AddRendition(root, HlsRenditionType.Audio, variant.Audio);
                 AddRendition(root, HlsRenditionType.Subtitles, variant.Subtitles);
             }
             else
             {
-                _lanes.Add(new Lane(this, root, null));
+                _lanes.Add(new Lane(this, root, null, baseUri is { IsAbsoluteUri: true } ? baseUri : null, null));
             }
 
             foreach (Lane lane in _lanes)
@@ -192,10 +195,13 @@ internal sealed class HlsDemuxer : IDemuxer
         }
 
         _disposed = true;
+        _stop.Cancel();
         foreach (Lane lane in _lanes)
         {
             lane.Dispose();
         }
+
+        _stop.Dispose();
     }
 
     private static string Describe(HlsVariant v)
@@ -264,15 +270,17 @@ internal sealed class HlsDemuxer : IDemuxer
         return playlist;
     }
 
-    private HlsPlaylist Load(Uri uri, IReadOnlyDictionary<string, string> imports)
+    /// <summary>Reads a media playlist, and where it was found after redirects.</summary>
+    private (HlsPlaylist Playlist, Uri Uri) Load(Uri uri, IReadOnlyDictionary<string, string>? imports)
     {
-        HlsPlaylist playlist = Parse(_loader.Playlist(uri), uri.IsAbsoluteUri ? uri : null, imports);
+        (string text, Uri final) = _loader.Playlist(uri);
+        HlsPlaylist playlist = Parse(text, final.IsAbsoluteUri ? final : null, imports);
         if (playlist.IsMultivariant)
         {
             throw new CorruptDataException("HLS", -1, $"The media playlist {uri} is a multivariant playlist.");
         }
 
-        return playlist;
+        return (playlist, final);
     }
 
     private void AddRendition(HlsPlaylist root, HlsRenditionType type, string? group)
@@ -290,15 +298,15 @@ internal sealed class HlsDemuxer : IDemuxer
             return;
         }
 
-        _lanes.Add(new Lane(this, Load(uri, root.Definitions), chosen));
+        (HlsPlaylist media, Uri mediaUri) = Load(uri, root.Definitions);
+        _lanes.Add(new Lane(this, media, chosen, mediaUri, root.Definitions));
     }
 
     private void Warn(string code, string message, int? track = null) => _context.Warnings?.Invoke(new MediaWarning(code, message, track));
 
     /// <summary>Reads a segment whole, or returns <see langword="null"/> after a warning when it is missing or broken and may be skipped.</summary>
-    private HlsSegmentData? ReadSegment(HlsPlaylist playlist, int index, bool quiet = false)
+    private HlsSegmentData? ReadSegment(HlsSegment segment, bool quiet = false)
     {
-        HlsSegment segment = playlist.Segments[index];
         if (segment.IsGap)
         {
             if (!quiet)
@@ -364,12 +372,18 @@ internal sealed class HlsDemuxer : IDemuxer
     }
 
     /// <summary>One media playlist: the variant stream's or a rendition's.</summary>
-    private sealed class Lane(HlsDemuxer owner, HlsPlaylist playlist, HlsRendition? rendition) : IDisposable
+    private sealed class Lane(HlsDemuxer owner, HlsPlaylist playlist, HlsRendition? rendition, Uri? uri, IReadOnlyDictionary<string, string>? imports) : IDisposable
     {
         private readonly List<EncodedPacket> _pending = [];
         private readonly Dictionary<int, MediaTime?> _anchors = [];
         private readonly Dictionary<int, MediaTime[]> _ends = [];
-        private readonly long[] _prefix = Prefix(playlist);
+        private readonly List<HlsSegment> _segments = [.. playlist.Segments];
+        private readonly List<long> _prefix = Prefix(playlist);
+        private Uri? _uri = uri;
+        private TimeSpan _lastLoad = owner._format.Clock.Now;
+        private bool _changed = true;
+        private int _unchanged;
+        private bool _stalled;
         private List<TrackInfo> _tracks = [];
         private int[] _numbers = [];
         private HlsSegmentData? _current;
@@ -381,7 +395,7 @@ internal sealed class HlsDemuxer : IDemuxer
         private HashSet<(long, long, int)>? _cues;
         private bool _warnedTracks;
 
-        public HlsPlaylist Playlist { get; } = playlist;
+        public HlsPlaylist Playlist { get; private set; } = playlist;
 
         public HlsRendition? Rendition { get; } = rendition;
 
@@ -389,20 +403,21 @@ internal sealed class HlsDemuxer : IDemuxer
 
         public long FirstDiscontinuity { get; private set; }
 
-        public int Start { get; } = playlist.HasEndList || playlist.PlaylistType != HlsPlaylistType.None
-            ? 0
-            : Math.Max(0, playlist.Segments.Count - Math.Max(1, owner._format.LiveStartSegments));
+        public int Start { get; } = StartIndex(playlist, owner._format.LiveStartSegments);
 
         public MediaTime Duration => new(_prefix[^1] - _prefix[Start], Rational.Nanosecond);
+
+        /// <summary>Gets whether the playlist may still grow: live or EVENT, without EXT-X-ENDLIST, and with a URI to reload.</summary>
+        private bool Growing => !_stalled && _uri is not null && !Playlist.HasEndList && Playlist.PlaylistType != HlsPlaylistType.Vod;
 
         public bool Owns(int number) => Array.IndexOf(_numbers, number) >= 0;
 
         /// <summary>Reads the first segment that can be read, keeping its tracks.</summary>
         public bool Open()
         {
-            for (int i = Start; i < Playlist.Segments.Count; i++)
+            for (int i = Start; i < _segments.Count; i++)
             {
-                if (owner.ReadSegment(Playlist, i) is { } data)
+                if (owner.ReadSegment(_segments[i]) is { } data)
                 {
                     _current = data;
                     _currentIndex = i;
@@ -410,7 +425,7 @@ internal sealed class HlsDemuxer : IDemuxer
                     _tracks = [.. data.Tracks];
                     FirstAnchor = data.Anchor is { } a ? a - Expected(i, HlsSegmentReader.NoTime) : null;
                     _anchors[i] = data.Anchor;
-                    FirstDiscontinuity = Playlist.Segments[i].DiscontinuitySequence;
+                    FirstDiscontinuity = _segments[i].DiscontinuitySequence;
                     return true;
                 }
             }
@@ -449,13 +464,13 @@ internal sealed class HlsDemuxer : IDemuxer
             {
                 _pending.Clear();
                 _at = 0;
-                if (_next >= Playlist.Segments.Count)
+                if (_next >= _segments.Count && !Reload())
                 {
                     return null;
                 }
 
                 int index = _next++;
-                if (owner.ReadSegment(Playlist, index) is { } data)
+                if (owner.ReadSegment(_segments[index]) is { } data)
                 {
                     Place(index, data);
                 }
@@ -473,12 +488,12 @@ internal sealed class HlsDemuxer : IDemuxer
             bool steppedBack = false;
             while (true)
             {
-                while (index < Playlist.Segments.Count && !Load(index))
+                while (index < _segments.Count && !Load(index))
                 {
                     index++;
                 }
 
-                if (index >= Playlist.Segments.Count)
+                if (index >= _segments.Count)
                 {
                     return time;
                 }
@@ -531,7 +546,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 index--;
             }
 
-            while (index < Playlist.Segments.Count && !Load(index))
+            while (index < _segments.Count && !Load(index))
             {
                 index++;
             }
@@ -552,7 +567,7 @@ internal sealed class HlsDemuxer : IDemuxer
         public MediaTime RegionOffset(long discontinuity, int index, HlsSegmentData data)
         {
             int first = index;
-            while (first > Start && Playlist.Segments[first - 1].DiscontinuitySequence == discontinuity)
+            while (first > Start && _segments[first - 1].DiscontinuitySequence == discontinuity)
             {
                 first--;
             }
@@ -568,7 +583,7 @@ internal sealed class HlsDemuxer : IDemuxer
                     break;
                 }
 
-                if (owner.ReadSegment(Playlist, i, quiet: true) is { Anchor: not null } read)
+                if (owner.ReadSegment(_segments[i], quiet: true) is { Anchor: not null } read)
                 {
                     start = read;
                     owned = true;
@@ -635,15 +650,125 @@ internal sealed class HlsDemuxer : IDemuxer
             _current?.Dispose();
         }
 
-        private static long[] Prefix(HlsPlaylist playlist)
+        private static List<long> Prefix(HlsPlaylist playlist)
         {
-            long[] prefix = new long[playlist.Segments.Count + 1];
-            for (int i = 0; i < playlist.Segments.Count; i++)
+            List<long> prefix = new(playlist.Segments.Count + 1) { 0 };
+            foreach (HlsSegment segment in playlist.Segments)
             {
-                prefix[i + 1] = prefix[i] + playlist.Segments[i].Duration.Rescale(Rational.Nanosecond).Ticks;
+                prefix.Add(prefix[^1] + segment.Duration.Rescale(Rational.Nanosecond).Ticks);
             }
 
             return prefix;
+        }
+
+        /// <summary>
+        /// Where reading starts: the first segment, or for a live playlist (no type, no EXT-X-ENDLIST) the segment EXT-X-START
+        /// names, else <paramref name="fromEnd"/> segments before the end (draft-pantos-hls-rfc8216bis 6.3.3).
+        /// </summary>
+        private static int StartIndex(HlsPlaylist playlist, int fromEnd)
+        {
+            int count = playlist.Segments.Count;
+            if (playlist.HasEndList || playlist.PlaylistType != HlsPlaylistType.None || count == 0)
+            {
+                return 0;
+            }
+
+            if (playlist.StartOffset is { } offset)
+            {
+                long total = playlist.Segments.Sum(s => s.Duration.Rescale(Rational.Nanosecond).Ticks);
+                long at = offset.Rescale(Rational.Nanosecond).Ticks;
+                at = Math.Clamp(at < 0 ? total + at : at, 0, total);
+                long sum = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    sum += playlist.Segments[i].Duration.Rescale(Rational.Nanosecond).Ticks;
+                    if (sum > at)
+                    {
+                        return i;
+                    }
+                }
+
+                return count - 1;
+            }
+
+            return Math.Max(0, count - Math.Max(1, fromEnd));
+        }
+
+        /// <summary>
+        /// Reloads a playlist that may grow until it brings new segments (draft-pantos-hls-rfc8216bis 6.3.4): a target duration
+        /// after the last load began, or half of it when that load brought nothing new. Returns <see langword="false"/> when it
+        /// ends instead: EXT-X-ENDLIST, a cancel, or too many reloads that brought nothing.
+        /// </summary>
+        private bool Reload()
+        {
+            HlsFormat format = owner._format;
+            while (Growing)
+            {
+                TimeSpan target = Playlist.TargetDuration is { } t && t.Ticks > 0
+                    ? TimeSpan.FromSeconds(t.Seconds)
+                    : TimeSpan.FromSeconds(_segments.Count > 0 ? Math.Max(1, _segments[^1].Duration.Seconds) : 6);
+                format.Clock.Wait(_lastLoad + (_changed ? target : target / 2) - format.Clock.Now, owner._stop.Token);
+                _lastLoad = format.Clock.Now;
+                int added;
+                try
+                {
+                    (HlsPlaylist next, Uri final) = owner.Load(_uri!, imports);
+                    _uri = final;
+                    added = Append(next);
+                    Playlist = next;
+                }
+                catch (Exception e) when (format.MissingSegments != DecodeErrorMode.Throw && Skippable(e))
+                {
+                    owner.Warn("hls-reload-failed", $"Reloading the playlist {_uri} failed: {e.Message}");
+                    added = 0;
+                }
+
+                _changed = added > 0;
+                if (_changed)
+                {
+                    _unchanged = 0;
+                    return true;
+                }
+
+                if (Growing && ++_unchanged > format.MaxStalledReloads)
+                {
+                    owner.Warn("hls-live-stalled", $"The live playlist {_uri} brought no new segment in {_unchanged} reloads in a row; reading ends.");
+                    _stalled = true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Adds the segments of a reloaded playlist that come after the last one known, by media sequence number.</summary>
+        private int Append(HlsPlaylist next)
+        {
+            long last = _segments.Count > 0 ? _segments[^1].MediaSequence : long.MinValue;
+            int added = 0;
+            foreach (HlsSegment segment in next.Segments)
+            {
+                if (segment.MediaSequence <= last)
+                {
+                    continue;
+                }
+
+                if (added == 0 && _segments.Count > 0 && segment.MediaSequence > last + 1)
+                {
+                    owner.Warn("hls-live-behind", $"Segments {last + 1} to {segment.MediaSequence - 1} left the live playlist {_uri} before they were read.");
+                }
+
+                HlsLoader.Key(segment.Keys);
+                if (segment.Map is { } map)
+                {
+                    HlsLoader.Key(map.Keys);
+                }
+
+                _segments.Add(segment);
+                _prefix.Add(_prefix[^1] + segment.Duration.Rescale(Rational.Nanosecond).Ticks);
+                added++;
+            }
+
+            return added;
         }
 
         /// <summary>Where the EXTINF durations place segment <paramref name="index"/>'s start, given where the first one starts.</summary>
@@ -652,7 +777,7 @@ internal sealed class HlsDemuxer : IDemuxer
         private int SegmentAt(MediaTime time)
         {
             int index = Start;
-            for (int i = Start; i < Playlist.Segments.Count; i++)
+            for (int i = Start; i < _segments.Count; i++)
             {
                 if (Expected(i, _base) <= time)
                 {
@@ -673,7 +798,7 @@ internal sealed class HlsDemuxer : IDemuxer
             DropAll();
             _next = index + 1;
             _lastCues = null;
-            if (owner.ReadSegment(Playlist, index) is not { } data)
+            if (owner.ReadSegment(_segments[index]) is not { } data)
             {
                 return false;
             }
@@ -689,7 +814,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 return known;
             }
 
-            using HlsSegmentData? data = owner.ReadSegment(Playlist, index, quiet: true);
+            using HlsSegmentData? data = owner.ReadSegment(_segments[index], quiet: true);
             MediaTime? anchor = data?.Anchor;
             _anchors[index] = anchor;
             return anchor;
@@ -750,6 +875,12 @@ internal sealed class HlsDemuxer : IDemuxer
                 data.Packets.Clear();
                 _lastCues = _cues;
                 _ends[index] = EndsOf(_pending, 0, _tracks.Count, n => Array.IndexOf(_numbers, n));
+                if (Growing)
+                {
+                    // A live playlist reads on for hours: forget what is far behind.
+                    _anchors.Remove(index - 64);
+                    _ends.Remove(index - 64);
+                }
             }
 
             if (_current is not null)
@@ -773,7 +904,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 return expected - FirstPacketTime(data);
             }
 
-            MediaTime offset = owner.Offset(this, Playlist.Segments[index].DiscontinuitySequence, index, data);
+            MediaTime offset = owner.Offset(this, _segments[index].DiscontinuitySequence, index, data);
             MediaTime shift = b + offset;
             if (data.Wraps)
             {
@@ -796,7 +927,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 return known;
             }
 
-            using HlsSegmentData? data = owner.ReadSegment(Playlist, index, quiet: true);
+            using HlsSegmentData? data = owner.ReadSegment(_segments[index], quiet: true);
             if (data is null || data.OnTimeline)
             {
                 return null;
