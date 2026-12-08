@@ -12,7 +12,9 @@ namespace Egami.Video.Codecs;
 /// access units, length-prefixed after an hvcC record (MP4, Matroska) or Annex B (raw streams). Frames come out in output order,
 /// which B-frames make different from decode order, so each frame takes the smallest packet timestamp still waiting, with the
 /// HDR10+ metadata its packet carried. A picture is complete when the next access unit starts, so a frame comes out one packet
-/// late, and the last ones at <see cref="Flush"/>.
+/// late, and the last ones at <see cref="Flush"/>. With frame threads (the default where <see cref="EgamiContext.MaxParallelism"/>
+/// is above 1, unless <see cref="VideoDecoderOptions.LowDelay"/>) frames come out a few packets later, once they are decoded; a
+/// broken picture's error in Throw mode is raised when its frame comes out, and Skip mode drops that frame.
 /// </summary>
 internal sealed class HevcVideoDecoder : IVideoDecoder
 {
@@ -40,7 +42,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         _track = track;
         _egami = context.Egami;
         _errors = options.Errors;
-        _decoder = new HevcStreamDecoder(new HevcDecoderOptions { ConcealErrors = _errors == DecodeErrorMode.Conceal }, _egami);
+        _decoder = new HevcStreamDecoder(new HevcDecoderOptions { ConcealErrors = _errors == DecodeErrorMode.Conceal, FrameThreads = true, LowDelay = options.LowDelay }, _egami);
         _hdr = track.Hdr;
         ReadOnlyMemory<byte> config = string.Equals(track.CodecId, CodecIds.QuickTimeVideo, StringComparison.Ordinal)
             ? HevcCodec.DolbyVisionConfiguration(track.CodecPrivate)
@@ -131,7 +133,22 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         _times.Clear();
     }
 
-    public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame) => _ready.TryDequeue(out frame);
+    public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame)
+    {
+        if (_ready.TryDequeue(out frame))
+        {
+            return true;
+        }
+
+        if (_disposed)
+        {
+            return false;
+        }
+
+        // With frame threads a frame may have finished decoding since the last packet.
+        TakeOutput();
+        return _ready.TryDequeue(out frame);
+    }
 
     public void Reset()
     {
@@ -246,7 +263,18 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
                 : YuvRaster.Create(next.Width, next.Height, next.Chroma, next.BitDepth is 9 or 11 ? next.BitDepth + 1 : next.BitDepth, yuvColor, false, _egami);
             try
             {
-                _decoder.TryReceiveFrame(raster, out _);
+                try
+                {
+                    _decoder.TryReceiveFrame(raster, out _);
+                }
+                catch (CorruptDataException e) when (_errors != DecodeErrorMode.Throw)
+                {
+                    // A picture a frame worker found broken: its frame is dropped, and its timestamp with it.
+                    Report("Hevc.CorruptFrame", $"The frame with order count {next.Poc} cannot be decoded ({e.Message}); it is dropped.");
+                    raster.Dispose();
+                    continue;
+                }
+
                 raster.Metadata.CodePoints = color;
                 raster.Metadata.Hdr = _hdr;
                 _ready.Enqueue(new YuvVideoFrame(raster, time, duration, color) { Hdr = _hdr, Hdr10Plus = hdr10Plus });

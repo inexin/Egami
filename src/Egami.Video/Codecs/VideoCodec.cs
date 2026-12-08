@@ -92,7 +92,7 @@ public sealed record VideoDecoderOptions
 
     /// <summary>
     /// Gets whether each frame is decoded before <see cref="IVideoDecoder.Send"/> returns, so it can be received at once. Default
-    /// off: where <see cref="EgamiContext.MaxParallelism"/> allows more than one thread, a decoder that has frame threads (H.264)
+    /// off: where <see cref="EgamiContext.MaxParallelism"/> allows more than one thread, a decoder that has frame threads (H.264, HEVC)
     /// decodes several frames at once on worker threads, and a frame comes out of <see cref="IVideoDecoder.TryReceive"/> a few
     /// packets later, or at <see cref="IVideoDecoder.Flush"/>. The frames are the same either way. Turn it on for real-time
     /// playback or streaming, where each frame is wanted as soon as its packet is sent; decoders then use threads only inside a

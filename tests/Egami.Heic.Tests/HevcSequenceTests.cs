@@ -18,6 +18,16 @@ public class HevcSequenceTests
     /// <summary>The suites, on one thread and on five (task 25); five threads decode only the streams of tiles, wavefronts and slices.</summary>
     public static TheoryData<string, int> SuitesAndThreads() => new() { { "HEVC_v1", 1 }, { "RExt", 1 }, { "HEVC_v1", 5 }, { "RExt", 5 } };
 
+    /// <summary>The suites on frame threads (V10 stage B): several pictures decoding at once, on 2, 8 and 24 threads.</summary>
+    // Threads, and the pictures in flight at most (0: as many as the size allows): two in flight leave each picture's wavefront
+    // rows and tiles threads of their own, as at 4K.
+    public static TheoryData<string, int, int> SuitesAndFrameThreads() =>
+        new()
+        {
+            { "HEVC_v1", 2, 0 }, { "RExt", 2, 0 }, { "HEVC_v1", 8, 0 }, { "RExt", 8, 0 }, { "HEVC_v1", 24, 0 }, { "RExt", 24, 0 },
+            { "HEVC_v1", 8, 2 }, { "RExt", 8, 2 },
+        };
+
     [Theory]
     [MemberData(nameof(Suites))]
     public void ConformanceOrderCountsAndOutputOrderMatchHm(string suite)
@@ -107,7 +117,19 @@ public class HevcSequenceTests
     /// </summary>
     [Theory]
     [MemberData(nameof(SuitesAndThreads))]
-    public void ConformanceFramesDecodeBitExact(string suite, int threads)
+    public void ConformanceFramesDecodeBitExact(string suite, int threads) => DecodeSuite(suite, threads, 0);
+
+    /// <summary>
+    /// V10 stage B: with EGAMI_CORPUS=heic, every frame of every conformance stream decoded on frame threads equals HM's, so the
+    /// frames are the same on any number of threads. Pictures are released as they come out, so later ones reuse them.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(SuitesAndFrameThreads))]
+    [Trait("Category", "Slow")]
+    public void ConformanceFramesDecodeBitExactOnFrameThreads(string suite, int threads, int inFlight) =>
+        DecodeSuite(suite, threads, HevcSequenceDecoder.DefaultFrameThreads(threads, lowDelay: false), inFlight);
+
+    private static void DecodeSuite(string suite, int threads, int frameThreads, int inFlight = 0)
     {
         if (HevcTestFiles.Cache() is not string cache)
         {
@@ -122,7 +144,7 @@ public class HevcSequenceTests
         foreach (JsonProperty stream in frames.RootElement.GetProperty("streams").EnumerateObject())
         {
             if (!stream.Value.TryGetProperty("frames", out JsonElement expected) || (only is not null && !stream.Name.Contains(only, StringComparison.Ordinal))
-                || (threads > 1 && !System.Text.RegularExpressions.Regex.IsMatch(stream.Name, "TILE|WPP|ENTP|DSLICE|SLIST|STRUCT|SLICES", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+                || (threads > 1 && frameThreads == 0 && !System.Text.RegularExpressions.Regex.IsMatch(stream.Name, "TILE|WPP|ENTP|DSLICE|SLIST|STRUCT|SLICES", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
             {
                 continue;
             }
@@ -130,7 +152,7 @@ public class HevcSequenceTests
             string path = files.First(f => Path.GetFileName(f) == stream.Name);
             try
             {
-                HevcSequenceDecoder decoder = new(SafetyLimits.Default, threads);
+                HevcSequenceDecoder decoder = new(SafetyLimits.Default, threads) { FrameThreads = frameThreads, MaxFramesInFlight = inFlight };
                 List<(HevcDpbPicture Picture, int Poc)> output = [];
                 List<string> md5s = [];
                 int hashes = 0, wrongHashes = 0;
@@ -138,11 +160,22 @@ public class HevcSequenceTests
                 {
                     foreach ((HevcDpbPicture picture, _) in output)
                     {
+                        picture.Picture.Progress?.WaitComplete();
+                        if (picture.Error is { } error)
+                        {
+                            throw error;
+                        }
+
                         md5s.Add(HevcDecodeTests.Md5(picture.Picture));
                         if (picture.Hash is { } hash)
                         {
                             hashes++;
                             wrongHashes += HevcDecoder.Matches(picture.Picture, hash) ? 0 : 1;
+                        }
+
+                        if (frameThreads > 0)
+                        {
+                            HevcSequenceDecoder.Release(picture);
                         }
                     }
                 }
@@ -156,6 +189,7 @@ public class HevcSequenceTests
 
                 decoder.Flush(output, TestContext.Current.CancellationToken);
                 Take();
+                decoder.Close();
                 if (only is not null && Environment.GetEnvironmentVariable("EGAMI_HEVC_DUMP") is { Length: > 0 } dump)
                 {
                     // For debugging one stream: its last output pictures as raw planes.
@@ -195,7 +229,78 @@ public class HevcSequenceTests
             }
         }
 
-        Assert.True(only is not null || threads > 1 || totalHashes > 0, "No decoded picture hash SEI message was found.");
+        Assert.True(only is not null || (threads > 1 && frameThreads == 0) || totalHashes > 0, "No decoded picture hash SEI message was found.");
         Assert.True(failures.Count == 0, $"{passed} bit-exact ({totalHashes} picture hashes checked), {unsupported} unsupported, {failures.Count} failed:\n" + string.Join("\n", failures));
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void BrokenWavefrontStreamsConcealAlikeWithChainsInsideFrames()
+    {
+        if (HevcTestFiles.Cache() is not string cache)
+        {
+            return;
+        }
+
+        // A byte of every fifth picture's slice data flipped: decoded on one thread, and with two pictures in flight whose
+        // wavefront rows decode on threads of their own, the concealed frames are the same.
+        string[] files = [.. Directory.GetFiles(Path.Combine(cache, "hevc", "HEVC_v1"), "WPP_*", SearchOption.AllDirectories)];
+        Assert.NotEmpty(files);
+        foreach (string path in files)
+        {
+            List<byte[]> units = [];
+            int vcl = 0;
+            foreach (ReadOnlyMemory<byte> unit in NalFraming.SplitAnnexB(File.ReadAllBytes(path)))
+            {
+                byte[] bytes = unit.ToArray();
+                if (((bytes[0] >> 1) & 63) < 32 && vcl++ % 5 == 3 && bytes.Length > 40)
+                {
+                    bytes[bytes.Length * 2 / 3] ^= 0x5A;
+                }
+
+                units.Add(bytes);
+            }
+
+            List<string> one = DecodeBroken(units, new HevcSequenceDecoder(SafetyLimits.Default, 1) { ConcealErrors = true });
+            List<string> chains = DecodeBroken(units, new HevcSequenceDecoder(SafetyLimits.Default, 8) { ConcealErrors = true, FrameThreads = 8, MaxFramesInFlight = 2 });
+            Assert.True(one.SequenceEqual(chains), $"{Path.GetFileName(path)}: {one.Count} frames on one thread, {chains.Count} with chains inside frames");
+        }
+    }
+
+    private static List<string> DecodeBroken(List<byte[]> units, HevcSequenceDecoder decoder)
+    {
+        List<string> md5s = [];
+        List<(HevcDpbPicture Picture, int Poc)> output = [];
+        void Take()
+        {
+            foreach ((HevcDpbPicture picture, _) in output)
+            {
+                picture.Picture.Progress?.WaitComplete();
+                md5s.Add(HevcDecodeTests.Md5(picture.Picture));
+                HevcSequenceDecoder.Release(picture);
+            }
+
+            output.Clear();
+        }
+
+        foreach (byte[] unit in units)
+        {
+            try
+            {
+                decoder.Send(HevcNal.Parse(unit), output, TestContext.Current.CancellationToken);
+            }
+            catch (CorruptDataException)
+            {
+                decoder.WaitForJobs();
+                md5s.Add("error");
+            }
+
+            Take();
+        }
+
+        decoder.Flush(output, TestContext.Current.CancellationToken);
+        Take();
+        decoder.Close();
+        return md5s;
     }
 }

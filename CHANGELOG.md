@@ -376,6 +376,15 @@ Variable subsets.
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
 - The HEVC encoder's SATD and forward transforms gained 128-bit vector forms too, so HEIC encoding no longer runs them on
   scalar code on Arm64 or on x86 without AVX2. The output is unchanged.
+- `HevcDecoderOptions.FrameThreads` (off by default) gives `HevcStreamDecoder` frame threads where
+  `EgamiContext.MaxParallelism` is above 1: up to 16 pictures decode at once on threads of the decoder's own (fewer for large
+  pictures), each waiting only for the rows of its references that its motion vectors reach, with the deblocking filter and
+  SAO following each picture's decoding row by row. The pictures are the same, bit for bit, on any number of threads. A picture
+  then comes out of `TryReceiveFrame` a few `Send` calls later, and damage that is not concealed, or a picture hash that does
+  not match, throws there. When only a few pictures fit, as at 4K, each also decodes its wavefront rows and tiles on several
+  threads. `HevcDecoderOptions.LowDelay` keeps frame threads off even so. Without the option nothing changes.
+- With `ConcealErrors`, the coding tree blocks a damaged picture does not decode are now mid-grey, rather than whatever the
+  picture's buffer held before, so a broken stream conceals the same way on any number of threads.
 
 ## Egami.Barcodes 1.1.0 (unreleased)
 
@@ -962,6 +971,16 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   times faster on 24 threads than on one (16.2 to 2.3 ms a frame). `VideoDecoderOptions.LowDelay` turns frame threads off, so
   each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
   no code of theirs was read.
+- **Frame threads (HEVC).** With `EgamiContext.MaxParallelism` above 1 the HEVC decoder decodes up to 16 pictures at once,
+  fewer at large sizes (picture buffers near 200 MB; at 4K, where three fit, each picture's wavefront rows and tiles also
+  decode on several threads): a picture's slices decode on a frame worker while the next pictures' headers are read, the
+  deblocking filter and SAO follow its decoding row by row, and a worker waits only for the rows of its reference pictures
+  that its motion vectors reach. The frames are the same, bit for bit, at any thread count, and come out in the same order;
+  damaged slice data in Throw mode is raised when its frame comes out, and Skip drops that frame. On 24 threads a
+  single-slice 1080p stream decodes about 4 times faster than on one (21.0 to 5.4 ms a frame), a wavefront 1080p stream
+  4 times (20.8 to 5.1 ms) and a wavefront 4K stream 3.6 times (65.5 to 18.3 ms), for about 0.6 to 0.9 GB more peak memory
+  at 1080p and 0.85 GB at 4K. `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Frame threading follows
+  the idea FFmpeg and dav1d document; no code of theirs was read.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
   that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
   runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and

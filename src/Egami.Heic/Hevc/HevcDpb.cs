@@ -45,6 +45,12 @@ internal sealed class HevcDpbPicture(HevcPicture picture, int poc, int id) : INa
     /// <summary>Gets or sets whether the picture was generated for a missing reference (8.3.3) rather than decoded.</summary>
     internal bool Generated { get; set; }
 
+    /// <summary>
+    /// Gets or sets the error a frame worker met decoding the picture: damaged slice data it concealed, raised when the picture
+    /// comes out unless errors are concealed. Read once the picture's progress is complete.
+    /// </summary>
+    internal Exception? Error { get; set; }
+
     /// <inheritdoc/>
     public bool IsReference => Marking != Unused;
 }

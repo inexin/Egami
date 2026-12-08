@@ -39,7 +39,21 @@ damaged keeps what decoded before the damage and comes out; with `Skip`, the def
 broken slice header or parameter set), frames are dropped up to the next IRAP picture; `Throw` throws. Decoding that starts
 in the middle of a stream waits for the next IRAP picture, and the leading pictures a CRA picture skips there are not output.
 
-Tiles, wavefront rows and slices decode on `EgamiContext.MaxParallelism` threads, and so do the deblocking filter and SAO.
+With `EgamiContext.MaxParallelism` above 1 (the default is the processor count) the decoder uses frame threads: it reads each
+picture's headers, reference picture set and lists on the calling thread and decodes the picture on a worker while it reads
+the next ones, up to 16 pictures at once (fewer at 4K, so the extra picture buffers stay near 200 MB). Each worker deblocks and
+applies SAO a few CTB rows behind its decoding, and a worker that predicts from a reference picture still being decoded waits
+until the rows its motion vectors reach are final, so the frames are the same, bit for bit, on any number of threads.
+At 4K, where only three pictures fit, each picture also decodes its wavefront rows and tiles on the threads the others leave.
+On a 24-thread PC a single-slice 1080p stream decodes about 4 times faster than on one thread (21.0 to 5.4 ms a frame), a
+wavefront 1080p stream 4 times (20.8 to 5.1 ms) and a wavefront 4K stream 3.6 times (65.5 to 18.3 ms), for about 0.6 to
+0.9 GB more peak memory at 1080p and 0.85 GB at 4K.
+
+A frame then comes out of `TryReceive` a few packets after it was sent. Damaged slice data a worker finds is known when its
+frame comes out: `Throw` raises it then and `Skip` drops that frame, while `Conceal` gives it as described above. Set `VideoDecoderOptions.LowDelay` to decode each frame before `Send` returns, for real-time playback and
+streaming: tiles, wavefront rows and slices then decode on `EgamiContext.MaxParallelism` threads, and so do the deblocking
+filter and SAO, as before frame threads. Egami.Heic's `HevcStreamDecoder` has frame threads only with
+`HevcDecoderOptions.FrameThreads`.
 
 ## Raw .h265 files
 

@@ -25,8 +25,19 @@ namespace Egami.Heic;
 /// <para>
 /// Decoding starts at an IRAP picture (IDR, CRA or BLA); leading pictures of a CRA or BLA picture that starts the stream are left
 /// out, as the specification says. Only the base layer of a layered stream (Dolby Vision's enhancement layer, MV-HEVC) decodes.
-/// The decoder decodes a picture's tiles and wavefront rows on up to <see cref="EgamiContext.MaxParallelism"/> threads and checks
-/// its size against the context's <see cref="EgamiContext.Limits"/>. An instance is not thread-safe.
+/// The decoder checks each picture's size against the context's <see cref="EgamiContext.Limits"/>. An instance is not
+/// thread-safe.
+/// </para>
+/// <para>
+/// With <see cref="HevcDecoderOptions.FrameThreads"/>, where <see cref="EgamiContext.MaxParallelism"/> is above 1, the decoder has
+/// frame threads: it decodes up to 16 pictures at once
+/// (fewer for large pictures) on threads of its own, each as soon as the rows its motion vectors reach in its references are
+/// done. A picture then comes out of <see cref="TryReceiveFrame"/> once it is whole, a few calls to <see cref="Send"/> later, or
+/// at <see cref="Flush"/>; the pictures are the same as on one thread. Damaged slice data that <see cref="HevcDecoderOptions.ConcealErrors"/>
+/// does not conceal is then raised by <see cref="TryReceiveFrame"/> when its picture comes out, and so is a picture hash that does
+/// not match. Without frame threads (the default), with <see cref="HevcDecoderOptions.LowDelay"/>, or on one thread, each picture
+/// decodes in <see cref="Send"/>, its tiles and wavefront rows on up to <see cref="EgamiContext.MaxParallelism"/> threads, comes
+/// out as soon as the stream's order allows, and <see cref="Send"/> throws for its damage.
 /// </para>
 /// </remarks>
 /// <example>
@@ -52,7 +63,11 @@ public sealed class HevcStreamDecoder : IDisposable
     {
         _options = options ?? HevcDecoderOptions.Default;
         EgamiContext c = context ?? EgamiContext.Default;
-        _decoder = new HevcSequenceDecoder(c.Limits, Math.Max(1, c.MaxParallelism)) { ConcealErrors = _options.ConcealErrors };
+        _decoder = new HevcSequenceDecoder(c.Limits, Math.Max(1, c.MaxParallelism))
+        {
+            ConcealErrors = _options.ConcealErrors,
+            FrameThreads = _options.FrameThreads ? HevcSequenceDecoder.DefaultFrameThreads(c.MaxParallelism, _options.LowDelay) : 0,
+        };
     }
 
     /// <summary>Copies 8-bit samples from 16-bit storage into bytes.</summary>
@@ -85,7 +100,8 @@ public sealed class HevcStreamDecoder : IDisposable
     }
 
     /// <summary>Gets the information of the next frame <see cref="TryReceiveFrame"/> gives, to size its raster, or null when there is none.</summary>
-    public HevcFrameInfo? NextFrame => _frames.TryPeek(out (HevcDpbPicture Picture, int Poc) next) ? Info(next.Picture) : null;
+    /// <remarks>With frame threads it is null while the next picture still decodes.</remarks>
+    public HevcFrameInfo? NextFrame => _frames.TryPeek(out (HevcDpbPicture Picture, int Poc) next) && Whole(next.Picture) ? Info(next.Picture) : null;
 
     /// <summary>
     /// Takes an MP4 or Matroska codec configuration record (hvcC, ISO/IEC 14496-15 8.3.3): its parameter sets, and the size of
@@ -152,14 +168,24 @@ public sealed class HevcStreamDecoder : IDisposable
 
         data.CopyTo(_input);
         ReadOnlyMemory<byte> copy = _input.AsMemory(0, data.Length);
-        List<ReadOnlyMemory<byte>> units = _lengthSize == 0 ? NalFraming.SplitAnnexB(copy) : NalFraming.SplitLengthPrefixed(copy, _lengthSize);
-        foreach (ReadOnlyMemory<byte> unit in units)
+        try
         {
-            Take(HevcNal.Parse(unit.Span));
+            List<ReadOnlyMemory<byte>> units = _lengthSize == 0 ? NalFraming.SplitAnnexB(copy) : NalFraming.SplitLengthPrefixed(copy, _lengthSize);
+            foreach (ReadOnlyMemory<byte> unit in units)
+            {
+                Take(HevcNal.Parse(unit.Span));
+            }
+        }
+        catch (CorruptDataException)
+        {
+            // With frame threads, the pictures already out are whole when the error is seen, as on one thread, so a caller that
+            // takes them and starts again gets the same frames.
+            _decoder.WaitForJobs();
+            throw;
         }
     }
 
-    /// <summary>Ends the stream: the last picture completes and every picture still waiting comes out.</summary>
+    /// <summary>Ends the stream: the last picture completes and every picture still waiting comes out, with frame threads once they are decoded.</summary>
     public void Flush()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -176,14 +202,33 @@ public sealed class HevcStreamDecoder : IDisposable
     /// <param name="info">What the frame was.</param>
     /// <returns>True when a frame was copied; false when none is ready.</returns>
     /// <exception cref="ArgumentException"><paramref name="destination"/> does not match the frame.</exception>
+    /// <exception cref="CorruptDataException">
+    /// With frame threads, the picture's slice data is damaged and errors are not concealed, or it does not match its decoded
+    /// picture hash: the picture is dropped, and the next call goes on with the one after it.
+    /// </exception>
     public bool TryReceiveFrame(YuvRaster destination, out HevcFrameInfo info)
     {
         ArgumentNullException.ThrowIfNull(destination);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_frames.TryPeek(out (HevcDpbPicture Picture, int Poc) next))
+        if (!_frames.TryPeek(out (HevcDpbPicture Picture, int Poc) next) || !Whole(next.Picture))
         {
             info = default;
             return false;
+        }
+
+        if (next.Picture.Picture.Progress is not null)
+        {
+            // Decoded on a frame worker: its damage and its hash are known now.
+            Exception? error = next.Picture.Error is { } e && (!_options.ConcealErrors || e is not CorruptDataException) ? e
+                : _options.CheckPictureHashes && next.Picture.Hash is { } hash && !HevcDecoder.Matches(next.Picture.Picture, hash)
+                    ? HevcErrors.Corrupt($"The picture with order count {next.Poc} does not match its decoded picture hash.")
+                    : null;
+            if (error is not null)
+            {
+                _frames.Dequeue();
+                HevcSequenceDecoder.Release(next.Picture);
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+            }
         }
 
         info = Info(next.Picture);
@@ -252,6 +297,7 @@ public sealed class HevcStreamDecoder : IDisposable
     public void Reset()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _decoder.WaitForJobs();
         _frames.Clear();
         _output.Clear();
         _decoder.Reset();
@@ -264,6 +310,7 @@ public sealed class HevcStreamDecoder : IDisposable
         {
             _frames.Clear();
             _decoder.Reset();
+            _decoder.Close();
             _disposed = true;
         }
     }
@@ -274,11 +321,15 @@ public sealed class HevcStreamDecoder : IDisposable
         Collect();
     }
 
+    /// <summary>Gets whether a picture is decoded: on the caller's thread, or by a frame worker that has finished it.</summary>
+    private static bool Whole(HevcDpbPicture picture) => picture.Picture.Progress is not { IsComplete: false };
+
     private void Collect()
     {
         foreach ((HevcDpbPicture picture, int poc) in _output)
         {
-            if (_options.CheckPictureHashes && picture.Hash is { } hash && !HevcDecoder.Matches(picture.Picture, hash))
+            // With frame threads the picture may still be decoding; TryReceiveFrame checks it once it is whole.
+            if (_options.CheckPictureHashes && picture.Picture.Progress is null && picture.Hash is { } hash && !HevcDecoder.Matches(picture.Picture, hash))
             {
                 throw HevcErrors.Corrupt($"The picture with order count {poc} does not match its decoded picture hash.");
             }
@@ -321,6 +372,22 @@ public sealed record HevcDecoderOptions
     /// picture that does not match throws <see cref="CorruptDataException"/>. Defaults to false.
     /// </summary>
     public bool CheckPictureHashes { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the decoder uses frame threads where <see cref="EgamiContext.MaxParallelism"/> is above 1:
+    /// several pictures decode at once on threads of their own, so a picture comes out of
+    /// <see cref="HevcStreamDecoder.TryReceiveFrame"/> a few access units later, and damage that is not concealed, or a picture
+    /// hash that does not match, throws there rather than from <see cref="HevcStreamDecoder.Send"/>. The pictures are the same
+    /// either way. Defaults to false; Egami.Video's HEVC decoder turns it on.
+    /// </summary>
+    public bool FrameThreads { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether each picture decodes as soon as its access unit is complete and comes out as soon as the
+    /// stream's order allows, even with <see cref="FrameThreads"/>: frame threads are then off, and tiles and wavefront rows still
+    /// decode in parallel. The pictures are the same either way. Defaults to false.
+    /// </summary>
+    public bool LowDelay { get; init; }
 }
 
 /// <summary>What an HEVC picture's coded slice NAL units are (nal_unit_type, H.265 Table 7-1).</summary>

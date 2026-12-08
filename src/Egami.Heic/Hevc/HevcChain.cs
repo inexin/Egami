@@ -134,6 +134,30 @@ internal sealed class HevcChainSet(List<HevcChain> chains, int parallelism, Canc
     internal bool Shared => Parallelism > 1 && Chains.Count > 1;
 
     /// <summary>
+    /// Gets or sets what runs after each coding tree block (its address in raster scan), on the thread that decoded it: a frame
+    /// worker filters and publishes rows behind the decoding.
+    /// </summary>
+    internal Action<int>? CtbDecoded { get; init; }
+
+    /// <summary>
+    /// Gets how many coding tree blocks were decoded. When the chains decode one after another, these are the first ones in
+    /// tile-scan order.
+    /// </summary>
+    internal int Decoded
+    {
+        get
+        {
+            int count = 0;
+            foreach (HevcChain chain in Chains)
+            {
+                count += chain.Progress;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>
     /// Decodes every chain into the picture. Threads take chains in tile-scan order, so a chain only ever waits for one a running
     /// thread has already taken; the output does not depend on the number of threads.
     /// </summary>

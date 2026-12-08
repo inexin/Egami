@@ -78,6 +78,19 @@ public sealed class DecodeTests
 
     [Theory]
     [MemberData(nameof(Clips))]
+    public void FrameThreadsGiveTheSameFrames(string clip)
+    {
+        // Frame threads at 2, 8 and 24 threads, and 24 threads with low delay (tiles and wavefronts only), each frame as FFmpeg's.
+        foreach ((int threads, bool lowDelay) in new[] { (2, false), (8, false), (24, false), (24, true) })
+        {
+            using FileStream stream = File.OpenRead(PathOf(clip + ".h265"));
+            using IDemuxer demuxer = HevcFormat.Instance.OpenDemuxer(stream, MediaContext.Default, leaveOpen: true);
+            Check(clip, demuxer, threads, lowDelay);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
     public void PicturesMatchTheirHashes(string clip)
     {
         using heic::Egami.Heic.HevcStreamDecoder decoder = new(new heic::Egami.Heic.HevcDecoderOptions { CheckPictureHashes = true });
@@ -245,7 +258,7 @@ public sealed class DecodeTests
         return frames;
     }
 
-    private static void Check(string clip, IDemuxer demuxer, int threads)
+    private static void Check(string clip, IDemuxer demuxer, int threads, bool lowDelay = false)
     {
         using JsonDocument json = JsonDocument.Parse(File.ReadAllText(PathOf(clip + ".frames.json")));
         string[] expected = [.. json.RootElement.GetProperty("md5").EnumerateArray().Select(e => e.GetString()!)];
@@ -253,7 +266,7 @@ public sealed class DecodeTests
         VideoTrackInfo track = demuxer.Info.VideoTrack!;
         Assert.Equal((width, height), (track.Width, track.Height));
         MediaContext context = MediaContext.Default.WithHevc() with { Egami = EgamiContext.Default with { MaxParallelism = threads } };
-        using IVideoDecoder decoder = HevcCodec.Instance.CreateDecoder(track, null, context);
+        using IVideoDecoder decoder = HevcCodec.Instance.CreateDecoder(track, new VideoDecoderOptions { LowDelay = lowDelay }, context);
         List<string> actual = [];
         List<MediaTime> times = [];
         while (demuxer.ReadPacket() is { } packet)
@@ -271,7 +284,7 @@ public sealed class DecodeTests
         Assert.Equal(expected.Length, actual.Count);
         for (int i = 0; i < expected.Length; i++)
         {
-            Assert.True(expected[i] == actual[i], $"{clip}: frame {i} of {expected.Length} differs from FFmpeg's.");
+            Assert.True(expected[i] == actual[i], $"{clip}: frame {i} of {expected.Length} differs from FFmpeg's on {threads} threads{(lowDelay ? " with low delay" : "")}.");
         }
 
         for (int i = 1; i < times.Count; i++)
