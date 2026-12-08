@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Egami.FrameThreads;
 using Egami.Video.Codecs.Vp9;
 using Egami.Video.Containers;
 
@@ -142,11 +143,22 @@ internal static class Vp9Corpus
         return Convert.ToHexStringLower(md5.GetHashAndReset());
     }
 
-    /// <summary>Decodes a file with the VP9 core on up to <paramref name="threads"/> threads and returns the MD5 of every frame its packets show.</summary>
-    public static List<string> ShownMd5s(string path, Action<object, byte[]>? frameDecoded = null, int threads = 1)
+    /// <summary>
+    /// Decodes a file with the VP9 core on up to <paramref name="threads"/> threads and returns the MD5 of every frame its packets
+    /// show; with <paramref name="frameThreads"/> above 1, frames are rebuilt on that many frame workers (at most
+    /// <paramref name="maxInFlight"/> at once when set), and each shown frame is hashed once it is done.
+    /// </summary>
+    public static List<string> ShownMd5s(string path, Action<object, byte[]>? frameDecoded = null, int threads = 1, int frameThreads = 0, int maxInFlight = 0)
     {
         List<string> md5s = [];
-        using Vp9StreamDecoder decoder = new(EgamiContext.Default.Memory) { FrameDecoded = frameDecoded, MaxParallelism = threads };
+        using Vp9StreamDecoder decoder = new(EgamiContext.Default.Memory)
+        {
+            FrameDecoded = frameDecoded,
+            MaxParallelism = threads,
+            FrameThreads = frameThreads,
+            MaxFramesInFlight = maxInFlight,
+        };
+        Queue<(object Frame, FrameProgress? Progress, Action Release)> waiting = new();
         foreach (byte[] packet in Packets(path))
         {
             try
@@ -160,12 +172,32 @@ internal static class Vp9Corpus
 
             if (!decoder.NeedsResync && (decoder.Shown8 ?? (object?)decoder.Shown16) is { } shown)
             {
-                md5s.Add(Md5(shown));
+                // With frame threads the frame may still be rebuilding: it is hashed once it is done, in order.
+                waiting.Enqueue((shown, decoder.Shown8?.Progress ?? decoder.Shown16?.Progress, decoder.HoldShown()));
+            }
+
+            while (waiting.TryPeek(out (object Frame, FrameProgress? Progress, Action Release) next) && next.Progress is not { IsComplete: false })
+            {
+                waiting.Dequeue();
+                md5s.Add(Md5(next.Frame));
+                next.Release();
             }
         }
 
+        decoder.WaitForFrames();
+        while (waiting.TryDequeue(out (object Frame, FrameProgress? Progress, Action Release) next))
+        {
+            md5s.Add(Md5(next.Frame));
+            next.Release();
+        }
+
+        PeakInFlight = decoder.PeakInFlight;
         return md5s;
     }
+
+    /// <summary>Gets the most frames the last <see cref="ShownMd5s"/> on this thread had in flight at once.</summary>
+    [field: ThreadStatic]
+    public static int PeakInFlight { get; private set; }
 
     public static string FirstDifference(IReadOnlyList<string> expected, IReadOnlyList<string> actual)
     {

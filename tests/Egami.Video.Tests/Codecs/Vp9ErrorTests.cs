@@ -1,5 +1,6 @@
 using Egami.Pixels;
 using Egami.Video.Codecs;
+using Egami.Video.Codecs.Vp9;
 using Egami.Video.Containers;
 
 namespace Egami.Video.Tests.Codecs;
@@ -126,6 +127,103 @@ public class Vp9ErrorTests
         int count = reader.ReadFrames().Select(f => { f.Dispose(); return 0; }).Count();
         Assert.Equal(("Vp9.CorruptFrame", 5), Assert.Single(reported).Pipe(d => (d.Id, d.Frame)));
         Assert.True(count is >= 5 and < 20, $"{count} frames");
+    }
+
+    [Theory]
+    [InlineData(DecodeErrorMode.Throw)]
+    [InlineData(DecodeErrorMode.Skip)]
+    [InlineData(DecodeErrorMode.Conceal)]
+    public void ABrokenHiddenFrameIsHandledTheSameOnAnyNumberOfThreads(DecodeErrorMode mode)
+    {
+        // Packet 6's superframe split in two: its hidden frame alone, cut short, then its shown frame; and a broken shown frame
+        // at 13. With frame threads the frames are parsed in Send, so the errors come in the same places as on one thread.
+        byte[] file = Build(packets =>
+        {
+            Span<int> sizes = stackalloc int[8];
+            Assert.Equal(2, Vp9StreamDecoder.ParseSuperframeIndex(packets[6], sizes));
+            byte[] hidden = packets[6][..sizes[0]], shown = packets[6][sizes[0]..(sizes[0] + sizes[1])];
+            Assert.True(Vp9Superframe.IsLoneHiddenFrame(hidden));
+            packets[6] = hidden[..(hidden.Length / 2)];
+            packets.Insert(7, shown);
+            packets[13] = packets[13][..(packets[13].Length / 2)];
+        });
+        Outcome inline = Decode(file, mode, 1, lowDelay: false, maxInFlight: null);
+        foreach ((int threads, bool lowDelay, int? maxInFlight) in (ReadOnlySpan<(int, bool, int?)>)[(2, false, null), (8, false, null), (24, false, null), (8, true, null), (8, false, 2)])
+        {
+            Outcome threaded = Decode(file, mode, threads, lowDelay, maxInFlight);
+            Assert.Equal(inline.Frames, threaded.Frames);
+            Assert.Equal(inline.Error, threaded.Error);
+            Assert.Equal(inline.Reported, threaded.Reported);
+        }
+
+        switch (mode)
+        {
+            case DecodeErrorMode.Throw:
+                Assert.True(inline.Error);
+                Assert.Equal([0, 1, 2, 3, 4, 5], inline.Frames.Select(f => f.Index));
+                break;
+            case DecodeErrorMode.Skip:
+                Assert.Equal([("Vp9.CorruptFrame", 6), ("Vp9.CorruptFrame", 13)], inline.Reported);
+                Assert.Equal([0, 1, 2, 3, 4, 5, 11, 12, .. Enumerable.Range(16, 9)], inline.Frames.Select(f => f.Index));
+                break;
+            default:
+                Assert.Equal([("Vp9.CorruptFrame", 6), ("Vp9.CorruptFrame", 13)], inline.Reported);
+                Assert.Equal([.. Enumerable.Range(0, 6), .. Enumerable.Range(7, 18)], inline.Frames.Select(f => f.Index));
+                break;
+        }
+    }
+
+    /// <summary>Decodes a file packet by packet on <paramref name="threads"/> threads: its frames with their packet index, whether it threw, and what was reported.</summary>
+    private static Outcome Decode(byte[] file, DecodeErrorMode mode, int threads, bool lowDelay, int? maxInFlight)
+    {
+        List<(string Id, int? Frame)> reported = [];
+        EgamiContext egami = EgamiContext.Default with { MaxParallelism = threads, Diagnostics = d => reported.Add((d.Id, d.Frame)) };
+        MediaContext context = MediaContext.Default with { Egami = egami };
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(file), context);
+        VideoDecoderOptions options = new() { Errors = mode, LowDelay = lowDelay, MaxFramesInFlight = maxInFlight };
+        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, options, context);
+        Rational timeBase = demuxer.Info.VideoTrack!.TimeBase;
+        List<(int Index, string Md5)> frames = [];
+        void Take()
+        {
+            while (decoder.TryReceive(out YuvVideoFrame? frame))
+            {
+                using (frame)
+                {
+                    frames.Add(((int)frame.Timestamp.Rescale(timeBase).Ticks, Vp9Tests.Md5(frame.Raster)));
+                }
+            }
+        }
+
+        try
+        {
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    decoder.Send(packet);
+                }
+
+                Take();
+            }
+
+            decoder.Flush();
+            Take();
+        }
+        catch (CorruptDataException) when (mode == DecodeErrorMode.Throw)
+        {
+            Take();
+            return new Outcome(frames, true, reported);
+        }
+
+        return new Outcome(frames, false, reported);
+    }
+
+    private sealed record Outcome(List<(int Index, string Md5)> Frames, bool Error, List<(string Id, int? Frame)> Reported)
+    {
+        public bool Equals(Outcome? other) => other is not null && Frames.SequenceEqual(other.Frames) && Error == other.Error && Reported.SequenceEqual(other.Reported);
+
+        public override int GetHashCode() => Frames.Count;
     }
 
     private static YuvRaster<byte> Gray(int width, int height)

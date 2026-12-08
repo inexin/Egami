@@ -14,6 +14,20 @@ internal sealed class Vp9StreamDecoder : IDisposable
     /// <summary>Gets the most threads a frame decodes on: its tile columns, then its loop filter rows.</summary>
     public int MaxParallelism { get; init; } = 1;
 
+    /// <summary>
+    /// Gets how many frame workers rebuild frames while the next ones are parsed (frame threads); 0 or 1, the default, decodes
+    /// each frame whole in <see cref="Decode"/>. With frame threads a shown frame may still be rebuilding when <see cref="Decode"/>
+    /// returns: <see cref="HoldShown"/> keeps it, and its <see cref="Vp9Frame{T}.Progress"/> says when it is done. Errors are
+    /// found in <see cref="Decode"/> either way.
+    /// </summary>
+    public int FrameThreads { get; init; }
+
+    /// <summary>Gets the most frames in flight with frame threads; 0 lets the decoder choose.</summary>
+    public int MaxFramesInFlight { get; init; }
+
+    /// <summary>Gets the most frames that were in flight at once, for tests.</summary>
+    internal int PeakInFlight => Math.Max(_core8?.PeakInFlight ?? 0, _core16?.PeakInFlight ?? 0);
+
     /// <summary>Gets how many frame buffers the decoder holds (both cores, when the bit depth changed).</summary>
     internal int FrameBuffers => (_core8?.FrameBuffers ?? 0) + (_core16?.FrameBuffers ?? 0);
 
@@ -176,7 +190,14 @@ internal sealed class Vp9StreamDecoder : IDisposable
                 _core8 = null;
             }
 
-            _core16 ??= new Vp9Decoder<ushort>(_memory) { MaxParallelism = MaxParallelism, Limits = Limits, FrameDecoded = (f, p) => FrameDecoded?.Invoke(f, p) };
+            _core16 ??= new Vp9Decoder<ushort>(_memory)
+            {
+                MaxParallelism = MaxParallelism,
+                Limits = Limits,
+                FrameThreads = FrameThreads,
+                MaxFramesInFlight = MaxFramesInFlight,
+                FrameDecoded = FrameDecoded is null ? null : (f, p) => FrameDecoded?.Invoke(f, p),
+            };
             int used = _core16.DecodeFrame(frame, out Vp9FrameResult result);
             Headers.Add(result.Header);
             shown = result.Shown;
@@ -192,7 +213,14 @@ internal sealed class Vp9StreamDecoder : IDisposable
                 _core16 = null;
             }
 
-            _core8 ??= new Vp9Decoder<byte>(_memory) { MaxParallelism = MaxParallelism, Limits = Limits, FrameDecoded = (f, p) => FrameDecoded?.Invoke(f, p) };
+            _core8 ??= new Vp9Decoder<byte>(_memory)
+            {
+                MaxParallelism = MaxParallelism,
+                Limits = Limits,
+                FrameThreads = FrameThreads,
+                MaxFramesInFlight = MaxFramesInFlight,
+                FrameDecoded = FrameDecoded is null ? null : (f, p) => FrameDecoded?.Invoke(f, p),
+            };
             int used = _core8.DecodeFrame(frame, out Vp9FrameResult result);
             Headers.Add(result.Header);
             shown = result.Shown;
@@ -200,6 +228,32 @@ internal sealed class Vp9StreamDecoder : IDisposable
             Shown16 = null;
             return used;
         }
+    }
+
+    /// <summary>
+    /// Holds the frame the last packet shows (<see cref="Shown8"/> or <see cref="Shown16"/>), which with frame threads may still be
+    /// rebuilding, so its buffer is not reused; the returned action lets go of it, after the decoder is disposed too.
+    /// </summary>
+    public Action HoldShown()
+    {
+        if (Shown8 is { } f8)
+        {
+            Vp9Decoder<byte> core = _core8!;
+            Vp9Decoder<byte>.Hold(f8);
+            return () => core.Unhold(f8);
+        }
+
+        Vp9Frame<ushort> f16 = Shown16 ?? throw new InvalidOperationException("The last packet shows no frame.");
+        Vp9Decoder<ushort> core16 = _core16!;
+        Vp9Decoder<ushort>.Hold(f16);
+        return () => core16.Unhold(f16);
+    }
+
+    /// <summary>Waits until every frame in flight is rebuilt.</summary>
+    public void WaitForFrames()
+    {
+        _core8?.WaitForFrames();
+        _core16?.WaitForFrames();
     }
 
     /// <summary>Drops every reference, for a seek: decoding starts again at the next keyframe or intra-only frame.</summary>

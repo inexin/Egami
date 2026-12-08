@@ -1077,7 +1077,7 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
   each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
   was read.
-- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264 and HEVC decoders decode at once with frame threads,
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC and VP9 decoders decode at once with frame threads,
   and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
   frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
 - **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
@@ -1088,6 +1088,17 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   times faster on 24 threads than on one. Egami.Video built against the released Egami (`UseReleasedDependencies`) has no
   VP8 frame threads until it is packed on an Egami release that has `Vp8DecoderOptions`; until then it decodes each frame
   before `Send` returns, as before.
+- **VP9 frame threads**: the VP9 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
+  `VideoDecoderOptions.LowDelay` is set, `MaxFramesInFlight` is 1 or the stream has WebM alpha. Each frame's header, modes and
+  coefficients are read on the caller's thread, where the probability adaptation the next frame needs happens (tile columns
+  still in parallel), and its prediction, reconstruction and loop filter run on a frame worker, which waits only for the rows
+  of its reference frames, scaled ones included, that its motion vectors reach. Up to 16 frames are in flight, fewer at large
+  sizes so their buffers stay near 200 MB. The frames are the same, bit for bit, at any thread count, and come out in the same
+  order; damaged data in a hidden frame is raised, skipped or concealed in its turn, as on one thread. A 1080p stream with four
+  tile columns decodes about 4.7 times faster on 24 threads than on one (25.9 to 5.5 ms a frame), where tile columns alone gave 8.4 ms,
+  and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
+  bounded by reading on one thread.
+  The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
   that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
   runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and

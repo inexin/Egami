@@ -42,6 +42,12 @@
     <Compile Include="..\Shared\Simd\*.cs" Link="Shared\Simd\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The frame threads the video decoders share (V10): VP9's, and Egami.Video.H264's and Egami.Video.Hevc's through
+       InternalsVisibleTo, so the three use one copy. Compiled in as internal source. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\FrameThreads\*.cs" Link="Shared\FrameThreads\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Video.Tests" />
     <InternalsVisibleTo Include="Egami.Video.Benchmarks" />

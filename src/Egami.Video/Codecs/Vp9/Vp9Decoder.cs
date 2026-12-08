@@ -1,5 +1,6 @@
 using System.Numerics;
 
+using Egami.FrameThreads;
 
 namespace Egami.Video.Codecs.Vp9;
 
@@ -74,6 +75,8 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
     // Block data for the whole frame.
     private Vp9ModeInfo[] _mi = [];
     private int[] _miGrid = [];
+    private int _miWidth;
+    private int _miHeight;
     private byte[] _segMapCurrent = [];
     private byte[] _segMapLast = [];
     private Vp9MvRef[] _mvsCurrent = [];
@@ -131,7 +134,11 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
     /// ended, which matters for packets that hold several frames without a superframe index.
     /// </summary>
     /// <exception cref="CorruptDataException">The frame cannot be decoded.</exception>
-    public int DecodeFrame(ReadOnlySpan<byte> data, out Vp9FrameResult result)
+    public int DecodeFrame(ReadOnlySpan<byte> data, out Vp9FrameResult result) =>
+        FrameThreads > 1 ? DecodeFrameThreaded(data, out result) : DecodeFrameHere(data, out result);
+
+    /// <summary>Decodes one frame on this decoder: whole, or with <see cref="_parseOnly"/> only its parse pass.</summary>
+    private int DecodeFrameHere(ReadOnlySpan<byte> data, out Vp9FrameResult result)
     {
         if (_data.Length < data.Length + 8)
         {
@@ -224,6 +231,28 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
         current.RenderWidth = h.RenderWidth;
         current.RenderHeight = h.RenderHeight;
         _current = current;
+        if (_parseOnly)
+        {
+            // Its rows become final on a frame worker; nothing reads the frame before it is in a slot.
+            current.Progress ??= new FrameProgress();
+            current.Progress.Reset(h.Height, 0);
+        }
+
+        try
+        {
+            return DecodeCurrent(h, data, current);
+        }
+        catch
+        {
+            // As a frame that failed never reaches a slot, its buffer is free again.
+            current.Progress?.Release();
+            Release(current);
+            throw;
+        }
+    }
+
+    private int DecodeCurrent(Vp9FrameHeader h, ReadOnlySpan<byte> data, Vp9Frame<T> current)
+    {
         if (h.FrameIsIntraOnly || h.ErrorResilientMode)
         {
             SetupPastIndependence(h);
@@ -285,7 +314,11 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
         }
 
         FrameToShow = h.ShowFrame ? current : null;
-        FrameDecoded?.Invoke(current, _fc.P);
+        if (!_parseOnly)
+        {
+            FrameDecoded?.Invoke(current, _fc.P);
+        }
+
         _lastShowFrame = h.ShowFrame;
         if (_segEnabled)
         {
@@ -295,12 +328,22 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
         (_mvsCurrent, _mvsPrevious) = (_mvsPrevious, _mvsCurrent);
         _lastWidth = _width;
         _lastHeight = _height;
-        Release(current);
+        if (_parseOnly)
+        {
+            // The rebuild pass holds the frame and the references it predicts from until it is done.
+            _rebuildPending = true;
+        }
+        else
+        {
+            Release(current);
+        }
+
         return end;
     }
 
     public void Reset()
     {
+        RetireFinished();
         for (int i = 0; i < 8; i++)
         {
             Release(_slots[i]);
@@ -317,13 +360,29 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CloseFrameThreads();
+        _disposed = true;
+        for (int i = 0; i < 8; i++)
+        {
+            Release(_slots[i]);
+            _slots[i] = null;
+        }
+
+        // A frame a caller still holds (Hold) is freed when it lets go of it.
         foreach (Vp9Frame<T> f in _pool)
         {
-            f.Dispose();
+            if (f.RefCount <= 0)
+            {
+                f.Dispose();
+            }
         }
 
         _pool.Clear();
-        Array.Clear(_slots);
     }
 
     private void ApplyColorConfig(Vp9FrameHeader h)
@@ -397,19 +456,31 @@ internal sealed partial class Vp9Decoder<T> : IDisposable
     private void ResizeContextBuffers(int width, int height)
     {
         int miRows = (height + 7) >> 3, miCols = (width + 7) >> 3;
-        if (width != _width || height != _height || _mi.Length == 0)
+        int size = miRows * miCols;
+        bool resized = width != _width || height != _height || _segMapCurrent.Length == 0;
+
+        // The mode info is this decoder's own; with frame threads each frame in flight has its own decoder (lane).
+        if (_mi.Length < size)
         {
-            int size = miRows * miCols;
-            if (_mi.Length < size)
+            _mi = new Vp9ModeInfo[size];
+            _miGrid = new int[size];
+        }
+        else if (resized || width != _miWidth || height != _miHeight)
+        {
+            Array.Clear(_miGrid);
+        }
+
+        _miWidth = width;
+        _miHeight = height;
+        if (resized)
+        {
+            if (_segMapCurrent.Length < size)
             {
-                _mi = new Vp9ModeInfo[size];
-                _miGrid = new int[size];
                 _segMapCurrent = new byte[size];
                 _segMapLast = new byte[size];
             }
             else
             {
-                Array.Clear(_miGrid);
                 Array.Clear(_segMapLast);
             }
 

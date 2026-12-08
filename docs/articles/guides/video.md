@@ -363,7 +363,8 @@ way (in `MediaContext.TempDirectory` when it is set), deleted after. The caller 
 
 A `MediaContext` holds the containers and codecs, the Egami context (memory, threads, safety limits), the `MediaLimits` for
 files from outside (packet, header and index sizes, tracks, nesting) and a handler for `MediaWarning`s: what a reader
-recovered from. VP9 decodes tile columns and loop filter rows on up to `MaxParallelism` threads.
+recovered from. VP9 decodes several frames at once on up to `MaxParallelism` threads, and tile columns and loop filter rows within each;
+`VideoDecoderOptions.LowDelay` or a `MaxFramesInFlight` of 1 keeps it to one frame at a time.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-limits)]
 

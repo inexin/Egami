@@ -94,9 +94,19 @@ internal sealed partial class Vp9Decoder<T>
             }
 
             Array.Clear(_leftPartition);
+            if (_d._parseOnly)
+            {
+                _rowStart[miRow >> 3] = _blockCount;
+            }
+
             for (int miCol = MiColStart; miCol < MiColEnd; miCol += 8)
             {
                 DecodePartition(miRow, miCol, Vp9Tables.Block64x64, 4);
+            }
+
+            if (_d._parseOnly)
+            {
+                _rowEnd[miRow >> 3] = _blockCount;
             }
 
             if (_r.HasError)
@@ -202,6 +212,12 @@ internal sealed partial class Vp9Decoder<T>
         private void DecodeBlock(int miRow, int miCol, int bsize, int bwl, int bhl)
         {
             Vp9Decoder<T> d = _d;
+            if (d._parseOnly)
+            {
+                ParseBlock(miRow, miCol, bsize, bwl, bhl);
+                return;
+            }
+
             int bw = 1 << (bwl - 1), bh = 1 << (bhl - 1);
             int xMis = Math.Min(bw, d._miCols - miCol), yMis = Math.Min(bh, d._miRows - miRow);
             int cols = d._miCols;
