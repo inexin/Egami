@@ -89,6 +89,9 @@ internal sealed class FfmpegLine
 
     public string? SegmentTimes { get; set; }
 
+    /// <summary>Gets the HLS muxer's options (-hls_time, -hls_flags and the like, and -master_pl_name), by name.</summary>
+    public Dictionary<string, string> Hls { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Gets the MP4 muxer flags of -movflags, such as frag_keyframe and empty_moov.</summary>
     public List<string> MovFlags { get; } = [];
 
@@ -193,6 +196,7 @@ internal sealed class FfmpegLine
                 case "-lavfi" or "-filter_complex": line.ComplexFilter = Next(); break;
                 case "-segment_time": line.SegmentTime = Next(); break;
                 case "-segment_times": line.SegmentTimes = Next(); break;
+                case "-hls_time" or "-hls_list_size" or "-hls_playlist_type" or "-hls_flags" or "-hls_key_info_file" or "-hls_enc" or "-hls_segment_type" or "-master_pl_name": line.Hls[name] = Next(); break;
                 case "-movflags": line.MovFlags.AddRange(Next().Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
                 case "-frag_duration": line.FragmentDuration = Next(); break;
                 case "-timecode": line.Timecode = Next(); break;

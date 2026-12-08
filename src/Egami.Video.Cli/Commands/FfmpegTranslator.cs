@@ -107,7 +107,7 @@ internal static class FfmpegTranslator
         }
         string? format = OutputFormat(line.Format, output);
         List<string> outputWords = ["-o", output];
-        if (format is not null && format is not ("image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng"))
+        if (format is not null && format is not ("image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" or "hls"))
         {
             outputWords.AddRange(["--format", format]);
         }
@@ -189,6 +189,16 @@ internal static class FfmpegTranslator
         {
             RequireCopy(line, "concat");
             return [["concat", .. ConcatList(session, first.Path), .. outputWords, .. common]];
+        }
+
+        if (line.Format == "hls" || (line.Format is null && output.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)))
+        {
+            return [Hls(line, session, input, output, common)];
+        }
+
+        if (line.Hls.Count > 0)
+        {
+            throw new UsageException($"ffmpeg option {line.Hls.Keys.First()} goes with -f hls.");
         }
 
         if (line.Format == "segment")
@@ -1353,6 +1363,84 @@ internal static class FfmpegTranslator
         }
     }
 
+    /// <summary>
+    /// <c>-f hls</c>: <c>segment --hls</c> into the output's folder, with the multivariant playlist under the output's name (or
+    /// -master_pl_name). ffmpeg's default is a live playlist of 5 segments of 2 seconds; the segments are always fMP4 (CMAF).
+    /// </summary>
+    private static string[] Hls(FfmpegLine line, VideoSession session, string input, string output, List<string> common)
+    {
+        RequireCopy(line, "the hls muxer");
+        if (output == "-")
+        {
+            throw new UsageException("ffmpeg -f hls writes a folder of files, not pipe:.");
+        }
+
+        Dictionary<string, string> hls = line.Hls;
+        string folder = System.IO.Path.GetDirectoryName(output) is { Length: > 0 } d ? d : ".";
+        string master = hls.TryGetValue("-master_pl_name", out string? named) ? named : System.IO.Path.GetFileName(output);
+        List<string> words = ["segment", input, "--hls", "-o", folder + "/", "--master", master, .. Streams(line), .. common];
+        words.AddRange(["--every", hls.TryGetValue("-hls_time", out string? time) ? time : "2"]);
+        if (hls.TryGetValue("-hls_segment_type", out string? type) && type != "fmp4")
+        {
+            throw FfmpegMode.Unsupported($"-hls_segment_type {type}", why: "egami-video writes HLS segments as fMP4 (CMAF) only; give -hls_segment_type fmp4");
+        }
+
+        if (!hls.ContainsKey("-hls_segment_type"))
+        {
+            session.Info("ffmpeg -f hls: the segments are fMP4 (CMAF), as -hls_segment_type fmp4 writes them; egami-video does not write MPEG-TS segments.");
+        }
+
+        string? playlistType = hls.GetValueOrDefault("-hls_playlist_type");
+        int size = hls.TryGetValue("-hls_list_size", out string? listSize) ? int.TryParse(listSize, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : throw new UsageException($"-hls_list_size takes a whole number, not '{listSize}'.") : 5;
+        switch (playlistType)
+        {
+            case "event": words.Add("--event"); break;
+            case "vod": break;
+            case null when size > 0: words.AddRange(["--live", size.ToString(CultureInfo.InvariantCulture)]); break;
+            case null: break;
+            default: throw new UsageException($"-hls_playlist_type takes event or vod, not '{playlistType}'.");
+        }
+
+        if (hls.TryGetValue("-hls_flags", out string? flags))
+        {
+            foreach (string flag in flags.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                switch (flag)
+                {
+                    case "delete_segments": words.Add("--delete-old"); break;
+                    case "single_file": words.Add("--byte-range"); break;
+                    case "iframes_only": words.Add("--iframes"); break;
+                    case "program_date_time": words.Add("--program-date-time"); break;
+                    case "independent_segments": break; // every segment starts with a keyframe already
+                    default: throw FfmpegMode.Unsupported($"-hls_flags {flag}", why: "egami-video takes delete_segments, single_file, iframes_only, program_date_time and independent_segments");
+                }
+            }
+        }
+
+        if (hls.TryGetValue("-hls_key_info_file", out string? info))
+        {
+            // The key info file: the key's URI, the key file's path and, optionally, an IV.
+            string[] lines = File.ReadAllLines(session.ResolvePath(info)).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+            if (lines.Length < 2)
+            {
+                throw new UsageException($"-hls_key_info_file {info} needs the key URI on its first line and the key file on its second.");
+            }
+
+            if (lines.Length > 2)
+            {
+                throw FfmpegMode.Unsupported("-hls_key_info_file with an IV line", why: "egami-video picks a random IV for each segment");
+            }
+
+            words.AddRange(["--encrypt", lines[1], "--key-uri", lines[0]]);
+        }
+        else if (hls.TryGetValue("-hls_enc", out string? enc) && enc is "1" or "true")
+        {
+            words.AddRange(["--encrypt", "auto"]);
+        }
+
+        return [.. words];
+    }
+
     private static void CheckOverwrite(FfmpegLine line, VideoSession session, string output)
     {
         if (output != "-" && !output.Contains('%', StringComparison.Ordinal) && !line.Overwrite && File.Exists(System.IO.Path.GetFullPath(output, session.WorkingDirectory)))
@@ -1375,7 +1463,7 @@ internal static class FfmpegTranslator
             "mov" => "mov",
             "mp4" => "mp4",
             "webm" or "ivf" or "avi" or "wav" or "flac" or "ogg" or "w64" => format,
-            "image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" => format,
+            "image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" or "hls" => format,
             _ => throw FfmpegMode.Unsupported($"-f {format}"),
         };
     }

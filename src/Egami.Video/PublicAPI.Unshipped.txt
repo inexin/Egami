@@ -329,3 +329,52 @@ static Egami.Video.MediaFile.Probe(System.Uri! uri, Egami.Video.MediaContext? co
 static Egami.Video.MediaFile.ProbeAsync(System.Uri! uri, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.MediaInfo!>!
 static Egami.Video.VideoReader.Open(System.Uri! uri, Egami.Video.VideoReaderOptions? options = null, Egami.Video.MediaContext? context = null) -> Egami.Video.VideoReader!
 static Egami.Video.VideoReader.OpenAsync(System.Uri! uri, Egami.Video.VideoReaderOptions? options = null, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.VideoReader!>!
+Egami.Video.Containers.HlsEncryption
+Egami.Video.Containers.HlsEncryption.<Clone>$() -> Egami.Video.Containers.HlsEncryption!
+Egami.Video.Containers.HlsEncryption.Equals(Egami.Video.Containers.HlsEncryption? other) -> bool
+Egami.Video.Containers.HlsEncryption.HlsEncryption() -> void
+Egami.Video.Containers.HlsEncryption.Iv.get -> Egami.Video.Containers.HlsIvMode
+Egami.Video.Containers.HlsEncryption.Iv.init -> void
+Egami.Video.Containers.HlsEncryption.Key.get -> System.ReadOnlyMemory<byte>?
+Egami.Video.Containers.HlsEncryption.Key.init -> void
+Egami.Video.Containers.HlsEncryption.KeyRotation.get -> int
+Egami.Video.Containers.HlsEncryption.KeyRotation.init -> void
+Egami.Video.Containers.HlsEncryption.KeyUri.get -> string?
+Egami.Video.Containers.HlsEncryption.KeyUri.init -> void
+Egami.Video.Containers.HlsIvMode
+Egami.Video.Containers.HlsIvMode.MediaSequence = 1 -> Egami.Video.Containers.HlsIvMode
+Egami.Video.Containers.HlsIvMode.Random = 0 -> Egami.Video.Containers.HlsIvMode
+Egami.Video.Containers.HlsWriteOptions
+Egami.Video.Containers.HlsWriteOptions.<Clone>$() -> Egami.Video.Containers.HlsWriteOptions!
+Egami.Video.Containers.HlsWriteOptions.ByteRanges.get -> bool
+Egami.Video.Containers.HlsWriteOptions.ByteRanges.init -> void
+Egami.Video.Containers.HlsWriteOptions.Delete.get -> System.Action<string!>?
+Egami.Video.Containers.HlsWriteOptions.Delete.init -> void
+Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments.get -> bool
+Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments.init -> void
+Egami.Video.Containers.HlsWriteOptions.Encryption.get -> Egami.Video.Containers.HlsEncryption?
+Egami.Video.Containers.HlsWriteOptions.Encryption.init -> void
+Egami.Video.Containers.HlsWriteOptions.EndListOnFinish.get -> bool
+Egami.Video.Containers.HlsWriteOptions.EndListOnFinish.init -> void
+Egami.Video.Containers.HlsWriteOptions.Equals(Egami.Video.Containers.HlsWriteOptions? other) -> bool
+Egami.Video.Containers.HlsWriteOptions.HlsWriteOptions() -> void
+Egami.Video.Containers.HlsWriteOptions.IFramePlaylists.get -> bool
+Egami.Video.Containers.HlsWriteOptions.IFramePlaylists.init -> void
+Egami.Video.Containers.HlsWriteOptions.PlaylistType.get -> Egami.Video.Containers.HlsPlaylistType
+Egami.Video.Containers.HlsWriteOptions.PlaylistType.init -> void
+Egami.Video.Containers.HlsWriteOptions.ProgramDateTime.get -> System.DateTimeOffset?
+Egami.Video.Containers.HlsWriteOptions.ProgramDateTime.init -> void
+Egami.Video.Containers.HlsWriteOptions.WindowSegments.get -> int
+Egami.Video.Containers.HlsWriteOptions.WindowSegments.init -> void
+Egami.Video.Containers.Mp4SegmentOptions.Hls.get -> Egami.Video.Containers.HlsWriteOptions?
+Egami.Video.Containers.Mp4SegmentOptions.Hls.init -> void
+override Egami.Video.Containers.HlsEncryption.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsEncryption.GetHashCode() -> int
+override Egami.Video.Containers.HlsEncryption.ToString() -> string!
+override Egami.Video.Containers.HlsWriteOptions.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsWriteOptions.GetHashCode() -> int
+override Egami.Video.Containers.HlsWriteOptions.ToString() -> string!
+static Egami.Video.Containers.HlsEncryption.operator !=(Egami.Video.Containers.HlsEncryption? left, Egami.Video.Containers.HlsEncryption? right) -> bool
+static Egami.Video.Containers.HlsEncryption.operator ==(Egami.Video.Containers.HlsEncryption? left, Egami.Video.Containers.HlsEncryption? right) -> bool
+static Egami.Video.Containers.HlsWriteOptions.operator !=(Egami.Video.Containers.HlsWriteOptions? left, Egami.Video.Containers.HlsWriteOptions? right) -> bool
+static Egami.Video.Containers.HlsWriteOptions.operator ==(Egami.Video.Containers.HlsWriteOptions? left, Egami.Video.Containers.HlsWriteOptions? right) -> bool

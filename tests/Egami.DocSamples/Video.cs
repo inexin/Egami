@@ -962,6 +962,41 @@ public class Video
     }
 
     [Fact]
+    public void HlsLive()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-live
+        // Live HLS: each playlist is rewritten after every segment and lists the last six; segments that left the window are
+        // deleted a window later. The segments are encrypted with AES-128 under a random key, written as key1.key.
+        HlsWriteOptions hls = new()
+        {
+            PlaylistType = HlsPlaylistType.None,
+            WindowSegments = 6,
+            DeleteOldSegments = true,
+            ProgramDateTime = DateTimeOffset.UtcNow,
+            Encryption = new HlsEncryption(),
+        };
+        Mp4SegmentOptions options = new() { SegmentDuration = TimeSpan.FromSeconds(2), Playlists = SegmentPlaylists.Hls, Hls = hls };
+        using IDemuxer demuxer = MediaFile.OpenDemuxer("movie.webm");
+        using (Mp4SegmentWriter writer = new("live", demuxer.Tracks, options: options))
+        {
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    writer.WritePacket(packet);
+                }
+            }
+        }
+        #endregion
+
+        Assert.True(File.Exists(Path.Combine("live", "key1.key")));
+        Assert.Contains("#EXT-X-KEY:METHOD=AES-128", File.ReadAllText(Path.Combine("live", "video1.m3u8")), StringComparison.Ordinal);
+        Assert.EndsWith("#EXT-X-ENDLIST\n", File.ReadAllText(Path.Combine("live", "video1.m3u8")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReadAv1()
     {
         using SampleFiles files = new();

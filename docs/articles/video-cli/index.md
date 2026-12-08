@@ -136,11 +136,20 @@ every keyframe). Such a file is written as it goes, so it suits uploads, cloud s
 
 `segment --hls --dash` writes the audio and video tracks as CMAF segments into the folder `-o` names, cut at the first video
 keyframe after `--every` (6 seconds by default), with `master.m3u8` and a playlist a track for HLS and `manifest.mpd` for DASH;
-give one of the two for its playlists only. Subtitle and data tracks are left out.
+give one of the two for its playlists only. Data tracks are left out, and subtitle tracks too unless `--hls` is given.
+
+With `--hls`, text subtitle tracks become WebVTT subtitle renditions (`--subs file.srt` adds a file), and more options shape the
+HLS output: `--live N` writes a live playlist of the last N segments, rewritten after each one (`--delete-old` deletes the
+segments that left it), `--event` an event playlist; `--encrypt auto` encrypts the segments with AES-128 under a random key
+written as `key1.key` (`--key-rotation N` starts a new key every N segments), `--encrypt key.bin` with a key of your own, which
+is copied next to the playlists unless `--key-uri` says where players fetch it; `--byte-range` puts each track in one file;
+`--iframes` adds I-frame playlists; `--program-date-time` writes EXT-X-PROGRAM-DATE-TIME from now or a given time; `--master`
+names the multivariant playlist. ffmpeg's `-f hls` maps to it (segments are fMP4 only).
 
 ```sh
 egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
+egami-video segment in.mkv --hls --live 6 --delete-old --encrypt auto --every 2 -o live/
 ```
 
 ## QuickTime

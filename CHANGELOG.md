@@ -1039,6 +1039,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   after the last load (half of it after one that brought nothing), from EXT-X-START or three segments from its end, by media
   sequence number, until EXT-X-ENDLIST, a cancel or `MaxStalledReloads` (15) empty reloads, with `hls-live-behind`,
   `hls-live-stalled` and `hls-reload-failed` warnings. The token of an async overload cancels every later request and wait.
+- **Live, encrypted and byte-range HLS writing.** `Mp4SegmentOptions.Hls` takes an `HlsWriteOptions`: event playlists and live
+  sliding windows (`PlaylistType`, `WindowSegments`, `DeleteOldSegments` with a `Delete` callback for stream functions,
+  `EndListOnFinish`) rewritten after each segment, through a temporary file that replaces the old one in a folder;
+  EXT-X-PROGRAM-DATE-TIME from `ProgramDateTime`; AES-128 encryption of whole segments (`HlsEncryption`: a random key written as
+  a key file, or the caller's key and `KeyUri`, `KeyRotation`, and `HlsIvMode` random IVs or the media sequence number), with the
+  init segments left clear; one fMP4 file a track addressed with EXT-X-BYTERANGE (`ByteRanges`); I-frame playlists of each
+  segment's keyframe (`IFramePlaylists`); and text subtitle tracks as WebVTT segments with X-TIMESTAMP-MAP in a SUBTITLES group.
+  DASH is refused with byte ranges, encryption and deleted segments, and leaves subtitles out. Without `Hls` the output is the
+  same, byte for byte.
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
@@ -1246,6 +1255,12 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
   `--variant <index|720p|max-bandwidth>` picks an HLS variant, for every command and as the MCP tools' `variant`. Commands that
   read an input twice (`analyze`, `segment --scenes`, `--crop auto`) say they need a file. `info` on an HLS playlist shows the
   variant's BANDWIDTH as its bit rate instead of one from the playlist's own size.
+- `segment --hls` takes `--live N` (with `--delete-old`), `--event`, `--encrypt auto|keyfile` (with `--key-uri` and
+  `--key-rotation`), `--byte-range`, `--iframes`, `--subs file`, `--program-date-time [time]` and `--master name`, and keeps the
+  input's text subtitle tracks as WebVTT renditions; the MCP `segment` tool takes the same. ffmpeg's `-f hls` (or an .m3u8
+  output) maps to it with `-hls_time`, `-hls_list_size`, `-hls_playlist_type`, `-hls_flags` (`delete_segments`, `single_file`,
+  `iframes_only`, `program_date_time`, `independent_segments`), `-hls_key_info_file`, `-hls_enc` and `-master_pl_name`;
+  `-hls_segment_type mpegts` is refused, since the segments are fMP4.
 - `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
   command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
 - Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the

@@ -192,7 +192,10 @@
 !! -vf eq | ffmpeg -i in.mp4 -vf eq=brightness=0.1 -c:v mjpeg out.mkv
 !! -af volume | ffmpeg -i in.mp4 -af volume=2 out.wav
 !! -preset | ffmpeg -i in.mp4 -preset slow out.mkv
-!! -f hls | ffmpeg -i in.mp4 -c copy -f hls out.m3u8
+=> segment in.mp4 --hls -o ./ --master out.m3u8 --every 2 --live 5 | ffmpeg -i in.mp4 -c copy -f hls out.m3u8
+=> segment in.mp4 --hls -o hls/ --master index.m3u8 --every 6 --event | ffmpeg -i in.mp4 -c copy -f hls -hls_time 6 -hls_playlist_type event hls/index.m3u8
+=> segment in.mp4 --hls -o ./ --master master.m3u8 --every 4 --byte-range --iframes | ffmpeg -i in.mp4 -c copy -hls_time 4 -hls_list_size 0 -hls_segment_type fmp4 -hls_flags single_file+iframes_only -master_pl_name master.m3u8 out.m3u8
+!! -hls_segment_type mpegts | ffmpeg -i in.mp4 -c copy -f hls -hls_segment_type mpegts out.m3u8
 !! -lavfi blend | ffmpeg -i a.mkv -i b.mkv -lavfi blend out.mkv
 => info in.mp4 --format ffprobe | ffprobe -v quiet -print_format json -show_format -show_streams in.mp4
 => info in.mkv --format ffprobe --packets --track v:0 | ffprobe -select_streams v:0 -show_packets -of csv in.mkv
