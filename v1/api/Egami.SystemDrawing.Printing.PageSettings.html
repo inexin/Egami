@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class PageSettings | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class PageSettings | Egami ">
+      
+      <meta name="description" content="How a page prints: its paper, orientation, margins, color and resolution. What is not set comes from the printer; reading it throws  when the printer is not valid, as in System.Drawing.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_SystemDrawing_Printing_PageSettings.md&amp;value=---%0Auid%3A%20Egami.SystemDrawing.Printing.PageSettings%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.SystemDrawing.Printing.PageSettings">
+
+
+
+  <h1 id="Egami_SystemDrawing_Printing_PageSettings" data-uid="Egami.SystemDrawing.Printing.PageSettings" class="text-break">
+Class PageSettings  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.SystemDrawing.html">SystemDrawing</a>.<a class="xref" href="Egami.SystemDrawing.Printing.html">Printing</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.SystemDrawing.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>How a page prints: its paper, orientation, margins, color and resolution. What is not set comes from the printer; reading it
+throws <a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a> when the printer is not valid, as in System.Drawing.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public class PageSettings : ICloneable</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">PageSettings</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.icloneable">ICloneable</a></div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.memberwiseclone">object.MemberwiseClone()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_SystemDrawing_Printing_PageSettings_examples">Examples</h2>
+  <pre><code class="lang-csharp">// The same code as with System.Drawing.Common.
+using PrintDocument document = new() { DocumentName = "Invoice" };
+document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+int page = 0;
+document.PrintPage += (sender, e) =&gt;
+{
+    using Font font = new("Arial", 24);
+    e.Graphics!.DrawString($"Page {page + 1}", font, Brushes.Black, e.MarginBounds.Location);  // in 1/100 inch
+    e.Graphics.DrawRectangle(Egami.SystemDrawing.Pens.Black, e.MarginBounds);
+    e.HasMorePages = ++page &lt; 2;
+};
+document.Print();</code></pre>
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings__ctor_" data-uid="Egami.SystemDrawing.Printing.PageSettings.#ctor*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings__ctor" data-uid="Egami.SystemDrawing.Printing.PageSettings.#ctor">
+  PageSettings()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L25"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.SystemDrawing.Printing.PageSettings.html">PageSettings</a> class for the default printer.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PageSettings()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings__ctor_" data-uid="Egami.SystemDrawing.Printing.PageSettings.#ctor*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings__ctor_Egami_SystemDrawing_Printing_PrinterSettings_" data-uid="Egami.SystemDrawing.Printing.PageSettings.#ctor(Egami.SystemDrawing.Printing.PrinterSettings)">
+  PageSettings(PrinterSettings)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.SystemDrawing.Printing.PageSettings.html">PageSettings</a> class for a printer.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PageSettings(PrinterSettings printerSettings)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>printerSettings</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.html">PrinterSettings</a></dt>
+    <dd><p>The printer's settings.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_Bounds_" data-uid="Egami.SystemDrawing.Printing.PageSettings.Bounds*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_Bounds" data-uid="Egami.SystemDrawing.Printing.PageSettings.Bounds">
+  Bounds
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the page's size in hundredths of an inch, turned for landscape.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Rectangle Bounds { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.rectangle">Rectangle</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>The printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_Color_" data-uid="Egami.SystemDrawing.Printing.PageSettings.Color*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_Color" data-uid="Egami.SystemDrawing.Printing.PageSettings.Color">
+  Color
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L49"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets whether the page prints in color; the printer's own choice until set.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Color { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_HardMarginX_" data-uid="Egami.SystemDrawing.Printing.PageSettings.HardMarginX*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_HardMarginX" data-uid="Egami.SystemDrawing.Printing.PageSettings.HardMarginX">
+  HardMarginX
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the left edge the printer cannot print on, in hundredths of an inch.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float HardMarginX { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>The printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_HardMarginY_" data-uid="Egami.SystemDrawing.Printing.PageSettings.HardMarginY*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_HardMarginY" data-uid="Egami.SystemDrawing.Printing.PageSettings.HardMarginY">
+  HardMarginY
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the top edge the printer cannot print on, in hundredths of an inch.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float HardMarginY { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>The printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_Landscape_" data-uid="Egami.SystemDrawing.Printing.PageSettings.Landscape*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_Landscape" data-uid="Egami.SystemDrawing.Printing.PageSettings.Landscape">
+  Landscape
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L64"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets whether the page is landscape; false by default.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Landscape { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_Margins_" data-uid="Egami.SystemDrawing.Printing.PageSettings.Margins*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_Margins" data-uid="Egami.SystemDrawing.Printing.PageSettings.Margins">
+  Margins
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L71"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the margins, in hundredths of an inch; 1 inch each by default. Null is kept, as in System.Drawing.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Margins Margins { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.Margins.html">Margins</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_PaperSize_" data-uid="Egami.SystemDrawing.Printing.PageSettings.PaperSize*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_PaperSize" data-uid="Egami.SystemDrawing.Printing.PageSettings.PaperSize">
+  PaperSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the paper; null is the printer's default.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PaperSize PaperSize { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.PaperSize.html">PaperSize</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>Getting, when none is set and the printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_PaperSource_" data-uid="Egami.SystemDrawing.Printing.PageSettings.PaperSource*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_PaperSource" data-uid="Egami.SystemDrawing.Printing.PageSettings.PaperSource">
+  PaperSource
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the paper source; null is the printer's default.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PaperSource PaperSource { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.PaperSource.html">PaperSource</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>Getting, when none is set and the printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_PrintableArea_" data-uid="Egami.SystemDrawing.Printing.PageSettings.PrintableArea*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_PrintableArea" data-uid="Egami.SystemDrawing.Printing.PageSettings.PrintableArea">
+  PrintableArea
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the area the printer prints on, in hundredths of an inch, always as the paper stands in portrait.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public RectangleF PrintableArea { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.rectanglef">RectangleF</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>The printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_PrinterResolution_" data-uid="Egami.SystemDrawing.Printing.PageSettings.PrinterResolution*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_PrinterResolution" data-uid="Egami.SystemDrawing.Printing.PageSettings.PrinterResolution">
+  PrinterResolution
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the resolution; null is the printer's own.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PrinterResolution PrinterResolution { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterResolution.html">PrinterResolution</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>Getting, when none is set and the printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_PrinterSettings_" data-uid="Egami.SystemDrawing.Printing.PageSettings.PrinterSettings*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_PrinterSettings" data-uid="Egami.SystemDrawing.Printing.PageSettings.PrinterSettings">
+  PrinterSettings
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L123"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the printer's settings; null is new settings for the default printer.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PrinterSettings PrinterSettings { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.html">PrinterSettings</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_Clone_" data-uid="Egami.SystemDrawing.Printing.PageSettings.Clone*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_Clone" data-uid="Egami.SystemDrawing.Printing.PageSettings.Clone">
+  Clone()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L131"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a copy with its own margins, sharing the printer settings.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public object Clone()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></dt>
+    <dd><p>The copy.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_CopyToHdevmode_" data-uid="Egami.SystemDrawing.Printing.PageSettings.CopyToHdevmode*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_CopyToHdevmode_System_IntPtr_" data-uid="Egami.SystemDrawing.Printing.PageSettings.CopyToHdevmode(System.IntPtr)">
+  CopyToHdevmode(nint)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Not supported: Windows device modes. Always throws.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">[Obsolete(&quot;Windows GDI handles are not available in Egami.SystemDrawing; it always throws PlatformNotSupportedException. Use Bitmap.LockBits to reach the pixels.&quot;, DiagnosticId = &quot;EGSD0001&quot;, UrlFormat = &quot;https://inexin.github.io/Egami/v1/articles/guides/system-drawing.html#{0}&quot;)]
+public void CopyToHdevmode(nint hdevmode)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>hdevmode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.intptr">nint</a></dt>
+    <dd><p>The device mode.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_SetHdevmode_" data-uid="Egami.SystemDrawing.Printing.PageSettings.SetHdevmode*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_SetHdevmode_System_IntPtr_" data-uid="Egami.SystemDrawing.Printing.PageSettings.SetHdevmode(System.IntPtr)">
+  SetHdevmode(nint)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Not supported: Windows device modes. Always throws.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">[Obsolete(&quot;Windows GDI handles are not available in Egami.SystemDrawing; it always throws PlatformNotSupportedException. Use Bitmap.LockBits to reach the pixels.&quot;, DiagnosticId = &quot;EGSD0001&quot;, UrlFormat = &quot;https://inexin.github.io/Egami/v1/articles/guides/system-drawing.html#{0}&quot;)]
+public void SetHdevmode(nint hdevmode)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>hdevmode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.intptr">nint</a></dt>
+    <dd><p>The device mode.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PageSettings_ToString_" data-uid="Egami.SystemDrawing.Printing.PageSettings.ToString*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PageSettings_ToString" data-uid="Egami.SystemDrawing.Printing.PageSettings.ToString">
+  ToString()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L151"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the settings as System.Drawing writes them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override string ToString()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+    <dd><p>The printer is not valid.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PageSettings.cs/#L14" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

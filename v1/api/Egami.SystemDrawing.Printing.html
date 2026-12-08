@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Namespace Egami.SystemDrawing.Printing | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Namespace Egami.SystemDrawing.Printing | Egami ">
+      
+      
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.SystemDrawing.Printing">
+
+  <h1 id="Egami_SystemDrawing_Printing" data-uid="Egami.SystemDrawing.Printing" class="text-break">Namespace Egami.SystemDrawing.Printing</h1>
+  <div class="markdown level0 summary"></div>
+  <div class="markdown level0 conceptual"></div>
+  <div class="markdown level0 remarks"></div>
+
+    <h3 id="classes">
+Classes
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
+      <dd><p>The exception for printing to a printer that is not valid: in Egami.SystemDrawing, a name that is not registered in
+<a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a>, or no printer at all.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.Margins.html">Margins</a></dt>
+      <dd><p>The margins of a printed page, in hundredths of an inch; 100 on every side by default.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.MarginsConverter.html">MarginsConverter</a></dt>
+      <dd><p>Converts <a class="xref" href="Egami.SystemDrawing.Printing.Margins.html">Margins</a> to and from text (four numbers by the culture's list separator) and instance descriptors.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PageSettings.html">PageSettings</a></dt>
+      <dd><p>How a page prints: its paper, orientation, margins, color and resolution. What is not set comes from the printer; reading it
+throws <a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a> when the printer is not valid, as in System.Drawing.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PaperSize.html">PaperSize</a></dt>
+      <dd><p>A paper size, in hundredths of an inch. Only a <a class="xref" href="Egami.SystemDrawing.Printing.PaperKind.html#Egami_SystemDrawing_Printing_PaperKind_Custom">Custom</a> size can change its name and size.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PaperSource.html">PaperSource</a></dt>
+      <dd><p>Where a printer takes paper from.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PreviewPageInfo.html">PreviewPageInfo</a></dt>
+      <dd><p>One previewed page: its image and its size on paper.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PreviewPrintController.html">PreviewPrintController</a></dt>
+      <dd><p>Previews a document: each page becomes a <a class="xref" href="Egami.SystemDrawing.Imaging.Metafile.html">Metafile</a> at the printer's resolution, or with
+<a class="xref" href="Egami.SystemDrawing.Printing.PreviewPrintController.html#Egami_SystemDrawing_Printing_PreviewPrintController_PreviewResolution">PreviewResolution</a> a <a class="xref" href="Egami.SystemDrawing.Bitmap.html">Bitmap</a>, which <a class="xref" href="Egami.SystemDrawing.Printing.PreviewPrintController.html#Egami_SystemDrawing_Printing_PreviewPrintController_GetPreviewPageInfo">GetPreviewPageInfo()</a> returns.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintController.html">PrintController</a></dt>
+      <dd><p>Runs a print: <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_Print">Print()</a> raises the document's events and calls the controller around them, and the
+controller makes each page's Graphics and does something with what it drew.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html">PrintDocument</a></dt>
+      <dd><p>A document to print: <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_Print">Print()</a> raises <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_BeginPrint">BeginPrint</a>, then for each page <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_QueryPageSettings">QueryPageSettings</a> and
+<a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_PrintPage">PrintPage</a>, then <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_EndPrint">EndPrint</a>, as System.Drawing does. It prints to the page writer its printer settings
+name (see <a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a>), or previews with a <a class="xref" href="Egami.SystemDrawing.Printing.PreviewPrintController.html">PreviewPrintController</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintEventArgs.html">PrintEventArgs</a></dt>
+      <dd><p>The data of <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_BeginPrint">BeginPrint</a> and <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_EndPrint">EndPrint</a>; setting Cancel stops the print.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintJob.html">PrintJob</a></dt>
+      <dd><p>A print job a registered printer opens a page writer for. Egami's own type.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintPageEventArgs.html">PrintPageEventArgs</a></dt>
+      <dd><p>The data of <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_PrintPage">PrintPage</a>: the Graphics to draw the page with, and its bounds.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterCapabilities.html">PrinterCapabilities</a></dt>
+      <dd><p>What a printer registered in <a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a> offers: its paper sizes and sources, its resolution,
+and the capabilities <a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.html">PrinterSettings</a> reports. Egami's own type; System.Drawing reads these from the printer's
+driver. Every property has a default, so a printer needs only what differs from it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterRegistry.html">PrinterRegistry</a></dt>
+      <dd><p>The printers Egami.SystemDrawing prints to: page writers registered under a printer's name. Egami does not drive real printers;
+a <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html">PrintDocument</a> prints to the page writer its <a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.html#Egami_SystemDrawing_Printing_PrinterSettings_PrinterName">PrinterName</a> names, and a printer name
+that is not registered is not valid, as a printer that is not installed is not in System.Drawing. Reach it through
+<a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a>; register printers once at startup. Egami's own type.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterResolution.html">PrinterResolution</a></dt>
+      <dd><p>A printer's resolution: a quality, or dots per inch for <a class="xref" href="Egami.SystemDrawing.Printing.PrinterResolutionKind.html#Egami_SystemDrawing_Printing_PrinterResolutionKind_Custom">Custom</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.html">PrinterSettings</a></dt>
+      <dd><p>How a document prints: the printer, the copies and pages, printing to a file, and what the printer offers. The printers are the
+page writers registered in <a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a>; a name that is not registered is not valid, and reads
+as System.Drawing reads a printer that is not installed.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.html">PrinterSettings.PaperSizeCollection</a></dt>
+      <dd><p>A printer's paper sizes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.html">PrinterSettings.PaperSourceCollection</a></dt>
+      <dd><p>A printer's paper sources.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.html">PrinterSettings.PrinterResolutionCollection</a></dt>
+      <dd><p>A printer's resolutions.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.html">PrinterSettings.StringCollection</a></dt>
+      <dd><p>Printer names.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnitConvert.html">PrinterUnitConvert</a></dt>
+      <dd><p>Converts sizes and margins between the units printing uses.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintingPermission.html">PrintingPermission</a></dt>
+      <dd><p>Code access security for printing, which .NET no longer enforces: kept so code that names it compiles, it never denies
+anything. It implements <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.security.ipermission">IPermission</a> itself, as .NET's CodeAccessPermission lives in a package Egami does not take.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintingPermissionAttribute.html">PrintingPermissionAttribute</a></dt>
+      <dd><p>Asks for a printing permission, which .NET no longer enforces; it never denies anything.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.html">QueryPageSettingsEventArgs</a></dt>
+      <dd><p>The data of <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_QueryPageSettings">QueryPageSettings</a>: the settings the next page prints with.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.StandardPrintController.html">StandardPrintController</a></dt>
+      <dd><p>Prints to the printer the settings name: a page writer registered in <a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a>. Each page is
+drawn as vectors at the printer's resolution and written when the next page starts or the print ends; a cancelled print aborts
+the writer.</p>
+</dd>
+    </dl>
+    <h3 id="enums">
+Enums
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.Duplex.html">Duplex</a></dt>
+      <dd><p>Whether and how a printer prints on both sides of the paper.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PaperKind.html">PaperKind</a></dt>
+      <dd><p>A standard paper size, by its Windows number; <a class="xref" href="Egami.SystemDrawing.Printing.PaperKind.html#Egami_SystemDrawing_Printing_PaperKind_Custom">Custom</a> for any other.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PaperSourceKind.html">PaperSourceKind</a></dt>
+      <dd><p>Where a printer takes paper from.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintAction.html">PrintAction</a></dt>
+      <dd><p>What a print operation does with its pages.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintRange.html">PrintRange</a></dt>
+      <dd><p>Which pages the user chose to print.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterResolutionKind.html">PrinterResolutionKind</a></dt>
+      <dd><p>A printer resolution by quality, or <a class="xref" href="Egami.SystemDrawing.Printing.PrinterResolutionKind.html#Egami_SystemDrawing_Printing_PrinterResolutionKind_Custom">Custom</a> for one given in dots per inch.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+      <dd><p>The unit a size or a margin is given in.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintingPermissionLevel.html">PrintingPermissionLevel</a></dt>
+      <dd><p>How much printing code may do; kept so code written for .NET Framework compiles. Egami never checks it.</p>
+</dd>
+    </dl>
+    <h3 id="delegates">
+Delegates
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintEventHandler.html">PrintEventHandler</a></dt>
+      <dd><p>Handles <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_BeginPrint">BeginPrint</a> and <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_EndPrint">EndPrint</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrintPageEventHandler.html">PrintPageEventHandler</a></dt>
+      <dd><p>Handles <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_PrintPage">PrintPage</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler.html">QueryPageSettingsEventHandler</a></dt>
+      <dd><p>Handles <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html#Egami_SystemDrawing_Printing_PrintDocument_QueryPageSettings">QueryPageSettings</a>.</p>
+</dd>
+    </dl>
+
+
+</article>
+
+        <div class="contribution d-print-none">
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

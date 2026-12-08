@@ -304,6 +304,22 @@ lives in paint coordinates: it scales and turns with the canvas transform and <a
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Drawing.PageWriter.html">PageWriter</a></dt>
+      <dd><p>Writes a document a page at a time, as Skia's SkDocument: <a class="xref" href="Egami.Drawing.PageWriter.html#Egami_Drawing_PageWriter_BeginPage_System_Single_System_Single_System_Single_">BeginPage(float, float, float)</a> hands out a <a class="xref" href="Egami.Drawing.Canvas.html">Canvas</a> for one
+page of a given size and resolution, <a class="xref" href="Egami.Drawing.PageWriter.html#Egami_Drawing_PageWriter_EndPage">EndPage()</a> finishes that page, and <a class="xref" href="Egami.Drawing.PageWriter.html#Egami_Drawing_PageWriter_Close">Close()</a> finishes the document.
+A PDF, an image per page, a multi-page TIFF or a printer's job are all page writers; code that prints draws on whatever
+canvas the writer gives and needs to know nothing of the format.</p>
+<p>
+A backend derives from this class and overrides <a class="xref" href="Egami.Drawing.PageWriter.html#Egami_Drawing_PageWriter_OnBeginPage_System_Single_System_Single_System_Single_">OnBeginPage(float, float, float)</a>, <a class="xref" href="Egami.Drawing.PageWriter.html#Egami_Drawing_PageWriter_OnEndPage_Egami_Drawing_Canvas_">OnEndPage(Canvas)</a> and
+<a class="xref" href="Egami.Drawing.PageWriter.html#Egami_Drawing_PageWriter_OnClose">OnClose()</a>; this class checks the arguments and the order of the calls, so the hooks only ever see a page begun,
+that page ended, and one close. The canvas a page gets is in device units of 1/<code>resolution</code> inch, y down, with its
+origin at the page's top-left corner and an identity transform: a page 612 by 792 points (US Letter) at resolution 600 is a
+canvas 5100 by 6600 units. A vector backend maps those units onto its own (a PDF's points) inside its canvas; a raster backend
+makes them pixels.
+</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Drawing.Paint.html">Paint</a></dt>
       <dd><p>What a drawing call puts on the canvas, and how it combines with what is there: the colors (from the subclass), the
 <a class="xref" href="Egami.Drawing.Paint.html#Egami_Drawing_Paint_BlendMode">BlendMode</a>, an <a class="xref" href="Egami.Drawing.Paint.html#Egami_Drawing_Paint_Opacity">Opacity</a>, whether edges are antialiased, and for shapes an optional <a class="xref" href="Egami.Drawing.Paint.html#Egami_Drawing_Paint_Blur">Blur</a>.

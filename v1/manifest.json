@@ -3339,6 +3339,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.PageWriter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.PageWriter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.PageWriter",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.PageWriter.yml\" sourcestartlinenumber=\"1\">Writes a document a page at a time, as Skia's SkDocument: <xref href=\"Egami.Drawing.PageWriter.BeginPage(System.Single%2cSystem.Single%2cSystem.Single)\" data-throw-if-not-resolved=\"false\"></xref> hands out a <xref href=\"Egami.Drawing.Canvas\" data-throw-if-not-resolved=\"false\"></xref> for one\npage of a given size and resolution, <xref href=\"Egami.Drawing.PageWriter.EndPage\" data-throw-if-not-resolved=\"false\"></xref> finishes that page, and <xref href=\"Egami.Drawing.PageWriter.Close\" data-throw-if-not-resolved=\"false\"></xref> finishes the document.\nA PDF, an image per page, a multi-page TIFF or a printer's job are all page writers; code that prints draws on whatever\ncanvas the writer gives and needs to know nothing of the format.</p>\n<p>\nA backend derives from this class and overrides <xref href=\"Egami.Drawing.PageWriter.OnBeginPage(System.Single%2cSystem.Single%2cSystem.Single)\" data-throw-if-not-resolved=\"false\"></xref>, <xref href=\"Egami.Drawing.PageWriter.OnEndPage(Egami.Drawing.Canvas)\" data-throw-if-not-resolved=\"false\"></xref> and\n<xref href=\"Egami.Drawing.PageWriter.OnClose\" data-throw-if-not-resolved=\"false\"></xref>; this class checks the arguments and the order of the calls, so the hooks only ever see a page begun,\nthat page ended, and one close. The canvas a page gets is in device units of 1/<code>resolution</code> inch, y down, with its\norigin at the page's top-left corner and an identity transform: a page 612 by 792 points (US Letter) at resolution 600 is a\ncanvas 5100 by 6600 units. A vector backend maps those units onto its own (a PDF's points) inside its canvas; a raster backend\nmakes them pixels.\n</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Drawing.Paint.yml",
       "output": {
         ".html": {
@@ -16947,6 +16961,538 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.Duplex.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.Duplex.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.Duplex",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.Duplex.yml\" sourcestartlinenumber=\"1\">Whether and how a printer prints on both sides of the paper.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.InvalidPrinterException.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.InvalidPrinterException.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.InvalidPrinterException",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.InvalidPrinterException.yml\" sourcestartlinenumber=\"1\">The exception for printing to a printer that is not valid: in Egami.SystemDrawing, a name that is not registered in\n<xref href=\"Egami.SystemDrawing.SystemDrawingOptions.Printers\" data-throw-if-not-resolved=\"false\"></xref>, or no printer at all.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.Margins.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.Margins.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.Margins",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.Margins.yml\" sourcestartlinenumber=\"1\">The margins of a printed page, in hundredths of an inch; 100 on every side by default.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.MarginsConverter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.MarginsConverter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.MarginsConverter",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.MarginsConverter.yml\" sourcestartlinenumber=\"1\">Converts <xref href=\"Egami.SystemDrawing.Printing.Margins\" data-throw-if-not-resolved=\"false\"></xref> to and from text (four numbers by the culture's list separator) and instance descriptors.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PageSettings.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PageSettings.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PageSettings",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PageSettings.yml\" sourcestartlinenumber=\"1\">How a page prints: its paper, orientation, margins, color and resolution. What is not set comes from the printer; reading it\nthrows <xref href=\"Egami.SystemDrawing.Printing.InvalidPrinterException\" data-throw-if-not-resolved=\"false\"></xref> when the printer is not valid, as in System.Drawing.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PaperKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PaperKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PaperKind",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PaperKind.yml\" sourcestartlinenumber=\"1\">A standard paper size, by its Windows number; <xref href=\"Egami.SystemDrawing.Printing.PaperKind.Custom\" data-throw-if-not-resolved=\"false\"></xref> for any other.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PaperSize.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PaperSize.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PaperSize",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PaperSize.yml\" sourcestartlinenumber=\"1\">A paper size, in hundredths of an inch. Only a <xref href=\"Egami.SystemDrawing.Printing.PaperKind.Custom\" data-throw-if-not-resolved=\"false\"></xref> size can change its name and size.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PaperSource.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PaperSource.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PaperSource",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PaperSource.yml\" sourcestartlinenumber=\"1\">Where a printer takes paper from.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PaperSourceKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PaperSourceKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PaperSourceKind",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PaperSourceKind.yml\" sourcestartlinenumber=\"1\">Where a printer takes paper from.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PreviewPageInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PreviewPageInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PreviewPageInfo",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PreviewPageInfo.yml\" sourcestartlinenumber=\"1\">One previewed page: its image and its size on paper.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PreviewPrintController.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PreviewPrintController.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PreviewPrintController",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PreviewPrintController.yml\" sourcestartlinenumber=\"1\">Previews a document: each page becomes a <xref href=\"Egami.SystemDrawing.Imaging.Metafile\" data-throw-if-not-resolved=\"false\"></xref> at the printer's resolution, or with\n<xref href=\"Egami.SystemDrawing.Printing.PreviewPrintController.PreviewResolution\" data-throw-if-not-resolved=\"false\"></xref> a <xref href=\"Egami.SystemDrawing.Bitmap\" data-throw-if-not-resolved=\"false\"></xref>, which <xref href=\"Egami.SystemDrawing.Printing.PreviewPrintController.GetPreviewPageInfo\" data-throw-if-not-resolved=\"false\"></xref> returns.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintAction.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintAction.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintAction",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintAction.yml\" sourcestartlinenumber=\"1\">What a print operation does with its pages.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintController.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintController.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintController",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintController.yml\" sourcestartlinenumber=\"1\">Runs a print: <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.Print\" data-throw-if-not-resolved=\"false\"></xref> raises the document's events and calls the controller around them, and the\ncontroller makes each page's Graphics and does something with what it drew.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintDocument.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintDocument.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintDocument",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintDocument.yml\" sourcestartlinenumber=\"1\">A document to print: <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.Print\" data-throw-if-not-resolved=\"false\"></xref> raises <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.BeginPrint\" data-throw-if-not-resolved=\"false\"></xref>, then for each page <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.QueryPageSettings\" data-throw-if-not-resolved=\"false\"></xref> and\n<xref href=\"Egami.SystemDrawing.Printing.PrintDocument.PrintPage\" data-throw-if-not-resolved=\"false\"></xref>, then <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.EndPrint\" data-throw-if-not-resolved=\"false\"></xref>, as System.Drawing does. It prints to the page writer its printer settings\nname (see <xref href=\"Egami.SystemDrawing.SystemDrawingOptions.Printers\" data-throw-if-not-resolved=\"false\"></xref>), or previews with a <xref href=\"Egami.SystemDrawing.Printing.PreviewPrintController\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintEventArgs.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintEventArgs.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintEventArgs",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintEventArgs.yml\" sourcestartlinenumber=\"1\">The data of <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.BeginPrint\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.EndPrint\" data-throw-if-not-resolved=\"false\"></xref>; setting Cancel stops the print.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintEventHandler.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintEventHandler.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintEventHandler",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintEventHandler.yml\" sourcestartlinenumber=\"1\">Handles <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.BeginPrint\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.EndPrint\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintJob.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintJob.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintJob",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintJob.yml\" sourcestartlinenumber=\"1\">A print job a registered printer opens a page writer for. Egami's own type.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintPageEventArgs.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintPageEventArgs.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintPageEventArgs",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintPageEventArgs.yml\" sourcestartlinenumber=\"1\">The data of <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.PrintPage\" data-throw-if-not-resolved=\"false\"></xref>: the Graphics to draw the page with, and its bounds.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintPageEventHandler.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintPageEventHandler.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintPageEventHandler",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintPageEventHandler.yml\" sourcestartlinenumber=\"1\">Handles <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.PrintPage\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintRange.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintRange.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintRange",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintRange.yml\" sourcestartlinenumber=\"1\">Which pages the user chose to print.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterCapabilities.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterCapabilities.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterCapabilities",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterCapabilities.yml\" sourcestartlinenumber=\"1\">What a printer registered in <xref href=\"Egami.SystemDrawing.SystemDrawingOptions.Printers\" data-throw-if-not-resolved=\"false\"></xref> offers: its paper sizes and sources, its resolution,\nand the capabilities <xref href=\"Egami.SystemDrawing.Printing.PrinterSettings\" data-throw-if-not-resolved=\"false\"></xref> reports. Egami's own type; System.Drawing reads these from the printer's\ndriver. Every property has a default, so a printer needs only what differs from it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterRegistry.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterRegistry.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterRegistry",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterRegistry.yml\" sourcestartlinenumber=\"1\">The printers Egami.SystemDrawing prints to: page writers registered under a printer's name. Egami does not drive real printers;\na <xref href=\"Egami.SystemDrawing.Printing.PrintDocument\" data-throw-if-not-resolved=\"false\"></xref> prints to the page writer its <xref href=\"Egami.SystemDrawing.Printing.PrinterSettings.PrinterName\" data-throw-if-not-resolved=\"false\"></xref> names, and a printer name\nthat is not registered is not valid, as a printer that is not installed is not in System.Drawing. Reach it through\n<xref href=\"Egami.SystemDrawing.SystemDrawingOptions.Printers\" data-throw-if-not-resolved=\"false\"></xref>; register printers once at startup. Egami's own type.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterResolution.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterResolution.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterResolution",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterResolution.yml\" sourcestartlinenumber=\"1\">A printer's resolution: a quality, or dots per inch for <xref href=\"Egami.SystemDrawing.Printing.PrinterResolutionKind.Custom\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterResolutionKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterResolutionKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterResolutionKind",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterResolutionKind.yml\" sourcestartlinenumber=\"1\">A printer resolution by quality, or <xref href=\"Egami.SystemDrawing.Printing.PrinterResolutionKind.Custom\" data-throw-if-not-resolved=\"false\"></xref> for one given in dots per inch.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.yml\" sourcestartlinenumber=\"1\">A printer's paper sizes.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.yml\" sourcestartlinenumber=\"1\">A printer's paper sources.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.yml\" sourcestartlinenumber=\"1\">A printer's resolutions.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterSettings.StringCollection",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.yml\" sourcestartlinenumber=\"1\">Printer names.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterSettings.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterSettings",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterSettings.yml\" sourcestartlinenumber=\"1\">How a document prints: the printer, the copies and pages, printing to a file, and what the printer offers. The printers are the\npage writers registered in <xref href=\"Egami.SystemDrawing.SystemDrawingOptions.Printers\" data-throw-if-not-resolved=\"false\"></xref>; a name that is not registered is not valid, and reads\nas System.Drawing reads a printer that is not installed.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterUnit.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterUnit.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterUnit",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterUnit.yml\" sourcestartlinenumber=\"1\">The unit a size or a margin is given in.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrinterUnitConvert.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrinterUnitConvert.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrinterUnitConvert",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrinterUnitConvert.yml\" sourcestartlinenumber=\"1\">Converts sizes and margins between the units printing uses.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintingPermission.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintingPermission.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintingPermission",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintingPermission.yml\" sourcestartlinenumber=\"1\">Code access security for printing, which .NET no longer enforces: kept so code that names it compiles, it never denies\nanything. It implements <xref href=\"System.Security.IPermission\" data-throw-if-not-resolved=\"false\"></xref> itself, as .NET's CodeAccessPermission lives in a package Egami does not take.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintingPermissionAttribute.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintingPermissionAttribute.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintingPermissionAttribute",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintingPermissionAttribute.yml\" sourcestartlinenumber=\"1\">Asks for a printing permission, which .NET no longer enforces; it never denies anything.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.PrintingPermissionLevel.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.PrintingPermissionLevel.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.PrintingPermissionLevel",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.PrintingPermissionLevel.yml\" sourcestartlinenumber=\"1\">How much printing code may do; kept so code written for .NET Framework compiles. Egami never checks it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.yml\" sourcestartlinenumber=\"1\">The data of <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.QueryPageSettings\" data-throw-if-not-resolved=\"false\"></xref>: the settings the next page prints with.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler.yml\" sourcestartlinenumber=\"1\">Handles <xref href=\"Egami.SystemDrawing.Printing.PrintDocument.QueryPageSettings\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.StandardPrintController.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.StandardPrintController.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.StandardPrintController",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.StandardPrintController.yml\" sourcestartlinenumber=\"1\">Prints to the printer the settings name: a page writer registered in <xref href=\"Egami.SystemDrawing.SystemDrawingOptions.Printers\" data-throw-if-not-resolved=\"false\"></xref>. Each page is\ndrawn as vectors at the printer's resolution and written when the next page starts or the print ends; a cancelled print aborts\nthe writer.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.SystemDrawing.Region.yml",
       "output": {
         ".html": {
@@ -21807,11 +22353,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -22930,11 +23476,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -23023,11 +23569,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""

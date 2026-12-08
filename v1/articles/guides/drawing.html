@@ -798,6 +798,54 @@ using (InkCanvas canvas = new(page))
     canvas.FillRect(new RectF(0, 0, 300, 120), new Rgba8(80, 140, 200, 255));   // RGB: converted to CMYK
     canvas.FillCircle(new Vector2(150, 100), 40, new SolidPaint(Egami.Colors.InkColor.Spot(inks[4], 1)));
 }
+</code></pre><h2 id="page-writers">Page writers</h2>
+<p>A <code>PageWriter</code> is a document that takes pages one at a time: <code>BeginPage</code> gives a canvas for a page of a size in points, at a
+resolution the canvas's units follow, <code>EndPage</code> finishes it, and <code>Close</code> finishes the document (<code>Abort</code> drops it instead, and
+<code>Dispose</code> closes it if neither was called). A subclass implements <code>OnBeginPage</code>, <code>OnEndPage</code> and <code>OnClose</code>, and <code>OnAbort</code> when
+dropping a document means more than closing it, such as deleting a half-written file. A PDF writer is one; Egami.SystemDrawing
+prints through one (<a href="system-drawing.html#printing">Printing</a>).</p>
+<pre><code class="lang-csharp">/// &lt;summary&gt;A page writer that keeps each page as an RGBA raster, a pixel per point.&lt;/summary&gt;
+public sealed class RasterPages : PageWriter
+{
+    private Raster&lt;Rgba8&gt;? _raster;
+
+    /// &lt;summary&gt;Gets the pages written so far.&lt;/summary&gt;
+    public List&lt;Raster&lt;Rgba8&gt;&gt; Pages { get; } = [];
+
+    protected override Canvas OnBeginPage(float width, float height, float resolution)
+    {
+        // The canvas must take units of 1/resolution inch; this one scales them to points, a pixel each.
+        _raster = Raster.Create((int)MathF.Round(width), (int)MathF.Round(height), Rgba8.White);
+        Canvas canvas = _raster.CreateCanvas();
+        canvas.Scale(72 / resolution, 72 / resolution);
+        return canvas;
+    }
+
+    protected override void OnEndPage(Canvas page)
+    {
+        page.Dispose();
+        Pages.Add(_raster!);
+    }
+
+    protected override void OnClose()
+    {
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        foreach (Raster&lt;Rgba8&gt; raster in Pages)
+        {
+            raster.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}
+</code></pre><pre><code class="lang-csharp">using RasterPages pages = new();
+Canvas page = pages.BeginPage(612, 792, resolution: 96);  // US Letter in points; the canvas takes 1/96 inch
+page.FillRect(new RectF(96, 96, 300, 100), new Rgba8(30, 90, 200, 255));
+pages.EndPage();
+pages.Close();
 </code></pre><h2 id="other-backends">Other backends</h2>
 <p><code>Canvas</code> is abstract. Each public call is checked, tracked (transform, clip bounds, save stack) and then ends in one protected
 hook, so a backend sees shapes and pens as data: a PDF page can write a rectangle as <code>re</code> and a pen as <code>w</code>, <code>J</code>, <code>j</code> and <code>M</code>.

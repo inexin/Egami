@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class PrinterUnitConvert | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class PrinterUnitConvert | Egami ">
+      
+      <meta name="description" content="Converts sizes and margins between the units printing uses.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_SystemDrawing_Printing_PrinterUnitConvert.md&amp;value=---%0Auid%3A%20Egami.SystemDrawing.Printing.PrinterUnitConvert%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert">
+
+
+
+  <h1 id="Egami_SystemDrawing_Printing_PrinterUnitConvert" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert" class="text-break">
+Class PrinterUnitConvert  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L220"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.SystemDrawing.html">SystemDrawing</a>.<a class="xref" href="Egami.SystemDrawing.Printing.html">Printing</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.SystemDrawing.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Converts sizes and margins between the units printing uses.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class PrinterUnitConvert</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">PrinterUnitConvert</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_examples">Examples</h2>
+  <pre><code class="lang-csharp">// Settings read as on Windows: the PDF printer's paper sizes, sources and resolutions, in hundredths of an inch.
+PrinterSettings printer = new() { PrinterName = PrinterRegistry.PdfPrinterName };
+PaperSize a4 = printer.PaperSizes.Cast&lt;PaperSize&gt;().First(p =&gt; p.Kind == PaperKind.A4);  // 827 × 1169
+PageSettings settings = new(printer) { PaperSize = a4, Landscape = true, Margins = new Margins(50, 50, 50, 50) };
+Rectangle bounds = settings.Bounds;  // 0, 0, 1169, 827
+PrinterResolution resolution = settings.PrinterResolution;  // 600 × 600
+int mm = PrinterUnitConvert.Convert(827, PrinterUnit.Display, PrinterUnit.TenthsOfAMillimeter);  // 2101</code></pre>
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_Egami_SystemDrawing_Printing_Margins_Egami_SystemDrawing_Printing_PrinterUnit_Egami_SystemDrawing_Printing_PrinterUnit_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(Egami.SystemDrawing.Printing.Margins,Egami.SystemDrawing.Printing.PrinterUnit,Egami.SystemDrawing.Printing.PrinterUnit)">
+  Convert(Margins, PrinterUnit, PrinterUnit)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L268"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts margins between units, each side on its own.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Margins Convert(Margins value, PrinterUnit fromUnit, PrinterUnit toUnit)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="Egami.SystemDrawing.Printing.Margins.html">Margins</a></dt>
+    <dd><p>The margins.</p>
+</dd>
+    <dt><code>fromUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>Their unit.</p>
+</dd>
+    <dt><code>toUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>The unit to convert to.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.Margins.html">Margins</a></dt>
+    <dd><p>New margins in <code class="paramref">toUnit</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.nullreferenceexception">NullReferenceException</a></dt>
+    <dd><p><code class="paramref">value</code> is null, as in System.Drawing.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_System_Double_Egami_SystemDrawing_Printing_PrinterUnit_Egami_SystemDrawing_Printing_PrinterUnit_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Double,Egami.SystemDrawing.Printing.PrinterUnit,Egami.SystemDrawing.Printing.PrinterUnit)">
+  Convert(double, PrinterUnit, PrinterUnit)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L231"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts a value between units.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static double Convert(double value, PrinterUnit fromUnit, PrinterUnit toUnit)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>The value.</p>
+</dd>
+    <dt><code>fromUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>Its unit.</p>
+</dd>
+    <dt><code>toUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>The unit to convert to.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>The value in <code class="paramref">toUnit</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_System_Drawing_Point_Egami_SystemDrawing_Printing_PrinterUnit_Egami_SystemDrawing_Printing_PrinterUnit_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Drawing.Point,Egami.SystemDrawing.Printing.PrinterUnit,Egami.SystemDrawing.Printing.PrinterUnit)">
+  Convert(Point, PrinterUnit, PrinterUnit)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L245"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts a point between units.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Point Convert(Point value, PrinterUnit fromUnit, PrinterUnit toUnit)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.point">Point</a></dt>
+    <dd><p>The point.</p>
+</dd>
+    <dt><code>fromUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>Its unit.</p>
+</dd>
+    <dt><code>toUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>The unit to convert to.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.point">Point</a></dt>
+    <dd><p>The point in <code class="paramref">toUnit</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_System_Drawing_Rectangle_Egami_SystemDrawing_Printing_PrinterUnit_Egami_SystemDrawing_Printing_PrinterUnit_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Drawing.Rectangle,Egami.SystemDrawing.Printing.PrinterUnit,Egami.SystemDrawing.Printing.PrinterUnit)">
+  Convert(Rectangle, PrinterUnit, PrinterUnit)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L259"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts a rectangle between units, each of its numbers on its own.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Rectangle Convert(Rectangle value, PrinterUnit fromUnit, PrinterUnit toUnit)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.rectangle">Rectangle</a></dt>
+    <dd><p>The rectangle.</p>
+</dd>
+    <dt><code>fromUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>Its unit.</p>
+</dd>
+    <dt><code>toUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>The unit to convert to.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.rectangle">Rectangle</a></dt>
+    <dd><p>The rectangle in <code class="paramref">toUnit</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_System_Drawing_Size_Egami_SystemDrawing_Printing_PrinterUnit_Egami_SystemDrawing_Printing_PrinterUnit_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Drawing.Size,Egami.SystemDrawing.Printing.PrinterUnit,Egami.SystemDrawing.Printing.PrinterUnit)">
+  Convert(Size, PrinterUnit, PrinterUnit)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L252"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts a size between units.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Size Convert(Size value, PrinterUnit fromUnit, PrinterUnit toUnit)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.size">Size</a></dt>
+    <dd><p>The size.</p>
+</dd>
+    <dt><code>fromUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>Its unit.</p>
+</dd>
+    <dt><code>toUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>The unit to convert to.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.drawing.size">Size</a></dt>
+    <dd><p>The size in <code class="paramref">toUnit</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterUnitConvert_Convert_System_Int32_Egami_SystemDrawing_Printing_PrinterUnit_Egami_SystemDrawing_Printing_PrinterUnit_" data-uid="Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Int32,Egami.SystemDrawing.Printing.PrinterUnit,Egami.SystemDrawing.Printing.PrinterUnit)">
+  Convert(int, PrinterUnit, PrinterUnit)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L238"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts a whole value between units, rounded to the nearest (half to even).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static int Convert(int value, PrinterUnit fromUnit, PrinterUnit toUnit)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The value.</p>
+</dd>
+    <dt><code>fromUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>Its unit.</p>
+</dd>
+    <dt><code>toUnit</code> <a class="xref" href="Egami.SystemDrawing.Printing.PrinterUnit.html">PrinterUnit</a></dt>
+    <dd><p>The unit to convert to.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The value in <code class="paramref">toUnit</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PaperSize.cs/#L220" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

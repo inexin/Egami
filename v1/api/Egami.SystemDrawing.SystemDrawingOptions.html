@@ -178,7 +178,7 @@ using (Graphics exact = Graphics.FromImage(bitmap))
 
   <h3 id="Egami_SystemDrawing_SystemDrawingOptions_ArgbDrawing" data-uid="Egami.SystemDrawing.SystemDrawingOptions.ArgbDrawing">
   ArgbDrawing
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/SystemDrawingOptions.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/SystemDrawingOptions.cs/#L33"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets how Graphics objects created from now on draw on 32-bit ARGB bitmaps; <a class="xref" href="Egami.SystemDrawing.ArgbDrawing.html#Egami_SystemDrawing_ArgbDrawing_InPlace">InPlace</a> by
@@ -217,7 +217,7 @@ default. Each Graphics can change its own with <a class="xref" href="Egami.Syste
 
   <h3 id="Egami_SystemDrawing_SystemDrawingOptions_FontSubstitutes" data-uid="Egami.SystemDrawing.SystemDrawingOptions.FontSubstitutes">
   FontSubstitutes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/SystemDrawingOptions.cs/#L48"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/SystemDrawingOptions.cs/#L49"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets where fonts that are not installed come from: a finder that gives a face for a family name and style, or
@@ -265,6 +265,94 @@ string standIn = helvetica.Name;                          // "Helvetica"
 
 title.ToLogFont(out LOGFONT logFont);                    // lfHeight -16, lfWeight 700
 Egami.Fonts.Font egami = title.ToEgamiFont();            // for Egami.Drawing's canvases</code></pre>
+
+
+
+
+
+
+  <a id="Egami_SystemDrawing_SystemDrawingOptions_PreviewResolution_" data-uid="Egami.SystemDrawing.SystemDrawingOptions.PreviewResolution*"></a>
+
+  <h3 id="Egami_SystemDrawing_SystemDrawingOptions_PreviewResolution" data-uid="Egami.SystemDrawing.SystemDrawingOptions.PreviewResolution">
+  PreviewResolution
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/SystemDrawingOptions.cs/#L68"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the resolution, in dots per inch, of the bitmap a <a class="xref" href="Egami.SystemDrawing.Printing.PreviewPrintController.html">PreviewPrintController</a> makes per page;
+null (the default) makes each page a metafile at the printer's resolution, as System.Drawing does.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static int? PreviewResolution { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_SystemDrawing_SystemDrawingOptions_PreviewResolution_examples">Examples</h4>
+  <pre><code class="lang-csharp">// A preview gives each page as a metafile at the printer's resolution, or as a bitmap at a resolution of your choice.
+PreviewPrintController preview = new() { UseAntiAlias = true, PreviewResolution = 96 };
+document.PrintController = preview;
+page = 0;
+document.Print();
+PreviewPageInfo[] previews = preview.GetPreviewPageInfo();
+Image first = previews[0].Image;  // a Bitmap of 816 × 1056 pixels; PhysicalSize is 850 × 1100 hundredths of an inch</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is not positive.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_SystemDrawing_SystemDrawingOptions_Printers_" data-uid="Egami.SystemDrawing.SystemDrawingOptions.Printers*"></a>
+
+  <h3 id="Egami_SystemDrawing_SystemDrawingOptions_Printers" data-uid="Egami.SystemDrawing.SystemDrawingOptions.Printers">
+  Printers
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/SystemDrawingOptions.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the printers <a class="xref" href="Egami.SystemDrawing.Printing.PrintDocument.html">PrintDocument</a> prints to: page writers registered under a printer's name. None are
+registered at first, so printing throws <a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a> until the app registers one.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PrinterRegistry Printers { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.SystemDrawing.Printing.PrinterRegistry.html">PrinterRegistry</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_SystemDrawing_SystemDrawingOptions_Printers_examples">Examples</h4>
+  <pre><code class="lang-csharp">// At startup: a page writer stands in for Windows' PDF printer. Code that names "Microsoft Print to PDF" prints through
+// it unchanged, and so does printing to a .pdf file. RasterPages keeps each page as a raster; a PDF writer works the same.
+Drawing.RasterPages pages = new();
+SystemDrawingOptions.Printers.AddPdf(job =&gt; pages);
+SystemDrawingOptions.Printers.Default = PrinterRegistry.PdfPrinterName;  // for code that prints to the default printer</code></pre>
 
 
 
