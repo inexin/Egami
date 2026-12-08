@@ -1315,7 +1315,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
         {
             s.PesTime = pts;
             s.UnitPosition = s.PesPosition;
-            if (s == _scanStream && pts is { } at)
+            if (IsIndexed(s) && pts is { } at)
             {
                 NoteKeyframe(s, at, s.PesPosition, _clock.Save());
             }

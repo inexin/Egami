@@ -319,6 +319,22 @@ public class MpegTsTests
     }
 
     [Fact]
+    public void AudioOnlySeeksAcrossASpliceUseTheIndex()
+    {
+        // LPCM is framed per PES packet, so its frames must reach the index too, or every seek goes back to the start.
+        byte[] file = File.ReadAllBytes(Path.Combine(Folder, "lpcm.m2ts"));
+        using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream([.. file, .. file]), MediaContext.Default, leaveOpen: false);
+        List<long> frames = [.. ReadAll(demuxer).Where(p => p.Track == 1).Select(p => p.Pts).Order()];
+        Assert.True(frames.Count >= 10);
+        for (int i = 2; i < frames.Count; i += 3)
+        {
+            long target = frames[i] + 10;
+            demuxer.Seek(new MediaTime(target, new Rational(1, 90000)));
+            Assert.Equal(frames[i], ReadVideo(demuxer, 1, 1)[0].Pts);
+        }
+    }
+
+    [Fact]
     public void BluRayLpcmDecodesAsFfmpegDoes()
     {
         Reference reference = Reference.Read("lpcm.m2ts", null);
