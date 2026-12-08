@@ -121,6 +121,7 @@ Operations that run on a raster through `Apply` and `Derive`.
 - [Transcoding pipelines](transcoding-pipelines.md): one upload in, renditions at several sizes, the sound and a poster out,
   stream to stream.
 - [QuickTime movies](quicktime.md): .mov files written as QuickTime, with its sound, video and uncompressed layouts.
+- [MPEG transport streams](mpeg-ts.md): .ts and .m2ts recordings read, one program at a time.
 - [Audio](audio.md): decode, encode, resample and mix audio.
 - [Encoding Opus](opus-encoding.md): Opus files, settings and WebM audio.
 - [Encoding AAC](aac-encoding.md): .m4a and .aac files, bitrate, quality and bandwidth, and transcoding to M4A.

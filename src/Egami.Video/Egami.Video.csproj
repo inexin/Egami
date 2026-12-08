@@ -4,7 +4,7 @@
     <RootNamespace>Egami.Video</RootNamespace>
     <PackageId>Egami.Video</PackageId>
     <Version>$(EgamiVideoVersion)</Version>
-    <Description>A fully managed, MIT-licensed video and audio library for .NET built on Egami: frames, packets and samples; MP4, Matroska/WebM, AVI, Ogg, IVF, WAV, FLAC, MP3, AIFF and CAF files; AV1, VP9 and VP8 decode and encode, Motion JPEG, Opus, Vorbis, FLAC, MP3, AC-3, AAC LC and ALAC; subtitles, smart cut and scene detection.</Description>
+    <Description>A fully managed, MIT-licensed video and audio library for .NET built on Egami: frames, packets and samples; MP4, Matroska/WebM, AVI, Ogg, IVF, WAV, FLAC, MP3, AIFF and CAF files, and reading MPEG-TS; AV1, VP9 and VP8 decode and encode, Motion JPEG, Opus, Vorbis, FLAC, MP3, AC-3, AAC LC and ALAC; subtitles, smart cut and scene detection.</Description>
     <PackageTags>$(EgamiPackageTags);video;audio;mp4;webm;matroska;vp8;vp9;av1;opus;mp3;flac;aac</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>

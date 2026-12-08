@@ -954,6 +954,14 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
 
 An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
+- **MPEG transport streams** (`MpegTsFormat`, in `MediaContext.Default`): .ts, .m2ts, .mts, .m2t and .tp files are read, in
+  188-byte, 192-byte (M2TS) and 204-byte packets, finding their place again after damage. One program is read: the first with
+  video, or the one `ProgramNumber` names. H.264 and HEVC become tracks with one Annex B access unit a packet, the size,
+  colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
+  audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
+  in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
+  lost packet drops its PES packet with a `ts-continuity` warning. Seeking reads forward once; there is no duration yet, and
+  other stream types are left out for now. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
