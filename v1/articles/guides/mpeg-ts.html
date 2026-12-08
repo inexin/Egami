@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>MPEG transport streams | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="MPEG transport streams | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/mpeg-ts.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="mpeg-transport-streams">MPEG transport streams</h1>
+
+<p><code>MpegTsFormat</code> reads MPEG transport streams (ITU-T H.222.0 | ISO/IEC 13818-1): the .ts, .m2ts, .mts, .m2t and .tp files that
+broadcast TV, DVB and ATSC recorders, camcorders (AVCHD) and Blu-ray discs hold. It is in <code>MediaContext.Default</code>, so
+<code>MediaFile.Probe</code>, <code>MediaFile.Remux</code>, <code>VideoReader</code> and <code>AudioReader</code> open these files by their content or extension. Egami.Video
+reads transport streams but does not write them.</p>
+<pre><code class="lang-csharp">// A recording with two programs: the first with video is read, its streams as tracks with their languages.
+MediaInfo info = MediaFile.Probe(&quot;recording.ts&quot;);
+foreach (TrackInfo track in info.Tracks)
+{
+    Console.WriteLine($&quot;{track.Number}: {track.CodecId} {track.Language}&quot;);
+}
+
+// Times start at zero; the file's own start, in seconds, is in a tag.
+Console.WriteLine(info.Tags[&quot;start_time&quot;]); // 1.400000
+
+// Another program by its program_number, copied to Matroska without decoding.
+MediaContext second = MediaContext.Default.WithContainer(new MpegTsFormat { ProgramNumber = 2 });
+MediaFile.Remux(&quot;recording.ts&quot;, &quot;second.mkv&quot;, context: second);
+</code></pre><h2 id="packets">Packets</h2>
+<ul>
+<li>188-byte packets, 192-byte M2TS packets (a 4-byte arrival time stamp before each, as Blu-ray and AVCHD store them) and
+204-byte packets (with 16 bytes of Reed-Solomon parity after each, as some DVB and ATSC captures keep) are read; the size is
+found from the first bytes. After damaged or stray bytes the reader finds its place again where sync bytes repeat at the
+packet size, and reports a <code>ts-sync</code> warning.</li>
+<li>A packet whose continuity counter skips means one was lost: the PES packet it belonged to is dropped, as the decoders could
+not use it, and a <code>ts-continuity</code> warning names the track. Duplicate packets are skipped; packets flagged with a transport
+error are left out, and so the loss is found the same way. Scrambled packets are skipped (<code>ts-scrambled</code>).</li>
+<li>A stream that cannot seek, such as a pipe or a live capture, is read front to back.</li>
+</ul>
+<h2 id="programs">Programs</h2>
+<p>A transport stream can carry several programs (TV channels), each with its own streams. The reader reads one:
+<code>MpegTsFormat.ProgramNumber</code>, when given, picks it by its program_number; otherwise it is the first program in the program
+association table that has video, or else the first program. Streams of other programs are not listed. Opening a file
+without the program asked for throws <code>UnsupportedFormatException</code>.</p>
+<h2 id="tracks">Tracks</h2>
+<p>The program map table lists the program's streams; they become tracks in its order, numbered from 1, with the language of
+their ISO 639 descriptor in <code>TrackInfo.Language</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Stream type</th>
+<th>Codec</th>
+<th>Packets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x1B</td>
+<td>H.264 (<code>CodecIds.Avc</code>)</td>
+<td>One access unit each, in Annex B form as raw .h264 files give them; decode with Egami.Video.H264</td>
+</tr>
+<tr>
+<td>0x24</td>
+<td>HEVC (<code>CodecIds.Hevc</code>)</td>
+<td>One access unit each, in Annex B form; decode with Egami.Video.Hevc</td>
+</tr>
+<tr>
+<td>0x0F</td>
+<td>AAC in ADTS (<code>CodecIds.Aac</code>)</td>
+<td>One frame each without its ADTS header, as MP4 and Matroska store AAC; the AudioSpecificConfig comes from the first header</td>
+</tr>
+<tr>
+<td>0x03, 0x04</td>
+<td>MPEG audio layers I, II and III (<code>CodecIds.Mp1</code>, <code>Mp2</code>, <code>Mp3</code>)</td>
+<td>One frame each</td>
+</tr>
+<tr>
+<td>0x81, or 0x06 with the AC-3 descriptor or the &quot;AC-3&quot; registration</td>
+<td>AC-3 (<code>CodecIds.Ac3</code>)</td>
+<td>One frame each</td>
+</tr>
+<tr>
+<td>0x06 with no descriptor naming it</td>
+<td>AAC or AC-3 when its first bytes are their frames, as FFmpeg writes AAC in M2TS</td>
+<td>As above</td>
+</tr>
+</tbody>
+</table>
+<p>The video track's size, bit depth, chroma format, colour, sample aspect ratio and frame rate come from the first sequence
+parameter set. Video keyframes are H.264 IDR pictures and pictures with a recovery point SEI, and HEVC IRAP pictures; the
+packets' random access indicator is not trusted. Other streams (MPEG-2 video, E-AC-3, DTS, subtitles, teletext and the like)
+are left out with a <code>ts-stream-unsupported</code> warning, and a stream that shows no header or timestamp within
+<code>MediaLimits.MaxHeaderBytes</code> with <code>ts-stream-skipped</code>.</p>
+<h2 id="timestamps">Timestamps</h2>
+<p>Packet times are in 90 kHz ticks (<code>TrackInfo.TimeBase</code> is 1/90000) and start at zero: the program's first presentation time
+is subtracted, so trimming and remuxing line up as with MP4, and the file's own start goes in the <code>start_time</code> tag of
+<code>MediaInfo.Tags</code>, in seconds. Times that wrap past 2^33 ticks (about 26.5 hours) go on upwards. When a stream's times jump, as at
+a splice or an encoder restart, the times after the jump are moved to follow on from the packets before it, every stream by
+the same amount, with a <code>ts-discontinuity</code> warning. Each PES packet's presentation time goes to the first audio frame that
+starts in it; the frames after it are timed by their sample counts.</p>
+<h2 id="seeking-and-duration">Seeking and duration</h2>
+<p><code>Seek</code> reads forward from the start once, keeping the keyframes of the first video track (or the first track) it passes, and
+goes back to the last one at or before the time. Transport streams have no index, and the reader gives no duration
+(<code>MediaInfo.Duration</code> is null).</p>
+<h2 id="limits">Limits</h2>
+<p>PES packets are checked against <code>MediaLimits.MaxPacketBytes</code>, sections are at most 4096 bytes, a program's streams at most
+<code>MediaLimits.MaxTracks</code>, and the tables and first headers must come within <code>MediaLimits.MaxHeaderBytes</code> of the start. Reading
+allocates for each packet it gives out, never for each transport packet.</p>
+<h2 id="sources">Sources</h2>
+<p>Written from ITU-T H.222.0 (transport stream packets, PSI sections and PES packets), ETSI EN 300 468 (the AC-3 descriptor),
+ATSC A/52 Annex A (AC-3 carriage) and the H.264 and H.265 parameter set syntax. The test clips were made with FFmpeg and checked
+against ffprobe's packets, with FFmpeg as a black box only.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/mpeg-ts.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

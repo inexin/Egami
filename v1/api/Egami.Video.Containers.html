@@ -242,6 +242,13 @@ playlists and encryption are not written (Q8, Q9).</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.MpegTsFormat.html">MpegTsFormat</a></dt>
+      <dd><p>MPEG transport streams (.ts, .m2ts, .mts; ITU-T H.222.0 | ISO/IEC 13818-1): what broadcast TV, recorders, camcorders and
+Blu-ray discs store. Reading only. 188-byte packets, 192-byte M2TS packets (a 4-byte arrival stamp before each) and 204-byte
+packets (with 16 bytes of Reed-Solomon parity) are read, and the reader finds its place again after damaged bytes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Containers.OggFormat.html">OggFormat</a></dt>
       <dd><p>Ogg (.ogg, .opus, .oga), RFC 3533, with the Opus (RFC 7845), Vorbis and FLAC mappings. Pages are CRC-checked and packets
 rebuilt across them; timestamps come from granule positions, with Opus's pre-skip as the track's codec delay and the last

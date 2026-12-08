@@ -20041,6 +20041,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.MpegTsFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.MpegTsFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.MpegTsFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.MpegTsFormat.yml\" sourcestartlinenumber=\"1\">MPEG transport streams (.ts, .m2ts, .mts; ITU-T H.222.0 | ISO/IEC 13818-1): what broadcast TV, recorders, camcorders and\nBlu-ray discs store. Reading only. 188-byte packets, 192-byte M2TS packets (a 4-byte arrival stamp before each) and 204-byte\npackets (with 16 bytes of Reed-Solomon parity) are read, and the reader finds its place again after damaged bytes.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.Containers.OggFormat.yml",
       "output": {
         ".html": {
@@ -21793,11 +21807,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "api/toc.json"
-        },
         ".html": {
           "relative_path": "api/toc.html"
+        },
+        ".json": {
+          "relative_path": "api/toc.json"
         }
       },
       "version": ""
@@ -22604,6 +22618,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "articles/guides/mpeg-ts.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/mpeg-ts.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "articles/guides/ocr.md",
       "output": {
         ".html": {
@@ -22906,11 +22930,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "articles/toc.json"
-        },
         ".html": {
           "relative_path": "articles/toc.html"
+        },
+        ".json": {
+          "relative_path": "articles/toc.json"
         }
       },
       "version": ""
@@ -22999,11 +23023,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "toc.json"
-        },
         ".html": {
           "relative_path": "toc.html"
+        },
+        ".json": {
+          "relative_path": "toc.json"
         }
       },
       "version": ""

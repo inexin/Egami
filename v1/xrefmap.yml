@@ -138111,6 +138111,109 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.Mp4SegmentWriter.WritePacket
   nameWithType: Mp4SegmentWriter.WritePacket
+- uid: Egami.Video.Containers.MpegTsFormat
+  name: MpegTsFormat
+  href: api/Egami.Video.Containers.MpegTsFormat.html
+  commentId: T:Egami.Video.Containers.MpegTsFormat
+  fullName: Egami.Video.Containers.MpegTsFormat
+  nameWithType: MpegTsFormat
+- uid: Egami.Video.Containers.MpegTsFormat.Extensions
+  name: Extensions
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_Extensions
+  commentId: P:Egami.Video.Containers.MpegTsFormat.Extensions
+  fullName: Egami.Video.Containers.MpegTsFormat.Extensions
+  nameWithType: MpegTsFormat.Extensions
+- uid: Egami.Video.Containers.MpegTsFormat.Extensions*
+  name: Extensions
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_Extensions_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.Extensions
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.Extensions
+  nameWithType: MpegTsFormat.Extensions
+- uid: Egami.Video.Containers.MpegTsFormat.Instance
+  name: Instance
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_Instance
+  commentId: P:Egami.Video.Containers.MpegTsFormat.Instance
+  fullName: Egami.Video.Containers.MpegTsFormat.Instance
+  nameWithType: MpegTsFormat.Instance
+- uid: Egami.Video.Containers.MpegTsFormat.Instance*
+  name: Instance
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_Instance_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.Instance
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.Instance
+  nameWithType: MpegTsFormat.Instance
+- uid: Egami.Video.Containers.MpegTsFormat.IsMatch(System.ReadOnlySpan{System.Byte})
+  name: IsMatch(ReadOnlySpan<byte>)
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_IsMatch_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Video.Containers.MpegTsFormat.IsMatch(System.ReadOnlySpan{System.Byte})
+  name.vb: IsMatch(ReadOnlySpan(Of Byte))
+  fullName: Egami.Video.Containers.MpegTsFormat.IsMatch(System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Video.Containers.MpegTsFormat.IsMatch(System.ReadOnlySpan(Of Byte))
+  nameWithType: MpegTsFormat.IsMatch(ReadOnlySpan<byte>)
+  nameWithType.vb: MpegTsFormat.IsMatch(ReadOnlySpan(Of Byte))
+- uid: Egami.Video.Containers.MpegTsFormat.IsMatch*
+  name: IsMatch
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_IsMatch_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.IsMatch
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.IsMatch
+  nameWithType: MpegTsFormat.IsMatch
+- uid: Egami.Video.Containers.MpegTsFormat.Name
+  name: Name
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_Name
+  commentId: P:Egami.Video.Containers.MpegTsFormat.Name
+  fullName: Egami.Video.Containers.MpegTsFormat.Name
+  nameWithType: MpegTsFormat.Name
+- uid: Egami.Video.Containers.MpegTsFormat.Name*
+  name: Name
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_Name_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.Name
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.Name
+  nameWithType: MpegTsFormat.Name
+- uid: Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream,Egami.Video.MediaContext,System.Boolean)
+  name: OpenDemuxer(Stream, MediaContext, bool)
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_OpenDemuxer_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_
+  commentId: M:Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream,Egami.Video.MediaContext,System.Boolean)
+  name.vb: OpenDemuxer(Stream, MediaContext, Boolean)
+  fullName: Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream, Egami.Video.MediaContext, bool)
+  fullName.vb: Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream, Egami.Video.MediaContext, Boolean)
+  nameWithType: MpegTsFormat.OpenDemuxer(Stream, MediaContext, bool)
+  nameWithType.vb: MpegTsFormat.OpenDemuxer(Stream, MediaContext, Boolean)
+- uid: Egami.Video.Containers.MpegTsFormat.OpenDemuxer*
+  name: OpenDemuxer
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_OpenDemuxer_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.OpenDemuxer
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.OpenDemuxer
+  nameWithType: MpegTsFormat.OpenDemuxer
+- uid: Egami.Video.Containers.MpegTsFormat.ProgramNumber
+  name: ProgramNumber
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_ProgramNumber
+  commentId: P:Egami.Video.Containers.MpegTsFormat.ProgramNumber
+  fullName: Egami.Video.Containers.MpegTsFormat.ProgramNumber
+  nameWithType: MpegTsFormat.ProgramNumber
+- uid: Egami.Video.Containers.MpegTsFormat.ProgramNumber*
+  name: ProgramNumber
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_ProgramNumber_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.ProgramNumber
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.ProgramNumber
+  nameWithType: MpegTsFormat.ProgramNumber
+- uid: Egami.Video.Containers.MpegTsFormat.SignatureLength
+  name: SignatureLength
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_SignatureLength
+  commentId: P:Egami.Video.Containers.MpegTsFormat.SignatureLength
+  fullName: Egami.Video.Containers.MpegTsFormat.SignatureLength
+  nameWithType: MpegTsFormat.SignatureLength
+- uid: Egami.Video.Containers.MpegTsFormat.SignatureLength*
+  name: SignatureLength
+  href: api/Egami.Video.Containers.MpegTsFormat.html#Egami_Video_Containers_MpegTsFormat_SignatureLength_
+  commentId: Overload:Egami.Video.Containers.MpegTsFormat.SignatureLength
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MpegTsFormat.SignatureLength
+  nameWithType: MpegTsFormat.SignatureLength
 - uid: Egami.Video.Containers.OggFormat
   name: OggFormat
   href: api/Egami.Video.Containers.OggFormat.html
