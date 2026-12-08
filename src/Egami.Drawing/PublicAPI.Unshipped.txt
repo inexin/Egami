@@ -1,4 +1,8 @@
 #nullable enable
+abstract Egami.Drawing.PageWriter.OnBeginPage(float width, float height, float resolution) -> Egami.Drawing.Canvas!
+abstract Egami.Drawing.PageWriter.OnClose() -> void
+abstract Egami.Drawing.PageWriter.OnEndPage(Egami.Drawing.Canvas! page) -> void
+const Egami.Drawing.DrawingTracing.SourceName = "Egami.Drawing" -> string!
 Egami.Drawing.Bevel
 Egami.Drawing.Bevel.<Clone>$() -> Egami.Drawing.Bevel!
 Egami.Drawing.Bevel.Bevel() -> void
@@ -51,6 +55,7 @@ Egami.Drawing.BevelProfile.Slope = 7 -> Egami.Drawing.BevelProfile
 Egami.Drawing.BevelProfile.SoftRound = 5 -> Egami.Drawing.BevelProfile
 Egami.Drawing.Canvas.DrawBevel(Egami.Drawing.Path! path, Egami.Drawing.Bevel! bevel) -> void
 Egami.Drawing.Canvas.FillBevel(Egami.Drawing.Path! path, Egami.Drawing.Paint! paint, Egami.Drawing.Bevel! bevel) -> void
+Egami.Drawing.DrawingTracing
 Egami.Drawing.LightDirection
 Egami.Drawing.LightDirection.Bottom = 6 -> Egami.Drawing.LightDirection
 Egami.Drawing.LightDirection.BottomLeft = 5 -> Egami.Drawing.LightDirection
@@ -60,6 +65,17 @@ Egami.Drawing.LightDirection.Right = 4 -> Egami.Drawing.LightDirection
 Egami.Drawing.LightDirection.Top = 1 -> Egami.Drawing.LightDirection
 Egami.Drawing.LightDirection.TopLeft = 0 -> Egami.Drawing.LightDirection
 Egami.Drawing.LightDirection.TopRight = 2 -> Egami.Drawing.LightDirection
+Egami.Drawing.PageWriter
+Egami.Drawing.PageWriter.Abort() -> void
+Egami.Drawing.PageWriter.BeginPage(float width, float height, float resolution = 72) -> Egami.Drawing.Canvas!
+Egami.Drawing.PageWriter.Close() -> void
+Egami.Drawing.PageWriter.Dispose() -> void
+Egami.Drawing.PageWriter.EndPage() -> void
+Egami.Drawing.PageWriter.IsClosed.get -> bool
+Egami.Drawing.PageWriter.IsPageOpen.get -> bool
+Egami.Drawing.PageWriter.PageCount.get -> int
+Egami.Drawing.PageWriter.PageWriter() -> void
+Egami.Drawing.Path.Warp(System.Func<System.Numerics.Vector2, System.Numerics.Vector2>! map, float tolerance = 0.05) -> Egami.Drawing.Path!
 override Egami.Drawing.Bevel.Equals(object? obj) -> bool
 override Egami.Drawing.Bevel.GetHashCode() -> int
 override Egami.Drawing.Bevel.ToString() -> string!
@@ -70,8 +86,7 @@ static Egami.Drawing.BevelLight.Default.get -> Egami.Drawing.BevelLight
 static Egami.Drawing.BevelLight.FromDirection(Egami.Drawing.LightDirection direction, float elevation = 45, float intensity = 1) -> Egami.Drawing.BevelLight
 static Egami.Drawing.BevelLight.operator !=(Egami.Drawing.BevelLight left, Egami.Drawing.BevelLight right) -> bool
 static Egami.Drawing.BevelLight.operator ==(Egami.Drawing.BevelLight left, Egami.Drawing.BevelLight right) -> bool
+virtual Egami.Drawing.PageWriter.Dispose(bool disposing) -> void
+virtual Egami.Drawing.PageWriter.OnAbort() -> void
 ~override Egami.Drawing.BevelLight.Equals(object obj) -> bool
 ~override Egami.Drawing.BevelLight.ToString() -> string
-Egami.Drawing.Path.Warp(System.Func<System.Numerics.Vector2, System.Numerics.Vector2>! map, float tolerance = 0.05) -> Egami.Drawing.Path!
-Egami.Drawing.DrawingTracing
-const Egami.Drawing.DrawingTracing.SourceName = "Egami.Drawing" -> string!

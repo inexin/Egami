@@ -585,4 +585,60 @@ public class Drawing
 
         Assert.Equal(255, page.Plate("PANTONE 186 C")!.Row8(100)[150]);
     }
+
+    [Fact]
+    public void PageWriters()
+    {
+        #region page-writer-use
+        using RasterPages pages = new();
+        Canvas page = pages.BeginPage(612, 792, resolution: 96);  // US Letter in points; the canvas takes 1/96 inch
+        page.FillRect(new RectF(96, 96, 300, 100), new Rgba8(30, 90, 200, 255));
+        pages.EndPage();
+        pages.Close();
+        #endregion
+
+        Raster<Rgba8> first = Assert.Single(pages.Pages);
+        Assert.Equal((612, 792), (first.Width, first.Height));
+        Assert.Equal(new Rgba8(30, 90, 200, 255), first.GetPixel(100, 100));
+    }
+
+    #region page-writer
+    /// <summary>A page writer that keeps each page as an RGBA raster, a pixel per point.</summary>
+    public sealed class RasterPages : PageWriter
+    {
+        private Raster<Rgba8>? _raster;
+
+        /// <summary>Gets the pages written so far.</summary>
+        public List<Raster<Rgba8>> Pages { get; } = [];
+
+        protected override Canvas OnBeginPage(float width, float height, float resolution)
+        {
+            // The canvas must take units of 1/resolution inch; this one scales them to points, a pixel each.
+            _raster = Raster.Create((int)MathF.Round(width), (int)MathF.Round(height), Rgba8.White);
+            Canvas canvas = _raster.CreateCanvas();
+            canvas.Scale(72 / resolution, 72 / resolution);
+            return canvas;
+        }
+
+        protected override void OnEndPage(Canvas page)
+        {
+            page.Dispose();
+            Pages.Add(_raster!);
+        }
+
+        protected override void OnClose()
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            foreach (Raster<Rgba8> raster in Pages)
+            {
+                raster.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+    #endregion
 }
