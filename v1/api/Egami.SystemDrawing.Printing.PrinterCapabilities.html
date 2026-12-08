@@ -159,11 +159,46 @@ SystemDrawingOptions.Printers.Default = PrinterRegistry.PdfPrinterName;  // for 
 </h2>
 
 
+  <a id="Egami_SystemDrawing_Printing_PrinterCapabilities_Antialias_" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias*"></a>
+
+  <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_Antialias" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias">
+  Antialias
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L64"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a value indicating whether the printer draws as GDI+ draws antialiased on a bitmap, as an image printer does: shapes
+antialiased whatever the smoothing mode, and text under the system default hint antialiased and placed by its design
+advances; false by default, as GDI+ draws on a printer aliased, with text placed by its hinted advances. Egami's image
+printer sets it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Antialias { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_SystemDrawing_Printing_PrinterCapabilities_CanDuplex_" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.CanDuplex*"></a>
 
   <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_CanDuplex" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.CanDuplex">
   CanDuplex
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the printer prints on both sides; false by default.</p>
@@ -292,7 +327,7 @@ with none, a form source named &quot;unknown&quot; as Microsoft Print to PDF rep
 
   <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_HardMarginX" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.HardMarginX">
   HardMarginX
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the left edge the printer cannot print on, in hundredths of an inch; 0 by default. Page coordinates start there, as on a
@@ -331,7 +366,7 @@ real printer.</p>
 
   <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_HardMarginY" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.HardMarginY">
   HardMarginY
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L93"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L101"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the top edge the printer cannot print on, in hundredths of an inch; 0 by default.</p>
@@ -369,7 +404,7 @@ real printer.</p>
 
   <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_IsPlotter" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.IsPlotter">
   IsPlotter
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L62"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the printer is a plotter; false by default.</p>
@@ -401,7 +436,7 @@ real printer.</p>
 
   <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_LandscapeAngle" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.LandscapeAngle">
   LandscapeAngle
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L82"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the angle, 90 (the default) or 270, a landscape page is turned through; 0 for a printer without landscape.</p>
@@ -439,7 +474,7 @@ real printer.</p>
 
   <h3 id="Egami_SystemDrawing_Printing_PrinterCapabilities_MaximumCopies" data-uid="Egami.SystemDrawing.Printing.PrinterCapabilities.MaximumCopies">
   MaximumCopies
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrinterCapabilities.cs/#L74"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most copies the printer makes of a document; 1 by default.</p>

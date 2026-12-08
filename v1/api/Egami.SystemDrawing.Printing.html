@@ -95,6 +95,19 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.ImagePageWriter.html">ImagePageWriter</a></dt>
+      <dd><p>A page writer that writes each page as an image: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF. Pages are drawn on
+a white raster at the chosen resolution and written in the chosen colors. Written to a file, a one-page job is that file;
+with more pages, each per-page file gets its page number (<code>report-1.png</code>, <code>report-2.png</code>). Aborting deletes what
+was written. Egami's own type; register it as a printer with <a class="xref" href="Egami.SystemDrawing.Printing.PrinterRegistry.html#Egami_SystemDrawing_Printing_PrinterRegistry_AddImagePrinter_System_String_Egami_SystemDrawing_Printing_ImagePrinterOptions_">AddImagePrinter(string, ImagePrinterOptions?)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.ImagePrinterOptions.html">ImagePrinterOptions</a></dt>
+      <dd><p>How an <a class="xref" href="Egami.SystemDrawing.Printing.ImagePageWriter.html">ImagePageWriter</a> writes pages. Egami's own type.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.SystemDrawing.Printing.InvalidPrinterException.html">InvalidPrinterException</a></dt>
       <dd><p>The exception for printing to a printer that is not valid: in Egami.SystemDrawing, a name that is not registered in
 <a class="xref" href="Egami.SystemDrawing.SystemDrawingOptions.html#Egami_SystemDrawing_SystemDrawingOptions_Printers">Printers</a>, or no printer at all.</p>
@@ -246,6 +259,16 @@ Enums
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.SystemDrawing.Printing.Duplex.html">Duplex</a></dt>
       <dd><p>Whether and how a printer prints on both sides of the paper.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.ImageColorMode.html">ImageColorMode</a></dt>
+      <dd><p>The colors an <a class="xref" href="Egami.SystemDrawing.Printing.ImagePageWriter.html">ImagePageWriter</a> writes pages in. Egami's own type.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.SystemDrawing.Printing.ImagePrintFormat.html">ImagePrintFormat</a></dt>
+      <dd><p>The file format an <a class="xref" href="Egami.SystemDrawing.Printing.ImagePageWriter.html">ImagePageWriter</a> writes. Egami's own type.</p>
 </dd>
     </dl>
     <dl class="jumplist">

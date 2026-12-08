@@ -16975,6 +16975,62 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.ImageColorMode.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.ImageColorMode.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.ImageColorMode",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.ImageColorMode.yml\" sourcestartlinenumber=\"1\">The colors an <xref href=\"Egami.SystemDrawing.Printing.ImagePageWriter\" data-throw-if-not-resolved=\"false\"></xref> writes pages in. Egami's own type.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.ImagePageWriter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.ImagePageWriter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.ImagePageWriter",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.ImagePageWriter.yml\" sourcestartlinenumber=\"1\">A page writer that writes each page as an image: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF. Pages are drawn on\na white raster at the chosen resolution and written in the chosen colors. Written to a file, a one-page job is that file;\nwith more pages, each per-page file gets its page number (<code>report-1.png</code>, <code>report-2.png</code>). Aborting deletes what\nwas written. Egami's own type; register it as a printer with <xref href=\"Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter(System.String%2cEgami.SystemDrawing.Printing.ImagePrinterOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.ImagePrintFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.ImagePrintFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.ImagePrintFormat",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.ImagePrintFormat.yml\" sourcestartlinenumber=\"1\">The file format an <xref href=\"Egami.SystemDrawing.Printing.ImagePageWriter\" data-throw-if-not-resolved=\"false\"></xref> writes. Egami's own type.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.SystemDrawing.Printing.ImagePrinterOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.SystemDrawing.Printing.ImagePrinterOptions",
+      "Summary": "<p sourcefile=\"api/Egami.SystemDrawing.Printing.ImagePrinterOptions.yml\" sourcestartlinenumber=\"1\">How an <xref href=\"Egami.SystemDrawing.Printing.ImagePageWriter\" data-throw-if-not-resolved=\"false\"></xref> writes pages. Egami's own type.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.SystemDrawing.Printing.InvalidPrinterException.yml",
       "output": {
         ".html": {
@@ -22353,11 +22409,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "api/toc.json"
-        },
         ".html": {
           "relative_path": "api/toc.html"
+        },
+        ".json": {
+          "relative_path": "api/toc.json"
         }
       },
       "version": ""
@@ -23476,11 +23532,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "articles/toc.json"
-        },
         ".html": {
           "relative_path": "articles/toc.html"
+        },
+        ".json": {
+          "relative_path": "articles/toc.json"
         }
       },
       "version": ""
@@ -23569,11 +23625,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "toc.json"
-        },
         ".html": {
           "relative_path": "toc.html"
+        },
+        ".json": {
+          "relative_path": "toc.json"
         }
       },
       "version": ""

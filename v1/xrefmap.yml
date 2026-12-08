@@ -118399,6 +118399,268 @@ references:
   commentId: F:Egami.SystemDrawing.Printing.Duplex.Vertical
   fullName: Egami.SystemDrawing.Printing.Duplex.Vertical
   nameWithType: Duplex.Vertical
+- uid: Egami.SystemDrawing.Printing.ImageColorMode
+  name: ImageColorMode
+  href: api/Egami.SystemDrawing.Printing.ImageColorMode.html
+  commentId: T:Egami.SystemDrawing.Printing.ImageColorMode
+  fullName: Egami.SystemDrawing.Printing.ImageColorMode
+  nameWithType: ImageColorMode
+- uid: Egami.SystemDrawing.Printing.ImageColorMode.BlackAndWhite
+  name: BlackAndWhite
+  href: api/Egami.SystemDrawing.Printing.ImageColorMode.html#Egami_SystemDrawing_Printing_ImageColorMode_BlackAndWhite
+  commentId: F:Egami.SystemDrawing.Printing.ImageColorMode.BlackAndWhite
+  fullName: Egami.SystemDrawing.Printing.ImageColorMode.BlackAndWhite
+  nameWithType: ImageColorMode.BlackAndWhite
+- uid: Egami.SystemDrawing.Printing.ImageColorMode.Color
+  name: Color
+  href: api/Egami.SystemDrawing.Printing.ImageColorMode.html#Egami_SystemDrawing_Printing_ImageColorMode_Color
+  commentId: F:Egami.SystemDrawing.Printing.ImageColorMode.Color
+  fullName: Egami.SystemDrawing.Printing.ImageColorMode.Color
+  nameWithType: ImageColorMode.Color
+- uid: Egami.SystemDrawing.Printing.ImageColorMode.Grayscale
+  name: Grayscale
+  href: api/Egami.SystemDrawing.Printing.ImageColorMode.html#Egami_SystemDrawing_Printing_ImageColorMode_Grayscale
+  commentId: F:Egami.SystemDrawing.Printing.ImageColorMode.Grayscale
+  fullName: Egami.SystemDrawing.Printing.ImageColorMode.Grayscale
+  nameWithType: ImageColorMode.Grayscale
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter
+  name: ImagePageWriter
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html
+  commentId: T:Egami.SystemDrawing.Printing.ImagePageWriter
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter
+  nameWithType: ImagePageWriter
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.#ctor(System.Func{System.Int32,System.IO.Stream},Egami.SystemDrawing.Printing.ImagePrintFormat,Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  name: ImagePageWriter(Func<int, Stream>, ImagePrintFormat, ImagePrinterOptions?)
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter__ctor_System_Func_System_Int32_System_IO_Stream__Egami_SystemDrawing_Printing_ImagePrintFormat_Egami_SystemDrawing_Printing_ImagePrinterOptions_
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.#ctor(System.Func{System.Int32,System.IO.Stream},Egami.SystemDrawing.Printing.ImagePrintFormat,Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  name.vb: New(Func(Of Integer, Stream), ImagePrintFormat, ImagePrinterOptions)
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.ImagePageWriter(System.Func<int, System.IO.Stream>, Egami.SystemDrawing.Printing.ImagePrintFormat, Egami.SystemDrawing.Printing.ImagePrinterOptions?)
+  fullName.vb: Egami.SystemDrawing.Printing.ImagePageWriter.New(System.Func(Of Integer, System.IO.Stream), Egami.SystemDrawing.Printing.ImagePrintFormat, Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  nameWithType: ImagePageWriter.ImagePageWriter(Func<int, Stream>, ImagePrintFormat, ImagePrinterOptions?)
+  nameWithType.vb: ImagePageWriter.New(Func(Of Integer, Stream), ImagePrintFormat, ImagePrinterOptions)
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.#ctor(System.String,Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  name: ImagePageWriter(string, ImagePrinterOptions?)
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter__ctor_System_String_Egami_SystemDrawing_Printing_ImagePrinterOptions_
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.#ctor(System.String,Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  name.vb: New(String, ImagePrinterOptions)
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.ImagePageWriter(string, Egami.SystemDrawing.Printing.ImagePrinterOptions?)
+  fullName.vb: Egami.SystemDrawing.Printing.ImagePageWriter.New(String, Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  nameWithType: ImagePageWriter.ImagePageWriter(string, ImagePrinterOptions?)
+  nameWithType.vb: ImagePageWriter.New(String, ImagePrinterOptions)
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.#ctor*
+  name: ImagePageWriter
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter__ctor_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.ImagePageWriter
+  fullName.vb: Egami.SystemDrawing.Printing.ImagePageWriter.New
+  nameWithType: ImagePageWriter.ImagePageWriter
+  nameWithType.vb: ImagePageWriter.New
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.Dispose(System.Boolean)
+  name: Dispose(bool)
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_Dispose_System_Boolean_
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.Dispose(System.Boolean)
+  name.vb: Dispose(Boolean)
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.Dispose(bool)
+  fullName.vb: Egami.SystemDrawing.Printing.ImagePageWriter.Dispose(Boolean)
+  nameWithType: ImagePageWriter.Dispose(bool)
+  nameWithType.vb: ImagePageWriter.Dispose(Boolean)
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.Dispose*
+  name: Dispose
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_Dispose_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.Dispose
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.Dispose
+  nameWithType: ImagePageWriter.Dispose
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.Files
+  name: Files
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_Files
+  commentId: P:Egami.SystemDrawing.Printing.ImagePageWriter.Files
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.Files
+  nameWithType: ImagePageWriter.Files
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.Files*
+  name: Files
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_Files_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.Files
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.Files
+  nameWithType: ImagePageWriter.Files
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.Format
+  name: Format
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_Format
+  commentId: P:Egami.SystemDrawing.Printing.ImagePageWriter.Format
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.Format
+  nameWithType: ImagePageWriter.Format
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.Format*
+  name: Format
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_Format_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.Format
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.Format
+  nameWithType: ImagePageWriter.Format
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnAbort
+  name: OnAbort()
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnAbort
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.OnAbort
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnAbort()
+  nameWithType: ImagePageWriter.OnAbort()
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnAbort*
+  name: OnAbort
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnAbort_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.OnAbort
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnAbort
+  nameWithType: ImagePageWriter.OnAbort
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage(System.Single,System.Single,System.Single)
+  name: OnBeginPage(float, float, float)
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnBeginPage_System_Single_System_Single_System_Single_
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage(System.Single,System.Single,System.Single)
+  name.vb: OnBeginPage(Single, Single, Single)
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage(float, float, float)
+  fullName.vb: Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage(Single, Single, Single)
+  nameWithType: ImagePageWriter.OnBeginPage(float, float, float)
+  nameWithType.vb: ImagePageWriter.OnBeginPage(Single, Single, Single)
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage*
+  name: OnBeginPage
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnBeginPage_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnBeginPage
+  nameWithType: ImagePageWriter.OnBeginPage
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnClose
+  name: OnClose()
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnClose
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.OnClose
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnClose()
+  nameWithType: ImagePageWriter.OnClose()
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnClose*
+  name: OnClose
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnClose_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.OnClose
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnClose
+  nameWithType: ImagePageWriter.OnClose
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnEndPage(Egami.Drawing.Canvas)
+  name: OnEndPage(Canvas)
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnEndPage_Egami_Drawing_Canvas_
+  commentId: M:Egami.SystemDrawing.Printing.ImagePageWriter.OnEndPage(Egami.Drawing.Canvas)
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnEndPage(Egami.Drawing.Canvas)
+  nameWithType: ImagePageWriter.OnEndPage(Canvas)
+- uid: Egami.SystemDrawing.Printing.ImagePageWriter.OnEndPage*
+  name: OnEndPage
+  href: api/Egami.SystemDrawing.Printing.ImagePageWriter.html#Egami_SystemDrawing_Printing_ImagePageWriter_OnEndPage_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePageWriter.OnEndPage
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePageWriter.OnEndPage
+  nameWithType: ImagePageWriter.OnEndPage
+- uid: Egami.SystemDrawing.Printing.ImagePrintFormat
+  name: ImagePrintFormat
+  href: api/Egami.SystemDrawing.Printing.ImagePrintFormat.html
+  commentId: T:Egami.SystemDrawing.Printing.ImagePrintFormat
+  fullName: Egami.SystemDrawing.Printing.ImagePrintFormat
+  nameWithType: ImagePrintFormat
+- uid: Egami.SystemDrawing.Printing.ImagePrintFormat.Bmp
+  name: Bmp
+  href: api/Egami.SystemDrawing.Printing.ImagePrintFormat.html#Egami_SystemDrawing_Printing_ImagePrintFormat_Bmp
+  commentId: F:Egami.SystemDrawing.Printing.ImagePrintFormat.Bmp
+  fullName: Egami.SystemDrawing.Printing.ImagePrintFormat.Bmp
+  nameWithType: ImagePrintFormat.Bmp
+- uid: Egami.SystemDrawing.Printing.ImagePrintFormat.Emf
+  name: Emf
+  href: api/Egami.SystemDrawing.Printing.ImagePrintFormat.html#Egami_SystemDrawing_Printing_ImagePrintFormat_Emf
+  commentId: F:Egami.SystemDrawing.Printing.ImagePrintFormat.Emf
+  fullName: Egami.SystemDrawing.Printing.ImagePrintFormat.Emf
+  nameWithType: ImagePrintFormat.Emf
+- uid: Egami.SystemDrawing.Printing.ImagePrintFormat.Jpeg
+  name: Jpeg
+  href: api/Egami.SystemDrawing.Printing.ImagePrintFormat.html#Egami_SystemDrawing_Printing_ImagePrintFormat_Jpeg
+  commentId: F:Egami.SystemDrawing.Printing.ImagePrintFormat.Jpeg
+  fullName: Egami.SystemDrawing.Printing.ImagePrintFormat.Jpeg
+  nameWithType: ImagePrintFormat.Jpeg
+- uid: Egami.SystemDrawing.Printing.ImagePrintFormat.Png
+  name: Png
+  href: api/Egami.SystemDrawing.Printing.ImagePrintFormat.html#Egami_SystemDrawing_Printing_ImagePrintFormat_Png
+  commentId: F:Egami.SystemDrawing.Printing.ImagePrintFormat.Png
+  fullName: Egami.SystemDrawing.Printing.ImagePrintFormat.Png
+  nameWithType: ImagePrintFormat.Png
+- uid: Egami.SystemDrawing.Printing.ImagePrintFormat.Tiff
+  name: Tiff
+  href: api/Egami.SystemDrawing.Printing.ImagePrintFormat.html#Egami_SystemDrawing_Printing_ImagePrintFormat_Tiff
+  commentId: F:Egami.SystemDrawing.Printing.ImagePrintFormat.Tiff
+  fullName: Egami.SystemDrawing.Printing.ImagePrintFormat.Tiff
+  nameWithType: ImagePrintFormat.Tiff
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions
+  name: ImagePrinterOptions
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html
+  commentId: T:Egami.SystemDrawing.Printing.ImagePrinterOptions
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions
+  nameWithType: ImagePrinterOptions
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode
+  name: ColorMode
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_ColorMode
+  commentId: P:Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode
+  nameWithType: ImagePrinterOptions.ColorMode
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode*
+  name: ColorMode
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_ColorMode_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode
+  nameWithType: ImagePrinterOptions.ColorMode
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory
+  name: Directory
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_Directory
+  commentId: P:Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory
+  nameWithType: ImagePrinterOptions.Directory
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory*
+  name: Directory
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_Directory_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory
+  nameWithType: ImagePrinterOptions.Directory
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.Format
+  name: Format
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_Format
+  commentId: P:Egami.SystemDrawing.Printing.ImagePrinterOptions.Format
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.Format
+  nameWithType: ImagePrinterOptions.Format
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.Format*
+  name: Format
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_Format_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePrinterOptions.Format
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.Format
+  nameWithType: ImagePrinterOptions.Format
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality
+  name: JpegQuality
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_JpegQuality
+  commentId: P:Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality
+  nameWithType: ImagePrinterOptions.JpegQuality
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality*
+  name: JpegQuality
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_JpegQuality_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality
+  nameWithType: ImagePrinterOptions.JpegQuality
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution
+  name: Resolution
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_Resolution
+  commentId: P:Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution
+  nameWithType: ImagePrinterOptions.Resolution
+- uid: Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution*
+  name: Resolution
+  href: api/Egami.SystemDrawing.Printing.ImagePrinterOptions.html#Egami_SystemDrawing_Printing_ImagePrinterOptions_Resolution_
+  commentId: Overload:Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution
+  nameWithType: ImagePrinterOptions.Resolution
 - uid: Egami.SystemDrawing.Printing.InvalidPrinterException
   name: InvalidPrinterException
   href: api/Egami.SystemDrawing.Printing.InvalidPrinterException.html
@@ -120489,6 +120751,19 @@ references:
   isSpec: "True"
   fullName: Egami.SystemDrawing.Printing.PrintJob.FileName
   nameWithType: PrintJob.FileName
+- uid: Egami.SystemDrawing.Printing.PrintJob.PageSettings
+  name: PageSettings
+  href: api/Egami.SystemDrawing.Printing.PrintJob.html#Egami_SystemDrawing_Printing_PrintJob_PageSettings
+  commentId: P:Egami.SystemDrawing.Printing.PrintJob.PageSettings
+  fullName: Egami.SystemDrawing.Printing.PrintJob.PageSettings
+  nameWithType: PrintJob.PageSettings
+- uid: Egami.SystemDrawing.Printing.PrintJob.PageSettings*
+  name: PageSettings
+  href: api/Egami.SystemDrawing.Printing.PrintJob.html#Egami_SystemDrawing_Printing_PrintJob_PageSettings_
+  commentId: Overload:Egami.SystemDrawing.Printing.PrintJob.PageSettings
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.PrintJob.PageSettings
+  nameWithType: PrintJob.PageSettings
 - uid: Egami.SystemDrawing.Printing.PrintJob.PrinterName
   name: PrinterName
   href: api/Egami.SystemDrawing.Printing.PrintJob.html#Egami_SystemDrawing_Printing_PrintJob_PrinterName
@@ -120660,6 +120935,19 @@ references:
   commentId: T:Egami.SystemDrawing.Printing.PrinterCapabilities
   fullName: Egami.SystemDrawing.Printing.PrinterCapabilities
   nameWithType: PrinterCapabilities
+- uid: Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias
+  name: Antialias
+  href: api/Egami.SystemDrawing.Printing.PrinterCapabilities.html#Egami_SystemDrawing_Printing_PrinterCapabilities_Antialias
+  commentId: P:Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias
+  fullName: Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias
+  nameWithType: PrinterCapabilities.Antialias
+- uid: Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias*
+  name: Antialias
+  href: api/Egami.SystemDrawing.Printing.PrinterCapabilities.html#Egami_SystemDrawing_Printing_PrinterCapabilities_Antialias_
+  commentId: Overload:Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias
+  nameWithType: PrinterCapabilities.Antialias
 - uid: Egami.SystemDrawing.Printing.PrinterCapabilities.CanDuplex
   name: CanDuplex
   href: api/Egami.SystemDrawing.Printing.PrinterCapabilities.html#Egami_SystemDrawing_Printing_PrinterCapabilities_CanDuplex
@@ -120864,6 +121152,22 @@ references:
   isSpec: "True"
   fullName: Egami.SystemDrawing.Printing.PrinterRegistry.Add
   nameWithType: PrinterRegistry.Add
+- uid: Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter(System.String,Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  name: AddImagePrinter(string, ImagePrinterOptions?)
+  href: api/Egami.SystemDrawing.Printing.PrinterRegistry.html#Egami_SystemDrawing_Printing_PrinterRegistry_AddImagePrinter_System_String_Egami_SystemDrawing_Printing_ImagePrinterOptions_
+  commentId: M:Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter(System.String,Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  name.vb: AddImagePrinter(String, ImagePrinterOptions)
+  fullName: Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter(string, Egami.SystemDrawing.Printing.ImagePrinterOptions?)
+  fullName.vb: Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter(String, Egami.SystemDrawing.Printing.ImagePrinterOptions)
+  nameWithType: PrinterRegistry.AddImagePrinter(string, ImagePrinterOptions?)
+  nameWithType.vb: PrinterRegistry.AddImagePrinter(String, ImagePrinterOptions)
+- uid: Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter*
+  name: AddImagePrinter
+  href: api/Egami.SystemDrawing.Printing.PrinterRegistry.html#Egami_SystemDrawing_Printing_PrinterRegistry_AddImagePrinter_
+  commentId: Overload:Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter
+  isSpec: "True"
+  fullName: Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter
+  nameWithType: PrinterRegistry.AddImagePrinter
 - uid: Egami.SystemDrawing.Printing.PrinterRegistry.AddPdf(System.Func{Egami.SystemDrawing.Printing.PrintJob,Egami.Drawing.PageWriter})
   name: AddPdf(Func<PrintJob, PageWriter>)
   href: api/Egami.SystemDrawing.Printing.PrinterRegistry.html#Egami_SystemDrawing_Printing_PrinterRegistry_AddPdf_System_Func_Egami_SystemDrawing_Printing_PrintJob_Egami_Drawing_PageWriter__
@@ -120906,6 +121210,12 @@ references:
   isSpec: "True"
   fullName: Egami.SystemDrawing.Printing.PrinterRegistry.Default
   nameWithType: PrinterRegistry.Default
+- uid: Egami.SystemDrawing.Printing.PrinterRegistry.ImagePrinterName
+  name: ImagePrinterName
+  href: api/Egami.SystemDrawing.Printing.PrinterRegistry.html#Egami_SystemDrawing_Printing_PrinterRegistry_ImagePrinterName
+  commentId: F:Egami.SystemDrawing.Printing.PrinterRegistry.ImagePrinterName
+  fullName: Egami.SystemDrawing.Printing.PrinterRegistry.ImagePrinterName
+  nameWithType: PrinterRegistry.ImagePrinterName
 - uid: Egami.SystemDrawing.Printing.PrinterRegistry.Names
   name: Names
   href: api/Egami.SystemDrawing.Printing.PrinterRegistry.html#Egami_SystemDrawing_Printing_PrinterRegistry_Names

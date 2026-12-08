@@ -669,6 +669,46 @@ page = 0;
 document.Print();
 PreviewPageInfo[] previews = preview.GetPreviewPageInfo();
 Image first = previews[0].Image;  // a Bitmap of 816 × 1056 pixels; PhysicalSize is 850 × 1100 hundredths of an inch
+</code></pre><h3 id="printing-to-images">Printing to images</h3>
+<p>System.Drawing has no printer that writes images; Egami has one. <code>AddImagePrinter</code> adds it under <code>PrinterRegistry.ImagePrinterName</code>
+(&quot;Egami Image Printer&quot;) or a name of the app's, and for files ending in .png, .jpg, .jpeg, .bmp, .tif, .tiff and .emf, so
+printing to such a file (<code>PrintToFile</code> with <code>PrintFileName</code>) writes that format, whatever printer the code names. Each page is
+an <code>ImagePageWriter</code> page: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF (Deflate, or CCITT Group 4 in black and
+white). A one-page print is the file itself; with more pages each per-page file is numbered (<code>invoice-1.png</code>,
+<code>invoice-2.png</code>). Printed to the printer rather than to a file, the pages go to a file named after the document, in
+<code>ImagePrinterOptions.Directory</code>.</p>
+<p><code>ImagePrinterOptions</code> sets the <code>ImagePrintFormat</code> (else the extension's), the resolution (300 DPI unless set), the
+<code>ImageColorMode</code> (color, gray, or black and white below half gray) and the JPEG quality. A document whose
+<code>DefaultPageSettings.Color</code> is off prints in gray, and the writer reads it from the <code>PrintJob</code>'s <code>PageSettings</code>. The
+printer has Windows' PDF printer's paper sizes and the chosen resolution, and draws a page as System.Drawing draws it on a
+bitmap of that resolution with antialiased shapes and text: its <code>PrinterCapabilities.Antialias</code> draws shapes antialiased and
+system-default text antialiased and placed by its design advances, where GDI+ draws on a printer aliased with text placed by
+its hinted advances. Against System.Drawing drawing the same pages on 150 DPI bitmaps, the image printer's pages have a median
+SSIM of 0.985 (lowest 0.959, the text page). Aborting a print deletes what was
+written. An <code>ImagePageWriter</code> also works on its own, through <code>Add</code> or as any <code>PageWriter</code>, to files or to streams.</p>
+<pre><code class="lang-csharp">// At startup: Egami's image printer, under its own name and for .png, .jpg, .bmp, .tif and .emf files. Pages are drawn
+// at 150 DPI here (300 unless set) as System.Drawing draws them on a bitmap, antialiased, on the PDF printer's papers.
+SystemDrawingOptions.Printers.AddImagePrinter(options: new ImagePrinterOptions { Resolution = 150 });
+
+using PrintDocument document = new();
+document.PrinterSettings.PrinterName = PrinterRegistry.ImagePrinterName;
+document.PrinterSettings.PrintToFile = true;
+document.PrinterSettings.PrintFileName = Path.Combine(folder, &quot;invoice.png&quot;);  // the extension picks the format
+int page = 0;
+document.PrintPage += (sender, e) =&gt;
+{
+    e.Graphics!.FillRectangle(Brushes.SteelBlue, e.MarginBounds.X, e.MarginBounds.Y, e.MarginBounds.Width, 50);
+    e.HasMorePages = ++page &lt; 2;
+};
+document.Print();  // invoice-1.png and invoice-2.png, 1275 × 1650 pixels each
+
+// Black and white in one TIFF (CCITT Group 4), as a fax.
+SystemDrawingOptions.Printers.AddImagePrinter(&quot;Fax&quot;, new ImagePrinterOptions { ColorMode = ImageColorMode.BlackAndWhite, Format = ImagePrintFormat.Tiff });
+
+// The writer on its own: to a file, or to a stream per page, under a printer with capabilities of the app's own.
+List&lt;MemoryStream&gt; scans = [];
+SystemDrawingOptions.Printers.Add(&quot;Scans&quot;, job =&gt; new ImagePageWriter(_ =&gt; { MemoryStream s = new(); scans.Add(s); return s; }, ImagePrintFormat.Jpeg));
+SystemDrawingOptions.Printers.Add(&quot;Archive&quot;, job =&gt; new ImagePageWriter(Path.Combine(folder, &quot;archive.tif&quot;)));
 </code></pre>
 <p><code>PrintingPermission</code>, <code>PrintingPermissionAttribute</code> and <code>PrintingPermissionLevel</code> exist so code compiles; they are obsolete
 (SYSLIB0003, as in .NET) and do nothing. The members that take Windows' DEVMODE and DEVNAMES handles throw (<a href="#egsd0001">EGSD0001</a>).</p>
@@ -807,7 +847,10 @@ default until the app names one, where Windows always has one. <code>PrintingPer
 printer pixels at exactly 600 DPI, where GDI+ reports the printer's size in whole millimeters (5099 × 6610 pixels at
 599.7 × 600.9 DPI for US Letter); played back, it is drawn at the same size and scale. Played back, preview pages look like
 System.Drawing's with a median SSIM of 0.988; text differs most (0.80 to 0.91), as glyphs are Egami's. <code>MeasureString</code> on a
-printer's graphics is 0.014 percent wider than GDI+'s.</li>
+printer's graphics is 0.014 percent wider than GDI+'s. Printer text does not match GDI's printer glyph placement: Windows' PDF printer
+sets a font at a whole pixel size and moves each glyph by GDI's black-and-white hinted width, not by GDI+'s layout, which
+Egami follows, so text on its pages sits up to a few pixels from Egami's. Against those pages drawn at 150 DPI, the image
+printer's pages have a median SSIM of 0.825 (shapes, clips and images 0.95 to 0.99).</li>
 </ul>
 
 </article>
