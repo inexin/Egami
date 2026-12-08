@@ -3,8 +3,8 @@
 A fully managed, MIT-licensed video library for .NET 10, built on [Egami](https://github.com/inexin/Egami). Video frames are
 Egami rasters, so resizing, color conversion and drawing from Egami work on video with no copying.
 
-- Containers: MP4 and QuickTime (fragmented MP4 too), Matroska and WebM, AVI (OpenDML over 1 GB), IVF, YUV4MPEG2, Ogg, and the
-  audio files WAV, FLAC, MP3, AIFF and CAF.
+- Containers: MP4 and QuickTime (fragmented MP4 too), Matroska and WebM, AVI (OpenDML over 1 GB), IVF, YUV4MPEG2, Ogg, MPEG
+  transport streams (.ts, .m2ts; read), and the audio files WAV, FLAC, MP3, AIFF and CAF.
 - Video codecs: AV1, VP9 and VP8 decode and encode (AV1 decodes equal to libaom, VP9 to libvpx), FFV1 for lossless
   archives and Motion JPEG. H.264 decodes and encodes through the opt-in package Egami.Video.H264, and HEVC decodes through
   Egami.Video.Hevc.

@@ -682,6 +682,32 @@ public class Video
     }
 
     [Fact]
+    public void MpegTransportStreams()
+    {
+        using SampleFiles files = new();
+
+        #region video-mpegts
+        // A recording with two programs: the first with video is read, its streams as tracks with their languages.
+        MediaInfo info = MediaFile.Probe("recording.ts");
+        foreach (TrackInfo track in info.Tracks)
+        {
+            Console.WriteLine($"{track.Number}: {track.CodecId} {track.Language}");
+        }
+
+        // Times start at zero; the file's own start, in seconds, is in a tag.
+        Console.WriteLine(info.Tags["start_time"]); // 1.400000
+
+        // Another program by its program_number, copied to Matroska without decoding.
+        MediaContext second = MediaContext.Default.WithContainer(new MpegTsFormat { ProgramNumber = 2 });
+        MediaFile.Remux("recording.ts", "second.mkv", context: second);
+        #endregion
+
+        Assert.Equal("MPEG-TS", info.FormatName);
+        Assert.Equal([CodecIds.Avc, CodecIds.Aac], info.Tracks.Select(t => t.CodecId));
+        Assert.Equal([CodecIds.Hevc, CodecIds.Mp2], MediaFile.Probe("second.mkv").Tracks.Select(t => t.CodecId));
+    }
+
+    [Fact]
     public void QuickTimeTimecodeAndKeys()
     {
         using SampleFiles files = new();
