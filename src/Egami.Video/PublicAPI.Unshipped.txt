@@ -65,3 +65,13 @@ Egami.Video.VideoTracing
 const Egami.Video.VideoTracing.SourceName = "Egami.Video" -> string!
 Egami.Video.Codecs.VideoDecoderOptions.LowDelay.get -> bool
 Egami.Video.Codecs.VideoDecoderOptions.LowDelay.init -> void
+Egami.Video.Containers.MpegTsFormat
+Egami.Video.Containers.MpegTsFormat.MpegTsFormat() -> void
+Egami.Video.Containers.MpegTsFormat.ProgramNumber.get -> int?
+Egami.Video.Containers.MpegTsFormat.ProgramNumber.init -> void
+override Egami.Video.Containers.MpegTsFormat.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+override Egami.Video.Containers.MpegTsFormat.IsMatch(System.ReadOnlySpan<byte> header) -> bool
+override Egami.Video.Containers.MpegTsFormat.Name.get -> string!
+override Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream! stream, Egami.Video.MediaContext! context, bool leaveOpen) -> Egami.Video.Containers.IDemuxer!
+override Egami.Video.Containers.MpegTsFormat.SignatureLength.get -> int
+static Egami.Video.Containers.MpegTsFormat.Instance.get -> Egami.Video.Containers.MpegTsFormat!

@@ -210,6 +210,8 @@
       href: guides/transcoding-pipelines.md
     - name: QuickTime movies
       href: guides/quicktime.md
+    - name: MPEG transport streams
+      href: guides/mpeg-ts.md
     - name: Encoding video
       href: guides/video-encoding.md
     - name: Video editing
