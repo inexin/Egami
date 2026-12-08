@@ -13,8 +13,10 @@ Egami.SystemDrawing is a System.Drawing drop-in: System.Drawing.Common's API on 
   metric-compatible stand-ins where Windows' fonts are not installed.
 - Metafiles: WMF, EMF and EMF+ read and drawn, and EMF and EMF+ recorded with `Graphics.FromImage`. The GDI+ 1.1 effects,
   `BufferedGraphics` and `ImageAnimator`.
-- Swap the package reference: `System.Drawing` and `Egami.SystemDrawing` come in as implicit usings. Members that need Windows
-  handles throw `PlatformNotSupportedException` and warn at compile time.
+- Printing: `PrintDocument`, its settings and print preview, printing to the page writers (PDF or your own) the app names as
+  printers at startup.
+- Swap the package reference: `System.Drawing`, `Egami.SystemDrawing` and `Egami.SystemDrawing.Printing` come in as implicit
+  usings. Members that need Windows handles throw `PlatformNotSupportedException` and warn at compile time.
 
 This is a preview (1.0.0-preview.4). See the
 [System.Drawing drop-in guide](https://inexin.github.io/Egami/v1/articles/guides/system-drawing.html) for moving code over and

@@ -115,7 +115,7 @@ public sealed partial class Graphics
     {
         get
         {
-            if (Alive()._recording is MetafileRecording recording)
+            if (Alive()._recording is VectorTarget recording)
             {
                 return Prepared(recording.Canvas);
             }

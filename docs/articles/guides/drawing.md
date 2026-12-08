@@ -340,6 +340,18 @@ encoding, intent and black point compensation). `InkCanvas.Clear(InkColor.None)`
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#ink-canvas)]
 
+## Page writers
+
+A `PageWriter` is a document that takes pages one at a time: `BeginPage` gives a canvas for a page of a size in points, at a
+resolution the canvas's units follow, `EndPage` finishes it, and `Close` finishes the document (`Abort` drops it instead, and
+`Dispose` closes it if neither was called). A subclass implements `OnBeginPage`, `OnEndPage` and `OnClose`, and `OnAbort` when
+dropping a document means more than closing it, such as deleting a half-written file. A PDF writer is one; Egami.SystemDrawing
+prints through one ([Printing](system-drawing.md#printing)).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#page-writer)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#page-writer-use)]
+
 ## Other backends
 
 `Canvas` is abstract. Each public call is checked, tracked (transform, clip bounds, save stack) and then ends in one protected

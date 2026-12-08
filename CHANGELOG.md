@@ -142,6 +142,10 @@ Variable subsets.
 
 ## Egami.Drawing and Egami.Svg 1.6.0 (unreleased)
 
+- `PageWriter`: a document that takes pages one at a time, each a canvas from `BeginPage` (a size in points, at a resolution
+  the canvas's units follow) to `EndPage`, finished by `Close` or dropped by `Abort`. A PDF writer is one; Egami.SystemDrawing
+  prints through them.
+
 - Tracing on activity sources of their own, "Egami.Drawing" (`DrawingTracing.SourceName`) and "Egami.Svg"
   (`SvgTracing.SourceName`). A `RasterCanvas` is an `Egami.Drawing.Canvas` session from its creation to `Dispose`, tagged with
   its size, which never becomes `Activity.Current`; `Raster.Trace` and `TraceAsync` are one `Egami.Drawing.Trace` activity
@@ -409,6 +413,36 @@ Variable subsets.
 - MicroPDF417 is read, in photos too (turned, in slight perspective, light on dark), with `BarcodeFormat.MicroPdf417`, which
   `Matrix` and `All` do not include: reads look for it only when asked. `Version` gives its size (1 to 34), `ErrorLevel` the
   share of check codewords and `SymbolSize` its columns and rows.
+
+## Egami.SystemDrawing 1.0.0-preview.5 (unreleased)
+
+Printing. System.Drawing.Printing was left out of the drop-in at first, as it needs Windows' printers; it is in now, with page
+writers as printers.
+
+- `Egami.SystemDrawing.Printing` has all 34 public types of System.Drawing.Printing, with System.Drawing's names, members,
+  defaults, events and exceptions, and comes in as an implicit using. Measured against System.Drawing with Windows' PDF
+  printer, all 2,210 recorded values of events, page geometry and settings match; one more, a `MeasureString` on the printer,
+  is 0.014 % wider.
+- Printers are page writers the app names at startup in `SystemDrawingOptions.Printers`: `AddPdf` as "Microsoft Print to
+  PDF" with that printer's paper sizes, `Add` for others with their `PrinterCapabilities` and file extensions, `Default` for
+  code that names no printer. `PrintToFile` picks the writer by the file's extension. With no default set, or a printer name
+  not added, printing throws `InvalidPrinterException` with a hint; no file is written unasked.
+- Each page's `Graphics` is a printer's (600 DPI, hundredths of an inch, `OriginAtMargins`); a print cancelled mid-way aborts
+  the writer, as Windows drops the job.
+- `PreviewPrintController` gives each page as an EMF+ `Metafile`, or with `PreviewResolution` (or
+  `SystemDrawingOptions.PreviewResolution`) as a `Bitmap`; `UseAntiAlias` is honoured. Played back, the preview pages of six
+  test scenes look like System.Drawing's with a median SSIM of 0.988 (text 0.80 to 0.91).
+- A page printed to a page writer that draws it on a 96 DPI raster takes 0.4 to 0.9 times as long as drawing it straight on
+  a 96 DPI bitmap (the 10-page invoice scene, medians of 7 runs, over several runs).
+- `PrintingPermission` and `PrintingPermissionAttribute` are obsolete (SYSLIB0003) and do nothing; the DEVMODE and DEVNAMES
+  members throw `PlatformNotSupportedException` (EGSD0001).
+- A `HatchBrush` recorded into a metafile is an EMF+ hatch brush, which GDI+ draws at 8 pixels of whatever device plays it,
+  where it was a pattern image before.
+
+## Egami.Metafiles 1.1.0 (unreleased)
+
+- `EmfCanvas` writes a `PicturePaint` that repeats one of GDI+'s 53 hatch tiles at a pixel per tile pixel as an EMF+
+  HatchBrush, so a player draws it sharp at its own resolution, instead of as a texture.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
