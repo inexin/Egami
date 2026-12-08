@@ -31,6 +31,11 @@
     <PackageReference Include="Egami" VersionOverride="1.4.0" />
   </ItemGroup>
 
+  <!-- Code that needs Egami newer than the release (VP8 frame threads) is left out of that build. -->
+  <PropertyGroup Condition="'$(UseReleasedDependencies)' == 'true'">
+    <DefineConstants>$(DefineConstants);EGAMI_RELEASED_DEPENDENCIES</DefineConstants>
+  </PropertyGroup>
+
   <!-- The 128-bit SIMD helper the codec kernels share with Egami (roadmap 2.4.13), compiled in as internal source; Egami.Video.H264
        and Egami.Video.Hevc use this copy through InternalsVisibleTo. -->
   <ItemGroup>

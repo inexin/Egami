@@ -99,9 +99,11 @@ public class MemoryTests
     }
 
     [Theory]
-    [InlineData("v0-keyframes.ivf", false)]
-    [InlineData("alpha-odd-75x45.webm", true)]
-    public void Vp8KeepsAtMostFourFrameBuffersAndStaysSteady(string clip, bool alpha)
+    [InlineData("v0-keyframes.ivf", false, true)]
+    [InlineData("alpha-odd-75x45.webm", true, true)]
+    [InlineData("v0-keyframes.ivf", false, false)]
+    [InlineData("alpha-odd-75x45.webm", true, false)]
+    public void Vp8KeepsItsFrameBuffersBoundedAndStaysSteady(string clip, bool alpha, bool lowDelay)
     {
         // About 40 times the clip: each repeat starts on its keyframe, so the stream is valid all the way.
         List<EncodedPacket> packets = [];
@@ -119,9 +121,9 @@ public class MemoryTests
         MediaContext context = MediaContext.Default with { Egami = EgamiContext.Default with { Memory = pool, MaxParallelism = 4 } };
         long frameBytes = 0, afterWarmup = 0, managedAfterWarmup = 0, managedGrowth = 0;
         int frames = 0;
-        using (Egami.Video.Codecs.IVideoDecoder decoder = Egami.Video.Codecs.VideoCodecs.CreateDecoder(track, context: context))
+        using (Egami.Video.Codecs.IVideoDecoder decoder = Egami.Video.Codecs.VideoCodecs.CreateDecoder(track, new Egami.Video.Codecs.VideoDecoderOptions { LowDelay = lowDelay }, context))
         {
-            long decoderBytes = 0;
+            long decoderBytes = 0, mostDecoderBytes = 0;
             for (int repeat = 0; repeat < 40; repeat++)
             {
                 foreach (EncodedPacket packet in packets)
@@ -135,6 +137,7 @@ public class MemoryTests
                     }
 
                     decoderBytes = pool.Usage.LiveBytes;
+                    mostDecoderBytes = Math.Max(mostDecoderBytes, decoderBytes);
                 }
 
                 if (repeat == 5)
@@ -148,9 +151,17 @@ public class MemoryTests
             // buffers to the runtime's shared pool, which keeps them or not depending on when it last trimmed.
             managedGrowth = GC.GetTotalMemory(forceFullCollection: true) - managedAfterWarmup;
 
-            // The decoder's own buffers: a VP8 frame with a 48-pixel border (24 for chroma), four per stream and four more for alpha.
+            // The decoder's own buffers: a VP8 frame with a 48-pixel border (24 for chroma), four per stream and four more for alpha;
+            // with frame threads (four here) also about two per frame in flight and four spare.
             long bordered = ((track.Width + 96L) * (track.Height + 96)) + (2L * (((track.Width + 1) / 2) + 48) * (((track.Height + 1) / 2) + 48));
-            Assert.True(decoderBytes <= (alpha ? 8 : 4) * bordered * 5 / 4, $"the decoder holds {decoderBytes} bytes, {(alpha ? 8 : 4)} buffers are {(alpha ? 8 : 4) * bordered}");
+            int buffers = (alpha ? 2 : 1) * (lowDelay ? 4 : 16);
+            Assert.True(mostDecoderBytes <= buffers * bordered * 5 / 4, $"the decoder holds {mostDecoderBytes} bytes, {buffers} buffers are {buffers * bordered}");
+            decoder.Flush();
+            while (decoder.TryReceive(out YuvVideoFrame? frame))
+            {
+                frame.Dispose();
+                frames++;
+            }
         }
 
         foreach (EncodedPacket packet in packets)

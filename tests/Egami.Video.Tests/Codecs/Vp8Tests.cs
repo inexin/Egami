@@ -86,31 +86,43 @@ public class Vp8Tests
         }
     }
 
-    [Fact]
-    public void HiddenFramesGiveNoFrame()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HiddenFramesGiveNoFrame(bool lowDelay)
     {
         Vp8Reference reference = Corpus.ReadVp8Reference(Corpus.Vp8PathOf("v0-altref.ivf"));
         using IDemuxer demuxer = MediaFile.OpenDemuxer(Corpus.Vp8PathOf("v0-altref.webm"));
-        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!);
+        MediaContext context = MediaContext.Default with { Egami = EgamiContext.Default with { MaxParallelism = 8 } };
+        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, new VideoDecoderOptions { LowDelay = lowDelay }, context);
+        Dictionary<MediaTime, int> packets = [];
         List<int> shown = [];
-        for (int index = 0; demuxer.ReadPacket() is { } packet; index++)
+        void Take()
         {
-            using (packet)
-            {
-                decoder.Send(packet);
-            }
-
             while (decoder.TryReceive(out YuvVideoFrame? frame))
             {
                 using (frame)
                 {
                     Assert.Equal(ChromaFormat.Yuv420, frame.Raster.ChromaFormat);
                     Assert.Equal(new Egami.Colors.ColorCodePoints(2, 2, 6, false), frame.Color);
-                    shown.Add(index);
+                    shown.Add(packets[frame.Timestamp]);
                 }
             }
         }
 
+        for (int index = 0; demuxer.ReadPacket() is { } packet; index++)
+        {
+            using (packet)
+            {
+                packets[packet.Timestamp] = index;
+                decoder.Send(packet);
+            }
+
+            Take();
+        }
+
+        decoder.Flush();
+        Take();
         Assert.Equal(reference.Packets, reference.Shown.Count + 2);
         Assert.Equal(reference.Shown, shown);
     }
@@ -217,6 +229,15 @@ public class Vp8Tests
                 {
                     md5.Add(Md5((YuvRaster<byte>)frame.Raster));
                 }
+            }
+        }
+
+        decoder.Flush();
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            using (frame)
+            {
+                md5.Add(Md5((YuvRaster<byte>)frame.Raster));
             }
         }
 

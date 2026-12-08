@@ -38,6 +38,43 @@ public class Vp8
     }
 
     [Fact]
+    public void FrameThreads()
+    {
+        using SampleFiles files = new();
+        int shown = 0;
+
+        #region vp8-frame-threads
+        // Several frames decode at once on frame threads: Send starts each one, and its picture comes out a few frames later.
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = 8 };
+        using Vp8StreamDecoder decoder = new(context, new Vp8DecoderOptions { FrameThreads = true }) { ConcealErrors = false };
+        YuvRaster<byte>? picture = null;
+        void TakeReady()
+        {
+            while (decoder.NextFrame is { } next)
+            {
+                picture ??= YuvRaster.Create(next.Width, next.Height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+                if (decoder.TryReceiveFrame(picture, out Vp8FrameInfo info) && info.IsShown)
+                {
+                    shown++; // the pictures come out in the order the frames were sent; a damaged hidden frame has none
+                }
+            }
+        }
+
+        foreach (byte[] packet in IvfFrames("clip.ivf"))
+        {
+            decoder.Send(packet);
+            TakeReady(); // the pictures that are done by now
+        }
+
+        decoder.Flush(); // waits for the frames still decoding
+        TakeReady();
+        picture?.Dispose();
+        #endregion
+
+        Assert.Equal(40, shown);
+    }
+
+    [Fact]
     public void Encode()
     {
         using SampleFiles files = new();

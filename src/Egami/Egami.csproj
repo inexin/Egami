@@ -37,6 +37,12 @@
     <Compile Include="..\Shared\Simd\*.cs" Link="Shared\Simd\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The frame-threading engine the video decoders share (V10): the VP8 stream decoder uses it, and Egami.Heic, which sees
+       Egami's internals, uses this copy rather than linking its own. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\FrameThreads\*.cs" Link="Shared\FrameThreads\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- ColorProfile.Fogra39: the CTAN colorprofiles copy, unchanged (see THIRD-PARTY-NOTICES.md). -->
   <ItemGroup>
     <EmbeddedResource Include="Colors/Profiles/FOGRA39L_coated.icc" LogicalName="Egami.Colors.FOGRA39L_coated.icc" />
