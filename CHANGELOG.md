@@ -1011,6 +1011,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
   refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
   changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
+- **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
+  presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
+  bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions
+  as more tracks; every variant is listed in tags. Segments are MPEG-TS, fragmented MP4 with EXT-X-MAP, packed AAC, MP3 and
+  AC-3 (ID3 timestamps) and WebVTT (X-TIMESTAMP-MAP), found by content, with byte ranges. Times start at zero and run across
+  discontinuities; AES-128 segments are decrypted, with keys from their URI or `HlsFormat.Keys`. Missing segments and gaps are
+  skipped with warnings, VOD and EVENT playlists seek, and live playlists start three segments from their end. Files are read
+  from disk, relative to the playlist; `HlsFormat.Open` opens them from anywhere else. `HlsPlaylist.Parse` gives the playlist
+  model. HTTP(S) fetching, live reloading and writing come later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its

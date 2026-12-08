@@ -212,6 +212,8 @@
       href: guides/quicktime.md
     - name: MPEG transport streams
       href: guides/mpeg-ts.md
+    - name: HTTP Live Streaming
+      href: guides/hls.md
     - name: Encoding video
       href: guides/video-encoding.md
     - name: Video editing

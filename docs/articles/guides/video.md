@@ -399,7 +399,8 @@ before the one before it), `metadata-dropped`, and for fragmented files `mp4-fra
 
 Each container is a `ContainerFormat`: `MatroskaFormat` (WebM and Matroska), `Mp4Format` (MP4, and reading QuickTime), `MovFormat` (writing QuickTime), `AviFormat`,
 `IvfFormat`, `Y4mFormat`, `Av1ObuFormat` and `Av1AnnexBFormat` for raw AV1, `MpegTsFormat` (reading MPEG transport streams; see
-[MPEG transport streams](mpeg-ts.md)), and for audio `WavFormat` and `FlacFormat`.
+[MPEG transport streams](mpeg-ts.md)), `HlsFormat` (reading HLS playlists and their segments; see
+[HTTP Live Streaming](hls.md)), and for audio `WavFormat` and `FlacFormat`.
 `RawVideo` reads and writes headerless frames in a layout you give.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-containers)]

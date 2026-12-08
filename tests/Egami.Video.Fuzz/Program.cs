@@ -86,6 +86,7 @@ Fuzzer.OutOfProcess.Run(run);
 static Action<Stream> Target(string name) => name switch
 {
     "avi" or "mkv" or "y4m" or "ivf" or "webm" or "mp4" or "obu" or "ac3" or "adts" or "ts" => Demux,
+    "hls" => Hls,
     "mp4mux" => RemuxMp4,
     "mjpeg" => DecodeMotionJpeg,
     "vp8" => ReadVp8,
@@ -617,6 +618,72 @@ static void Demux(Stream stream)
         ReadAndDecode(streaming, context, maxPackets: 200);
     }
     catch (EgamiException)
+    {
+    }
+}
+
+// HLS: a playlist, a zero byte, the media playlist a multivariant playlist's variants and renditions all get, a zero byte, and
+// the bytes every segment, initialization section and key request gets (a key its first 16). The playlist is parsed, then
+// read through HlsFormat with a resolver, as if from the network, so no URI reaches the file system: a reader may also throw
+// NotSupportedException for what it refuses (SAMPLE-AES, DRM, a local file named by a remote playlist).
+static void Hls(Stream stream)
+{
+    MediaContext context = Context();
+    byte[] data = ReadAll(stream);
+    int first = Array.IndexOf(data, (byte)0);
+    byte[] playlist = first < 0 ? data : data[..first];
+    byte[] rest = first < 0 ? [] : data[(first + 1)..];
+    int second = Array.IndexOf(rest, (byte)0);
+    byte[] media = second < 0 ? rest : rest[..second];
+    byte[] blob = second < 0 ? [] : rest[(second + 1)..];
+    if (playlist.Length > 65536 || media.Length > 65536)
+    {
+        return;
+    }
+
+    try
+    {
+        HlsPlaylist parsed = HlsPlaylist.Parse(System.Text.Encoding.UTF8.GetString(playlist), new Uri("https://fuzz.invalid/p/index.m3u8"));
+        _ = parsed.Duration;
+    }
+    catch (EgamiException)
+    {
+    }
+
+    HlsFormat format = new()
+    {
+        BaseUri = new Uri("https://fuzz.invalid/p/index.m3u8"),
+        Open = (request, _) =>
+        {
+            byte[] bytes = request.Kind switch
+            {
+                HlsResourceKind.Playlist => media,
+                HlsResourceKind.Key => blob[..Math.Min(16, blob.Length)],
+                _ => blob,
+            };
+            MemoryStream s = new(bytes, writable: false);
+            if (request.Range is { } range)
+            {
+                s.Position = Math.Min(range.Offset, bytes.Length);
+            }
+
+            return Task.FromResult<Stream>(s);
+        },
+    };
+    try
+    {
+        using IDemuxer demuxer = format.OpenDemuxer(new MemoryStream(playlist), context, leaveOpen: false);
+        ReadAndDecode(demuxer, context, maxPackets: 200);
+        if (demuxer.CanSeek)
+        {
+            demuxer.Seek(MediaTime.FromSeconds(0.5));
+            ReadAndDecode(demuxer, context, maxPackets: 20);
+        }
+    }
+    catch (EgamiException)
+    {
+    }
+    catch (NotSupportedException)
     {
     }
 }
