@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Webp_Vp8StreamDecoder" data-uid="Egami.Formats.Webp.Vp8StreamDecoder" class="text-break">
-Class Vp8StreamDecoder  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L19"><i class="bi bi-code-slash"></i></a>
+Class Vp8StreamDecoder  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -173,9 +173,20 @@ picture?.Dispose();</code></pre>
 
 
   <h2 id="Egami_Formats_Webp_Vp8StreamDecoder_remarks">Remarks</h2>
-  <div class="markdown level0 remarks"><p>The decoder keeps four frame buffers from the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Memory">Memory</a> for its life and decodes a frame's
+  <div class="markdown level0 remarks"><p>
+The decoder keeps four frame buffers from the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Memory">Memory</a> for its life and decodes a frame's
 macroblock rows on up to <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> threads (as many as the frame's token partitions allow). Its
-frame size is checked against the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Limits">Limits</a>. An instance is not thread-safe.</p>
+frame size is checked against the context's <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Limits">Limits</a>. An instance is not thread-safe.
+</p>
+<p>
+Frames go in through <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__">Decode(ReadOnlySpan&lt;byte&gt;)</a>, each decoded before it returns and its picture taken with
+<a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_CopyFrameTo_Egami_YuvRaster_System_Byte__">CopyFrameTo(YuvRaster&lt;byte&gt;)</a>, or through <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a>, with the shown pictures taken in order with
+<a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a>; a decoder uses one pair or the other. With <a class="xref" href="Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_FrameThreads">FrameThreads</a>, where
+<a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> is above 1, <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> decodes up to 16 frames at once (fewer for large
+frames) on threads of its own, each as soon as the rows its motion vectors reach in its references are done: a picture then
+comes out of <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a> a few frames later, or after <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Flush">Flush()</a>, and damage found in its token
+data, concealed or thrown, shows there. The pictures are the same either way.
+</p>
 </div>
 
 
@@ -187,7 +198,7 @@ frame size is checked against the context's <a class="xref" href="Egami.EgamiCon
 
   <h3 id="Egami_Formats_Webp_Vp8StreamDecoder__ctor_Egami_EgamiContext_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.#ctor(Egami.EgamiContext)">
   Vp8StreamDecoder(EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L27"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts a stream.</p>
@@ -216,6 +227,69 @@ frame size is checked against the context's <a class="xref" href="Egami.EgamiCon
 
 
 
+  <a id="Egami_Formats_Webp_Vp8StreamDecoder__ctor_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.#ctor*"></a>
+
+  <h3 id="Egami_Formats_Webp_Vp8StreamDecoder__ctor_Egami_EgamiContext_Egami_Formats_Webp_Vp8DecoderOptions_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.#ctor(Egami.EgamiContext,Egami.Formats.Webp.Vp8DecoderOptions)">
+  Vp8StreamDecoder(EgamiContext?, Vp8DecoderOptions)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Starts a stream that decodes as <code class="paramref">options</code> say.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Vp8StreamDecoder(EgamiContext? context, Vp8DecoderOptions options)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The memory, threads and limits to use; <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a> when null.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Webp.Vp8DecoderOptions.html">Vp8DecoderOptions</a></dt>
+    <dd><p>How <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> decodes: with frame threads or not.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Webp_Vp8StreamDecoder__ctor_Egami_EgamiContext_Egami_Formats_Webp_Vp8DecoderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Several frames decode at once on frame threads: Send starts each one, and its picture comes out a few frames later.
+EgamiContext context = EgamiContext.Default with { MaxParallelism = 8 };
+using Vp8StreamDecoder decoder = new(context, new Vp8DecoderOptions { FrameThreads = true }) { ConcealErrors = false };
+YuvRaster&lt;byte&gt;? picture = null;
+void TakeReady()
+{
+    while (decoder.NextFrame is { } next)
+    {
+        picture ??= YuvRaster.Create(next.Width, next.Height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+        if (decoder.TryReceiveFrame(picture, out Vp8FrameInfo info) &amp;&amp; info.IsShown)
+        {
+            shown++; // the pictures come out in the order the frames were sent; a damaged hidden frame has none
+        }
+    }
+}
+
+foreach (byte[] packet in IvfFrames("clip.ivf"))
+{
+    decoder.Send(packet);
+    TakeReady(); // the pictures that are done by now
+}
+
+decoder.Flush(); // waits for the frames still decoding
+TakeReady();
+picture?.Dispose();</code></pre>
+
+
+
+
+
+
   <h2 class="section" id="properties">Properties
 </h2>
 
@@ -224,7 +298,7 @@ frame size is checked against the context's <a class="xref" href="Egami.EgamiCon
 
   <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_ConcealErrors" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.ConcealErrors">
   ConcealErrors
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L87"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets whether broken frames are concealed instead of throwing. When set, a frame whose data runs out has the
@@ -255,6 +329,44 @@ read shows the previous frame again, and an inter frame with no key frame before
 
 
 
+  <a id="Egami_Formats_Webp_Vp8StreamDecoder_NextFrame_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.NextFrame*"></a>
+
+  <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_NextFrame" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.NextFrame">
+  NextFrame
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets what the next picture <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a> gives is, to size its raster, or null when there is none yet.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Vp8FrameInfo? NextFrame { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Webp.Vp8FrameInfo.html">Vp8FrameInfo</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Webp_Vp8StreamDecoder_NextFrame_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>With frame threads it is null while the next picture still decodes; <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Flush">Flush()</a> waits for it. A hidden frame whose
+modes or token data are broken comes out in its turn too, with <a class="xref" href="Egami.Formats.Webp.Vp8FrameInfo.html#Egami_Formats_Webp_Vp8FrameInfo_IsShown">IsShown</a> false:
+<a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a> then throws its error, or with <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_ConcealErrors">ConcealErrors</a> says it was concealed, and copies
+nothing, as <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__">Decode(ReadOnlySpan&lt;byte&gt;)</a> throws or reports it for that frame.</p>
+</div>
+
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
 
@@ -263,7 +375,7 @@ read shows the previous frame again, and an inter frame with no key frame before
 
   <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_CopyFrameTo_Egami_YuvRaster_System_Byte__" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.CopyFrameTo(Egami.YuvRaster{System.Byte})">
   CopyFrameTo(YuvRaster&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies the frame the last <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__">Decode(ReadOnlySpan&lt;byte&gt;)</a> showed into <code class="paramref">destination</code>: its Y, U and V planes, which
@@ -306,7 +418,7 @@ the decoder's references do not share, so the copy can be changed or kept.</p>
 
   <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Decode(System.ReadOnlySpan{System.Byte})">
   Decode(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L54"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L102"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Decodes one VP8 frame and updates the references. When the result's <a class="xref" href="Egami.Formats.Webp.Vp8FrameInfo.html#Egami_Formats_Webp_Vp8FrameInfo_IsShown">IsShown</a> is true,
@@ -356,7 +468,7 @@ references.</p>
 
   <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_Dispose" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L97"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L240"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the frame buffers to the memory source and stops the decoder's threads.</p>
@@ -379,14 +491,42 @@ references.</p>
 
 
 
+  <a id="Egami_Formats_Webp_Vp8StreamDecoder_Flush_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Flush*"></a>
+
+  <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_Flush" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Flush">
+  Flush()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L171"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Waits until every frame sent is decoded, so each shown picture can be taken.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Flush()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Formats_Webp_Vp8StreamDecoder_Reset_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Reset*"></a>
 
   <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_Reset" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Reset">
   Reset()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L233"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Drops the references; the next frame must be a key frame (or, with <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_ConcealErrors">ConcealErrors</a>, is concealed).</p>
+  <div class="markdown level1 summary"><p>Drops the references, and the pictures waiting for <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a> once the frames in flight are done; the
+next frame must be a key frame (or, with <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_ConcealErrors">ConcealErrors</a>, is concealed).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -406,11 +546,124 @@ references.</p>
 
 
 
+  <a id="Egami_Formats_Webp_Vp8StreamDecoder_Send_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Send*"></a>
+
+  <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_Send_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan{System.Byte})">
+  Send(ReadOnlySpan&lt;byte&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L153"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sends one VP8 frame: it decodes before the call returns, or with frame threads starts decoding, and when it is shown its
+picture waits for <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a>, after the pictures before it. A hidden frame (typically an alternate
+reference) only updates the references.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Vp8FrameInfo Send(ReadOnlySpan&lt;byte&gt; frame)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>frame</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The frame's data, as a WebM block or an IVF frame holds it; the decoder keeps a copy.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Webp.Vp8FrameInfo.html">Vp8FrameInfo</a></dt>
+    <dd><p>What the frame is: whether it will be shown, and whether broken data was concealed as far as is known yet; with frame
+threads, <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__">TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)</a> says what was concealed in its modes and token data.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The frame's header is broken, or the stream does not start with a key frame, and <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_ConcealErrors">ConcealErrors</a> is false;
+without frame threads, its modes or token data are broken too.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>A key frame's size breaks the context's safety limits.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>The decoder is used through <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__">Decode(ReadOnlySpan&lt;byte&gt;)</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame*"></a>
+
+  <h3 id="Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__" data-uid="Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame(Egami.YuvRaster{System.Byte},Egami.Formats.Webp.Vp8FrameInfo@)">
+  TryReceiveFrame(YuvRaster&lt;byte&gt;, out Vp8FrameInfo)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L192"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Copies the next shown picture, in the order the frames were sent, into <code class="paramref">destination</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryReceiveFrame(YuvRaster&lt;byte&gt; destination, out Vp8FrameInfo info)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>destination</code> <a class="xref" href="Egami.YuvRaster-1.html">YuvRaster</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>A 4:2:0 8-bit raster of the frame's size (<a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_NextFrame">NextFrame</a>); its color is left as it is (VP8 is BT.601, limited range).</p>
+</dd>
+    <dt><code>info</code> <a class="xref" href="Egami.Formats.Webp.Vp8FrameInfo.html">Vp8FrameInfo</a></dt>
+    <dd><p>What the frame was.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>True when a picture was copied, or with frame threads when a hidden frame whose damage was concealed came out in its turn
+(<code class="paramref">info</code> says it is not shown, and nothing is copied); false when none is ready (it may still be decoding).</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">destination</code> is not 4:2:0 at the frame's size; the picture stays next.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>With frame threads, the frame's modes or token data are broken and <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_ConcealErrors">ConcealErrors</a> is false: the picture is
+dropped, and the next call goes on with the one after it. A hidden frame's broken data throws the same way in its turn
+(<a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_NextFrame">NextFrame</a> is then not shown), with no picture. Until the next key frame the frames after either predict from
+the broken frame, where <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__">Decode(ReadOnlySpan&lt;byte&gt;)</a> keeps the references it had: start again at a key frame.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>The decoder is used through <a class="xref" href="Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Decode_System_ReadOnlySpan_System_Byte__">Decode(ReadOnlySpan&lt;byte&gt;)</a>.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L19" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Webp/Vp8StreamDecoder.cs/#L30" class="edit-link">Edit this page</a>
         </div>
 
 

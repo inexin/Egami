@@ -129,6 +129,47 @@ holds four frames however long it is. They come from the context's <code>IPixelM
 A frame's macroblock rows decode in a wavefront on up to <code>EgamiContext.MaxParallelism</code> threads, as many as the frame's token
 partitions allow (one partition decodes on one thread, as in libvpx); the result does not depend on the thread count. Decoding
 takes at most 1.5 times libvpx's time at 720p and 1080p, on one thread and on all cores.</p>
+<h3 id="frame-threads">Frame threads</h3>
+<p>A stream made with <code>Vp8DecoderOptions { FrameThreads = true }</code> decodes several frames at once, as libvpx and FFmpeg do with
+frame threads: <code>Send</code> reads a frame's header and starts it, and its picture comes out of <code>TryReceiveFrame</code> in stream order a few
+frames later, once it is done. <code>NextFrame</code> says the size of the next picture that is ready, and <code>Flush</code> waits for the frames still
+decoding. Each frame waits for the rows of its references that its motion vectors reach, and for the segment map of the frame
+before, so the pictures are the same as <code>Decode</code>'s on any number of threads. At 1080p on a 24-thread machine it decodes about
+six times as fast as one thread.</p>
+<pre><code class="lang-csharp">// Several frames decode at once on frame threads: Send starts each one, and its picture comes out a few frames later.
+EgamiContext context = EgamiContext.Default with { MaxParallelism = 8 };
+using Vp8StreamDecoder decoder = new(context, new Vp8DecoderOptions { FrameThreads = true }) { ConcealErrors = false };
+YuvRaster&lt;byte&gt;? picture = null;
+void TakeReady()
+{
+    while (decoder.NextFrame is { } next)
+    {
+        picture ??= YuvRaster.Create(next.Width, next.Height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+        if (decoder.TryReceiveFrame(picture, out Vp8FrameInfo info) &amp;&amp; info.IsShown)
+        {
+            shown++; // the pictures come out in the order the frames were sent; a damaged hidden frame has none
+        }
+    }
+}
+
+foreach (byte[] packet in IvfFrames(&quot;clip.ivf&quot;))
+{
+    decoder.Send(packet);
+    TakeReady(); // the pictures that are done by now
+}
+
+decoder.Flush(); // waits for the frames still decoding
+TakeReady();
+picture?.Dispose();
+</code></pre>
+<p>Up to 16 frames decode at once, fewer at large sizes so their extra buffers stay near 200 MB; <code>MaxFramesInFlight</code> lowers that,
+and <code>LowDelay</code> (or a <code>MaxFramesInFlight</code> of 1) decodes each frame in <code>Send</code> with its rows in a wavefront, as <code>Decode</code> does. A
+frame with several token partitions also decodes in a wavefront when that is faster than frame threads, at small thread counts.
+Broken modes and token data are concealed, or thrown, when the frame comes out of <code>TryReceiveFrame</code>; the frames before it are
+whole. A broken hidden frame comes out in its turn too, with no picture: <code>NextFrame</code> says it is not shown, and
+<code>TryReceiveFrame</code> throws its error or says it was concealed. Until the next key frame, the frames after a broken one predict
+from it, where <code>Decode</code> keeps the references it had. Egami.Video's VP8 decoder uses frame threads unless <code>VideoDecoderOptions.LowDelay</code> is set or <code>MaxFramesInFlight</code> is 1.
+<code>Decode</code> and <code>CopyFrameTo</code> cannot be mixed with <code>Send</code> and <code>TryReceiveFrame</code> on one decoder.</p>
 <h2 id="encoding">Encoding</h2>
 <p><code>Vp8StreamEncoder</code> encodes 4:2:0 8-bit <code>YuvRaster</code> pictures of one size into VP8 frames. Key frames use the lossy WebP encoder;
 inter frames search the last, golden and alternate references for motion (whole pixels, then half and quarter pixels with the

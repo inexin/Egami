@@ -67708,6 +67708,64 @@ references:
   commentId: N:Egami.Formats.Webp
   fullName: Egami.Formats.Webp
   nameWithType: Egami.Formats.Webp
+- uid: Egami.Formats.Webp.Vp8DecoderOptions
+  name: Vp8DecoderOptions
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html
+  commentId: T:Egami.Formats.Webp.Vp8DecoderOptions
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions
+  nameWithType: Vp8DecoderOptions
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.Default
+  name: Default
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_Default
+  commentId: P:Egami.Formats.Webp.Vp8DecoderOptions.Default
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.Default
+  nameWithType: Vp8DecoderOptions.Default
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.Default*
+  name: Default
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_Default_
+  commentId: Overload:Egami.Formats.Webp.Vp8DecoderOptions.Default
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.Default
+  nameWithType: Vp8DecoderOptions.Default
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads
+  name: FrameThreads
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_FrameThreads
+  commentId: P:Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads
+  nameWithType: Vp8DecoderOptions.FrameThreads
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads*
+  name: FrameThreads
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_FrameThreads_
+  commentId: Overload:Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads
+  nameWithType: Vp8DecoderOptions.FrameThreads
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.LowDelay
+  name: LowDelay
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_LowDelay
+  commentId: P:Egami.Formats.Webp.Vp8DecoderOptions.LowDelay
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.LowDelay
+  nameWithType: Vp8DecoderOptions.LowDelay
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.LowDelay*
+  name: LowDelay
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_LowDelay_
+  commentId: Overload:Egami.Formats.Webp.Vp8DecoderOptions.LowDelay
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.LowDelay
+  nameWithType: Vp8DecoderOptions.LowDelay
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight
+  name: MaxFramesInFlight
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_MaxFramesInFlight
+  commentId: P:Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight
+  nameWithType: Vp8DecoderOptions.MaxFramesInFlight
+- uid: Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight*
+  name: MaxFramesInFlight
+  href: api/Egami.Formats.Webp.Vp8DecoderOptions.html#Egami_Formats_Webp_Vp8DecoderOptions_MaxFramesInFlight_
+  commentId: Overload:Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight
+  nameWithType: Vp8DecoderOptions.MaxFramesInFlight
 - uid: Egami.Formats.Webp.Vp8EncodedFrame
   name: Vp8EncodedFrame
   href: api/Egami.Formats.Webp.Vp8EncodedFrame.html
@@ -68281,6 +68339,15 @@ references:
   fullName.vb: Egami.Formats.Webp.Vp8StreamDecoder.New(Egami.EgamiContext)
   nameWithType: Vp8StreamDecoder.Vp8StreamDecoder(EgamiContext?)
   nameWithType.vb: Vp8StreamDecoder.New(EgamiContext)
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.#ctor(Egami.EgamiContext,Egami.Formats.Webp.Vp8DecoderOptions)
+  name: Vp8StreamDecoder(EgamiContext?, Vp8DecoderOptions)
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder__ctor_Egami_EgamiContext_Egami_Formats_Webp_Vp8DecoderOptions_
+  commentId: M:Egami.Formats.Webp.Vp8StreamDecoder.#ctor(Egami.EgamiContext,Egami.Formats.Webp.Vp8DecoderOptions)
+  name.vb: New(EgamiContext, Vp8DecoderOptions)
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.Vp8StreamDecoder(Egami.EgamiContext?, Egami.Formats.Webp.Vp8DecoderOptions)
+  fullName.vb: Egami.Formats.Webp.Vp8StreamDecoder.New(Egami.EgamiContext, Egami.Formats.Webp.Vp8DecoderOptions)
+  nameWithType: Vp8StreamDecoder.Vp8StreamDecoder(EgamiContext?, Vp8DecoderOptions)
+  nameWithType.vb: Vp8StreamDecoder.New(EgamiContext, Vp8DecoderOptions)
 - uid: Egami.Formats.Webp.Vp8StreamDecoder.#ctor*
   name: Vp8StreamDecoder
   href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder__ctor_
@@ -68349,6 +68416,32 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Webp.Vp8StreamDecoder.Dispose
   nameWithType: Vp8StreamDecoder.Dispose
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.Flush
+  name: Flush()
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Flush
+  commentId: M:Egami.Formats.Webp.Vp8StreamDecoder.Flush
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.Flush()
+  nameWithType: Vp8StreamDecoder.Flush()
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.Flush*
+  name: Flush
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Flush_
+  commentId: Overload:Egami.Formats.Webp.Vp8StreamDecoder.Flush
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.Flush
+  nameWithType: Vp8StreamDecoder.Flush
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.NextFrame
+  name: NextFrame
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_NextFrame
+  commentId: P:Egami.Formats.Webp.Vp8StreamDecoder.NextFrame
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.NextFrame
+  nameWithType: Vp8StreamDecoder.NextFrame
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.NextFrame*
+  name: NextFrame
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_NextFrame_
+  commentId: Overload:Egami.Formats.Webp.Vp8StreamDecoder.NextFrame
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.NextFrame
+  nameWithType: Vp8StreamDecoder.NextFrame
 - uid: Egami.Formats.Webp.Vp8StreamDecoder.Reset
   name: Reset()
   href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Reset
@@ -68362,6 +68455,38 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Webp.Vp8StreamDecoder.Reset
   nameWithType: Vp8StreamDecoder.Reset
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan{System.Byte})
+  name: Send(ReadOnlySpan<byte>)
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Send_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan{System.Byte})
+  name.vb: Send(ReadOnlySpan(Of Byte))
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan(Of Byte))
+  nameWithType: Vp8StreamDecoder.Send(ReadOnlySpan<byte>)
+  nameWithType.vb: Vp8StreamDecoder.Send(ReadOnlySpan(Of Byte))
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.Send*
+  name: Send
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_Send_
+  commentId: Overload:Egami.Formats.Webp.Vp8StreamDecoder.Send
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.Send
+  nameWithType: Vp8StreamDecoder.Send
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame(Egami.YuvRaster{System.Byte},Egami.Formats.Webp.Vp8FrameInfo@)
+  name: TryReceiveFrame(YuvRaster<byte>, out Vp8FrameInfo)
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_Egami_YuvRaster_System_Byte__Egami_Formats_Webp_Vp8FrameInfo__
+  commentId: M:Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame(Egami.YuvRaster{System.Byte},Egami.Formats.Webp.Vp8FrameInfo@)
+  name.vb: TryReceiveFrame(YuvRaster(Of Byte), Vp8FrameInfo)
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame(Egami.YuvRaster<byte>, out Egami.Formats.Webp.Vp8FrameInfo)
+  fullName.vb: Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame(Egami.YuvRaster(Of Byte), Egami.Formats.Webp.Vp8FrameInfo)
+  nameWithType: Vp8StreamDecoder.TryReceiveFrame(YuvRaster<byte>, out Vp8FrameInfo)
+  nameWithType.vb: Vp8StreamDecoder.TryReceiveFrame(YuvRaster(Of Byte), Vp8FrameInfo)
+- uid: Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame*
+  name: TryReceiveFrame
+  href: api/Egami.Formats.Webp.Vp8StreamDecoder.html#Egami_Formats_Webp_Vp8StreamDecoder_TryReceiveFrame_
+  commentId: Overload:Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame
+  isSpec: "True"
+  fullName: Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame
+  nameWithType: Vp8StreamDecoder.TryReceiveFrame
 - uid: Egami.Formats.Webp.Vp8StreamEncoder
   name: Vp8StreamEncoder
   href: api/Egami.Formats.Webp.Vp8StreamEncoder.html

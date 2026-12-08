@@ -11319,6 +11319,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Webp.Vp8DecoderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Webp.Vp8DecoderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Webp.Vp8DecoderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Webp.Vp8DecoderOptions.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Egami.Formats.Webp.Vp8StreamDecoder\" data-throw-if-not-resolved=\"false\"></xref> made with them decodes the frames sent with <xref href=\"Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan%7bSystem.Byte%7d)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Webp.Vp8EncodedFrame.yml",
       "output": {
         ".html": {
@@ -22591,11 +22605,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -23724,11 +23738,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -23817,11 +23831,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""
