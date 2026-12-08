@@ -105,6 +105,15 @@ internal sealed class H264Decoder
     /// </summary>
     internal int FrameThreads { get; set; }
 
+    /// <summary>
+    /// Gets or sets how many pictures may be in flight at most, below the number the picture size allows; 0 leaves that number.
+    /// Set before the first picture.
+    /// </summary>
+    internal int MaxFramesInFlight { get; set; }
+
+    /// <summary>Gets the most pictures that were in flight at once, for tests.</summary>
+    internal int PeakInFlight { get; private set; }
+
     /// <summary>Gets or sets the number of the packet being decoded, which diagnostics carry.</summary>
     internal int Packet { get; set; }
 
@@ -1495,6 +1504,7 @@ internal sealed class H264Decoder
         }
 
         _inFlight.Add(job);
+        PeakInFlight = Math.Max(PeakInFlight, _inFlight.Count);
         _workers ??= new FrameWorkers(Math.Min(MaxParallelism, FrameThreads), "Egami H.264 frame worker");
         _workers.Start(job);
         if (_curMissingReference)
@@ -1607,14 +1617,15 @@ internal sealed class H264Decoder
 
     /// <summary>
     /// How many pictures may be in flight at the SPS's size: up to <see cref="FrameThreads"/>, and as many as fit about 200 MB of
-    /// frame buffers and macroblock state, at least 2.
+    /// frame buffers and macroblock state, at least 2; no more than <see cref="MaxFramesInFlight"/> when it is set.
     /// </summary>
     private int FrameLimit(H264Sps sps)
     {
         long samples = (long)(sps.Width + (2 * H264Picture.Pad)) * (sps.Height + (2 * H264Picture.Pad));
         long chroma = sps.ChromaFormatIdc switch { 0 => 0, 1 => samples / 2, 2 => samples, _ => 2 * samples };
         long bytes = ((samples + chroma) * (sps.BitDepthLuma == 8 && sps.BitDepthChroma == 8 ? 1 : 2)) + ((long)sps.WidthInMbs * sps.HeightInMbs * 16 * 30);
-        return (int)Math.Clamp(200_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
+        int limit = (int)Math.Clamp(200_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
+        return MaxFramesInFlight > 0 ? Math.Min(limit, MaxFramesInFlight) : limit;
     }
 
     /// <summary>Stores a finished frame for output, unless it is damaged in Skip mode or before a recovery point.</summary>

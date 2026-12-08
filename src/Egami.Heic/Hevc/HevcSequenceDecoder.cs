@@ -54,10 +54,13 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     internal int FrameThreads { get; set; }
 
     /// <summary>
-    /// Gets or sets how many pictures may be in flight at most, for tests; 0 sets it from the picture size (about 200 MB of
-    /// buffers).
+    /// Gets or sets how many pictures may be in flight at most, below the number the picture size allows (about 200 MB of
+    /// buffers); 0 leaves that number.
     /// </summary>
     internal int MaxFramesInFlight { get; set; }
+
+    /// <summary>Gets the most pictures that were in flight at once, for tests.</summary>
+    internal int PeakInFlight { get; private set; }
 
     private bool Threaded => FrameThreads > 1 && DecodeSamples;
 
@@ -333,6 +336,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         HevcFrameJob job = _spareJobs.TryPop(out HevcFrameJob? spare) ? spare : new HevcFrameJob();
         _segments = job.Prepare(current, _segments);
         _inFlight.Add(job);
+        PeakInFlight = Math.Max(PeakInFlight, _inFlight.Count);
         _workers ??= new FrameWorkers(FrameThreads, "Egami HEVC frame worker");
         _workers.Start(job);
     }
@@ -361,18 +365,14 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
 
     /// <summary>
     /// How many pictures may be in flight at the SPS's size: up to <see cref="FrameThreads"/>, and as many as fit about 200 MB of
-    /// samples, SAO copies and block maps, at least 2.
+    /// samples, SAO copies and block maps, at least 2; no more than <see cref="MaxFramesInFlight"/> when it is set.
     /// </summary>
     private int FrameLimit(HevcSps sps)
     {
         long samples = (long)sps.Width * sps.Height;
         long chroma = sps.ChromaFormatIdc switch { 0 => 0, 1 => samples / 2, 2 => samples, _ => 2 * samples };
         long bytes = ((samples + chroma) * 2 * 2) + (samples / 16 * 30);
-        if (MaxFramesInFlight > 0)
-        {
-            return Math.Clamp(MaxFramesInFlight, 1, Math.Max(1, FrameThreads));
-        }
-
-        return (int)Math.Clamp(200_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
+        int limit = (int)Math.Clamp(200_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
+        return MaxFramesInFlight > 0 ? Math.Min(limit, MaxFramesInFlight) : limit;
     }
 }

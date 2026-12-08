@@ -386,7 +386,8 @@ Variable subsets.
   SAO following each picture's decoding row by row. The pictures are the same, bit for bit, on any number of threads. A picture
   then comes out of `TryReceiveFrame` a few `Send` calls later, and damage that is not concealed, or a picture hash that does
   not match, throws there. When only a few pictures fit, as at 4K, pictures with wavefront rows or tiles decode one at a time
-  with their rows and tiles on all threads, as before. `HevcDecoderOptions.LowDelay` keeps frame threads off even so. Without the option nothing changes.
+  with their rows and tiles on all threads, as before. `HevcDecoderOptions.MaxFramesInFlight` bounds the pictures in flight, as
+  in Egami.Video. `HevcDecoderOptions.LowDelay` keeps frame threads off even so. Without the option nothing changes.
 - With `ConcealErrors`, the coding tree blocks a damaged picture does not decode are now mid-grey, rather than whatever the
   picture's buffer held before, so a broken stream conceals the same way on any number of threads.
 
@@ -1023,6 +1024,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   4 times (20.0 to 5.0 ms, against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
   `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Frame threading follows the idea FFmpeg and dav1d
   document; no code of theirs was read.
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264 and HEVC decoders decode at once with frame threads,
+  and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
+  frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
   that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
   runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and

@@ -52,8 +52,9 @@ against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memor
 A frame then comes out of `TryReceive` a few packets after it was sent. Damaged slice data a worker finds is known when its
 frame comes out: `Throw` raises it then and `Skip` drops that frame, while `Conceal` gives it as described above. Set `VideoDecoderOptions.LowDelay` to decode each frame before `Send` returns, for real-time playback and
 streaming: tiles, wavefront rows and slices then decode on `EgamiContext.MaxParallelism` threads, and so do the deblocking
-filter and SAO, as before frame threads. Egami.Heic's `HevcStreamDecoder` has frame threads only with
-`HevcDecoderOptions.FrameThreads`.
+filter and SAO, as before frame threads. Set `VideoDecoderOptions.MaxFramesInFlight` to bound the pictures in flight, and
+so the memory, below the decoder's own choice (1 is the same as `LowDelay`). Egami.Heic's `HevcStreamDecoder` has frame
+threads only with `HevcDecoderOptions.FrameThreads`, and takes `HevcDecoderOptions.MaxFramesInFlight` too.
 
 ## Raw .h265 files
 

@@ -42,7 +42,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         _track = track;
         _egami = context.Egami;
         _errors = options.Errors;
-        _decoder = new HevcStreamDecoder(new HevcDecoderOptions { ConcealErrors = _errors == DecodeErrorMode.Conceal, FrameThreads = true, LowDelay = options.LowDelay }, _egami);
+        _decoder = new HevcStreamDecoder(new HevcDecoderOptions { ConcealErrors = _errors == DecodeErrorMode.Conceal, FrameThreads = true, LowDelay = options.LowDelay, MaxFramesInFlight = options.MaxFramesInFlight }, _egami);
         _hdr = track.Hdr;
         ReadOnlyMemory<byte> config = string.Equals(track.CodecId, CodecIds.QuickTimeVideo, StringComparison.Ordinal)
             ? HevcCodec.DolbyVisionConfiguration(track.CodecPrivate)

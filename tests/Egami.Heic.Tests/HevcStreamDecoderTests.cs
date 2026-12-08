@@ -70,6 +70,30 @@ public class HevcStreamDecoderTests
     }
 
     [Fact]
+    public void MaxFramesInFlightCapsThePicturesAndKeepsThem()
+    {
+        // With at most 2 or 5 pictures in flight on 8 threads, never more decode at once, and the frames are HM's. With 4 or
+        // fewer this wavefront stream decodes its pictures one at a time, rows on several threads; with 5, on frame workers.
+        foreach (int max in new[] { 2, 5 })
+        {
+            using HevcStreamDecoder decoder = new(new HevcDecoderOptions { CheckPictureHashes = true, FrameThreads = true, MaxFramesInFlight = max }, EgamiContext.Default with { MaxParallelism = 8 });
+            List<string> frames = [];
+            foreach (byte[] unit in Units(File.ReadAllBytes(Stream)))
+            {
+                decoder.Send(unit);
+                Receive(decoder, frames);
+            }
+
+            decoder.Flush();
+            Receive(decoder, frames);
+            Assert.Equal(Expected, frames);
+            Assert.InRange(decoder.PeakInFlight, max > 4 ? 2 : 0, max);
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HevcDecoderOptions { MaxFramesInFlight = 0 });
+    }
+
+    [Fact]
     public void DefaultOptionsKeepWhenFramesComeOutAndWhereErrorsThrow()
     {
         // Without FrameThreads, many threads give each frame on the same Send as one thread does, and damaged slice data

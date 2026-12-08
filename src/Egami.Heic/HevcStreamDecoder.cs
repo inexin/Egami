@@ -66,9 +66,13 @@ public sealed class HevcStreamDecoder : IDisposable
         _decoder = new HevcSequenceDecoder(c.Limits, Math.Max(1, c.MaxParallelism))
         {
             ConcealErrors = _options.ConcealErrors,
-            FrameThreads = _options.FrameThreads ? HevcSequenceDecoder.DefaultFrameThreads(c.MaxParallelism, _options.LowDelay) : 0,
+            FrameThreads = _options.FrameThreads ? HevcSequenceDecoder.DefaultFrameThreads(c.MaxParallelism, _options.LowDelay || _options.MaxFramesInFlight == 1) : 0,
+            MaxFramesInFlight = _options.MaxFramesInFlight ?? 0,
         };
     }
+
+    /// <summary>Gets the most pictures that were in flight at once, for tests.</summary>
+    internal int PeakInFlight => _decoder.PeakInFlight;
 
     /// <summary>Copies 8-bit samples from 16-bit storage into bytes.</summary>
     private static void Narrow(ReadOnlySpan<ushort> source, Span<byte> destination)
@@ -388,6 +392,19 @@ public sealed record HevcDecoderOptions
     /// decode in parallel. The pictures are the same either way. Defaults to false.
     /// </summary>
     public bool LowDelay { get; init; }
+
+    /// <summary>
+    /// Gets how many pictures may decode at once with <see cref="FrameThreads"/>, at most, which bounds the memory their buffers
+    /// take; <see langword="null"/>, the default, lets the decoder choose (up to 16, fewer at large sizes, so the extra picture
+    /// buffers stay near 200 MB). 1 turns frame threads off, as <see cref="LowDelay"/> does; a number above the decoder's own
+    /// choice changes nothing. The pictures are the same either way.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
+    public int? MaxFramesInFlight
+    {
+        get;
+        init => field = value is < 1 ? throw new ArgumentOutOfRangeException(nameof(value), value, "At least one picture must be in flight.") : value;
+    }
 }
 
 /// <summary>What an HEVC picture's coded slice NAL units are (nal_unit_type, H.265 Table 7-1).</summary>
