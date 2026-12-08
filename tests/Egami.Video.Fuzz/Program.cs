@@ -651,9 +651,12 @@ static void Hls(Stream stream)
     {
     }
 
+    // A live playlist is reloaded (the same media playlist each time) without waiting, and ends after two reloads bring nothing.
     HlsFormat format = new()
     {
         BaseUri = new Uri("https://fuzz.invalid/p/index.m3u8"),
+        Clock = NoWait.Instance,
+        MaxStalledReloads = 2,
         Open = (request, _) =>
         {
             byte[] bytes = request.Kind switch
@@ -2566,4 +2569,12 @@ internal static class BurnInFonts
 
         return fonts;
     }
+}
+
+/// <summary>An HLS clock that never waits, so a live playlist's reloads run at once.</summary>
+internal sealed class NoWait : Egami.Video.Containers.Hls.HlsClock
+{
+    public static NoWait Instance { get; } = new();
+
+    public override void Wait(TimeSpan time, CancellationToken cancellation) => cancellation.ThrowIfCancellationRequested();
 }

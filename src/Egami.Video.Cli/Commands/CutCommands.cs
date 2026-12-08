@@ -908,7 +908,7 @@ internal static class CutCommands
     /// </summary>
     private static List<MediaTime> SceneSplits(VideoSession session, InputFile input, TrackSelection selection, SceneOptions options, int count)
     {
-        string path = input.Path ?? throw new UsageException("segment --scenes reads the file twice, so it needs a file, not standard input.");
+        string path = MediaIO.LocalPath(input, "segment --scenes");
         TrackInfo video = selection.SelectOne(MediaIO.Probe(session, input).Tracks, TrackKind.Video, input.Display);
         MediaAnalysisResult found = MediaAnalysis.Run(path, new MediaAnalysisOptions { Scenes = options, VideoTrack = video.Number },
             session.Context, session.ProgressSink?.For(input, input.Index, count), session.Cancellation);
@@ -969,7 +969,7 @@ internal static class CutCommands
     /// </summary>
     private static List<string> RunExactScenes(VideoSession session, InputFile input, OutputTemplate output, string? format, TrackSelection selection, SceneOptions options, int count)
     {
-        string path = input.Path ?? throw new UsageException("segment --scenes reads the file twice, so it needs a file, not standard input.");
+        string path = MediaIO.LocalPath(input, "segment --scenes");
         MediaInfo info = MediaIO.Probe(session, input);
         TrackInfo video = selection.SelectOne(info.Tracks, TrackKind.Video, input.Display);
         HashSet<int> kept = [.. selection.Select(info.Tracks, input.Display).Select(t => t.Number)];

@@ -133,6 +133,7 @@ internal static class FfmpegMode
             inner.MaxInputs = session.MaxInputs;
             inner.ProgressNote = session.ProgressNote;
             inner.Progress = session.Progress;
+            inner.InheritHls(session);
         });
     }
 

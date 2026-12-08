@@ -1,10 +1,14 @@
 namespace Egami.Video;
 
 /// <summary>A read-only, non-seekable stream that returns already-read bytes before the rest of another stream.</summary>
-internal sealed class ReplayStream(ReadOnlyMemory<byte> prefix, Stream inner) : Stream
+internal sealed class ReplayStream(ReadOnlyMemory<byte> prefix, Stream inner) : Stream, IMediaSource
 {
     private ReadOnlyMemory<byte> _prefix = prefix;
     private long _position;
+
+    public Uri? SourceUri => MediaSource.UriOf(inner);
+
+    public CancellationToken Cancellation => MediaSource.CancellationOf(inner);
 
     public override bool CanRead => true;
 

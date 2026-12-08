@@ -137,10 +137,16 @@ internal static class InfoCommand
         }
 
         Stream Open() => stdin is not null ? new MemoryStream(stdin, writable: false) : MediaIO.OpenStream(session, input);
-        long? size = input.Path is { } path ? new FileInfo(path).Length : stdin?.LongLength;
+        long? size = input.IsUrl ? null : input.Path is { } path ? new FileInfo(path).Length : stdin?.LongLength;
 
         using IDemuxer demuxer = SubtitleFiles.IsSubtitlePath(input.Path) ? SubtitleFiles.OpenDemuxer(session, input) : MediaFile.OpenDemuxer(Open(), session.Context);
         MediaInfo info = demuxer.Info;
+        if (info.FormatName == "HLS")
+        {
+            // The playlist's own size says nothing about the media: the bit rate is the variant's BANDWIDTH instead.
+            size = null;
+        }
+
         IReadOnlyList<TrackInfo> tracks = request.Tracks.Select(demuxer.Tracks, input.Display);
         InfoData data = new(input, info, size, tracks);
         if (request.Scan || request.Headers || request.Packets)
@@ -313,7 +319,7 @@ internal static class InfoCommand
         file.Add("format", info.FormatName);
         file.Add("duration", info.Duration?.Seconds);
         file.Add("size", data.Size);
-        file.Add("bitRate", info.Duration is { Seconds: > 0 } d && data.Size is { } size ? (long)Math.Round(size * 8 / d.Seconds) : null);
+        file.Add("bitRate", BitRate(data) is { } bits ? (long)Math.Round(bits) : null);
         file.Add("timecode", info.Timecode);
         file.Add("tags", info.Tags);
         List<ReportObject> tracks = file.List("tracks");
@@ -502,7 +508,7 @@ internal static class InfoCommand
         MediaInfo info = data.Info;
         string duration = info.Duration is { } d ? TimeValue.Format(d) : "unknown duration";
         string size = data.Size is { } bytes ? $", {Bytes(bytes)}" : string.Empty;
-        string rate = info.Duration is { Seconds: > 0 } dd && data.Size is { } s ? $", {Kbps(s * 8 / dd.Seconds)}" : string.Empty;
+        string rate = BitRate(data) is { } bits ? $", {Kbps(bits)}" : string.Empty;
         output.WriteLine($"{data.File.Display}: {info.FormatName}, {duration}{size}{rate}");
         if (info.Timecode is { } timecode)
         {
@@ -734,6 +740,22 @@ internal static class InfoCommand
             : bytes >= 1 << 20 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)(1 << 20):0.0} MiB")
             : bytes >= 1 << 10 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.0} KiB")
             : string.Create(CultureInfo.InvariantCulture, $"{bytes} bytes");
+    }
+
+    /// <summary>The file's bit rate: its size over its duration, or for an HLS playlist the BANDWIDTH of the variant read.</summary>
+    private static double? BitRate(InfoData data)
+    {
+        MediaInfo info = data.Info;
+        if (info.FormatName == "HLS")
+        {
+            string key = info.Tags.TryGetValue("hls_variant", out string? index) ? $"hls_variant_{index}" : string.Empty;
+            return info.Tags.TryGetValue(key, out string? variant) && variant.StartsWith("bandwidth=", StringComparison.Ordinal)
+                && double.TryParse(variant.AsSpan(10, variant.IndexOf(' ') is var space and > 0 ? space - 10 : variant.Length - 10), NumberStyles.Integer, CultureInfo.InvariantCulture, out double bandwidth)
+                ? bandwidth
+                : null;
+        }
+
+        return info.Duration is { Seconds: > 0 } d && data.Size is { } size ? size * 8 / d.Seconds : null;
     }
 
     private static string Kbps(double bitsPerSecond) => string.Create(CultureInfo.InvariantCulture, $"{bitsPerSecond / 1000:0} kb/s");

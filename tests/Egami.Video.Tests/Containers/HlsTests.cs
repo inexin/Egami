@@ -12,7 +12,7 @@ namespace Egami.Video.Tests.Containers;
 /// </summary>
 public class HlsTests
 {
-    private static readonly string Folder = Path.Combine(Corpus.Directory, "hls");
+    internal static readonly string Folder = Path.Combine(Corpus.Directory, "hls");
 
     public static TheoryData<string> Fixtures => new() { "ts", "fmp4", "single-ts", "single-fmp4", "aes", "master" };
 
@@ -369,7 +369,11 @@ public class HlsTests
         string path = Path.Combine(folder, "index.m3u8");
         string live = File.ReadAllText(path).Replace("#EXT-X-PLAYLIST-TYPE:VOD\n", "", StringComparison.Ordinal).Replace("#EXT-X-ENDLIST\n", "", StringComparison.Ordinal);
         File.WriteAllText(path, live);
-        using (IDemuxer demuxer = MediaFile.OpenDemuxer(path))
+
+        // A live playlist on disk is reloaded too, as an encoder writing it would grow it: this one stops growing.
+        List<MediaWarning> warnings = [];
+        MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { Clock = new HlsHttpTests.TestClock(), MaxStalledReloads = 0 }) with { Warnings = warnings.Add };
+        using (IDemuxer demuxer = MediaFile.OpenDemuxer(path, context))
         {
             Assert.False(demuxer.CanSeek);
             Assert.Null(demuxer.Info.Duration);
@@ -378,9 +382,10 @@ public class HlsTests
             List<EncodedPacket> packets = ReadAll(demuxer);
             Assert.Equal(Reference.Read("ts").Lanes[0].Packets.Count, packets.Count);
             Dispose(packets);
+            Assert.Equal(["hls-live-stalled"], warnings.Select(w => w.Code));
         }
 
-        HlsFormat one = new() { LiveStartSegments = 1 };
+        HlsFormat one = new() { LiveStartSegments = 1, Clock = new HlsHttpTests.TestClock(), MaxStalledReloads = 0 };
         using IDemuxer last = one.OpenDemuxer(File.OpenRead(path), MediaContext.Default, leaveOpen: false);
         List<EncodedPacket> tail = ReadAll(last);
         Assert.True(tail.Count < 80);
@@ -400,15 +405,6 @@ public class HlsTests
         };
         NotSupportedException e = Assert.Throws<NotSupportedException>(() => format.OpenDemuxer(new MemoryStream(Encoding.UTF8.GetBytes(playlist)), MediaContext.Default, leaveOpen: false));
         Assert.Contains("local file", e.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void HttpNeedsTheResolver()
-    {
-        HlsFormat format = new() { BaseUri = new Uri("https://example.com/a/index.m3u8") };
-        byte[] playlist = File.ReadAllBytes(Path.Combine(Folder, "ts", "index.m3u8"));
-        NotSupportedException e = Assert.Throws<NotSupportedException>(() => format.OpenDemuxer(new MemoryStream(playlist), MediaContext.Default, leaveOpen: false));
-        Assert.Contains("HlsFormat.Open", e.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -466,7 +462,7 @@ public class HlsTests
         throw new InvalidOperationException("No packet of the track.");
     }
 
-    private static void Dispose(List<EncodedPacket> packets)
+    internal static void Dispose(List<EncodedPacket> packets)
     {
         foreach (EncodedPacket p in packets)
         {
@@ -499,7 +495,7 @@ public class HlsTests
     }
 
     /// <summary>ffprobe's view of a fixture: per media playlist, its streams and packets.</summary>
-    private sealed class Reference
+    internal sealed class Reference
     {
         public required string Playlist { get; init; }
 

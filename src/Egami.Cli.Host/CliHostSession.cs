@@ -101,6 +101,9 @@ internal abstract class CliHostSession
     /// <summary>Whether a file found in a folder given with <c>--recursive</c> is an input the tool reads.</summary>
     public virtual bool IsInput(string path) => true;
 
+    /// <summary>Whether the tool reads http and https URLs given as inputs, as they are, instead of files.</summary>
+    public virtual bool AcceptsUrls => false;
+
     /// <summary>The exit code an exception from one file maps to, or <see langword="null"/> for a bug, which is not caught.</summary>
     public abstract int? Failure(Exception error);
 

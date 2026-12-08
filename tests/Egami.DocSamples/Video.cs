@@ -785,6 +785,45 @@ public class Video
     }
 
     [Fact]
+    public async Task HlsOverHttp()
+    {
+        using SampleFiles files = new();
+        HttpMessageHandler handler = new FolderServer(Path.GetFullPath("stream"));
+
+        #region video-hls-http
+        // A client of your own, for headers, a proxy or timeouts; here its handler answers from a folder instead of a server.
+        HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.Add("Authorization", "Bearer sample-token");
+        MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { HttpClient = client, MaxRetries = 5 });
+
+        // The token cancels the open, every segment request and the reloads of a live playlist.
+        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(10));
+        using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri("https://media.example/show/master.m3u8"), context, stop.Token);
+        Console.WriteLine(demuxer.Info.Tags["hls_playlist_type"]); // VOD, EVENT or LIVE
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            packet.Dispose();
+        }
+        #endregion
+
+        Assert.Equal(3, demuxer.Tracks.Count);
+        Assert.Equal("VOD", demuxer.Info.Tags["hls_playlist_type"]);
+    }
+
+    /// <summary>Answers GET requests for https://media.example/show/... from a folder.</summary>
+    private sealed class FolderServer(string folder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("Bearer sample-token", request.Headers.Authorization?.ToString());
+            string path = Path.Combine(folder, request.RequestUri!.AbsolutePath["/show/".Length..]);
+            return Task.FromResult(File.Exists(path)
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(path)), RequestMessage = request }
+                : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { RequestMessage = request });
+        }
+    }
+
+    [Fact]
     public void HlsResolver()
     {
         using SampleFiles files = new();

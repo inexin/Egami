@@ -27,6 +27,9 @@ internal sealed class Tool : IDisposable
     /// <summary>Gets or sets the token a run is stopped with, as Ctrl+C does.</summary>
     public CancellationToken Cancellation { get; set; }
 
+    /// <summary>Gets or sets the client http and https URLs are fetched through, or <see langword="null"/> for the shared one.</summary>
+    public HttpClient? Http { get; set; }
+
     /// <summary>The video corpus folder (tests/video/corpus, copied next to the tests).</summary>
     public static string Corpus { get; } = Path.Combine(AppContext.BaseDirectory, "corpus");
 
@@ -66,7 +69,14 @@ internal sealed class Tool : IDisposable
         StringWriter text = new() { NewLine = "\n" };
         StringWriter error = new() { NewLine = "\n" };
         CliConsole console = new(() => new NonSeekable(new MemoryStream(stdin ?? [])), () => new KeepOpen(output), text, TextWriter.Synchronized(error));
-        int code = VideoCli.Run(args, console, Folder, name => Environment.TryGetValue(name, out string? value) ? value : null, session => session.Cancellation = Cancellation);
+        int code = VideoCli.Run(args, console, Folder, name => Environment.TryGetValue(name, out string? value) ? value : null, session =>
+        {
+            session.Cancellation = Cancellation;
+            if (Http is not null)
+            {
+                session.UseHttpClient(Http);
+            }
+        });
         return new ToolRun(code, text.ToString(), output.ToArray(), error.ToString());
     }
 
