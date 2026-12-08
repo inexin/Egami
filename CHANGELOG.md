@@ -380,6 +380,16 @@ Variable subsets.
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
 - The HEVC encoder's SATD and forward transforms gained 128-bit vector forms too, so HEIC encoding no longer runs them on
   scalar code on Arm64 or on x86 without AVX2. The output is unchanged.
+- `HevcDecoderOptions.FrameThreads` (off by default) gives `HevcStreamDecoder` frame threads where
+  `EgamiContext.MaxParallelism` is above 1: up to 16 pictures decode at once on threads of the decoder's own (fewer for large
+  pictures), each waiting only for the rows of its references that its motion vectors reach, with the deblocking filter and
+  SAO following each picture's decoding row by row. The pictures are the same, bit for bit, on any number of threads. A picture
+  then comes out of `TryReceiveFrame` a few `Send` calls later, and damage that is not concealed, or a picture hash that does
+  not match, throws there. When only a few pictures fit, as at 4K, pictures with wavefront rows or tiles decode one at a time
+  with their rows and tiles on all threads, as before. `HevcDecoderOptions.MaxFramesInFlight` bounds the pictures in flight, as
+  in Egami.Video. `HevcDecoderOptions.LowDelay` keeps frame threads off even so. Without the option nothing changes.
+- With `ConcealErrors`, the coding tree blocks a damaged picture does not decode are now mid-grey, rather than whatever the
+  picture's buffer held before, so a broken stream conceals the same way on any number of threads.
 
 ## Egami.Barcodes 1.1.0 (unreleased)
 
@@ -1019,6 +1029,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   `MediaFile.Trim` and `egami-video remux` all go through these writers.
 - **MP4 and QuickTime hold more of what transport streams carry**: MP4 writes MPEG-1 and MPEG-2 video (mp4v with the sequence
   header, and reads it back), and QuickTime writes AC-3 and E-AC-3 (ac-3 with dac3, ec-3 with dec3).
+- **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
+  presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
+  bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions
+  as more tracks; every variant is listed in tags. Segments are MPEG-TS, fragmented MP4 with EXT-X-MAP, packed AAC, MP3 and
+  AC-3 (ID3 timestamps) and WebVTT (X-TIMESTAMP-MAP), found by content, with byte ranges. Times start at zero and run across
+  discontinuities; AES-128 segments are decrypted, with keys from their URI or `HlsFormat.Keys`. Missing segments and gaps are
+  skipped with warnings, VOD and EVENT playlists seek, and live playlists start three segments from their end. Files are read
+  from disk, relative to the playlist; `HlsFormat.Open` opens them from anywhere else. `HlsPlaylist.Parse` gives the playlist
+  model. HTTP(S) fetching, live reloading and writing come later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
@@ -1027,6 +1046,21 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   times faster on 24 threads than on one (16.2 to 2.3 ms a frame). `VideoDecoderOptions.LowDelay` turns frame threads off, so
   each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
   no code of theirs was read.
+- **Frame threads (HEVC).** With `EgamiContext.MaxParallelism` above 1 the HEVC decoder decodes up to 16 pictures at once,
+  fewer at large sizes (picture buffers near 200 MB; at 4K, where three fit, pictures with wavefront rows or tiles decode one
+  at a time with those on all threads, as before, which is faster there): a picture's slices decode on a frame worker while
+  the next pictures' headers are read, the deblocking filter and SAO follow its decoding row by row, and a worker waits only
+  for the rows of its reference pictures that its motion vectors reach. The frames are the same, bit for bit, at any thread count, and come out in the same order;
+  damaged slice data in Throw mode is raised when its frame comes out, and Skip drops that frame. On 24 threads a
+  single-slice 1080p stream decodes about 4 times faster than on one (20.5 to 5.0 ms a frame) and a wavefront 1080p stream
+  4 times (20.0 to 5.0 ms, against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
+  `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Egami.Video.Hevc is packed against the released
+  Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
+  each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
+  was read.
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264 and HEVC decoders decode at once with frame threads,
+  and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
+  frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
   that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
   runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and

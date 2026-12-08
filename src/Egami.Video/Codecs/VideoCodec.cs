@@ -92,7 +92,7 @@ public sealed record VideoDecoderOptions
 
     /// <summary>
     /// Gets whether each frame is decoded before <see cref="IVideoDecoder.Send"/> returns, so it can be received at once. Default
-    /// off: where <see cref="EgamiContext.MaxParallelism"/> allows more than one thread, a decoder that has frame threads (H.264)
+    /// off: where <see cref="EgamiContext.MaxParallelism"/> allows more than one thread, a decoder that has frame threads (H.264, HEVC)
     /// decodes several frames at once on worker threads, and a frame comes out of <see cref="IVideoDecoder.TryReceive"/> a few
     /// packets later, or at <see cref="IVideoDecoder.Flush"/>. The frames are the same either way. Turn it on for real-time
     /// playback or streaming, where each frame is wanted as soon as its packet is sent; decoders then use threads only inside a
@@ -102,6 +102,22 @@ public sealed record VideoDecoderOptions
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/VideoH264.cs" region="low-delay"/>
     /// </example>
     public bool LowDelay { get; init; }
+
+    /// <summary>
+    /// Gets how many frames a decoder with frame threads (H.264, HEVC) may decode at once, at most, which bounds the memory their
+    /// buffers take; <see langword="null"/>, the default, lets the decoder choose (up to 16, fewer at large sizes, so the extra
+    /// frame buffers stay near 200 MB, which can still mean about 1 GB of peak memory at 1080p). 1 turns frame threads off, as
+    /// <see cref="LowDelay"/> does; a number above the decoder's own choice changes nothing. The frames are the same either way.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/VideoH264.cs" region="max-frames-in-flight"/>
+    /// </example>
+    public int? MaxFramesInFlight
+    {
+        get;
+        init => field = value is < 1 ? throw new ArgumentOutOfRangeException(nameof(value), value, "At least one frame must be in flight.") : value;
+    }
 }
 
 /// <summary>What an encoder makes.</summary>

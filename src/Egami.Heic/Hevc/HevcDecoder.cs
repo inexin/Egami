@@ -92,6 +92,48 @@ internal static class HevcDecoder
     }
 
     /// <summary>
+    /// Conceals the coding tree blocks a broken picture did not decode: those from tile-scan address <paramref name="decoded"/> on,
+    /// the one that broke among them. Their samples become the middle value and their blocks intra and outside any slice, so the
+    /// filters and later pictures read the same whatever the picture held before (a recycled picture holds an older one's) and
+    /// however many threads decoded it.
+    /// </summary>
+    internal static void Conceal(HevcPicture picture, int decoded)
+    {
+        HevcSps sps = picture.Sps;
+        HevcLayout layout = picture.Layout;
+        int ctbSize = 1 << sps.CtbLog2Size, w4 = picture.Width4;
+        for (int ts = Math.Max(0, decoded); ts < layout.TsToRs.Length; ts++)
+        {
+            int rs = layout.TsToRs[ts];
+            int x0 = (rs % sps.WidthInCtbs) * ctbSize, y0 = (rs / sps.WidthInCtbs) * ctbSize;
+            int x1 = Math.Min(x0 + ctbSize, sps.Width), y1 = Math.Min(y0 + ctbSize, sps.Height);
+            for (int c = 0; c < picture.Planes.Length; c++)
+            {
+                int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Widths[c];
+                ushort gray = (ushort)(1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1));
+                for (int y = y0 / sy; y < y1 / sy; y++)
+                {
+                    picture.Planes[c].AsSpan((y * stride) + (x0 / sx), (x1 - x0) / sx).Fill(gray);
+                }
+            }
+
+            for (int y4 = y0 >> 2; y4 < (y1 + 3) >> 2; y4++)
+            {
+                int row = (y4 * w4) + (x0 >> 2), count = ((x1 + 3) >> 2) - (x0 >> 2);
+                picture.Flags.AsSpan(row, count).Clear();
+                picture.PredFlags.AsSpan(row, count).Clear();
+                picture.SkipFlags.AsSpan(row, count).Clear();
+                picture.QpY.AsSpan(row, count).Fill(26);
+            }
+
+            picture.CtbSlice[rs] = -1;
+            picture.CtbSliceHeader[rs] = null;
+            picture.CtbRefs[rs] = null;
+            picture.Sao[rs] = default;
+        }
+    }
+
+    /// <summary>
     /// Splits the picture's slice segments into chains: one per tile, or with wavefronts one per CTB row of a tile, each piece
     /// of a segment one substream. When a segment has fewer entry points than substreams, the substreams can only be found one
     /// after another, so everything is one chain.

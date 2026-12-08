@@ -122,6 +122,7 @@ Operations that run on a raster through `Apply` and `Derive`.
   stream to stream.
 - [QuickTime movies](quicktime.md): .mov files written as QuickTime, with its sound, video and uncompressed layouts.
 - [MPEG transport streams](mpeg-ts.md): .ts and .m2ts recordings read, one program at a time.
+- [HTTP Live Streaming](hls.md): .m3u8 playlists and their segments read as one presentation, with variants, renditions and AES-128.
 - [Audio](audio.md): decode, encode, resample and mix audio.
 - [Encoding Opus](opus-encoding.md): Opus files, settings and WebM audio.
 - [Encoding AAC](aac-encoding.md): .m4a and .aac files, bitrate, quality and bandwidth, and transcoding to M4A.

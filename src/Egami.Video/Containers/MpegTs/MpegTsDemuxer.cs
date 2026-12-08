@@ -114,6 +114,9 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
     public bool CanSeek => _input.CanSeek;
 
+    /// <summary>Gets the program's first presentation time as the file holds it, in 90 kHz ticks: what the timestamps are moved by.</summary>
+    internal long Origin => _origin;
+
     public EncodedPacket? ReadPacket()
     {
         while (_ready.Count == 0)

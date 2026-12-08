@@ -1,7 +1,7 @@
 # Egami.Video: guide for coding agents
 
 Egami.Video reads, writes, remuxes, trims and edits video and audio in managed code. Frames are Egami rasters, so Egami's
-operations and drawing work on them. Containers: MP4 and QuickTime, Matroska and WebM, AVI, IVF, Ogg, MPEG-TS (read only, `MpegTsFormat`) and the audio files.
+operations and drawing work on them. Containers: MP4 and QuickTime, Matroska and WebM, AVI, IVF, Ogg, MPEG-TS (read only, `MpegTsFormat`), HLS playlists (read only, local files or a resolver, `HlsFormat`) and the audio files.
 Video codecs: AV1, VP9, VP8, FFV1 and Motion JPEG (decode and encode). Audio: PCM, FLAC, Opus, ALAC (decode and encode), Vorbis,
 MP3, AC-3, AAC LC and G.711 (decode). Royalty-free codecs only: H.264 and HEVC decoding are the separate packages Egami.Video.H264 and
 Egami.Video.Hevc.

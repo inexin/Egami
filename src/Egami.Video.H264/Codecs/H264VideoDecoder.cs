@@ -43,7 +43,8 @@ internal sealed class H264VideoDecoder : IVideoDecoder
         _decoder = new H264Decoder(_egami.Limits, _errors)
         {
             MaxParallelism = Math.Max(1, _egami.MaxParallelism),
-            FrameThreads = H264Decoder.DefaultFrameThreads(_egami.MaxParallelism, options.LowDelay),
+            FrameThreads = H264Decoder.DefaultFrameThreads(_egami.MaxParallelism, options.LowDelay || options.MaxFramesInFlight == 1),
+            MaxFramesInFlight = options.MaxFramesInFlight ?? 0,
             Packet = _packet,
             Report = (id, message, packet) => Report(DiagnosticLevel.Warning, id, message, packet),
         };
@@ -70,6 +71,9 @@ internal sealed class H264VideoDecoder : IVideoDecoder
 
     /// <summary>Gets how many frame buffers the decoder holds.</summary>
     internal int FrameBuffers => _decoder.FrameBuffers;
+
+    /// <summary>Gets the most pictures that were in flight at once, for tests.</summary>
+    internal int PeakInFlight => _decoder.PeakInFlight;
 
     public void Send(EncodedPacket packet)
     {

@@ -49,6 +49,35 @@ internal static class HevcLoopFilter
         }
     }
 
+    /// <summary>
+    /// Deblocks CTB rows <paramref name="rowStart"/> to <paramref name="rowEnd"/>, vertical edges then horizontal ones, for a
+    /// frame worker that filters rows as they decode. Done for each row in order, once the row below is decoded (intra prediction
+    /// reads the unfiltered samples above), it equals filtering the whole picture: a row's vertical edges change only its own
+    /// samples, and its horizontal edges, the top one included, change three lines on either side, which no other row's edges
+    /// read.
+    /// </summary>
+    internal static void DeblockRows(HevcPicture picture, int rowStart, int rowEnd)
+    {
+        int rowHeight4 = 1 << (picture.Sps.CtbLog2Size - 2);
+        DeblockLines(picture, rowStart * rowHeight4, Math.Min(rowEnd * rowHeight4, picture.Height4));
+    }
+
+    /// <summary>
+    /// Deblocks the vertical edges of 4x4 block rows <paramref name="y4Start"/> to <paramref name="y4End"/> (even), then the
+    /// horizontal edges at their tops. A frame worker deblocks a decoded CTB row but its last two 4x4 rows at once, as the rows
+    /// below read only its last line, and those two once the row below is decoded: each horizontal edge still runs after the
+    /// vertical edges of the eight lines it reads, and no vertical edge after that touches them, as when the picture is
+    /// deblocked whole.
+    /// </summary>
+    internal static void DeblockLines(HevcPicture picture, int y4Start, int y4End)
+    {
+        if (y4Start < y4End)
+        {
+            Deblock(picture, true, y4Start, y4End);
+            Deblock(picture, false, y4Start, y4End);
+        }
+    }
+
     // ---------------------------------------------------------------- deblocking (8.7.2)
 
     private static void Deblock(HevcPicture picture, bool vertical, int y4Start, int y4End)
@@ -736,27 +765,46 @@ internal static class HevcLoopFilter
             int component = c;
             try
             {
-                HevcThreads.For(sps.HeightInCtbs, parallelism, row =>
-                {
-                    for (int ctb = row * sps.WidthInCtbs; ctb < (row + 1) * sps.WidthInCtbs; ctb++)
-                    {
-                        HevcSliceHeader? slice = picture.CtbSliceHeader[ctb];
-                        if (slice is null || (component == 0 ? !slice.SaoLuma : !slice.SaoChroma))
-                        {
-                            continue;
-                        }
-
-                        HevcSaoParameters sao = picture.Sao[ctb];
-                        if (sao.Type(component) != 0)
-                        {
-                            SaoCtb(picture, component, ctb, sao, deblocked);
-                        }
-                    }
-                }, cancellationToken);
+                HevcThreads.For(sps.HeightInCtbs, parallelism, row => SaoRow(picture, component, row, deblocked), cancellationToken);
             }
             finally
             {
                 ArrayPool<ushort>.Shared.Return(deblocked);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies SAO to CTB rows <paramref name="rowStart"/> to <paramref name="rowEnd"/>, for a frame worker: <paramref name="deblocked"/>
+    /// holds per component a copy of the deblocked samples, of the plane's size, with at least the rows' samples and the line
+    /// above and below them.
+    /// </summary>
+    internal static void SaoRows(HevcPicture picture, ushort[][] deblocked, int rowStart, int rowEnd)
+    {
+        for (int c = 0; c < picture.Planes.Length; c++)
+        {
+            for (int row = rowStart; row < rowEnd; row++)
+            {
+                SaoRow(picture, c, row, deblocked[c]);
+            }
+        }
+    }
+
+    private static void SaoRow(HevcPicture picture, int component, int row, ushort[] deblocked)
+    {
+        HevcSps sps = picture.Sps;
+        for (int ctb = row * sps.WidthInCtbs; ctb < (row + 1) * sps.WidthInCtbs; ctb++)
+        {
+            HevcSliceHeader? slice = picture.CtbSliceHeader[ctb];
+            if (slice is null || (component == 0 ? !slice.SaoLuma : !slice.SaoChroma))
+            {
+                continue;
+            }
+
+            HevcSaoParameters sao = picture.Sao[ctb];
+            if (sao.Type(component) != 0)
+            {
+                SaoCtb(picture, component, ctb, sao, deblocked);
             }
         }
     }

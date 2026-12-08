@@ -49,6 +49,88 @@ public class HevcStreamDecoderTests
     }
 
     [Fact]
+    public void FrameThreadsGiveHmFrames()
+    {
+        // V10 stage B: the opt-in frame threads, unit by unit with the hashes checked, then again after a reset.
+        using HevcStreamDecoder decoder = new(new HevcDecoderOptions { CheckPictureHashes = true, FrameThreads = true }, EgamiContext.Default with { MaxParallelism = 8 });
+        for (int pass = 0; pass < 2; pass++)
+        {
+            List<string> frames = [];
+            foreach (byte[] unit in Units(File.ReadAllBytes(Stream)))
+            {
+                decoder.Send(unit);
+                Receive(decoder, frames);
+            }
+
+            decoder.Flush();
+            Receive(decoder, frames);
+            Assert.Equal(Expected, frames);
+            decoder.Reset();
+        }
+    }
+
+    [Fact]
+    public void MaxFramesInFlightCapsThePicturesAndKeepsThem()
+    {
+        // With at most 2 or 5 pictures in flight on 8 threads, never more decode at once, and the frames are HM's. With 4 or
+        // fewer this wavefront stream decodes its pictures one at a time, rows on several threads; with 5, on frame workers.
+        foreach (int max in new[] { 2, 5 })
+        {
+            using HevcStreamDecoder decoder = new(new HevcDecoderOptions { CheckPictureHashes = true, FrameThreads = true, MaxFramesInFlight = max }, EgamiContext.Default with { MaxParallelism = 8 });
+            List<string> frames = [];
+            foreach (byte[] unit in Units(File.ReadAllBytes(Stream)))
+            {
+                decoder.Send(unit);
+                Receive(decoder, frames);
+            }
+
+            decoder.Flush();
+            Receive(decoder, frames);
+            Assert.Equal(Expected, frames);
+            Assert.InRange(decoder.PeakInFlight, max > 4 ? 2 : 0, max);
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HevcDecoderOptions { MaxFramesInFlight = 0 });
+    }
+
+    [Fact]
+    public void DefaultOptionsKeepWhenFramesComeOutAndWhereErrorsThrow()
+    {
+        // Without FrameThreads, many threads give each frame on the same Send as one thread does, and damaged slice data
+        // throws from the same Send.
+        byte[][] units = [.. Units(File.ReadAllBytes(Stream))];
+        int[] slices = [.. Enumerable.Range(0, units.Length).Where(i => ((units[i][3] >> 1) & 63) < 32 && units[i].Length > 40)];
+        int broken = slices[3];
+        units[broken] = units[broken][..((units[broken].Length / 2) + 4)];
+        Assert.Equal(Timing(units, 1), Timing(units, 8));
+
+        static List<string> Timing(byte[][] units, int threads)
+        {
+            using HevcStreamDecoder decoder = new(null, EgamiContext.Default with { MaxParallelism = threads });
+            List<string> events = [];
+            for (int i = 0; i < units.Length; i++)
+            {
+                try
+                {
+                    decoder.Send(units[i]);
+                }
+                catch (CorruptDataException)
+                {
+                    events.Add($"throw at {i}");
+                    break;
+                }
+
+                List<string> frames = [];
+                Receive(decoder, frames);
+                events.AddRange(frames.Select(f => $"{i}: {f}"));
+            }
+
+            Assert.Contains(events, e => e.StartsWith("throw", StringComparison.Ordinal));
+            return events;
+        }
+    }
+
+    [Fact]
     public void GivesTheFramesInfo()
     {
         using HevcStreamDecoder decoder = new();
