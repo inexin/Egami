@@ -11,8 +11,9 @@ namespace Egami.Video.Containers.Mp4;
 /// <summary>
 /// The boxes a QuickTime movie writes in place of ISO MP4's (Apple's QuickTime File Format): the qt ftyp, mhlr and dhlr handlers
 /// with counted names, gmhd for tracks that are neither video nor sound, alis data references, and QuickTime's video and sound
-/// sample descriptions: jpeg, avc1, hvc1, 2vuy, v210 and raw with colr (nclc), fiel, pasp and clap, and sound descriptions of
-/// version 0, 1 or 2 with a wave atom where QuickTime keeps a codec's setup, and a chan layout.
+/// sample descriptions: jpeg, avc1 or avc3, hvc1 or hev1, 2vuy, v210 and raw with colr (nclc), fiel, pasp and clap, and sound
+/// descriptions of version 0, 1 or 2 with a wave atom where QuickTime keeps a codec's setup (ac-3 and ec-3 with dac3 and dec3
+/// beside it), and a chan layout.
 /// </summary>
 internal static class MovSampleEntries
 {
@@ -21,7 +22,7 @@ internal static class MovSampleEntries
     {
         switch (track.CodecId)
         {
-            case CodecIds.Avc or CodecIds.Hevc or CodecIds.MotionJpeg or CodecIds.Aac or CodecIds.Mp3 or CodecIds.MovText:
+            case CodecIds.Avc or CodecIds.Hevc or CodecIds.MotionJpeg or CodecIds.Aac or CodecIds.Mp3 or CodecIds.MovText or CodecIds.Ac3 or CodecIds.EAc3:
                 return null;
             case CodecIds.Alac:
                 return AlacSpecificConfig.Extract(track.CodecPrivate.Span).Length == 0 ? "an ALAC track needs its ALACSpecificConfig in CodecPrivate" : null;
@@ -140,7 +141,7 @@ internal static class MovSampleEntries
     }
 
     /// <summary>Writes the track's one sample description, inside stsd.</summary>
-    public static void Write(BoxWriter w, TrackInfo track)
+    public static void Write(BoxWriter w, TrackInfo track, bool inBand = false)
     {
         switch (track.CodecId)
         {
@@ -158,7 +159,7 @@ internal static class MovSampleEntries
                 return;
             }
 
-            WriteVideo(w, video);
+            WriteVideo(w, video, inBand);
         }
         else
         {
@@ -166,13 +167,13 @@ internal static class MovSampleEntries
         }
     }
 
-    private static void WriteVideo(BoxWriter w, VideoTrackInfo video)
+    private static void WriteVideo(BoxWriter w, VideoTrackInfo video, bool inBand)
     {
         MovRawVideo? raw = MovRawVideo.For(video);
         (string type, string compressor) = video.CodecId switch
         {
-            CodecIds.Avc => ("avc1", "H.264"),
-            CodecIds.Hevc => ("hvc1", "HEVC"),
+            CodecIds.Avc => (inBand ? "avc3" : "avc1", "H.264"),
+            CodecIds.Hevc => (inBand ? "hev1" : "hvc1", "HEVC"),
             CodecIds.MotionJpeg => MotionJpegType(video),
             _ => raw!.Type switch
             {
@@ -298,11 +299,13 @@ internal static class MovSampleEntries
         {
             CodecIds.Aac or CodecIds.Mp3 => "mp4a",
             CodecIds.Alac => "alac",
+            CodecIds.Ac3 => "ac-3",
+            CodecIds.EAc3 => "ec-3",
             _ when rate > ushort.MaxValue => "lpcm",
             _ when floating => bits == 64 ? "fl64" : "fl32",
             _ => bits switch { 8 => "raw ", 24 => "in24", 32 => "in32", _ => little ? "sowt" : "twos" },
         };
-        int version = rate > ushort.MaxValue ? 2 : type is "raw " or "sowt" or "twos" ? 0 : 1;
+        int version = type is "ac-3" or "ec-3" ? 0 : rate > ushort.MaxValue ? 2 : type is "raw " or "sowt" or "twos" ? 0 : 1;
         int framesPerPacket = audio.CodecId switch
         {
             CodecIds.Aac => 1024,
@@ -381,6 +384,12 @@ internal static class MovSampleEntries
             w.U32(8); // terminator atom
             w.U32(0);
             w.End();
+        }
+
+        if (audio.CodecId is CodecIds.Ac3 or CodecIds.EAc3)
+        {
+            // As in MP4: the frames' own setup, after the sound description's fields.
+            Mp4SampleEntries.Ac3Box(w, audio);
         }
 
         if (ChannelLayoutBody(audio) is { } layout)

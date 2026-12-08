@@ -12,7 +12,7 @@ namespace Egami.Video.Containers.MpegTs;
 internal static class TsVideoHeaders
 {
     /// <summary>What a sequence parameter set says about the pictures.</summary>
-    public readonly record struct Sequence(int Width, int Height, int BitDepth, int ChromaFormatIdc, ColorCodePoints? Color, ChromaSiting? Siting, Rational? FrameRate, Rational AspectRatio);
+    public readonly record struct Sequence(int Width, int Height, int BitDepth, int ChromaFormatIdc, ColorCodePoints? Color, ChromaSiting? Siting, Rational? FrameRate, Rational AspectRatio, int LumaBits = 8, int ChromaBits = 8);
 
     // The sample aspect ratios of aspect_ratio_idc 1 to 16 (H.264 Table E-1, H.265 Table E.1).
     private static ReadOnlySpan<byte> AspectRatios =>
@@ -137,6 +137,33 @@ internal static class TsVideoHeaders
         return length;
     }
 
+    /// <summary>Reads a sequence parameter set NAL unit (with its header), or returns <see langword="null"/> when it does not parse.</summary>
+    public static Sequence? ReadSequence(ReadOnlySpan<byte> unit, bool hevc) => unit.Length > (hevc ? 2 : 1) ? hevc ? TryReadHevc(unit) : TryReadH264(unit) : null;
+
+    /// <summary>Removes the emulation prevention bytes of the first <paramref name="rbsp"/>.Length bytes' worth of a NAL unit's payload; returns how many were filled.</summary>
+    public static int UnescapePrefix(ReadOnlySpan<byte> nal, Span<byte> rbsp)
+    {
+        int length = 0, zeros = 0;
+        foreach (byte b in nal)
+        {
+            if (length == rbsp.Length)
+            {
+                break;
+            }
+
+            if (zeros >= 2 && b == 3)
+            {
+                zeros = 0;
+                continue;
+            }
+
+            zeros = b == 0 ? zeros + 1 : 0;
+            rbsp[length++] = b;
+        }
+
+        return length;
+    }
+
     private static Sequence? TryReadH264(ReadOnlySpan<byte> unit)
     {
         try
@@ -238,7 +265,7 @@ internal static class TsVideoHeaders
             throw new InvalidDataException("The cropping leaves no picture.");
         }
 
-        return vui.ToSequence(width, height, Math.Max(depthLuma, depthChroma), separate ? 3 : chroma);
+        return vui.ToSequence(width, height, depthLuma, depthChroma, separate ? 3 : chroma);
     }
 
     /// <summary>Skips an H.264 scaling_list (7.3.2.1.1.1).</summary>
@@ -367,7 +394,7 @@ internal static class TsVideoHeaders
             throw new InvalidDataException("The conformance window leaves no picture.");
         }
 
-        return vui.ToSequence(width, height, Math.Max(depthLuma, depthChroma), chroma);
+        return vui.ToSequence(width, height, depthLuma, depthChroma, chroma);
     }
 
     /// <summary>Skips an HEVC scaling_list_data (7.3.4).</summary>
@@ -483,8 +510,8 @@ internal static class TsVideoHeaders
         public ChromaSiting? Siting;
         public Rational? FrameRate;
 
-        public readonly Sequence ToSequence(int width, int height, int bitDepth, int chroma) =>
-            new(width, height, bitDepth, chroma, Color, Siting, FrameRate, Sar.IsZero ? new Rational(1, 1) : Sar);
+        public readonly Sequence ToSequence(int width, int height, int lumaBits, int chromaBits, int chroma) =>
+            new(width, height, Math.Max(lumaBits, chromaBits), chroma, Color, Siting, FrameRate, Sar.IsZero ? new Rational(1, 1) : Sar, lumaBits, chromaBits);
     }
 
     /// <summary>u(n), ue(v) and se(v) over an RBSP (H.264 7.2, 9.1); reading past the end throws <see cref="InvalidDataException"/>.</summary>

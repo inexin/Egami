@@ -55,7 +55,10 @@ public sealed class MatroskaFormat : ContainerFormat
     /// <summary>
     /// Creates a muxer. Tracks are numbered from 1 in the order given, timestamps are stored in milliseconds, and a Cluster
     /// starts on a video keyframe once about a second or 5 MB has passed. On a non-seekable stream the Segment has an unknown
-    /// size and there are no Cues. WebM holds only VP8, VP9, AV1, Opus, Vorbis and WebVTT.
+    /// size and there are no Cues. WebM holds only VP8, VP9, AV1, Opus, Vorbis and WebVTT. H.264 and HEVC packets in Annex B
+    /// form, as transport streams and raw files give them, are made length-prefixed, and the parameter sets of the first packet
+    /// that has them go into the avcC or hvcC CodecPrivate (the headers wait for that packet); sets that change later stay in the
+    /// blocks.
     /// </summary>
     /// <param name="stream">Where to write.</param>
     /// <param name="tracks">The tracks.</param>

@@ -780,7 +780,7 @@ public class MovWriterTests
         { CodecIds.Opus, "MP4" },
         { CodecIds.Flac, "MP4" },
         { CodecIds.Vorbis, "MP4" },
-        { CodecIds.Ac3, "MP4" },
+        { CodecIds.Mpeg2Video, "MP4" },
         { CodecIds.Mp4WebVtt, "MP4" },
         { CodecIds.SubRip, "Matroska" },
     };
@@ -791,7 +791,7 @@ public class MovWriterTests
     {
         TrackInfo track = codec switch
         {
-            CodecIds.Vp9 or CodecIds.Av1 or CodecIds.Vp8 or CodecIds.Ffv1 => new VideoTrackInfo { Number = 1, Kind = TrackKind.Video, CodecId = codec, CodecPrivate = new byte[4], TimeBase = new Rational(1, 25), Width = 16, Height = 16 },
+            CodecIds.Vp9 or CodecIds.Av1 or CodecIds.Vp8 or CodecIds.Ffv1 or CodecIds.Mpeg2Video => new VideoTrackInfo { Number = 1, Kind = TrackKind.Video, CodecId = codec, CodecPrivate = new byte[4], TimeBase = new Rational(1, 25), Width = 16, Height = 16 },
             CodecIds.Mp4WebVtt or CodecIds.SubRip => new TrackInfo { Number = 1, Kind = TrackKind.Subtitle, CodecId = codec, TimeBase = new Rational(1, 1000) },
             _ => new AudioTrackInfo { Number = 1, Kind = TrackKind.Audio, CodecId = codec, TimeBase = new Rational(1, 48000), SampleRate = 48000, Channels = 2 },
         };

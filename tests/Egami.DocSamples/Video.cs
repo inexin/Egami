@@ -708,6 +708,25 @@ public class Video
     }
 
     [Fact]
+    public void TransportStreamToMp4()
+    {
+        using SampleFiles files = new();
+
+        #region video-mpegts-to-mp4
+        // The packets are copied, not decoded: H.264 and HEVC get the avcC or hvcC record MP4 needs from their parameter sets.
+        MediaFile.Remux("recording.ts", "recording.mp4");
+
+        // MP4 cannot hold every broadcast stream (MPEG audio layer II, DTS, TrueHD, DVB subtitles); Matroska holds them all.
+        MediaFile.Remux("recording.ts", "recording.mkv");
+        #endregion
+
+        using IDemuxer copy = MediaFile.OpenDemuxer("recording.mp4");
+        Assert.Equal([CodecIds.Avc, CodecIds.Aac], copy.Tracks.Select(t => t.CodecId));
+        Assert.Equal(1, copy.Info.VideoTrack!.CodecPrivate.Span[0]);
+        Assert.Equal(2, MediaFile.Probe("recording.mkv").Tracks.Count);
+    }
+
+    [Fact]
     public void QuickTimeTimecodeAndKeys()
     {
         using SampleFiles files = new();
