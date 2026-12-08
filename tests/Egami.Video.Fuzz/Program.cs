@@ -95,6 +95,7 @@ static Action<Stream> Target(string name) => name switch
     "h264" => ReadH264,
     "h264threads" => CompareH264Threads,
     "hevcthreads" => CompareHevcThreads,
+    "vp8threads" => CompareVp8Threads,
     "hevc" => ReadHevc,
     "wav" or "flac" or "ogg" or "aiff" or "caf" => ReadAudio,
     "opusraw" => DecodeOpusPackets,
@@ -121,7 +122,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -1323,6 +1324,10 @@ static void CompareH264Threads(Stream stream) => CompareThreads(stream, "H.264")
 // where damaged slice data is concealed the same way however many threads decode; then 8 threads in Throw and Skip mode.
 static void CompareHevcThreads(Stream stream) => CompareThreads(stream, "HEIC");
 
+// The same for a VP8 IVF or WebM file (alpha included; V10 stage C): frames in flight wait for the reference rows their vectors
+// reach and for the segment map of the frame before, and damage is concealed the same way however many threads decode.
+static void CompareVp8Threads(Stream stream) => CompareThreads(stream, "VP8");
+
 static void CompareThreads(Stream stream, string format)
 {
     byte[] data = ReadAll(stream);
@@ -1346,10 +1351,10 @@ static void CompareThreads(Stream stream, string format)
 }
 
 // The MD5 of each frame's planes, up to 40 frames, or null when the file cannot be opened or a frame throws in Throw mode.
-// The format is the name of the codec's own CorruptDataException: H.264, or HEIC for HEVC.
+// The format is the name of the codec's own CorruptDataException: H.264, HEIC for HEVC, or VP8 (built in).
 static List<string>? VideoFrames(byte[] data, int threads, DecodeErrorMode mode, string format)
 {
-    MediaContext codecs = format == "H.264" ? Context().WithH264() : Context().WithHevc();
+    MediaContext codecs = format switch { "H.264" => Context().WithH264(), "HEIC" => Context().WithHevc(), _ => Context() };
     MediaContext context = codecs with { Egami = Context().Egami with { MaxParallelism = threads, Diagnostics = _ => { } } };
     List<string> hashes = [];
     try

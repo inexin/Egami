@@ -154,6 +154,16 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `Vp8StreamDecoder` decodes several VP8 frames at once with frame threads: made with
+  `new Vp8StreamDecoder(context, new Vp8DecoderOptions { FrameThreads = true })`, `Send` reads a frame's header and starts it
+  on a frame worker, and `TryReceiveFrame` gives the pictures in stream order once they are done (`NextFrame`, `Flush`). A
+  frame waits only for the rows of its references that its motion vectors reach and for the segment map of the frame before,
+  so the pictures are the same as `Decode`'s, bit for bit, at any thread count. `Vp8DecoderOptions.LowDelay` and
+  `MaxFramesInFlight` (up to 16 frames by default, buffers near 200 MB) bound it; broken modes and token data are concealed or
+  thrown when the frame comes out. A 1080p clip decodes about 6 times faster on 24 threads than on one (6.3 to 1.1 ms a frame),
+  for about 80 MB more peak memory. Without the options nothing changes: `Decode` is as before, and as fast. The idea follows
+  FFmpeg's and libvpx's documented frame threads; no code of theirs was read. The shared frame-threading engine now compiles
+  into core Egami, and Egami.Heic uses that copy.
 - Lossy JPEG XL from effort 8 codes thin curves as splines: dark or light lines in the image (found as ridges of the
   brightness, after Steger) are traced, laid through control points as the centripetal Catmull-Rom splines the format draws,
   their color and width fitted along them, and taken out of the image before VarDCT when the blocks they cross save more than
@@ -1053,6 +1063,13 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264 and HEVC decoders decode at once with frame threads,
   and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
   frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
+- **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
+  Egami's new `Vp8StreamDecoder.Send` (WebM alpha included), unless `VideoDecoderOptions.LowDelay` is set or
+  `MaxFramesInFlight` is 1. The frames are the same, bit for bit, and come out in the same order; damaged modes or token data
+  in Throw mode are raised when the frame comes out, and Skip drops the frames up to the next keyframe. 1080p decodes about 6
+  times faster on 24 threads than on one. Egami.Video built against the released Egami (`UseReleasedDependencies`) has no
+  VP8 frame threads until it is packed on an Egami release that has `Vp8DecoderOptions`; until then it decodes each frame
+  before `Send` returns, as before.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
   that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
   runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and

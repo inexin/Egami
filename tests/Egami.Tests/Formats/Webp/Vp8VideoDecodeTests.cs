@@ -48,6 +48,20 @@ public class Vp8VideoDecodeTests(ITestOutputHelper output)
     [MemberData(nameof(Files))]
     public void FramesMatchLibvpxOnEightThreads(string id) => FramesMatch(id, 8);
 
+    /// <summary>
+    /// With frame threads (V10 stage C) the frames equal libvpx's at every thread count, with frame threads off, and with two
+    /// frames in flight at most.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void FramesMatchLibvpxWithFrameThreads(string id)
+    {
+        foreach ((int threads, int frameThreads, int inFlight) in (ReadOnlySpan<(int, int, int)>)[(1, 0, 0), (2, 2, 0), (8, 8, 0), (24, 16, 0), (8, 0, 0), (8, 8, 2)])
+        {
+            FramesMatchSent(id, threads, frameThreads, inFlight);
+        }
+    }
+
     /// <summary>After its first key frame a video decodes on one thread with no allocation (the Phase 2.4.5 allocation gate).</summary>
     [Trait("Category", AllocationMeter.Category)]
     [Fact]
@@ -81,6 +95,39 @@ public class Vp8VideoDecodeTests(ITestOutputHelper output)
 
             Assert.True(bytes == 0, $"{Path.GetFileName(file)}: {bytes} bytes allocated after the first frame");
         }
+    }
+
+    private void FramesMatchSent(string id, int threads, int frameThreads, int inFlight)
+    {
+        List<byte[]> packets = Vp8VideoCorpus.ReadIvf(Vp8VideoCorpus.IvfPath(id));
+        JsonElement expected = Vp8VideoCorpus.Expected(id);
+        int[] shown = [.. expected.GetProperty("shown").EnumerateArray().Select(e => e.GetInt32())];
+        string[] md5 = [.. expected.GetProperty("md5").EnumerateArray().Select(e => e.GetString()!)];
+        using Vp8VideoDecoder video = new(threads) { FrameThreads = frameThreads, MaxFramesInFlight = inFlight };
+        int frame = 0;
+        void Take(bool wait)
+        {
+            while (video.TryReceive(wait, out Vp8FrameBuffer buffer, out _, out _))
+            {
+                string ours = Vp8VideoCorpus.Md5(buffer);
+                video.Release(buffer);
+                Assert.True(ours == md5[frame], $"{id}: shown frame {frame} differs from libvpx on {threads} thread(s), {frameThreads} frame threads, {inFlight} in flight");
+                frame++;
+            }
+        }
+
+        for (int i = 0; i < packets.Count; i++)
+        {
+            video.Send(packets[i], out bool isShown, out _);
+            Assert.Equal(shown.Contains(i), isShown);
+            Take(false);
+        }
+
+        video.WaitForJobs();
+        Take(true);
+        Assert.Equal(md5.Length, frame);
+        Assert.True(inFlight == 0 || video.PeakInFlight <= inFlight, $"{video.PeakInFlight} frames in flight, at most {inFlight} allowed");
+        output.WriteLine($"{id}: {frame} frames equal libvpx's on {threads} thread(s), {frameThreads} frame threads, peak {video.PeakInFlight} in flight");
     }
 
     private void FramesMatch(string id, int threads)

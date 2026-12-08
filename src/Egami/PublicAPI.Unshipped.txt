@@ -442,3 +442,24 @@ static Egami.Metadata.WorldFile.operator ==(Egami.Metadata.WorldFile? left, Egam
 ~override Egami.Metadata.GeoLatLong.ToString() -> string
 ~override Egami.Metadata.GeoPoint.Equals(object obj) -> bool
 ~override Egami.Metadata.GeoPoint.ToString() -> string
+Egami.Formats.Webp.Vp8DecoderOptions
+Egami.Formats.Webp.Vp8DecoderOptions.<Clone>$() -> Egami.Formats.Webp.Vp8DecoderOptions!
+Egami.Formats.Webp.Vp8DecoderOptions.Equals(Egami.Formats.Webp.Vp8DecoderOptions? other) -> bool
+Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads.get -> bool
+Egami.Formats.Webp.Vp8DecoderOptions.FrameThreads.init -> void
+Egami.Formats.Webp.Vp8DecoderOptions.LowDelay.get -> bool
+Egami.Formats.Webp.Vp8DecoderOptions.LowDelay.init -> void
+Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight.get -> int?
+Egami.Formats.Webp.Vp8DecoderOptions.MaxFramesInFlight.init -> void
+Egami.Formats.Webp.Vp8DecoderOptions.Vp8DecoderOptions() -> void
+Egami.Formats.Webp.Vp8StreamDecoder.Flush() -> void
+Egami.Formats.Webp.Vp8StreamDecoder.NextFrame.get -> Egami.Formats.Webp.Vp8FrameInfo?
+Egami.Formats.Webp.Vp8StreamDecoder.Send(System.ReadOnlySpan<byte> frame) -> Egami.Formats.Webp.Vp8FrameInfo
+Egami.Formats.Webp.Vp8StreamDecoder.TryReceiveFrame(Egami.YuvRaster<byte>! destination, out Egami.Formats.Webp.Vp8FrameInfo info) -> bool
+Egami.Formats.Webp.Vp8StreamDecoder.Vp8StreamDecoder(Egami.EgamiContext? context, Egami.Formats.Webp.Vp8DecoderOptions! options) -> void
+override Egami.Formats.Webp.Vp8DecoderOptions.Equals(object? obj) -> bool
+override Egami.Formats.Webp.Vp8DecoderOptions.GetHashCode() -> int
+override Egami.Formats.Webp.Vp8DecoderOptions.ToString() -> string!
+static Egami.Formats.Webp.Vp8DecoderOptions.Default.get -> Egami.Formats.Webp.Vp8DecoderOptions!
+static Egami.Formats.Webp.Vp8DecoderOptions.operator !=(Egami.Formats.Webp.Vp8DecoderOptions? left, Egami.Formats.Webp.Vp8DecoderOptions? right) -> bool
+static Egami.Formats.Webp.Vp8DecoderOptions.operator ==(Egami.Formats.Webp.Vp8DecoderOptions? left, Egami.Formats.Webp.Vp8DecoderOptions? right) -> bool
