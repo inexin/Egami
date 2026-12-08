@@ -191,6 +191,15 @@ Variable subsets.
   `Operation.GeoReferenceDropped` warning. A turned or mirrored transform is written as ModelTransformation.
 - Docs: a [Map images](docs/articles/guides/map-images.md) guide, with recipes for the value under a GPS position, an image's
   corners, cutting out an area by map coordinates, a web preview with a world file and a scanned map made into a GeoTIFF.
+- TIFF bands: `TiffImage.ReadBand` reads one sample of every pixel of a page, such as band 3 of a multispectral GeoTIFF or the
+  heights of a signed 16-bit elevation model, into a `Raster<GrayF32>` of the values as stored (not scaled, signed values
+  negative), with the page's metadata. `TiffImage.WriteBands` writes gray rasters as the bands of one page, as GDAL writes them,
+  stored as the new `TiffBandType` says, with the compression, tiles and layout of `TiffWriterOptions` and the first band's
+  geo-reference. `TiffDetails.BandCount` gives the samples a pixel has. `Load` still reads such a page's first band as gray; its
+  `Tiff.ExtraSamplesDropped` warning now names `ReadBand`.
+- TIFF: saving a raster loaded from signed 8 or 16-bit samples (`TiffSampleFormat.SignedInteger`) at that depth with a lossless
+  compression writes them signed again (SampleFormat 2), offset back, so a load and save keeps the file's values; before, they
+  were written unsigned, shifted by half the range. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` keeps the old output.
 - `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
   soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
   `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model

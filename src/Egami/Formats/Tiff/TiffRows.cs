@@ -23,7 +23,7 @@ internal sealed class TiffRows<TNatural> : RowSource
     where TNatural : unmanaged, IPixelType<TNatural>
 {
     private readonly EgamiInput _input;
-    private readonly TiffImage _image;
+    private readonly TiffContainer _image;
     private readonly TiffPage _page;
     private readonly bool _ownsInput;
     private readonly bool _strict;
@@ -47,7 +47,7 @@ internal sealed class TiffRows<TNatural> : RowSource
     private bool _warned;
     private bool _disposed;
 
-    public TiffRows(EgamiInput input, TiffImage image, TiffPage page, ReaderOptions options, bool ownsInput, Pyramid? pyramid = null)
+    public TiffRows(EgamiInput input, TiffContainer image, TiffPage page, ReaderOptions options, bool ownsInput, Pyramid? pyramid = null)
     {
         _pyramid = pyramid;
         _input = input;
@@ -107,7 +107,7 @@ internal sealed class TiffRows<TNatural> : RowSource
     /// Returns whether a page's rows are read where they lie in the file's memory, with no copy: uncompressed, chunky, its bits in
     /// order and its samples in the order they convert from.
     /// </summary>
-    private static bool InPlace(TiffImage image, TiffPage page) => image.Source.InMemory && page.Compression == TiffCodes.None
+    private static bool InPlace(TiffContainer image, TiffPage page) => image.Source.InMemory && page.Compression == TiffCodes.None
         && !page.Planar && !page.Reversed && !page.Subsampled && page.Predictor == 1 && (!image.File.BigEndian || page.Bits % 8 != 0 || page.Bits == 8);
 
     /// <summary>Returns whether a page is converted into a band of natural pixels rather than row by row from its raw samples.</summary>
@@ -132,7 +132,7 @@ internal sealed class TiffRows<TNatural> : RowSource
     public override long WorkingBytes => WorkingBytesOf(_image, _page);
 
     /// <summary>Returns what a streaming read of a page holds: a band's raw units (or its natural pixels), and the file's copy if any.</summary>
-    internal static long WorkingBytesOf(TiffImage image, TiffPage page)
+    internal static long WorkingBytesOf(TiffContainer image, TiffPage page)
     {
         long natural = (long)page.Width * page.Layout.BytesPerPixel * page.UnitHeight;
         long held = page.Encoded

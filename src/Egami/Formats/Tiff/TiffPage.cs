@@ -571,7 +571,7 @@ internal sealed class TiffPage
         int dropped = Extra.Length - (alpha >= 0 ? 1 : 0);
         if (dropped > 0 && Photometric != 5 || (Photometric == 5 && Cmyk && dropped > 0))
         {
-            Warnings.Add("Tiff.ExtraSamplesDropped", $"The page has {dropped} extra sample{(dropped == 1 ? string.Empty : "s")} that {(dropped == 1 ? "is" : "are")} not alpha; dropped.");
+            Warnings.Add("Tiff.ExtraSamplesDropped", $"The page has {dropped} extra sample{(dropped == 1 ? string.Empty : "s")} that {(dropped == 1 ? "is" : "are")} not alpha; dropped. TiffImage.ReadBand reads every sample as a band of its own.");
         }
     }
 

@@ -47,7 +47,12 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
     private int _unitIndex;
     private bool _completed;
 
-    public TiffPageEncoder(TiffOutput file, EncodeStart<TPixel> start, int pageIndex, int pageCount, bool ownsFile)
+    /// <summary>
+    /// Starts a page. <paramref name="plan"/> gives the stored samples when the caller writes them itself with
+    /// <see cref="WriteStored"/>, as <see cref="TiffImage.WriteBands(Stream, IReadOnlyList{Raster{GrayF32}}, TiffBandType?, TiffWriterOptions?, EgamiContext?)"/>
+    /// does; otherwise they follow from the pixel type and the options.
+    /// </summary>
+    public TiffPageEncoder(TiffOutput file, EncodeStart<TPixel> start, int pageIndex, int pageCount, bool ownsFile, TiffPlan? plan = null)
     {
         _file = file;
         _ownsFile = ownsFile;
@@ -57,16 +62,20 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         _width = start.Width;
         _height = start.Height;
         _options = start.Options as TiffWriterOptions ?? TiffWriterOptions.Default;
-        if (start.Streaming && (_options.Reduce || _options.Compression is TiffCompression.CcittGroup3 or TiffCompression.CcittGroup4))
+        if (plan is null && start.Streaming && (_options.Reduce || _options.Compression is TiffCompression.CcittGroup3 or TiffCompression.CcittGroup4))
         {
             start.Refuse("TIFF", _options.Reduce ? "Reduce" : "Checking that every pixel is black or white for CCITT", "Leave Reduce off, or choose another compression.");
         }
 
-        _plan = TiffPlan.For(start.Metadata, start.Options, start.Whole);
-        SaveKeeps depth = _plan.Compression == TiffCodes.Jpeg && _plan.Lossless ? SaveKeeps.Wide
-            : _plan.Compression is TiffCodes.Jpeg or TiffCodes.Webp ? SaveKeeps.None : SaveKeeps.Wide | SaveKeeps.FloatingPoint;
-        SaveKeeps pages = pageCount > 1 ? SaveKeeps.Frames : SaveKeeps.None;
-        SaveLosses.Report(start, "TIFF", depth | pages | SaveKeeps.Alpha | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Iptc | SaveKeeps.Icc | SaveKeeps.Resolution | SaveKeeps.GeoReference);
+        _plan = plan ?? TiffPlan.For(start.Metadata, start.Options, start.Whole);
+        if (plan is null)
+        {
+            SaveKeeps depth = _plan.Compression == TiffCodes.Jpeg && _plan.Lossless ? SaveKeeps.Wide
+                : _plan.Compression is TiffCodes.Jpeg or TiffCodes.Webp ? SaveKeeps.None : SaveKeeps.Wide | SaveKeeps.FloatingPoint;
+            SaveKeeps pages = pageCount > 1 ? SaveKeeps.Frames : SaveKeeps.None;
+            SaveLosses.Report(start, "TIFF", depth | pages | SaveKeeps.Alpha | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Iptc | SaveKeeps.Icc | SaveKeeps.Resolution | SaveKeeps.GeoReference);
+        }
+
         _rowBytes = _plan.RowBytes(_width);
         int tile = _plan.TileSize;
         if (tile > 0)
@@ -94,7 +103,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
             _bandRowBytes = _rowBytes;
         }
 
-        if (_bandRowBytes > _rowBytes || _plan.Store is TiffStore.Bilevel or TiffStore.Palette)
+        if (_plan.Store != TiffStore.Bands && (_bandRowBytes > _rowBytes || _plan.Store is TiffStore.Bilevel or TiffStore.Palette))
         {
             _padded = new TPixel[tile > 0 ? _across * tile : _width];
         }
@@ -150,6 +159,32 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         }
     }
 
+    /// <summary>
+    /// Writes a row already in the stored form, whole-byte samples in the host's order; tiles past the right edge repeat its last
+    /// pixel.
+    /// </summary>
+    public void WriteStored(ReadOnlySpan<byte> row)
+    {
+        if (_y >= _height)
+        {
+            throw new InvalidOperationException("Every row of the page has been written.");
+        }
+
+        Span<byte> target = _band.AsSpan((_y - _bandStart) * _bandRowBytes, _bandRowBytes);
+        row.CopyTo(target);
+        int pixel = _plan.PixelBytes;
+        for (int at = row.Length; at + pixel <= target.Length; at += pixel)
+        {
+            row[^pixel..].CopyTo(target[at..]);
+        }
+
+        _y++;
+        if (_y - _bandStart == _unitRows || _y == _height)
+        {
+            FlushBand();
+        }
+    }
+
     /// <summary>Converts a row to the stored type's bytes, premultiplying when straight alpha is written as associated.</summary>
     private void Store(ReadOnlySpan<TPixel> row, Span<byte> target)
     {
@@ -189,6 +224,34 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         if (_plan.AssociatedFromStraight)
         {
             Premultiply(target);
+        }
+
+        if (_plan.Format == 2)
+        {
+            FlipSign(target, _plan.Bits);
+        }
+    }
+
+    /// <summary>
+    /// Turns samples offset so 0 is the middle value back into two's complement, by flipping each one's top bit: the reverse of
+    /// what the reader does with signed samples.
+    /// </summary>
+    internal static void FlipSign(Span<byte> samples, int bits)
+    {
+        ulong mask = bits == 8 ? 0x8080808080808080UL : 0x8000800080008000UL;
+        Span<ulong> words = MemoryMarshal.Cast<byte, ulong>(samples);
+        for (int i = 0; i < words.Length; i++)
+        {
+            words[i] ^= mask;
+        }
+
+        // The tail; 16-bit samples are in the host's (little-endian) order here.
+        for (int i = words.Length * 8; i < samples.Length; i++)
+        {
+            if (bits == 8 || (i & 1) == 1)
+            {
+                samples[i] ^= 0x80;
+            }
         }
     }
 
@@ -591,7 +654,12 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
             ifd.AddRaw(TiffTags.JpegTables, 7, _jpegTables.Length, _jpegTables);
         }
 
-        if (plan.Extra >= 0)
+        if (plan.Store == TiffStore.Bands && plan.Samples > 1)
+        {
+            // Every band past the first is an extra sample of unspecified meaning, as GDAL writes them.
+            ifd.Add(TiffTags.ExtraSamples, 3, new ulong[plan.Samples - 1]);
+        }
+        else if (plan.Extra >= 0)
         {
             ifd.Add(TiffTags.ExtraSamples, 3, (ulong)plan.Extra);
         }
