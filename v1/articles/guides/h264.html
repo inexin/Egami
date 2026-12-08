@@ -425,7 +425,11 @@ Console.WriteLine($&quot;{reader.Track.Width}x{reader.Track.Height} at {reader.T
 
 // Remuxing keeps the stream as it is, here into MP4.
 MediaFile.Remux(&quot;camera.h264&quot;, &quot;camera.mp4&quot;, context: context);
-</code></pre><h2 id="patents">Patents</h2>
+</code></pre>
+<p><code>MediaFile.Remux</code> copies such a file, or the H.264 of a transport stream, into MP4, QuickTime or Matroska without decoding: the
+writers build the avcC record from the parameter sets and store each access unit length-prefixed (see
+<a href="mpeg-ts.html#copying-into-mp4-quicktime-and-matroska">MPEG transport streams</a>). Register the format with <code>WithH264()</code> first.</p>
+<h2 id="patents">Patents</h2>
 <p>H.264 is covered by patents. Egami's authors grant no patent rights and are not lawyers. Whether you need a patent licence
 depends on your country and on how you use and distribute this package; commercial products may need one from the AVC patent
 pools or holders. Egami.Video does not depend on this package.</p>

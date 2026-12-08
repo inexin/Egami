@@ -875,7 +875,9 @@ foreach (MediaWarning warning in warnings)
 </code></pre><h2 id="mp4-and-quicktime">MP4 and QuickTime</h2>
 <p><code>Mp4Format</code> reads .mp4, .m4v, .m4a and .mov files, flat or fragmented (CMAF and DASH segments, phone recordings), and writes
 ISO MP4; a .mov output is written as QuickTime by <code>MovFormat</code> (see <a href="quicktime.html">QuickTime movies</a>). Every track is read: AV1, VP9, VP8, Motion JPEG, Opus, FLAC, PCM and mov_text with their settings, and H.264, HEVC,
-AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index.</p>
+AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index. Writing
+also takes MPEG-1 and MPEG-2 video (mp4v), AC-3 and E-AC-3, and H.264 and HEVC in Annex B form, which it makes length-prefixed
+with an avcC or hvcC record (see <a href="mpeg-ts.html#copying-into-mp4-quicktime-and-matroska">MPEG transport streams</a>).</p>
 <ul>
 <li>Edit lists are applied, as FFmpeg shows them: a delayed track starts later, and packets before the start are marked
 <code>EncodedPacket.IsDiscardable</code> (the reader decodes them and drops their frames). <code>new Mp4Format { IgnoreEditLists = true }</code>

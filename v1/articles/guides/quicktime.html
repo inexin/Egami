@@ -134,7 +134,7 @@ catch (NotSupportedException e)
 <tr>
 <td>Video</td>
 <td>H.264, HEVC</td>
-<td>avc1 with avcC, hvc1 with hvcC</td>
+<td>avc1 with avcC, hvc1 with hvcC; Annex B packets (from a transport stream or a raw file) are made length-prefixed and their parameter sets go into the record, or avc3 and hev1 when the sets change mid-stream</td>
 </tr>
 <tr>
 <td>Video</td>
@@ -168,6 +168,11 @@ catch (NotSupportedException e)
 </tr>
 <tr>
 <td>Audio</td>
+<td>AC-3, E-AC-3</td>
+<td>ac-3 with dac3, ec-3 with dec3, from the first frame</td>
+</tr>
+<tr>
+<td>Audio</td>
 <td>PCM</td>
 <td>sowt and twos (16-bit), raw (8-bit), in24, in32, fl32 and fl64 with their byte order in a wave atom; lpcm above 65,535 Hz</td>
 </tr>
@@ -188,7 +193,7 @@ catch (NotSupportedException e)
 </tr>
 </tbody>
 </table>
-<p>AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, AC-3 and the other codecs throw <code>NotSupportedException</code>; its message names MP4 or
+<p>AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, MPEG-2 video and the other codecs throw <code>NotSupportedException</code>; its message names MP4 or
 Matroska, whichever holds the codec. So does uncompressed video in another layout (4:2:0, say), which Matroska holds.</p>
 <h2 id="what-the-file-looks-like">What the file looks like</h2>
 <ul>
