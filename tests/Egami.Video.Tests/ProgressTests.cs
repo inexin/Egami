@@ -288,9 +288,11 @@ public class ProgressTests
         TheoryData<string> data = [];
         foreach (string file in Directory.EnumerateFiles(Corpus.Directory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            if (MediaExtensions.Contains(Path.GetExtension(file)))
+            // An HLS initialization section (init.mp4) holds no samples: it is read with its segments, in HlsTests.
+            string name = Path.GetRelativePath(Corpus.Directory, file);
+            if (MediaExtensions.Contains(Path.GetExtension(file)) && !(name.StartsWith("hls", StringComparison.Ordinal) && Path.GetFileName(file) == "init.mp4"))
             {
-                data.Add(Path.GetRelativePath(Corpus.Directory, file));
+                data.Add(name);
             }
         }
 

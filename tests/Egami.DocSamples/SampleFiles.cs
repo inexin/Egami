@@ -12,6 +12,16 @@ public sealed class SampleFiles : IDisposable
         {
             File.Copy(file, Path.Combine(Output, Path.GetFileName(file)));
         }
+
+        foreach (string folder in Directory.GetDirectories(Images, "*", SearchOption.AllDirectories))
+        {
+            string copy = Path.Combine(Output, Path.GetRelativePath(Images, folder));
+            Directory.CreateDirectory(copy);
+            foreach (string file in Directory.GetFiles(folder))
+            {
+                File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+            }
+        }
     }
 
     /// <summary>Gets the folder with duck.png, egret.png, duck.jpg, sideways.jpg, pan.gif, scan.tif (three pages) and clip.ivf (VP8).</summary>

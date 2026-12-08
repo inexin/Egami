@@ -75,3 +75,231 @@ override Egami.Video.Containers.MpegTsFormat.Name.get -> string!
 override Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream! stream, Egami.Video.MediaContext! context, bool leaveOpen) -> Egami.Video.Containers.IDemuxer!
 override Egami.Video.Containers.MpegTsFormat.SignatureLength.get -> int
 static Egami.Video.Containers.MpegTsFormat.Instance.get -> Egami.Video.Containers.MpegTsFormat!
+Egami.Video.Containers.HlsByteRange
+Egami.Video.Containers.HlsByteRange.Deconstruct(out long Offset, out long Length) -> void
+Egami.Video.Containers.HlsByteRange.End.get -> long
+Egami.Video.Containers.HlsByteRange.Equals(Egami.Video.Containers.HlsByteRange other) -> bool
+Egami.Video.Containers.HlsByteRange.HlsByteRange() -> void
+Egami.Video.Containers.HlsByteRange.HlsByteRange(long Offset, long Length) -> void
+Egami.Video.Containers.HlsByteRange.Length.get -> long
+Egami.Video.Containers.HlsByteRange.Length.init -> void
+Egami.Video.Containers.HlsByteRange.Offset.get -> long
+Egami.Video.Containers.HlsByteRange.Offset.init -> void
+Egami.Video.Containers.HlsFormat
+Egami.Video.Containers.HlsFormat.BaseUri.get -> System.Uri?
+Egami.Video.Containers.HlsFormat.BaseUri.init -> void
+Egami.Video.Containers.HlsFormat.HlsFormat() -> void
+Egami.Video.Containers.HlsFormat.Keys.get -> System.Func<System.Uri!, System.Threading.CancellationToken, System.Threading.Tasks.Task<byte[]!>!>?
+Egami.Video.Containers.HlsFormat.Keys.init -> void
+Egami.Video.Containers.HlsFormat.LiveStartSegments.get -> int
+Egami.Video.Containers.HlsFormat.LiveStartSegments.init -> void
+Egami.Video.Containers.HlsFormat.MissingSegments.get -> Egami.Video.DecodeErrorMode
+Egami.Video.Containers.HlsFormat.MissingSegments.init -> void
+Egami.Video.Containers.HlsFormat.Open.get -> System.Func<Egami.Video.Containers.HlsRequest!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream!>!>?
+Egami.Video.Containers.HlsFormat.Open.init -> void
+Egami.Video.Containers.HlsFormat.Variant.get -> Egami.Video.Containers.HlsVariantSelector!
+Egami.Video.Containers.HlsFormat.Variant.init -> void
+Egami.Video.Containers.HlsKey
+Egami.Video.Containers.HlsKey.<Clone>$() -> Egami.Video.Containers.HlsKey!
+Egami.Video.Containers.HlsKey.Equals(Egami.Video.Containers.HlsKey? other) -> bool
+Egami.Video.Containers.HlsKey.HlsKey() -> void
+Egami.Video.Containers.HlsKey.IV.get -> System.ReadOnlyMemory<byte>?
+Egami.Video.Containers.HlsKey.IV.init -> void
+Egami.Video.Containers.HlsKey.KeyFormat.get -> string!
+Egami.Video.Containers.HlsKey.KeyFormat.init -> void
+Egami.Video.Containers.HlsKey.KeyFormatVersions.get -> string?
+Egami.Video.Containers.HlsKey.KeyFormatVersions.init -> void
+Egami.Video.Containers.HlsKey.Method.get -> string!
+Egami.Video.Containers.HlsKey.Method.init -> void
+Egami.Video.Containers.HlsKey.Uri.get -> System.Uri?
+Egami.Video.Containers.HlsKey.Uri.init -> void
+Egami.Video.Containers.HlsMap
+Egami.Video.Containers.HlsMap.<Clone>$() -> Egami.Video.Containers.HlsMap!
+Egami.Video.Containers.HlsMap.Equals(Egami.Video.Containers.HlsMap? other) -> bool
+Egami.Video.Containers.HlsMap.HlsMap() -> void
+Egami.Video.Containers.HlsMap.Keys.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsKey!>!
+Egami.Video.Containers.HlsMap.Keys.init -> void
+Egami.Video.Containers.HlsMap.Range.get -> Egami.Video.Containers.HlsByteRange?
+Egami.Video.Containers.HlsMap.Range.init -> void
+Egami.Video.Containers.HlsMap.Uri.get -> System.Uri!
+Egami.Video.Containers.HlsMap.Uri.init -> void
+Egami.Video.Containers.HlsPlaylist
+Egami.Video.Containers.HlsPlaylist.BaseUri.get -> System.Uri?
+Egami.Video.Containers.HlsPlaylist.Definitions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Egami.Video.Containers.HlsPlaylist.DiscontinuitySequence.get -> long
+Egami.Video.Containers.HlsPlaylist.Duration.get -> Egami.Video.MediaTime
+Egami.Video.Containers.HlsPlaylist.HasEndList.get -> bool
+Egami.Video.Containers.HlsPlaylist.IFrameVariants.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsVariant!>!
+Egami.Video.Containers.HlsPlaylist.IndependentSegments.get -> bool
+Egami.Video.Containers.HlsPlaylist.IsIFramesOnly.get -> bool
+Egami.Video.Containers.HlsPlaylist.IsMultivariant.get -> bool
+Egami.Video.Containers.HlsPlaylist.MediaSequence.get -> long
+Egami.Video.Containers.HlsPlaylist.PlaylistType.get -> Egami.Video.Containers.HlsPlaylistType
+Egami.Video.Containers.HlsPlaylist.Renditions.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsRendition!>!
+Egami.Video.Containers.HlsPlaylist.Segments.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsSegment!>!
+Egami.Video.Containers.HlsPlaylist.StartOffset.get -> Egami.Video.MediaTime?
+Egami.Video.Containers.HlsPlaylist.TargetDuration.get -> Egami.Video.MediaTime?
+Egami.Video.Containers.HlsPlaylist.UnknownTags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Video.Containers.HlsPlaylist.Variants.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsVariant!>!
+Egami.Video.Containers.HlsPlaylist.Version.get -> int
+Egami.Video.Containers.HlsPlaylistType
+Egami.Video.Containers.HlsPlaylistType.Event = 2 -> Egami.Video.Containers.HlsPlaylistType
+Egami.Video.Containers.HlsPlaylistType.None = 0 -> Egami.Video.Containers.HlsPlaylistType
+Egami.Video.Containers.HlsPlaylistType.Vod = 1 -> Egami.Video.Containers.HlsPlaylistType
+Egami.Video.Containers.HlsRendition
+Egami.Video.Containers.HlsRendition.<Clone>$() -> Egami.Video.Containers.HlsRendition!
+Egami.Video.Containers.HlsRendition.AssociatedLanguage.get -> string?
+Egami.Video.Containers.HlsRendition.AssociatedLanguage.init -> void
+Egami.Video.Containers.HlsRendition.AutoSelect.get -> bool
+Egami.Video.Containers.HlsRendition.AutoSelect.init -> void
+Egami.Video.Containers.HlsRendition.Channels.get -> string?
+Egami.Video.Containers.HlsRendition.Channels.init -> void
+Egami.Video.Containers.HlsRendition.Characteristics.get -> string?
+Egami.Video.Containers.HlsRendition.Characteristics.init -> void
+Egami.Video.Containers.HlsRendition.Equals(Egami.Video.Containers.HlsRendition? other) -> bool
+Egami.Video.Containers.HlsRendition.GroupId.get -> string!
+Egami.Video.Containers.HlsRendition.GroupId.init -> void
+Egami.Video.Containers.HlsRendition.HlsRendition() -> void
+Egami.Video.Containers.HlsRendition.InstreamId.get -> string?
+Egami.Video.Containers.HlsRendition.InstreamId.init -> void
+Egami.Video.Containers.HlsRendition.IsDefault.get -> bool
+Egami.Video.Containers.HlsRendition.IsDefault.init -> void
+Egami.Video.Containers.HlsRendition.IsForced.get -> bool
+Egami.Video.Containers.HlsRendition.IsForced.init -> void
+Egami.Video.Containers.HlsRendition.Language.get -> string?
+Egami.Video.Containers.HlsRendition.Language.init -> void
+Egami.Video.Containers.HlsRendition.Name.get -> string!
+Egami.Video.Containers.HlsRendition.Name.init -> void
+Egami.Video.Containers.HlsRendition.Type.get -> Egami.Video.Containers.HlsRenditionType
+Egami.Video.Containers.HlsRendition.Type.init -> void
+Egami.Video.Containers.HlsRendition.Uri.get -> System.Uri?
+Egami.Video.Containers.HlsRendition.Uri.init -> void
+Egami.Video.Containers.HlsRenditionType
+Egami.Video.Containers.HlsRenditionType.Audio = 0 -> Egami.Video.Containers.HlsRenditionType
+Egami.Video.Containers.HlsRenditionType.ClosedCaptions = 3 -> Egami.Video.Containers.HlsRenditionType
+Egami.Video.Containers.HlsRenditionType.Subtitles = 2 -> Egami.Video.Containers.HlsRenditionType
+Egami.Video.Containers.HlsRenditionType.Video = 1 -> Egami.Video.Containers.HlsRenditionType
+Egami.Video.Containers.HlsRequest
+Egami.Video.Containers.HlsRequest.<Clone>$() -> Egami.Video.Containers.HlsRequest!
+Egami.Video.Containers.HlsRequest.Deconstruct(out System.Uri! Uri, out Egami.Video.Containers.HlsResourceKind Kind, out Egami.Video.Containers.HlsByteRange? Range) -> void
+Egami.Video.Containers.HlsRequest.Equals(Egami.Video.Containers.HlsRequest? other) -> bool
+Egami.Video.Containers.HlsRequest.HlsRequest(System.Uri! Uri, Egami.Video.Containers.HlsResourceKind Kind, Egami.Video.Containers.HlsByteRange? Range) -> void
+Egami.Video.Containers.HlsRequest.Kind.get -> Egami.Video.Containers.HlsResourceKind
+Egami.Video.Containers.HlsRequest.Kind.init -> void
+Egami.Video.Containers.HlsRequest.Range.get -> Egami.Video.Containers.HlsByteRange?
+Egami.Video.Containers.HlsRequest.Range.init -> void
+Egami.Video.Containers.HlsRequest.Uri.get -> System.Uri!
+Egami.Video.Containers.HlsRequest.Uri.init -> void
+Egami.Video.Containers.HlsResourceKind
+Egami.Video.Containers.HlsResourceKind.InitializationSection = 2 -> Egami.Video.Containers.HlsResourceKind
+Egami.Video.Containers.HlsResourceKind.Key = 3 -> Egami.Video.Containers.HlsResourceKind
+Egami.Video.Containers.HlsResourceKind.Playlist = 0 -> Egami.Video.Containers.HlsResourceKind
+Egami.Video.Containers.HlsResourceKind.Segment = 1 -> Egami.Video.Containers.HlsResourceKind
+Egami.Video.Containers.HlsSegment
+Egami.Video.Containers.HlsSegment.<Clone>$() -> Egami.Video.Containers.HlsSegment!
+Egami.Video.Containers.HlsSegment.Bitrate.get -> long?
+Egami.Video.Containers.HlsSegment.Bitrate.init -> void
+Egami.Video.Containers.HlsSegment.DiscontinuitySequence.get -> long
+Egami.Video.Containers.HlsSegment.DiscontinuitySequence.init -> void
+Egami.Video.Containers.HlsSegment.Duration.get -> Egami.Video.MediaTime
+Egami.Video.Containers.HlsSegment.Duration.init -> void
+Egami.Video.Containers.HlsSegment.Equals(Egami.Video.Containers.HlsSegment? other) -> bool
+Egami.Video.Containers.HlsSegment.HlsSegment() -> void
+Egami.Video.Containers.HlsSegment.IsDiscontinuity.get -> bool
+Egami.Video.Containers.HlsSegment.IsDiscontinuity.init -> void
+Egami.Video.Containers.HlsSegment.IsGap.get -> bool
+Egami.Video.Containers.HlsSegment.IsGap.init -> void
+Egami.Video.Containers.HlsSegment.Keys.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsKey!>!
+Egami.Video.Containers.HlsSegment.Keys.init -> void
+Egami.Video.Containers.HlsSegment.Map.get -> Egami.Video.Containers.HlsMap?
+Egami.Video.Containers.HlsSegment.Map.init -> void
+Egami.Video.Containers.HlsSegment.MediaSequence.get -> long
+Egami.Video.Containers.HlsSegment.MediaSequence.init -> void
+Egami.Video.Containers.HlsSegment.ProgramDateTime.get -> System.DateTimeOffset?
+Egami.Video.Containers.HlsSegment.ProgramDateTime.init -> void
+Egami.Video.Containers.HlsSegment.Range.get -> Egami.Video.Containers.HlsByteRange?
+Egami.Video.Containers.HlsSegment.Range.init -> void
+Egami.Video.Containers.HlsSegment.Title.get -> string?
+Egami.Video.Containers.HlsSegment.Title.init -> void
+Egami.Video.Containers.HlsSegment.Uri.get -> System.Uri!
+Egami.Video.Containers.HlsSegment.Uri.init -> void
+Egami.Video.Containers.HlsVariant
+Egami.Video.Containers.HlsVariant.<Clone>$() -> Egami.Video.Containers.HlsVariant!
+Egami.Video.Containers.HlsVariant.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Egami.Video.Containers.HlsVariant.Attributes.init -> void
+Egami.Video.Containers.HlsVariant.Audio.get -> string?
+Egami.Video.Containers.HlsVariant.Audio.init -> void
+Egami.Video.Containers.HlsVariant.AverageBandwidth.get -> long?
+Egami.Video.Containers.HlsVariant.AverageBandwidth.init -> void
+Egami.Video.Containers.HlsVariant.Bandwidth.get -> long
+Egami.Video.Containers.HlsVariant.Bandwidth.init -> void
+Egami.Video.Containers.HlsVariant.ClosedCaptions.get -> string?
+Egami.Video.Containers.HlsVariant.ClosedCaptions.init -> void
+Egami.Video.Containers.HlsVariant.Codecs.get -> string?
+Egami.Video.Containers.HlsVariant.Codecs.init -> void
+Egami.Video.Containers.HlsVariant.Equals(Egami.Video.Containers.HlsVariant? other) -> bool
+Egami.Video.Containers.HlsVariant.FrameRate.get -> double?
+Egami.Video.Containers.HlsVariant.FrameRate.init -> void
+Egami.Video.Containers.HlsVariant.Height.get -> int?
+Egami.Video.Containers.HlsVariant.Height.init -> void
+Egami.Video.Containers.HlsVariant.HlsVariant() -> void
+Egami.Video.Containers.HlsVariant.Name.get -> string?
+Egami.Video.Containers.HlsVariant.Name.init -> void
+Egami.Video.Containers.HlsVariant.Subtitles.get -> string?
+Egami.Video.Containers.HlsVariant.Subtitles.init -> void
+Egami.Video.Containers.HlsVariant.Uri.get -> System.Uri!
+Egami.Video.Containers.HlsVariant.Uri.init -> void
+Egami.Video.Containers.HlsVariant.Video.get -> string?
+Egami.Video.Containers.HlsVariant.Video.init -> void
+Egami.Video.Containers.HlsVariant.Width.get -> int?
+Egami.Video.Containers.HlsVariant.Width.init -> void
+Egami.Video.Containers.HlsVariantSelector
+Egami.Video.Containers.HlsVariantSelector.Select(System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsVariant!>! variants) -> int
+override Egami.Video.Containers.HlsByteRange.GetHashCode() -> int
+override Egami.Video.Containers.HlsFormat.Extensions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+override Egami.Video.Containers.HlsFormat.IsMatch(System.ReadOnlySpan<byte> header) -> bool
+override Egami.Video.Containers.HlsFormat.Name.get -> string!
+override Egami.Video.Containers.HlsFormat.OpenDemuxer(System.IO.Stream! stream, Egami.Video.MediaContext! context, bool leaveOpen) -> Egami.Video.Containers.IDemuxer!
+override Egami.Video.Containers.HlsFormat.SignatureLength.get -> int
+override Egami.Video.Containers.HlsKey.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsKey.GetHashCode() -> int
+override Egami.Video.Containers.HlsKey.ToString() -> string!
+override Egami.Video.Containers.HlsMap.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsMap.GetHashCode() -> int
+override Egami.Video.Containers.HlsMap.ToString() -> string!
+override Egami.Video.Containers.HlsRendition.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsRendition.GetHashCode() -> int
+override Egami.Video.Containers.HlsRendition.ToString() -> string!
+override Egami.Video.Containers.HlsRequest.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsRequest.GetHashCode() -> int
+override Egami.Video.Containers.HlsRequest.ToString() -> string!
+override Egami.Video.Containers.HlsSegment.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsSegment.GetHashCode() -> int
+override Egami.Video.Containers.HlsSegment.ToString() -> string!
+override Egami.Video.Containers.HlsVariant.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsVariant.GetHashCode() -> int
+override Egami.Video.Containers.HlsVariant.ToString() -> string!
+override Egami.Video.Containers.HlsVariantSelector.ToString() -> string!
+static Egami.Video.Containers.HlsByteRange.operator !=(Egami.Video.Containers.HlsByteRange left, Egami.Video.Containers.HlsByteRange right) -> bool
+static Egami.Video.Containers.HlsByteRange.operator ==(Egami.Video.Containers.HlsByteRange left, Egami.Video.Containers.HlsByteRange right) -> bool
+static Egami.Video.Containers.HlsFormat.Instance.get -> Egami.Video.Containers.HlsFormat!
+static Egami.Video.Containers.HlsKey.operator !=(Egami.Video.Containers.HlsKey? left, Egami.Video.Containers.HlsKey? right) -> bool
+static Egami.Video.Containers.HlsKey.operator ==(Egami.Video.Containers.HlsKey? left, Egami.Video.Containers.HlsKey? right) -> bool
+static Egami.Video.Containers.HlsMap.operator !=(Egami.Video.Containers.HlsMap? left, Egami.Video.Containers.HlsMap? right) -> bool
+static Egami.Video.Containers.HlsMap.operator ==(Egami.Video.Containers.HlsMap? left, Egami.Video.Containers.HlsMap? right) -> bool
+static Egami.Video.Containers.HlsPlaylist.Parse(string! text, System.Uri? baseUri = null) -> Egami.Video.Containers.HlsPlaylist!
+static Egami.Video.Containers.HlsRendition.operator !=(Egami.Video.Containers.HlsRendition? left, Egami.Video.Containers.HlsRendition? right) -> bool
+static Egami.Video.Containers.HlsRendition.operator ==(Egami.Video.Containers.HlsRendition? left, Egami.Video.Containers.HlsRendition? right) -> bool
+static Egami.Video.Containers.HlsRequest.operator !=(Egami.Video.Containers.HlsRequest? left, Egami.Video.Containers.HlsRequest? right) -> bool
+static Egami.Video.Containers.HlsRequest.operator ==(Egami.Video.Containers.HlsRequest? left, Egami.Video.Containers.HlsRequest? right) -> bool
+static Egami.Video.Containers.HlsSegment.operator !=(Egami.Video.Containers.HlsSegment? left, Egami.Video.Containers.HlsSegment? right) -> bool
+static Egami.Video.Containers.HlsSegment.operator ==(Egami.Video.Containers.HlsSegment? left, Egami.Video.Containers.HlsSegment? right) -> bool
+static Egami.Video.Containers.HlsVariant.operator !=(Egami.Video.Containers.HlsVariant? left, Egami.Video.Containers.HlsVariant? right) -> bool
+static Egami.Video.Containers.HlsVariant.operator ==(Egami.Video.Containers.HlsVariant? left, Egami.Video.Containers.HlsVariant? right) -> bool
+static Egami.Video.Containers.HlsVariantSelector.Custom(System.Func<System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsVariant!>!, Egami.Video.Containers.HlsVariant!>! choose) -> Egami.Video.Containers.HlsVariantSelector!
+static Egami.Video.Containers.HlsVariantSelector.HighestBandwidth.get -> Egami.Video.Containers.HlsVariantSelector!
+static Egami.Video.Containers.HlsVariantSelector.Index(int index) -> Egami.Video.Containers.HlsVariantSelector!
+static Egami.Video.Containers.HlsVariantSelector.MaxBandwidth(long bitsPerSecond) -> Egami.Video.Containers.HlsVariantSelector!
+static Egami.Video.Containers.HlsVariantSelector.MaxHeight(int height) -> Egami.Video.Containers.HlsVariantSelector!
+~override Egami.Video.Containers.HlsByteRange.Equals(object obj) -> bool
+~override Egami.Video.Containers.HlsByteRange.ToString() -> string

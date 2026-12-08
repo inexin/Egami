@@ -572,6 +572,24 @@ internal static class SubtitlePackets
         return "";
     }
 
+    /// <summary>
+    /// Reads a WebVTT file, such as an HLS subtitle segment, into each cue's identifier, settings, text and times, in time order,
+    /// for packets of a <see cref="CodecIds.WebVtt"/> track made by <see cref="WebVttPacket"/>.
+    /// </summary>
+    internal static List<(string? Id, string Settings, string Payload, MediaTime Start, MediaTime End)> WebVttCues(string text, MediaContext? context)
+    {
+        using SubtitleLog log = new(context, "WebVTT");
+        SubtitleDocument document = SubtitleDocument.Parse(text, SubtitleFormat.WebVtt, false, log);
+        return WebVttParts(document, log).Cues;
+    }
+
+    /// <summary>Makes one packet of a <see cref="CodecIds.WebVtt"/> track, as the Matroska writer stores a cue.</summary>
+    internal static EncodedPacket WebVttPacket(int track, string? id, string settings, string payload, MediaTime start, MediaTime end)
+    {
+        PacketAddition[] additions = settings.Length > 0 || id is { Length: > 0 } ? [new PacketAddition(1, Encoding.UTF8.GetBytes(settings + "\n" + id + "\n"))] : [];
+        return Packet(track, ShiftTimestamps(payload, MediaTime.Zero - start), start, end, additions);
+    }
+
     private static (List<EncodedPacket>, ReadOnlyMemory<byte>) WriteWebVtt(SubtitleDocument document, int track, string codecId, SubtitleLog log)
     {
         (string header, List<(string? Id, string Settings, string Payload, MediaTime Start, MediaTime End)> cues) = WebVttParts(document, log);
