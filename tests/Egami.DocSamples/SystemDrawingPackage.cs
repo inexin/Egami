@@ -651,4 +651,48 @@ public class SystemDrawingPackage
             SystemDrawingOptions.Printers.Clear();
         }
     }
+
+    [Fact]
+    public void ImagePrinter()
+    {
+        SystemDrawingOptions.Printers.Clear();
+        string folder = Directory.CreateTempSubdirectory("egami-image-printer-").FullName;
+        try
+        {
+            #region image-printer
+            // At startup: Egami's image printer, under its own name and for .png, .jpg, .bmp, .tif and .emf files. Pages lay out
+            // as on Windows' PDF printer and are drawn at 150 DPI here (300 unless set), antialiased.
+            SystemDrawingOptions.Printers.AddImagePrinter(options: new ImagePrinterOptions { Resolution = 150 });
+
+            using PrintDocument document = new();
+            document.PrinterSettings.PrinterName = PrinterRegistry.ImagePrinterName;
+            document.PrinterSettings.PrintToFile = true;
+            document.PrinterSettings.PrintFileName = Path.Combine(folder, "invoice.png");  // the extension picks the format
+            int page = 0;
+            document.PrintPage += (sender, e) =>
+            {
+                e.Graphics!.FillRectangle(Brushes.SteelBlue, e.MarginBounds.X, e.MarginBounds.Y, e.MarginBounds.Width, 50);
+                e.HasMorePages = ++page < 2;
+            };
+            document.Print();  // invoice-1.png and invoice-2.png, 1275 × 1650 pixels each
+
+            // Black and white in one TIFF (CCITT Group 4), as a fax.
+            SystemDrawingOptions.Printers.AddImagePrinter("Fax", new ImagePrinterOptions { ColorMode = ImageColorMode.BlackAndWhite, Format = ImagePrintFormat.Tiff });
+
+            // The writer on its own: to a file, or to a stream per page, under a printer with capabilities of the app's own.
+            List<MemoryStream> scans = [];
+            SystemDrawingOptions.Printers.Add("Scans", job => new ImagePageWriter(_ => { MemoryStream s = new(); scans.Add(s); return s; }, ImagePrintFormat.Jpeg));
+            SystemDrawingOptions.Printers.Add("Archive", job => new ImagePageWriter(Path.Combine(folder, "archive.tif")));
+            #endregion
+
+            Assert.Equal(["invoice-1.png", "invoice-2.png"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            using Raster first = Raster.Load(Path.Combine(folder, "invoice-1.png"));
+            Assert.Equal((1275, 1650), (first.Width, first.Height));
+        }
+        finally
+        {
+            SystemDrawingOptions.Printers.Clear();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

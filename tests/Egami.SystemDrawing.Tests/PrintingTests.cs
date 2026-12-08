@@ -7,6 +7,7 @@ namespace Egami.SystemDrawing.Tests;
 /// Printing, checked against what System.Drawing.Common gives on Windows with its PDF printer (egami-compare, sysdrawing
 /// printing probes): the expected values here are copied from those measurements.
 /// </summary>
+[Collection(SharedPrinters.Name)]
 public sealed class PrintingTests : IDisposable
 {
     private readonly CountingWriter _writer = new();

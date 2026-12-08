@@ -287,10 +287,11 @@ public sealed partial class Graphics
 
     /// <summary>
     /// Gets a value indicating whether text is aliased: the hint asks for one bit per pixel, or on a printer, where GDI+ draws text
-    /// aliased unless the hint asks for antialiasing, the hint is the system default.
+    /// aliased unless the hint asks for antialiasing, the hint is the system default (unless the printer antialiases, as
+    /// <see cref="Printing.PrinterCapabilities.Antialias"/> says).
     /// </summary>
     private bool AliasedText => State.TextHint is TextRenderingHint.SingleBitPerPixel or TextRenderingHint.SingleBitPerPixelGridFit
-        || (_printer && State.TextHint == TextRenderingHint.SystemDefault);
+        || (_printer && State.TextHint == TextRenderingHint.SystemDefault && _recording is not PageTarget { Antialias: true });
 
     /// <summary>Fills text outlines, smoothed as the text rendering hint says rather than the smoothing mode.</summary>
     private void FillText(Brush brush, Path world, Path? clip)

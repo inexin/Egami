@@ -367,6 +367,26 @@ gives a `Bitmap` at that resolution instead, which skips the metafile. `UseAntiA
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#printing-preview)]
 
+### Printing to images
+
+System.Drawing has no printer that writes images; Egami has one. `AddImagePrinter` adds it under `PrinterRegistry.ImagePrinterName`
+("Egami Image Printer") or a name of the app's, and for files ending in .png, .jpg, .jpeg, .bmp, .tif, .tiff and .emf, so
+printing to such a file (`PrintToFile` with `PrintFileName`) writes that format, whatever printer the code names. Each page is
+an `ImagePageWriter` page: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF (Deflate, or CCITT Group 4 in black and
+white). A one-page print is the file itself; with more pages each per-page file is numbered (`invoice-1.png`,
+`invoice-2.png`). Printed to the printer rather than to a file, the pages go to a file named after the document, in
+`ImagePrinterOptions.Directory`.
+
+`ImagePrinterOptions` sets the `ImagePrintFormat` (else the extension's), the resolution (300 DPI unless set), the
+`ImageColorMode` (color, gray, or black and white below half gray) and the JPEG quality. A document whose
+`DefaultPageSettings.Color` is off prints in gray, and the writer reads it from the `PrintJob`'s `PageSettings`. Pages lay
+out as on Windows' PDF printer, at 600 DPI with its paper sizes, so text breaks and measures there as it does on paper, and
+are drawn at the chosen resolution antialiased: the printer's `PrinterCapabilities.Antialias` draws shapes and system-default
+text antialiased, as a picture of the page wants, where GDI+ draws on a printer aliased. Aborting a print deletes what was
+written. An `ImagePageWriter` also works on its own, through `Add` or as any `PageWriter`, to files or to streams.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#image-printer)]
+
 `PrintingPermission`, `PrintingPermissionAttribute` and `PrintingPermissionLevel` exist so code compiles; they are obsolete
 (SYSLIB0003, as in .NET) and do nothing. The members that take Windows' DEVMODE and DEVNAMES handles throw ([EGSD0001](#egsd0001)).
 
@@ -477,4 +497,7 @@ The package is measured against System.Drawing on Windows with the same probe pr
   printer pixels at exactly 600 DPI, where GDI+ reports the printer's size in whole millimeters (5099 × 6610 pixels at
   599.7 × 600.9 DPI for US Letter); played back, it is drawn at the same size and scale. Played back, preview pages look like
   System.Drawing's with a median SSIM of 0.988; text differs most (0.80 to 0.91), as glyphs are Egami's. `MeasureString` on a
-  printer's graphics is 0.014 percent wider than GDI+'s.
+  printer's graphics is 0.014 percent wider than GDI+'s. The image printer's pages, at 150 DPI, look like Windows' PDF printer's
+  pages drawn at 150 DPI with a median SSIM of 0.93 (shapes, clips and images 0.96 to 0.99): the PDF printer sets a font at a
+  whole pixel size and moves each glyph by GDI's own width, not by GDI+'s layout, which Egami follows, so its text sits up to a
+  few pixels apart.

@@ -34,6 +34,10 @@ Printing: name a page writer as a printer at startup, then print as with System.
 
 {{sample SystemDrawingPackage.cs#printing-printers}}
 
+Printing to images (PNG, JPEG, BMP, TIFF or EMF), with Egami's image printer:
+
+{{sample SystemDrawingPackage.cs#image-printer}}
+
 Moving on to Egami's own API:
 
 {{sample SystemDrawingPackage.cs#escape-hatches}}
