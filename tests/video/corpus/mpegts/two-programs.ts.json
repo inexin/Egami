@@ -1,10 +1,11 @@
 {"ffmpeg":"ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+"duration":2.021333,
 "programs":[{"number": 1, "streams": [0, 1]}, {"number": 2, "streams": [2, 3]}],
 "streams":[
-{"index": 0, "pid": 256, "codec": "h264", "type": "video"},
-{"index": 1, "pid": 257, "codec": "aac", "type": "audio"},
-{"index": 2, "pid": 258, "codec": "hevc", "type": "video"},
-{"index": 3, "pid": 259, "codec": "mp2", "type": "audio"}],
+{"index": 0, "pid": 256, "codec": "h264", "type": "video", "width": 160, "height": 120},
+{"index": 1, "pid": 257, "codec": "aac", "type": "audio", "rate": 48000, "channels": 1},
+{"index": 2, "pid": 258, "codec": "hevc", "type": "video", "width": 160, "height": 120},
+{"index": 3, "pid": 259, "codec": "mp2", "type": "audio", "rate": 48000, "channels": 1}],
 "packets":[
 {"s": 0, "pts": 133200, "dts": 126000, "k": true, "size": 2010, "sha256": "37f142d3bea3a89967d355bd506bf33a4d55784184322c77e96553262663b249"},
 {"s": 2, "pts": 133200, "dts": 126000, "k": true, "size": 3780, "sha256": "87dc6415edbe7987b1d4ed591e40ce7a32c2e77f5f0756ac13dd1b7a125db3dd"},

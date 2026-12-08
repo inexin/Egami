@@ -24,6 +24,12 @@ public class MpegTsTests
         { "h264-wrap.ts", null },
         { "two-programs.ts", null },
         { "two-programs.ts", 2 },
+        { "mpeg2-eac3.ts", null },
+        { "dts.ts", null },
+        { "truehd.m2ts", null },
+        { "latm.ts", null },
+        { "lpcm.m2ts", null },
+        { "long.ts", null },
     };
 
     [Theory]
@@ -85,6 +91,7 @@ public class MpegTsTests
     {
         using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new ForwardOnlyStream(File.OpenRead(Path.Combine(Folder, "hevc-ac3.ts"))), MediaContext.Default, leaveOpen: false);
         Assert.False(demuxer.CanSeek);
+        Assert.Null(demuxer.Info.Duration);
         Reference.Read("hevc-ac3.ts", null).CheckPackets(ReadAll(demuxer));
         Assert.Throws<NotSupportedException>(() => demuxer.Seek(MediaTime.Zero));
     }
@@ -187,6 +194,10 @@ public class MpegTsTests
     [InlineData("h264-aac.ts", "MP4")]
     [InlineData("hevc-ac3.ts", "Matroska")]
     [InlineData("two-programs.ts", "Matroska")]
+    [InlineData("mpeg2-eac3.ts", "Matroska")]
+    [InlineData("dts.ts", "Matroska")]
+    [InlineData("truehd.m2ts", "Matroska")]
+    [InlineData("lpcm.m2ts", "Matroska")]
     public void RemuxKeepsEveryPacket(string clip, string format)
     {
         string path = Path.Combine(Folder, clip);
@@ -218,6 +229,251 @@ public class MpegTsTests
     public void AudioDecodesAsFromTheMp4Copy(string clip)
     {
         Assert.Equal(Decode(Path.Combine(Folder, clip + ".mp4")), Decode(Path.Combine(Folder, clip + ".ts")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void DurationMatchesFfprobe(string clip, int? program)
+    {
+        // ffprobe's duration is the file's, over all programs; Egami's is the program's.
+        Reference reference = Reference.Read(clip, program);
+        using IDemuxer demuxer = new MpegTsFormat { ProgramNumber = program }.OpenDemuxer(File.OpenRead(Path.Combine(Folder, clip)), MediaContext.Default, leaveOpen: false);
+        double duration = demuxer.Info.Duration!.Value.ToTimeSpan().TotalSeconds;
+        double expected = program is null ? reference.Duration : (reference.Packets.Max(p => p.Pts) / 90000.0) + 0.04;
+
+        // ffprobe ends the DTS clip at its last PES packet's start; Egami adds one frame, 512 samples.
+        double tolerance = clip == "dts.ts" ? 0.011 : program is null ? 0.0011 : 0.025;
+        Assert.True(Math.Abs(duration - expected) <= tolerance, $"{clip}: {duration} s, ffprobe {expected} s.");
+    }
+
+    [Theory]
+    [InlineData("long.ts")]
+    [InlineData("h264-aac.ts")]
+    [InlineData("h264-wrap.ts")]
+    [InlineData("hevc-ac3.ts")]
+    [InlineData("mpeg2-eac3.ts")]
+    [InlineData("h264-aac.m2ts")]
+    public void RandomSeeksLandOnTheKeyframeBefore(string clip)
+    {
+        Reference reference = Reference.Read(clip, null);
+        List<Packet> video = [.. reference.Packets.Where(p => p.Track == 1)];
+        List<long> keyframes = [.. video.Where(p => p.Key).Select(p => p.Pts).Order()];
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, clip));
+        Random random = new(541);
+        for (int i = 0; i < 100; i++)
+        {
+            double seconds = (random.NextDouble() * (reference.Duration + 2)) - 1;
+            MediaTime time = MediaTime.FromSeconds(seconds);
+            demuxer.Seek(time);
+            long target = time.Rescale(new Rational(1, 90000)).Ticks;
+            long expected = keyframes.Where(k => k <= target).DefaultIfEmpty(keyframes[0]).Max();
+            List<Packet> after = ReadVideo(demuxer, 1, 6);
+            Assert.True(after[0].Key && after[0].Pts == expected, $"{clip} at {seconds:0.000} s: landed on {after[0].Pts} (key {after[0].Key}), not {expected}.");
+            int from = video.FindIndex(p => p.Pts == expected);
+            Assert.Equal(video.Skip(from).Take(after.Count).Select(p => p.Pts), after.Select(p => p.Pts));
+        }
+    }
+
+    [Theory]
+    [InlineData("mp2.ts")]
+    [InlineData("ac3-dvb.ts")]
+    [InlineData("dts.ts")]
+    [InlineData("latm.ts")]
+    public void AudioSeeksLandOnAFrameBefore(string clip)
+    {
+        Reference reference = Reference.Read(clip, null);
+        List<Packet> audio = [.. reference.Packets];
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, clip));
+        Random random = new(542);
+        for (int i = 0; i < 30; i++)
+        {
+            double seconds = random.NextDouble() * reference.Duration;
+            demuxer.Seek(MediaTime.FromSeconds(seconds), 1);
+            long target = MediaTime.FromSeconds(seconds).Rescale(new Rational(1, 90000)).Ticks;
+            List<Packet> after = ReadVideo(demuxer, 1, 3);
+            Assert.True(after[0].Pts <= Math.Max(target, audio[0].Pts) && after[0].Pts > target - 45000, $"{clip} at {seconds:0.000} s: landed on {after[0].Pts}.");
+            int from = audio.FindIndex(p => Math.Abs(p.Pts - after[0].Pts) <= 1);
+            Assert.True(from >= 0);
+            Assert.Equal(audio.Skip(from).Take(after.Count).Select(p => p.Sha256), after.Select(p => p.Sha256));
+        }
+    }
+
+    [Fact]
+    public void SeeksAcrossASpliceUseTheIndex()
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Folder, "h264-aac.ts"));
+        using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream([.. file, .. file]), MediaContext.Default, leaveOpen: false);
+        List<Packet> all = ReadAll(demuxer);
+        List<Packet> video = [.. all.Where(p => p.Track == 1)];
+        List<long> keyframes = [.. video.Where(p => p.Key).Select(p => p.Pts).Order()];
+        Random random = new(543);
+        for (int i = 0; i < 20; i++)
+        {
+            MediaTime time = MediaTime.FromSeconds(random.NextDouble() * 4.5);
+            demuxer.Seek(time);
+            long target = time.Rescale(new Rational(1, 90000)).Ticks;
+            Packet first = ReadVideo(demuxer, 1, 1)[0];
+            Assert.True(first.Key);
+            Assert.Equal(keyframes.Where(k => k <= target).DefaultIfEmpty(keyframes[0]).Max(), first.Pts);
+        }
+    }
+
+    [Fact]
+    public void AudioOnlySeeksAcrossASpliceUseTheIndex()
+    {
+        // LPCM is framed per PES packet, so its frames must reach the index too, or every seek goes back to the start.
+        byte[] file = File.ReadAllBytes(Path.Combine(Folder, "lpcm.m2ts"));
+        using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream([.. file, .. file]), MediaContext.Default, leaveOpen: false);
+        List<long> frames = [.. ReadAll(demuxer).Where(p => p.Track == 1).Select(p => p.Pts).Order()];
+        Assert.True(frames.Count >= 10);
+        for (int i = 2; i < frames.Count; i += 3)
+        {
+            long target = frames[i] + 10;
+            demuxer.Seek(new MediaTime(target, new Rational(1, 90000)));
+            Assert.Equal(frames[i], ReadVideo(demuxer, 1, 1)[0].Pts);
+        }
+    }
+
+    [Fact]
+    public void BluRayLpcmDecodesAsFfmpegDoes()
+    {
+        Reference reference = Reference.Read("lpcm.m2ts", null);
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, "lpcm.m2ts"));
+        Dictionary<int, MemoryStream> data = [];
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                AudioTrackInfo track = (AudioTrackInfo)demuxer.Tracks[packet.TrackNumber - 1];
+                MemoryStream pcm = data.TryGetValue(track.Number, out MemoryStream? m) ? m : data[track.Number] = new MemoryStream();
+                ReadOnlySpan<byte> bytes = packet.Data.Span;
+                int size = track.BitsPerSample / 8;
+                for (int at = 0; at < bytes.Length; at += size)
+                {
+                    // Big-endian to FFmpeg's little-endian samples: 16-bit as they are, 24-bit in the top of 32.
+                    if (size == 2)
+                    {
+                        pcm.Write([bytes[at + 1], bytes[at]]);
+                    }
+                    else
+                    {
+                        pcm.Write([0, bytes[at + 2], bytes[at + 1], bytes[at]]);
+                    }
+                }
+            }
+        }
+
+        for (int i = 0; i < reference.Streams.Count; i++)
+        {
+            AudioTrackInfo track = (AudioTrackInfo)demuxer.Tracks[i];
+            Assert.Equal(reference.Streams[i].GetProperty("pcm").GetString() == "s16le" ? 16 : 24, track.BitsPerSample);
+            Assert.Equal(track.Channels, track.Layout!.Value.ChannelCount);
+            Assert.Equal(reference.Streams[i].GetProperty("pcm_sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(data[i + 1].ToArray())));
+        }
+
+        Assert.Equal(ChannelLayout.Surround51Side.Speakers, ((AudioTrackInfo)demuxer.Tracks[1]).Layout!.Value.Speakers);
+    }
+
+    [Fact]
+    public void LatmCannotGoIntoMatroska()
+    {
+        using MemoryStream output = new();
+        Assert.Throws<NotSupportedException>(() => MediaFile.Remux(File.OpenRead(Path.Combine(Folder, "latm.ts")), output, "Matroska", cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void SubtitleStreamsArePassedThrough()
+    {
+        byte[] dvb = [0x20, 0x00, 0x0F, 0x10, 0x00, 0x01, 0x00, 0x02, 0xAA, 0x01, 0xFF];
+        byte[] teletext = [0x10, .. Enumerable.Range(0, 46).Select(i => (byte)i)];
+        byte[] pgs = [0x16, 0x00, 0x03, 0x01, 0x02, 0x03];
+        TsBuilder ts = new();
+        ts.Section(0, TsBuilder.Pat(1, 0x1000));
+        ts.Section(0x1000, TsBuilder.Pmt(1, 0, [
+            (0x06, 0x100, [0x59, 8, (byte)'n', (byte)'o', (byte)'r', 0x10, 0x00, 0x01, 0x00, 0x02]),
+            (0x06, 0x101, [0x56, 5, (byte)'e', (byte)'n', (byte)'g', 0x09, 0x88]),
+            (0x90, 0x102, []),
+        ]));
+        ts.Pes(0x100, 0xBD, 90000, dvb);
+        ts.Pes(0x102, 0xBD, 91800, pgs);
+        ts.Pes(0x101, 0xBD, 93600, teletext);
+        ts.Pes(0x100, 0xBD, 180000, dvb);
+        byte[] file = ts.ToArray();
+
+        using (IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream(file), MediaContext.Default, leaveOpen: false))
+        {
+            Assert.Equal([CodecIds.DvbSubtitle, CodecIds.Teletext, CodecIds.Pgs], demuxer.Tracks.Select(t => t.CodecId));
+            Assert.All(demuxer.Tracks, t => Assert.Equal(TrackKind.Subtitle, t.Kind));
+            Assert.Equal(["nor", "eng", null], demuxer.Tracks.Select(t => t.Language));
+            Assert.Equal([0x00, 0x01, 0x00, 0x02, 0x10], demuxer.Tracks[0].CodecPrivate.ToArray());
+            List<(int Track, long Pts, byte[] Data)> packets = [];
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    packets.Add((packet.TrackNumber, packet.Timestamp.Ticks, packet.Data.ToArray()));
+                }
+            }
+
+            Assert.Equal([(1, 0L), (3, 1800L), (2, 3600L), (1, 90000L)], packets.Select(p => (p.Track, p.Pts)));
+            Assert.Equal(dvb[2..^1], packets[0].Data);
+            Assert.Equal(pgs, packets[1].Data);
+            Assert.Equal(teletext, packets[2].Data);
+        }
+
+        // Matroska holds DVB subtitles and PGS, not teletext.
+        Assert.Throws<NotSupportedException>(() => MediaFile.Remux(new MemoryStream(file), new MemoryStream(), "Matroska", cancellationToken: TestContext.Current.CancellationToken));
+        MemoryStream mkv = new();
+        MediaFile.Remux(new MemoryStream(file), mkv, "Matroska", t => t.CodecId != CodecIds.Teletext, leaveOpen: true, cancellationToken: TestContext.Current.CancellationToken);
+        mkv.Position = 0;
+        using IDemuxer copy = MediaFile.OpenDemuxer(mkv);
+        Assert.Equal([CodecIds.DvbSubtitle, CodecIds.Pgs], copy.Tracks.Select(t => t.CodecId));
+        Assert.Equal([0x00, 0x01, 0x00, 0x02, 0x10], copy.Tracks[0].CodecPrivate.ToArray());
+        Assert.Equal(3, ReadAll(copy, any: true).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AChangedProgramMapKeepsTheTracks(bool dropAudio)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Folder, "h264-aac.ts"));
+        int changed = 0;
+        for (int at = file.Length / 2 / 188 * 188; at < file.Length; at += 188)
+        {
+            if ((((file[at + 1] & 0x1F) << 8) | file[at + 2]) == 0x1000)
+            {
+                TsBuilder.RewritePmt(file.AsSpan(at, 188), dropAudio);
+                changed++;
+            }
+        }
+
+        Assert.True(changed > 0);
+        List<MediaWarning> warnings = [];
+        MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
+        using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream(file), context, leaveOpen: false);
+        Assert.Equal(2, demuxer.Tracks.Count);
+        Reference.Read("h264-aac.ts", null).CheckPackets(ReadAll(demuxer));
+        Assert.Equal(dropAudio ? 1 : 0, warnings.Count(w => w.Code == "ts-pmt-changed"));
+    }
+
+    /// <summary>Reads on to the first packet of a track and the ones after it, up to <paramref name="count"/> of that track.</summary>
+    private static List<Packet> ReadVideo(IDemuxer demuxer, int track, int count)
+    {
+        List<Packet> packets = [];
+        while (packets.Count < count && demuxer.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                if (packet.TrackNumber == track)
+                {
+                    packets.Add(new Packet(packet.TrackNumber, packet.Timestamp.Ticks, (packet.DecodeTimestamp ?? packet.Timestamp).Ticks, packet.IsKeyframe,
+                        Convert.ToHexStringLower(SHA256.HashData(packet.Data.Span))));
+                }
+            }
+        }
+
+        return packets;
     }
 
     private static List<string> Decode(string path)
@@ -262,7 +518,9 @@ public class MpegTsTests
     /// <summary>A clip's ffprobe dump, for one program, with its streams numbered as the reader numbers its tracks.</summary>
     private sealed class Reference
     {
-        public required List<(string Codec, string? Language)> Streams { get; init; }
+        public required List<JsonElement> Streams { get; init; }
+
+        public double Duration { get; init; }
 
         public required List<Packet> Packets { get; init; }
 
@@ -270,8 +528,7 @@ public class MpegTsTests
 
         public static Reference Read(string clip, int? program)
         {
-            using JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, clip + ".json")));
-            JsonElement root = json.RootElement;
+            JsonElement root = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, clip + ".json"))).RootElement;
             JsonElement chosen = root.GetProperty("programs").EnumerateArray().First(p => program is null || p.GetProperty("number").GetInt32() == program);
             List<int> indexes = [.. chosen.GetProperty("streams").EnumerateArray().Select(e => e.GetInt32())];
             Dictionary<int, JsonElement> streams = root.GetProperty("streams").EnumerateArray().ToDictionary(s => s.GetProperty("index").GetInt32());
@@ -280,13 +537,14 @@ public class MpegTsTests
             return new Reference
             {
                 Origin = origin,
-                Streams = [.. indexes.Select(i => (streams[i].GetProperty("codec").GetString()!, streams[i].TryGetProperty("language", out JsonElement l) ? l.GetString() : null))],
+                Duration = root.GetProperty("duration").GetDouble(),
+                Streams = [.. indexes.Select(i => streams[i])],
                 Packets = [.. packets.Select(p => new Packet(
                     indexes.IndexOf(p.GetProperty("s").GetInt32()) + 1,
                     p.GetProperty("pts").GetInt64() - origin,
                     p.GetProperty("dts").GetInt64() - origin,
                     p.GetProperty("k").GetBoolean(),
-                    p.GetProperty("sha256").GetString()!))],
+                    p.TryGetProperty("sha256", out JsonElement hash) ? hash.GetString()! : string.Empty))],
             };
         }
 
@@ -297,21 +555,13 @@ public class MpegTsTests
             {
                 TrackInfo track = demuxer.Tracks[i];
                 Assert.Equal(i + 1, track.Number);
-                Assert.Equal(Streams[i].Language, track.Language);
+                JsonElement stream = Streams[i];
+                Assert.Equal(stream.TryGetProperty("language", out JsonElement language) ? language.GetString() : null, track.Language);
                 Assert.Equal(new Rational(1, 90000), track.TimeBase);
-                string codec = Streams[i].Codec switch
-                {
-                    "h264" => CodecIds.Avc,
-                    "hevc" => CodecIds.Hevc,
-                    "aac" => CodecIds.Aac,
-                    "ac3" => CodecIds.Ac3,
-                    "mp2" => CodecIds.Mp2,
-                    _ => Streams[i].Codec,
-                };
-                Assert.Equal(codec, track.CodecId);
+                Assert.Equal(CodecOf(i), track.CodecId);
                 if (track is VideoTrackInfo video)
                 {
-                    Assert.Equal((160, 120), (video.Width, video.Height));
+                    Assert.Equal((stream.GetProperty("width").GetInt32(), stream.GetProperty("height").GetInt32()), (video.Width, video.Height));
                     Assert.Equal(new Rational(25, 1), video.FrameRate);
                     Assert.Equal(8, video.BitDepth);
                     Assert.Equal(Egami.Pixels.ChromaFormat.Yuv420, video.ChromaFormat);
@@ -319,11 +569,27 @@ public class MpegTsTests
                 else
                 {
                     AudioTrackInfo audio = Assert.IsType<AudioTrackInfo>(track);
-                    Assert.Equal(48000, audio.SampleRate);
-                    Assert.True(audio.Channels is 1 or 2);
+                    Assert.Equal(stream.GetProperty("rate").GetInt32(), audio.SampleRate);
+                    Assert.Equal(stream.GetProperty("channels").GetInt32(), audio.Channels);
                 }
             }
         }
+
+        public string CodecOf(int index) => Streams[index].GetProperty("codec").GetString() switch
+        {
+            "h264" => CodecIds.Avc,
+            "hevc" => CodecIds.Hevc,
+            "aac" => CodecIds.Aac,
+            "ac3" => CodecIds.Ac3,
+            "mp2" => CodecIds.Mp2,
+            "mpeg2video" => CodecIds.Mpeg2Video,
+            "eac3" => CodecIds.EAc3,
+            "dts" => CodecIds.Dts,
+            "truehd" => CodecIds.TrueHd,
+            "aac_latm" => CodecIds.AacLatm,
+            "pcm_bluray" => CodecIds.PcmBigEndian,
+            var other => other!,
+        };
 
         public void CheckPackets(List<Packet> actual)
         {
@@ -332,11 +598,11 @@ public class MpegTsTests
                 List<Packet> expected = [.. Packets.Where(p => p.Track == track)];
                 List<Packet> got = [.. actual.Where(p => p.Track == track)];
                 Assert.Equal(expected.Count, got.Count);
-                bool video = Streams[track - 1].Codec is "h264" or "hevc";
+                bool video = Streams[track - 1].GetProperty("type").GetString() == "video";
                 for (int i = 0; i < expected.Count; i++)
                 {
                     Packet e = expected[i], g = got[i];
-                    Assert.True(e.Sha256 == g.Sha256, $"Track {track} packet {i}: the data differs.");
+                    Assert.True(e.Sha256.Length == 0 || CodecOf(track - 1) == CodecIds.PcmBigEndian || e.Sha256 == g.Sha256, $"Track {track} packet {i}: the data differs.");
                     Assert.True(e.Key == g.Key, $"Track {track} packet {i}: keyframe {g.Key}, ffprobe {e.Key}.");
 
                     // FFmpeg times the audio frames after a PES packet's first from the sample count as well, perhaps rounded otherwise.
@@ -345,6 +611,129 @@ public class MpegTsTests
                     Assert.True(Math.Abs(e.Dts - g.Dts) <= tolerance, $"Track {track} packet {i}: dts {g.Dts}, ffprobe {e.Dts}.");
                 }
             }
+        }
+    }
+
+    /// <summary>Writes transport stream packets from H.222.0's layouts: PSI sections with their CRC, and PES packets with a PTS.</summary>
+    private sealed class TsBuilder
+    {
+        private readonly List<byte> _output = [];
+        private readonly Dictionary<int, int> _counters = [];
+
+        public static byte[] Pat(int program, int pmtPid) =>
+            [0x00, 0xB0, 13, 0x00, 0x01, 0xC1, 0, 0, (byte)(program >> 8), (byte)program, (byte)(0xE0 | (pmtPid >> 8)), (byte)pmtPid];
+
+        public static byte[] Pmt(int program, int version, (int Type, int Pid, byte[] Descriptors)[] streams)
+        {
+            List<byte> body = [(byte)(program >> 8), (byte)program, (byte)(0xC1 | (version << 1)), 0, 0, 0xFF, 0xFF, 0xF0, 0x00];
+            foreach ((int type, int pid, byte[] descriptors) in streams)
+            {
+                body.AddRange([(byte)type, (byte)(0xE0 | (pid >> 8)), (byte)pid, (byte)(0xF0 | (descriptors.Length >> 8)), (byte)descriptors.Length, .. descriptors]);
+            }
+
+            int length = body.Count + 4;
+            return [0x02, (byte)(0xB0 | (length >> 8)), (byte)length, .. body];
+        }
+
+        /// <summary>Rewrites a one-packet PMT as version 1, without its second stream when asked, with a new CRC.</summary>
+        public static void RewritePmt(Span<byte> packet, bool dropSecond)
+        {
+            int start = 4 + 1 + packet[4];
+            Span<byte> section = packet[start..];
+            int length = 3 + (((section[1] & 0x0F) << 8) | section[2]);
+            List<byte> rebuilt = [.. section[..12]];
+            rebuilt[5] = (byte)((section[5] & 0xC1) | (1 << 1));
+            int info = ((section[10] & 0x0F) << 8) | section[11];
+            rebuilt.AddRange(section.Slice(12, info).ToArray());
+            int n = 0;
+            for (int at = 12 + info; at < length - 4; n++)
+            {
+                int size = 5 + (((section[at + 3] & 0x0F) << 8) | section[at + 4]);
+                if (!(dropSecond && n == 1))
+                {
+                    rebuilt.AddRange(section.Slice(at, size).ToArray());
+                }
+
+                at += size;
+            }
+
+            int newLength = rebuilt.Count + 4 - 3;
+            rebuilt[1] = (byte)((rebuilt[1] & 0xF0) | (newLength >> 8));
+            rebuilt[2] = (byte)newLength;
+            uint crc = Crc([.. rebuilt]);
+            rebuilt.AddRange([(byte)(crc >> 24), (byte)(crc >> 16), (byte)(crc >> 8), (byte)crc]);
+            section.Fill(0xFF);
+            rebuilt.ToArray().CopyTo(section);
+        }
+
+        public void Section(int pid, byte[] section)
+        {
+            uint crc = Crc(section);
+            Write(pid, [0, .. section, (byte)(crc >> 24), (byte)(crc >> 16), (byte)(crc >> 8), (byte)crc], stuffWithFF: true);
+        }
+
+        public void Pes(int pid, int streamId, long pts, byte[] payload)
+        {
+            int length = 3 + 5 + payload.Length;
+            byte[] header =
+            [
+                0, 0, 1, (byte)streamId, (byte)(length >> 8), (byte)length, 0x80, 0x80, 5,
+                (byte)(0x21 | ((pts >> 29) & 0x0E)), (byte)(pts >> 22), (byte)(((pts >> 14) & 0xFE) | 1), (byte)(pts >> 7), (byte)(((pts << 1) & 0xFE) | 1),
+            ];
+            Write(pid, [.. header, .. payload], stuffWithFF: false);
+        }
+
+        public byte[] ToArray() => [.. _output];
+
+        private void Write(int pid, byte[] data, bool stuffWithFF)
+        {
+            for (int at = 0; at < data.Length; at += 184)
+            {
+                int counter = _counters.TryGetValue(pid, out int c) ? c : 0;
+                _counters[pid] = (counter + 1) & 15;
+                int take = Math.Min(184, data.Length - at);
+                byte[] packet = new byte[188];
+                packet[0] = 0x47;
+                packet[1] = (byte)((at == 0 ? 0x40 : 0) | (pid >> 8));
+                packet[2] = (byte)pid;
+                if (take == 184 || stuffWithFF)
+                {
+                    packet[3] = (byte)(0x10 | counter);
+                    packet.AsSpan(4).Fill(0xFF);
+                    data.AsSpan(at, take).CopyTo(packet.AsSpan(4));
+                }
+                else
+                {
+                    // An adaptation field of stuffing bytes fills the packet in front of the payload.
+                    packet[3] = (byte)(0x30 | counter);
+                    int field = 183 - take;
+                    packet[4] = (byte)field;
+                    if (field > 0)
+                    {
+                        packet[5] = 0x00;
+                        packet.AsSpan(6, field - 1).Fill(0xFF);
+                    }
+
+                    data.AsSpan(at, take).CopyTo(packet.AsSpan(5 + field));
+                }
+
+                _output.AddRange(packet);
+            }
+        }
+
+        private static uint Crc(ReadOnlySpan<byte> data)
+        {
+            uint crc = 0xFFFFFFFF;
+            foreach (byte b in data)
+            {
+                crc ^= (uint)b << 24;
+                for (int k = 0; k < 8; k++)
+                {
+                    crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04C11DB7 : crc << 1;
+                }
+            }
+
+            return crc;
         }
     }
 
