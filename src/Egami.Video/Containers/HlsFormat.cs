@@ -86,6 +86,35 @@ public sealed class HlsFormat : ContainerFormat
     public int LiveStartSegments { get; init; } = 3;
 
     /// <summary>
+    /// Gets the client that fetches http and https URIs when <see cref="Open"/> is not set, or <see langword="null"/> (the default)
+    /// for one shared client with a 15-second connect timeout and a 100-second timeout per request. Give your own for proxies,
+    /// headers, cookies or other timeouts; its <see cref="HttpClient.Timeout"/> limits each attempt, the body included.
+    /// </summary>
+    public HttpClient? HttpClient { get; init; }
+
+    /// <summary>
+    /// Gets how many times a request that failed in a way that may pass (a 5xx, 408 or 429 answer, a timeout, a dropped
+    /// connection or a body cut short) is sent again before the failure counts. Default 3.
+    /// </summary>
+    public int MaxRetries { get; init; } = 3;
+
+    /// <summary>
+    /// Gets the wait before the first retry; each retry after it waits twice as long, at most 10 seconds, or longer when the
+    /// server's Retry-After asks (up to the same 10 seconds). Default half a second.
+    /// </summary>
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// Gets how many reloads in a row of a live playlist may bring no new segment before reading ends with an "hls-live-stalled"
+    /// warning, as when an encoder stops without writing EXT-X-ENDLIST. Default 15: with the half target duration waited after an
+    /// unchanged reload, about 45 seconds of a playlist with 6-second segments.
+    /// </summary>
+    public int MaxStalledReloads { get; init; } = 15;
+
+    /// <summary>Gets the clock reloads and retries wait by.</summary>
+    internal HlsClock Clock { get; init; } = HlsClock.System;
+
+    /// <summary>
     /// Gets what a segment that cannot be fetched or read does: <see cref="DecodeErrorMode.Skip"/> (the default) and
     /// <see cref="DecodeErrorMode.Conceal"/> skip it with a warning, <see cref="DecodeErrorMode.Throw"/> throws.
     /// </summary>
@@ -126,15 +155,10 @@ public sealed class HlsFormat : ContainerFormat
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(context);
-        Uri? baseUri = BaseUri;
-        if (baseUri is null && stream is FileStream file)
-        {
-            baseUri = new Uri(Path.GetFullPath(file.Name));
-        }
-
+        Uri? baseUri = BaseUri ?? MediaSource.UriOf(stream);
         try
         {
-            return new HlsDemuxer(this, stream, baseUri, context);
+            return new HlsDemuxer(this, stream, baseUri, context, MediaSource.CancellationOf(stream));
         }
         finally
         {

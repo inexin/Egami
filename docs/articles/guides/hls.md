@@ -3,8 +3,9 @@
 `HlsFormat` reads HTTP Live Streaming (HLS) presentations: an .m3u8 playlist and the media segments it lists, as written by
 streaming servers, encoders and packagers (the spec is RFC 8216 and its successor draft, draft-pantos-hls-rfc8216bis). It is in
 `MediaContext.Default`, so `MediaFile.Probe`, `MediaFile.Remux`, `VideoReader` and `AudioReader` open a playlist on disk by its
-content or extension and read the segments as one presentation. This release reads playlists and segments from files, or
-through a resolver you give; fetching over HTTP(S) and following live playlists as they grow come later, and writing HLS too.
+content or extension and read the segments as one presentation. The `Uri` overloads (`MediaFile.OpenDemuxer`, `MediaFile.Probe`,
+their async forms, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open`) read one over http and https, and a live
+playlist is reloaded as it grows. Writing HLS comes in a later release.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls)]
 
@@ -69,14 +70,35 @@ SAMPLE-AES-CTR, and key formats other than "identity" (DRM systems), throw `NotS
 `MediaFile` and the readers that open a path resolve the playlist's relative URIs against its folder. A playlist read from a
 stream has no folder: give `HlsFormat.BaseUri`, or `HlsFormat.Open`, a function that opens each playlist, segment, key and
 initialization section (with its byte range) from wherever they are. Without either, relative URIs throw
-`NotSupportedException`. This release opens file URIs itself; http and https URIs need `Open`. A playlist that came from a
-network address may never name a local file: file URIs are refused when the first playlist's URI is not a file.
+`NotSupportedException`. Without `Open`, file URIs are read from disk and http and https URIs over the network. A playlist that
+came from a network address may never name a local file: file URIs are refused when the first playlist's URI is not a file.
 
 `Open` gets an `HlsRequest`: the absolute URI, its `HlsResourceKind` (playlist, segment, initialization section or key) and the
 `HlsByteRange` wanted, if any. It returns a stream that starts at the range's first byte; the reader reads no further than the
 range's end, and disposes the stream.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls-open)]
+
+## HTTP and HTTPS
+
+Give a playlist's URL to a `Uri` overload, or open it with `MediaFile.OpenRead`, which returns the response body as a stream that
+remembers its URL: relative URIs resolve against it after any redirect. Playlists, segments, initialization sections and keys
+are fetched with GET requests through `HlsFormat.HttpClient`, or a client the process shares (a 15-second connect timeout, a
+100-second timeout per request, decompression and up to 10 redirects). Give your own client for a proxy, headers, cookies or
+other timeouts; its `Timeout` limits each attempt, the body included. Byte ranges (EXT-X-BYTERANGE and the BYTERANGE of
+EXT-X-MAP) are asked for with a Range header; a server that answers with the whole resource is read up to the range.
+
+A request that fails in a way that may pass (a 5xx, 408 or 429 answer, a timeout, a dropped connection or a body cut short) is
+sent again up to `HlsFormat.MaxRetries` times (3), after `HlsFormat.RetryDelay` (half a second), twice as long each time and at
+most 10 seconds, or as long as the server's Retry-After asks within the same 10 seconds. Other answers, such as 403 and 404,
+count at once: a segment that does not arrive is skipped as a missing one, and a playlist that does not throws
+`HttpRequestException`. The token given to an async overload or to `MediaFile.OpenRead` cancels every request and wait made for
+what is opened, and disposing the demuxer or reader stops them too.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls-http)]
+
+The `Uri` overloads read other media files over HTTP too, such as an .mp4 or .mkv URL, as a stream read forward: it cannot seek,
+and an MP4 whose index (moov) comes after its media is read through to it.
 
 ## Missing segments and gaps
 
@@ -86,8 +108,18 @@ A segment that cannot be read (missing, cut short or damaged) is skipped with an
 
 ## Live playlists
 
-A playlist without EXT-X-ENDLIST that is not VOD is live. It is read as it stands when opened, starting
-`HlsFormat.LiveStartSegments` segments (3) from its end, as players do; reloading it as it grows comes in a later release.
+A playlist without EXT-X-ENDLIST that is not VOD is live. Reading starts at the segment its EXT-X-START names (a TIME-OFFSET
+from its start, or from its end when negative), else `HlsFormat.LiveStartSegments` segments (3) from its end, as players do.
+When the reader reaches the last segment it knows it reloads the playlist (draft-pantos-hls-rfc8216bis 6.3.4): a target duration
+after the last load began, or half of it when that load brought nothing new. The segments after the last one read, by media
+sequence number, are added; discontinuity sequence numbers carry the timeline across reloads as across segments. A segment that
+left the window before it was read gives an `hls-live-behind` warning. Reading ends at EXT-X-ENDLIST, at a cancel, or after
+`HlsFormat.MaxStalledReloads` reloads in a row (15) that brought nothing, with an `hls-live-stalled` warning; a reload that fails
+gives `hls-reload-failed` and counts as one that brought nothing. A live playlist cannot seek and has no duration.
+
+An EVENT playlist without EXT-X-ENDLIST grows too: it is read from its first segment, reloaded the same way, and can seek within
+the segments it has listed so far. A live playlist on disk is reloaded from the file, as an encoder writing it would grow it; one
+read from a stream with no location is read as it stands.
 
 ## Seeking and duration
 

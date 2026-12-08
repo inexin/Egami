@@ -1019,7 +1019,16 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   discontinuities; AES-128 segments are decrypted, with keys from their URI or `HlsFormat.Keys`. Missing segments and gaps are
   skipped with warnings, VOD and EVENT playlists seek, and live playlists start three segments from their end. Files are read
   from disk, relative to the playlist; `HlsFormat.Open` opens them from anywhere else. `HlsPlaylist.Parse` gives the playlist
-  model. HTTP(S) fetching, live reloading and writing come later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
+  model. Writing comes later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
+- **Media over HTTP(S), and live HLS.** `MediaFile.OpenDemuxer`, `MediaFile.OpenDemuxerAsync`, `MediaFile.Probe`,
+  `MediaFile.ProbeAsync`, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open` take a `Uri`: a file, or over http
+  and https an HLS playlist or another media file, read forward; `MediaFile.OpenRead` gives the stream, which remembers its URL
+  after redirects. HLS fetches through `HlsFormat.HttpClient` (or a shared client with timeouts), asks for byte ranges with
+  Range headers, retries 5xx, 408, 429, timeouts and cut bodies with back-off (`MaxRetries`, `RetryDelay`) and fetches keys the
+  same way; a network playlist still never reaches local files. A live or growing EVENT playlist is reloaded a target duration
+  after the last load (half of it after one that brought nothing), from EXT-X-START or three segments from its end, by media
+  sequence number, until EXT-X-ENDLIST, a cancel or `MaxStalledReloads` (15) empty reloads, with `hls-live-behind`,
+  `hls-live-stalled` and `hls-reload-failed` warnings. The token of an async overload cancels every later request and wait.
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
@@ -1207,6 +1216,11 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- Inputs may be http and https URLs: `egami-video info https://host/master.m3u8`, `remux https://host/master.m3u8 -o out.mp4`
+  and `ffmpeg -i https://host/live.m3u8 ...` read HLS playlists, live ones too, and other media files over the network.
+  `--variant <index|720p|max-bandwidth>` picks an HLS variant, for every command and as the MCP tools' `variant`. Commands that
+  read an input twice (`analyze`, `segment --scenes`, `--crop auto`) say they need a file. `info` on an HLS playlist shows the
+  variant's BANDWIDTH as its bit rate instead of one from the playlist's own size.
 - `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
   command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
 - Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the

@@ -311,3 +311,19 @@ const Egami.Video.CodecIds.TrueHd = "A_TRUEHD" -> string!
 const Egami.Video.CodecIds.DvbSubtitle = "S_DVBSUB" -> string!
 const Egami.Video.CodecIds.Teletext = "X_TELETEXT" -> string!
 const Egami.Video.CodecIds.Pgs = "S_HDMV/PGS" -> string!
+Egami.Video.Containers.HlsFormat.HttpClient.get -> System.Net.Http.HttpClient?
+Egami.Video.Containers.HlsFormat.HttpClient.init -> void
+Egami.Video.Containers.HlsFormat.MaxRetries.get -> int
+Egami.Video.Containers.HlsFormat.MaxRetries.init -> void
+Egami.Video.Containers.HlsFormat.MaxStalledReloads.get -> int
+Egami.Video.Containers.HlsFormat.MaxStalledReloads.init -> void
+Egami.Video.Containers.HlsFormat.RetryDelay.get -> System.TimeSpan
+Egami.Video.Containers.HlsFormat.RetryDelay.init -> void
+static Egami.Video.AudioReader.Open(System.Uri! uri, Egami.Video.AudioReaderOptions? options = null, Egami.Video.MediaContext? context = null) -> Egami.Video.AudioReader!
+static Egami.Video.MediaFile.OpenDemuxer(System.Uri! uri, Egami.Video.MediaContext? context = null) -> Egami.Video.Containers.IDemuxer!
+static Egami.Video.MediaFile.OpenDemuxerAsync(System.Uri! uri, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.Containers.IDemuxer!>!
+static Egami.Video.MediaFile.OpenRead(System.Uri! uri, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.IO.Stream!
+static Egami.Video.MediaFile.Probe(System.Uri! uri, Egami.Video.MediaContext? context = null) -> Egami.Video.MediaInfo!
+static Egami.Video.MediaFile.ProbeAsync(System.Uri! uri, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.MediaInfo!>!
+static Egami.Video.VideoReader.Open(System.Uri! uri, Egami.Video.VideoReaderOptions? options = null, Egami.Video.MediaContext? context = null) -> Egami.Video.VideoReader!
+static Egami.Video.VideoReader.OpenAsync(System.Uri! uri, Egami.Video.VideoReaderOptions? options = null, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.VideoReader!>!

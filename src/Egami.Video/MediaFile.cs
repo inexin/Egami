@@ -139,6 +139,112 @@ public static partial class MediaFile
         return Task.Run(() => OpenDemuxer(path, context), cancellationToken);
     }
 
+    /// <summary>
+    /// Opens a media file or HLS playlist at a URI for reading, forward only: a file URI as a file, an http or https URI with a GET
+    /// through <see cref="HlsFormat.HttpClient"/> of the context's <see cref="HlsFormat"/> (or a shared client), retried as its
+    /// <see cref="HlsFormat.MaxRetries"/> says. The stream remembers where it came from, after redirects, so an HLS playlist read
+    /// from it resolves its segments against that, and <paramref name="cancellationToken"/> cancels them and the reloads of a
+    /// live playlist too.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the request, and every read made for what is opened from the stream.</param>
+    /// <returns>The stream, which the caller must dispose. Only a file's can seek.</returns>
+    /// <exception cref="NotSupportedException">The URI is relative or of another scheme.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached, after the retries.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static Stream OpenRead(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (uri.IsAbsoluteUri && uri.IsFile)
+        {
+            return new FileStream(uri.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
+        }
+
+        if (!HlsHttp.IsHttp(uri))
+        {
+            throw new NotSupportedException($"Egami.Video reads file, http and https URIs, not '{uri}'.");
+        }
+
+        HlsFormat format = (context ?? MediaContext.Default).Containers.OfType<HlsFormat>().FirstOrDefault() ?? HlsFormat.Instance;
+        return RemoteStream.Open(uri, format, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the headers at a URI: a file, or over http or https a media file or an HLS playlist with its segments. See
+    /// <see cref="OpenRead(Uri, MediaContext?, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <returns>What the file holds.</returns>
+    /// <exception cref="UnsupportedFormatException">No registered container matches the data.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached.</exception>
+    public static MediaInfo Probe(Uri uri, MediaContext? context = null)
+    {
+        using IDemuxer demuxer = OpenDemuxer(uri, context);
+        return demuxer.Info;
+    }
+
+    /// <summary>Reads the headers at a URI on the thread pool. See <see cref="Probe(Uri, MediaContext?)"/>.</summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the requests.</param>
+    /// <returns>What the file holds.</returns>
+    public static Task<MediaInfo> ProbeAsync(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        return Task.Run(
+            () =>
+            {
+                using IDemuxer demuxer = OpenUri(uri, context, cancellationToken);
+                return demuxer.Info;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Opens a URI for reading packets: a file, or over http or https a media file (read forward; it cannot seek) or an HLS
+    /// playlist, a live one reloaded as it grows. See <see cref="OpenRead(Uri, MediaContext?, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <returns>The demuxer. The caller must dispose it; disposing it stops any request or wait in progress.</returns>
+    /// <exception cref="UnsupportedFormatException">No registered container matches the data.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static IDemuxer OpenDemuxer(Uri uri, MediaContext? context = null) => OpenUri(uri, context, CancellationToken.None);
+
+    /// <summary>Opens a URI for reading packets on the thread pool. See <see cref="OpenDemuxer(Uri, MediaContext?)"/>.</summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the open, and the demuxer's later requests and live reloads.</param>
+    /// <returns>The demuxer. The caller must dispose it.</returns>
+    public static Task<IDemuxer> OpenDemuxerAsync(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        return Task.Run(() => OpenUri(uri, context, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Opens a URI, the token cancelling what the demuxer reads later too.</summary>
+    internal static IDemuxer OpenUri(Uri uri, MediaContext? context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        Stream stream = OpenRead(uri, context, cancellationToken);
+        try
+        {
+            return OpenDemuxer(stream, context, leaveOpen: false);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Creates a file and a muxer for it, choosing the container by the file's extension. An existing file is replaced.</summary>
     /// <param name="path">The file path.</param>
     /// <param name="tracks">The tracks to write, numbered as the packets will be.</param>

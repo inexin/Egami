@@ -36,6 +36,13 @@ internal sealed class VideoGlobalOptions
         Recursive = true,
     };
 
+    public Option<string?> Variant { get; } = new("--variant")
+    {
+        Description = "Which variant of an HLS multivariant playlist to read: its index as info lists it (0, 1, ...), a height such as 720p (the best variant no taller), or max-bandwidth (the default).",
+        HelpName = "index|720p|max-bandwidth",
+        Recursive = true,
+    };
+
     /// <summary>Gets <c>--trace</c>, shown in the help; the command line's own <see cref="TraceFile.Run"/> takes it out before parsing, so it reaches the parser only in a tool call of the MCP server, which refuses it.</summary>
     public Option<string?> Trace { get; } = new(TraceFile.Switch) { Description = TraceFile.Description, HelpName = "file.json", Recursive = true };
 
@@ -49,8 +56,31 @@ internal sealed class VideoGlobalOptions
         root.Options.Add(options.Limit);
         root.Options.Add(options.Progress);
         root.Options.Add(options.ProgressFormat);
+        root.Options.Add(options.Variant);
         root.Options.Add(options.Trace);
         session.Globals = options;
+    }
+
+    /// <summary>Reads <c>--variant</c>: an index, a height such as 720p, or max-bandwidth.</summary>
+    public static Egami.Video.Containers.HlsVariantSelector ParseVariant(string text)
+    {
+        string value = text.Trim().ToLowerInvariant();
+        if (value is "max-bandwidth" or "best" or "highest")
+        {
+            return Egami.Video.Containers.HlsVariantSelector.HighestBandwidth;
+        }
+
+        if (int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index))
+        {
+            return Egami.Video.Containers.HlsVariantSelector.Index(index);
+        }
+
+        if (value.EndsWith('p') && int.TryParse(value.AsSpan(0, value.Length - 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int height) && height > 0)
+        {
+            return Egami.Video.Containers.HlsVariantSelector.MaxHeight(height);
+        }
+
+        throw new UsageException($"--variant takes a variant's index (0, 1, ...), a height such as 720p, or max-bandwidth, not '{text}'.");
     }
 
     /// <summary>Configures the session from the shared options.</summary>
@@ -67,6 +97,10 @@ internal sealed class VideoGlobalOptions
             : result.GetValue(options.Verbose) ? Verbosity.Verbose
             : Verbosity.Normal;
         session.Configure(verbosity, result.GetValue(options.Limit));
+        if (result.GetValue(options.Variant) is { } variant)
+        {
+            session.UseVariant(ParseVariant(variant));
+        }
         session.ProgressSink ??= ProgressSink.Create(session, result.GetValue(options.Progress), result.GetValue(options.ProgressFormat));
     }
 }

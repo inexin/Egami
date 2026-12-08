@@ -4,7 +4,9 @@ black-box tool; its source is never read. The packed audio fixture is cut by thi
 segment given the ID3 PRIV timestamp draft-pantos-hls-rfc8216bis section 3.4 describes.
 
 Usage, from the repo root, with ffmpeg and ffprobe on the PATH:
-  python tools/video/make-hls-fixtures.py
+  python tools/video/make-hls-fixtures.py [fixture ...]
+
+Naming fixtures remakes only those; the fuzz seeds are remade from all of them either way.
 
 Each fixture is a folder holding a playlist the tests open (index.m3u8, or master.m3u8 for the multivariant one) and the
 fixture's name.json beside the folders. The JSON has one entry per media playlist read ("lanes"): its streams (ffprobe's codec
@@ -32,6 +34,9 @@ KEY = bytes(range(16))
 CLIPS = {
     # H.264 with B-frames and AAC LC in MPEG-TS segments of a second.
     "ts": (f"{V} {A} {X264} {AAC} {HLS} -hls_segment_filename seg%d.ts index.m3u8", "index.m3u8", ["index.m3u8"]),
+    # Ten one-second TS segments, which the tests serve over a fake HTTP server as a live playlist whose window slides.
+    "live": (V.replace("duration=3", "duration=10") + " " + A.replace("duration=3", "duration=10") + f" {X264} {AAC} {HLS} -hls_segment_filename seg%d.ts index.m3u8",
+             "index.m3u8", ["index.m3u8"]),
     # The same in fragmented MP4, with an EXT-X-MAP init section.
     "fmp4": (f"{V} {A} {X264} {AAC} {HLS} -hls_segment_type fmp4 -hls_fmp4_init_filename init.mp4 -hls_segment_filename seg%d.m4s index.m3u8",
              "index.m3u8", ["index.m3u8"]),
@@ -189,6 +194,8 @@ def main():
     fixtures["packed-aac"] = (None, "index.m3u8", ["index.m3u8"])
     fixtures["discontinuity"] = (None, "index.m3u8", ["index.m3u8"])
     for name, (args, playlist, lanes) in fixtures.items():
+        if len(sys.argv) > 1 and name not in sys.argv[1:]:
+            continue
         folder = os.path.join(OUT, name)
         if os.path.isdir(folder):
             shutil.rmtree(folder)

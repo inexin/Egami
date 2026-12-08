@@ -516,10 +516,7 @@ internal static class PictureCommands
     /// <summary>Writes the middle or last frame of each scene, seeking to it in a second pass.</summary>
     private static void WriteSceneFrames(VideoSession session, InputFile input, TrackSelection selection, IReadOnlyList<Scene> scenes, ScenePosition position, Action<int, Raster<Rgba8>> write)
     {
-        if (input.Path is null)
-        {
-            throw new UsageException($"--frame {position.ToString().ToLowerInvariant()} reads the file again to find each frame, so it needs a file, not standard input.");
-        }
+        MediaIO.LocalPath(input, $"--frame {position.ToString().ToLowerInvariant()}");
 
         using FrameSource source = FrameSource.Open(session, input, selection);
         foreach (SceneFrame found in SceneFrames.Read(source.Reader, scenes, position))
