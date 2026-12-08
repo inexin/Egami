@@ -36,8 +36,10 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
 #if !EGAMI_RELEASED_DEPENDENCIES
     private readonly bool _frameThreads;
     private readonly Queue<Pending> _pending = new();
+    private readonly Queue<int> _hiddenSent = new();
     private int _lastKeySent = -1;
     private bool _dropUntilKey;
+    private YuvRaster<byte>? _hiddenScratch;
 #endif
 
     public Vp8VideoDecoder(VideoTrackInfo track, VideoDecoderOptions options, MediaContext context)
@@ -186,6 +188,7 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
 
 #if !EGAMI_RELEASED_DEPENDENCIES
         _pending.Clear();
+        _hiddenSent.Clear();
         _dropUntilKey = false;
         _lastKeySent = -1;
 #endif
@@ -212,6 +215,9 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
         _video.Dispose();
         _alpha?.Dispose();
         _alphaScratch?.Dispose();
+#if !EGAMI_RELEASED_DEPENDENCIES
+        _hiddenScratch?.Dispose();
+#endif
         _diagnostics?.Dispose();
     }
 
@@ -306,6 +312,11 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
             // An alpha picture whose frame gives none is taken and dropped in its turn.
             _pending.Enqueue(new Pending(packet.Timestamp, packet.Duration, _packet, key, false, true, info, alphaInfo));
         }
+        else
+        {
+            // A hidden frame: damage found in it comes out before the pictures sent after it.
+            _hiddenSent.Enqueue(_packet);
+        }
 
         Collect();
     }
@@ -313,15 +324,36 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
     /// <summary>Takes the pictures that are decoded, in order, into the ready frames.</summary>
     private void Collect()
     {
-        while (_pending.TryPeek(out Pending next))
+        while (true)
         {
-            bool alphaShown = next.AlphaInfo is { IsShown: true };
-            if ((!next.Gray && !next.AlphaOnly && _video.NextFrame is null) || (alphaShown && _alpha!.NextFrame is null))
+            if (TakeHidden())
+            {
+                continue;
+            }
+
+            if (!_pending.TryPeek(out Pending next))
             {
                 return;
             }
 
+            bool alphaShown = next.AlphaInfo is { IsShown: true };
+            if ((!next.Gray && !next.AlphaOnly && _video.NextFrame is not { IsShown: true }) || (alphaShown && _alpha!.NextFrame is not { IsShown: true }))
+            {
+                // Not decoded yet, or a damaged hidden frame came out meanwhile, which goes first.
+                if (_video.NextFrame is { IsShown: false } || _alpha?.NextFrame is { IsShown: false })
+                {
+                    continue;
+                }
+
+                return;
+            }
+
             _pending.Dequeue();
+            while (_hiddenSent.TryPeek(out int hidden) && hidden < next.Packet)
+            {
+                _hiddenSent.Dequeue();
+            }
+
             if (next.Gray || next.AlphaOnly)
             {
                 if (alphaShown)
@@ -387,6 +419,80 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
         }
     }
 
+    /// <summary>
+    /// Takes the damaged hidden frames (an alternate reference, say) that come out in their turn, before the pictures sent after
+    /// them, as without frame threads, where their Send throws or reports. In Throw mode the error is raised; in Skip mode the
+    /// frames after it are dropped up to the next keyframe; concealed ones are reported. Returns whether it took any.
+    /// </summary>
+    private bool TakeHidden()
+    {
+        bool took = false;
+        while (_video.NextFrame is { IsShown: false } || _alpha?.NextFrame is { IsShown: false })
+        {
+            took = true;
+
+            // The first hidden frame not yet passed, unless one before it in the same gap between pictures came out whole (VP8
+            // rarely sends two hidden frames in a row).
+            int packet = _hiddenSent.TryPeek(out int first) ? first : _packet;
+            CorruptDataException? error = null;
+            bool concealed = false;
+            if (_video.NextFrame is { IsShown: false })
+            {
+                _hiddenSent.TryDequeue(out _);
+                concealed |= TakeHidden(_video, ref error);
+            }
+
+            if (_alpha?.NextFrame is { IsShown: false })
+            {
+                concealed |= TakeHidden(_alpha, ref error);
+            }
+
+            if (error is not null)
+            {
+                // Every frame still to come out was sent after the broken one.
+                Report(DiagnosticLevel.Warning, "Vp8.CorruptFrame", $"Packet {packet} cannot be decoded ({error.Message}); frames up to the next keyframe are dropped.", packet);
+                bool keyToCome = false;
+                foreach (Pending pending in _pending)
+                {
+                    keyToCome |= pending.Key;
+                }
+
+                if (keyToCome)
+                {
+                    _dropUntilKey = true;
+                }
+                else
+                {
+                    DropAll();
+                }
+
+                return true;
+            }
+
+            if (concealed)
+            {
+                Report(DiagnosticLevel.Warning, "Vp8.CorruptFrame", $"Packet {packet} is damaged; what could not be read was filled from the previous frame.", packet);
+            }
+        }
+
+        return took;
+    }
+
+    /// <summary>Takes one damaged hidden frame from a decoder: whether it was concealed, or its error (thrown in Throw mode).</summary>
+    private bool TakeHidden(Vp8StreamDecoder decoder, ref CorruptDataException? error)
+    {
+        try
+        {
+            _hiddenScratch ??= YuvRaster.Create(16, 16, ChromaFormat.Yuv420, _yuvColor, context: _egami);
+            return decoder.TryReceiveFrame(_hiddenScratch, out Vp8FrameInfo info) && info.IsConcealed;
+        }
+        catch (CorruptDataException e) when (_errors != DecodeErrorMode.Throw)
+        {
+            error ??= e;
+            return false;
+        }
+    }
+
     /// <summary>Takes the alpha picture that goes with a frame; one that is another size is dropped and the frame shown opaque.</summary>
     private Vp8FrameInfo? ReceiveAlpha(Vp8FrameInfo shown)
     {
@@ -438,6 +544,7 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
     private void DropAll()
     {
         _pending.Clear();
+        _hiddenSent.Clear();
         _video.Reset();
         _alpha?.Reset();
         _dropUntilKey = false;

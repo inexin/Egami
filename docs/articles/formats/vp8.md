@@ -49,7 +49,9 @@ Up to 16 frames decode at once, fewer at large sizes so their extra buffers stay
 and `LowDelay` (or a `MaxFramesInFlight` of 1) decodes each frame in `Send` with its rows in a wavefront, as `Decode` does. A
 frame with several token partitions also decodes in a wavefront when that is faster than frame threads, at small thread counts.
 Broken modes and token data are concealed, or thrown, when the frame comes out of `TryReceiveFrame`; the frames before it are
-whole. Egami.Video's VP8 decoder uses frame threads unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1.
+whole. A broken hidden frame comes out in its turn too, with no picture: `NextFrame` says it is not shown, and
+`TryReceiveFrame` throws its error or says it was concealed. Until the next key frame, the frames after a broken one predict
+from it, where `Decode` keeps the references it had. Egami.Video's VP8 decoder uses frame threads unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1.
 `Decode` and `CopyFrameTo` cannot be mixed with `Send` and `TryReceiveFrame` on one decoder.
 
 ## Encoding

@@ -37,7 +37,7 @@ internal sealed partial class Vp8VideoDecoder
     /// <summary>Gets the most frames that were in flight at once, for tests.</summary>
     internal int PeakInFlight { get; private set; }
 
-    /// <summary>Gets how many shown frames wait for <see cref="TryReceive"/>.</summary>
+    /// <summary>Gets how many frames (hidden ones whose damage may throw included) wait for <see cref="TryReceive"/>.</summary>
     internal int Waiting => _queue.Count;
 
     /// <summary>Marks the decoder as used through <see cref="Decode"/>; the queued calls then throw.</summary>
@@ -216,6 +216,13 @@ internal sealed partial class Vp8VideoDecoder
             _queue.Enqueue(new Vp8QueuedFrame(frameShown, job, header, concealed));
             shown = true;
         }
+        else if (!job.IsDone || job.Damage is not null || job.Error is not null || job.Concealed)
+        {
+            // A hidden frame still decoding keeps its place, so damage in it comes out in stream order, thrown or concealed, as
+            // Decode throws or reports it in its turn; one that is done whole leaves nothing to take.
+            Hold(job.Target);
+            _queue.Enqueue(new Vp8QueuedFrame(job.Target, job, header, concealed, Hidden: true));
+        }
 
         return header;
     }
@@ -223,57 +230,83 @@ internal sealed partial class Vp8VideoDecoder
     /// <summary>
     /// Takes the next shown frame once it is decoded: its buffer (released with <see cref="Release(Vp8FrameBuffer)"/> after use),
     /// header and whether anything in it was concealed. With <paramref name="wait"/> it waits for the frame; otherwise it returns
-    /// false while the frame still decodes. A frame whose damage was not concealed throws and is dropped.
+    /// false while the frame still decodes. A frame whose damage was not concealed throws and is dropped; so does a hidden frame
+    /// in its turn, and a hidden frame whose damage was concealed comes out too (<see cref="Vp8QueuedFrame.Hidden"/>), with no
+    /// picture to show.
     /// </summary>
     internal bool TryReceive(bool wait, out Vp8FrameBuffer frame, out Vp8FrameHeader header, out bool concealed)
     {
         frame = null!;
         header = default;
         concealed = false;
-        if (!_queue.TryPeek(out Vp8QueuedFrame next))
+        while (true)
         {
-            return false;
-        }
-
-        if (!next.IsReady)
-        {
-            if (!wait)
+            SkipHidden();
+            if (!_queue.TryPeek(out Vp8QueuedFrame next))
             {
                 return false;
             }
 
-            next.Job?.WaitDone();
-            next.Frame.Progress?.WaitComplete();
-        }
+            if (!next.IsReady)
+            {
+                if (!wait)
+                {
+                    return false;
+                }
 
-        _queue.Dequeue();
-        RetireFinished();
-        if (next.Job is { } job && (job.Damage ?? job.Error) is { } error)
-        {
-            Release(next.Frame);
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
-        }
+                next.Job?.WaitDone();
+                next.Frame.Progress?.WaitComplete();
+                if (next.Hidden)
+                {
+                    continue;
+                }
+            }
 
-        frame = next.Frame;
-        header = next.Header;
-        concealed = next.Concealed || next.Job is { Concealed: true };
-        return true;
+            _queue.Dequeue();
+            RetireFinished();
+            if (next.Job is { } job && (job.Damage ?? job.Error) is { } error)
+            {
+                Release(next.Frame);
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+            }
+
+            frame = next.Frame;
+            header = next.Header;
+            concealed = next.Concealed || next.Job is { Concealed: true };
+            return true;
+        }
     }
 
-    /// <summary>Gets the next shown frame's header and size when it is decoded.</summary>
-    internal bool TryPeek(out Vp8FrameHeader header, out int width, out int height)
+    /// <summary>
+    /// Gets the next frame's header and size when it is decoded: a shown frame's, or a damaged hidden frame's
+    /// (<paramref name="hidden"/>), which <see cref="TryReceive"/> throws or gives with no picture to show.
+    /// </summary>
+    internal bool TryPeek(out Vp8FrameHeader header, out int width, out int height, out bool hidden)
     {
+        SkipHidden();
         if (_queue.TryPeek(out Vp8QueuedFrame next) && next.IsReady)
         {
             header = next.Header;
             width = next.Frame.Width;
             height = next.Frame.Height;
+            hidden = next.Hidden;
             return true;
         }
 
         header = default;
         width = height = 0;
+        hidden = false;
         return false;
+    }
+
+    /// <summary>Drops the hidden frames at the front of the queue that are done whole, with nothing concealed.</summary>
+    private void SkipHidden()
+    {
+        while (_queue.TryPeek(out Vp8QueuedFrame next) && next.Hidden && next.IsReady && next.Job is { Damage: null, Error: null, Concealed: false })
+        {
+            _queue.Dequeue();
+            Release(next.Frame);
+        }
     }
 
     /// <summary>Waits until every frame in flight is done.</summary>
@@ -500,8 +533,11 @@ internal sealed partial class Vp8VideoDecoder
         internal FrameProgress Progress { get; } = new();
     }
 
-    /// <summary>A shown frame waiting for <see cref="TryReceive"/>: its buffer, the job decoding it (none for a repeated frame) and its header.</summary>
-    private readonly record struct Vp8QueuedFrame(Vp8FrameBuffer Frame, Vp8FrameJob? Job, Vp8FrameHeader Header, bool Concealed)
+    /// <summary>
+    /// A frame waiting for <see cref="TryReceive"/>: its buffer, the job decoding it (none for a repeated frame) and its header; a
+    /// hidden frame waits only so that damage in it throws in its turn.
+    /// </summary>
+    private readonly record struct Vp8QueuedFrame(Vp8FrameBuffer Frame, Vp8FrameJob? Job, Vp8FrameHeader Header, bool Concealed, bool Hidden = false)
     {
         internal bool IsReady => (Job is null || Job.IsDone) && Frame.Progress is not { IsComplete: false };
     }

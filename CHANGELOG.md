@@ -160,7 +160,7 @@ Variable subsets.
   frame waits only for the rows of its references that its motion vectors reach and for the segment map of the frame before,
   so the pictures are the same as `Decode`'s, bit for bit, at any thread count. `Vp8DecoderOptions.LowDelay` and
   `MaxFramesInFlight` (up to 16 frames by default, buffers near 200 MB) bound it; broken modes and token data are concealed or
-  thrown when the frame comes out. A 1080p clip decodes about 6 times faster on 24 threads than on one (6.3 to 1.1 ms a frame),
+  thrown when the frame comes out, a hidden frame's in its turn too (`NextFrame` then says it is not shown). A 1080p clip decodes about 6 times faster on 24 threads than on one (6.3 to 1.1 ms a frame),
   for about 80 MB more peak memory. Without the options nothing changes: `Decode` is as before, and as fast. The idea follows
   FFmpeg's and libvpx's documented frame threads; no code of theirs was read. The shared frame-threading engine now compiles
   into core Egami, and Egami.Heic uses that copy.
@@ -1066,7 +1066,8 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 - **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
   Egami's new `Vp8StreamDecoder.Send` (WebM alpha included), unless `VideoDecoderOptions.LowDelay` is set or
   `MaxFramesInFlight` is 1. The frames are the same, bit for bit, and come out in the same order; damaged modes or token data
-  in Throw mode are raised when the frame comes out, and Skip drops the frames up to the next keyframe. 1080p decodes about 6
+  in Throw mode are raised when the frame comes out (a hidden frame's, such as an alternate reference, in its turn), and Skip
+  drops the frames up to the next keyframe. 1080p decodes about 6
   times faster on 24 threads than on one. Egami.Video built against the released Egami (`UseReleasedDependencies`) has no
   VP8 frame threads until it is packed on an Egami release that has `Vp8DecoderOptions`; until then it decodes each frame
   before `Send` returns, as before.

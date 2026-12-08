@@ -1,4 +1,5 @@
 using Egami.Pixels;
+using Egami.Video.Codecs;
 using Egami.Video.Containers;
 
 namespace Egami.Video.Tests.Codecs;
@@ -99,6 +100,99 @@ public class Vp8ErrorTests
         Assert.Equal([0, 40, 80, 120, 160], frames.Select(f => f.Index));
     }
 
+    /// <summary>
+    /// A hidden frame (v0-altref's second alternate reference, packet 17) whose token data runs out, with the clip's keyframe again
+    /// three packets later: with frame threads its error comes out in its turn, after the pictures sent before it, so Throw raises
+    /// it there, Skip drops the frames up to the keyframe and Conceal fills it, as without frame threads, on any number of threads.
+    /// </summary>
+    [Theory]
+    [InlineData(DecodeErrorMode.Throw)]
+    [InlineData(DecodeErrorMode.Skip)]
+    [InlineData(DecodeErrorMode.Conceal)]
+    public void ABrokenHiddenFrameIsHandledTheSameOnAnyNumberOfThreads(DecodeErrorMode mode)
+    {
+        byte[] file = Build(
+            packets =>
+            {
+                Assert.Equal(0, packets[17][0] & 0x10); // packet 17 is hidden (its show_frame bit is clear)
+                packets.Insert(20, packets[0]);
+                packets[17] = packets[17][..(packets[17].Length / 3)];
+            },
+            "v0-altref");
+        Outcome inline = Decode(file, mode, 1, lowDelay: false);
+        foreach ((int threads, bool lowDelay) in (ReadOnlySpan<(int, bool)>)[(2, false), (8, false), (24, false), (8, true)])
+        {
+            Outcome threaded = Decode(file, mode, threads, lowDelay);
+            Assert.Equal(inline.Frames, threaded.Frames);
+            Assert.Equal(inline.Error, threaded.Error);
+            Assert.Equal(inline.Reported, threaded.Reported);
+        }
+
+        switch (mode)
+        {
+            case DecodeErrorMode.Throw:
+                Assert.True(inline.Error);
+                Assert.Equal(Enumerable.Range(0, 17).Where(i => i != 1), inline.Frames.Select(f => f.Index));
+                break;
+            case DecodeErrorMode.Skip:
+                // The frames after the keyframe copy were made for other references, so later ones may break too.
+                Assert.Equal(("Vp8.CorruptFrame", 17), inline.Reported[0]);
+                Assert.DoesNotContain(inline.Frames, f => f.Index is 18 or 19);
+                Assert.Contains(inline.Frames, f => f.Index == 20);
+                break;
+            default:
+                Assert.Contains(("Vp8.CorruptFrame", 17), inline.Reported);
+                Assert.Contains(inline.Frames, f => f.Index == 18);
+                break;
+        }
+    }
+
+    /// <summary>Decodes a file packet by packet on <paramref name="threads"/> threads: its frames with their packet index, whether it threw, and what was reported.</summary>
+    private static Outcome Decode(byte[] file, DecodeErrorMode mode, int threads, bool lowDelay)
+    {
+        List<(string Id, int? Frame)> reported = [];
+        EgamiContext egami = EgamiContext.Default with { MaxParallelism = threads, Diagnostics = d => reported.Add((d.Id, d.Frame)) };
+        MediaContext context = MediaContext.Default with { Egami = egami };
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(file), context);
+        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, new VideoDecoderOptions { Errors = mode, LowDelay = lowDelay }, context);
+        Dictionary<MediaTime, int> packets = [];
+        List<(int Index, string Md5)> frames = [];
+        void Take()
+        {
+            while (decoder.TryReceive(out YuvVideoFrame? frame))
+            {
+                using (frame)
+                {
+                    frames.Add((packets[frame.Timestamp], Vp8Tests.Md5((YuvRaster<byte>)frame.Raster)));
+                }
+            }
+        }
+
+        try
+        {
+            for (int index = 0; demuxer.ReadPacket() is { } packet; index++)
+            {
+                using (packet)
+                {
+                    packets[packet.Timestamp] = index;
+                    decoder.Send(packet);
+                }
+
+                Take();
+            }
+
+            decoder.Flush();
+            Take();
+        }
+        catch (CorruptDataException) when (mode == DecodeErrorMode.Throw)
+        {
+            Take();
+            return new Outcome(frames, true, reported);
+        }
+
+        return new Outcome(frames, false, reported);
+    }
+
     private static YuvRaster<byte> Gray(int width, int height)
     {
         YuvRaster<byte> raster = YuvRaster.Create(width, height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
@@ -113,9 +207,9 @@ public class Vp8ErrorTests
         return raster;
     }
 
-    private static byte[] Build(Action<List<byte[]>> damage)
+    private static byte[] Build(Action<List<byte[]>> damage, string clip = Clip)
     {
-        string path = Corpus.Vp8PathOf(Clip + ".ivf");
+        string path = Corpus.Vp8PathOf(clip + ".ivf");
         List<byte[]> packets = [];
         TrackInfo track;
         using (IDemuxer demuxer = MediaFile.OpenDemuxer(path))
@@ -165,6 +259,9 @@ public class Vp8ErrorTests
         return (frames, reported);
     }
 }
+
+/// <summary>What decoding a file gave: its frames, whether it threw (Throw mode) and what was reported.</summary>
+internal sealed record Outcome(List<(int Index, string Md5)> Frames, bool Error, List<(string Id, int? Frame)> Reported);
 
 internal static class PipeExtensions
 {

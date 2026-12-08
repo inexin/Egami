@@ -63,13 +63,18 @@ public sealed class Vp8StreamDecoder : IDisposable
     internal int PeakInFlight => _video.PeakInFlight;
 
     /// <summary>Gets what the next picture <see cref="TryReceiveFrame"/> gives is, to size its raster, or null when there is none yet.</summary>
-    /// <remarks>With frame threads it is null while the next picture still decodes; <see cref="Flush"/> waits for it.</remarks>
+    /// <remarks>
+    /// With frame threads it is null while the next picture still decodes; <see cref="Flush"/> waits for it. A hidden frame whose
+    /// modes or token data are broken comes out in its turn too, with <see cref="Vp8FrameInfo.IsShown"/> false:
+    /// <see cref="TryReceiveFrame"/> then throws its error, or with <see cref="ConcealErrors"/> says it was concealed, and copies
+    /// nothing, as <see cref="Decode"/> throws or reports it for that frame.
+    /// </remarks>
     public Vp8FrameInfo? NextFrame
     {
         get
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _video.TryPeek(out Vp8FrameHeader header, out int width, out int height) ? new Vp8FrameInfo(header.KeyFrame, true, width, height, header.Version, false) : null;
+            return _video.TryPeek(out Vp8FrameHeader header, out int width, out int height, out bool hidden) ? new Vp8FrameInfo(header.KeyFrame, !hidden, width, height, header.Version, false) : null;
         }
     }
 
@@ -172,11 +177,16 @@ public sealed class Vp8StreamDecoder : IDisposable
     /// <summary>Copies the next shown picture, in the order the frames were sent, into <paramref name="destination"/>.</summary>
     /// <param name="destination">A 4:2:0 8-bit raster of the frame's size (<see cref="NextFrame"/>); its color is left as it is (VP8 is BT.601, limited range).</param>
     /// <param name="info">What the frame was.</param>
-    /// <returns>True when a picture was copied; false when none is ready (with frame threads, it may still be decoding).</returns>
+    /// <returns>
+    /// True when a picture was copied, or with frame threads when a hidden frame whose damage was concealed came out in its turn
+    /// (<paramref name="info"/> says it is not shown, and nothing is copied); false when none is ready (it may still be decoding).
+    /// </returns>
     /// <exception cref="ArgumentException"><paramref name="destination"/> is not 4:2:0 at the frame's size; the picture stays next.</exception>
     /// <exception cref="CorruptDataException">
     /// With frame threads, the frame's modes or token data are broken and <see cref="ConcealErrors"/> is false: the picture is
-    /// dropped, and the next call goes on with the one after it.
+    /// dropped, and the next call goes on with the one after it. A hidden frame's broken data throws the same way in its turn
+    /// (<see cref="NextFrame"/> is then not shown), with no picture. Until the next key frame the frames after either predict from
+    /// the broken frame, where <see cref="Decode"/> keeps the references it had: start again at a key frame.
     /// </exception>
     /// <exception cref="InvalidOperationException">The decoder is used through <see cref="Decode"/>.</exception>
     public bool TryReceiveFrame(YuvRaster<byte> destination, out Vp8FrameInfo info)
@@ -184,12 +194,12 @@ public sealed class Vp8StreamDecoder : IDisposable
         ArgumentNullException.ThrowIfNull(destination);
         ObjectDisposedException.ThrowIf(_disposed, this);
         info = default;
-        if (!_video.TryPeek(out _, out int width, out int height))
+        if (!_video.TryPeek(out _, out int width, out int height, out bool hidden))
         {
             return false;
         }
 
-        if (destination.ChromaFormat != ChromaFormat.Yuv420 || destination.Width != width || destination.Height != height)
+        if (!hidden && (destination.ChromaFormat != ChromaFormat.Yuv420 || destination.Width != width || destination.Height != height))
         {
             throw new ArgumentException($"The destination must be 4:2:0 at {width}×{height}; it is {destination.ChromaFormat} at {destination.Width}×{destination.Height}.", nameof(destination));
         }
@@ -201,14 +211,18 @@ public sealed class Vp8StreamDecoder : IDisposable
 
         try
         {
-            CopyPlanes(frame, destination);
+            if (!hidden)
+            {
+                CopyPlanes(frame, destination);
+            }
         }
         finally
         {
             _video.Release(frame);
         }
 
-        info = new Vp8FrameInfo(header.KeyFrame, true, frame.Width, frame.Height, header.Version, concealed);
+        // A damaged hidden frame comes out in its turn with no picture: thrown by TryReceive, or concealed.
+        info = new Vp8FrameInfo(header.KeyFrame, !hidden, frame.Width, frame.Height, header.Version, concealed);
         return true;
     }
 

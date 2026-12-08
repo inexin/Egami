@@ -53,8 +53,10 @@ public class Vp8
             while (decoder.NextFrame is { } next)
             {
                 picture ??= YuvRaster.Create(next.Width, next.Height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
-                decoder.TryReceiveFrame(picture, out _); // the pictures come out in the order the frames were sent
-                shown++;
+                if (decoder.TryReceiveFrame(picture, out Vp8FrameInfo info) && info.IsShown)
+                {
+                    shown++; // the pictures come out in the order the frames were sent; a damaged hidden frame has none
+                }
             }
         }
 
