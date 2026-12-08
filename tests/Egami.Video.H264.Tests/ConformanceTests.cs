@@ -108,6 +108,38 @@ public sealed class ConformanceTests
         Assert.Equal(expected, actual.Skip(2));
     }
 
+    [Fact]
+    public void ResetBetweenTwoFieldsKeepsNoBuffer()
+    {
+        // A seek after the first field of a field pair, on frame threads, again and again: the field that never gets its second
+        // must give its buffer back, so the buffers stay as many as one pair needs.
+        const string paff = "x/CVPA1_TOSHIBA_B/CVPA1_TOSHIBA_B.264";
+        Assert.SkipWhen(Root is null, "The conformance streams are not fetched (python tools/video/make-h264-conformance.py).");
+        byte[] data = File.ReadAllBytes(Path.Combine(Root!, paff));
+        MediaContext context = MediaContext.Default.WithH264() with { Egami = EgamiContext.Default with { MaxParallelism = 4 } };
+        using MemoryStream first = new(data);
+        using IDemuxer probe = H264Format.Instance.OpenDemuxer(first, MediaContext.Default, leaveOpen: true);
+        using IVideoDecoder decoder = H264Codec.Instance.CreateDecoder(probe.Info.VideoTrack!, null, context);
+        H264VideoDecoder h264 = Assert.IsType<H264VideoDecoder>(decoder);
+        int most = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            using MemoryStream input = new(data);
+            using IDemuxer demuxer = H264Format.Instance.OpenDemuxer(input, MediaContext.Default, leaveOpen: true);
+            for (int fields = 0; fields < 3 && demuxer.ReadPacket() is { } packet; fields++)
+            {
+                using (packet)
+                {
+                    decoder.Send(packet);
+                }
+            }
+
+            decoder.Reset();
+            most = i == 0 ? h264.FrameBuffers : most;
+            Assert.True(h264.FrameBuffers <= most, $"{h264.FrameBuffers} frame buffers after {i + 1} seeks, {most} after the first.");
+        }
+    }
+
     private static void Receive(IVideoDecoder decoder, List<string> hashes)
     {
         while (decoder.TryReceive(out YuvVideoFrame? frame))

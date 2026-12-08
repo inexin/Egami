@@ -162,22 +162,45 @@ internal sealed partial class H264SliceDecoder
         if (h.Mbaff)
         {
             StartMbaff(pic, mb, list0, list1, implicitWeights);
-            DecodeMbaffSlice(h, padded, length);
-            return;
         }
 
-        int mbAddr = h.FirstMb;
         _partialMb = -1;
         try
         {
-            DecodeSliceData(h, padded, length, mbAddr);
+            if (h.Mbaff)
+            {
+                DecodeMbaffSlice(h, padded, length);
+            }
+            else
+            {
+                DecodeSliceData(h, padded, length, h.FirstMb);
+            }
         }
-        catch (CorruptDataException) when (_partialMb >= 0 && _mb.Slice[_partialMb] == _slice)
+        catch (CorruptDataException) when (_partialMb >= 0)
         {
             // The macroblock that broke was marked as decoded before its samples were written: it counts as missing, so it is
-            // filled from the frame before like the rest, not left with whatever the buffer held.
-            _mb.Slice[_partialMb] = -1;
+            // filled from the frame before like the rest, not left with whatever the buffer held. In an MBAFF slice its pair
+            // does, as a field macroblock writes rows of both.
+            if (h.Mbaff)
+            {
+                int top = RasterOf(_partialMb & ~1);
+                UnmarkPartial(_real, top);
+                UnmarkPartial(_real, top + _sps.WidthInMbs);
+            }
+            else
+            {
+                UnmarkPartial(_mb, _partialMb);
+            }
+
             throw;
+        }
+    }
+
+    private void UnmarkPartial(H264MbState state, int mb)
+    {
+        if (state.Slice[mb] == _slice)
+        {
+            state.Slice[mb] = -1;
         }
     }
 
