@@ -55,6 +55,14 @@ public sealed class PrinterCapabilities
     /// <summary>Gets a value indicating whether the printer prints color; true by default.</summary>
     public bool SupportsColor { get; init; } = true;
 
+    /// <summary>
+    /// Gets a value indicating whether the printer draws as GDI+ draws antialiased on a bitmap, as an image printer does: shapes
+    /// antialiased whatever the smoothing mode, and text under the system default hint antialiased and placed by its design
+    /// advances; false by default, as GDI+ draws on a printer aliased, with text placed by its hinted advances. Egami's image
+    /// printer sets it.
+    /// </summary>
+    public bool Antialias { get; init; }
+
     /// <summary>Gets a value indicating whether the printer prints on both sides; false by default.</summary>
     public bool CanDuplex { get; init; }
 

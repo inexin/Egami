@@ -172,7 +172,7 @@ public class StandardPrintController : PrintController
         }
 
         _printer = printer;
-        _job = new PrintJob(document.DocumentName, settings.PrinterName, file, settings);
+        _job = new PrintJob(document.DocumentName, settings.PrinterName, file, settings, document.DefaultPageSettings);
         _writer = null;
         _pending = null;
     }

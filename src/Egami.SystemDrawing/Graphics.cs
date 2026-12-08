@@ -551,8 +551,8 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     /// <summary>The clip drawing is kept in, in device pixels: the clip together with the clip of every container around it.</summary>
     internal Path? EffectiveClip => State.OuterClip is not Path outer ? State.Clip : State.Clip is not Path clip ? outer : PixelScans.Snap(GdiPlusRegions.Combine(outer, clip, GdiPlusRegions.Intersect)!);
 
-    /// <summary>Gets a value indicating whether shapes are antialiased.</summary>
-    internal bool Smooth => State.Smoothing is SmoothingMode.HighQuality or SmoothingMode.AntiAlias;
+    /// <summary>Gets a value indicating whether shapes are antialiased: the smoothing mode asks for it, or the printer antialiases.</summary>
+    internal bool Smooth => State.Smoothing is SmoothingMode.HighQuality or SmoothingMode.AntiAlias || _recording is PageTarget { Antialias: true };
 
     /// <summary>Gets the blend mode for the compositing mode.</summary>
     internal BlendMode Blend => State.Compositing == CompositingMode.SourceCopy ? BlendMode.Source : BlendMode.SourceOver;

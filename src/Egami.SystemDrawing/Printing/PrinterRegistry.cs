@@ -16,6 +16,9 @@ public sealed class PrinterRegistry
     /// <summary>The name of Windows' PDF printer, which <see cref="AddPdf"/> registers.</summary>
     public const string PdfPrinterName = "Microsoft Print to PDF";
 
+    /// <summary>The name <see cref="AddImagePrinter"/> registers Egami's image printer under unless given another.</summary>
+    public const string ImagePrinterName = "Egami Image Printer";
+
     private readonly Lock _lock = new();
     private readonly List<Entry> _entries = [];
     private string? _default;
@@ -95,6 +98,34 @@ public sealed class PrinterRegistry
     /// <exception cref="ArgumentNullException">The opener is null.</exception>
     public void AddPdf(Func<PrintJob, PageWriter> open) => Add(PdfPrinterName, open, PrinterCapabilities.PdfPrinter, ".pdf");
 
+    /// <summary>
+    /// Registers Egami's image printer (<see cref="ImagePageWriter"/>) under a name, and for files ending in .png, .jpg, .jpeg,
+    /// .bmp, .tif, .tiff and .emf, so printing to such a file writes that format. It has Microsoft Print to PDF's paper sizes and the
+    /// options' resolution (300 DPI unless set), and draws pages antialiased, as System.Drawing draws a page on a bitmap of that
+    /// resolution with antialiased shapes and text (black and white thresholds the antialiased page). A job printed to the printer rather than to a file goes
+    /// to a file named after the document in the options' folder.
+    /// </summary>
+    /// <param name="name">The printer's name; <see cref="ImagePrinterName"/> by default.</param>
+    /// <param name="options">How pages are written, or <see langword="null"/> for the defaults: PNG, 300 DPI, color.</param>
+    /// <exception cref="ArgumentNullException">The name is null.</exception>
+    /// <exception cref="ArgumentException">The name is empty.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/SystemDrawingPackage.cs" region="image-printer"/>
+    /// </example>
+    public void AddImagePrinter(string name = ImagePrinterName, ImagePrinterOptions? options = null)
+    {
+        ImagePrinterOptions o = options ?? new ImagePrinterOptions();
+        PrinterCapabilities capabilities = new()
+        {
+            PaperSizes = PrinterCapabilities.PdfPrinter.PaperSizes,
+            Resolution = o.Resolution ?? 300,
+            SupportsColor = o.ColorMode == ImageColorMode.Color,
+            Collate = true,
+            Antialias = true,
+        };
+        Add(name, job => ImagePageWriter.ForJob(job, o), capabilities, ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".emf");
+    }
+
     /// <summary>Removes a printer; when it was the default, there is no default printer.</summary>
     /// <param name="name">The printer's name.</param>
     /// <returns><see langword="true"/> when the printer was registered.</returns>
@@ -162,8 +193,9 @@ public sealed class PrinterRegistry
 /// </example>
 public sealed class PrintJob
 {
-    internal PrintJob(string documentName, string printerName, string? fileName, PrinterSettings settings)
+    internal PrintJob(string documentName, string printerName, string? fileName, PrinterSettings settings, PageSettings pageSettings)
     {
+        PageSettings = pageSettings;
         DocumentName = documentName;
         PrinterName = printerName;
         FileName = fileName;
@@ -184,4 +216,7 @@ public sealed class PrintJob
 
     /// <summary>Gets the printer settings the document prints with.</summary>
     public PrinterSettings Settings { get; }
+
+    /// <summary>Gets the document's default page settings, from <see cref="PrintDocument.DefaultPageSettings"/>.</summary>
+    public PageSettings PageSettings { get; }
 }

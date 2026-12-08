@@ -66,7 +66,11 @@ internal sealed class PageTarget(Canvas canvas, SizeF size, float dpiX, float dp
     public PageTarget(Canvas canvas, PageGeometry page)
         : this(canvas, new SizeF(page.DeviceWidth, page.DeviceHeight), page.DpiX, page.DpiY)
     {
+        Antialias = page.Antialias;
     }
+
+    /// <summary>Gets a value indicating whether the printer draws antialiased, as <see cref="PrinterCapabilities.Antialias"/> says.</summary>
+    public bool Antialias { get; }
 
     /// <inheritdoc/>
     public override Canvas Canvas => canvas;
@@ -84,8 +88,9 @@ internal sealed class PageTarget(Canvas canvas, SizeF size, float dpiX, float dp
 /// <summary>A page's geometry on its printer: resolution, paper in device pixels, hard margins and orientation.</summary>
 internal sealed class PageGeometry
 {
-    private PageGeometry(float dpiX, float dpiY, int portraitWidth, int portraitHeight, float hardX, float hardY, bool landscape, Rectangle bounds, float paperWidth, float paperHeight)
+    private PageGeometry(float dpiX, float dpiY, int portraitWidth, int portraitHeight, float hardX, float hardY, bool landscape, Rectangle bounds, float paperWidth, float paperHeight, bool antialias)
     {
+        Antialias = antialias;
         DpiX = dpiX;
         DpiY = dpiY;
         PortraitWidth = portraitWidth;
@@ -118,6 +123,9 @@ internal sealed class PageGeometry
 
     /// <summary>Gets a value indicating whether the page is landscape.</summary>
     public bool Landscape { get; }
+
+    /// <summary>Gets a value indicating whether the printer draws antialiased, as <see cref="PrinterCapabilities.Antialias"/> says.</summary>
+    public bool Antialias { get; }
 
     /// <summary>Gets the page's bounds in hundredths of an inch, turned for landscape.</summary>
     public Rectangle Bounds { get; }
@@ -153,6 +161,6 @@ internal sealed class PageGeometry
         bool landscape = settings.Landscape;
         Rectangle bounds = landscape ? new Rectangle(0, 0, paper.Height, paper.Width) : new Rectangle(0, 0, paper.Width, paper.Height);
         float pw = (float)paper.WidthInches, ph = (float)paper.HeightInches;
-        return new PageGeometry(dpiX, dpiY, width, height, hardX, hardY, landscape, bounds, landscape ? ph : pw, landscape ? pw : ph);
+        return new PageGeometry(dpiX, dpiY, width, height, hardX, hardY, landscape, bounds, landscape ? ph : pw, landscape ? pw : ph, caps.Antialias);
     }
 }
