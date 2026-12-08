@@ -307,11 +307,13 @@ public sealed class ImagePageWriter : PageWriter
         _ => ".png",
     };
 
-    /// <summary>A document's name as a file name: characters a file name cannot hold become underscores.</summary>
+    /// <summary>
+    /// A document's name as a file name: characters a Windows file name cannot hold (control characters and &lt; &gt; : " / \ | ? *)
+    /// become underscores, on every OS, so the name is the same everywhere.
+    /// </summary>
     private static string FileName(string document)
     {
-        char[] invalid = System.IO.Path.GetInvalidFileNameChars();
-        string name = new([.. document.Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c)]);
+        string name = new([.. document.Select(c => c < 32 || "<>:\"/\\|?*".Contains(c, StringComparison.Ordinal) ? '_' : c)]);
         return name.Trim().Length == 0 ? "document" : name.Trim();
     }
 
