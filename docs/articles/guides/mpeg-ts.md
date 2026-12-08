@@ -38,12 +38,33 @@ their ISO 639 descriptor in `TrackInfo.Language`.
 | 0x03, 0x04 | MPEG audio layers I, II and III (`CodecIds.Mp1`, `Mp2`, `Mp3`) | One frame each |
 | 0x81, or 0x06 with the AC-3 descriptor or the "AC-3" registration | AC-3 (`CodecIds.Ac3`) | One frame each |
 | 0x06 with no descriptor naming it | AAC or AC-3 when its first bytes are their frames, as FFmpeg writes AAC in M2TS | As above |
+| 0x80 in Blu-ray streams | LPCM (`CodecIds.PcmBigEndian`) | One PES packet each, as big-endian PCM without its 4-byte header or padding channel, in WAVE channel order; decodes with the PCM decoder |
 
 The video track's size, bit depth, chroma format, colour, sample aspect ratio and frame rate come from the first sequence
 parameter set. Video keyframes are H.264 IDR pictures and pictures with a recovery point SEI, and HEVC IRAP pictures; the
-packets' random access indicator is not trusted. Other streams (MPEG-2 video, E-AC-3, DTS, subtitles, teletext and the like)
-are left out with a `ts-stream-unsupported` warning, and a stream that shows no header or timestamp within
-`MediaLimits.MaxHeaderBytes` with `ts-stream-skipped`.
+packets' random access indicator is not trusted.
+
+Streams Egami.Video has no decoder for are listed too and passed through byte for byte, so that `MediaFile.Remux` copies them:
+
+| Stream type | Codec | Packets |
+| --- | --- | --- |
+| 0x01, 0x02 | MPEG-1 and MPEG-2 video (`CodecIds.Mpeg1Video`, `Mpeg2Video`) | One picture each with the headers before it; keyframes are I pictures; size, frame rate and aspect ratio from the sequence header |
+| 0x87, or 0x06 with the E-AC-3 descriptor or "EAC3" registration; 0x84 and 0xA1 in Blu-ray streams | E-AC-3 (`CodecIds.EAc3`) | An independent frame and its dependent substreams each |
+| 0x82; 0x85, 0x86 and 0xA2 in Blu-ray streams; 0x06 with the DTS descriptor or a "DTS1" to "DTS3" registration | DTS (`CodecIds.Dts`) | A core frame and the extension substream after it each |
+| 0x83 | Dolby TrueHD (`CodecIds.TrueHd`) | One access unit each; keyframes are those with a major sync. The AC-3 that Blu-ray interleaves on the same PID (stream_id_extension 0x76) is left out |
+| 0x11 | AAC in LATM (`CodecIds.AacLatm`) | One LOAS frame each. Matroska has no id for it and refuses it |
+| 0x06 with the subtitling descriptor | DVB subtitles (`CodecIds.DvbSubtitle`) | The segments of one PES packet each; `TrackInfo.CodecPrivate` holds the page ids and subtitling type as Matroska stores them |
+| 0x06 with the teletext descriptor | DVB teletext (`CodecIds.Teletext`) | One PES data field each. Matroska has no id for it and refuses it |
+| 0x90 | Blu-ray PGS subtitles (`CodecIds.Pgs`) | One PES packet (a segment) each |
+
+Stream types 0x80 to 0x90 mean other things in ATSC streams (0x86 is SCTE-35 cues there), so their Blu-ray meanings are
+taken only in M2TS files and programs with the "HDMV" registration. SCTE-35, ID3 and other private data are left out with a
+`ts-stream-unsupported` warning, and a stream that shows no header or timestamp within `MediaLimits.MaxHeaderBytes` with
+`ts-stream-skipped`. Subtitle tracks are listed even when their first packet comes later than that.
+
+The tracks are fixed once the file is open. When the program map table changes mid-stream, a stream that keeps its PID and
+codec reads on (its codec data comes in its own headers), one that left gives no more packets and a new one is not read; a
+change other than a new version of the same streams is reported as `ts-pmt-changed`.
 
 ## Timestamps
 
@@ -56,9 +77,19 @@ starts in it; the frames after it are timed by their sample counts.
 
 ## Seeking and duration
 
-`Seek` reads forward from the start once, keeping the keyframes of the first video track (or the first track) it passes, and
-goes back to the last one at or before the time. Transport streams have no index, and the reader gives no duration
-(`MediaInfo.Duration` is null).
+Transport streams have no index. `Seek` bisects the file by the presentation times of the track asked for (the first video
+track by default; a subtitle track uses that one), then reads on from the place found until the track's decoding times pass
+the target, and goes to the last keyframe at or before it; when there is none in between it looks further back, twice as far
+each time. A time before the first keyframe goes to the start. The other tracks follow from the same place in the file. On a
+1 GB, 280-second file a seek takes about 13 ms (the median of 50; the most was 98 ms).
+
+Bisection needs times that rise through the file. Before the first seek the times are sampled at 16 places; when they fall
+somewhere (a splice, or an encoder restarted mid-file), seeking instead reads forward from the start, keeping the keyframes
+it passes, as far as each seek needs. A splice between two of the sampled places is not seen.
+
+`MediaInfo.Duration`, for a stream that can seek, is the last presentation time near the end of the file (and its packet's
+length) minus the first, over the program's streams; it counts 33-bit wraps once and does not see splices. A stream that cannot
+seek has no duration.
 
 ## Limits
 
@@ -68,6 +99,9 @@ allocates for each packet it gives out, never for each transport packet.
 
 ## Sources
 
-Written from ITU-T H.222.0 (transport stream packets, PSI sections and PES packets), ETSI EN 300 468 (the AC-3 descriptor),
-ATSC A/52 Annex A (AC-3 carriage) and the H.264 and H.265 parameter set syntax. The test clips were made with FFmpeg and checked
+Written from ITU-T H.222.0 (transport stream packets, PSI sections and PES packets), ETSI EN 300 468 (the AC-3, E-AC-3, DTS,
+subtitling and teletext descriptors), ETSI EN 300 743 (DVB subtitle PES packets), ATSC A/52 Annex A and E (AC-3 and E-AC-3 carriage
+and frames), ETSI TS 102 114 (DTS frames), ISO/IEC 14496-3 (LOAS and LATM), ISO/IEC 13818-2 (MPEG-2 video headers), the Matroska
+codec mappings, public descriptions of the Blu-ray LPCM header and of TrueHD access units, and the H.264 and H.265 parameter
+set syntax. Blu-ray LPCM's channel order was checked against FFmpeg's pcm_bluray output. The test clips were made with FFmpeg and checked
 against ffprobe's packets, with FFmpeg as a black box only.

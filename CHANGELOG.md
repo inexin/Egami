@@ -438,6 +438,14 @@ writers as printers.
   members throw `PlatformNotSupportedException` (EGSD0001).
 - A `HatchBrush` recorded into a metafile is an EMF+ hatch brush, which GDI+ draws at 8 pixels of whatever device plays it,
   where it was a pattern image before.
+- An image printer, which System.Drawing has not: `Printers.AddImagePrinter` adds "Egami Image Printer" (or a name of the
+  app's), and for .png, .jpg, .bmp, .tif and .emf files. `ImagePageWriter` writes a PNG, JPEG, BMP or EMF per page (numbered
+  past one page) or one multi-page TIFF, Group 4 in black and white, at a chosen resolution (300 DPI unless set) and in color,
+  gray or black and white (`ImagePrinterOptions`, `ImagePrintFormat`, `ImageColorMode`). Pages are drawn as System.Drawing
+  draws them on a bitmap of that resolution, antialiased (`PrinterCapabilities.Antialias`): against System.Drawing on 150 DPI
+  bitmaps their median SSIM is 0.985 (lowest 0.959), against the PDF printer's pages 0.825 (it places glyphs by GDI's own
+  widths), and a page takes 0.35 times as long as drawing it on a 150 DPI bitmap and saving a PNG.
+- `PrintJob.PageSettings` gives a writer the document's default page settings.
 
 ## Egami.Metafiles 1.1.0 (unreleased)
 
@@ -994,8 +1002,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
   audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
   in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
-  lost packet drops its PES packet with a `ts-continuity` warning. Seeking reads forward once; there is no duration yet, and
-  other stream types are left out for now. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+  lost packet drops its PES packet with a `ts-continuity` warning. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+- **MPEG-TS seeking and duration.** `Seek` bisects the file by the track's timestamps and reads on to the last keyframe at or
+  before the time (about 13 ms on a 1 GB file), falling back to reading forward where the timestamps fall at a splice;
+  `MediaInfo.Duration` comes from the last timestamps near the end of the file.
+- **MPEG-TS pass-through streams.** MPEG-1 and MPEG-2 video, E-AC-3, DTS, Dolby TrueHD, AAC in LATM, DVB subtitles, DVB teletext
+  and Blu-ray PGS are listed as tracks and copied byte for byte, with new `CodecIds` (`Mpeg1Video`, `Mpeg2Video`, `Dts`,
+  `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
+  refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
+  changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
 - **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
   presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
   bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions

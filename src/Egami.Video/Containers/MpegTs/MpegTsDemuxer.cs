@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Egami.Pixels;
+using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs.Aac;
 using Egami.Video.Audio.Codecs.Ac3;
 using Egami.Video.Audio.Codecs.Mp3;
@@ -34,6 +35,16 @@ internal sealed class MpegTsDemuxer : IDemuxer
     private readonly Queue<EncodedPacket> _ready = new();
     private readonly List<(long Time, long Position, TsClock.State Clock)> _keyframes = [];
     private TsStream? _seekStream;
+
+    // Seeking: whether reading goes on unbroken from the start (so keyframes go in the index), and the stream a seek looks
+    // through with the keyframes it found and the time past which it stops.
+    private bool _indexing = true;
+    private bool? _continuous;
+    private TsStream? _scanStream;
+    private readonly List<(long Time, long Position, TsClock.State Clock)> _scanFound = [];
+    private long _scanUntil;
+    private bool _scanDone;
+    private byte[]? _sampleBuffer;
     private long _windowStart;
     private int _at;
     private int _end;
@@ -52,9 +63,12 @@ internal sealed class MpegTsDemuxer : IDemuxer
     private readonly List<byte[]> _completed = [];
     private readonly List<(int Program, int Pid)> _programs = [];
     private readonly bool[] _patSections = new bool[256];
-    private readonly Dictionary<int, List<TsStreamEntry>> _pmts = [];
+    private readonly Dictionary<int, TsProgramMap> _pmts = [];
     private int _patLast = -1;
     private bool _patComplete;
+    private int _program = -1;
+    private int _pmtPid = -1;
+    private int _pmtVersion = -1;
 
     public MpegTsDemuxer(Stream stream, MediaContext context, bool leaveOpen, int? programNumber)
     {
@@ -81,6 +95,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
             Info = new MediaInfo
             {
                 FormatName = MpegTsFormat.Instance.Name,
+                Duration = CanSeek ? ReadDuration() : null,
                 Tracks = Tracks,
                 Tags = new Dictionary<string, string> { ["start_time"] = start.ToString("0.000000", CultureInfo.InvariantCulture) },
             };
@@ -124,6 +139,12 @@ internal sealed class MpegTsDemuxer : IDemuxer
         return _ready.Dequeue();
     }
 
+    /// <summary>
+    /// Seeks to the last keyframe of the track (the first video track by default) at or before <paramref name="time"/>, or the
+    /// first keyframe when the time is before it. The file is bisected by the track's timestamps, then read from the place found
+    /// until the track's decoding times pass the target; when the timestamps there do not rise with the position (a splice), the
+    /// keyframe index built by reading on from the start is used instead, read as far as it needs to be.
+    /// </summary>
     public void Seek(MediaTime time, int? trackNumber = null)
     {
         if (!CanSeek)
@@ -131,55 +152,349 @@ internal sealed class MpegTsDemuxer : IDemuxer
             throw new NotSupportedException("The stream cannot seek.");
         }
 
-        if (trackNumber is { } n && n != _seekStream?.Track?.Number)
+        TsStream stream = _seekStream!;
+        if (trackNumber is { } n)
         {
-            if (!_streams.Exists(s => s.Track!.Number == n))
+            stream = _streams.Find(s => s.Track!.Number == n) ?? throw new ArgumentException($"Track {n} is not in the file.", nameof(trackNumber));
+            if (stream.IsSubtitle)
             {
-                throw new ArgumentException($"Track {n} is not in the file.", nameof(trackNumber));
+                stream = _seekStream!; // subtitles may be minutes apart: the other tracks find the place
             }
         }
 
-        // Stage A keeps one index, of the first video track (or the first track): seeking on another track uses it too.
         long target = time.Rescale(TimeBase).Ticks + _origin;
-        while (!_indexComplete && (_keyframes.Count == 0 || _keyframes[^1].Time < target))
+        (long Time, long Position, TsClock.State Clock)? entry = null;
+        if (stream.FirstDts is { } first && target > stream.FirstTime)
         {
-            if (ReadPacket() is not { } skipped)
-            {
-                _indexComplete = true;
-                break;
-            }
-
-            skipped.Dispose();
+            _continuous ??= IsContinuous(stream, first);
+            entry = _continuous == true ? Bisect(stream, target, first) : null;
+        }
+        else if (stream.FirstTime is not null)
+        {
+            entry = (0, _dataStart, default);
         }
 
-        (long Time, long Position, TsClock.State Clock) entry = (0, _dataStart, default);
-        if (_keyframes.Count > 0)
-        {
-            entry = _keyframes[0];
-            foreach ((long Time, long Position, TsClock.State Clock) k in _keyframes)
-            {
-                if (k.Time <= target)
-                {
-                    entry = k;
-                }
-            }
-        }
+        bool indexing = entry is null || entry.Value.Position == _dataStart;
+        entry ??= FromIndex(target);
+        GoTo(entry.Value.Position, entry.Value.Clock, indexing);
+    }
 
-        MoveTo(entry.Position);
-        if (entry.Clock.Mapping is null)
+    /// <summary>Moves to a place to read on from, with the program clock as it was there, and forgets everything gathered.</summary>
+    private void GoTo(long position, TsClock.State clock, bool indexing)
+    {
+        MoveTo(position);
+        if (clock.Mapping is null)
         {
             _clock.Clear();
         }
         else
         {
-            _clock.Restore(entry.Clock);
+            _clock.Restore(clock);
         }
 
         DisposeReady();
         _ended = false;
+        _indexing = indexing;
         foreach (TsStream s in _streams)
         {
             s.Reset();
+        }
+    }
+
+    /// <summary>Finds the keyframe in the index built by reading on from the start, reading on from its last entry as far as needed.</summary>
+    private (long Time, long Position, TsClock.State Clock) FromIndex(long target)
+    {
+        if (!_indexComplete && (_keyframes.Count == 0 || _keyframes[^1].Time < target))
+        {
+            (long Time, long Position, TsClock.State Clock) last = _keyframes.Count > 0 ? _keyframes[^1] : (0, _dataStart, default);
+            GoTo(last.Position, last.Clock, indexing: true);
+            while (_keyframes.Count == 0 || _keyframes[^1].Time < target)
+            {
+                if (ReadPacket() is not { } skipped)
+                {
+                    _indexComplete = true;
+                    break;
+                }
+
+                skipped.Dispose();
+            }
+        }
+
+        (long Time, long Position, TsClock.State Clock) entry = (0, _dataStart, default);
+        foreach ((long Time, long Position, TsClock.State Clock) k in _keyframes)
+        {
+            if (k.Time > target)
+            {
+                break;
+            }
+
+            entry = k;
+        }
+
+        return entry;
+    }
+
+    /// <summary>
+    /// Bisects the file for the last PES packet of the stream whose decoding time is at or before the target, then reads on from it
+    /// to the last keyframe at or before the target. When there is none between, it looks further back, twice as far each time.
+    /// Returns null when the timestamps do not rise with the position.
+    /// </summary>
+    private (long Time, long Position, TsClock.State Clock)? Bisect(TsStream stream, long target, (long Raw, long Placed) first)
+    {
+        long back = TicksPerSecond;
+        long goal = target;
+        while (true)
+        {
+            if (FindPes(stream, goal, first) is not { } found)
+            {
+                return null;
+            }
+
+            if (Scan(stream, found.Position, found.Raw, found.Placed, target) is { } keyframe)
+            {
+                return keyframe;
+            }
+
+            if (found.Position <= _dataStart)
+            {
+                return (0, _dataStart, default);
+            }
+
+            goal = found.Placed - back;
+            back *= 2;
+        }
+    }
+
+    /// <summary>
+    /// Tells whether the stream's timestamps rise through the file, by sampling them at 16 places: a splice or a restarted encoder
+    /// makes them fall somewhere, and then bisection cannot find a time.
+    /// </summary>
+    private bool IsContinuous(TsStream stream, (long Raw, long Placed) first)
+    {
+        const long Wrap = 1L << 33;
+        long last = first.Placed;
+        long length = _input.Length - _dataStart;
+        for (int i = 1; i < 16; i++)
+        {
+            if (Sample(stream.Pid, _dataStart + (length * i / 16), _input.Length) is { } sample)
+            {
+                long placed = first.Placed + ((sample.Raw - first.Raw) & (Wrap - 1));
+                if (placed < last)
+                {
+                    return false;
+                }
+
+                last = placed;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Finds by bisection the last PES packet of the stream with a decoding time at or before <paramref name="goal"/>.</summary>
+    private (long Position, long Raw, long Placed)? FindPes(TsStream stream, long goal, (long Raw, long Placed) first)
+    {
+        const long Wrap = 1L << 33;
+        long lo = _dataStart, hi = _input.Length;
+        long loPlaced = first.Placed, loRaw = first.Raw;
+        if (goal <= first.Placed)
+        {
+            return (_dataStart, first.Raw, first.Placed);
+        }
+
+        while (hi - lo > 64 * _spacing)
+        {
+            long mid = lo + ((hi - lo) / 2);
+            if (Sample(stream.Pid, mid, hi) is not { } sample)
+            {
+                hi = mid;
+                continue;
+            }
+
+            long placed = first.Placed + ((sample.Raw - first.Raw) & (Wrap - 1));
+            if (placed < loPlaced)
+            {
+                return null; // a splice or a reordering that the times alone cannot place
+            }
+
+            if (placed <= goal)
+            {
+                (lo, loRaw, loPlaced) = (sample.Position, sample.Raw, placed);
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return (lo, loRaw, loPlaced);
+    }
+
+    /// <summary>
+    /// Reads from a PES packet of the stream whose raw decoding time is known to belong at <paramref name="placed"/>, until the
+    /// stream's decoding times pass the target; returns the last keyframe at or before it, or null when there was none.
+    /// </summary>
+    private (long Time, long Position, TsClock.State Clock)? Scan(TsStream stream, long position, long raw, long placed, long target)
+    {
+        GoTo(position, default, indexing: false);
+        if (position > _dataStart)
+        {
+            _clock.Anchor(raw, placed); // from the start, the clock starts as it did on opening
+        }
+
+        _scanStream = stream;
+        _scanUntil = target;
+        _scanDone = false;
+        _scanFound.Clear();
+        try
+        {
+            while (!_scanDone && ReadPacket() is { } packet)
+            {
+                packet.Dispose();
+            }
+        }
+        finally
+        {
+            _scanStream = null;
+        }
+
+        (long Time, long Position, TsClock.State Clock)? best = null;
+        foreach ((long Time, long Position, TsClock.State Clock) k in _scanFound)
+        {
+            if (k.Time <= target && (best is null || k.Time >= best.Value.Time))
+            {
+                best = k;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Reads the raw decoding time of the first PES packet of a PID that starts at or after <paramref name="from"/> and before
+    /// <paramref name="limit"/>, without disturbing the reader; null when there is none in the 4 MB looked at.
+    /// </summary>
+    private (long Position, long Raw, long Pts)? Sample(int pid, long from, long limit)
+    {
+        byte[] buffer = _sampleBuffer ??= new byte[64 * 1024];
+        long end = Math.Min(limit, from + (4L << 20));
+        long at = from;
+        int aligned = -1;
+        while (at < end)
+        {
+            _input.Seek(at);
+            int length = 0;
+            while (length < buffer.Length)
+            {
+                int read = _input.Read(buffer.AsSpan(length));
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                length += read;
+            }
+
+            if (aligned < 0)
+            {
+                // Find the packets' rhythm: a sync byte that repeats at the spacing.
+                for (int o = 0; o < _spacing && aligned < 0; o++)
+                {
+                    if (TsSync.Repeats(buffer.AsSpan(o + _syncOffset, Math.Max(0, length - o - _syncOffset)), 0, _spacing, Math.Min(3, Math.Max(1, (length - o - _syncOffset) / _spacing))))
+                    {
+                        aligned = o;
+                    }
+                }
+
+                if (aligned < 0)
+                {
+                    return null;
+                }
+            }
+
+            int p = aligned;
+            for (; p + _spacing <= length && at + p < end; p += _spacing)
+            {
+                ReadOnlySpan<byte> packet = buffer.AsSpan(p + _syncOffset, TsSync.PacketBytes);
+                if (packet[0] != TsSync.SyncByte || (packet[1] & 0x40) == 0 || (((packet[1] & 0x1F) << 8) | packet[2]) != pid || (packet[3] & 0x10) == 0)
+                {
+                    continue;
+                }
+
+                int start = (packet[3] & 0x20) != 0 ? 5 + packet[4] : 4;
+                if (start + 19 > packet.Length)
+                {
+                    continue;
+                }
+
+                ReadOnlySpan<byte> pes = packet[start..];
+                if (pes[0] != 0 || pes[1] != 0 || pes[2] != 1 || (pes[7] >> 6) < 2)
+                {
+                    continue;
+                }
+
+                long pts = ReadTimestamp(pes[9..]);
+                return (at + p, (pes[7] >> 6) == 3 ? ReadTimestamp(pes[14..]) : pts, pts);
+            }
+
+            if (length < buffer.Length)
+            {
+                break;
+            }
+
+            at += p;
+            aligned = 0;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Works out the duration from the last presentation times near the end of the file: up to 1 MB is read back, then 8 MB.
+    /// The times are placed after each stream's first, across one wrap; splices in between are not seen.
+    /// </summary>
+    private MediaTime? ReadDuration()
+    {
+        const long Wrap = 1L << 33;
+        long saved = _input.Position;
+        try
+        {
+            foreach (long span in (ReadOnlySpan<long>)[1L << 20, 8L << 20])
+            {
+                long end = 0;
+                foreach (TsStream s in _streams)
+                {
+                    if (s.FirstDts is not { } first || s.IsSubtitle)
+                    {
+                        continue;
+                    }
+
+                    long from = Math.Max(_dataStart, _input.Length - span);
+                    while (Sample(s.Pid, from, _input.Length) is { } found)
+                    {
+                        // The PTS placed beside its DTS, as the reader places it: B-frames may show after the last decoded.
+                        long placed = first.Placed + ((found.Raw - first.Raw) & (Wrap - 1));
+                        end = Math.Max(end, TsClock.Beside(found.Pts, found.Raw, placed) + s.FrameTicks);
+                        from = found.Position + _spacing;
+                    }
+                }
+
+                if (end > 0)
+                {
+                    return new MediaTime(end - _origin, TimeBase);
+                }
+
+                if (_input.Length - span <= _dataStart)
+                {
+                    break;
+                }
+            }
+
+            return null;
+        }
+        finally
+        {
+            _input.Seek(saved);
         }
     }
 
@@ -230,7 +545,8 @@ internal sealed class MpegTsDemuxer : IDemuxer
                 }
             }
 
-            if (program is not null && (!more || _streams.TrueForAll(s => s.Ready || _byPid[s.Pid] != s)))
+            // Subtitles may not show for minutes, so they count as ready, but some stream must have given the first timestamp.
+            if (program is not null && (!more || (_streams.TrueForAll(s => s.Ready || _byPid[s.Pid] != s) && _streams.Exists(s => s.FirstTime is not null))))
             {
                 break;
             }
@@ -259,7 +575,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
         foreach ((int number, _) in _programs)
         {
-            if (!_pmts.TryGetValue(number, out List<TsStreamEntry>? entries))
+            if (!_pmts.TryGetValue(number, out TsProgramMap? map))
             {
                 if (!last)
                 {
@@ -269,7 +585,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
                 continue;
             }
 
-            if (entries.Exists(e => IsVideoType(e.StreamType)))
+            if (map.Streams.Exists(e => IsVideoType(e.StreamType)))
             {
                 return number;
             }
@@ -291,19 +607,16 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
     private void AddStreams(int program)
     {
-        foreach (TsStreamEntry entry in _pmts[program])
+        TsProgramMap map = _pmts[program];
+        _program = program;
+        _pmtPid = _programs.Find(p => p.Program == program).Pid;
+        _pmtVersion = map.Version;
+
+        // Blu-ray's stream types 0x80 to 0x90 (LPCM, DTS, TrueHD, PGS) mean other things in ATSC streams, such as SCTE-35 (0x86).
+        bool bluRay = _spacing == 192 || map.Registration == TsTables.HdmvRegistration;
+        foreach (TsStreamEntry entry in map.Streams)
         {
-            TsCodec? codec = entry.StreamType switch
-            {
-                0x1B => TsCodec.H264,
-                0x24 => TsCodec.Hevc,
-                0x0F => TsCodec.Aac,
-                0x03 or 0x04 => TsCodec.MpegAudio,
-                0x81 => TsCodec.Ac3,
-                0x06 when entry.Ac3Descriptor || entry.Registration == TsTables.Ac3Registration => TsCodec.Ac3,
-                0x06 when !entry.Eac3Descriptor => TsCodec.Private,
-                _ => null,
-            };
+            TsCodec? codec = CodecOf(entry, bluRay);
             if (codec is not { } c)
             {
                 Warn("ts-stream-unsupported", $"Stream type 0x{entry.StreamType:X2} on PID {entry.Pid} is not read.");
@@ -315,7 +628,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
                 continue;
             }
 
-            TsStream stream = new(entry.Pid, c, entry.Language, _streams.Count + 1, _streams.Count);
+            TsStream stream = new(entry.Pid, c, entry.Language, _streams.Count + 1, _streams.Count) { Subtitling = entry.Subtitling };
             _streams.Add(stream);
             _byPid[entry.Pid] = stream;
         }
@@ -332,6 +645,33 @@ internal sealed class MpegTsDemuxer : IDemuxer
             throw new UnsupportedFormatException($"Program {program} of the transport stream has no stream Egami.Video reads.");
         }
     }
+
+    /// <summary>Gets the codec of a program map table entry, or null for a stream that is not read.</summary>
+    private static TsCodec? CodecOf(TsStreamEntry entry, bool bluRay) => entry.StreamType switch
+    {
+        0x01 => TsCodec.Mpeg1Video,
+        0x02 => TsCodec.Mpeg2Video,
+        0x1B => TsCodec.H264,
+        0x24 => TsCodec.Hevc,
+        0x0F => TsCodec.Aac,
+        0x11 => TsCodec.AacLatm,
+        0x03 or 0x04 => TsCodec.MpegAudio,
+        0x81 => TsCodec.Ac3,
+        0x87 => TsCodec.Eac3,
+        0x84 or 0xA1 when bluRay => TsCodec.Eac3,
+        0x82 => TsCodec.Dts,
+        0x85 or 0x86 or 0xA2 when bluRay => TsCodec.Dts,
+        0x83 => TsCodec.TrueHd,
+        0x80 when bluRay => TsCodec.Lpcm,
+        0x90 => TsCodec.Pgs,
+        0x06 when entry.Ac3Descriptor || entry.Registration == TsTables.Ac3Registration => TsCodec.Ac3,
+        0x06 when entry.Eac3Descriptor || entry.Registration == TsTables.Eac3Registration => TsCodec.Eac3,
+        0x06 when entry.DtsDescriptor || TsTables.IsDtsRegistration(entry.Registration) => TsCodec.Dts,
+        0x06 when entry.Subtitling is not null => TsCodec.DvbSubtitle,
+        0x06 when entry.Teletext => TsCodec.Teletext,
+        0x06 when entry.Registration == 0 => TsCodec.Private,
+        _ => null,
+    };
 
     private void HandleSection(int pid, ReadOnlySpan<byte> payload, bool unitStart)
     {
@@ -377,13 +717,60 @@ internal sealed class MpegTsDemuxer : IDemuxer
             }
             else
             {
-                List<TsStreamEntry> entries = [];
-                if (TsTables.TryReadPmt(section, _context.Limits.MaxTracks, out int program, entries) && !_pmts.ContainsKey(program)
-                    && _programs.Exists(p => p.Program == program && p.Pid == pid))
+                if (!TsTables.TryReadPmt(section, _context.Limits.MaxTracks, out int program, out TsProgramMap? map))
                 {
-                    _pmts[program] = entries;
+                    continue;
+                }
+
+                if (_program >= 0)
+                {
+                    if (program == _program && map!.Version != _pmtVersion)
+                    {
+                        ProgramChanged(map);
+                    }
+                }
+                else if (!_pmts.ContainsKey(program) && _programs.Exists(p => p.Program == program && p.Pid == pid))
+                {
+                    _pmts[program] = map!;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Takes in a new version of the program's map table, read mid-stream. The tracks stay as they are: a stream that keeps its
+    /// PID and codec reads on (its codec data comes in its own headers), one that left gives no more packets, and a new one is
+    /// not read. Anything but a same-codec update is warned about.
+    /// </summary>
+    private void ProgramChanged(TsProgramMap map)
+    {
+        _pmtVersion = map.Version;
+        bool bluRay = _spacing == 192 || map.Registration == TsTables.HdmvRegistration;
+        List<string> changes = [];
+        foreach (TsStream s in _streams)
+        {
+            TsStreamEntry? entry = map.Streams.Find(e => e.Pid == s.Pid);
+            if (entry is null)
+            {
+                changes.Add($"PID {s.Pid} left");
+            }
+            else if (CodecOf(entry, bluRay) is not { } c || (c != s.Codec && !(s.Codec is TsCodec.Aac or TsCodec.Ac3 && c == TsCodec.Private)))
+            {
+                changes.Add($"PID {s.Pid} changed to stream type 0x{entry.StreamType:X2}");
+            }
+        }
+
+        foreach (TsStreamEntry entry in map.Streams)
+        {
+            if (!_streams.Exists(s => s.Pid == entry.Pid) && CodecOf(entry, bluRay) is not null)
+            {
+                changes.Add($"PID {entry.Pid} (stream type 0x{entry.StreamType:X2}) was added");
+            }
+        }
+
+        if (changes.Count > 0)
+        {
+            Warn("ts-pmt-changed", $"The program map table changed to version {map.Version} ({string.Join(", ", changes)}); the tracks stay as they were.");
         }
     }
 
@@ -400,7 +787,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
             }
             else if (s.Codec == TsCodec.Private)
             {
-                Warn("ts-stream-unsupported", $"The private stream (type 0x06) on PID {s.Pid} is not AAC or AC-3, and is not read.");
+                Warn("ts-stream-unsupported", $"The private stream (type 0x06) on PID {s.Pid} has no descriptor that names it and is not AAC or AC-3; it is not read.");
                 _byPid[s.Pid] = null;
             }
             else
@@ -416,7 +803,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
             throw new UnsupportedFormatException("No stream of the transport stream's program could be read.");
         }
 
-        _origin = kept.Min(s => s.FirstTime!.Value);
+        _origin = kept.Where(s => s.FirstTime is not null).Select(s => s.FirstTime!.Value).DefaultIfEmpty(0).Min();
         Dictionary<int, int> numbers = [];
         for (int i = 0; i < kept.Count; i++)
         {
@@ -504,6 +891,52 @@ internal sealed class MpegTsDemuxer : IDemuxer
                     Language = s.Language,
                     SampleRate = mpeg.SampleRate,
                     Channels = mpeg.Channels,
+                };
+            case TsCodec.Mpeg1Video or TsCodec.Mpeg2Video:
+                TsVideoHeaders.Sequence m = s.Sequence!.Value;
+                return new VideoTrackInfo
+                {
+                    Number = s.TrackNumber,
+                    Kind = TrackKind.Video,
+                    CodecId = s.Codec == TsCodec.Mpeg1Video ? CodecIds.Mpeg1Video : CodecIds.Mpeg2Video,
+                    TimeBase = TimeBase,
+                    Language = s.Language,
+                    Width = m.Width,
+                    Height = m.Height,
+                    FrameRate = m.FrameRate,
+                    BitDepth = 8,
+                    ChromaFormat = m.ChromaFormatIdc switch { 2 => ChromaFormat.Yuv422, 3 => ChromaFormat.Yuv444, _ => ChromaFormat.Yuv420 },
+                    PixelAspectRatio = m.AspectRatio,
+                };
+            case TsCodec.Eac3 or TsCodec.Dts or TsCodec.TrueHd or TsCodec.AacLatm or TsCodec.Lpcm:
+                return new AudioTrackInfo
+                {
+                    Number = s.TrackNumber,
+                    Kind = TrackKind.Audio,
+                    CodecId = s.Codec switch
+                    {
+                        TsCodec.Eac3 => CodecIds.EAc3,
+                        TsCodec.Dts => CodecIds.Dts,
+                        TsCodec.TrueHd => CodecIds.TrueHd,
+                        TsCodec.AacLatm => CodecIds.AacLatm,
+                        _ => CodecIds.PcmBigEndian,
+                    },
+                    TimeBase = TimeBase,
+                    Language = s.Language,
+                    SampleRate = s.AudioRate,
+                    Channels = s.AudioChannels,
+                    Layout = s.AudioLayout,
+                    BitsPerSample = s.Codec == TsCodec.Lpcm ? s.AudioBits : 0,
+                };
+            case TsCodec.DvbSubtitle or TsCodec.Teletext or TsCodec.Pgs:
+                return new TrackInfo
+                {
+                    Number = s.TrackNumber,
+                    Kind = TrackKind.Subtitle,
+                    CodecId = s.Codec switch { TsCodec.DvbSubtitle => CodecIds.DvbSubtitle, TsCodec.Teletext => CodecIds.Teletext, _ => CodecIds.Pgs },
+                    CodecPrivate = s.Codec == TsCodec.DvbSubtitle && s.Subtitling is { } subtitling ? subtitling : ReadOnlyMemory<byte>.Empty,
+                    TimeBase = TimeBase,
+                    Language = s.Language,
                 };
             default:
                 Ac3Header ac3 = s.Ac3!.Value;
@@ -686,7 +1119,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
         TsStream? stream = _byPid[pid];
         if (stream is null)
         {
-            if (_probing)
+            if (_probing || pid == _pmtPid)
             {
                 HandleSection(pid, payload, unitStart);
             }
@@ -756,6 +1189,11 @@ internal sealed class MpegTsDemuxer : IDemuxer
             return;
         }
 
+        if (s.SkipPes && !s.InHeader)
+        {
+            return;
+        }
+
         if (s.InHeader)
         {
             while (s.HeaderLength < s.HeaderNeeded && payload.Length > 0)
@@ -784,6 +1222,11 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
             s.InHeader = false;
             StartPes(s);
+            if (s.SkipPes)
+            {
+                return;
+            }
+
             if (s.HeaderLength > s.HeaderNeeded)
             {
                 // A header without the optional fields: the three bytes read past it are payload.
@@ -811,7 +1254,14 @@ internal sealed class MpegTsDemuxer : IDemuxer
             s.Append(payload);
         }
 
-        if (!s.IsVideo && (s.PesRemaining == 0 || s.Length >= 1 << 16))
+        if (s.IsPerPes)
+        {
+            if (s.PesRemaining == 0)
+            {
+                EmitPes(s);
+            }
+        }
+        else if (!s.IsVideo && (s.PesRemaining == 0 || s.Length >= 1 << 16))
         {
             DrainAudio(s, final: false);
         }
@@ -822,6 +1272,17 @@ internal sealed class MpegTsDemuxer : IDemuxer
         ReadOnlySpan<byte> h = s.Header;
         int pesLength = (h[4] << 8) | h[5];
         s.PesRemaining = pesLength == 0 ? -1 : Math.Max(0, pesLength - (s.HeaderNeeded - 6));
+        if (s.IsPerPes)
+        {
+            EmitPes(s);
+        }
+
+        s.SkipPes = s.Codec == TsCodec.TrueHd && StreamIdExtension(h[..s.HeaderNeeded]) == 0x76;
+        if (s.SkipPes)
+        {
+            return; // the AC-3 that Blu-ray interleaves with TrueHD on the same PID
+        }
+
         long? pts = null, dts = null;
         if (s.HeaderNeeded > 9)
         {
@@ -839,15 +1300,30 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
                 dts = placed;
                 pts = TsClock.Beside(rawPts, rawDts, placed);
+                if (s == _scanStream && placed > _scanUntil)
+                {
+                    _scanDone = true; // no later frame of the stream can show at or before the target
+                }
+
                 s.FirstTime ??= pts;
-                if (s == _seekStream && s.IsVideo)
+                s.FirstDts ??= (rawDts, placed);
+                if (IsIndexed(s) && s.IsVideo)
                 {
                     _clock.SaveInto(ref s.PesClock);
                 }
             }
         }
 
-        if (s.IsVideo)
+        if (s.IsPerPes)
+        {
+            s.PesTime = pts;
+            s.UnitPosition = s.PesPosition;
+            if (IsIndexed(s) && pts is { } at)
+            {
+                NoteKeyframe(s, at, s.PesPosition, _clock.Save());
+            }
+        }
+        else if (s.IsVideo)
         {
             if (pts is null && s.HasUnit)
             {
@@ -859,7 +1335,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
             s.UnitPts = pts;
             s.UnitDts = dts;
             s.UnitPosition = s.PesPosition;
-            if (s == _seekStream && pts is not null)
+            if (IsIndexed(s) && pts is not null)
             {
                 (s.UnitClock, s.PesClock) = (s.PesClock, s.UnitClock);
             }
@@ -869,9 +1345,45 @@ internal sealed class MpegTsDemuxer : IDemuxer
             DrainAudio(s, final: false);
             if (pts is { } time)
             {
-                s.AddAnchor(time, s.PesPosition, s == _seekStream ? _clock.Save() : default);
+                s.AddAnchor(time, s.PesPosition, IsIndexed(s) ? _clock.Save() : default);
             }
         }
+    }
+
+    /// <summary>Reads stream_id_extension from a PES header that has one (2.4.3.7, PES_extension_flag_2), or -1.</summary>
+    private static int StreamIdExtension(ReadOnlySpan<byte> h)
+    {
+        if (h.Length < 10 || h[3] != 0xFD || (h[7] & 1) == 0)
+        {
+            return -1;
+        }
+
+        int flags = h[7];
+        int at = 9 + ((flags >> 6) == 3 ? 10 : (flags >> 6) == 2 ? 5 : 0) + ((flags & 0x20) != 0 ? 6 : 0) + ((flags & 0x10) != 0 ? 3 : 0)
+            + ((flags & 0x08) != 0 ? 1 : 0) + ((flags & 0x04) != 0 ? 1 : 0) + ((flags & 0x02) != 0 ? 2 : 0);
+        if (at >= h.Length)
+        {
+            return -1;
+        }
+
+        int ext = h[at++];
+        if ((ext & 0x80) != 0)
+        {
+            at += 16; // PES_private_data
+        }
+
+        if ((ext & 0x40) != 0)
+        {
+            at += at < h.Length ? 1 + h[at] : 1; // pack_header_field
+        }
+
+        at += ((ext & 0x20) != 0 ? 2 : 0) + ((ext & 0x10) != 0 ? 2 : 0);
+        if ((ext & 0x01) == 0 || at + 1 >= h.Length)
+        {
+            return -1;
+        }
+
+        return (h[at + 1] & 0x80) == 0 ? h[at + 1] & 0x7F : -1;
     }
 
     /// <summary>Reads a 33-bit PTS or DTS from its five bytes (2.4.3.7).</summary>
@@ -891,6 +1403,10 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
                 s.HasUnit = false;
             }
+            else if (s.IsPerPes)
+            {
+                EmitPes(s);
+            }
             else
             {
                 DrainAudio(s, final: true);
@@ -908,7 +1424,10 @@ internal sealed class MpegTsDemuxer : IDemuxer
         }
 
         ReadOnlySpan<byte> data = s.Data.AsSpan(0, s.Length);
-        bool key = TsVideoHeaders.Scan(data, s.Codec == TsCodec.Hevc, s.Sequence is null, out TsVideoHeaders.Sequence? sequence);
+        TsVideoHeaders.Sequence? sequence;
+        bool key = s.Codec is TsCodec.H264 or TsCodec.Hevc
+            ? TsVideoHeaders.Scan(data, s.Codec == TsCodec.Hevc, s.Sequence is null, out sequence)
+            : TsFrames.ScanMpegVideo(data, s.Sequence is null, out sequence);
         s.Sequence ??= sequence;
         long frame = s.Sequence?.FrameRate is { } rate && rate.Numerator > 0 ? (long)Math.Round((double)TicksPerSecond * rate.Denominator / rate.Numerator) : 0;
         long dts = s.UnitDts ?? (s.LastDts is { } last ? last + frame : 0);
@@ -920,29 +1439,170 @@ internal sealed class MpegTsDemuxer : IDemuxer
         }
 
         s.LastDts = dts;
+        s.FrameTicks = frame;
         _clock.Extend(dts + frame);
         EncodedPacket packet = EncodedPacket.Rent(s.TrackNumber, s.Length, new MediaTime(pts - _origin, TimeBase));
         data.CopyTo(packet.GetWritableData().Span);
         packet.DecodeTimestamp = dts != pts ? new MediaTime(dts - _origin, TimeBase) : null;
         packet.Duration = frame > 0 ? new MediaTime(frame, TimeBase) : null;
         packet.IsKeyframe = key;
-        if (key && s == _seekStream && s.UnitPts is not null && (_keyframes.Count == 0 || _keyframes[^1].Time < pts))
+        if (key && s.UnitPts is not null && IsIndexed(s))
         {
-            AddKeyframe(pts, s.UnitPosition, TsClock.Copy(s.UnitClock));
+            NoteKeyframe(s, pts, s.UnitPosition, s.UnitClock);
         }
+
+        s.LastTime = pts;
 
         s.Length = 0;
         _ready.Enqueue(packet);
     }
 
-    private void AddKeyframe(long time, long position, TsClock.State clock)
+    /// <summary>Gets whether keyframes of the stream are noted: the seek stream's for the index, and the stream a seek looks through.</summary>
+    private bool IsIndexed(TsStream s) => s == _seekStream || s == _scanStream;
+
+    /// <summary>
+    /// Notes a keyframe (an audio frame with its own timestamp counts as one): in the index while reading on from the start,
+    /// and in the seek's list while a seek looks through the file.
+    /// </summary>
+    private void NoteKeyframe(TsStream s, long time, long position, TsClock.State clock)
     {
+        if (clock.Mapping is null)
+        {
+            return;
+        }
+
+        if (_scanStream is not null)
+        {
+            if (s == _scanStream)
+            {
+                _scanFound.Add((time, position, TsClock.Copy(clock)));
+            }
+
+            return;
+        }
+
+        if (s != _seekStream || !_indexing || (_keyframes.Count > 0 && _keyframes[^1].Time >= time))
+        {
+            return;
+        }
+
         if (_keyframes.Count >= _context.Limits.MaxIndexEntries)
         {
             throw new LimitExceededException("MaxIndexEntries", _context.Limits.MaxIndexEntries, _keyframes.Count + 1L);
         }
 
-        _keyframes.Add((time, position, clock));
+        _keyframes.Add((time, position, TsClock.Copy(clock)));
+    }
+
+    /// <summary>Gives the PES packet gathered so far as one packet: LPCM with its header and padding channel taken out, or subtitles.</summary>
+    private void EmitPes(TsStream s)
+    {
+        if (s.Length == 0 || _byPid[s.Pid] != s)
+        {
+            s.Length = 0;
+            return;
+        }
+
+        ReadOnlySpan<byte> data = s.Data.AsSpan(0, s.Length);
+        long time = s.PesTime ?? s.LastTime;
+        s.PesTime = null;
+        if (s.Codec == TsCodec.Lpcm)
+        {
+            EmitLpcm(s, data, time);
+            s.Length = 0;
+            return;
+        }
+
+        if (s.Codec == TsCodec.DvbSubtitle && data.Length >= 2 && data[0] == 0x20)
+        {
+            // PES_data_field (EN 300 743 7.1): data_identifier and subtitle_stream_id, the segments, then the 0xFF end marker.
+            // Matroska's blocks hold the segments only.
+            data = data[2..];
+            if (data.Length > 0 && data[^1] == 0xFF)
+            {
+                data = data[..^1];
+            }
+        }
+
+        if (s.FirstTime is null || data.Length == 0)
+        {
+            s.Length = 0;
+            return; // no time to give it yet
+        }
+
+        s.LastTime = time;
+        EncodedPacket packet = EncodedPacket.Rent(s.TrackNumber, data.Length, new MediaTime(time - _origin, TimeBase));
+        data.CopyTo(packet.GetWritableData().Span);
+        packet.IsKeyframe = true;
+        s.Length = 0;
+        _ready.Enqueue(packet);
+    }
+
+    /// <summary>Gives a Blu-ray LPCM PES packet as big-endian PCM in WAVE channel order, without its header and padding channel.</summary>
+    private void EmitLpcm(TsStream s, ReadOnlySpan<byte> data, long time)
+    {
+        if (!TsFrames.TryReadLpcm(data, out int coded, out int rate, out int bits, out ChannelLayout? layout, out byte[] order))
+        {
+            return;
+        }
+
+        if (s.AudioRate == 0)
+        {
+            (s.AudioRate, s.AudioChannels, s.AudioLayout, s.AudioBits, s.LpcmCoded, s.LpcmOrder) = (rate, order.Length, layout, bits, coded, order);
+        }
+        else if (rate != s.AudioRate || bits != s.AudioBits || coded != s.LpcmCoded || order.Length != s.AudioChannels)
+        {
+            return; // a change of format mid-track cannot be given on the same track
+        }
+
+        if (s.FirstTime is null)
+        {
+            return;
+        }
+
+        int bytes = bits / 8;
+        int frames = (data.Length - 4) / (coded * bytes);
+        int channels = order.Length;
+        EncodedPacket packet = EncodedPacket.Rent(s.TrackNumber, frames * channels * bytes, new MediaTime(time - _origin, TimeBase));
+        Span<byte> output = packet.GetWritableData().Span;
+        ReadOnlySpan<byte> samples = data[4..];
+        if (channels == coded && IsIdentity(order))
+        {
+            samples[..output.Length].CopyTo(output);
+        }
+        else
+        {
+            for (int f = 0; f < frames; f++)
+            {
+                ReadOnlySpan<byte> from = samples.Slice(f * coded * bytes, coded * bytes);
+                Span<byte> to = output.Slice(f * channels * bytes, channels * bytes);
+                for (int c = 0; c < channels; c++)
+                {
+                    from.Slice(order[c] * bytes, bytes).CopyTo(to[(c * bytes)..]);
+                }
+            }
+        }
+
+        long duration = (long)frames * TicksPerSecond / rate;
+        s.LastTime = time + duration;
+        s.FrameTicks = duration;
+        _clock.Extend(time + duration);
+        packet.Duration = new MediaTime(duration, TimeBase);
+        packet.IsKeyframe = true;
+        _ready.Enqueue(packet);
+    }
+
+    private static bool IsIdentity(byte[] order)
+    {
+        for (int i = 0; i < order.Length; i++)
+        {
+            if (order[i] != i)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Gives the whole audio frames gathered so far as packets, and keeps the rest.</summary>
@@ -968,10 +1628,11 @@ internal sealed class MpegTsDemuxer : IDemuxer
         }
         while (data.Length - at >= 8)
         {
-            if (!TryFrame(s, data[at..], out int frameBytes, out int skip, out int samples, out int rate))
+            if (!TryFrame(s, data[at..], final, out int frameBytes, out int skip, out int samples, out int rate))
             {
                 // Not a frame here: on to the next byte that could start one.
-                int next = data[(at + 1)..].IndexOf(s.Codec == TsCodec.Ac3 ? (byte)0x0B : (byte)0xFF);
+                byte sync = s.Codec switch { TsCodec.Ac3 or TsCodec.Eac3 => 0x0B, TsCodec.Dts => 0x7F, TsCodec.AacLatm => 0x56, _ => 0xFF };
+                int next = s.Codec == TsCodec.TrueHd ? -1 : data[(at + 1)..].IndexOf(sync);
                 at = next < 0 ? data.Length : at + 1 + next;
                 continue;
             }
@@ -994,11 +1655,59 @@ internal sealed class MpegTsDemuxer : IDemuxer
     }
 
     /// <summary>Reads the frame header at the start of <paramref name="data"/>, which must belong to the stream.</summary>
-    private bool TryFrame(TsStream s, ReadOnlySpan<byte> data, out int frameBytes, out int skip, out int samples, out int rate)
+    private bool TryFrame(TsStream s, ReadOnlySpan<byte> data, bool final, out int frameBytes, out int skip, out int samples, out int rate)
     {
         frameBytes = skip = samples = rate = 0;
         switch (s.Codec)
         {
+            case TsCodec.Eac3:
+                return TryEac3(s, data, final, out frameBytes, out samples, out rate);
+            case TsCodec.Dts:
+                if (!TsFrames.TryReadDts(data, out frameBytes, out samples, out rate, out int channels) || (s.AudioRate > 0 && rate != s.AudioRate))
+                {
+                    return false;
+                }
+
+                if (!final && frameBytes + 10 > data.Length)
+                {
+                    frameBytes = data.Length + 1; // an extension substream may follow the core: wait to see
+                }
+
+                if (s.AudioRate == 0 && frameBytes <= data.Length)
+                {
+                    (s.AudioRate, s.AudioChannels) = (rate, channels);
+                }
+
+                return true;
+            case TsCodec.TrueHd:
+                if (!TsFrames.TryReadTrueHd(data, out frameBytes, out int hdRate, out int hdChannels))
+                {
+                    return false;
+                }
+
+                if (hdRate > 0 && s.AudioRate == 0)
+                {
+                    (s.AudioRate, s.AudioChannels) = (hdRate, hdChannels);
+                }
+
+                rate = s.AudioRate;
+                samples = TsFrames.TrueHdSamples(rate);
+                return rate > 0 || frameBytes > data.Length; // units before the first major sync cannot be timed
+            case TsCodec.AacLatm:
+                if (!TsFrames.TryReadLoas(data, out frameBytes, out int latmRate, out int latmChannels, out samples))
+                {
+                    return false;
+                }
+
+                if (latmRate > 0 && s.AudioRate == 0 && frameBytes <= data.Length)
+                {
+                    (s.AudioRate, s.AudioChannels) = (latmRate, latmChannels);
+                    s.AudioBits = samples; // the frame's samples, kept for the frames that refer back to the configuration
+                }
+
+                rate = s.AudioRate;
+                samples = s.AudioBits > 0 ? s.AudioBits : samples;
+                return rate > 0 || frameBytes > data.Length;
             case TsCodec.Aac:
                 if (!AdtsHeader.TryRead(data, out AdtsHeader adts) || (s.Adts is { } first && !first.Matches(adts)) || adts.ChannelConfiguration == 0)
                 {
@@ -1066,6 +1775,47 @@ internal sealed class MpegTsDemuxer : IDemuxer
         }
     }
 
+    /// <summary>
+    /// Reads an E-AC-3 packet: an independent frame of substream 0 and the frames that follow it until the next one, its dependent
+    /// substreams and any further programs, as one packet. Without the next frame in sight it waits, except at the end.
+    /// </summary>
+    private static bool TryEac3(TsStream s, ReadOnlySpan<byte> data, bool final, out int frameBytes, out int samples, out int rate)
+    {
+        frameBytes = samples = rate = 0;
+        if (!Ac3Header.TryRead(data, out Ac3Header first) || !first.IsEac3 || first.StreamType == Ac3Header.Dependent || first.SubstreamId != 0
+            || first.FrameBytes <= 0 || (s.AudioRate > 0 && first.SampleRate != s.AudioRate))
+        {
+            return false;
+        }
+
+        samples = first.Samples;
+        rate = first.SampleRate;
+        int at = first.FrameBytes;
+        while (true)
+        {
+            if (at + Ac3Header.Size > data.Length)
+            {
+                frameBytes = final && at <= data.Length ? at : data.Length + 1;
+                break;
+            }
+
+            if (!Ac3Header.TryRead(data[at..], out Ac3Header next) || !next.IsEac3 || (next.StreamType != Ac3Header.Dependent && next.SubstreamId == 0) || next.FrameBytes <= 0)
+            {
+                frameBytes = at;
+                break;
+            }
+
+            at += next.FrameBytes;
+        }
+
+        if (s.AudioRate == 0 && frameBytes <= data.Length)
+        {
+            (s.AudioRate, s.AudioChannels, s.AudioLayout) = (first.SampleRate, first.Channels, first.Layout);
+        }
+
+        return true;
+    }
+
     private void EmitAudio(TsStream s, int offset, ReadOnlySpan<byte> frame, int samples, int rate)
     {
         if (s.TakeAnchor(offset, out long anchor, out long position, out TsClock.State clock))
@@ -1073,9 +1823,9 @@ internal sealed class MpegTsDemuxer : IDemuxer
             s.AnchorTime = anchor;
             s.SamplesSinceAnchor = 0;
             s.HasTime = true;
-            if (s == _seekStream && (_keyframes.Count == 0 || _keyframes[^1].Time < anchor))
+            if (IsIndexed(s))
             {
-                AddKeyframe(anchor, position, clock);
+                NoteKeyframe(s, anchor, position, clock);
             }
         }
 
@@ -1088,11 +1838,15 @@ internal sealed class MpegTsDemuxer : IDemuxer
         long time = s.AnchorTime + (s.SamplesSinceAnchor * TicksPerSecond / rate);
         long next = s.AnchorTime + ((s.SamplesSinceAnchor + samples) * TicksPerSecond / rate);
         s.SamplesSinceAnchor += samples;
+        s.FrameTicks = next - time;
         _clock.Extend(next);
+        s.LastTime = time;
         EncodedPacket packet = EncodedPacket.Rent(s.TrackNumber, frame.Length, new MediaTime(time - _origin, TimeBase));
         frame.CopyTo(packet.GetWritableData().Span);
         packet.Duration = new MediaTime(next - time, TimeBase);
-        packet.IsKeyframe = true;
+
+        // A TrueHD access unit can be decoded from only where a major sync restarts the decoder's state.
+        packet.IsKeyframe = s.Codec != TsCodec.TrueHd || (frame.Length >= 8 && frame[4] == 0xF8 && frame[5] == 0x72 && frame[6] == 0x6F && frame[7] == 0xBA);
         _ready.Enqueue(packet);
     }
 }

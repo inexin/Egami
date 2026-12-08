@@ -13,6 +13,8 @@ internal sealed class TsSectionReader
 
     private readonly byte[] _section = new byte[MaxSection];
     private int _length = -1;
+    private int _lastLength;
+    private uint _lastCrc;
 
     /// <summary>Adds a packet's payload; returns the sections it completes.</summary>
     public void Add(ReadOnlySpan<byte> payload, bool unitStart, List<byte[]> completed)
@@ -79,8 +81,12 @@ internal sealed class TsSectionReader
 
             if (_length == total)
             {
-                if (total >= 8 && TsCrc.Check(_section.AsSpan(0, total)))
+                // Tables repeat every few hundred milliseconds: a section the same as the last one (by its CRC) is not handed on again.
+                uint crc = total >= 8 ? BinaryPrimitives.ReadUInt32BigEndian(_section.AsSpan(total - 4)) : 0;
+                if (total >= 8 && (total != _lastLength || crc != _lastCrc) && TsCrc.Check(_section.AsSpan(0, total)))
                 {
+                    _lastLength = total;
+                    _lastCrc = crc;
                     completed.Add(_section.AsSpan(0, total).ToArray());
                 }
 
@@ -128,14 +134,39 @@ internal static class TsCrc
     }
 }
 
-/// <summary>An elementary stream in a program map table: its type, PID and the descriptors the reader uses.</summary>
-internal sealed record TsStreamEntry(int StreamType, int Pid, string? Language, bool Ac3Descriptor, bool Eac3Descriptor, uint Registration);
+/// <summary>
+/// An elementary stream in a program map table: its type, PID and what its descriptors say. <paramref name="Subtitling"/> is the
+/// first entry of a subtitling_descriptor (ETSI EN 300 468 6.2.41) as Matroska's S_DVBSUB codec private holds it: composition
+/// and ancillary page ids, then the subtitling type.
+/// </summary>
+internal sealed record TsStreamEntry(
+    int StreamType,
+    int Pid,
+    string? Language,
+    bool Ac3Descriptor,
+    bool Eac3Descriptor,
+    uint Registration,
+    bool DtsDescriptor = false,
+    byte[]? Subtitling = null,
+    bool Teletext = false);
+
+/// <summary>A program map table: its version, the program's registration and its streams.</summary>
+internal sealed record TsProgramMap(int Version, uint Registration, List<TsStreamEntry> Streams);
 
 /// <summary>Reads the program association and program map sections (H.222.0 2.4.4.3 and 2.4.4.8).</summary>
 internal static class TsTables
 {
     /// <summary>The registration descriptor's format_identifier for AC-3 (ATSC A/52 Annex A), "AC-3".</summary>
     public const uint Ac3Registration = 0x41432D33;
+
+    /// <summary>"EAC3", E-AC-3's format_identifier.</summary>
+    public const uint Eac3Registration = 0x45414333;
+
+    /// <summary>"HDMV", the format_identifier of Blu-ray's transport streams, whose stream types 0x80 to 0x90 differ from ATSC's.</summary>
+    public const uint HdmvRegistration = 0x48444D56;
+
+    /// <summary>Tells whether a format_identifier is DTS's: "DTS1", "DTS2" or "DTS3" (by frame length).</summary>
+    public static bool IsDtsRegistration(uint id) => id is 0x44545331 or 0x44545332 or 0x44545333;
 
     /// <summary>Reads a program association section: the program numbers and their PMT PIDs, without the network PID (program 0).</summary>
     public static bool TryReadPat(byte[] section, out int sectionNumber, out int lastSection, List<(int Program, int Pid)> programs)
@@ -162,9 +193,10 @@ internal static class TsTables
     }
 
     /// <summary>Reads a program map section: the program number and its elementary streams.</summary>
-    public static bool TryReadPmt(byte[] section, int maxStreams, out int program, List<TsStreamEntry> streams)
+    public static bool TryReadPmt(byte[] section, int maxStreams, out int program, out TsProgramMap? map)
     {
         program = 0;
+        map = null;
         if (section[0] != 0x02 || (section[1] & 0x80) == 0 || (section[5] & 1) == 0 || section.Length < 16)
         {
             return false;
@@ -173,6 +205,19 @@ internal static class TsTables
         program = BinaryPrimitives.ReadUInt16BigEndian(section.AsSpan(3));
         int end = section.Length - 4;
         int infoLength = BinaryPrimitives.ReadUInt16BigEndian(section.AsSpan(10)) & 0x0FFF;
+        uint programRegistration = 0;
+        for (int d = 12; d + 2 <= Math.Min(12 + infoLength, end);)
+        {
+            if (section[d] == 0x05 && section[d + 1] >= 4 && d + 6 <= end)
+            {
+                programRegistration = BinaryPrimitives.ReadUInt32BigEndian(section.AsSpan(d + 2));
+            }
+
+            d += 2 + section[d + 1];
+        }
+
+        List<TsStreamEntry> streams = [];
+        map = new TsProgramMap((section[5] >> 1) & 0x1F, programRegistration, streams);
         int at = 12 + infoLength;
         while (at + 5 <= end && streams.Count < maxStreams)
         {
@@ -182,7 +227,8 @@ internal static class TsTables
             int descriptors = at + 5;
             int next = Math.Min(descriptors + length, end);
             string? language = null;
-            bool ac3 = false, eac3 = false;
+            bool ac3 = false, eac3 = false, dts = false, teletext = false;
+            byte[]? subtitling = null;
             uint registration = 0;
             for (int d = descriptors; d + 2 <= next;)
             {
@@ -202,12 +248,27 @@ internal static class TsTables
                     case 0x7A: // enhanced_AC-3_descriptor (ETSI EN 300 468 D.5)
                         eac3 = true;
                         break;
+                    case 0x7B: // DTS_descriptor (ETSI EN 300 468 G.2)
+                        dts = true;
+                        break;
+                    case 0x56: // teletext_descriptor (ETSI EN 300 468 6.2.43)
+                        teletext = true;
+                        if (body.Length >= 3)
+                        {
+                            language ??= LanguageOf(body[..3]);
+                        }
+
+                        break;
+                    case 0x59 when body.Length >= 8 && subtitling is null: // subtitling_descriptor (6.2.41), its first entry
+                        language ??= LanguageOf(body[..3]);
+                        subtitling = [body[4], body[5], body[6], body[7], body[3]];
+                        break;
                 }
 
                 d += 2 + size;
             }
 
-            streams.Add(new TsStreamEntry(type, pid, language, ac3, eac3, registration));
+            streams.Add(new TsStreamEntry(type, pid, language, ac3, eac3, registration, dts, subtitling, teletext));
             at = next;
         }
 

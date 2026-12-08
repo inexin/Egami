@@ -303,3 +303,11 @@ static Egami.Video.Containers.HlsVariantSelector.MaxBandwidth(long bitsPerSecond
 static Egami.Video.Containers.HlsVariantSelector.MaxHeight(int height) -> Egami.Video.Containers.HlsVariantSelector!
 ~override Egami.Video.Containers.HlsByteRange.Equals(object obj) -> bool
 ~override Egami.Video.Containers.HlsByteRange.ToString() -> string
+const Egami.Video.CodecIds.Mpeg1Video = "V_MPEG1" -> string!
+const Egami.Video.CodecIds.Mpeg2Video = "V_MPEG2" -> string!
+const Egami.Video.CodecIds.AacLatm = "X_AAC/LATM" -> string!
+const Egami.Video.CodecIds.Dts = "A_DTS" -> string!
+const Egami.Video.CodecIds.TrueHd = "A_TRUEHD" -> string!
+const Egami.Video.CodecIds.DvbSubtitle = "S_DVBSUB" -> string!
+const Egami.Video.CodecIds.Teletext = "X_TELETEXT" -> string!
+const Egami.Video.CodecIds.Pgs = "S_HDMV/PGS" -> string!

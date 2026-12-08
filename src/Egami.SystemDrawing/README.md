@@ -14,7 +14,7 @@ Egami.SystemDrawing is a System.Drawing drop-in: System.Drawing.Common's API on 
 - Metafiles: WMF, EMF and EMF+ read and drawn, and EMF and EMF+ recorded with `Graphics.FromImage`. The GDI+ 1.1 effects,
   `BufferedGraphics` and `ImageAnimator`.
 - Printing: `PrintDocument`, its settings and print preview, printing to the page writers (PDF or your own) the app names as
-  printers at startup.
+  printers at startup, and an image printer that writes PNG, JPEG, BMP, TIFF or EMF pages.
 - Swap the package reference: `System.Drawing`, `Egami.SystemDrawing` and `Egami.SystemDrawing.Printing` come in as implicit
   usings. Members that need Windows handles throw `PlatformNotSupportedException` and warn at compile time.
 

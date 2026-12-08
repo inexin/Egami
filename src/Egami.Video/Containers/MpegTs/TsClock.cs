@@ -102,6 +102,26 @@ internal sealed class TsClock
     /// <summary>Goes back to a saved state.</summary>
     public void Restore(State state) => _state = Copy(state);
 
+    /// <summary>
+    /// Starts the time line afresh where a raw timestamp is known to belong, after a seek into the middle of the file: every
+    /// stream maps raw timestamps as that one is, and nothing is known of their last times.
+    /// </summary>
+    public void Anchor(long raw, long placed)
+    {
+        long offset = placed - (raw & (Wrap - 1));
+        int m = _offsets.IndexOf(offset);
+        if (m < 0)
+        {
+            _offsets.Add(offset);
+            m = _offsets.Count - 1;
+        }
+
+        int count = _state.Mapping.Length;
+        int[] mapping = new int[count];
+        Array.Fill(mapping, m);
+        _state = new State(mapping, new long[count], new bool[count], placed, true, _state.Jumps);
+    }
+
     /// <summary>Forgets every stream's place, as at the start of the file.</summary>
     public void Clear() => _state = new State(new int[_state.Mapping.Length], new long[_state.Mapping.Length], new bool[_state.Mapping.Length], 0, false, _state.Jumps);
 
