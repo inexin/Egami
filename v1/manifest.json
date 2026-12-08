@@ -11095,6 +11095,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Tiff.TiffBandType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Tiff.TiffBandType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Tiff.TiffBandType",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Tiff.TiffBandType.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Formats.Tiff.TiffImage.WriteBands(System.String%2cSystem.Collections.Generic.IReadOnlyList%7bEgami.Raster%7bEgami.Pixels.GrayF32%7d%7d%2cSystem.Nullable%7bEgami.Formats.Tiff.TiffBandType%7d%2cEgami.Formats.Tiff.TiffWriterOptions%2cEgami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref> stores each value.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Tiff.TiffByteOrder.yml",
       "output": {
         ".html": {
@@ -11162,6 +11176,20 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Tiff.TiffFormat",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Tiff.TiffFormat.yml\" sourcestartlinenumber=\"1\">The TIFF format, registered in <xref href=\"Egami.EgamiContext.Default\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Tiff.TiffImage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Tiff.TiffImage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Tiff.TiffImage",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Tiff.TiffImage.yml\" sourcestartlinenumber=\"1\">Reads and writes the bands of a multi-band TIFF, such as a GeoTIFF of several spectral bands, an elevation model of signed\nsamples or any page whose samples are data rather than color: one gray raster for each band, holding the values as stored.</p>\n"
     },
     {
       "type": "ManagedReference",

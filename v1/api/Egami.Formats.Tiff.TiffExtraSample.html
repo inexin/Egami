@@ -127,7 +127,8 @@ Enum TiffExtraSample  <a class="header-action link-secondary" title="View source
 </dd>
     <dt id="Egami_Formats_Tiff_TiffExtraSample_Unspecified"><code>Unspecified = 0</code></dt>
   
-  <dd><p>Unspecified data (0), which Egami drops with a warning.</p>
+  <dd><p>Unspecified data (0), such as the further bands of a GeoTIFF, which Load drops with a warning;
+<a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadBand(string, int, ReaderOptions?, EgamiContext?)</a> reads them.</p>
 </dd>
   </dl>
 

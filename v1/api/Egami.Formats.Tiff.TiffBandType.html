@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Enum TiffBandType | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Enum TiffBandType | Egami ">
+      
+      <meta name="description" content="How  stores each value.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Formats_Tiff_TiffBandType.md&amp;value=---%0Auid%3A%20Egami.Formats.Tiff.TiffBandType%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Formats.Tiff.TiffBandType">
+
+
+
+
+  <h1 id="Egami_Formats_Tiff_TiffBandType" data-uid="Egami.Formats.Tiff.TiffBandType" class="text-break">
+Enum TiffBandType  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L126"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Formats.html">Formats</a>.<a class="xref" href="Egami.Formats.Tiff.html">Tiff</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>How <a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_">WriteBands(string, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)</a> stores each value.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">[SuppressMessage(&quot;Naming&quot;, &quot;CA1720:Identifier contains type name&quot;, Justification = &quot;These are the stored types, by GDAL&#39;s and .NET&#39;s names.&quot;)]
+public enum TiffBandType</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+  <h2 id="fields">Fields
+</h2>
+  <dl class="parameters">
+    <dt id="Egami_Formats_Tiff_TiffBandType_Float32"><code>Float32 = 6</code></dt>
+  
+  <dd><p>32-bit IEEE floats, every value as it is (GDAL's Float32).</p>
+</dd>
+    <dt id="Egami_Formats_Tiff_TiffBandType_Int16"><code>Int16 = 3</code></dt>
+  
+  <dd><p>Signed 16-bit integers, -32,768 to 32,767 (GDAL's Int16).</p>
+</dd>
+    <dt id="Egami_Formats_Tiff_TiffBandType_Int32"><code>Int32 = 5</code></dt>
+  
+  <dd><p>Signed 32-bit integers, -2,147,483,648 to 2,147,483,647 (GDAL's Int32).</p>
+</dd>
+    <dt id="Egami_Formats_Tiff_TiffBandType_Int8"><code>Int8 = 1</code></dt>
+  
+  <dd><p>Signed 8-bit integers, -128 to 127 (GDAL's Int8).</p>
+</dd>
+    <dt id="Egami_Formats_Tiff_TiffBandType_UInt16"><code>UInt16 = 2</code></dt>
+  
+  <dd><p>Unsigned 16-bit integers, 0 to 65,535 (GDAL's UInt16).</p>
+</dd>
+    <dt id="Egami_Formats_Tiff_TiffBandType_UInt32"><code>UInt32 = 4</code></dt>
+  
+  <dd><p>Unsigned 32-bit integers, 0 to 4,294,967,295 (GDAL's UInt32).</p>
+</dd>
+    <dt id="Egami_Formats_Tiff_TiffBandType_UInt8"><code>UInt8 = 0</code></dt>
+  
+  <dd><p>Unsigned 8-bit integers, 0 to 255 (GDAL's Byte).</p>
+</dd>
+  </dl>
+
+  <h2 id="Egami_Formats_Tiff_TiffBandType_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load("scene.tif");
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand("scene.tif", 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand("scene.tif", 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L126" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

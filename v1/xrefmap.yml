@@ -66540,6 +66540,54 @@ references:
   commentId: N:Egami.Formats.Tiff
   fullName: Egami.Formats.Tiff
   nameWithType: Egami.Formats.Tiff
+- uid: Egami.Formats.Tiff.TiffBandType
+  name: TiffBandType
+  href: api/Egami.Formats.Tiff.TiffBandType.html
+  commentId: T:Egami.Formats.Tiff.TiffBandType
+  fullName: Egami.Formats.Tiff.TiffBandType
+  nameWithType: TiffBandType
+- uid: Egami.Formats.Tiff.TiffBandType.Float32
+  name: Float32
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_Float32
+  commentId: F:Egami.Formats.Tiff.TiffBandType.Float32
+  fullName: Egami.Formats.Tiff.TiffBandType.Float32
+  nameWithType: TiffBandType.Float32
+- uid: Egami.Formats.Tiff.TiffBandType.Int16
+  name: Int16
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_Int16
+  commentId: F:Egami.Formats.Tiff.TiffBandType.Int16
+  fullName: Egami.Formats.Tiff.TiffBandType.Int16
+  nameWithType: TiffBandType.Int16
+- uid: Egami.Formats.Tiff.TiffBandType.Int32
+  name: Int32
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_Int32
+  commentId: F:Egami.Formats.Tiff.TiffBandType.Int32
+  fullName: Egami.Formats.Tiff.TiffBandType.Int32
+  nameWithType: TiffBandType.Int32
+- uid: Egami.Formats.Tiff.TiffBandType.Int8
+  name: Int8
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_Int8
+  commentId: F:Egami.Formats.Tiff.TiffBandType.Int8
+  fullName: Egami.Formats.Tiff.TiffBandType.Int8
+  nameWithType: TiffBandType.Int8
+- uid: Egami.Formats.Tiff.TiffBandType.UInt16
+  name: UInt16
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_UInt16
+  commentId: F:Egami.Formats.Tiff.TiffBandType.UInt16
+  fullName: Egami.Formats.Tiff.TiffBandType.UInt16
+  nameWithType: TiffBandType.UInt16
+- uid: Egami.Formats.Tiff.TiffBandType.UInt32
+  name: UInt32
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_UInt32
+  commentId: F:Egami.Formats.Tiff.TiffBandType.UInt32
+  fullName: Egami.Formats.Tiff.TiffBandType.UInt32
+  nameWithType: TiffBandType.UInt32
+- uid: Egami.Formats.Tiff.TiffBandType.UInt8
+  name: UInt8
+  href: api/Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_UInt8
+  commentId: F:Egami.Formats.Tiff.TiffBandType.UInt8
+  fullName: Egami.Formats.Tiff.TiffBandType.UInt8
+  nameWithType: TiffBandType.UInt8
 - uid: Egami.Formats.Tiff.TiffByteOrder
   name: TiffByteOrder
   href: api/Egami.Formats.Tiff.TiffByteOrder.html
@@ -66684,6 +66732,19 @@ references:
   commentId: T:Egami.Formats.Tiff.TiffDetails
   fullName: Egami.Formats.Tiff.TiffDetails
   nameWithType: TiffDetails
+- uid: Egami.Formats.Tiff.TiffDetails.BandCount
+  name: BandCount
+  href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_BandCount
+  commentId: P:Egami.Formats.Tiff.TiffDetails.BandCount
+  fullName: Egami.Formats.Tiff.TiffDetails.BandCount
+  nameWithType: TiffDetails.BandCount
+- uid: Egami.Formats.Tiff.TiffDetails.BandCount*
+  name: BandCount
+  href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_BandCount_
+  commentId: Overload:Egami.Formats.Tiff.TiffDetails.BandCount
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffDetails.BandCount
+  nameWithType: TiffDetails.BandCount
 - uid: Egami.Formats.Tiff.TiffDetails.BitsPerSample
   name: BitsPerSample
   href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_BitsPerSample
@@ -66961,6 +67022,62 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.TiffFormat.Info
   nameWithType: TiffFormat.Info
+- uid: Egami.Formats.Tiff.TiffImage
+  name: TiffImage
+  href: api/Egami.Formats.Tiff.TiffImage.html
+  commentId: T:Egami.Formats.Tiff.TiffImage
+  fullName: Egami.Formats.Tiff.TiffImage
+  nameWithType: TiffImage
+- uid: Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)
+  name: ReadBand(Stream, int, ReaderOptions?, EgamiContext?)
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_IO_Stream_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)
+  name.vb: ReadBand(Stream, Integer, ReaderOptions, EgamiContext)
+  fullName: Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream, int, Egami.Formats.ReaderOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream, Integer, Egami.Formats.ReaderOptions, Egami.EgamiContext)
+  nameWithType: TiffImage.ReadBand(Stream, int, ReaderOptions?, EgamiContext?)
+  nameWithType.vb: TiffImage.ReadBand(Stream, Integer, ReaderOptions, EgamiContext)
+- uid: Egami.Formats.Tiff.TiffImage.ReadBand(System.String,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)
+  name: ReadBand(string, int, ReaderOptions?, EgamiContext?)
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Tiff.TiffImage.ReadBand(System.String,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)
+  name.vb: ReadBand(String, Integer, ReaderOptions, EgamiContext)
+  fullName: Egami.Formats.Tiff.TiffImage.ReadBand(string, int, Egami.Formats.ReaderOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Formats.Tiff.TiffImage.ReadBand(String, Integer, Egami.Formats.ReaderOptions, Egami.EgamiContext)
+  nameWithType: TiffImage.ReadBand(string, int, ReaderOptions?, EgamiContext?)
+  nameWithType.vb: TiffImage.ReadBand(String, Integer, ReaderOptions, EgamiContext)
+- uid: Egami.Formats.Tiff.TiffImage.ReadBand*
+  name: ReadBand
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_
+  commentId: Overload:Egami.Formats.Tiff.TiffImage.ReadBand
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffImage.ReadBand
+  nameWithType: TiffImage.ReadBand
+- uid: Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)
+  name: WriteBands(Stream, IReadOnlyList<Raster<GrayF32>>, TiffBandType?, TiffWriterOptions?, EgamiContext?)
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_WriteBands_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)
+  name.vb: WriteBands(Stream, IReadOnlyList(Of Raster(Of GrayF32)), TiffBandType?, TiffWriterOptions, EgamiContext)
+  fullName: Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream, System.Collections.Generic.IReadOnlyList<Egami.Raster<Egami.Pixels.GrayF32>>, Egami.Formats.Tiff.TiffBandType?, Egami.Formats.Tiff.TiffWriterOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream, System.Collections.Generic.IReadOnlyList(Of Egami.Raster(Of Egami.Pixels.GrayF32)), Egami.Formats.Tiff.TiffBandType?, Egami.Formats.Tiff.TiffWriterOptions, Egami.EgamiContext)
+  nameWithType: TiffImage.WriteBands(Stream, IReadOnlyList<Raster<GrayF32>>, TiffBandType?, TiffWriterOptions?, EgamiContext?)
+  nameWithType.vb: TiffImage.WriteBands(Stream, IReadOnlyList(Of Raster(Of GrayF32)), TiffBandType?, TiffWriterOptions, EgamiContext)
+- uid: Egami.Formats.Tiff.TiffImage.WriteBands(System.String,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)
+  name: WriteBands(string, IReadOnlyList<Raster<GrayF32>>, TiffBandType?, TiffWriterOptions?, EgamiContext?)
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Tiff.TiffImage.WriteBands(System.String,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)
+  name.vb: WriteBands(String, IReadOnlyList(Of Raster(Of GrayF32)), TiffBandType?, TiffWriterOptions, EgamiContext)
+  fullName: Egami.Formats.Tiff.TiffImage.WriteBands(string, System.Collections.Generic.IReadOnlyList<Egami.Raster<Egami.Pixels.GrayF32>>, Egami.Formats.Tiff.TiffBandType?, Egami.Formats.Tiff.TiffWriterOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Formats.Tiff.TiffImage.WriteBands(String, System.Collections.Generic.IReadOnlyList(Of Egami.Raster(Of Egami.Pixels.GrayF32)), Egami.Formats.Tiff.TiffBandType?, Egami.Formats.Tiff.TiffWriterOptions, Egami.EgamiContext)
+  nameWithType: TiffImage.WriteBands(string, IReadOnlyList<Raster<GrayF32>>, TiffBandType?, TiffWriterOptions?, EgamiContext?)
+  nameWithType.vb: TiffImage.WriteBands(String, IReadOnlyList(Of Raster(Of GrayF32)), TiffBandType?, TiffWriterOptions, EgamiContext)
+- uid: Egami.Formats.Tiff.TiffImage.WriteBands*
+  name: WriteBands
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_WriteBands_
+  commentId: Overload:Egami.Formats.Tiff.TiffImage.WriteBands
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffImage.WriteBands
+  nameWithType: TiffImage.WriteBands
 - uid: Egami.Formats.Tiff.TiffLayout
   name: TiffLayout
   href: api/Egami.Formats.Tiff.TiffLayout.html

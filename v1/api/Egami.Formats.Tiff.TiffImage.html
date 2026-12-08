@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class TiffImage | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class TiffImage | Egami ">
+      
+      <meta name="description" content="Reads and writes the bands of a multi-band TIFF, such as a GeoTIFF of several spectral bands, an elevation model of signed samples or any page whose samples are data rather than color: one gray raster for each band, holding the values as stored.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Formats_Tiff_TiffImage.md&amp;value=---%0Auid%3A%20Egami.Formats.Tiff.TiffImage%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Formats.Tiff.TiffImage">
+
+
+
+  <h1 id="Egami_Formats_Tiff_TiffImage" data-uid="Egami.Formats.Tiff.TiffImage" class="text-break">
+Class TiffImage  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Formats.html">Formats</a>.<a class="xref" href="Egami.Formats.Tiff.html">Tiff</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Reads and writes the bands of a multi-band TIFF, such as a GeoTIFF of several spectral bands, an elevation model of signed
+samples or any page whose samples are data rather than color: one gray raster for each band, holding the values as stored.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static class TiffImage</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">TiffImage</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.memberwiseclone">object.MemberwiseClone()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Formats_Tiff_TiffImage_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load("scene.tif");
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand("scene.tif", 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand("scene.tif", 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Formats_Tiff_TiffImage_ReadBand_" data-uid="Egami.Formats.Tiff.TiffImage.ReadBand*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffImage_ReadBand_System_IO_Stream_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
+  ReadBand(Stream, int, ReaderOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads one band from a stream; see <a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadBand(string, int, ReaderOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Raster&lt;GrayF32&gt; ReadBand(Stream stream, int band, ReaderOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The file's data, from its start.</p>
+</dd>
+    <dt><code>band</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The band, 0 for the first (GDAL's band 1), up to <a class="xref" href="Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_BandCount">BandCount</a> − 1.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>The page to read (<a class="xref" href="Egami.Formats.Tiff.TiffReaderOptions.html#Egami_Formats_Tiff_TiffReaderOptions_Page">Page</a>) and the general options; the region and minimum size are ignored.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;<a class="xref" href="Egami.Pixels.GrayF32.html">GrayF32</a>&gt;</dt>
+    <dd><p>The band's values. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Tiff_TiffImage_ReadBand_System_IO_Stream_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load("scene.tif");
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand("scene.tif", 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand("scene.tif", 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The page has no band <code class="paramref">band</code>, or the file has no such page.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The page's strips or tiles are JPEG, WebP or JPEG XL streams, subsampled YCbCr or SGILog, whose samples are not stored as values.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules, including data of another format.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Tiff_TiffImage_ReadBand_" data-uid="Egami.Formats.Tiff.TiffImage.ReadBand*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.ReadBand(System.String,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
+  ReadBand(string, int, ReaderOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads one band, one sample of every pixel, of the page Load reads into a gray raster: the values as stored, not scaled, so a
+signed 16-bit -12 reads as -12.0 and an 8-bit 200 as 200.0. Floats are read as they are (64-bit ones narrowed to 32-bit);
+32-bit integers above 2²⁴ in magnitude round to the nearest float. The raster carries the page's metadata, its
+<a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a> and <a class="xref" href="Egami.Formats.Tiff.TiffDetails.html">TiffDetails</a> included, so saving it keeps its place.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Raster&lt;GrayF32&gt; ReadBand(string path, int band, ReaderOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file.</p>
+</dd>
+    <dt><code>band</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The band, 0 for the first (GDAL's band 1), up to <a class="xref" href="Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_BandCount">BandCount</a> − 1.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>The page to read (<a class="xref" href="Egami.Formats.Tiff.TiffReaderOptions.html#Egami_Formats_Tiff_TiffReaderOptions_Page">Page</a>) and the general options; the region and minimum size are ignored.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;<a class="xref" href="Egami.Pixels.GrayF32.html">GrayF32</a>&gt;</dt>
+    <dd><p>The band's values. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load("scene.tif");
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand("scene.tif", 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand("scene.tif", 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The page has no band <code class="paramref">band</code>, or the file has no such page.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The page's strips or tiles are JPEG, WebP or JPEG XL streams, subsampled YCbCr or SGILog, whose samples are not stored as values.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules, including data of another format.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Tiff_TiffImage_WriteBands_" data-uid="Egami.Formats.Tiff.TiffImage.WriteBands*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffImage_WriteBands_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)">
+  WriteBands(Stream, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes gray rasters as the bands of one page to a stream; see <a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_">WriteBands(string, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static void WriteBands(Stream stream, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt; bands, TiffBandType? type = null, TiffWriterOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>Where to write the file.</p>
+</dd>
+    <dt><code>bands</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;<a class="xref" href="Egami.Pixels.GrayF32.html">GrayF32</a>&gt;&gt;</dt>
+    <dd><p>The bands, in order, all the same size.</p>
+</dd>
+    <dt><code>type</code> <a class="xref" href="Egami.Formats.Tiff.TiffBandType.html">TiffBandType</a>?</dt>
+    <dd><p>How the values are stored, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the first band's <a class="xref" href="Egami.Formats.Tiff.TiffDetails.html">TiffDetails</a> when it came from a TIFF of
+integer or float samples of 8, 16 or 32 bits, else <a class="xref" href="Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_Float32">Float32</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Tiff.TiffWriterOptions.html">TiffWriterOptions</a></dt>
+    <dd><p>The compression, predictor, tiles and layout, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults. Compressions that keep values
+exactly are taken: none, LZW, Deflate, Zstandard, LZMA and PackBits.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Tiff_TiffImage_WriteBands_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load("scene.tif");
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand("scene.tif", 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand("scene.tif", 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> or <code class="paramref">bands</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, or holds <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">bands</code> is empty, holds more than 65,535 bands or bands of different sizes, or the options ask for a
+compression that does not keep values exactly.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">type</code> is not a defined type.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Tiff_TiffImage_WriteBands_" data-uid="Egami.Formats.Tiff.TiffImage.WriteBands*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.WriteBands(System.String,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)">
+  WriteBands(string, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes gray rasters as the bands of one page: a gray (BlackIsZero) page of as many samples as there are bands, every one
+past the first an extra sample of unspecified meaning, as GDAL writes a multi-band GeoTIFF. Each value is stored as
+<code class="paramref">type</code> says, rounded to the nearest integer (halves away from zero) and clamped to the type's range for the
+integer types, NaN as 0. The first band's metadata gives the page's <a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a> (with its no-data
+value and GDAL metadata), resolution and other tags.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static void WriteBands(string path, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt; bands, TiffBandType? type = null, TiffWriterOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file.</p>
+</dd>
+    <dt><code>bands</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;<a class="xref" href="Egami.Pixels.GrayF32.html">GrayF32</a>&gt;&gt;</dt>
+    <dd><p>The bands, in order, all the same size.</p>
+</dd>
+    <dt><code>type</code> <a class="xref" href="Egami.Formats.Tiff.TiffBandType.html">TiffBandType</a>?</dt>
+    <dd><p>How the values are stored, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the first band's <a class="xref" href="Egami.Formats.Tiff.TiffDetails.html">TiffDetails</a> when it came from a TIFF of
+integer or float samples of 8, 16 or 32 bits, else <a class="xref" href="Egami.Formats.Tiff.TiffBandType.html#Egami_Formats_Tiff_TiffBandType_Float32">Float32</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Tiff.TiffWriterOptions.html">TiffWriterOptions</a></dt>
+    <dd><p>The compression, predictor, tiles and layout, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults. Compressions that keep values
+exactly are taken: none, LZW, Deflate, Zstandard, LZMA and PackBits.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load("scene.tif");
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($"{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}");
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand("scene.tif", 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand("scene.tif", 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands("ndvi.tif", [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> or <code class="paramref">bands</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, or holds <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">bands</code> is empty, holds more than 65,535 bands or bands of different sizes, or the options ask for a
+compression that does not keep values exactly.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">type</code> is not a defined type.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L12" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

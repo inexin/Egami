@@ -90,7 +90,7 @@
 
 
   <h1 id="Egami_Formats_Tiff_TiffSampleFormat" data-uid="Egami.Formats.Tiff.TiffSampleFormat" class="text-break">
-Enum TiffSampleFormat  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L391"><i class="bi bi-code-slash"></i></a>
+Enum TiffSampleFormat  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L394"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -124,7 +124,9 @@ public enum TiffSampleFormat</code></pre>
 </dd>
     <dt id="Egami_Formats_Tiff_TiffSampleFormat_SignedInteger"><code>SignedInteger = 2</code></dt>
   
-  <dd><p>Two's complement integers (2), read offset to unsigned so 0 becomes the middle value.</p>
+  <dd><p>Two's complement integers (2). Load offsets them to unsigned so 0 becomes the middle value, and saving a raster loaded from
+signed 8 or 16-bit samples, at that depth and with a lossless compression, offsets them back and writes them signed.
+<a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadBand(string, int, ReaderOptions?, EgamiContext?)</a> reads their values as they are.</p>
 </dd>
     <dt id="Egami_Formats_Tiff_TiffSampleFormat_UnsignedInteger"><code>UnsignedInteger = 1</code></dt>
   
@@ -149,7 +151,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L391" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L394" class="edit-link">Edit this page</a>
         </div>
 
 

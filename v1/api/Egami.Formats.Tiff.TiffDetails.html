@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Tiff_TiffDetails" data-uid="Egami.Formats.Tiff.TiffDetails" class="text-break">
-Class TiffDetails  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L420"><i class="bi bi-code-slash"></i></a>
+Class TiffDetails  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L427"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -163,11 +163,44 @@ foreach (TiffTag tag in tiff.OtherTags)
 </h2>
 
 
+  <a id="Egami_Formats_Tiff_TiffDetails_BandCount_" data-uid="Egami.Formats.Tiff.TiffDetails.BandCount*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffDetails_BandCount" data-uid="Egami.Formats.Tiff.TiffDetails.BandCount">
+  BandCount
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L464"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the samples each pixel has (SamplesPerPixel), extra samples included: the bands
+<a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_String_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadBand(string, int, ReaderOptions?, EgamiContext?)</a> can read. Defaults to 1.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int BandCount { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Formats_Tiff_TiffDetails_BitsPerSample_" data-uid="Egami.Formats.Tiff.TiffDetails.BitsPerSample*"></a>
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_BitsPerSample" data-uid="Egami.Formats.Tiff.TiffDetails.BitsPerSample">
   BitsPerSample
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L444"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L451"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the bits of each sample as stored. Defaults to 8.</p>
@@ -199,7 +232,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_ByteOrder" data-uid="Egami.Formats.Tiff.TiffDetails.ByteOrder">
   ByteOrder
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L429"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L436"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the file's byte order. Defaults to little-endian.</p>
@@ -231,7 +264,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_Compression" data-uid="Egami.Formats.Tiff.TiffDetails.Compression">
   Compression
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L435"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L442"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the compression. Defaults to <a class="xref" href="Egami.Formats.Tiff.TiffCompression.html#Egami_Formats_Tiff_TiffCompression_None">None</a>.</p>
@@ -263,7 +296,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_ExtraSamples" data-uid="Egami.Formats.Tiff.TiffDetails.ExtraSamples">
   ExtraSamples
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L462"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L479"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets what each extra sample is, in order.</p>
@@ -295,7 +328,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_InkNames" data-uid="Egami.Formats.Tiff.TiffDetails.InkNames">
   InkNames
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L465"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L482"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the ink names of a separated page.</p>
@@ -327,7 +360,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_IsReducedResolution" data-uid="Egami.Formats.Tiff.TiffDetails.IsReducedResolution">
   IsReducedResolution
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L426"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L433"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets whether the page is a reduced-resolution copy (NewSubfileType bit 0, or a SubIFD).</p>
@@ -359,7 +392,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_Layout" data-uid="Egami.Formats.Tiff.TiffDetails.Layout">
   Layout
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L432"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L439"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets whether the file is classic TIFF or BigTIFF. Defaults to classic.</p>
@@ -391,7 +424,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_OtherTags" data-uid="Egami.Formats.Tiff.TiffDetails.OtherTags">
   OtherTags
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L468"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L485"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the tags Egami does not map, kept raw so the TIFF writer writes them back.</p>
@@ -423,7 +456,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_PageIndex" data-uid="Egami.Formats.Tiff.TiffDetails.PageIndex">
   PageIndex
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L423"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L430"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the page's index in the file's chain of directories, counting every directory.</p>
@@ -455,7 +488,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_Photometric" data-uid="Egami.Formats.Tiff.TiffDetails.Photometric">
   Photometric
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L441"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L448"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets what the samples mean. Defaults to <a class="xref" href="Egami.Formats.Tiff.TiffPhotometric.html#Egami_Formats_Tiff_TiffPhotometric_Rgb">Rgb</a>.</p>
@@ -487,7 +520,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_Planar" data-uid="Egami.Formats.Tiff.TiffDetails.Planar">
   Planar
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L450"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L467"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets whether each sample has its own plane (PlanarConfiguration 2).</p>
@@ -519,7 +552,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_Predictor" data-uid="Egami.Formats.Tiff.TiffDetails.Predictor">
   Predictor
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L438"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L445"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the predictor. Defaults to <a class="xref" href="Egami.Formats.Tiff.TiffPredictor.html#Egami_Formats_Tiff_TiffPredictor_None">None</a>.</p>
@@ -551,7 +584,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_RowsPerStrip" data-uid="Egami.Formats.Tiff.TiffDetails.RowsPerStrip">
   RowsPerStrip
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L459"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L476"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the rows in each strip, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a tiled page.</p>
@@ -583,10 +616,12 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_SampleFormat" data-uid="Egami.Formats.Tiff.TiffDetails.SampleFormat">
   SampleFormat
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L447"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L458"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets or sets how the samples are numbers. Defaults to unsigned integers.</p>
+  <div class="markdown level1 summary"><p>Gets or sets how the samples are numbers. Defaults to unsigned integers. A page loaded with
+<a class="xref" href="Egami.Formats.Tiff.TiffSampleFormat.html#Egami_Formats_Tiff_TiffSampleFormat_SignedInteger">SignedInteger</a> 8 or 16-bit samples is saved signed again; set this to
+<a class="xref" href="Egami.Formats.Tiff.TiffSampleFormat.html#Egami_Formats_Tiff_TiffSampleFormat_UnsignedInteger">UnsignedInteger</a> to save the offset values as unsigned.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -615,7 +650,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_TileHeight" data-uid="Egami.Formats.Tiff.TiffDetails.TileHeight">
   TileHeight
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L456"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L473"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the tile height, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a page in strips.</p>
@@ -647,7 +682,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_TileWidth" data-uid="Egami.Formats.Tiff.TiffDetails.TileWidth">
   TileWidth
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L453"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L470"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the tile width, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a page in strips.</p>
@@ -683,7 +718,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_Copy" data-uid="Egami.Formats.Tiff.TiffDetails.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L486"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L503"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>
@@ -716,7 +751,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 
   <h3 id="Egami_Formats_Tiff_TiffDetails_PixelsChanged" data-uid="Egami.Formats.Tiff.TiffDetails.PixelsChanged">
   PixelsChanged()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L483"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L500"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Forgets what the details say about color, once the pixels have been converted to another encoding.</p>
@@ -743,7 +778,7 @@ foreach (TiffTag tag in tiff.OtherTags)
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L420" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L427" class="edit-link">Edit this page</a>
         </div>
 
 

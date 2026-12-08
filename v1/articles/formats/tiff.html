@@ -213,11 +213,63 @@ to 16, scaled so the maximum stays the maximum; 24 and 32-bit integers and 16 to
 </tbody>
 </table>
 <p>Associated (premultiplied) alpha loads as straight alpha, and <code>TiffDetails.ExtraSamples</code> says which kind the file had; extra
-samples that are not alpha are dropped with a warning. Signed samples are offset so 0 becomes the middle value. Lab is relative
+samples that are not alpha are dropped with a warning that names <code>TiffImage.ReadBand</code>. Signed samples are offset so 0 becomes the
+middle value. Lab is relative
 to the page's white point, D50 when the file gives none (as Adobe's note and libtiff have it), and converted to sRGB with
 Bradford adaptation, as ICC does. Float pages are linear light. CMYK pages keep their ICC profile, so <code>ConvertColorTo</code> converts
 them through it.</p>
-<h2 id="writing">Writing</h2>
+<h3 id="bands-and-signed-samples">Bands and signed samples</h3>
+<p>A page can hold samples that are data rather than color: the bands of a multispectral GeoTIFF, which GDAL writes as a gray page
+whose samples past the first are extra samples of unspecified meaning, or an elevation model of signed 16-bit heights. <code>Load</code>
+reads such a page by its photometric tag, as libtiff's RGBA reader does: the first band as gray, the rest dropped with
+<code>Tiff.ExtraSamplesDropped</code>. <code>TiffDetails.BandCount</code> says how many samples each pixel has, and <code>TiffImage.ReadBand</code> reads any one
+of them, 0 for the first (GDAL's band 1), into a <code>Raster&lt;GrayF32&gt;</code> of the values as stored: not scaled, signed values negative,
+floats as they are. 8, 16 and 24-bit integers are exact; 32-bit integers above 2²⁴ in magnitude round to the nearest float.
+Chunky and planar pages, strips and tiles and every compression whose samples are stored as values are read; JPEG, WebP and JPEG
+XL units, subsampled YCbCr and SGILog are not. The raster carries the page's metadata, so it saves back placed.</p>
+<pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load(&quot;scene.tif&quot;);
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($&quot;{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}&quot;);
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand(&quot;scene.tif&quot;, 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand(&quot;scene.tif&quot;, 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands(&quot;ndvi.tif&quot;, [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands(&quot;copy.tif&quot;, [red, nir]);
+</code></pre>
+<p><code>TiffImage.WriteBands</code> writes gray rasters as the bands of one page, the way GDAL writes them, stored as <code>TiffBandType</code> says:
+<code>UInt8</code>, <code>Int8</code>, <code>UInt16</code>, <code>Int16</code>, <code>UInt32</code>, <code>Int32</code> or <code>Float32</code>. Integer types round to the nearest (halves away from zero) and
+clamp to their range, NaN as 0; with no type, the first band's <code>TiffDetails</code> decides, so bands read with <code>ReadBand</code> go back as
+they came. The compression, predictor, tiles and layout come from <code>TiffWriterOptions</code>, among the compressions that keep values
+exactly; the geo-reference, no-data value and GDAL metadata come from the first band.</p>
+<p><code>Load</code> offsets signed samples so 0 is the middle value, which keeps every operation working. When a raster loaded from signed 8
+or 16-bit gray, RGB or CMYK samples is saved at that depth with a lossless compression, the writer offsets them back and writes
+SampleFormat 2, so a load and save keeps the file's meaning. JPEG, WebP and JPEG XL pages, palettes and other depths are written
+unsigned. Setting <code>TiffDetails.SampleFormat</code> to <code>UnsignedInteger</code> writes the offset values unsigned instead.</p>
+<pre><code class="lang-csharp">// Load offsets signed samples so 0 is the middle value; Save offsets them back and writes them signed again.
+using Raster dem = Raster.Load(&quot;dem16.tif&quot;);
+dem.Save(&quot;dem-copy.tif&quot;);
+
+// ReadBand gives the heights themselves: -12 m reads as -12.
+using Raster&lt;GrayF32&gt; heights = TiffImage.ReadBand(&quot;dem-copy.tif&quot;, 0);
+Console.WriteLine($&quot;{heights.Row(0)[0].L} m&quot;);
+</code></pre><h2 id="writing">Writing</h2>
 <pre><code class="lang-csharp">// Each pixel type is written at its own depth: 16-bit color stays 16-bit. Deflate with the predictor is the default.
 photo.Save(&quot;duck.tif&quot;);
 
@@ -552,6 +604,34 @@ for (int i = 0; i &lt; pages.Count; i++)
 }
 </code></pre>
 <p>Each page keeps its own size and pixel type; see <a href="#reading">Reading</a>.</p>
+<h3 id="read-and-write-the-bands-of-a-multi-band-geotiff">Read and write the bands of a multi-band GeoTIFF</h3>
+<pre><code class="lang-csharp">// A multi-band GeoTIFF, such as GDAL writes: Load shows the first band as gray; ReadBand reads any band's values as stored.
+using Raster scene = Raster.Load(&quot;scene.tif&quot;);
+TiffDetails details = (TiffDetails)scene.Metadata.FormatDetails!;
+Console.WriteLine($&quot;{details.BandCount} bands of {details.BitsPerSample}-bit {details.SampleFormat}&quot;);
+using Raster&lt;GrayF32&gt; red = TiffImage.ReadBand(&quot;scene.tif&quot;, 0);
+using Raster&lt;GrayF32&gt; nir = TiffImage.ReadBand(&quot;scene.tif&quot;, 1);
+
+// Work on the numbers, here a vegetation index from -1 to 1, then write the bands back, placed where they were.
+using Raster&lt;GrayF32&gt; ndvi = Raster.Create&lt;GrayF32&gt;(red.Width, red.Height);
+for (int y = 0; y &lt; ndvi.Height; y++)
+{
+    Span&lt;GrayF32&gt; r = red.Row(y);
+    Span&lt;GrayF32&gt; n = nir.Row(y);
+    Span&lt;GrayF32&gt; v = ndvi.Row(y);
+    for (int x = 0; x &lt; v.Length; x++)
+    {
+        v[x] = new GrayF32((n[x].L - r[x].L) / (n[x].L + r[x].L));
+    }
+}
+
+ndvi.Metadata.GeoReference = red.Metadata.GeoReference;
+TiffImage.WriteBands(&quot;ndvi.tif&quot;, [ndvi], TiffBandType.Float32, new TiffWriterOptions { Compression = TiffCompression.Lzw });
+
+// With no type, WriteBands stores the values as the first band's file did: 16-bit unsigned here.
+TiffImage.WriteBands(&quot;copy.tif&quot;, [red, nir]);
+</code></pre>
+<p>Each band is a <code>Raster&lt;GrayF32&gt;</code> of the values as stored; see <a href="#bands-and-signed-samples">Bands and signed samples</a>.</p>
 <h3 id="combine-pages-into-one-tiff">Combine pages into one TIFF</h3>
 <pre><code class="lang-csharp">using RasterList pages = Raster.LoadAll(&quot;scan.tif&quot;);
 
