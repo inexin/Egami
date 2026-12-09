@@ -190,20 +190,20 @@ internal static class SegmentPlaylistWriter
         x.WriteEndDocument();
     }
 
-    private static double Seconds(FragmentTrack track, long ticks) => (double)ticks / track.Timescale;
+    internal static double Seconds(FragmentTrack track, long ticks) => (double)ticks / track.Timescale;
 
     /// <summary>Gets the highest bitrate of any segment, in bits per second.</summary>
-    private static long Peak(FragmentTrack track) => track.Fragments.Count == 0 ? 0
+    internal static long Peak(FragmentTrack track) => track.Fragments.Count == 0 ? 0
         : (long)Math.Ceiling(track.Fragments.Max(f => f.Bytes * 8 / Math.Max(Seconds(track, f.Duration), 0.001)));
 
     /// <summary>Gets the bitrate over the whole track, in bits per second.</summary>
-    private static long Average(FragmentTrack track)
+    internal static long Average(FragmentTrack track)
     {
         double seconds = Seconds(track, track.Fragments.Sum(f => f.Duration));
         return (long)Math.Ceiling(track.Fragments.Sum(f => f.Bytes) * 8 / Math.Max(seconds, 0.001));
     }
 
-    private static string Quoted(string text) => text.Replace("\"", "'", StringComparison.Ordinal);
+    internal static string Quoted(string text) => text.Replace("\"", "'", StringComparison.Ordinal);
 
     internal static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 

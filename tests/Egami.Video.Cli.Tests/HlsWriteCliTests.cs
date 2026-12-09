@@ -152,7 +152,7 @@ public sealed class HlsWriteCliTests
     /// Checks that ffprobe, when it is on the PATH, reads every packet of the playlists without an error. Local key files need
     /// -allowed_extensions ALL: ffmpeg opens only media extensions by default.
     /// </summary>
-    private static void FfprobeReads(params string[] files)
+    internal static void FfprobeReads(params string[] files)
     {
         foreach (string file in files)
         {

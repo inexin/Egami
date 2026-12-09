@@ -34,6 +34,7 @@ With the `egami` tool installed too, `egami video info clip.mkv` runs `egami-vid
 | `trim` | Cut from the keyframe at or before `--from` to `--to` | `ffmpeg -ss -to -c copy` |
 | `concat` | Join clips with the same tracks and codecs | the concat demuxer |
 | `segment` | Split every `--every`, at `--at` times or at `--scenes`, at keyframes; `--hls` and `--dash` for streaming | `-f segment`, `-f hls`, `-f dash` |
+| `hls` | Encode a bitrate ladder in one pass and write it as HLS | `-f hls -var_stream_map` |
 | `timestamps` | Shift, set a frame rate, repair timestamps | `-itsoffset`, `-r`, `setts` |
 | `extract` | One track, attachments or cover art to their own files | `-map 0:a:0 -c copy`, `-dump_attachment` |
 | `embed` | Add tracks, attachments and cover art; set languages and names | `-i a -i b -map 0 -map 1` |
@@ -150,6 +151,22 @@ names the multivariant playlist. ffmpeg's `-f hls` maps to it (segments are fMP4
 egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
 egami-video segment in.mkv --hls --live 6 --delete-old --encrypt auto --every 2 -o live/
+```
+
+`hls` encodes a video to a bitrate ladder in one pass and writes it as HLS: the input is decoded once, scaled to each variant
+(never enlarged) and encoded with keyframes at the same frames, so players can switch at any segment. `--ladder auto` (the
+default) takes 2160, 1440, 1080, 720, 480 and 360 lines as far as the source goes (`--max-height` caps it); `--ladder
+1080,720,480` names the heights, each with its bitrate if wanted (`720:2500k`). `--every` sets the segment length (6 seconds),
+`--codec` the codec (VP9 by default, or AV1: egami-video does not encode H.264 or HEVC), `--effort` how hard it works and
+`--audio-bitrate` the AAC bitrate: each audio track is encoded once in AAC (copied when it is AAC already) and shared by every
+variant, and text subtitle tracks become WebVTT. Each variant goes in a folder of its own (`720p/`), the audio in `audio/` or
+`audio-en/`, with `master.m3u8` at the top. `--live`, `--event`, `--delete-old`, `--encrypt`, `--byte-range`, `--iframes`,
+`--program-date-time` and `--master` work as with `segment --hls`; a key file is copied next to `master.m3u8`. ffmpeg's `-f hls`
+with `-var_stream_map` and a size for each variant (`-s:v:N`, `-b:v:N`) maps to it.
+
+```sh
+egami-video hls in.mp4 -o stream/
+egami-video hls in.mkv --ladder 720:3M,480:1200k,360:700k --every 4 --encrypt auto -o stream/
 ```
 
 ## QuickTime

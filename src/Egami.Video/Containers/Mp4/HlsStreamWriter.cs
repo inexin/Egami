@@ -70,6 +70,12 @@ internal sealed class HlsStreamWriter : IDisposable
 
     public bool ByteRanges => _options.ByteRanges;
 
+    /// <summary>Gets whether this writer writes master.m3u8; <see cref="HlsPackager"/> writes its own.</summary>
+    public bool WritesMaster { get; init; } = true;
+
+    /// <summary>Gets or sets what runs after each cut, once the segments and playlists are written.</summary>
+    public Action? Cut { get; set; }
+
     /// <summary>Gets the subtitle tracks, with their file names.</summary>
     public IReadOnlyList<(TrackInfo Track, string Name)> Subtitles => [.. _subtitleLanes.Select(l => (l.Subtitle!, l.Name))];
 
@@ -260,6 +266,21 @@ internal sealed class HlsStreamWriter : IDisposable
         {
             WritePlaylists(final: false);
         }
+
+        Cut?.Invoke();
+    }
+
+    /// <summary>Gets each video track's I-frame playlist, by file name, with its peak bitrate.</summary>
+    public Dictionary<FragmentTrack, (string Uri, long Bandwidth)> IFrames()
+    {
+        Dictionary<FragmentTrack, (string Uri, long Bandwidth)> iframes = [];
+        foreach ((FragmentTrack track, Lane lane) in _iframes)
+        {
+            long peak = lane.Entries.Count == 0 ? 0 : (long)Math.Ceiling(lane.Entries.Max(e => e.Range!.Value.Length * 8 / Math.Max(e.Duration, 0.001)));
+            iframes[track] = ($"{lane.Name}.m3u8", peak);
+        }
+
+        return iframes;
     }
 
     /// <summary>Adds a subtitle packet's cues to its track; false when the packet is not a subtitle track's.</summary>
@@ -389,16 +410,9 @@ internal sealed class HlsStreamWriter : IDisposable
             WriteMedia(lane, null, endList, iframesOnly: false);
         }
 
-        if (final || !_masterWritten)
+        if (WritesMaster && (final || !_masterWritten))
         {
-            Dictionary<FragmentTrack, (string Uri, long Bandwidth)> iframes = [];
-            foreach ((FragmentTrack track, Lane lane) in _iframes)
-            {
-                long peak = lane.Entries.Count == 0 ? 0 : (long)Math.Ceiling(lane.Entries.Max(e => e.Range!.Value.Length * 8 / Math.Max(e.Duration, 0.001)));
-                iframes[track] = ($"{lane.Name}.m3u8", peak);
-            }
-
-            SegmentPlaylistWriter.Master(_open, _fragmenter.Tracks, Subtitles, iframes);
+            SegmentPlaylistWriter.Master(_open, _fragmenter.Tracks, Subtitles, IFrames());
             _masterWritten = true;
         }
     }

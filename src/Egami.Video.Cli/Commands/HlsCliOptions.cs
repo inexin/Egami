@@ -25,11 +25,18 @@ internal sealed class HlsCliOptions
     private readonly Option<string?> _programDateTime = new("--program-date-time") { Description = "With --hls: write EXT-X-PROGRAM-DATE-TIME, from this time (ISO 8601) or, without one, from now.", HelpName = "time", Arity = ArgumentArity.ZeroOrOne };
     private readonly Option<string?> _master = new("--master") { Description = "With --hls: the multivariant playlist's file name. Default master.m3u8.", HelpName = "name" };
 
-    public void AddTo(Command command)
+    private bool _withSubs = true;
+
+    /// <summary>Adds the options to a command; without <paramref name="subs"/>, all but --subs.</summary>
+    public void AddTo(Command command, bool subs = true)
     {
+        _withSubs = subs;
         foreach (Option option in new Option[] { _live, _event, _deleteOld, _encrypt, _keyUri, _keyRotation, _byteRange, _iframes, _subs, _programDateTime, _master })
         {
-            command.Options.Add(option);
+            if (option != _subs || subs)
+            {
+                command.Options.Add(option);
+            }
         }
     }
 
@@ -40,7 +47,7 @@ internal sealed class HlsCliOptions
         bool isEvent = result.GetValue(_event), deleteOld = result.GetValue(_deleteOld), byteRange = result.GetValue(_byteRange), iframes = result.GetValue(_iframes);
         string? encrypt = result.GetValue(_encrypt), keyUri = result.GetValue(_keyUri), master = result.GetValue(_master);
         int? rotation = result.GetValue(_keyRotation);
-        string[] subs = result.GetValue(_subs) ?? [];
+        string[] subs = _withSubs ? result.GetValue(_subs) ?? [] : [];
         bool dateTime = result.GetResult(_programDateTime) is not null;
         bool any = live is not null || isEvent || deleteOld || byteRange || iframes || encrypt is not null || keyUri is not null || rotation is not null || subs.Length > 0 || dateTime || master is not null;
         if (!any)

@@ -378,3 +378,67 @@ static Egami.Video.Containers.HlsEncryption.operator !=(Egami.Video.Containers.H
 static Egami.Video.Containers.HlsEncryption.operator ==(Egami.Video.Containers.HlsEncryption? left, Egami.Video.Containers.HlsEncryption? right) -> bool
 static Egami.Video.Containers.HlsWriteOptions.operator !=(Egami.Video.Containers.HlsWriteOptions? left, Egami.Video.Containers.HlsWriteOptions? right) -> bool
 static Egami.Video.Containers.HlsWriteOptions.operator ==(Egami.Video.Containers.HlsWriteOptions? left, Egami.Video.Containers.HlsWriteOptions? right) -> bool
+Egami.Video.Containers.HlsLadder
+Egami.Video.Containers.HlsLadder.HlsLadder(System.Collections.Generic.IEnumerable<Egami.Video.Containers.HlsRung!>! rungs) -> void
+Egami.Video.Containers.HlsLadder.Rungs.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsRung!>!
+Egami.Video.Containers.HlsLadder.Write(string! inputPath, System.Func<string!, System.IO.Stream!>! open, Egami.Video.Containers.HlsLadderOptions? options = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> long
+Egami.Video.Containers.HlsLadder.Write(string! inputPath, string! folder, Egami.Video.Containers.HlsLadderOptions? options = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> long
+Egami.Video.Containers.HlsLadderOptions
+Egami.Video.Containers.HlsLadderOptions.<Clone>$() -> Egami.Video.Containers.HlsLadderOptions!
+Egami.Video.Containers.HlsLadderOptions.Audio.get -> Egami.Video.Audio.AudioCodec?
+Egami.Video.Containers.HlsLadderOptions.Audio.init -> void
+Egami.Video.Containers.HlsLadderOptions.AudioBitrate.get -> int?
+Egami.Video.Containers.HlsLadderOptions.AudioBitrate.init -> void
+Egami.Video.Containers.HlsLadderOptions.Codec.get -> Egami.Video.Codecs.VideoCodec?
+Egami.Video.Containers.HlsLadderOptions.Codec.init -> void
+Egami.Video.Containers.HlsLadderOptions.Effort.get -> int?
+Egami.Video.Containers.HlsLadderOptions.Effort.init -> void
+Egami.Video.Containers.HlsLadderOptions.Equals(Egami.Video.Containers.HlsLadderOptions? other) -> bool
+Egami.Video.Containers.HlsLadderOptions.HlsLadderOptions() -> void
+Egami.Video.Containers.HlsLadderOptions.Packager.get -> Egami.Video.Containers.HlsPackagerOptions?
+Egami.Video.Containers.HlsLadderOptions.Packager.init -> void
+Egami.Video.Containers.HlsPackager
+Egami.Video.Containers.HlsPackager.Dispose() -> void
+Egami.Video.Containers.HlsPackager.Finish() -> void
+Egami.Video.Containers.HlsPackager.HlsPackager(System.Func<string!, System.IO.Stream!>! open, System.Collections.Generic.IReadOnlyList<Egami.Video.TrackInfo!>! tracks, Egami.Video.MediaMetadata? metadata = null, Egami.Video.Containers.HlsPackagerOptions? options = null, Egami.Video.MediaContext? context = null) -> void
+Egami.Video.Containers.HlsPackager.HlsPackager(string! folder, System.Collections.Generic.IReadOnlyList<Egami.Video.TrackInfo!>! tracks, Egami.Video.MediaMetadata? metadata = null, Egami.Video.Containers.HlsPackagerOptions? options = null, Egami.Video.MediaContext? context = null) -> void
+Egami.Video.Containers.HlsPackager.Tracks.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.TrackInfo!>!
+Egami.Video.Containers.HlsPackager.WritePacket(Egami.Video.EncodedPacket! packet) -> void
+Egami.Video.Containers.HlsPackagerOptions
+Egami.Video.Containers.HlsPackagerOptions.<Clone>$() -> Egami.Video.Containers.HlsPackagerOptions!
+Egami.Video.Containers.HlsPackagerOptions.Equals(Egami.Video.Containers.HlsPackagerOptions? other) -> bool
+Egami.Video.Containers.HlsPackagerOptions.Hls.get -> Egami.Video.Containers.HlsWriteOptions?
+Egami.Video.Containers.HlsPackagerOptions.Hls.init -> void
+Egami.Video.Containers.HlsPackagerOptions.HlsPackagerOptions() -> void
+Egami.Video.Containers.HlsPackagerOptions.MasterName.get -> string!
+Egami.Video.Containers.HlsPackagerOptions.MasterName.init -> void
+Egami.Video.Containers.HlsPackagerOptions.SegmentDuration.get -> System.TimeSpan
+Egami.Video.Containers.HlsPackagerOptions.SegmentDuration.init -> void
+Egami.Video.Containers.HlsRung
+Egami.Video.Containers.HlsRung.<Clone>$() -> Egami.Video.Containers.HlsRung!
+Egami.Video.Containers.HlsRung.Bitrate.get -> long
+Egami.Video.Containers.HlsRung.Bitrate.init -> void
+Egami.Video.Containers.HlsRung.Deconstruct(out int Height, out long Bitrate) -> void
+Egami.Video.Containers.HlsRung.Equals(Egami.Video.Containers.HlsRung? other) -> bool
+Egami.Video.Containers.HlsRung.Height.get -> int
+Egami.Video.Containers.HlsRung.Height.init -> void
+Egami.Video.Containers.HlsRung.HlsRung(int Height, long Bitrate) -> void
+Egami.Video.Containers.HlsRung.MaxBitrate.get -> long?
+Egami.Video.Containers.HlsRung.MaxBitrate.init -> void
+override Egami.Video.Containers.HlsLadderOptions.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsLadderOptions.GetHashCode() -> int
+override Egami.Video.Containers.HlsLadderOptions.ToString() -> string!
+override Egami.Video.Containers.HlsPackagerOptions.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsPackagerOptions.GetHashCode() -> int
+override Egami.Video.Containers.HlsPackagerOptions.ToString() -> string!
+override Egami.Video.Containers.HlsRung.Equals(object? obj) -> bool
+override Egami.Video.Containers.HlsRung.GetHashCode() -> int
+override Egami.Video.Containers.HlsRung.ToString() -> string!
+static Egami.Video.Containers.HlsLadder.DefaultRungs.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Containers.HlsRung!>!
+static Egami.Video.Containers.HlsLadder.FromSource(int sourceHeight, int? maxHeight = null) -> Egami.Video.Containers.HlsLadder!
+static Egami.Video.Containers.HlsLadderOptions.operator !=(Egami.Video.Containers.HlsLadderOptions? left, Egami.Video.Containers.HlsLadderOptions? right) -> bool
+static Egami.Video.Containers.HlsLadderOptions.operator ==(Egami.Video.Containers.HlsLadderOptions? left, Egami.Video.Containers.HlsLadderOptions? right) -> bool
+static Egami.Video.Containers.HlsPackagerOptions.operator !=(Egami.Video.Containers.HlsPackagerOptions? left, Egami.Video.Containers.HlsPackagerOptions? right) -> bool
+static Egami.Video.Containers.HlsPackagerOptions.operator ==(Egami.Video.Containers.HlsPackagerOptions? left, Egami.Video.Containers.HlsPackagerOptions? right) -> bool
+static Egami.Video.Containers.HlsRung.operator !=(Egami.Video.Containers.HlsRung? left, Egami.Video.Containers.HlsRung? right) -> bool
+static Egami.Video.Containers.HlsRung.operator ==(Egami.Video.Containers.HlsRung? left, Egami.Video.Containers.HlsRung? right) -> bool

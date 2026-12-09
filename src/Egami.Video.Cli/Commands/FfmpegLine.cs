@@ -92,6 +92,9 @@ internal sealed class FfmpegLine
     /// <summary>Gets the HLS muxer's options (-hls_time, -hls_flags and the like, and -master_pl_name), by name.</summary>
     public Dictionary<string, string> Hls { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Gets the per-stream video options of a bitrate ladder (-s:v:N, -b:v:N, -maxrate:v:N) as "s:N", "b:N" and "maxrate:N".</summary>
+    public Dictionary<string, string> Variants { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Gets the MP4 muxer flags of -movflags, such as frag_keyframe and empty_moov.</summary>
     public List<string> MovFlags { get; } = [];
 
@@ -196,7 +199,8 @@ internal sealed class FfmpegLine
                 case "-lavfi" or "-filter_complex": line.ComplexFilter = Next(); break;
                 case "-segment_time": line.SegmentTime = Next(); break;
                 case "-segment_times": line.SegmentTimes = Next(); break;
-                case "-hls_time" or "-hls_list_size" or "-hls_playlist_type" or "-hls_flags" or "-hls_key_info_file" or "-hls_enc" or "-hls_segment_type" or "-master_pl_name": line.Hls[name] = Next(); break;
+                case "-hls_time" or "-hls_list_size" or "-hls_playlist_type" or "-hls_flags" or "-hls_key_info_file" or "-hls_enc" or "-hls_segment_type" or "-master_pl_name" or "-var_stream_map": line.Hls[name] = Next(); break;
+                case string when VariantOption(name) is { } variant: line.Variants[variant] = Next(); break;
                 case "-movflags": line.MovFlags.AddRange(Next().Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)); break;
                 case "-frag_duration": line.FragmentDuration = Next(); break;
                 case "-timecode": line.Timecode = Next(); break;
@@ -216,6 +220,20 @@ internal sealed class FfmpegLine
         }
 
         return line.Output is null ? throw new UsageException("The ffmpeg line has no output file.") : line;
+    }
+
+    /// <summary>Gets a per-stream video option of a bitrate ladder, such as -s:v:1 or -b:v:0, as "s:1" or "b:1"; null for others.</summary>
+    private static string? VariantOption(string name)
+    {
+        foreach (string prefix in new[] { "-s:v:", "-b:v:", "-maxrate:v:" })
+        {
+            if (name.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(name.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int index))
+            {
+                return $"{prefix[1..^3]}:{index}";
+            }
+        }
+
+        return null;
     }
 
     private static bool IsNumber(string word) => word.Length > 1 && (char.IsDigit(word[1]) || word[1] == '.') && double.TryParse(word, NumberStyles.Float, CultureInfo.InvariantCulture, out _);

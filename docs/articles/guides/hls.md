@@ -6,7 +6,9 @@ streaming servers, encoders and packagers (the spec is RFC 8216 and its successo
 content or extension and read the segments as one presentation. The `Uri` overloads (`MediaFile.OpenDemuxer`, `MediaFile.Probe`,
 their async forms, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open`) read one over http and https, and a live
 playlist is reloaded as it grows. `Mp4SegmentWriter` writes HLS: VOD, event and live playlists of fMP4 (CMAF) segments, encrypted
-or not, with I-frame playlists and WebVTT subtitles (see [Writing HLS](#writing-hls)).
+or not, with I-frame playlists and WebVTT subtitles (see [Writing HLS](#writing-hls)); `HlsPackager` writes several renditions
+under one multivariant playlist, and `HlsLadder` encodes a bitrate ladder for it in one pass (see
+[Bitrate ladders](#bitrate-ladders)).
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls)]
 
@@ -171,6 +173,54 @@ Some combinations are refused with a `NotSupportedException` that says why: DASH
 byte-range files, and I-frame playlists of encrypted segments. Segments are fMP4 only; MPEG-TS segments, low-latency HLS and
 SAMPLE-AES are not written.
 
+## Bitrate ladders
+
+`HlsPackager` writes several renditions of one presentation: each video track a variant, each audio track an alternative audio
+rendition and each text subtitle track a WebVTT rendition. Every rendition gets a folder of its own, cut and written as
+`Mp4SegmentWriter` cuts and writes a track, with the multivariant playlist (`HlsPackagerOptions.MasterName`, master.m3u8 by
+default) at the top:
+
+| Rendition | Folder | Files |
+| --- | --- | --- |
+| Video variant | Its height: `720p`, and `720p-2` for a second of that height | `video1.m3u8`, `video1-init.mp4`, `video1-00001.m4s` |
+| Audio | `audio-` and its language (`audio-en`), or `audio` | `audio1.m3u8`, `audio1-init.mp4`, `audio1-00001.m4s` |
+| Subtitles | `subtitles` | `subtitles3.m3u8`, `subtitles3-00001.vtt` |
+
+Through a `Func<string, Stream>` the names come with their folders (`720p/video1-00001.m4s`). The multivariant playlist gives each
+variant its BANDWIDTH (the highest segment bitrate plus that of its audio) and AVERAGE-BANDWIDTH, CODECS, RESOLUTION and
+FRAME-RATE. Audio renditions with the same codec form one group, GROUP-ID "audio"; with several codecs there is a group each
+(`audio-mp4a.40.2`, `audio-opus`) and each variant is listed once with each group, its CODECS naming that group's codec. The first
+rendition of a group is the DEFAULT. Every `HlsWriteOptions` setting applies to every rendition: live and event playlists, byte
+ranges, I-frame playlists (one for each variant) and program date and time. With random keys each rendition makes its own, in its
+folder, and a `KeyUri` prefix is followed by the folder (`https://keys.example/720p/key1.key`); a relative `KeyUri` for a caller's
+own key is relative to each rendition's playlist, so a key next to master.m3u8 is `../key.key`. An event or live presentation
+gets its multivariant playlist once every rendition has a segment, and again at the end.
+
+Players switch variants at segment boundaries, so every variant needs keyframes at the same times. When the variants' segments
+start at different times the packager says so with an `hls-variants-misaligned` warning as it finishes.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls-packager)]
+
+`HlsLadder` makes the variants: it decodes a file once, scales each frame to each `HlsRung` (a height and a bitrate; the width
+keeps the source's shape, both sides even) and encodes them all in one pass, the rungs side by side on threads. Every rung gets a
+keyframe at the first frame a `SegmentDuration` after the last, and at no other frame (scene cuts do not add keyframes), so their
+segments line up; the packager then cuts half a frame early, so each forced keyframe starts a segment. A rung taller than the
+source is left out with an `hls-rung-skipped` warning: rungs are never enlarged.
+
+- **Rungs.** `HlsLadder.FromSource` takes the `DefaultRungs` (2160p at 16 Mb/s, 1440p at 10, 1080p at 6, 720p at 3, 480p at 1.2
+  and 360p at 0.7, loosely after Apple's HLS authoring spec for H.264) no taller than the source, or one rung at the source's
+  height for a source under 360 lines. Each rung is encoded at its average `Bitrate` (`RateControlMode.Bitrate`), with
+  `MaxBitrate` as its peak when given.
+- **Codec.** `HlsLadderOptions.Codec`, or by default H.264 when the context has its encoder (`MediaContext.WithH264()`, from
+  Egami.Video.H264), else VP9, AV1 or HEVC, whichever the context encodes first.
+- **Audio.** Each audio track is encoded once and shared by every variant: in `HlsLadderOptions.Audio`, AAC by default, at
+  `AudioBitrate`. A track already in that codec is copied; one that cannot be decoded is copied when MP4 holds it, else left out
+  with an `hls-audio-skipped` warning. Text subtitle tracks become WebVTT renditions.
+- **Progress and cancelling.** `IProgress<MediaProgress>` gets reports with the first rung's frames; a cancelled run stops between
+  frames, leaving what it wrote and no finished playlists.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls-ladder)]
+
 ## Limits
 
 Playlists are checked against `MediaLimits.MaxHeaderBytes` (with their variables substituted) and their segments against
@@ -180,7 +230,8 @@ read whole into memory, one at a time for the variant and each rendition.
 ## Sources
 
 Written from RFC 8216 and draft-pantos-hls-rfc8216bis-22 (playlists, tags, encryption, the packed audio and WebVTT rules, and
-the server rules for live, encrypted, byte-range and I-frame playlists),
+the server rules for live, encrypted, byte-range, I-frame and multivariant playlists), and Apple's HLS authoring spec for the
+default ladder,
 with the segment formats read by Egami.Video's own MPEG-TS, MP4, ADTS, MP3, AC-3 and WebVTT readers. The test presentations were
 made with FFmpeg and checked against ffprobe's packets, and what the writer writes is read back by ffprobe, with FFmpeg as a black
 box only.
