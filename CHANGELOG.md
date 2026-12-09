@@ -3,7 +3,33 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
-## Egami.VectorFormats 0.1.0-preview.1 (unreleased)
+## Egami train 1.6.0, Egami.Barcodes and Egami.Metafiles 1.1.0, Egami.SystemDrawing 1.0.0-preview.5, Egami.VectorFormats 0.1.0-preview.1 (2026-12-09)
+
+The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and
+Egami.Cli) moves to 1.6.0 together. It adds API and removes none, so code built against 1.5.0 keeps working; Egami.Css
+changes how `CssColor` compares and parses `@keyframes` into a new rule type (see its 1.6.0-preview.1 section). The sections
+below list the changes since 1.6.0-preview.1 package by package; the 1.6.0-preview.1 sections after them list the rest.
+
+- Since 1.6.0-preview.1: DjVu reading, GeoTIFF and world files, single TIFF bands, JPEG XL inside TIFF and DNG, deblurring
+  and inpainting, turning, tone mapping and fitting `YuvRaster` planes, lossy JPEG XL without XYB, JPEG XL gain maps and
+  splines, sentence boundaries, start, middle and path ellipses, smaller font subsets and variable subsets, `PageWriter`,
+  tracing and metrics for decoder sessions and operation chains, frame threads in the AV1, VP8 and HEVC stream decoders,
+  faster blur, drop shadow and lighting, and the `egami` steps and commands for these.
+- Egami.Barcodes 1.1.0 adds Code 93, Codabar, GS1 DataBar, Micro QR and postal barcodes (from its preview), and rMQR,
+  MaxiCode, MicroPDF417 and structured append. `BarcodeFormat.Linear`, `Matrix` and `All` now include the new symbologies.
+  It needs Egami, Egami.Drawing and Egami.Fonts 1.0.0 or later.
+- Egami.Metafiles 1.1.0 adds EMF writing and metafile recording (from its preview) and writes EMF+ hatch brushes. It needs the
+  1.6.0 train.
+- Egami.SystemDrawing 1.0.0-preview.5 adds System.Drawing.Printing, with page writers as printers. It stays a preview.
+- Egami.VectorFormats 0.1.0-preview.1 is a new package, in preview: it reads OpenDocument and CorelDRAW drawings and draws
+  them as vectors. It needs the 1.6.0 train and Egami.Metafiles 1.1.0. NuGet installs a preview only when asked
+  (`dotnet add package Egami.VectorFormats --prerelease`).
+- DICOM stays `[Experimental]` (EGAMIX001), anonymization with it. Egami.Heic and Egami.Formats.Extended depend on exactly
+  Egami 1.6.0.
+- Egami.Video, its codec packages, Egami.Video.Hardware and Egami.Fonts.Substitutes are not part of this release. Egami.Css
+  and Egami.Cli.Host (1.6.0) stay unlisted on NuGet.
+
+## Egami.VectorFormats 0.1.0-preview.1 (2026-12-09)
 
 A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument and
 CorelDRAW drawings.
@@ -37,7 +63,7 @@ CorelDRAW drawings.
   image format, and `egami` reads `.cmx` inputs.
 - Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
 
-## Egami.Fonts 1.6.0 (unreleased)
+## Egami.Fonts 1.6.0 (2026-12-09)
 
 - Sentence boundaries (UAX #29): `TextSegmenter.Sentences` enumerates sentences through a `SentenceEnumerator` that allocates
   nothing, and `TextSegmenter.IsSentenceBoundary` checks one index. Unicode's SentenceBreakTest.txt passes in full.
@@ -140,7 +166,7 @@ Variable subsets.
   89,888 bytes, was 90,156; pyftsubset with `--notdef-outline` 90,020); WOFF2 transforms glyf and is unchanged by the
   padding.
 
-## Egami.Drawing and Egami.Svg 1.6.0 (unreleased)
+## Egami.Drawing and Egami.Svg 1.6.0 (2026-12-09)
 
 - `PageWriter`: a document that takes pages one at a time, each a canvas from `BeginPage` (a size in points, at a resolution
   the canvas's units follow) to `EndPage`, finished by `Close` or dropped by `Abort`. A PDF writer is one; Egami.SystemDrawing
@@ -152,7 +178,7 @@ Variable subsets.
   each, tagged with the size, `egami.trace.mode` and `egami.shapes`; `SvgDocument.Draw` and `Rasterize` are one
   `Egami.Svg.Render` activity each, tagged with the size. Nothing is started or allocated while nobody listens.
 
-## Egami 1.6.0 (unreleased)
+## Egami 1.6.0 (2026-12-09)
 
 - `Av1StreamDecoder` decodes several AV1 frames at once with frame threads: made with
   `new Av1StreamDecoder(new Av1DecoderOptions { FrameThreads = true }, context)`, `Send` parses each frame on the caller's
@@ -323,7 +349,7 @@ Variable subsets.
   longer wait on memory. A 4000 × 3000 photo at σ 20 takes 406 ms instead of 510 on one thread and 70 ms instead of 197 on 24;
   at σ 5, 138 ms instead of 155 and 22 ms instead of 34.
 
-## Egami.Formats.Extended 1.6.0 (unreleased)
+## Egami.Formats.Extended 1.6.0 (2026-12-09)
 
 - DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents, indirect ones loaded
   from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44). Masks coded by JB2 (with refinement and shared shape
@@ -374,7 +400,7 @@ Variable subsets.
   colour each. X-Trans and other patterns stay lossless, as Adobe keeps them. New `DngWriterOptions.JxlEffort`, 1 to 9 as
   DNG's tag allows, defaults to 7, as Adobe writes.
 
-## Egami.Cli 1.6.0 (unreleased)
+## Egami.Cli 1.6.0 (2026-12-09)
 
 - `egami ocr` without `--engine-command` reads a DjVu file's hidden text, every page, as plain text, hOCR or ALTO, with no
   OCR program run.
@@ -400,7 +426,7 @@ Variable subsets.
   without one; schema 1 is unchanged), with `geoTransform` in GDAL's order; `metadata show` also lists every GeoKey, ground
   control point and GDAL item, and `geo` joins the block names. `egami mcp`'s `info` and `metadata_show` tools return the same.
 
-## Egami.Heic 1.6.0 (unreleased)
+## Egami.Heic 1.6.0 (2026-12-09)
 
 - The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),
   deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
@@ -419,7 +445,7 @@ Variable subsets.
 - With `ConcealErrors`, the coding tree blocks a damaged picture does not decode are now mid-grey, rather than whatever the
   picture's buffer held before, so a broken stream conceals the same way on any number of threads.
 
-## Egami.Barcodes 1.1.0 (unreleased)
+## Egami.Barcodes 1.1.0 (2026-12-09)
 
 - `Barcode.Rmqr`, `RmqrOptions` and `RmqrSize` write Rectangular Micro QR Code (rMQR, ISO/IEC 23941) from text, bytes or
   GS1 element strings: all 32 sizes from R7x43 to R17x139, levels M and H, numeric, alphanumeric, byte and Kanji segments and
@@ -452,7 +478,7 @@ Variable subsets.
   `Matrix` and `All` do not include: reads look for it only when asked. `Version` gives its size (1 to 34), `ErrorLevel` the
   share of check codewords and `SymbolSize` its columns and rows.
 
-## Egami.SystemDrawing 1.0.0-preview.5 (unreleased)
+## Egami.SystemDrawing 1.0.0-preview.5 (2026-12-09)
 
 Printing. System.Drawing.Printing was left out of the drop-in at first, as it needs Windows' printers; it is in now, with page
 writers as printers.
@@ -485,7 +511,7 @@ writers as printers.
   widths), and a page takes 0.35 times as long as drawing it on a 150 DPI bitmap and saving a PNG.
 - `PrintJob.PageSettings` gives a writer the document's default page settings.
 
-## Egami.Metafiles 1.1.0 (unreleased)
+## Egami.Metafiles 1.1.0 (2026-12-09)
 
 - `EmfCanvas` writes a `PicturePaint` that repeats one of GDI+'s 53 hatch tiles at a pixel per tile pixel as an EMF+
   HatchBrush, so a player draws it sharp at its own resolution, instead of as a texture.

@@ -79,6 +79,7 @@ documented set of built-in codecs.
 | EMF and WMF | R, and writes EMF (Egami.Metafiles) | – | – | R ¹ | – | R |
 | EPS | R: the embedded preview and bounding box | – | – | RW, reading with Ghostscript | – | – |
 | DjVu | R (Egami.Formats.Extended) | – | – | R ¹ | – | – |
+| CorelDRAW and OpenDocument drawings | R in preview (Egami.VectorFormats) | – | – | – | – | – |
 | PDF | Read, render and write with [Egap.Pdf](https://github.com/inexin/Egap) | – | Writes PDF documents | RW with Ghostscript | – ² | – |
 
 The SkiaSharp column is the build SkiaSharp 4.156.0 ships: the codecs in Skia's source at the revision it pins, with the

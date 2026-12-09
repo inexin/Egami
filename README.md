@@ -44,7 +44,7 @@ Add only the packages you use. Each one has its own guides, and its name links t
 | --- | --- | --- | --- |
 | [Egami](src/Egami) | Rasters and pixel types; PNG, JPEG, GIF, WebP, TIFF, JPEG XL, AVIF and more; resizing, color management, filters, metadata | [Getting started](https://inexin.github.io/Egami/v1/articles/getting-started.html), [formats](https://inexin.github.io/Egami/v1/articles/formats/index.html), [all guides](https://inexin.github.io/Egami/v1/articles/guides/index.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.svg)](https://www.nuget.org/packages/Egami) |
 | [Egami.Heic](src/Egami.Heic) | Reads and writes HEIC phone photos; opt-in because HEVC is covered by patents | [Guide](https://inexin.github.io/Egami/v1/articles/formats/heic.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Heic.svg)](https://www.nuget.org/packages/Egami.Heic) |
-| [Egami.Formats.Extended](src/Egami.Formats.Extended) | Extra image formats as plugins: camera RAW (developed on load, converted to DNG), DDS textures, DPX and Cineon film frames, FITS, PCX, SGI, Sun raster, XBM, XPM, WBMP and Farbfeld; the DICOM dataset as a preview | [Guide](https://inexin.github.io/Egami/v1/articles/formats/extended.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Formats.Extended.svg)](https://www.nuget.org/packages/Egami.Formats.Extended) |
+| [Egami.Formats.Extended](src/Egami.Formats.Extended) | Extra image formats as plugins: camera RAW (developed on load, converted to DNG), DDS textures, DPX and Cineon film frames, FITS, PCX, SGI, Sun raster, XBM, XPM, WBMP and Farbfeld, DjVu documents (read); the DICOM dataset as a preview | [Guide](https://inexin.github.io/Egami/v1/articles/formats/extended.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Formats.Extended.svg)](https://www.nuget.org/packages/Egami.Formats.Extended) |
 
 ### Drawing and text
 
@@ -85,7 +85,7 @@ Add only the packages you use. Each one has its own guides, and its name links t
 | [Egami.Cli](src/Egami.Cli) | The `egami` command: convert, resize, inspect and edit images from a shell, with chained steps, workflow files and batches | [The egami command](https://inexin.github.io/Egami/v1/articles/cli/index.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Cli.svg)](https://www.nuget.org/packages/Egami.Cli) |
 | [Egami.Video.Cli](src/Egami.Video.Cli) | The `egami-video` command: inspect, remux, cut, join and convert video and audio from a shell, with ffmpeg and ffprobe command lines | [The egami-video command](https://inexin.github.io/Egami/v1/articles/video-cli/index.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Video.Cli.svg)](https://www.nuget.org/packages/Egami.Video.Cli) |
 
-All packages except Egami.SystemDrawing (a preview) are 1.0 or later, and all are on [NuGet](https://www.nuget.org/packages?q=Egami).
+All packages except the previews (Egami.SystemDrawing, Egami.VectorFormats and Egami.Video.Hardware) are 1.0 or later, and all are on [NuGet](https://www.nuget.org/packages?q=Egami).
 [Packages](https://inexin.github.io/Egami/v1/articles/packages.html) lists what each one needs.
 
 ## The egami command
