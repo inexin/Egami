@@ -11,19 +11,20 @@ reads both. `MediaContext.Default` lists `MovFormat` ahead of `Mp4Format`, so th
 
 | Kind | Codecs | Stored as |
 | --- | --- | --- |
-| Video | H.264, HEVC | avc1 with avcC, hvc1 with hvcC |
+| Video | H.264, HEVC | avc1 with avcC, hvc1 with hvcC; Annex B packets (from a transport stream or a raw file) are made length-prefixed and their parameter sets go into the record, or avc3 and hev1 when the sets change mid-stream |
 | Video | Motion JPEG | jpeg (Photo JPEG); a track read from QuickTime keeps its type (mjpa, dmb1, AVDJ) |
 | Video | Uncompressed 8-bit 4:2:2 | 2vuy, from UYVY, YUY2 or planar 4:2:2 packets |
 | Video | Uncompressed 10-bit 4:2:2 | v210, from v210 or planar 10-bit 4:2:2 packets |
 | Video | Uncompressed RGB | raw (24-bit, top-down), from raw, AVI's BI_RGB or planar G, B and R |
 | Audio | AAC, MP3 | mp4a with the esds in a wave atom |
 | Audio | ALAC | alac with its config in a wave atom |
+| Audio | AC-3, E-AC-3 | ac-3 with dac3, ec-3 with dec3, from the first frame |
 | Audio | PCM | sowt and twos (16-bit), raw (8-bit), in24, in32, fl32 and fl64 with their byte order in a wave atom; lpcm above 65,535 Hz |
 | Subtitles | mov_text | tx3g on a subtitle (sbtl) track |
 | Timecode | A start timecode (`StartTimecode`), or a timecode track read from MP4 or QuickTime | tmcd on a timecode track the video track refers to |
 | Any | A track read from MP4 or QuickTime in another codec | its sample description and samples unchanged |
 
-AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, AC-3 and the other codecs throw `NotSupportedException`; its message names MP4 or
+AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, MPEG-2 video and the other codecs throw `NotSupportedException`; its message names MP4 or
 Matroska, whichever holds the codec. So does uncompressed video in another layout (4:2:0, say), which Matroska holds.
 
 ## What the file looks like

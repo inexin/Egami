@@ -59,7 +59,7 @@ internal static class SegmentPlaylistWriter
             foreach (FragmentTrack v in video)
             {
                 VideoTrackInfo info = (VideoTrackInfo)v.Input;
-                string codecs = string.Join(',', new[] { Mp4CodecStrings.Of(v.Input) }.Concat(audio.Select(a => Mp4CodecStrings.Of(a.Input))).Distinct());
+                string codecs = string.Join(',', new[] { Mp4CodecStrings.Of(v.EntryInput, v.InBand) }.Concat(audio.Select(a => Mp4CodecStrings.Of(a.EntryInput, a.InBand))).Distinct());
                 string rate = info.FrameRate is { Numerator: > 0, Denominator: > 0 } r ? Invariant($",FRAME-RATE={(double)r.Numerator / r.Denominator:0.000}") : "";
                 master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(v) + audioPeak},AVERAGE-BANDWIDTH={Average(v) + audioAverage},CODECS=\"{codecs}\",RESOLUTION={info.Width}x{info.Height}{rate}{(audio.Count > 0 ? ",AUDIO=\"audio\"" : "")}{(subtitles.Count > 0 ? ",SUBTITLES=\"subtitles\"" : "")}\n"));
                 master.Append(Invariant($"{Mp4SegmentWriter.NameOf(v)}.m3u8\n"));
@@ -70,7 +70,7 @@ internal static class SegmentPlaylistWriter
                 if (iframes is not null && iframes.TryGetValue(v, out (string Uri, long Bandwidth) iframe))
                 {
                     VideoTrackInfo info = (VideoTrackInfo)v.Input;
-                    master.Append(Invariant($"#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH={iframe.Bandwidth},CODECS=\"{Mp4CodecStrings.Of(v.Input)}\",RESOLUTION={info.Width}x{info.Height},URI=\"{iframe.Uri}\"\n"));
+                    master.Append(Invariant($"#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH={iframe.Bandwidth},CODECS=\"{Mp4CodecStrings.Of(v.EntryInput, v.InBand)}\",RESOLUTION={info.Width}x{info.Height},URI=\"{iframe.Uri}\"\n"));
                 }
             }
         }
@@ -79,7 +79,7 @@ internal static class SegmentPlaylistWriter
             Subtitles(master, subtitles);
             foreach (FragmentTrack a in audio)
             {
-                master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(a)},AVERAGE-BANDWIDTH={Average(a)},CODECS=\"{Mp4CodecStrings.Of(a.Input)}\"{(subtitles.Count > 0 ? ",SUBTITLES=\"subtitles\"" : "")}\n{Mp4SegmentWriter.NameOf(a)}.m3u8\n"));
+                master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(a)},AVERAGE-BANDWIDTH={Average(a)},CODECS=\"{Mp4CodecStrings.Of(a.EntryInput, a.InBand)}\"{(subtitles.Count > 0 ? ",SUBTITLES=\"subtitles\"" : "")}\n{Mp4SegmentWriter.NameOf(a)}.m3u8\n"));
             }
         }
 
@@ -129,7 +129,7 @@ internal static class SegmentPlaylistWriter
 
             x.WriteStartElement("Representation");
             x.WriteAttributeString("id", Mp4SegmentWriter.NameOf(track));
-            x.WriteAttributeString("codecs", Mp4CodecStrings.Of(track.Input));
+            x.WriteAttributeString("codecs", Mp4CodecStrings.Of(track.EntryInput, track.InBand));
             x.WriteAttributeString("bandwidth", Invariant($"{Peak(track)}"));
             if (track.Input is VideoTrackInfo v)
             {

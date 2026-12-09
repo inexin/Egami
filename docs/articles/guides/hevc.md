@@ -64,6 +64,10 @@ set. Seeking goes back to the IRAP picture before the target.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoHevc.cs#raw)]
 
+`MediaFile.Remux` copies such a file, or the HEVC of a transport stream, into MP4, QuickTime or Matroska without decoding: the
+writers build the hvcC record from the video, sequence and picture parameter sets and store each access unit length-prefixed
+(see [MPEG transport streams](mpeg-ts.md#copying-into-mp4-quicktime-and-matroska)). Register the format with `WithHevc()` first.
+
 ## Encoding
 
 `HevcCodec.Instance` encodes through `VideoWriter` (or `CreateEncoder` for packets): 4:2:0 progressive frames with an even

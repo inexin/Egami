@@ -2,6 +2,7 @@ using System.Text;
 
 using Egami.Metadata;
 using Egami.Video.Audio.Codecs.Ac3;
+using Egami.Video.Codecs;
 
 namespace Egami.Video.Containers.Mp4;
 
@@ -641,8 +642,10 @@ internal sealed class Mp4Muxer : IMuxer
         private readonly MovRawVideo? _raw;
         private readonly byte[]? _rawFrame;
         private readonly int _pcmFrame;
+        private readonly AnnexBSamples? _annexB;
         private long? _lastDuration;
         private bool _hasCompositions;
+        private bool _recordSet;
 
         public TrackWriter(TrackInfo input, int id, bool quickTime)
         {
@@ -657,6 +660,7 @@ internal sealed class Mp4Muxer : IMuxer
             }
 
             Output = input with { Number = id };
+            _annexB = AnnexBSamples.For(input);
             Timescale = TimescaleOf(input);
             if (quickTime && input is AudioTrackInfo { CodecId: CodecIds.PcmLittleEndian or CodecIds.PcmBigEndian or CodecIds.PcmFloat } pcm
                 && pcm.SampleRate > 0 && Timescale == pcm.SampleRate)
@@ -715,7 +719,18 @@ internal sealed class Mp4Muxer : IMuxer
                 Input = audio with { CodecPrivate = config };
             }
 
+            if (_sizes.Count == 0 && Input.CodecPrivate.IsEmpty && Input is VideoTrackInfo { CodecId: CodecIds.Mpeg1Video or CodecIds.Mpeg2Video } mpeg)
+            {
+                // esds carries the sequence header; a transport stream's track has it only in the packets.
+                Input = mpeg with { CodecPrivate = MpegSequenceHeader(packet.Data.Span) };
+            }
+
             ReadOnlySpan<byte> bytes = packet.Data.Span;
+            if (_annexB is not null)
+            {
+                bytes = _annexB.Convert(bytes);
+            }
+
             if (_rawFrame is not null)
             {
                 _raw!.Convert(bytes, _rawFrame);
@@ -744,6 +759,35 @@ internal sealed class Mp4Muxer : IMuxer
             Pending.Write(bytes);
             PendingCount++;
             return dts - PendingStart >= Timescale / 2 || Pending.Length >= ChunkBytes;
+        }
+
+        /// <summary>
+        /// The sequence header of an MPEG-1 or MPEG-2 picture with its extensions (ISO/IEC 13818-2 6.2.2): from the sequence
+        /// header code (0xB3) to the next group of pictures or picture start code; empty when the packet has none.
+        /// </summary>
+        private static byte[] MpegSequenceHeader(ReadOnlySpan<byte> data)
+        {
+            int start = data.IndexOf((ReadOnlySpan<byte>)[0, 0, 1, 0xB3]);
+            if (start < 0)
+            {
+                return [];
+            }
+
+            int at = start + 4;
+            while (true)
+            {
+                int next = data[at..].IndexOf((ReadOnlySpan<byte>)[0, 0, 1]);
+                if (next < 0 || at + next + 3 >= data.Length)
+                {
+                    return data[start..].ToArray();
+                }
+
+                at += next + 3;
+                if (data[at] is 0x00 or 0xB8)
+                {
+                    return data[start..(at - 3)].ToArray();
+                }
+            }
         }
 
         public void ClearPending()
@@ -898,13 +942,21 @@ internal sealed class Mp4Muxer : IMuxer
             w.Start("stbl");
             w.StartFull("stsd", 0, 0);
             w.U32(1);
+            if (_annexB is { HasRecord: true } && !_recordSet)
+            {
+                // Annex B samples were made length-prefixed as they came; their parameter sets go into the record.
+                Input = Input with { CodecPrivate = _annexB.Record(complete: !_annexB.InBand) };
+                _recordSet = true;
+            }
+
+            bool inBand = _annexB?.InBand ?? false;
             if (_quickTime)
             {
-                MovSampleEntries.Write(w, Input);
+                MovSampleEntries.Write(w, Input, inBand);
             }
             else
             {
-                Mp4SampleEntries.Write(w, Input);
+                Mp4SampleEntries.Write(w, Input, inBand);
             }
             w.End();
             WriteTables(w, mediaData);

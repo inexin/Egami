@@ -50,7 +50,7 @@ playlists `Mp4SegmentOptions.Playlists` names. A segment starts at the first vid
 
 - `SegmentPlaylists.Hls` writes master.m3u8, an HLS multivariant playlist (RFC 8216, version 7) with each video track as a
   variant and the audio tracks as its renditions, and a media playlist a track (video1.m3u8) with EXT-X-MAP for its init
-  segment. Bandwidths are measured from the segments; CODECS come from the tracks (avc1, hvc1, av01, vp09, mp4a, opus, fLaC).
+  segment. Bandwidths are measured from the segments; CODECS come from the tracks (avc1, hvc1, av01, vp09, mp4a, opus, fLaC; avc3 and hev1 for Annex B video whose parameter sets changed before the first segment was written).
 - `SegmentPlaylists.Dash` writes manifest.mpd, a static MPD in the ISO live profile with an adaptation set a track and a
   SegmentTemplate with a SegmentTimeline.
 

@@ -27,8 +27,7 @@
   <!-- The NAL code Egami.Heic shares with Egami.Video.H264, compiled into each as internal source (H.264 and HEVC design, Q1). -->
   <ItemGroup>
     <Compile Include="..\Shared\Nal\**\*.cs" Link="Shared\Nal\%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- The frame-threading engine Egami.Heic shares with Egami.Video.H264 (V10 stage B). -->
-    <Compile Include="..\Shared\FrameThreads\*.cs" Link="Shared\FrameThreads\%(Filename)%(Extension)" />
+    <!-- The frame-threading engine (V10) comes from core Egami, whose internals Egami.Heic sees. -->
   </ItemGroup>
 
   <ItemGroup>

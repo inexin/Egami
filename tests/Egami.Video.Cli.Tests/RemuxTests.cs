@@ -18,6 +18,24 @@ public sealed class RemuxTests
         Assert.Equal(Packets(Path.Combine(Tool.Corpus, clip)), Packets(tool.PathOf(output)));
     }
 
+    [Theory]
+    [InlineData("mpegts/h264-aac.ts", "out.mp4", "H.264")]
+    [InlineData("mpegts/hevc-ac3.ts", "out.mov", "H.265")]
+    [InlineData("mpegts/h264-aac.m2ts", "out.mkv", "H.264")]
+    public void TransportStreamsCopyWithoutReencoding(string clip, string output, string codec)
+    {
+        // H.264 and HEVC come from a transport stream as Annex B; the copy carries a configuration record instead.
+        using Tool tool = new();
+        ToolRun info = tool.Run("info", Path.Combine(Tool.Corpus, clip));
+        Assert.True(info.Code == 0, info.Error);
+        Assert.Contains($"#1 video (v:0): {codec} 160x120 25 fps", info.Text, StringComparison.Ordinal);
+        ToolRun run = tool.Run("remux", Path.Combine(Tool.Corpus, clip), "-o", output);
+        Assert.True(run.Code == 0, run.Error);
+        using IDemuxer copy = MediaFile.OpenDemuxer(tool.PathOf(output));
+        Assert.True(copy.Info.VideoTrack!.CodecPrivate.Span is [1, ..]);
+        Assert.Equal(Packets(Path.Combine(Tool.Corpus, clip)).Count, Packets(tool.PathOf(output)).Count);
+    }
+
     [Fact]
     public void TagsChaptersAndAttachmentsAreKept()
     {

@@ -1,5 +1,7 @@
 using System.Buffers;
 
+using Egami.FrameThreads;
+
 namespace Egami.Formats.Webp;
 
 /// <summary>
@@ -65,6 +67,15 @@ internal sealed unsafe class Vp8FrameBuffer : IDisposable
 
     internal Span<byte> V => new(_v.Pointer, _v.Length);
 
+    /// <summary>
+    /// Gets or sets how far the frame in the buffer is decoded, in macroblock rows, while it decodes on a frame worker; null when
+    /// the stream has no frame threads.
+    /// </summary>
+    internal FrameProgress? Progress { get; set; }
+
+    /// <summary>Gets or sets how many holders keep the buffer with frame threads: reference slots, frames in flight, frames to show.</summary>
+    internal int Holds { get; set; }
+
     /// <summary>Gets the buffer's bytes.</summary>
     internal static long BytesFor(int width, int height)
     {
@@ -78,6 +89,24 @@ internal sealed unsafe class Vp8FrameBuffer : IDisposable
         Extend(Y, OriginY, StrideY, AlignedWidth, AlignedHeight, Border);
         Extend(U, OriginC, StrideC, AlignedWidth / 2, AlignedHeight / 2, ChromaBorder);
         Extend(V, OriginC, StrideC, AlignedWidth / 2, AlignedHeight / 2, ChromaBorder);
+    }
+
+    /// <summary>
+    /// Copies the edge pixels of macroblock rows [<paramref name="from"/>, <paramref name="to"/>) out into the left and right
+    /// borders, and once row 0 is among them into the top border: what <see cref="ExtendBorders"/> does, a few rows at a time.
+    /// </summary>
+    internal void ExtendRows(int from, int to)
+    {
+        int alignedRows = AlignedHeight / 16;
+        ExtendSides(Y, OriginY, StrideY, AlignedWidth, from * 16, to * 16, Border, from == 0, false);
+        ExtendSides(U, OriginC, StrideC, AlignedWidth / 2, from * 8, to * 8, ChromaBorder, from == 0, false);
+        ExtendSides(V, OriginC, StrideC, AlignedWidth / 2, from * 8, to * 8, ChromaBorder, from == 0, false);
+        if (to == alignedRows)
+        {
+            ExtendSides(Y, OriginY, StrideY, AlignedWidth, AlignedHeight, AlignedHeight, Border, false, true);
+            ExtendSides(U, OriginC, StrideC, AlignedWidth / 2, AlignedHeight / 2, AlignedHeight / 2, ChromaBorder, false, true);
+            ExtendSides(V, OriginC, StrideC, AlignedWidth / 2, AlignedHeight / 2, AlignedHeight / 2, ChromaBorder, false, true);
+        }
     }
 
     /// <summary>Sets every pixel, borders included, to <paramref name="value"/>: the mid-gray reference concealment starts from.</summary>
@@ -110,6 +139,35 @@ internal sealed unsafe class Vp8FrameBuffer : IDisposable
         {
             top.CopyTo(p.Slice(origin - border - (y * stride), stride));
             bottom.CopyTo(p.Slice(origin - border + ((height - 1 + y) * stride), stride));
+        }
+    }
+
+    private static void ExtendSides(Span<byte> p, int origin, int stride, int width, int fromRow, int toRow, int border, bool top, bool bottom)
+    {
+        for (int y = fromRow; y < toRow; y++)
+        {
+            int row = origin + (y * stride);
+            p.Slice(row - border, border).Fill(p[row]);
+            p.Slice(row + width, border).Fill(p[row + width - 1]);
+        }
+
+        if (top)
+        {
+            ReadOnlySpan<byte> first = p.Slice(origin - border, stride);
+            for (int y = 1; y <= border; y++)
+            {
+                first.CopyTo(p.Slice(origin - border - (y * stride), stride));
+            }
+        }
+
+        if (bottom)
+        {
+            // toRow is the plane's height here.
+            ReadOnlySpan<byte> last = p.Slice(origin - border + ((toRow - 1) * stride), stride);
+            for (int y = 1; y <= border; y++)
+            {
+                last.CopyTo(p.Slice(origin - border + ((toRow - 1 + y) * stride), stride));
+            }
         }
     }
 

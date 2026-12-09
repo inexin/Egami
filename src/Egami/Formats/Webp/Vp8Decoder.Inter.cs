@@ -160,7 +160,7 @@ internal sealed partial class Vp8Decoder
     /// <summary>Keeps a key-frame macroblock's modes for the dump and the frames' bookkeeping.</summary>
     private void RecordIntra(int mbx, int mby, Macroblock mb)
     {
-        Vp8ModeInfo info = _video!.Modes;
+        Vp8ModeInfo info = _modeInfo;
         int here = info.Index(mbx, mby);
         info.Reference[here] = 0;
         info.Mode[here] = (byte)mb.Mode;
@@ -176,12 +176,12 @@ internal sealed partial class Vp8Decoder
     /// <summary>Reads an inter frame's macroblock header after its segment and skip flag (RFC 6386 section 19.3).</summary>
     private Macroblock ParseInterModes(ref Vp8BoolDecoder br, int mbx, int mby, int segment, bool skip)
     {
-        Vp8ModeInfo info = _video!.Modes;
+        Vp8ModeInfo info = _modeInfo;
         int here = info.Index(mbx, mby);
         info.NeedsClamp[here] = 0;
         if (br.GetBit(ProbIntra) == 0)
         {
-            ReadOnlySpan<byte> yp = _state.YModeProbabilities;
+            ReadOnlySpan<byte> yp = _yModeProbabilities;
             ReadOnlySpan<sbyte> tree = Vp8InterTables.YModeTree;
             int i = 0;
             do
@@ -207,7 +207,7 @@ internal sealed partial class Vp8Decoder
                 _subModes.CopyTo(info.SubModes, here * 16);
             }
 
-            ReadOnlySpan<byte> up = _state.UvModeProbabilities;
+            ReadOnlySpan<byte> up = _uvModeProbabilities;
             int uv = br.GetBit(up[0]) == 0 ? 0 : br.GetBit(up[1]) == 0 ? 1 : br.GetBit(up[2]) == 0 ? 2 : 3;
             info.Reference[here] = 0;
             info.Mode[here] = (byte)mode;
@@ -235,7 +235,7 @@ internal sealed partial class Vp8Decoder
         int above = here - info.Stride;
         int left = here - 1;
         int aboveLeft = above - 1;
-        bool[] bias = _state.SignBias;
+        bool[] bias = _signBias;
         Span<int> near = [0, 0, 0, 0];
         Span<int> count = [0, 0, 0, 0];
         int n = 0;
@@ -402,7 +402,7 @@ internal sealed partial class Vp8Decoder
     /// <summary>Reads one motion vector component (RFC 6386 section 17.1) in quarter pixels, with probabilities at <paramref name="at"/>.</summary>
     private int ReadMvComponent(ref Vp8BoolDecoder br, int at)
     {
-        ReadOnlySpan<byte> p = _state.MvProbabilities.AsSpan(at, Vp8InterTables.MvProbCount);
+        ReadOnlySpan<byte> p = _mvProbabilities.AsSpan(at, Vp8InterTables.MvProbCount);
         int x;
         if (br.GetBit(p[0]) != 0)
         {
@@ -460,9 +460,58 @@ internal sealed partial class Vp8Decoder
     /// </summary>
     private void PredictInter(int mbx, int mby, Row c, int dy, int dc)
     {
-        Vp8ModeInfo info = _video!.Modes;
+        Vp8ModeInfo info = _modeInfo;
         int here = info.Index(mbx, mby);
-        PredictMacroblock(info, here, _video.Reference(info.Reference[here]), mbx, mby, MbWidth, MbHeight, Header.Version, RowsY, dy, StrideY, RowsU, RowsV, dc, StrideC);
+        Vp8FrameBuffer reference = _references[info.Reference[here]]!;
+        if (reference.Progress is { } progress)
+        {
+            // With frame threads the reference may still be decoding: wait for the rows the vectors reach.
+            progress.Wait(0, ReferenceRows(info, here, mby, MbHeight));
+        }
+
+        if (!PredictMacroblock(info, here, reference, mbx, mby, MbWidth, MbHeight, Header.Version, RowsY, dy, StrideY, RowsU, RowsV, dc, StrideC)
+            && _prior is { } prior)
+        {
+            // libvpx left the chroma as its buffer held it; with frame threads that buffer's frame is in another one.
+            if (prior.Progress is { } held)
+            {
+                held.Wait(0, mby + 1);
+            }
+
+            for (int r = 0; r < 8; r++)
+            {
+                prior.U.Slice(dc + (r * StrideC), 8).CopyTo(RowsU.Slice(dc + (r * StrideC), 8));
+                prior.V.Slice(dc + (r * StrideC), 8).CopyTo(RowsV.Slice(dc + (r * StrideC), 8));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets how many macroblock rows of a reference macroblock (<paramref name="here"/>, row <paramref name="mby"/>) predicts
+    /// from: down to the lowest row its vectors reach, with the filter taps and chroma's rounding, all of them (the bottom border
+    /// included) when that is past the last row. Rows above the frame are the top border, filled with the first row.
+    /// </summary>
+    internal static int ReferenceRows(Vp8ModeInfo info, int here, int mby, int mbHeight)
+    {
+        int row;
+        if (info.Mode[here] != Vp8ModeInfo.Split)
+        {
+            row = Vp8ModeInfo.Row(info.Mv[here]);
+        }
+        else
+        {
+            row = short.MinValue;
+            ReadOnlySpan<int> sub = info.SubMv.AsSpan(here * 16, 16);
+            for (int b = 0; b < 16; b++)
+            {
+                row = Math.Max(row, Vp8ModeInfo.Row(sub[b]));
+            }
+        }
+
+        // The lowest luma row read: the block's last row, the whole pixels the vector moves (eighths), the six-tap filter's three
+        // rows below and a margin that covers chroma (half the vector, rounded, and its taps) too.
+        int bottom = (mby * 16) + 15 + (row >> 3) + 8;
+        return bottom >= mbHeight * 16 ? mbHeight : Math.Max(bottom, 0) / 16 + 1;
     }
 
     /// <summary>
@@ -472,7 +521,8 @@ internal sealed partial class Vp8Decoder
     /// <paramref name="dstV"/> at <paramref name="dc"/>. The encoder predicts with it too, so its references match the decoder's;
     /// without <paramref name="luma"/>, a macroblock of one vector predicts its chroma only (the encoder has its luma).
     /// </summary>
-    internal static void PredictMacroblock(Vp8ModeInfo info, int here, Vp8FrameBuffer frame, int mbx, int mby, int mbWidth, int mbHeight, int version, Span<byte> dstY, int dy, int strideY, Span<byte> dstU, Span<byte> dstV, int dc, int strideC, bool luma = true)
+    /// <returns>False when libvpx predicts no chroma (a vector far past a frame that is not clamped): the target keeps its own.</returns>
+    internal static bool PredictMacroblock(Vp8ModeInfo info, int here, Vp8FrameBuffer frame, int mbx, int mby, int mbWidth, int mbHeight, int version, Span<byte> dstY, int dy, int strideY, Span<byte> dstU, Span<byte> dstV, int dc, int strideC, bool luma = true)
     {
         bool sixTap = version == 0;
         bool fullPixel = version == 3;
@@ -511,11 +561,11 @@ internal sealed partial class Vp8Decoder
             if ((2 * col) < toLeft - (19 << 3) || (2 * col) > toRight + (18 << 3) || (2 * row) < toTop - (19 << 3) || (2 * row) > toBottom + (18 << 3))
             {
                 // libvpx predicts nothing here and keeps what the frame buffer held.
-                return;
+                return false;
             }
 
             Vp8InterPredict.PredictChroma(frame.U, frame.V, frame.OriginC, frame.StrideC, chromaWidth, chromaHeight, Vp8FrameBuffer.ChromaBorder, x / 2, y / 2, row, col, sixTap, dstU, dstV, dc, strideC);
-            return;
+            return true;
         }
 
         int[] sub = info.SubMv;
@@ -570,6 +620,8 @@ internal sealed partial class Vp8Decoder
                 Vp8InterPredict.Predict(frame.V, frame.OriginC, frame.StrideC, chromaWidth, chromaHeight, Vp8FrameBuffer.ChromaBorder, (x / 2) + cx, (y / 2) + cy, 4, 4, row, col, sixTap, dstV, dc + (cy * strideC) + cx, strideC);
             }
         }
+
+        return true;
     }
 
     /// <summary>
