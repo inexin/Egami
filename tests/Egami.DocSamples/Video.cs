@@ -563,6 +563,30 @@ public class Video
     }
 
     [Fact]
+    public void Threads()
+    {
+        using SampleFiles files = new();
+
+        #region video-threads
+        // Frame threads are on where MaxParallelism is above 1 (the processor count unless you set it): several frames decode
+        // at once. MaxFramesInFlight caps how many, and with them the memory; LowDelay = true decodes one frame at a time.
+        MediaContext context = MediaContext.Default with { Egami = EgamiContext.Default with { MaxParallelism = 8 } };
+        VideoReaderOptions options = new() { Decoder = new VideoDecoderOptions { MaxFramesInFlight = 4 } };
+        using VideoReader reader = VideoReader.Open("movie.webm", options, context);
+        int frames = 0;
+        foreach (YuvVideoFrame frame in reader.ReadFrames())
+        {
+            using (frame)
+            {
+                frames++;
+            }
+        }
+        #endregion
+
+        Assert.True(frames > 0);
+    }
+
+    [Fact]
     public void Containers()
     {
         using SampleFiles files = new();

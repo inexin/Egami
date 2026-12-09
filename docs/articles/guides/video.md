@@ -365,6 +365,26 @@ way (in `MediaContext.TempDirectory` when it is set), deleted after. The caller 
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoAnalysis.cs#analysis-stream)]
 
+## Decoding on several threads
+
+Where `EgamiContext.MaxParallelism` is above 1 (the processor count unless you set it), the H.264, HEVC, VP8, VP9, AV1 and FFV1
+decoders use frame threads: they decode several frames at once on worker threads, each frame waiting only for the rows of its
+reference frames it reads, and still split each frame's slices, tiles or rows over the threads left. The frames are the same,
+bit for bit, at any number of threads. On a 24-thread PC 1080p decodes about 4 to 7 times faster than on one thread (FFV1 12 to 15 times)
+([Benchmarks](../benchmarks.md#video-decoding-on-several-threads) has the numbers); single-tile VP9 and AV1 gain less, as each
+frame's parse runs on the calling thread.
+
+- **Memory.** Up to 16 frames are in flight, fewer at large sizes, so the extra frame buffers stay near 200 MB; with each
+  decoder's own working memory, 1080p takes about 100 MB to 1 GB more at peak than on one thread, the most for HEVC and tiled
+  AV1. `VideoDecoderOptions.MaxFramesInFlight` caps the frames in flight, and with them the memory.
+- **Latency.** A frame comes out a few packets after it was sent. `VideoReader` handles this; with an `IVideoDecoder`, call
+  `Flush` after the last packet to get the frames still decoding. `VideoDecoderOptions.LowDelay` decodes each frame before
+  `Send` returns, for real-time playback and streaming, with threads used only inside a frame.
+- **Errors.** Damage a worker finds is reported, raised, skipped or concealed in stream order, as on one thread: the frames
+  before it come out first, and the same frames come out in `Skip` and `Conceal` mode at any thread count.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-threads)]
+
 ## Limits and warnings
 
 A `MediaContext` holds the containers and codecs, the Egami context (memory, threads, safety limits), the `MediaLimits` for

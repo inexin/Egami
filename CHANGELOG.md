@@ -1162,6 +1162,9 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
   bounded by reading on one thread.
   The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
+- Docs: the Video guide has a section on decoding on several threads (frame threads, `LowDelay`, `MaxFramesInFlight` and
+  memory, `Flush`, errors in stream order), and the Benchmarks page a table of one-thread and 24-thread decode times at 1080p
+  for each codec against FFmpeg and dav1d.
 - **FFV1 frame threads**: version 3 keyframes decode several at once where `EgamiContext.MaxParallelism` is above the slices a
   frame has, unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1: each keyframe, whose slice states start
   afresh, decodes on a frame worker with a decoder of its own and its slices in parallel on the threads left, and what follows
