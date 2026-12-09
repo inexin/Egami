@@ -14,8 +14,10 @@ using DrawingPath = Egami.Drawing.Path;
 // that touches Egami, including EgamiContext, is created inside the fuzzed delegate.
 //
 // Fuzz targets, one per reader. Each must load any input or fail with an EgamiException: any other exception is a crash,
-// and AFL++ reports hangs. Limits are lowered so a valid but huge image cannot exhaust the fuzzer's memory. The exif target
-// parses raw TIFF blocks, which must never throw at all; the icc target parses ICC profiles the same way, and building a color
+// and AFL++ reports hangs. Targets that load through Raster.Load or RasterDecoder, which reach every format, also accept the
+// documented NotSupportedException for a compression or layout a reader does not read (an unknown TIFF compression code).
+// Limits are lowered so a valid but huge image cannot exhaust the fuzzer's memory. The exif target parses raw TIFF blocks,
+// which must never throw at all; the icc target parses ICC profiles the same way, and building a color
 // profile from one may fail only with an EgamiException. The iptc, psd, xmp and rawprofile targets (Phase 2.1.3) parse IPTC
 // datasets, Photoshop resource blocks, XMP packets and PNG "Raw profile type" text, which must never throw, and check that
 // what Egami writes after an edit reads back undamaged. The tiff and tiffcodec targets (Phase 2.3.2) load TIFF files every way
@@ -319,8 +321,9 @@ static void LoadPng(Stream stream)
             using Raster<Rgba8> converted = raster.As<Rgba8>();
             Raster.Probe(data, context);
         }
-        catch (EgamiException)
+        catch (Exception e) when (e is EgamiException or NotSupportedException)
         {
+            // Raster.Load takes any format, and a compression or layout a reader does not read throws NotSupportedException.
         }
     }
 }
@@ -536,8 +539,9 @@ static void Detect(Stream stream)
         Raster.Probe(data, context);
         using Raster raster = Raster.Load(data, context);
     }
-    catch (EgamiException)
+    catch (Exception e) when (e is EgamiException or NotSupportedException)
     {
+        // A compression or layout a reader does not read throws NotSupportedException.
     }
 }
 
@@ -595,7 +599,7 @@ static void DecodeStreaming(Stream stream)
 
         whole = hash;
     }
-    catch (EgamiException e)
+    catch (Exception e) when (e is EgamiException or NotSupportedException)
     {
         wholeError = e.Message;
     }
@@ -665,7 +669,7 @@ static void DecodeStreaming(Stream stream)
             preview?.Dispose();
         }
     }
-    catch (EgamiException e)
+    catch (Exception e) when (e is EgamiException or NotSupportedException)
     {
         incrementalError = e.Message;
     }
