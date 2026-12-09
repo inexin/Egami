@@ -14,7 +14,7 @@ not mean the library lacks the feature. If something here is wrong or out of dat
 
 | | Egami | ImageSharp | SkiaSharp | Magick.NET | NetVips | System.Drawing.Common |
 | --- | --- | --- | --- | --- | --- | --- |
-| Version compared | 1.5 | 4.1.3 | 4.157.0 | 15.1.0 (Q16) | 3.2.0 | 11.0 |
+| Version compared | 1.6 | 4.1.3 | 4.157.0 | 15.1.0 (Q16) | 3.2.0 | 11.0 |
 | Licence | MIT | Six Labors Split License 1.0 (see below) | MIT | Apache-2.0 | MIT; libvips is LGPL-2.1-or-later | MIT |
 | Native code | None | None | Google's Skia | ImageMagick | libvips | Windows GDI+ |
 | Operating systems | Every OS .NET 10 runs on | Every OS .NET runs on (fully managed) | Windows, macOS, Linux, Android, iOS, Mac Catalyst, tvOS, Tizen, WebAssembly | Windows, Linux (glibc and musl), macOS on arm64 | Windows, Linux (glibc and musl), macOS | Windows only |
@@ -76,7 +76,9 @@ documented set of built-in codecs.
 | DPX and Cineon | RW (Egami.Formats.Extended) | – | – | RW | – ² | – |
 | FITS | RW (Egami.Formats.Extended) | – | – | RW | – ² | – |
 | DICOM | RW in preview (Egami.Formats.Extended) | – | – | R | – ² | – |
-| EMF and WMF | R (Egami.Metafiles) | – | – | R ¹ | – | R |
+| EMF and WMF | R, and writes EMF (Egami.Metafiles) | – | – | R ¹ | – | R |
+| EPS | R: the embedded preview and bounding box | – | – | RW, reading with Ghostscript | – | – |
+| DjVu | R (Egami.Formats.Extended) | – | – | R ¹ | – | – |
 | PDF | Read, render and write with [Egap.Pdf](https://github.com/inexin/Egap) | – | Writes PDF documents | RW with Ghostscript | – ² | – |
 
 The SkiaSharp column is the build SkiaSharp 4.156.0 ships: the codecs in Skia's source at the revision it pins, with the

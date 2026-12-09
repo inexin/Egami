@@ -44,7 +44,7 @@
 
   <!--
     The KTX reader and writer use core Egami's internal Zstandard codec (InternalsVisibleTo in Egami.csproj), so the package
-    depends on exactly the Egami it was built with, as Egami.Heic does: [1.5.0], not 1.5.0 or later.
+    depends on exactly the Egami it was built with, as Egami.Heic does: [1.6.0], not 1.6.0 or later.
   -->
   <Target Name="PinEgamiVersion" AfterTargets="_GetProjectReferenceVersions">
     <ItemGroup>
