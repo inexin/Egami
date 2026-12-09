@@ -154,6 +154,11 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `Av1StreamDecoder` reuses its frames' buffers: a frame that no reference slot or waiting output holds any longer lends its
+  planes, block info, maps, motion field and CDFs to the next frame, and tiles keep their reconstructors and CDFs, loop
+  restoration its scratch rows. A 1080p stream allocates about 30 KB a temporal unit once the decoder has warmed up, down
+  from about 9 MB, so the garbage collector no longer pauses decoding (2.4 ms a unit before); one thread decodes as fast as
+  before or faster. The frames are the same. `Av1StreamDecoder.TryReceiveFrame` gives each frame once, as before.
 - `Vp8StreamDecoder` decodes several VP8 frames at once with frame threads: made with
   `new Vp8StreamDecoder(context, new Vp8DecoderOptions { FrameThreads = true })`, `Send` reads a frame's header and starts it
   on a frame worker, and `TryReceiveFrame` gives the pictures in stream order once they are done (`NextFrame`, `Flush`). A

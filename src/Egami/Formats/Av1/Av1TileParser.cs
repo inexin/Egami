@@ -9,13 +9,16 @@ internal sealed partial class Av1TileParser : Av1TileState
 {
     private readonly IAv1Reconstructor? _reconstructor;
     private readonly Av1SymbolDecoder _r;
+    private readonly int _tile;
     private readonly int[] _coeffs = new int[32 * 32];
     private readonly byte[] _levels = new byte[((32 + 4) * (32 + 4)) + 16];
 
     /// <summary>Starts parsing a tile.</summary>
-    internal Av1TileParser(Av1Frame frame, int tileRow, int tileCol, byte[] data, int offset, int size, IAv1Reconstructor? reconstructor)
-        : base(frame, tileRow, tileCol)
+    internal Av1TileParser(Av1Frame frame, int tileRow, int tileCol, byte[] data, int offset, int size, IAv1Reconstructor? reconstructor,
+        Av1FrameContext? context = null)
+        : base(frame, tileRow, tileCol, context: context)
     {
+        _tile = (tileRow * frame.Header.TileCols) + tileCol;
         _reconstructor = reconstructor;
         _r = new Av1SymbolDecoder(data, offset, size, _header.DisableCdfUpdate);
     }
@@ -176,7 +179,7 @@ internal sealed partial class Av1TileParser : Av1TileState
     {
         int bw = Av1Tables.MiSizeWide[bsize], bh = Av1Tables.MiSizeHigh[bsize];
         int xMis = Math.Min(bw, _miCols - miCol), yMis = Math.Min(bh, _frame.MiRows - miRow);
-        Av1BlockInfo b = new() { Size = bsize, Partition = partition, MiRow = miRow, MiCol = miCol };
+        Av1BlockInfo b = _frame.RentBlock(_tile, bsize, partition, miRow, miCol);
         for (int y = 0; y < yMis; y++)
         {
             _frame.Grid.AsSpan(((miRow + y) * _miCols) + miCol, xMis).Fill(b);

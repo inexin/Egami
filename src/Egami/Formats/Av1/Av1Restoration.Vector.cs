@@ -19,9 +19,25 @@ internal static partial class Av1Restoration
     private sealed partial class PlaneFilter<T>
     {
         // Per row of units: the window, the Wiener intermediate rows, and the self-guided sums and outputs, grown as needed.
+        // A thread keeps its last row's arrays for its next row, of this frame or the next, so frames allocate none.
+        [ThreadStatic]
+        private static Scratch? t_scratch;
+
         private short[] _window = [];
         private short[] _temp = [];
         private int[] _columns = [], _squareColumns = [], _a = [], _b = [], _flt0 = [], _flt1 = [];
+
+        /// <summary>Takes the arrays this thread kept.</summary>
+        private void TakeScratch()
+        {
+            if (t_scratch is { } s)
+            {
+                (_window, _temp, _columns, _squareColumns, _a, _b, _flt0, _flt1) = (s.Window, s.Temp, s.Columns, s.SquareColumns, s.A, s.B, s.Flt0, s.Flt1);
+            }
+        }
+
+        /// <summary>Keeps the arrays for this thread's next row.</summary>
+        private void KeepScratch() => t_scratch = new Scratch(_window, _temp, _columns, _squareColumns, _a, _b, _flt0, _flt1);
 
         /// <summary>
         /// Copies the stripe rows <paramref name="v"/> - 3 to <paramref name="v"/> + <paramref name="h"/> + 2 of columns

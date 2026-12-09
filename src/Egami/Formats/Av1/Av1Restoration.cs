@@ -31,9 +31,10 @@ internal static partial class Av1Restoration
                 continue;
             }
 
-            T[] output = (T[])cdef[plane].Clone();
+            T[] output = frame.SparePlane(plane, cdef[plane]);
+            cdef[plane].AsSpan().CopyTo(output);
             PlaneFilter<T>.Run(frame, plane, lr, cdef[plane], deblocked[plane], output, strides[plane]);
-            frame.Planes![plane] = output;
+            frame.SwapPlane(plane, output);
         }
     }
 
@@ -76,6 +77,7 @@ internal static partial class Av1Restoration
             frame.For(rows.Count, row =>
             {
                 PlaneFilter<T> filter = new(frame, plane, cdef, deblocked, output, stride);
+                filter.TakeScratch();
                 int x0 = 0, col = 0;
                 while (x0 < filter._planeW)
                 {
@@ -89,8 +91,12 @@ internal static partial class Av1Restoration
                     x0 += w;
                     col++;
                 }
+
+                filter.KeepScratch();
             });
         }
+
+        private sealed record Scratch(short[] Window, short[] Temp, int[] Columns, int[] SquareColumns, int[] A, int[] B, int[] Flt0, int[] Flt1);
 
         private void FilterUnit(ref Av1RestorationUnit unit, int hStart, int hEnd, int vStart, int vEnd)
         {

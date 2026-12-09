@@ -18,15 +18,21 @@ internal static class Av1Timing
             return;
         }
 
-        // --one-thread times one thread only, for profiling; --runs=N runs N times (tools/video/count-instructions.py).
+        // --one-thread times one thread only, for profiling; --runs=N runs N times (tools/video/count-instructions.py); --repeat=N
+        // decodes the clip N times over in each run, for the steady state; --parse-only and --no-filter time parts of the
+        // decoder; --alloc-types lists what was allocated.
         int[] counts = files.Contains("--one-thread") ? [1] : [1, Environment.ProcessorCount];
         int runs = files.FirstOrDefault(f => f.StartsWith("--runs=", StringComparison.Ordinal)) is { } r
             ? int.Parse(r["--runs=".Length..], System.Globalization.CultureInfo.InvariantCulture) : 5;
         foreach (string file in files.Where(f => !f.StartsWith("--", StringComparison.Ordinal)))
         {
-            List<byte[]> units = Vp8Timing.ReadIvf(file);
+            int repeat = files.FirstOrDefault(f => f.StartsWith("--repeat=", StringComparison.Ordinal)) is { } rp
+                ? int.Parse(rp["--repeat=".Length..], System.Globalization.CultureInfo.InvariantCulture) : 1;
+            List<byte[]> clip = Vp8Timing.ReadIvf(file);
+            List<byte[]> units = [.. Enumerable.Repeat(clip, repeat).SelectMany(u => u)];
             foreach (int threads in counts)
             {
+                using AllocationSampler? sampler = files.Contains("--alloc-types") ? new AllocationSampler() : null;
                 double best = double.MaxValue, bestCycles = double.MaxValue;
                 long allocated = 0;
                 int gen0 = 0, gen2 = 0;
@@ -37,13 +43,14 @@ internal static class Av1Timing
                     TimeSpan paused = GC.GetTotalPauseDuration();
                     (int c0, int c2) = (GC.CollectionCount(0), GC.CollectionCount(2));
                     long cycles = Vp8Timing.ThreadCycles();
-                    Av1Stream stream = new("AV1") { Parallelism = threads };
+                    Av1Stream stream = new("AV1") { Parallelism = threads, Reconstruct = !files.Contains("--parse-only"), Filter = !files.Contains("--no-filter"), Recycle = true };
                     long start = Stopwatch.GetTimestamp();
                     foreach (byte[] unit in units)
                     {
-                        foreach (Av1Frame frame in stream.Decode(unit, 0, unit.Length))
+                        foreach ((Av1Frame frame, _) in stream.DecodeUnit(unit, 0, unit.Length))
                         {
                             Av1FilmGrainSynthesis.Apply(frame);
+                            Av1Stream.Release(frame);
                         }
                     }
 
@@ -53,6 +60,7 @@ internal static class Av1Timing
                     pause = (GC.GetTotalPauseDuration() - paused).TotalMilliseconds / units.Count;
                 }
 
+                sampler?.Report(units.Count * runs);
                 Console.WriteLine($"{Path.GetFileName(file)}: {best:F2} ms a unit on {threads} thread{(threads == 1 ? "" : "s")}{(threads == 1 ? $", {bestCycles:F1} M cycles" : "")}"
                     + $"; last run {allocated / 1e6 / units.Count:F2} MB allocated a unit, {gen0} gen-0 and {gen2} gen-2 collections pausing {pause:F2} ms a unit");
             }
@@ -67,13 +75,15 @@ internal static class Av1Timing
     {
         foreach (string file in files.Where(f => !f.StartsWith("--", StringComparison.Ordinal)))
         {
-            Av1Stream stream = new("AV1") { Parallelism = 1 };
+            Av1Stream stream = new("AV1") { Parallelism = 1, Recycle = !files.Contains("--no-recycle") };
             using System.Security.Cryptography.IncrementalHash md5 = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.MD5);
             int frames = 0;
             foreach (byte[] unit in Vp8Timing.ReadIvf(file))
             {
-                foreach (Av1Frame frame in stream.Decode(unit, 0, unit.Length))
+                foreach ((Av1Frame frame, _) in stream.DecodeUnit(unit, 0, unit.Length))
                 {
+                    using Releaser releaser = new(frame);
+
                     // The frame as output, with its film grain: 8-bit samples whether the grain comes back as bytes or words.
                     Array[] planes = Av1FilmGrainSynthesis.Apply(frame);
                     if (!frame.Compact)
@@ -152,5 +162,10 @@ internal static class Av1Timing
         {
             picture.Dispose();
         }
+    }
+
+    private readonly struct Releaser(Av1Frame frame) : IDisposable
+    {
+        public void Dispose() => Av1Stream.Release(frame);
     }
 }

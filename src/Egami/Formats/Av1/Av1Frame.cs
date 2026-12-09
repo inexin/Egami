@@ -57,19 +57,45 @@ internal sealed class Av1Frame
         Header = header;
         Sequence = header.Sequence;
         FormatName = formatName;
+        Init(header, formatName, reconstruct, compact);
+    }
+
+    /// <summary>
+    /// Makes the frame the state of a new frame, as the constructor does, keeping its arrays where they fit: a decoder that
+    /// recycles frames (<see cref="Av1Stream.Recycle"/>) reuses one whose last frame no reference slot, output or worker holds.
+    /// Every array is cleared or filled as a new one would be.
+    /// </summary>
+    internal void Reuse(Av1FrameHeader header, string formatName, bool reconstruct)
+    {
+        Header = header;
+        Sequence = header.Sequence;
+        FormatName = formatName;
+        SavedContext = null;
+        PreviousSegmentMap = null;
+        MotionFieldStride = 0;
+        Showable = false;
+        TileDataDamaged = false;
+        TemporalId = SpatialId = 0;
+        Init(header, formatName, reconstruct, Compact || Planes is null);
+    }
+
+    private void Init(Av1FrameHeader header, string formatName, bool reconstruct, bool compact)
+    {
         MiRows = header.MiRows;
         MiCols = header.MiCols;
         SbSize = Sequence.Use128x128Superblock ? Bs.B128x128 : Bs.B64x64;
         SbMiLog2 = Sequence.Use128x128Superblock ? 5 : 4;
-        Grid = new Av1BlockInfo?[MiRows * MiCols];
-        SegmentMap = new byte[MiRows * MiCols];
-        TxTypeMap = new byte[MiRows * MiCols];
-        TxSizeMap = new byte[MiRows * MiCols];
+        int cells = MiRows * MiCols;
+        Grid = Fresh(Grid, cells);
+        SegmentMap = Fresh(SegmentMap, cells);
+        TxTypeMap = Fresh(TxTypeMap, cells);
+        TxSizeMap = Fresh(TxSizeMap, cells);
         CdefStride = (MiCols + 15) >> 4;
-        CdefIndex = new sbyte[CdefStride * ((MiRows + 15) >> 4)];
+        CdefIndex = Fresh(CdefIndex, CdefStride * ((MiRows + 15) >> 4));
         CdefIndex.AsSpan().Fill(-1);
         SbCols = (MiCols + (1 << SbMiLog2) - 1) >> SbMiLog2;
-        SuperblockBits = new int[SbCols * ((MiRows + (1 << SbMiLog2) - 1) >> SbMiLog2)];
+        SuperblockBits = Fresh(SuperblockBits, SbCols * ((MiRows + (1 << SbMiLog2) - 1) >> SbMiLog2));
+        Av1RestorationPlane[]? oldRestoration = Restoration.Length == header.NumPlanes ? Restoration : null;
         Restoration = new Av1RestorationPlane[header.NumPlanes];
         for (int plane = 0; plane < header.NumPlanes; plane++)
         {
@@ -84,12 +110,34 @@ internal sealed class Av1Frame
                 UnitSize = size,
                 HorzUnits = horz,
                 VertUnits = vert,
-                Units = type == Av1RestorationType.None ? [] : new Av1RestorationUnit[horz * vert],
+                Units = type == Av1RestorationType.None ? [] : Fresh(oldRestoration?[plane].Units, horz * vert),
             };
         }
 
+        int tiles = header.TileCols * header.TileRows;
+        if (_tileBlocks.Length < tiles)
+        {
+            Array.Resize(ref _tileBlocks, tiles);
+            Array.Resize(ref _tileBlockCount, tiles);
+            Array.Resize(ref _tileContexts, tiles);
+        }
+
+        Array.Clear(_tileBlockCount);
+
         // The primary reference frame's saved CDFs (load_cdfs), else the defaults for the frame's quantizer.
-        Context = header.PrimaryRef?.FinalContext.Clone() ?? Av1FrameContext.CreateDefault(header.BaseQIdx);
+        if (_context is null)
+        {
+            _context = header.PrimaryRef?.FinalContext.Clone() ?? Av1FrameContext.CreateDefault(header.BaseQIdx);
+        }
+        else if (header.PrimaryRef is { } primary)
+        {
+            _context.CopyFrom(primary.FinalContext);
+        }
+        else
+        {
+            _context.SetDefault(header.BaseQIdx);
+        }
+
         if (header.SegmentationEnabled && header.PrimaryRef is { } previous && previous.MiRows == MiRows && previous.MiCols == MiCols)
         {
             PreviousSegmentMap = previous.SegmentMap;
@@ -105,17 +153,166 @@ internal sealed class Av1Frame
                 throw new CorruptDataException(formatName, -1, $"The AV1 frame is {header.UpscaledWidth} x {header.FrameHeight}, too large to decode.");
             }
 
+            bool wasCompact = Compact;
             Compact = compact && Sequence.BitDepth == 8;
-            Planes = Compact ? new byte[header.NumPlanes][] : new ushort[header.NumPlanes][];
-            Strides = new int[header.NumPlanes];
+            bool same = Planes is not null && Planes.Length == header.NumPlanes && wasCompact == Compact && _planeBitDepth == Sequence.BitDepth && _planeWidth == width
+                && _planeHeight == height && _planeSsx == Sequence.SubsamplingX && _planeSsy == Sequence.SubsamplingY;
+            if (!same)
+            {
+                Planes = Compact ? new byte[header.NumPlanes][] : new ushort[header.NumPlanes][];
+                Strides = new int[header.NumPlanes];
+                _reconstructors = null;
+                _deblocked = null;
+            }
+
+            (_planeWidth, _planeHeight, _planeSsx, _planeSsy, _planeBitDepth) = (width, height, Sequence.SubsamplingX, Sequence.SubsamplingY, Sequence.BitDepth);
             for (int plane = 0; plane < header.NumPlanes; plane++)
             {
                 int ssx = plane > 0 ? Sequence.SubsamplingX : 0, ssy = plane > 0 ? Sequence.SubsamplingY : 0;
-                Strides[plane] = width >> ssx;
-                int size = (width >> ssx) * (height >> ssy);
-                Planes[plane] = Compact ? new byte[size + Av1Samples.Padding] : new ushort[size];
+                int stride = width >> ssx, rows = height >> ssy;
+                int size = stride * rows;
+                if (same && Strides[plane] == stride && Planes![plane].Length == size + (Compact ? Av1Samples.Padding : 0))
+                {
+                    // A reused plane: what blocks write is written again; what lies past the frame's 4x4 units is cleared,
+                    // as in a new plane, for the filters and predictions that read there.
+                    ClearOutside(Planes[plane], stride, rows, (MiCols * 4) >> ssx, (MiRows * 4) >> ssy);
+                    continue;
+                }
+
+                Strides[plane] = stride;
+                Planes![plane] = Compact ? new byte[size + Av1Samples.Padding] : new ushort[size];
             }
         }
+    }
+
+    private int _planeWidth, _planeHeight, _planeSsx, _planeSsy, _planeBitDepth;
+    private List<Av1BlockInfo>[] _tileBlocks = [];
+    private int[] _tileBlockCount = [];
+    private Av1FrameContext?[] _tileContexts = [];
+    private Av1FrameContext? _context;
+    private Av1FrameContext? _savedStore;
+    private IAv1Reconstructor?[]? _reconstructors;
+    private Array[]? _deblocked;
+    private Array?[]? _spare;
+
+    /// <summary>Gets an array of <paramref name="length"/> cleared, reusing <paramref name="old"/> when it is that long.</summary>
+    internal static T[] Fresh<T>(T[]? old, int length)
+    {
+        if (old is not null && old.Length == length)
+        {
+            Array.Clear(old);
+            return old;
+        }
+
+        return new T[length];
+    }
+
+    private static void ClearOutside(Array plane, int stride, int rows, int width, int height)
+    {
+        if (plane is byte[] bytes)
+        {
+            ClearOutside(bytes.AsSpan(), stride, rows, width, height);
+        }
+        else
+        {
+            ClearOutside(((ushort[])plane).AsSpan(), stride, rows, width, height);
+        }
+    }
+
+    private static void ClearOutside<T>(Span<T> plane, int stride, int rows, int width, int height)
+    {
+        if (width < stride)
+        {
+            for (int y = 0; y < Math.Min(height, rows); y++)
+            {
+                plane.Slice((y * stride) + width, stride - width).Clear();
+            }
+        }
+
+        plane[(Math.Min(height, rows) * stride)..].Clear();
+    }
+
+    /// <summary>
+    /// Gets a block for the parser of tile <paramref name="tile"/> to fill: one the frame used before, reset, or a new one. A
+    /// tile's blocks are its own, so tiles parse in parallel.
+    /// </summary>
+    internal Av1BlockInfo RentBlock(int tile, int size, int partition, int miRow, int miCol)
+    {
+        List<Av1BlockInfo> blocks = _tileBlocks[tile] ??= [];
+        int next = _tileBlockCount[tile]++;
+        if (next < blocks.Count)
+        {
+            Av1BlockInfo b = blocks[next];
+            b.Reset(size, partition, miRow, miCol);
+            return b;
+        }
+
+        Av1BlockInfo fresh = new() { Size = size, Partition = partition, MiRow = miRow, MiCol = miCol };
+        blocks.Add(fresh);
+        return fresh;
+    }
+
+    /// <summary>Gets the CDFs tile <paramref name="tile"/> starts with: a copy of the frame's, in a context the frame keeps.</summary>
+    internal Av1FrameContext TileContext(int tile)
+    {
+        if (_tileContexts[tile] is { } context)
+        {
+            context.CopyFrom(Context);
+            return context;
+        }
+
+        return _tileContexts[tile] = Context.Clone();
+    }
+
+    /// <summary>Gets the reconstructor of tile <paramref name="tile"/>, which the frame keeps for its next frames.</summary>
+    internal IAv1Reconstructor Reconstructor(int tile)
+    {
+        int tiles = Header.TileCols * Header.TileRows;
+        if (_reconstructors is null || _reconstructors.Length < tiles)
+        {
+            Array.Resize(ref _reconstructors, tiles);
+        }
+
+        return _reconstructors[tile] ??= Compact ? new Av1Reconstructor<byte>(this) : new Av1Reconstructor<ushort>(this);
+    }
+
+    /// <summary>Gets an array the size of <paramref name="like"/> to write plane <paramref name="plane"/>'s next samples into, which <see cref="SwapPlane"/> then makes the plane.</summary>
+    internal T[] SparePlane<T>(int plane, T[] like)
+    {
+        _spare ??= new Array[3];
+        return _spare[plane] is T[] spare && spare.Length == like.Length ? spare : new T[like.Length];
+    }
+
+    /// <summary>Makes <paramref name="samples"/> plane <paramref name="plane"/>, keeping the plane it replaces as the next spare.</summary>
+    internal void SwapPlane(int plane, Array samples)
+    {
+        _spare ??= new Array[3];
+        _spare[plane] = Planes![plane];
+        Planes[plane] = samples;
+    }
+
+    /// <summary>Gets a copy of the frame's planes as they are now, in buffers the frame keeps, for loop restoration.</summary>
+    internal T[][] CopyPlanes<T>()
+    {
+        Array[] planes = Planes!;
+        if (_deblocked is null || _deblocked.Length != planes.Length)
+        {
+            _deblocked = new T[planes.Length][];
+        }
+
+        T[][] copies = (T[][])_deblocked;
+        for (int plane = 0; plane < planes.Length; plane++)
+        {
+            T[] from = (T[])planes[plane];
+            if (copies[plane] is null || copies[plane].Length != from.Length)
+            {
+                copies[plane] = new T[from.Length];
+            }
+
+            from.AsSpan().CopyTo(copies[plane]);
+        }
+
+        return copies;
     }
 
     /// <summary>
@@ -125,7 +322,7 @@ internal sealed class Av1Frame
     internal Array[]? Planes { get; private set; }
 
     /// <summary>Gets whether the planes hold bytes (an 8-bit frame the decoder reconstructs).</summary>
-    internal bool Compact { get; }
+    internal bool Compact { get; private set; }
 
     /// <summary>Gets a plane as an array of the frame's sample type, <see cref="byte"/> or <see cref="ushort"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -136,7 +333,7 @@ internal sealed class Av1Frame
     internal ushort[][] WidePlanes() => Av1Samples.Widen(Planes!);
 
     /// <summary>Gets each plane's stride.</summary>
-    internal int[] Strides { get; } = [];
+    internal int[] Strides { get; private set; } = [];
 
     /// <summary>
     /// Applies the in-loop filters (section 7.14 to 7.17): deblocking, CDEF, superres upscaling and loop restoration, which
@@ -165,7 +362,7 @@ internal sealed class Av1Frame
         Array[] planes = Planes!;
         Av1LoopFilter.Apply<T>(this);
         bool restore = Restoration.Any(r => r.Type != Av1RestorationType.None);
-        T[][]? deblocked = restore ? [.. planes.Select(p => (T[])((T[])p).Clone())] : null;
+        T[][]? deblocked = restore ? CopyPlanes<T>() : null;
         Av1Cdef.Apply<T>(this);
         if (Header.FrameWidth != Header.UpscaledWidth)
         {
@@ -194,52 +391,52 @@ internal sealed class Av1Frame
     internal Av1FrameHeader Header { get; set; }
 
     /// <summary>Gets the sequence header.</summary>
-    internal Av1SequenceHeader Sequence { get; }
+    internal Av1SequenceHeader Sequence { get; private set; }
 
     /// <summary>Gets the format name errors name.</summary>
-    internal string FormatName { get; }
+    internal string FormatName { get; private set; }
 
     /// <summary>Gets the frame's height in 4x4 units.</summary>
-    internal int MiRows { get; }
+    internal int MiRows { get; private set; }
 
     /// <summary>Gets the frame's width in 4x4 units, also the stride of the grids.</summary>
-    internal int MiCols { get; }
+    internal int MiCols { get; private set; }
 
     /// <summary>Gets the superblock size (<see cref="Bs"/>).</summary>
-    internal int SbSize { get; }
+    internal int SbSize { get; private set; }
 
     /// <summary>Gets the log2 of the superblock size in 4x4 units.</summary>
-    internal int SbMiLog2 { get; }
+    internal int SbMiLog2 { get; private set; }
 
     /// <summary>Gets the number of superblock columns.</summary>
-    internal int SbCols { get; }
+    internal int SbCols { get; private set; }
 
     /// <summary>Gets each 4x4 unit's block.</summary>
-    internal Av1BlockInfo?[] Grid { get; }
+    internal Av1BlockInfo?[] Grid { get; private set; } = [];
 
     /// <summary>Gets each 4x4 unit's segment.</summary>
-    internal byte[] SegmentMap { get; }
+    internal byte[] SegmentMap { get; private set; } = [];
 
     /// <summary>Gets the luma transform type at each transform block's top left 4x4 unit.</summary>
-    internal byte[] TxTypeMap { get; }
+    internal byte[] TxTypeMap { get; private set; } = [];
 
     /// <summary>Gets each 4x4 unit's luma transform size.</summary>
-    internal byte[] TxSizeMap { get; }
+    internal byte[] TxSizeMap { get; private set; } = [];
 
     /// <summary>Gets the stride of <see cref="CdefIndex"/>.</summary>
-    internal int CdefStride { get; }
+    internal int CdefStride { get; private set; }
 
     /// <summary>Gets each 64x64 unit's CDEF strength index, -1 where none was coded.</summary>
-    internal sbyte[] CdefIndex { get; }
+    internal sbyte[] CdefIndex { get; private set; } = [];
 
     /// <summary>Gets each plane's loop restoration.</summary>
-    internal Av1RestorationPlane[] Restoration { get; }
+    internal Av1RestorationPlane[] Restoration { get; private set; } = [];
 
     /// <summary>Gets the bits each superblock's symbols took, for tests against libaom.</summary>
-    internal int[] SuperblockBits { get; }
+    internal int[] SuperblockBits { get; private set; } = [];
 
     /// <summary>Gets the frame's CDFs as the frame starts.</summary>
-    internal Av1FrameContext Context { get; }
+    internal Av1FrameContext Context => _context!;
 
     /// <summary>Gets or sets the CDFs the frame saves (the context_update_tile_id tile's, at its end).</summary>
     internal Av1FrameContext? SavedContext { get; set; }
@@ -248,7 +445,7 @@ internal sealed class Av1Frame
     internal Av1FrameContext FinalContext => SavedContext ?? Context;
 
     /// <summary>Gets the segment map of the primary reference frame, which segments not coded in this frame take; null for none.</summary>
-    internal byte[]? PreviousSegmentMap { get; }
+    internal byte[]? PreviousSegmentMap { get; private set; }
 
     /// <summary>Gets or sets the stride of the projected motion field, in 8x8 blocks.</summary>
     internal int MotionFieldStride { get; set; }
@@ -272,10 +469,16 @@ internal sealed class Av1Frame
     internal int[]? SavedMvCols { get; set; }
 
     /// <summary>Gets the temporal layer of the frame's headers.</summary>
-    internal int TemporalId { get; init; }
+    internal int TemporalId { get; set; }
 
     /// <summary>Gets the spatial layer of the frame's headers.</summary>
-    internal int SpatialId { get; init; }
+    internal int SpatialId { get; set; }
+
+    /// <summary>Gets or sets the stream that recycles the frame once nothing holds it, or null for a frame it does not.</summary>
+    internal Av1Stream? Pool { get; set; }
+
+    /// <summary>The holds on a recycled frame: its reference slots, the outputs and the work that still read it.</summary>
+    internal int Holds;
 
     /// <summary>Gets or sets whether show_existing_frame may still show this frame (a key frame is shown that way once).</summary>
     internal bool Showable { get; set; }
@@ -372,10 +575,10 @@ internal sealed class Av1Frame
     }
 
     /// <summary>Gets or sets how many threads the frame's tiles and filters may use.</summary>
-    internal int Parallelism { get; init; } = 1;
+    internal int Parallelism { get; set; } = 1;
 
     /// <summary>Gets or sets the token that cancels decoding.</summary>
-    internal CancellationToken CancellationToken { get; init; }
+    internal CancellationToken CancellationToken { get; set; }
 
     /// <summary>Decodes the frame's tiles, in parallel when there are several and threads to spare.</summary>
     internal void DecodeTiles(byte[] data, List<(int Tile, int Offset, int Size)> tiles)
@@ -431,14 +634,22 @@ internal sealed class Av1Frame
     internal void DecodeTile(int tile, byte[] data, int offset, int size)
     {
         int row = tile / Header.TileCols, col = tile % Header.TileCols;
-        IAv1Reconstructor? reconstructor = Planes is null ? null : Compact ? new Av1Reconstructor<byte>(this) : new Av1Reconstructor<ushort>(this);
-        Av1TileParser parser = new(this, row, col, data, offset, size, reconstructor);
+        IAv1Reconstructor? reconstructor = Planes is null ? null : Reconstructor(tile);
+        Av1TileParser parser = new(this, row, col, data, offset, size, reconstructor, TileContext(tile));
         parser.Parse();
         if (tile == Header.ContextUpdateTileId && !Header.DisableFrameEndUpdateCdf)
         {
-            Av1FrameContext saved = parser.Context.Clone();
-            saved.ResetCounters();
-            SavedContext = saved;
+            if (_savedStore is null)
+            {
+                _savedStore = parser.Context.Clone();
+            }
+            else
+            {
+                _savedStore.CopyFrom(parser.Context);
+            }
+
+            _savedStore.ResetCounters();
+            SavedContext = _savedStore;
         }
     }
 }

@@ -54,6 +54,7 @@ public sealed class Av1StreamDecoder : IDisposable
             OutputAllLayers = options.OutputAllLayers,
             Parallelism = c.MaxParallelism,
             Limits = c.Limits,
+            Recycle = true,
         };
     }
 
@@ -82,7 +83,7 @@ public sealed class Av1StreamDecoder : IDisposable
         }
 
         temporalUnit.CopyTo(_data);
-        _frames.Clear();
+        DropFrames();
         foreach ((Av1Frame Frame, bool Existing) shown in _stream.DecodeUnit(_data, 0, temporalUnit.Length))
         {
             _frames.Enqueue(shown);
@@ -119,6 +120,47 @@ public sealed class Av1StreamDecoder : IDisposable
         }
 
         _frames.Dequeue();
+        try
+        {
+            Copy(frame, info, destination);
+        }
+        finally
+        {
+            Av1Stream.Release(frame);
+        }
+
+        return true;
+    }
+
+    /// <summary>Drops the references, the frames not yet received and the sequence header; the next unit must start a sequence with a key frame.</summary>
+    public void Reset()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        DropFrames();
+        _stream.Reset();
+    }
+
+    /// <summary>Drops the references.</summary>
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            DropFrames();
+            _stream.Reset();
+        }
+    }
+
+    private void DropFrames()
+    {
+        while (_frames.TryDequeue(out (Av1Frame Frame, bool Existing) dropped))
+        {
+            Av1Stream.Release(dropped.Frame);
+        }
+    }
+
+    private void Copy(Av1Frame frame, Av1FrameInfo info, YuvRaster destination)
+    {
         Array[] planes = _filmGrain ? Av1FilmGrainSynthesis.Apply(frame) : frame.Planes!;
         int ssx = frame.Sequence.SubsamplingX, ssy = frame.Sequence.SubsamplingY;
         int cw = (info.Width + ssx) >> ssx, ch = (info.Height + ssy) >> ssy;
@@ -143,27 +185,6 @@ public sealed class Av1StreamDecoder : IDisposable
         else
         {
             throw new ArgumentException("The destination must have byte or ushort samples.", nameof(destination));
-        }
-
-        return true;
-    }
-
-    /// <summary>Drops the references, the frames not yet received and the sequence header; the next unit must start a sequence with a key frame.</summary>
-    public void Reset()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        _frames.Clear();
-        _stream.Reset();
-    }
-
-    /// <summary>Drops the references.</summary>
-    public void Dispose()
-    {
-        if (!_disposed)
-        {
-            _disposed = true;
-            _frames.Clear();
-            _stream.Reset();
         }
     }
 
