@@ -307,7 +307,7 @@ codec can. See <a class="xref" href="Egami.Video.DecodeErrorMode.html">DecodeErr
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether each frame is decoded before <a class="xref" href="Egami.Video.Codecs.IVideoDecoder.html#Egami_Video_Codecs_IVideoDecoder_Send_Egami_Video_EncodedPacket_">Send(EncodedPacket)</a> returns, so it can be received at once. Default
-off: where <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> allows more than one thread, a decoder that has frame threads (H.264, HEVC, VP8, VP9)
+off: where <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> allows more than one thread, a decoder that has frame threads (H.264, HEVC, VP8, VP9, AV1)
 decodes several frames at once on worker threads, and a frame comes out of <a class="xref" href="Egami.Video.Codecs.IVideoDecoder.html#Egami_Video_Codecs_IVideoDecoder_TryReceive_Egami_Video_YuvVideoFrame__">TryReceive(out YuvVideoFrame?)</a> a few
 packets later, or at <a class="xref" href="Egami.Video.Codecs.IVideoDecoder.html#Egami_Video_Codecs_IVideoDecoder_Flush">Flush()</a>. The frames are the same either way. Turn it on for real-time
 playback or streaming, where each frame is wanted as soon as its packet is sent; decoders then use threads only inside a
@@ -372,7 +372,7 @@ while (decoder.TryReceive(out YuvVideoFrame? frame))
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodec.cs/#L116"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets how many frames a decoder with frame threads (H.264, HEVC, VP8, VP9) may decode at once, at most, which bounds the memory their
+  <div class="markdown level1 summary"><p>Gets how many frames a decoder with frame threads (H.264, HEVC, VP8, VP9, AV1) may decode at once, at most, which bounds the memory their
 buffers take; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, the default, lets the decoder choose (up to 16, fewer at large sizes, so the extra
 frame buffers stay near 200 MB, which can still mean about 1 GB of peak memory at 1080p). 1 turns frame threads off, as
 <a class="xref" href="Egami.Video.Codecs.VideoDecoderOptions.html#Egami_Video_Codecs_VideoDecoderOptions_LowDelay">LowDelay</a> does; a number above the decoder's own choice changes nothing. The frames are the same either way.</p>

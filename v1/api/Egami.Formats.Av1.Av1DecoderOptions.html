@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Av1_Av1DecoderOptions" data-uid="Egami.Formats.Av1.Av1DecoderOptions" class="text-break">
-Class Av1DecoderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L214"><i class="bi bi-code-slash"></i></a>
+Class Av1DecoderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L389"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -177,7 +177,7 @@ foreach (byte[] temporalUnit in IvfFrames("clip-av1.ivf"))
 
   <h3 id="Egami_Formats_Av1_Av1DecoderOptions_ApplyFilmGrain" data-uid="Egami.Formats.Av1.Av1DecoderOptions.ApplyFilmGrain">
   ApplyFilmGrain
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L220"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L395"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the stream's film grain is added to the frames that come out. Defaults to true.</p>
@@ -209,7 +209,7 @@ foreach (byte[] temporalUnit in IvfFrames("clip-av1.ivf"))
 
   <h3 id="Egami_Formats_Av1_Av1DecoderOptions_Default" data-uid="Egami.Formats.Av1.Av1DecoderOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L217"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L392"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options: film grain applied, operating point 0, the highest spatial layer only.</p>
@@ -237,11 +237,122 @@ foreach (byte[] temporalUnit in IvfFrames("clip-av1.ivf"))
 
 
 
+  <a id="Egami_Formats_Av1_Av1DecoderOptions_FrameThreads_" data-uid="Egami.Formats.Av1.Av1DecoderOptions.FrameThreads*"></a>
+
+  <h3 id="Egami_Formats_Av1_Av1DecoderOptions_FrameThreads" data-uid="Egami.Formats.Av1.Av1DecoderOptions.FrameThreads">
+  FrameThreads
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L413"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a value indicating whether <a class="xref" href="Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> uses frame threads where
+<a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> is above 1: frames parse in <a class="xref" href="Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> and reconstruct on
+threads of their own, several at once, so a frame comes out of <a class="xref" href="Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_TryReceiveFrame_Egami_YuvRaster_Egami_Formats_Av1_Av1FrameInfo__">TryReceiveFrame(YuvRaster, out Av1FrameInfo)</a> a few frames
+later, and an error met reconstructing it is thrown there. The frames are the same either way. Defaults to false;
+Egami.Video's AV1 decoder turns it on.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool FrameThreads { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Av1_Av1DecoderOptions_LowDelay_" data-uid="Egami.Formats.Av1.Av1DecoderOptions.LowDelay*"></a>
+
+  <h3 id="Egami_Formats_Av1_Av1DecoderOptions_LowDelay" data-uid="Egami.Formats.Av1.Av1DecoderOptions.LowDelay">
+  LowDelay
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L420"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a value indicating whether each frame decodes in <a class="xref" href="Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_Send_System_ReadOnlySpan_System_Byte__">Send(ReadOnlySpan&lt;byte&gt;)</a> and is ready at once, even with
+<a class="xref" href="Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_FrameThreads">FrameThreads</a>: frame threads are then off, and a frame's tiles and filter rows still run in parallel. The
+frames are the same either way. Defaults to false.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool LowDelay { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Av1_Av1DecoderOptions_MaxFramesInFlight_" data-uid="Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight*"></a>
+
+  <h3 id="Egami_Formats_Av1_Av1DecoderOptions_MaxFramesInFlight" data-uid="Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight">
+  MaxFramesInFlight
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L429"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how many frames may decode at once with <a class="xref" href="Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_FrameThreads">FrameThreads</a>, at most, which bounds the memory they take;
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, the default, lets the decoder choose (up to 16, fewer at large sizes, so the frames in flight stay
+near 200 MB). 1 turns frame threads off, as <a class="xref" href="Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_LowDelay">LowDelay</a> does; a number above 16 changes nothing. The frames
+are the same either way.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int? MaxFramesInFlight { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is less than 1.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Formats_Av1_Av1DecoderOptions_OperatingPoint_" data-uid="Egami.Formats.Av1.Av1DecoderOptions.OperatingPoint*"></a>
 
   <h3 id="Egami_Formats_Av1_Av1DecoderOptions_OperatingPoint" data-uid="Egami.Formats.Av1.Av1DecoderOptions.OperatingPoint">
   OperatingPoint
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L223"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L398"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the operating point of a scalable stream whose layers decode, 0 to 31; a point past the stream's last takes its last. Defaults to 0.</p>
@@ -273,7 +384,7 @@ foreach (byte[] temporalUnit in IvfFrames("clip-av1.ivf"))
 
   <h3 id="Egami_Formats_Av1_Av1DecoderOptions_OutputAllLayers" data-uid="Egami.Formats.Av1.Av1DecoderOptions.OutputAllLayers">
   OutputAllLayers
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L229"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L404"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether every spatial layer of a temporal unit comes out, not only the last (the highest).
@@ -306,7 +417,7 @@ Defaults to false, as players show.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L214" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamDecoder.cs/#L389" class="edit-link">Edit this page</a>
         </div>
 
 

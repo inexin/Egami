@@ -44973,6 +44973,45 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Av1.Av1DecoderOptions.Default
   nameWithType: Av1DecoderOptions.Default
+- uid: Egami.Formats.Av1.Av1DecoderOptions.FrameThreads
+  name: FrameThreads
+  href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_FrameThreads
+  commentId: P:Egami.Formats.Av1.Av1DecoderOptions.FrameThreads
+  fullName: Egami.Formats.Av1.Av1DecoderOptions.FrameThreads
+  nameWithType: Av1DecoderOptions.FrameThreads
+- uid: Egami.Formats.Av1.Av1DecoderOptions.FrameThreads*
+  name: FrameThreads
+  href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_FrameThreads_
+  commentId: Overload:Egami.Formats.Av1.Av1DecoderOptions.FrameThreads
+  isSpec: "True"
+  fullName: Egami.Formats.Av1.Av1DecoderOptions.FrameThreads
+  nameWithType: Av1DecoderOptions.FrameThreads
+- uid: Egami.Formats.Av1.Av1DecoderOptions.LowDelay
+  name: LowDelay
+  href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_LowDelay
+  commentId: P:Egami.Formats.Av1.Av1DecoderOptions.LowDelay
+  fullName: Egami.Formats.Av1.Av1DecoderOptions.LowDelay
+  nameWithType: Av1DecoderOptions.LowDelay
+- uid: Egami.Formats.Av1.Av1DecoderOptions.LowDelay*
+  name: LowDelay
+  href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_LowDelay_
+  commentId: Overload:Egami.Formats.Av1.Av1DecoderOptions.LowDelay
+  isSpec: "True"
+  fullName: Egami.Formats.Av1.Av1DecoderOptions.LowDelay
+  nameWithType: Av1DecoderOptions.LowDelay
+- uid: Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight
+  name: MaxFramesInFlight
+  href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_MaxFramesInFlight
+  commentId: P:Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight
+  fullName: Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight
+  nameWithType: Av1DecoderOptions.MaxFramesInFlight
+- uid: Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight*
+  name: MaxFramesInFlight
+  href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_MaxFramesInFlight_
+  commentId: Overload:Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight
+  isSpec: "True"
+  fullName: Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight
+  nameWithType: Av1DecoderOptions.MaxFramesInFlight
 - uid: Egami.Formats.Av1.Av1DecoderOptions.OperatingPoint
   name: OperatingPoint
   href: api/Egami.Formats.Av1.Av1DecoderOptions.html#Egami_Formats_Av1_Av1DecoderOptions_OperatingPoint
@@ -45842,6 +45881,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Av1.Av1StreamDecoder.Dispose
   nameWithType: Av1StreamDecoder.Dispose
+- uid: Egami.Formats.Av1.Av1StreamDecoder.Flush
+  name: Flush()
+  href: api/Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_Flush
+  commentId: M:Egami.Formats.Av1.Av1StreamDecoder.Flush
+  fullName: Egami.Formats.Av1.Av1StreamDecoder.Flush()
+  nameWithType: Av1StreamDecoder.Flush()
+- uid: Egami.Formats.Av1.Av1StreamDecoder.Flush*
+  name: Flush
+  href: api/Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_Flush_
+  commentId: Overload:Egami.Formats.Av1.Av1StreamDecoder.Flush
+  isSpec: "True"
+  fullName: Egami.Formats.Av1.Av1StreamDecoder.Flush
+  nameWithType: Av1StreamDecoder.Flush
 - uid: Egami.Formats.Av1.Av1StreamDecoder.LastHeaders
   name: LastHeaders
   href: api/Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_LastHeaders
@@ -45868,6 +45920,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Av1.Av1StreamDecoder.NextFrame
   nameWithType: Av1StreamDecoder.NextFrame
+- uid: Egami.Formats.Av1.Av1StreamDecoder.PendingFrames
+  name: PendingFrames
+  href: api/Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_PendingFrames
+  commentId: P:Egami.Formats.Av1.Av1StreamDecoder.PendingFrames
+  fullName: Egami.Formats.Av1.Av1StreamDecoder.PendingFrames
+  nameWithType: Av1StreamDecoder.PendingFrames
+- uid: Egami.Formats.Av1.Av1StreamDecoder.PendingFrames*
+  name: PendingFrames
+  href: api/Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_PendingFrames_
+  commentId: Overload:Egami.Formats.Av1.Av1StreamDecoder.PendingFrames
+  isSpec: "True"
+  fullName: Egami.Formats.Av1.Av1StreamDecoder.PendingFrames
+  nameWithType: Av1StreamDecoder.PendingFrames
 - uid: Egami.Formats.Av1.Av1StreamDecoder.Reset
   name: Reset()
   href: api/Egami.Formats.Av1.Av1StreamDecoder.html#Egami_Formats_Av1_Av1StreamDecoder_Reset
