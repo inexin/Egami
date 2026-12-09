@@ -162,9 +162,9 @@ public class Vp9Tests
     public void HiddenFramesGiveNoFrame()
     {
         // p0-altref.ivf keeps its alternate references in superframes; split them into packets of their own, as some IVF
-        // writers do, and each hidden frame's packet gives no frame.
+        // writers do, and each hidden frame's packet gives no frame. LowDelay, so each shown frame is ready once it is sent.
         List<EncodedPacket> packets = SplitSuperframes(Vp9Corpus.PathOf("p0-altref.ivf"), out VideoTrackInfo track);
-        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(track);
+        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(track, new VideoDecoderOptions { LowDelay = true });
         int frames = 0, hidden = 0;
         foreach (EncodedPacket packet in packets)
         {
@@ -257,6 +257,17 @@ public class Vp9Tests
         using IDemuxer demuxer = MediaFile.OpenDemuxer(Vp9Corpus.PathOf("p0-keyframes.webm"));
         using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, context: context);
         List<string> md5 = [];
+        void Take()
+        {
+            while (decoder.TryReceive(out YuvVideoFrame? frame))
+            {
+                using (frame)
+                {
+                    md5.Add(Md5(frame.Raster));
+                }
+            }
+        }
+
         for (int index = 0; demuxer.ReadPacket() is { } packet; index++)
         {
             using (packet)
@@ -270,15 +281,11 @@ public class Vp9Tests
                 decoder.Send(packet);
             }
 
-            while (decoder.TryReceive(out YuvVideoFrame? frame))
-            {
-                using (frame)
-                {
-                    md5.Add(Md5(frame.Raster));
-                }
-            }
+            Take();
         }
 
+        decoder.Flush();
+        Take();
         Assert.Equal(Vp9Corpus.ReadReference(Vp9Corpus.PathOf("p0-keyframes.ivf")).Md5, md5);
         Assert.Equal([3, 5], reported.Where(d => d.Id == "Vp9.KeyframeFlagMismatch").Select(d => d.Frame));
     }
@@ -346,11 +353,15 @@ public class Vp9Tests
     }
 
     [Theory]
-    [InlineData("p0-altref.webm", 9)]
-    [InlineData("p0-resilient.webm", 9)]
-    [InlineData("alpha-ramp.webm", 18)]
-    public void FrameBuffersStayWithinNinePerStreamAndMemoryIsSteady(string clip, int most)
+    [InlineData("p0-altref.webm", 9, true)]
+    [InlineData("p0-resilient.webm", 9, true)]
+    [InlineData("alpha-ramp.webm", 18, true)]
+    [InlineData("alpha-ramp.webm", 18, false)]
+    [InlineData("p0-altref.webm", 9 + 16 + 16, false)]
+    [InlineData("p0-resilient.webm", 9 + 16 + 16, false)]
+    public void FrameBuffersStayWithinNinePerStreamAndMemoryIsSteady(string clip, int most, bool lowDelay)
     {
+        // With frame threads (not LowDelay) up to 16 frames are in flight, and as many may wait to be received.
         PooledPixelMemorySource memory = new();
         MediaContext context = MediaContext.Default with { Egami = EgamiContext.Default with { Memory = memory } };
         long[] peaks = new long[3];
@@ -358,7 +369,7 @@ public class Vp9Tests
         {
             // The same clip runs three times, so a leak per frame or per keyframe shows as growth from pass to pass.
             using IDemuxer demuxer = MediaFile.OpenDemuxer(Vp9Corpus.PathOf(clip), context);
-            using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, context: context);
+            using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, new VideoDecoderOptions { LowDelay = lowDelay }, context);
             Vp9VideoDecoder vp9 = Assert.IsType<Vp9VideoDecoder>(decoder);
             for (int index = 0; demuxer.ReadPacket() is { } packet; index++)
             {
@@ -377,7 +388,12 @@ public class Vp9Tests
             }
         }
 
-        Assert.Equal(peaks[0], peaks[2]);
+        // With frame threads how many frames are in flight at once depends on timing, so only the bound and the end are checked.
+        if (lowDelay)
+        {
+            Assert.Equal(peaks[0], peaks[2]);
+        }
+
         Assert.Equal(0, memory.Usage.LiveBytes);
     }
 

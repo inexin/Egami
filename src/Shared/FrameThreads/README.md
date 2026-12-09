@@ -1,8 +1,8 @@
 # Shared frame threading
 
 Internal C# source for decoding several pictures of a video stream at once, compiled as linked source into each package that
-needs it: Egami.Video.H264, Egami.Video.Hevc and core Egami (VP8's `Vp8StreamDecoder`). Egami.Heic uses core Egami's copy
-through Egami's internals; a package that sees Egami's internals must not compile its own, or the types clash (CS0436). The idea is the one FFmpeg and
+needs it: core Egami (VP8's `Vp8StreamDecoder`) and Egami.Video (VP9). Egami.Heic uses core Egami's copy through Egami's internals,
+and Egami.Video.H264 and Egami.Video.Hevc use Egami.Video's through its internals; a package that sees Egami's internals must not compile its own, or the types clash (CS0436). The idea is the one FFmpeg and
 dav1d document for their frame threads: a picture is parsed on the caller's thread, then decoded on a worker while the next
 pictures are parsed, and a worker that reads a reference picture first waits until that picture's rows it reads are final.
 Only that documented idea is used; no code of either was read.

@@ -5,7 +5,7 @@ namespace Egami.Video.Codecs.H264;
 /// <summary>
 /// A picture decoded on a frame worker (V10 stage A): the slices the caller's thread parsed the headers and built the reference
 /// lists of, decoded in order with the deblocking filter close behind, then the concealment of what no slice covered, the rest
-/// of the filter and the border. Rows are published to the frame's <see cref="FrameProgress"/> as they become final, so later
+/// of the filter and the border. Rows are published to the frame's <c>FrameProgress</c> as they become final, so later
 /// pictures that read them start before this one ends. The diagnostics are kept here until <see cref="H264Decoder"/> retires the
 /// job in decode order; damage and the first error go on the frame, which carries them out. Jobs and their buffers are reused.
 /// </summary>

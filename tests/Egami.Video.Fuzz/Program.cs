@@ -97,6 +97,7 @@ static Action<Stream> Target(string name) => name switch
     "h264threads" => CompareH264Threads,
     "hevcthreads" => CompareHevcThreads,
     "vp8threads" => CompareVp8Threads,
+    "vp9threads" => CompareVp9Threads,
     "hevc" => ReadHevc,
     "wav" or "flac" or "ogg" or "aiff" or "caf" => ReadAudio,
     "opusraw" => DecodeOpusPackets,
@@ -123,7 +124,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -1396,6 +1397,10 @@ static void CompareHevcThreads(Stream stream) => CompareThreads(stream, "HEIC");
 // The same for a VP8 IVF or WebM file (alpha included; V10 stage C): frames in flight wait for the reference rows their vectors
 // reach and for the segment map of the frame before, and damage is concealed the same way however many threads decode.
 static void CompareVp8Threads(Stream stream) => CompareThreads(stream, "VP8");
+
+// The same for a VP9 IVF, WebM or Matroska file (V10 stage D): frames are parsed in order on the calling thread and rebuilt on frame
+// workers, each waiting for the reference rows its vectors reach, so broken frames are found where one thread finds them.
+static void CompareVp9Threads(Stream stream) => CompareThreads(stream, "VP9");
 
 static void CompareThreads(Stream stream, string format)
 {

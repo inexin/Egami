@@ -92,7 +92,7 @@ public sealed record VideoDecoderOptions
 
     /// <summary>
     /// Gets whether each frame is decoded before <see cref="IVideoDecoder.Send"/> returns, so it can be received at once. Default
-    /// off: where <see cref="EgamiContext.MaxParallelism"/> allows more than one thread, a decoder that has frame threads (H.264, HEVC, VP8)
+    /// off: where <see cref="EgamiContext.MaxParallelism"/> allows more than one thread, a decoder that has frame threads (H.264, HEVC, VP8, VP9)
     /// decodes several frames at once on worker threads, and a frame comes out of <see cref="IVideoDecoder.TryReceive"/> a few
     /// packets later, or at <see cref="IVideoDecoder.Flush"/>. The frames are the same either way. Turn it on for real-time
     /// playback or streaming, where each frame is wanted as soon as its packet is sent; decoders then use threads only inside a
@@ -104,7 +104,7 @@ public sealed record VideoDecoderOptions
     public bool LowDelay { get; init; }
 
     /// <summary>
-    /// Gets how many frames a decoder with frame threads (H.264, HEVC, VP8) may decode at once, at most, which bounds the memory their
+    /// Gets how many frames a decoder with frame threads (H.264, HEVC, VP8, VP9) may decode at once, at most, which bounds the memory their
     /// buffers take; <see langword="null"/>, the default, lets the decoder choose (up to 16, fewer at large sizes, so the extra
     /// frame buffers stay near 200 MB, which can still mean about 1 GB of peak memory at 1080p). 1 turns frame threads off, as
     /// <see cref="LowDelay"/> does; a number above the decoder's own choice changes nothing. The frames are the same either way.

@@ -35,11 +35,6 @@
     <Compile Include="..\Shared\Nal\**\*.cs" Link="Shared\Nal\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- The frame threads the video decoders share (V10), compiled in as internal source. -->
-  <ItemGroup>
-    <Compile Include="..\Shared\FrameThreads\*.cs" Link="Shared\FrameThreads\%(Filename)%(Extension)" />
-  </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Video.H264.Tests" />
     <InternalsVisibleTo Include="Egami.Video.Benchmarks" />

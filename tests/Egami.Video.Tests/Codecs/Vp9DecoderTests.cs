@@ -46,6 +46,33 @@ public class Vp9DecoderTests
         Assert.Equal(Vp9Corpus.ReadReference(path).Md5, ours);
     }
 
+    public static TheoryData<string, int, int> ClipsAndFrameThreads
+    {
+        get
+        {
+            TheoryData<string, int, int> data = [];
+            foreach (string clip in Vp9Corpus.Clips().Where(c => c != "p1-440"))
+            {
+                data.Add(clip, 2, 0);
+                data.Add(clip, 8, 0);
+                data.Add(clip, 24, 0);
+                data.Add(clip, 8, 2);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ClipsAndFrameThreads))]
+    public void ClipFramesAreTheSameWithFrameThreads(string clip, int threads, int maxInFlight)
+    {
+        string path = Vp9Corpus.PathOf(clip + ".ivf");
+        List<string> ours = Vp9Corpus.ShownMd5s(path, threads: threads, frameThreads: Math.Min(16, threads), maxInFlight: maxInFlight);
+        Assert.Equal(Vp9Corpus.ReadReference(path).Md5, ours);
+        Assert.InRange(Vp9Corpus.PeakInFlight, 1, maxInFlight > 0 ? maxInFlight : 16);
+    }
+
     [Theory]
     [InlineData("720p.ivf", 4)]
     [InlineData("1080p-10bit.ivf", 24)]

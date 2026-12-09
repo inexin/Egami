@@ -7,8 +7,12 @@ namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
 /// The VP9 codec adapter: V1's send and receive loop over <see cref="Vp9StreamDecoder"/>, with a second stream decoder for WebM
-/// alpha. Decoding is synchronous: a packet's shown frame is ready right after it is sent, and a packet of hidden frames gives
-/// none. Frames come out at their own coded size, as YuvRaster&lt;byte&gt; at 8 bits and YuvRaster&lt;ushort&gt; above.
+/// alpha. A packet of hidden frames gives no frame. Frames come out at their own coded size, as YuvRaster&lt;byte&gt; at 8 bits and
+/// YuvRaster&lt;ushort&gt; above. With frame threads (where <see cref="EgamiContext.MaxParallelism"/> is above 1, unless
+/// <see cref="VideoDecoderOptions.LowDelay"/>, a <see cref="VideoDecoderOptions.MaxFramesInFlight"/> of 1, or a track with alpha)
+/// each packet is parsed in <see cref="Send"/>, so a broken frame is found there as without them, and its frames are rebuilt on
+/// worker threads: a frame comes out once it is rebuilt, a few packets later, and so does a frame that stands in for a broken one.
+/// Otherwise each frame decodes before <see cref="Send"/> returns.
 /// </summary>
 internal sealed class Vp9VideoDecoder : IVideoDecoder
 {
@@ -26,17 +30,28 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
     private bool _checkedCodecPrivate;
     private int _packet = -1;
     private bool _disposed;
+    private readonly bool _frameThreads;
+    private readonly Queue<Pending> _pending = new();
 
     public Vp9VideoDecoder(VideoTrackInfo track, VideoDecoderOptions options, MediaContext context)
     {
         _track = track;
         _egami = context.Egami;
         _errors = options.Errors;
-        _video = new Vp9StreamDecoder(_egami.Memory) { MaxParallelism = Math.Max(1, _egami.MaxParallelism), Limits = _egami.Limits };
         if (track.HasAlpha && options.DecodeAlpha)
         {
             _alpha = new Vp9StreamDecoder(_egami.Memory) { MaxParallelism = Math.Max(1, _egami.MaxParallelism), Limits = _egami.Limits };
         }
+
+        // The alpha stream's frame is decoded with its picture's, so a track with alpha decodes a frame at a time.
+        _frameThreads = !options.LowDelay && options.MaxFramesInFlight != 1 && _egami.MaxParallelism > 1 && _alpha is null;
+        _video = new Vp9StreamDecoder(_egami.Memory)
+        {
+            MaxParallelism = Math.Max(1, _egami.MaxParallelism),
+            Limits = _egami.Limits,
+            FrameThreads = _frameThreads ? Math.Min(16, _egami.MaxParallelism) : 0,
+            MaxFramesInFlight = options.MaxFramesInFlight ?? 0,
+        };
 
         _codecPrivate = Vp9CodecPrivate.Parse(track.CodecPrivate.Span);
     }
@@ -94,6 +109,8 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
             Report(DiagnosticLevel.Warning, id, message);
             if (_errors == DecodeErrorMode.Throw)
             {
+                // The frames before the broken one can be taken at once, as without frame threads.
+                Flush();
                 throw;
             }
 
@@ -110,7 +127,15 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
             return;
         }
 
-        if (MakeFrame(shown, packet) is not { } frame)
+        if (_frameThreads)
+        {
+            // The frame may still be rebuilding: it is held, and copied out in its turn once it is done.
+            _pending.Enqueue(new Pending(shown, _video.HoldShown(), packet.Timestamp, packet.Duration, Hdr10Plus(packet)));
+            Collect(false);
+            return;
+        }
+
+        if (MakeFrame(shown, packet, packet.Timestamp, packet.Duration, Hdr10Plus(packet)) is not { } frame)
         {
             // The alpha frame was broken: the picture goes as a broken one would, and the alpha stream waits for a keyframe too.
             _waitingForKeyframe = true;
@@ -124,12 +149,27 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
 
     public void Flush()
     {
+        if (_frameThreads)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _video.WaitForFrames();
+            Collect(true);
+        }
     }
 
-    public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame) => _ready.TryDequeue(out frame);
+    public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame)
+    {
+        if (_frameThreads && !_disposed)
+        {
+            Collect(false);
+        }
+
+        return _ready.TryDequeue(out frame);
+    }
 
     public void Reset()
     {
+        DropPending();
         while (_ready.TryDequeue(out YuvVideoFrame? frame))
         {
             frame.Dispose();
@@ -150,6 +190,7 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
         }
 
         _disposed = true;
+        DropPending();
         while (_ready.TryDequeue(out YuvVideoFrame? frame))
         {
             frame.Dispose();
@@ -197,7 +238,57 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
         return !showExisting && inter && !show && ((bits >> (at - 4)) & 1) != 0;
     }
 
-    private YuvVideoFrame? MakeFrame(object shown, EncodedPacket packet)
+    /// <summary>Moves the frames at the front of the queue that are rebuilt (all of them with <paramref name="wait"/>) to the ready frames, in order.</summary>
+    private void Collect(bool wait)
+    {
+        while (_pending.TryPeek(out Pending next))
+        {
+            if (next.Frame is { } shown)
+            {
+                FrameThreads.FrameProgress? progress = shown is Vp9Frame<byte> f8 ? f8.Progress : ((Vp9Frame<ushort>)shown).Progress;
+                if (progress is { IsComplete: false })
+                {
+                    if (!wait)
+                    {
+                        return;
+                    }
+
+                    progress.WaitComplete();
+                }
+            }
+
+            _pending.Dequeue();
+            if (next.Frame is null)
+            {
+                ConcealNow(next.Timestamp, next.Duration);
+                continue;
+            }
+
+            YuvVideoFrame frame;
+            try
+            {
+                frame = MakeFrame(next.Frame, null, next.Timestamp, next.Duration, next.Hdr10Plus)!;
+            }
+            finally
+            {
+                next.Release!();
+            }
+
+            _ready.Enqueue(frame);
+            Remember(frame);
+        }
+    }
+
+    /// <summary>Lets go of the frames waiting to be copied out.</summary>
+    private void DropPending()
+    {
+        while (_pending.TryDequeue(out Pending next))
+        {
+            next.Release?.Invoke();
+        }
+    }
+
+    private YuvVideoFrame? MakeFrame(object shown, EncodedPacket? packet, MediaTime timestamp, MediaTime? duration, Hdr10PlusMetadata? hdr10Plus)
     {
         YuvRaster raster;
         ColorCodePoints color;
@@ -220,7 +311,7 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
         {
             if (_alpha is not null)
             {
-                if (!DecodeAlpha(packet, raster))
+                if (!DecodeAlpha(packet!, raster))
                 {
                     raster.Dispose();
                     return null;
@@ -230,10 +321,10 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
             // The planes carry the color tags and static HDR metadata too, so saving them as an image keeps them.
             raster.Metadata.CodePoints = color;
             raster.Metadata.Hdr = _track.Hdr;
-            return new YuvVideoFrame(raster, packet.Timestamp, packet.Duration, color)
+            return new YuvVideoFrame(raster, timestamp, duration, color)
             {
                 Hdr = _track.Hdr,
-                Hdr10Plus = Hdr10Plus(packet),
+                Hdr10Plus = hdr10Plus,
                 RenderSize = render,
             };
         }
@@ -367,11 +458,24 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
             return;
         }
 
+        if (_frameThreads)
+        {
+            // It stands in after the frames before it, which may still be rebuilding: the last of them is shown again.
+            _pending.Enqueue(new Pending(null, null, packet.Timestamp, packet.Duration, null));
+            Collect(false);
+            return;
+        }
+
+        ConcealNow(packet.Timestamp, packet.Duration);
+    }
+
+    private void ConcealNow(MediaTime timestamp, MediaTime? duration)
+    {
         YuvVideoFrame frame;
         if (_lastShown is not null)
         {
             YuvRaster copy = _lastShown.Raster.Crop(new Rect(0, 0, _lastShown.Width, _lastShown.Height));
-            frame = new YuvVideoFrame(copy, packet.Timestamp, packet.Duration, _lastShown.Color) { Hdr = _lastShown.Hdr };
+            frame = new YuvVideoFrame(copy, timestamp, duration, _lastShown.Color) { Hdr = _lastShown.Hdr };
         }
         else
         {
@@ -394,7 +498,7 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
                 gray.V!.Row(y).Fill(128);
             }
 
-            frame = new YuvVideoFrame(gray, packet.Timestamp, packet.Duration, new ColorCodePoints(2, 2, 6, false)) { Hdr = _track.Hdr };
+            frame = new YuvVideoFrame(gray, timestamp, duration, new ColorCodePoints(2, 2, 6, false)) { Hdr = _track.Hdr };
         }
 
         _ready.Enqueue(frame);
@@ -410,6 +514,12 @@ internal sealed class Vp9VideoDecoder : IVideoDecoder
         _lastShown?.Dispose();
         _lastShown = new YuvVideoFrame(frame.Raster.Crop(new Rect(0, 0, frame.Width, frame.Height)), frame.Timestamp, frame.Duration, frame.Color) { Hdr = frame.Hdr };
     }
+
+    /// <summary>
+    /// A packet's place in the queue with frame threads: its shown frame, held until it is copied out, with its time and HDR10+
+    /// metadata; or, with no frame, a broken packet that the last frame shown before it stands in for.
+    /// </summary>
+    private readonly record struct Pending(object? Frame, Action? Release, MediaTime Timestamp, MediaTime? Duration, Hdr10PlusMetadata? Hdr10Plus);
 
     private void CheckCodecPrivate()
     {
