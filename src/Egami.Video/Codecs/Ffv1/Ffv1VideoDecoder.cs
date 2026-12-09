@@ -39,7 +39,7 @@ internal sealed class Ffv1VideoDecoder : IVideoDecoder
     private readonly int _maxInFlight;
     private readonly Queue<FrameJob> _flight = new();
     private readonly Stack<Ffv1Decoder> _freeLanes = new();
-    private readonly List<Ffv1Decoder> _lanes = [];
+    private readonly List<Ffv1Decoder> _lanes = []; // the frame workers' decoders besides _decoder
     private Ffv1Decoder _last;
     private DiagnosticReporter? _diagnostics;
     private YuvRaster? _lastGood;
@@ -59,7 +59,6 @@ internal sealed class Ffv1VideoDecoder : IVideoDecoder
         _config = Ffv1Codec.ConfigurationRecord(track);
         _decoder = new Ffv1Decoder(track.Width, track.Height, _config.Span, out _configCrcOk);
         (_width, _height, _last, _laneContext) = (track.Width, track.Height, _decoder, _egami);
-        _lanes.Add(_decoder);
 
         // Frame threads where a version 3 stream's slices leave threads idle: as many frames at once as fill the threads with the
         // slices of each, up to 16 and about 200 MB of frames; each frame's slices share the threads that are left.
@@ -104,9 +103,9 @@ internal sealed class Ffv1VideoDecoder : IVideoDecoder
         }
 
         ReadOnlySpan<byte> data = packet.Data.Span;
-        bool keyframe = Ffv1Decoder.IsKeyframe(data);
         if (_workers is not null)
         {
+            bool keyframe = Ffv1Decoder.IsKeyframe(data);
             // The frames done by now come out first; a non-keyframe needs the states of the frame before it, so it waits for all.
             Drain(wait: !keyframe);
             if (keyframe)
@@ -116,7 +115,7 @@ internal sealed class Ffv1VideoDecoder : IVideoDecoder
             }
         }
 
-        if (_waitingForKeyframe && !keyframe)
+        if (_waitingForKeyframe && !Ffv1Decoder.IsKeyframe(data))
         {
             return;
         }
@@ -162,6 +161,7 @@ internal sealed class Ffv1VideoDecoder : IVideoDecoder
             frame.Dispose();
         }
 
+        _decoder.Reset();
         foreach (Ffv1Decoder lane in _lanes)
         {
             lane.Reset();

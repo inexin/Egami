@@ -52,16 +52,20 @@ internal static class Ffv1Timing
                     // Through the codec adapter, as a VideoReader decodes: with frame threads where they apply. Allocation counts every thread.
                     MediaContext media = MediaContext.Default with { Egami = context };
                     int frames = 0;
+                    long least = long.MaxValue, onCaller = 0;
                     for (int run = 0; run < runs; run++)
                     {
                         using IVideoDecoder video = VideoCodecs.Ffv1.CreateDecoder(track, null, media);
                         long before = GC.GetTotalAllocatedBytes(true);
                         long start = Stopwatch.GetTimestamp();
                         frames = 0;
+                        long caller = GC.GetAllocatedBytesForCurrentThread();
                         foreach (byte[] packet in packets)
                         {
                             using EncodedPacket encoded = new(track.Number, packet, MediaTime.Zero);
+                            long one = GC.GetAllocatedBytesForCurrentThread();
                             video.Send(encoded);
+                            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - one);
                             while (video.TryReceive(out YuvVideoFrame? frame))
                             {
                                 frame.Dispose();
@@ -78,9 +82,10 @@ internal static class Ffv1Timing
 
                         best = Math.Min(best, Stopwatch.GetElapsedTime(start).TotalMilliseconds / packets.Count);
                         allocated = (GC.GetTotalAllocatedBytes(true) - before) / packets.Count;
+                        onCaller = (GC.GetAllocatedBytesForCurrentThread() - caller) / packets.Count;
                     }
 
-                    Console.WriteLine($"{Path.GetFileName(file)}: {best:F2} ms a frame on {threads} thread{(threads == 1 ? "" : "s")} (codec adapter, {frames} frames), {allocated} bytes allocated a frame, "
+                    Console.WriteLine($"{Path.GetFileName(file)}: {best:F2} ms a frame on {threads} thread{(threads == 1 ? "" : "s")} (codec adapter, {frames} frames), {allocated} bytes allocated a frame ({onCaller} on the caller's thread, at least {least} in a Send), "
                         + $"peak working set {Process.GetCurrentProcess().PeakWorkingSet64 / 1e6:F0} MB");
                     continue;
                 }
