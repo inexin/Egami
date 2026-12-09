@@ -291,7 +291,26 @@ internal sealed class HlsStreamWriter : IDisposable
             if (lane.Subtitle!.Number == packet.TrackNumber)
             {
                 SubtitleDocument document = SubtitleDocument.FromPackets(lane.Subtitle, [packet], null, _context);
-                lane.Cues.AddRange(document.Cues.Where(c => !c.IsComment));
+                foreach (SubtitleCue cue in document.Cues.Where(c => !c.IsComment))
+                {
+                    // Each packet is read on its own, so cues from SubRip and the like all come numbered 1. A cue keeps its
+                    // identifier where it is new to the track and gets the next free number otherwise: players such as hls.js
+                    // drop a cue whose identifier they already have, which also drops the copy of a cue that crosses into the
+                    // next segment, as it should.
+                    if (cue.Id is null || !lane.CueIds.Add(cue.Id))
+                    {
+                        string id;
+                        do
+                        {
+                            id = (++lane.CueNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        }
+                        while (!lane.CueIds.Add(id));
+
+                        cue.Id = id;
+                    }
+
+                    lane.Cues.Add(cue);
+                }
                 return true;
             }
         }
@@ -542,6 +561,10 @@ internal sealed class HlsStreamWriter : IDisposable
         public List<Entry> Entries { get; } = [];
 
         public List<SubtitleCue> Cues { get; } = [];
+
+        public HashSet<string> CueIds { get; } = [];
+
+        public int CueNumber { get; set; }
 
         public Stream? File { get; set; }
 

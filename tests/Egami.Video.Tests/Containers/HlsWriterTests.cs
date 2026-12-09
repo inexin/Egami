@@ -282,11 +282,27 @@ public class HlsWriterTests
         string subtitles = output.Text("subtitles2.m3u8");
         int vtt = subtitles.Split('\n').Count(l => l.EndsWith(".vtt", StringComparison.Ordinal));
         Assert.Equal(HlsPlaylist.Parse(output.Text("video1.m3u8")).Segments.Count, vtt);
+        // Each cue has an identifier of its own, the same in every segment it is written in: hls.js drops a cue whose
+        // identifier it already has.
+        Dictionary<string, string> ids = [];
         foreach ((string name, byte[] bytes) in output.Files.Where(f => f.Key.EndsWith(".vtt", StringComparison.Ordinal)))
         {
-            Assert.StartsWith("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+            string text = Encoding.UTF8.GetString(bytes);
+            Assert.StartsWith("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n", text, StringComparison.Ordinal);
+            string[] lines = text.Split('\n');
+            for (int i = 1; i < lines.Length; i++)
+            {
+                if (lines[i].Contains("-->", StringComparison.Ordinal))
+                {
+                    Assert.NotEqual("", lines[i - 1]);
+                    Assert.Equal(lines[i], ids.TryAdd(lines[i - 1], lines[i]) ? lines[i] : ids[lines[i - 1]]);
+                }
+            }
+
             _ = name;
         }
+
+        Assert.True(ids.Count > 1, $"{ids.Count} cue identifiers");
 
         SubtitleDocument expected;
         using (IDemuxer original = MediaFile.OpenDemuxer(path))
