@@ -87,3 +87,9 @@ static Egami.Heic.HevcFrameInfo.operator !=(Egami.Heic.HevcFrameInfo left, Egami
 static Egami.Heic.HevcFrameInfo.operator ==(Egami.Heic.HevcFrameInfo left, Egami.Heic.HevcFrameInfo right) -> bool
 ~override Egami.Heic.HevcFrameInfo.Equals(object obj) -> bool
 ~override Egami.Heic.HevcFrameInfo.ToString() -> string
+Egami.Heic.HevcDecoderOptions.FrameThreads.get -> bool
+Egami.Heic.HevcDecoderOptions.FrameThreads.init -> void
+Egami.Heic.HevcDecoderOptions.LowDelay.get -> bool
+Egami.Heic.HevcDecoderOptions.LowDelay.init -> void
+Egami.Heic.HevcDecoderOptions.MaxFramesInFlight.get -> int?
+Egami.Heic.HevcDecoderOptions.MaxFramesInFlight.init -> void
