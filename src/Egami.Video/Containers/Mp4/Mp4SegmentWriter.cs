@@ -9,8 +9,8 @@ namespace Egami.Video.Containers;
 /// <see cref="Mp4SegmentOptions.SegmentDuration"/> so every segment starts with one, plus an HLS multivariant playlist with a
 /// media playlist a track and a static DASH MPD. Each segment, read after its track's init segment, is valid fragmented MP4.
 /// A track is named after its kind and number: video1-init.mp4, video1-00001.m4s, video1.m3u8; the playlists are master.m3u8
-/// and manifest.mpd. Holds the audio and video codecs <see cref="Mp4Format"/> writes, one rendition (bitrate ladders are not
-/// written); <see cref="Mp4SegmentOptions.Hls"/> adds live and event playlists, AES-128 encryption, byte ranges, I-frame
+/// and manifest.mpd. Holds the audio and video codecs <see cref="Mp4Format"/> writes, one rendition (<see cref="HlsPackager"/>
+/// writes several, and <see cref="HlsLadder"/> encodes a bitrate ladder); <see cref="Mp4SegmentOptions.Hls"/> adds live and event playlists, AES-128 encryption, byte ranges, I-frame
 /// playlists and WebVTT subtitle renditions.
 /// </summary>
 /// <example>
@@ -41,7 +41,7 @@ public sealed class Mp4SegmentWriter : IMuxer
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Video.cs" region="video-segments"/>
     /// </example>
     public Mp4SegmentWriter(string folder, IReadOnlyList<TrackInfo> tracks, MediaMetadata? metadata = null, Mp4SegmentOptions? options = null, MediaContext? context = null)
-        : this(InFolder(folder), tracks, metadata, options, context, folder)
+        : this(InFolder(folder), tracks, metadata, options, context, name => File.Delete(Path.Combine(folder, name)), master: true)
     {
     }
 
@@ -59,11 +59,13 @@ public sealed class Mp4SegmentWriter : IMuxer
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Video.cs" region="video-segments"/>
     /// </example>
     public Mp4SegmentWriter(Func<string, Stream> open, IReadOnlyList<TrackInfo> tracks, MediaMetadata? metadata = null, Mp4SegmentOptions? options = null, MediaContext? context = null)
-        : this(open, tracks, metadata, options, context, null)
+        : this(open, tracks, metadata, options, context, null, master: true)
     {
     }
 
-    private Mp4SegmentWriter(Func<string, Stream> open, IReadOnlyList<TrackInfo> tracks, MediaMetadata? metadata, Mp4SegmentOptions? options, MediaContext? context, string? folder)
+    // The full constructor: delete deletes a file by name in place of HlsWriteOptions.Delete, and without master the HLS
+    // multivariant playlist is left to the caller (HlsPackager).
+    internal Mp4SegmentWriter(Func<string, Stream> open, IReadOnlyList<TrackInfo> tracks, MediaMetadata? metadata, Mp4SegmentOptions? options, MediaContext? context, Action<string>? delete, bool master)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(tracks);
@@ -137,8 +139,7 @@ public sealed class Mp4SegmentWriter : IMuxer
                 ctx.Warnings?.Invoke(new MediaWarning("segment-subtitles-dash", "The DASH manifest leaves the subtitle tracks out; only the HLS playlists list them.", null));
             }
 
-            Action<string>? delete = folder is null ? null : name => File.Delete(Path.Combine(folder, name));
-            _hls = new HlsStreamWriter(open, delete, hls, _fragmenter, numbered, _options.SegmentDuration, ctx);
+            _hls = new HlsStreamWriter(open, delete, hls, _fragmenter, numbered, _options.SegmentDuration, ctx) { WritesMaster = master };
         }
 
         Tracks = outputs;
@@ -146,6 +147,12 @@ public sealed class Mp4SegmentWriter : IMuxer
 
     /// <inheritdoc/>
     public IReadOnlyList<TrackInfo> Tracks { get; }
+
+    /// <summary>Gets the tracks being cut, with the fragments written so far.</summary>
+    internal IReadOnlyList<FragmentTrack> Fragmented => _fragmenter.Tracks;
+
+    /// <summary>Gets the HLS writer, when <see cref="Mp4SegmentOptions.Hls"/> is set.</summary>
+    internal HlsStreamWriter? HlsWriter => _hls;
 
     /// <inheritdoc/>
     public void WritePacket(EncodedPacket packet)
@@ -199,6 +206,13 @@ public sealed class Mp4SegmentWriter : IMuxer
         }
     }
 
+    /// <summary>Stops without finishing: the files written stay, and no playlist is written again.</summary>
+    internal void Abandon()
+    {
+        _finished = true;
+        Dispose();
+    }
+
     /// <summary>Finishes the files if <see cref="Finish"/> was not called.</summary>
     public void Dispose()
     {
@@ -217,7 +231,7 @@ public sealed class Mp4SegmentWriter : IMuxer
 
     internal static string NameOf(FragmentTrack track) => $"{(track.Input.Kind == TrackKind.Video ? "video" : "audio")}{track.Id}";
 
-    private static Func<string, Stream> InFolder(string folder)
+    internal static Func<string, Stream> InFolder(string folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
         Directory.CreateDirectory(folder);

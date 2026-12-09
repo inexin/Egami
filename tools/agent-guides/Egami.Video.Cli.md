@@ -33,6 +33,8 @@ Egami.Video.Cli`). `egami-video ffmpeg` and `egami-video ffprobe` take a subset 
 - Inputs may be http or https URLs: HLS playlists (`--variant 1`, `--variant 720p`) and other media files, read forward.
 - `segment --hls -o folder/ --every 2` writes HLS (fMP4 segments); add `--live 6 --delete-old` or `--event`, `--encrypt auto`,
   `--byte-range`, `--iframes`, `--subs file.srt`. `--dash` does not go with `--encrypt`, `--byte-range` or `--delete-old`.
+- `hls in.mp4 -o folder/` encodes a bitrate ladder in one pass (`--ladder auto` or `720:3M,480`, VP9 or `--codec av1`; no H.264
+  encoder in egami-video) with a folder each variant and one AAC audio rendition shared; the `segment --hls` options apply.
 
 Exit codes: 0 everything worked; 1 a file failed, or `compare` or `verify` found a difference; 2 the command line is wrong; 3
 an input exceeded a safety limit (`--limit`, `EGAMI_LIMITS`).

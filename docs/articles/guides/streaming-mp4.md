@@ -55,6 +55,7 @@ playlists `Mp4SegmentOptions.Playlists` names. A segment starts at the first vid
   SegmentTemplate with a SegmentTimeline.
 
 The writer takes a folder, or a `Func<string, Stream>` that opens each file by name, for blob storage: it writes the whole
-file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder, run a
-transcode a rung. `Mp4SegmentOptions.Hls` adds live and event playlists, AES-128 encryption, byte ranges, I-frame playlists and
+file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder,
+`HlsPackager` writes several renditions under one multivariant playlist and `HlsLadder` encodes them in one pass
+([Bitrate ladders](hls.md#bitrate-ladders)). `Mp4SegmentOptions.Hls` adds live and event playlists, AES-128 encryption, byte ranges, I-frame playlists and
 WebVTT subtitles to the HLS output ([Writing HLS](hls.md#writing-hls)); low-latency chunks are not written.

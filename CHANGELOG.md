@@ -1084,6 +1084,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   segment's keyframe (`IFramePlaylists`); and text subtitle tracks as WebVTT segments with X-TIMESTAMP-MAP in a SUBTITLES group.
   DASH is refused with byte ranges, encryption and deleted segments, and leaves subtitles out. Without `Hls` the output is the
   same, byte for byte.
+- **HLS bitrate ladders.** `HlsPackager` writes several renditions under one multivariant playlist: each video track a variant,
+  each audio track an alternative audio rendition (grouped by codec), text subtitles as WebVTT, each in a folder of its own
+  (`720p/`, `audio-en/`, `subtitles/`), with BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION, FRAME-RATE, AUDIO and SUBTITLES
+  groups and I-frame playlists; every `HlsWriteOptions` setting applies, and variants whose segments start at different times
+  raise an `hls-variants-misaligned` warning. `HlsLadder` encodes a ladder of `HlsRung`s in one pass: decoded once, scaled to
+  each rung (never enlarged, even sizes, the source's shape) and encoded side by side on threads with keyframes forced at the
+  same frames, in H.264 when the context has it (else VP9, AV1 or HEVC); the audio is encoded once in AAC and shared.
+  `HlsLadder.FromSource` picks rungs up to the source height, with progress and cancelling. Three rungs in one pass take about
+  0.4 of the time of three separate encodes. See [Bitrate ladders](docs/articles/guides/hls.md#bitrate-ladders).
 - **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
   fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
   picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
@@ -1325,6 +1334,10 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
   output) maps to it with `-hls_time`, `-hls_list_size`, `-hls_playlist_type`, `-hls_flags` (`delete_segments`, `single_file`,
   `iframes_only`, `program_date_time`, `independent_segments`), `-hls_key_info_file`, `-hls_enc` and `-master_pl_name`;
   `-hls_segment_type mpegts` is refused, since the segments are fMP4.
+- `hls` encodes a bitrate ladder in one pass and writes it as HLS: `--ladder auto|720:3M,480,...` (`--max-height` caps auto),
+  `--codec vp9|av1`, `--every`, `--effort`, `--audio-bitrate`, and `segment --hls`'s `--live`, `--event`, `--delete-old`,
+  `--encrypt`, `--key-uri`, `--key-rotation`, `--byte-range`, `--iframes`, `--program-date-time` and `--master`; an `hls` MCP
+  tool takes the same. ffmpeg's `-f hls -var_stream_map` with `-s:v:N` and `-b:v:N` (VP9 or AV1, AAC audio) maps to it.
 - `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
   command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
 - Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the

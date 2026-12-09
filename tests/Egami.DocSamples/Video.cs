@@ -1016,6 +1016,51 @@ public class Video
     }
 
     [Fact]
+    public void HlsPackage()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-packager
+        // Each video track a variant, each audio track an alternative audio rendition: every rendition gets a folder of its own
+        // (120p/, audio/), and master.m3u8 lists them with their measured bandwidths. Packets of other encodes of the same video,
+        // given as more video tracks, become more variants.
+        using IDemuxer demuxer = MediaFile.OpenDemuxer("movie.webm");
+        HlsPackagerOptions options = new() { SegmentDuration = TimeSpan.FromSeconds(2) };
+        using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
+        {
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    packager.WritePacket(packet);
+                }
+            }
+        }
+        #endregion
+
+        Assert.Contains("#EXT-X-STREAM-INF:", File.ReadAllText(Path.Combine("packaged", "master.m3u8")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HlsLadderSample()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-ladder
+        // Encode a ladder in one pass: decoded once, scaled to each rung, encoded with keyframes at the same frames so players can
+        // switch at any segment. With Egami.Video.H264 the rungs are H.264; the audio is encoded once in AAC.
+        MediaContext context = MediaContext.Default.WithH264();
+        VideoTrackInfo source = MediaFile.Probe("movie.webm").VideoTrack!;
+        HlsLadder ladder = HlsLadder.FromSource(source.Height); // 1080p, 720p, 480p and 360p as far as the source goes
+        ladder = new HlsLadder([new HlsRung(120, 400_000), new HlsRung(60, 150_000)]); // or your own rungs
+        HlsLadderOptions options = new() { Packager = new HlsPackagerOptions { SegmentDuration = TimeSpan.FromSeconds(1) } };
+        ladder.Write("movie.webm", "ladder", options, context);
+        #endregion
+
+        Assert.Equal(2, HlsPlaylist.Parse(File.ReadAllText(Path.Combine("ladder", "master.m3u8"))).Variants.Count);
+    }
+
+    [Fact]
     public void ReadAv1()
     {
         using SampleFiles files = new();

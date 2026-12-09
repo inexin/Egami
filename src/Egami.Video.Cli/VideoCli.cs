@@ -121,6 +121,7 @@ internal static class VideoCli
         root.Subcommands.Add(CutCommands.Trim(session));
         root.Subcommands.Add(CutCommands.Concat(session));
         root.Subcommands.Add(CutCommands.Segment(session));
+        root.Subcommands.Add(HlsCommand.Create(session));
         root.Subcommands.Add(TimestampsCommand.Create(session));
         root.Subcommands.Add(TrackCommands.Extract(session));
         root.Subcommands.Add(TrackCommands.Embed(session));

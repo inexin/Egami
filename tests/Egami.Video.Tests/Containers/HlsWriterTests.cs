@@ -385,7 +385,7 @@ public class HlsWriterTests
     }
 
     /// <summary>The files written, by name; for playlists, each version.</summary>
-    private sealed class Output
+    internal sealed class Output
     {
         public Dictionary<string, byte[]> Files { get; } = [];
 
