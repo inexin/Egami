@@ -82,7 +82,8 @@ public sealed class Av1StreamDecoder : IDisposable
     /// </summary>
     /// <remarks>
     /// With frame threads it is null while the next frame still decodes, or a hidden frame before it does; <see cref="Flush"/>
-    /// waits for them.
+    /// waits for them. A frame that could not be reconstructed, shown or hidden, still comes in its turn: <see cref="NextFrame"/>
+    /// gives its information, and <see cref="TryReceiveFrame"/> throws its error.
     /// </remarks>
     public Av1FrameInfo? NextFrame
     {
@@ -90,7 +91,7 @@ public sealed class Av1StreamDecoder : IDisposable
         {
             foreach (Output next in _frames)
             {
-                if (next.Job is { IsDone: false } || next.Job?.Error is not null)
+                if (next.Job is { IsDone: false })
                 {
                     return null;
                 }
@@ -98,6 +99,11 @@ public sealed class Av1StreamDecoder : IDisposable
                 if (next.Frame is { } frame)
                 {
                     return Info(frame, next.Existing);
+                }
+
+                if (next.Job?.Error is not null)
+                {
+                    return next.Hidden;
                 }
             }
 
@@ -121,6 +127,13 @@ public sealed class Av1StreamDecoder : IDisposable
 
             return count;
         }
+    }
+
+    /// <summary>Gets or sets, for tests, which frames fail as if their reconstruction met broken data, by decode order from 0.</summary>
+    internal Func<int, bool>? FailReconstruction
+    {
+        get => _stream.FailReconstruction;
+        set => _stream.FailReconstruction = value;
     }
 
     /// <summary>Gets the most frames that decoded on frame threads at once, for tests.</summary>
@@ -175,7 +188,7 @@ public sealed class Av1StreamDecoder : IDisposable
         // Every frame comes out in its turn: a hidden one (or a lower layer's) with no picture, only to throw an error its
         // reconstruction met. The unit gives the last of its shown frames.
         int skip = _stream.Decoded.Count(d => d.Shown) - shown.Count, at = 0;
-        foreach ((Av1Frame _, bool isShown, FrameWork? job) in _stream.Decoded)
+        foreach ((Av1Frame decoded, bool isShown, FrameWork? job) in _stream.Decoded)
         {
             if (isShown && skip-- <= 0)
             {
@@ -184,7 +197,7 @@ public sealed class Av1StreamDecoder : IDisposable
             }
             else if (job is not null)
             {
-                _frames.Enqueue(new Output(null, false, job));
+                _frames.Enqueue(new Output(null, false, job, Info(decoded, false)));
             }
         }
     }
@@ -238,6 +251,14 @@ public sealed class Av1StreamDecoder : IDisposable
 
         Av1Frame frame = next.Frame;
         info = Info(frame, next.Existing);
+        if (next.Job?.Error is { } failed)
+        {
+            // The frame's turn: its error, whatever the destination.
+            _frames.Dequeue();
+            Av1Stream.Release(frame);
+            ExceptionDispatchInfo.Throw(failed);
+        }
+
         if (destination.Width != info.Width || destination.Height != info.Height || destination.ChromaFormat != info.Chroma || destination.BitDepth != info.BitDepth)
         {
             throw new ArgumentException($"The destination must be {info.BitDepth}-bit {info.Chroma} at {info.Width}×{info.Height}; it is "
@@ -247,11 +268,6 @@ public sealed class Av1StreamDecoder : IDisposable
         _frames.Dequeue();
         try
         {
-            if (next.Job?.Error is { } error)
-            {
-                ExceptionDispatchInfo.Throw(error);
-            }
-
             Copy(frame, info, destination);
         }
         finally
@@ -324,7 +340,7 @@ public sealed class Av1StreamDecoder : IDisposable
     }
 
     /// <summary>A frame waiting to come out: a shown frame, or with frame threads a hidden one (no frame) with its work.</summary>
-    private readonly record struct Output(Av1Frame? Frame, bool Existing, FrameWork? Job);
+    private readonly record struct Output(Av1Frame? Frame, bool Existing, FrameWork? Job, Av1FrameInfo? Hidden = null);
 
     private static Av1FrameInfo Info(Av1Frame frame, bool existing)
     {

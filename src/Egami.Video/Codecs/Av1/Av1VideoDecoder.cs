@@ -35,6 +35,10 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
 #if !EGAMI_RELEASED_DEPENDENCIES
     private readonly bool _frameThreads;
     private readonly Queue<Pending> _pending = new();
+
+    // A frame failed on a frame thread after later packets were sent: their frames are dropped, or stood in for, up to the
+    // next shown key frame, as one thread drops the packets themselves.
+    private bool _dropping;
 #endif
 
     public Av1VideoDecoder(VideoTrackInfo track, VideoDecoderOptions options, MediaContext context)
@@ -145,7 +149,7 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
             // The unit's shown frames may still decode: they come out in turn, with this packet's time.
             for (int i = _decoder.PendingFrames - pendingBefore; i > 0; i--)
             {
-                _pending.Enqueue(new Pending(packet.Timestamp, packet.Duration, hdr10Plus, _packet));
+                _pending.Enqueue(new Pending(packet.Timestamp, packet.Duration, hdr10Plus, _packet, unit.IsShownKeyFrame));
             }
 
             Drain();
@@ -183,6 +187,7 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
 
 #if !EGAMI_RELEASED_DEPENDENCIES
         _pending.Clear();
+        _dropping = false;
 #endif
         _decoder.Reset();
         _needSequence = true;
@@ -271,6 +276,17 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
                     _pending.Dequeue();
                 }
 
+                if (_dropping && !(shown && next.Key))
+                {
+                    // A frame one thread would not have decoded: it stands in, silently, as its packet would have.
+                    if (shown)
+                    {
+                        Conceal(next.Timestamp, next.Duration, null, flush: false);
+                    }
+
+                    continue;
+                }
+
                 int packet = _packet;
                 _packet = next.Packet;
                 bool rethrow = Failed(next.Timestamp, next.Duration, e, null, conceal: shown, flush: false);
@@ -280,10 +296,21 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
                     throw;
                 }
 
+                // The packets already sent wait for their shown key frame here; later ones in Send, if none was sent yet.
+                _dropping = true;
+                _waitingForKeyframe = !_pending.Any(p => p.Key);
                 continue;
             }
 
             _pending.Dequeue();
+            if (_dropping && !next.Key)
+            {
+                frame.Dispose();
+                Conceal(next.Timestamp, next.Duration, null, flush: false);
+                continue;
+            }
+
+            _dropping = false;
             _ready.Enqueue(frame);
             Remember(frame);
         }
@@ -300,7 +327,7 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
     }
 
     /// <summary>A packet whose shown frame may still decode.</summary>
-    private readonly record struct Pending(MediaTime Timestamp, MediaTime? Duration, Hdr10PlusMetadata? Hdr10Plus, int Packet);
+    private readonly record struct Pending(MediaTime Timestamp, MediaTime? Duration, Hdr10PlusMetadata? Hdr10Plus, int Packet, bool Key);
 #endif
 
     private YuvVideoFrame Receive(Av1FrameInfo next, MediaTime timestamp, MediaTime? duration, Hdr10PlusMetadata? hdr10Plus)

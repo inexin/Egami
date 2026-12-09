@@ -58,7 +58,9 @@ without frame threads, bit for bit, at any thread count.
 Up to 16 frames decode at once, fewer at large sizes so the frames in flight stay near 200 MB; `MaxFramesInFlight` lowers that,
 and `LowDelay` (or a `MaxFramesInFlight` of 1) decodes each frame in `Send` as before. Frames not yet received stay queued when
 the next unit is sent. A broken unit still throws from `Send`, after the frames before it are done, so they can be taken first;
-an error met while rebuilding a frame, hidden or shown, is thrown by `TryReceiveFrame` in that frame's turn. Since the caller's
+an error met while rebuilding a frame, hidden or shown, comes in that frame's turn: `NextFrame` gives its information and
+`TryReceiveFrame` throws the error. Until the next key frame the frames after it predict from what the failed frame left,
+mid-gray where it stopped, the same at any thread count. Since the caller's
 thread parses every frame, a stream with one tile gains less than one with several: a 1080p stream decodes about 1.6 times as
 fast on 24 threads as on one with one tile, and about 3.4 times with four. Egami.Video's AV1 decoder uses frame threads unless
 `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1.

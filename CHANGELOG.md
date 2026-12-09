@@ -162,7 +162,8 @@ Variable subsets.
   without frame threads, bit for bit, at any thread count. Frames come out of `TryReceiveFrame` in stream order once done;
   `Flush` waits for the rest, and `PendingFrames` counts the frames waiting. `Av1DecoderOptions.LowDelay` and
   `MaxFramesInFlight` (up to 16 frames, near 200 MB in flight) bound it. A broken unit still throws from `Send`, once the frames
-  before it are done; an error rebuilding a frame, hidden or shown, is thrown in its turn by `TryReceiveFrame`. The caller's
+  before it are done; an error rebuilding a frame, hidden or shown, comes in its turn: `NextFrame` gives its information and
+  `TryReceiveFrame` throws it. The caller's
   parse bounds the speed: a 1080p stream decodes 1.6 times as fast on 24 threads as on one with one tile (31 to 19.7 ms a
   temporal unit), 3.4 times with four tiles (31 to 9 ms). Without the option nothing changes. The idea follows dav1d's and
   FFmpeg's documented frame threads; no code of theirs was read.
@@ -1129,7 +1130,8 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1, through Egami's new `Av1DecoderOptions.FrameThreads`. Each
   frame parses on the caller's thread and is rebuilt and filtered on a frame worker that waits only for the reference rows its
   predictions reach. The frames are the same, bit for bit, and come out in the same order; a broken unit is raised, skipped or
-  concealed once the frames before it are out, and an error rebuilding a hidden frame in its turn. A frame comes out once it is
+  concealed once the frames before it are out, and an error rebuilding a frame, hidden or shown, in its turn, with the
+  frames already sent after it dropped or stood in for up to the next shown key frame, as one thread drops their packets. A frame comes out once it is
   done, so callers that stop sending must call `Flush`, as the decoder contract says. 1080p decodes 1.6 times faster on 24
   threads than on one with one tile, 3.4 times with four (the caller's parse bounds it). Egami.Video built against the
   released Egami (`UseReleasedDependencies`) decodes each frame before `Send` returns, as before.

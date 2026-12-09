@@ -269,6 +269,24 @@ internal sealed partial class Av1Frame
         return copies;
     }
 
+    /// <summary>Fills the planes from luma row <paramref name="lumaRow"/> down with mid-gray, where a failed rebuild stopped.</summary>
+    internal void FillFrom(int lumaRow)
+    {
+        for (int plane = 0; plane < (Planes?.Length ?? 0); plane++)
+        {
+            int ssy = plane > 0 ? Sequence.SubsamplingY : 0;
+            int start = Math.Min(Planes![plane].Length, ((lumaRow + ssy) >> ssy) * Strides[plane]);
+            if (Planes[plane] is byte[] bytes)
+            {
+                bytes.AsSpan(start).Fill(128);
+            }
+            else
+            {
+                ((ushort[])Planes[plane]).AsSpan(start).Fill((ushort)(1 << (Sequence.BitDepth - 1)));
+            }
+        }
+    }
+
     /// <summary>Gets an array the size of plane <paramref name="plane"/> that the frame keeps, for scratch.</summary>
     internal T[] ScratchPlane<T>(int plane)
     {

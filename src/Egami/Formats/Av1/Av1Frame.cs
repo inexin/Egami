@@ -76,11 +76,14 @@ internal sealed partial class Av1Frame
         Showable = false;
         TileDataDamaged = false;
         TemporalId = SpatialId = 0;
-        Init(header, formatName, reconstruct, Compact || Planes is null);
+        Init(header, formatName, reconstruct, _compactWanted);
     }
 
     private void Init(Av1FrameHeader header, string formatName, bool reconstruct, bool compact)
     {
+        // Whether bytes are wanted, not whether the last frame had them: a recycled 10-bit frame in a later 8-bit sequence
+        // takes byte planes again.
+        _compactWanted = compact;
         MiRows = header.MiRows;
         MiCols = header.MiCols;
         SbSize = Sequence.Use128x128Superblock ? Bs.B128x128 : Bs.B64x64;
@@ -192,6 +195,8 @@ internal sealed partial class Av1Frame
     private Av1FrameContext? _context;
     private Av1FrameContext? _savedStore;
     private IAv1Reconstructor?[]? _reconstructors;
+
+    private bool _compactWanted;
 
     private readonly Lock _tileLock = new();
     private Array[]? _deblocked;

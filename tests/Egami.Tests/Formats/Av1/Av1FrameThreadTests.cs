@@ -73,6 +73,127 @@ public class Av1FrameThreadTests(ITestOutputHelper output)
         Assert.True(errors >= (units - 1) / 2, $"only {errors} of {units - 1} broken units failed");
     }
 
+    [Theory]
+    [InlineData("tools-8bit.ivf")]
+    [InlineData("forward-keyframes.ivf")]
+    [InlineData("switch-frames.ivf")]
+    [InlineData("tiles.ivf")]
+    public void AFrameThatFailsToRebuildComesOutInItsTurn(string clip)
+    {
+        // Each frame in turn fails as a broken reconstruction would, shown or hidden: on frame threads its error comes out of
+        // TryReceiveFrame after the same frames as from Send on one thread, and the frames after it still come out. Until the
+        // next key frame they differ: one thread keeps the references it had, frame threads predict from the failed frame (and
+        // a hidden one shown again throws again).
+        byte[] data = File.ReadAllBytes(Path.Combine(CorpusFolder(), clip));
+        int frames = 0;
+        _ = DecodeFailing(data, _ => { frames++; return false; }, 1);
+        for (int failing = 0; failing < frames; failing++)
+        {
+            int at = failing;
+            List<string> one = DecodeFailing(data, n => n == at, 1);
+            int oneError = one.IndexOf("error");
+            Assert.True(oneError >= 0, $"frame {at} did not fail on one thread");
+            List<string>? first = null;
+            foreach (int threads in (ReadOnlySpan<int>)[2, 8, 24])
+            {
+                List<string> many = DecodeFailing(data, n => n == at, threads);
+                int manyError = many.IndexOf("error");
+                Assert.Equal(one[..oneError], many[..manyError]);
+
+                // From the next shown key frame on, the frames are whole again, as on one thread.
+                int key = many.FindIndex(manyError, e => e.StartsWith('K'));
+                if (key >= 0)
+                {
+                    Assert.Equal(one[one.FindIndex(oneError, e => e.StartsWith('K'))..], many[key..]);
+                }
+
+                // The frames after the error predict from what the failed frame left, the same at every thread count.
+                first ??= many;
+                Assert.Equal(first, many);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ASequenceOfAnotherBitDepthDecodesOnTheSameDecoder(bool frameThreads, bool reset)
+    {
+        // Recycled frames take the new sequence's sample size: 10-bit, then 8-bit, then 10-bit again, after a new sequence
+        // header or after Reset, give the frames fresh decoders give.
+        byte[] deep = File.ReadAllBytes(Path.Combine(CorpusFolder(), "tools-10bit.ivf"));
+        byte[][] clips = [deep, File.ReadAllBytes(Path.Combine(CorpusFolder(), "tools-8bit.ivf")), deep];
+        List<string> expected = [.. clips.SelectMany(c => Decode(c, null, 1, out _))];
+        using Av1StreamDecoder decoder = new(new Av1DecoderOptions { FrameThreads = frameThreads }, EgamiContext.Default with { MaxParallelism = 8 });
+        List<string> frames = [];
+        foreach (byte[] clip in clips)
+        {
+            if (reset)
+            {
+                decoder.Reset();
+            }
+
+            foreach ((int offset, int length) in Av1StreamTests.IvfFrames(clip))
+            {
+                decoder.Send(clip.AsSpan(offset, length));
+                Receive(decoder, frames);
+            }
+
+            decoder.Flush();
+            Receive(decoder, frames);
+        }
+
+        Assert.Equal(expected, frames);
+    }
+
+    private static List<string> DecodeFailing(byte[] data, Func<int, bool> fail, int threads)
+    {
+        using Av1StreamDecoder decoder = new(new Av1DecoderOptions { FrameThreads = threads > 1 }, EgamiContext.Default with { MaxParallelism = threads })
+        {
+            FailReconstruction = fail,
+        };
+        List<string> events = [];
+        void Take()
+        {
+            while (decoder.NextFrame is Av1FrameInfo next)
+            {
+                using YuvRaster picture = next.BitDepth == 8
+                    ? YuvRaster.Create(next.Width, next.Height, next.Chroma, YuvColor.Bt601Limited)
+                    : YuvRaster.Create(next.Width, next.Height, next.Chroma, next.BitDepth, YuvColor.Bt601Limited);
+                try
+                {
+                    Assert.True(decoder.TryReceiveFrame(picture, out Av1FrameInfo info));
+                    events.Add((info.IsShownKeyFrame ? "K" : "F") + Av1StreamTests.Md5(picture));
+                }
+                catch (CorruptDataException)
+                {
+                    events.Add("error");
+                }
+            }
+        }
+
+        foreach ((int offset, int length) in Av1StreamTests.IvfFrames(data))
+        {
+            try
+            {
+                decoder.Send(data.AsSpan(offset, length));
+            }
+            catch (CorruptDataException)
+            {
+                Take();
+                events.Add("error");
+            }
+
+            Take();
+        }
+
+        decoder.Flush();
+        Take();
+        return events;
+    }
+
     private static List<string> Decode(byte[] data, Av1DecoderOptions? options, int threads, out int peak)
     {
         using Av1StreamDecoder decoder = new(options, EgamiContext.Default with { MaxParallelism = threads });

@@ -70,6 +70,14 @@ internal sealed class Av1Stream
     /// <summary>Gets the fields of the sequence and frame headers of the last temporal unit, in order.</summary>
     internal List<KeyValuePair<string, long>> LastHeaders { get; } = [];
 
+    /// <summary>
+    /// Gets or sets, for tests, which frames fail as if their reconstruction met broken data, by their number in decode order
+    /// from 0: on one thread <see cref="DecodeUnit"/> throws, on frame threads the frame's work does.
+    /// </summary>
+    internal Func<int, bool>? FailReconstruction { get; set; }
+
+    private int _frameNumber;
+
     /// <summary>Gets the reference slots.</summary>
     internal Av1Frame?[] Slots { get; } = new Av1Frame?[8];
 
@@ -80,6 +88,12 @@ internal sealed class Av1Stream
         SyncSlots();
         Sequence = null;
         _sequenceBytes = [];
+
+        // The next sequence may differ in size and depth: its frames start afresh, and the memory goes back.
+        lock (_free)
+        {
+            _free.Clear();
+        }
     }
 
     /// <summary>Waits until every frame started on the workers is decoded.</summary>
@@ -327,13 +341,19 @@ internal sealed class Av1Stream
         frame.Record = threaded;
         frame.Job = null;
         frame.DecodeTiles(data, tiles);
+        bool fail = FailReconstruction?.Invoke(_frameNumber++) == true;
         if (threaded)
         {
             Av1MotionField.Save(frame);
-            Start(frame);
+            Start(frame, fail);
         }
         else
         {
+            if (fail)
+            {
+                throw new CorruptDataException(_formatName, -1, "The AV1 frame could not be reconstructed (a test's failure).");
+            }
+
             if (Filter)
             {
                 frame.ApplyFilters();
@@ -365,7 +385,7 @@ internal sealed class Av1Stream
     /// Starts reconstructing and filtering a parsed frame on the workers, holding it and its references until done, once fewer
     /// than <see cref="MaxFramesInFlight"/> frames and <see cref="MaxBytesInFlight"/> bytes are in flight.
     /// </summary>
-    private void Start(Av1Frame frame)
+    private void Start(Av1Frame frame, bool fail)
     {
         long bytes = frame.Bytes;
         while (_jobs.TryPeek(out (Av1FrameJob Job, long Bytes) oldest)
@@ -377,7 +397,7 @@ internal sealed class Av1Stream
         }
 
         (frame.Progress ??= new FrameProgress()).Reset(frame.MiRows * 4, 0);
-        Av1FrameJob job = new(frame, Filter);
+        Av1FrameJob job = new(frame, Filter, fail ? _formatName : null);
         frame.Job = job;
         _jobs.Enqueue((job, bytes));
         _bytesInFlight += bytes;
@@ -391,11 +411,13 @@ internal sealed class Av1Stream
         private readonly Av1Frame _frame;
         private readonly bool _filter;
         private readonly List<Av1Frame> _held = [];
+        private readonly string? _fail;
 
-        internal Av1FrameJob(Av1Frame frame, bool filter)
+        internal Av1FrameJob(Av1Frame frame, bool filter, string? fail)
         {
             _frame = frame;
             _filter = filter;
+            _fail = fail;
             Hold(frame);
             foreach (Av1Frame? reference in frame.Header.RefFrames)
             {
@@ -411,7 +433,18 @@ internal sealed class Av1Stream
         {
             try
             {
+                if (_fail is not null)
+                {
+                    throw new CorruptDataException(_fail, -1, "The AV1 frame could not be reconstructed (a test's failure).");
+                }
+
                 _frame.Rebuild(_filter);
+            }
+            catch
+            {
+                // Later frames that predict from it read mid-gray where it did not finish, the same at any thread count.
+                _frame.FillFrom(_frame.Progress!.Rows(0));
+                throw;
             }
             finally
             {
