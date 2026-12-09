@@ -5,7 +5,8 @@ streaming servers, encoders and packagers (the spec is RFC 8216 and its successo
 `MediaContext.Default`, so `MediaFile.Probe`, `MediaFile.Remux`, `VideoReader` and `AudioReader` open a playlist on disk by its
 content or extension and read the segments as one presentation. The `Uri` overloads (`MediaFile.OpenDemuxer`, `MediaFile.Probe`,
 their async forms, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open`) read one over http and https, and a live
-playlist is reloaded as it grows. Writing HLS comes in a later release.
+playlist is reloaded as it grows. `Mp4SegmentWriter` writes HLS: VOD, event and live playlists of fMP4 (CMAF) segments, encrypted
+or not, with I-frame playlists and WebVTT subtitles (see [Writing HLS](#writing-hls)).
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls)]
 
@@ -127,6 +128,49 @@ VOD and EVENT playlists and playlists with EXT-X-ENDLIST can seek: `Seek` finds 
 last keyframe at or before it, and the renditions follow from there. `MediaInfo.Duration` is the sum of the segments'
 durations when the playlist is complete.
 
+## Writing HLS
+
+`Mp4SegmentWriter` cuts the audio and video tracks into CMAF segments at the first video keyframe after
+`Mp4SegmentOptions.SegmentDuration` and writes `master.m3u8` and a media playlist a track (see [Streaming MP4](streaming-mp4.md)).
+Without more options the playlists are VOD, written at the end. `Mp4SegmentOptions.Hls` takes an `HlsWriteOptions` for the rest:
+
+- **Event and live.** `PlaylistType = HlsPlaylistType.Event` rewrites each media playlist after every segment and keeps them
+  all; `HlsPlaylistType.None` writes a live playlist, a window of the last `WindowSegments` (6) segments, longer when it needs to
+  last three target durations, with EXT-X-MEDIA-SEQUENCE moving on. The multivariant playlist is written after the first segment
+  and again at the end with the measured bandwidths. When the writer finishes, EVENT playlists and (unless
+  `EndListOnFinish` is false) live ones get EXT-X-ENDLIST. A segment that lasts longer than the target duration raises it, with
+  an `hls-target-duration` warning: keep keyframes at most `SegmentDuration` apart for a steady live playlist.
+- **Rewrites.** In a folder a playlist is written to a temporary file that replaces the old one, so a web server never sends half
+  of it. Through a `Func<string, Stream>` the named file is opened again and written whole.
+- **Deleting old segments.** `DeleteOldSegments` (live only) deletes a segment once it left the window a window ago, so a
+  client that loaded an older playlist can still fetch it. A folder's files are deleted; through a stream function `Delete` is
+  called with the name, and without it only the window moves.
+- **Program date and time.** `ProgramDateTime` writes EXT-X-PROGRAM-DATE-TIME (UTC, milliseconds) before the first segment each
+  playlist lists, counted from that start time.
+- **Encryption.** `Encryption = new HlsEncryption()` encrypts every audio and video segment whole with AES-128 (CBC, PKCS7
+  padding) under a random key written as `key1.key`; `KeyRotation` starts a new key every so many segments (`key2.key` and so
+  on), and `KeyUri` goes before the key files' names in the playlists. A caller's own 16-byte `Key` needs the `KeyUri` players
+  fetch it from, and no file is written. `Iv` is `HlsIvMode.Random` (a random IV a segment, in an IV attribute) or
+  `HlsIvMode.MediaSequence` (no IV attribute: the media sequence number, as the spec says). The init segments stay clear: their
+  EXT-X-MAP comes before the first EXT-X-KEY.
+- **Byte ranges.** `ByteRanges` writes each track as one fragmented MP4 file (`video1.mp4`: the init segment, then the
+  fragments) that the playlist addresses with EXT-X-BYTERANGE and a byte-range EXT-X-MAP. Encrypted, each range is encrypted on
+  its own, as the spec decrypts each segment. The files stay open while the writer writes.
+- **I-frame playlists.** `IFramePlaylists` adds `video1-iframes.m3u8` (EXT-X-I-FRAMES-ONLY) for each video track and an
+  EXT-X-I-FRAME-STREAM-INF for it. Each entry is the keyframe that starts a segment: a byte range from the segment's start
+  through that sample's data, which may leave out the rest of the media data as the spec allows.
+- **Subtitles.** Text subtitle tracks (SubRip, WebVTT, ASS, mov_text and MP4 WebVTT) given to the writer with `Hls` set become
+  WebVTT segments cut at the same times as the video, a cue that crosses a boundary written in both. Each starts with
+  `X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000`, so cue times are times on the media's time line, and the multivariant playlist
+  lists them as an EXT-X-MEDIA TYPE=SUBTITLES group that every variant names.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls-live)]
+
+Some combinations are refused with a `NotSupportedException` that says why: DASH with byte ranges, encryption or deleted segments
+(DASH cannot describe them; subtitles are left out of DASH with a `segment-subtitles-dash` warning), deleting segments from
+byte-range files, and I-frame playlists of encrypted segments. Segments are fMP4 only; MPEG-TS segments, low-latency HLS and
+SAMPLE-AES are not written.
+
 ## Limits
 
 Playlists are checked against `MediaLimits.MaxHeaderBytes` (with their variables substituted) and their segments against
@@ -135,6 +179,8 @@ read whole into memory, one at a time for the variant and each rendition.
 
 ## Sources
 
-Written from RFC 8216 and draft-pantos-hls-rfc8216bis-22 (playlists, tags, encryption and the packed audio and WebVTT rules),
+Written from RFC 8216 and draft-pantos-hls-rfc8216bis-22 (playlists, tags, encryption, the packed audio and WebVTT rules, and
+the server rules for live, encrypted, byte-range and I-frame playlists),
 with the segment formats read by Egami.Video's own MPEG-TS, MP4, ADTS, MP3, AC-3 and WebVTT readers. The test presentations were
-made with FFmpeg and checked against ffprobe's packets, with FFmpeg as a black box only.
+made with FFmpeg and checked against ffprobe's packets, and what the writer writes is read back by ffprobe, with FFmpeg as a black
+box only.
