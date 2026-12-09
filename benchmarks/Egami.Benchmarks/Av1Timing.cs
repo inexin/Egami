@@ -84,7 +84,7 @@ internal static class Av1Timing
 
                 sampler?.Report(units.Count * runs);
                 Console.WriteLine($"{Path.GetFileName(file)}: {best:F2} ms a unit on {threads} thread{(threads == 1 ? "" : "s")}{$", {bestCycles:F1} M cycles"}"
-                    + $"; last run {allocated / 1e6 / units.Count:F2} MB allocated a unit, {gen0} gen-0 and {gen2} gen-2 collections pausing {pause:F2} ms a unit");
+                    + $"; last run {allocated / 1e6 / units.Count:F2} MB allocated a unit, {gen0} gen-0 and {gen2} gen-2 collections pausing {pause:F2} ms a unit; peak working set {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 / 1e6:F0} MB");
             }
         }
     }
