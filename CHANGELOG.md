@@ -1022,7 +1022,8 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
   audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
   in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
-  lost packet drops its PES packet with a `ts-continuity` warning. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+  skipped continuity counter gives a `ts-continuity` warning: video keeps the access unit gathered so far, as FFmpeg does
+  (whole at a splice, where the counters start over), audio its whole frames. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
 - **MPEG-TS seeking and duration.** `Seek` bisects the file by the track's timestamps and reads on to the last keyframe at or
   before the time (about 13 ms on a 1 GB file), falling back to reading forward where the timestamps fall at a splice;
   `MediaInfo.Duration` comes from the last timestamps near the end of the file.

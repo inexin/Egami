@@ -13,9 +13,12 @@ reads transport streams but does not write them.
   204-byte packets (with 16 bytes of Reed-Solomon parity after each, as some DVB and ATSC captures keep) are read; the size is
   found from the first bytes. After damaged or stray bytes the reader finds its place again where sync bytes repeat at the
   packet size, and reports a `ts-sync` warning.
-- A packet whose continuity counter skips means one was lost: the PES packet it belonged to is dropped, as the decoders could
-  not use it, and a `ts-continuity` warning names the track. Duplicate packets are skipped; packets flagged with a transport
-  error are left out, and so the loss is found the same way. Scrambled packets are skipped (`ts-scrambled`).
+- A packet whose continuity counter skips means one was lost, or that two recordings were joined and the counters started
+  over. A `ts-continuity` warning names the track. Video gives the access unit gathered up to the gap, as FFmpeg does: at a
+  join it is whole, and where data was lost the decoder conceals the damage. Audio gives the whole frames before the gap and
+  drops the one it cut into; an LPCM or subtitle PES packet is dropped. The data after the gap waits for the next PES packet.
+  Duplicate packets are skipped; packets flagged with a transport error are left out, and so the loss is found the same way.
+  Scrambled packets are skipped (`ts-scrambled`).
 - A stream that cannot seek, such as a pipe or a live capture, is read front to back.
 
 ## Programs
