@@ -147,4 +147,32 @@ public class TiffReaderTests
         RasterInfo info = Raster.Probe(TiffCorpus.Main.Read("rgb8-bigtiff.tif"));
         Assert.Equal("TIFF", info.Format.Name);
     }
+
+    /// <summary>
+    /// Egami#545: the png fuzz target reaches TIFF through Raster.Load. A compression code TIFF does not define (0 here) is
+    /// refused with the documented NotSupportedException naming the code, in both recovery modes and through RasterDecoder.
+    /// </summary>
+    [Fact]
+    public void UnknownCompressionIsNotSupported()
+    {
+        byte[] tiff = TiffBandTests.Build([[1, 2, 3, 4]], 2, 2, 8, 1);
+        byte[] compressionOne = [0x03, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00];
+        int at = ((ReadOnlySpan<byte>)tiff).IndexOf(compressionOne);
+        Assert.True(at > 0);
+        tiff[at + 8] = 0;
+        foreach (RecoveryMode recovery in (RecoveryMode[])[RecoveryMode.Lenient, RecoveryMode.Strict])
+        {
+            ReaderOptions options = new() { Recovery = recovery };
+            NotSupportedException e = Assert.Throws<NotSupportedException>(() => Raster.Load(tiff, options: options).Dispose());
+            Assert.Contains("compression 0", e.Message, StringComparison.Ordinal);
+            Assert.Throws<NotSupportedException>(() =>
+            {
+                using RasterDecoder decoder = RasterDecoder.Open(tiff, options: options);
+                using Raster<Rgba8> band = Raster.Create<Rgba8>(decoder.Info.Width, 1);
+                while (decoder.ReadRows(band) > 0)
+                {
+                }
+            });
+        }
+    }
 }
