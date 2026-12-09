@@ -381,6 +381,134 @@ on 30 October 2026 and JPEG encode on 3 November; the rest come from runs betwee
 </table>
 <p>At 1 thread, lossless WebP at effort 4 on the photo is also about 2.3× slower than libwebp (Egami 2,283 ms).</p>
 <p>The JPEG quality 90 case is not like for like: Egami writes optimized Huffman tables there, ImageSharp does not.</p>
+<h2 id="video-decoding-on-several-threads">Video decoding on several threads</h2>
+<p>Egami.Video's decoders against FFmpeg 8.1.1 (its own decoders, and dav1d for AV1), on one thread and on all 24, measured on 9 December 2026 against Egami
+5f761298 (after the frame thread work, #540 to #559) on the same AMD Ryzen 9 3900X, under Windows 11. Times are milliseconds a
+frame, the best of three runs, decoding 1080p clips from memory through <code>IVideoDecoder</code>, as <code>VideoReader</code> does: frames are
+handed out and disposed, not converted to RGB. FFmpeg ran <code>ffmpeg -benchmark -threads 1</code> and with its default threads, writing to
+the null muxer; its wall time is used. The ratio is Egami's time over FFmpeg's. The bar each codec was built to meet is an
+all-cores ratio at most 1.2 times its one-thread ratio, so that Egami scales at least about as well as FFmpeg.</p>
+<table>
+<thead>
+<tr>
+<th>Clip</th>
+<th>Egami, 1 thread</th>
+<th>FFmpeg, 1 thread</th>
+<th>Ratio</th>
+<th>Egami, 24 threads</th>
+<th>FFmpeg, all</th>
+<th>Ratio</th>
+<th>Bar</th>
+<th>Peak memory, 24 threads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H.264, x264 medium, 1 slice</td>
+<td>17.0 ms</td>
+<td>9.98 ms</td>
+<td>1.70×</td>
+<td>2.53 ms</td>
+<td>1.83 ms</td>
+<td>1.38×</td>
+<td>met</td>
+<td>612 MB (+472)</td>
+</tr>
+<tr>
+<td>HEVC, x265 medium, wavefront</td>
+<td>20.2 ms</td>
+<td>11.5 ms</td>
+<td>1.76×</td>
+<td>5.04 ms</td>
+<td>3.91 ms</td>
+<td>1.29×</td>
+<td>met</td>
+<td>1,064 MB (+876)</td>
+</tr>
+<tr>
+<td>VP8, 1 partition</td>
+<td>6.59 ms</td>
+<td>4.47 ms</td>
+<td>1.48×</td>
+<td>1.45 ms</td>
+<td>1.06 ms</td>
+<td>1.37×</td>
+<td>met</td>
+<td>202 MB (+139)</td>
+</tr>
+<tr>
+<td>VP9, 4 tile columns</td>
+<td>26.7 ms</td>
+<td>17.2 ms</td>
+<td>1.55×</td>
+<td>6.03 ms</td>
+<td>4.68 ms</td>
+<td>1.29×</td>
+<td>met</td>
+<td>457 MB (+369)</td>
+</tr>
+<tr>
+<td>VP9, 1 tile</td>
+<td>26.4 ms</td>
+<td>17.2 ms</td>
+<td>1.53×</td>
+<td>18.1 ms</td>
+<td>4.70 ms</td>
+<td>3.85×</td>
+<td>missed, accepted</td>
+<td>258 MB (+170)</td>
+</tr>
+<tr>
+<td>AV1, SVT-AV1 preset 8, 1 tile</td>
+<td>31.1 ms</td>
+<td>11.0 ms (dav1d)</td>
+<td>2.84×</td>
+<td>19.7 ms</td>
+<td>4.12 ms</td>
+<td>4.78×</td>
+<td>missed, accepted</td>
+<td>789 MB (+568)</td>
+</tr>
+<tr>
+<td>AV1, 2×2 tiles</td>
+<td>31.2 ms</td>
+<td>10.8 ms (dav1d)</td>
+<td>2.89×</td>
+<td>9.53 ms</td>
+<td>2.18 ms</td>
+<td>4.36×</td>
+<td>missed, accepted</td>
+<td>1,243 MB (+945)</td>
+</tr>
+<tr>
+<td>FFV1 level 3, all keyframes, 4 slices</td>
+<td>74.1 ms</td>
+<td>64.3 ms</td>
+<td>1.15×</td>
+<td>4.82 ms</td>
+<td>7.57 ms</td>
+<td>0.64×</td>
+<td>met</td>
+<td>270 MB (+88)</td>
+</tr>
+<tr>
+<td>FFV1 level 3, 20 slices</td>
+<td>71.1 ms</td>
+<td>63.7 ms</td>
+<td>1.12×</td>
+<td>5.90 ms</td>
+<td>7.87 ms</td>
+<td>0.75×</td>
+<td>met</td>
+<td>194 MB (+10)</td>
+</tr>
+</tbody>
+</table>
+<p>Peak memory is the process's peak working set, with the clip's packets held in memory; the number in brackets is what 24
+threads add over one. Single-tile VP9 and AV1 scale less because each frame's headers and, for AV1, its whole parse run on the
+calling thread before its rows are spread over the workers; both misses were accepted. FFV1 beats FFmpeg on all cores because
+its keyframes decode several at once with their slices in parallel. The clips are 120 frames (FFV1: 60) of the crowd_run test
+sequence at 1080p. <a href="guides/video.html#decoding-on-several-threads">Decoding on several threads</a> explains the options.</p>
 <h2 id="how-it-was-measured">How it was measured</h2>
 <p>The numbers come from a comparison harness kept apart from the Egami repository, so that Egami itself never references the
 other libraries. Most areas were run between 9 and 22 October 2026 against Egami's main branch on that day. JPEG and PNG were
@@ -393,7 +521,8 @@ on 3 November against c7adaa2e (after the encode speed work in #244 to #246); We
 about 10% as a tie.</li>
 <li><strong>Threads:</strong> &quot;1 thread&quot; sets Egami's <code>MaxParallelism</code> and ImageSharp's <code>MaxDegreeOfParallelism</code> to 1; &quot;All cores&quot; leaves them
 at the processor count. SkiaSharp and Magick.NET choose their own threading.</li>
-<li><strong>Left out:</strong> drawing, text, SVG, barcode and video speed are timed separately and are not on this page.</li>
+<li><strong>Left out:</strong> drawing, text, SVG and barcode speed are timed separately and are not on this page; video decoding has its
+own section above, measured as it says.</li>
 </ul>
 <h2 id="full-results">Full results</h2>
 <p>Every comparison row, codecs first, then operations. Times are BenchmarkDotNet means; the last columns are the other library's

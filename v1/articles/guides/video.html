@@ -861,6 +861,36 @@ picture.Save(&quot;upload-waveform.png&quot;);
 using FileStream file = File.OpenRead(&quot;shots.mkv&quot;);
 MediaAnalysisResult result = MediaAnalysis.Run(file, new MediaAnalysisOptions { AudioDetectors = [new SilenceDetector()] });
 Console.WriteLine($&quot;{result.Scenes.Count} scenes in {result.VideoFrames} frames&quot;);
+</code></pre><h2 id="decoding-on-several-threads">Decoding on several threads</h2>
+<p>Where <code>EgamiContext.MaxParallelism</code> is above 1 (the processor count unless you set it), the H.264, HEVC, VP8, VP9, AV1 and FFV1
+decoders use frame threads: they decode several frames at once on worker threads, each frame waiting only for the rows of its
+reference frames it reads, and still split each frame's slices, tiles or rows over the threads left. The frames are the same,
+bit for bit, at any number of threads. On a 24-thread PC 1080p decodes about 4 to 7 times faster than on one thread (FFV1 12 to 15 times)
+(<a href="../benchmarks.html#video-decoding-on-several-threads">Benchmarks</a> has the numbers); single-tile VP9 and AV1 gain less, as each
+frame's parse runs on the calling thread.</p>
+<ul>
+<li><strong>Memory.</strong> Up to 16 frames are in flight, fewer at large sizes, so the extra frame buffers stay near 200 MB; with each
+decoder's own working memory, 1080p takes about 100 MB to 1 GB more at peak than on one thread, the most for HEVC and tiled
+AV1. <code>VideoDecoderOptions.MaxFramesInFlight</code> caps the frames in flight, and with them the memory.</li>
+<li><strong>Latency.</strong> A frame comes out a few packets after it was sent. <code>VideoReader</code> handles this; with an <code>IVideoDecoder</code>, call
+<code>Flush</code> after the last packet to get the frames still decoding. <code>VideoDecoderOptions.LowDelay</code> decodes each frame before
+<code>Send</code> returns, for real-time playback and streaming, with threads used only inside a frame.</li>
+<li><strong>Errors.</strong> Damage a worker finds is reported, raised, skipped or concealed in stream order, as on one thread: the frames
+before it come out first, and the same frames come out in <code>Skip</code> and <code>Conceal</code> mode at any thread count.</li>
+</ul>
+<pre><code class="lang-csharp">// Frame threads are on where MaxParallelism is above 1 (the processor count unless you set it): several frames decode
+// at once. MaxFramesInFlight caps how many, and with them the memory; LowDelay = true decodes one frame at a time.
+MediaContext context = MediaContext.Default with { Egami = EgamiContext.Default with { MaxParallelism = 8 } };
+VideoReaderOptions options = new() { Decoder = new VideoDecoderOptions { MaxFramesInFlight = 4 } };
+using VideoReader reader = VideoReader.Open(&quot;movie.webm&quot;, options, context);
+int frames = 0;
+foreach (YuvVideoFrame frame in reader.ReadFrames())
+{
+    using (frame)
+    {
+        frames++;
+    }
+}
 </code></pre><h2 id="limits-and-warnings">Limits and warnings</h2>
 <p>A <code>MediaContext</code> holds the containers and codecs, the Egami context (memory, threads, safety limits), the <code>MediaLimits</code> for
 files from outside (packet, header and index sizes, tracks, nesting) and a handler for <code>MediaWarning</code>s: what a reader
