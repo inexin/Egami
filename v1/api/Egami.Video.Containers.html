@@ -194,8 +194,33 @@ lists, read as one file. Reading only, from local files or through <a class="xre
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsLadder.html">HlsLadder</a></dt>
+      <dd><p>A bitrate ladder for HLS: the sizes and bitrates a video is encoded at, each a variant that players switch between.
+<a class="xref" href="Egami.Video.Containers.HlsLadder.html#Egami_Video_Containers_HlsLadder_Write_System_String_System_String_Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_">Write(string, string, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)</a> encodes a
+file to every rung in one pass and packages the result with <a class="xref" href="Egami.Video.Containers.HlsPackager.html">HlsPackager</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsLadderOptions.html">HlsLadderOptions</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Video.Containers.HlsLadder.html">HlsLadder</a> encodes and packages.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Containers.HlsMap.html">HlsMap</a></dt>
       <dd><p>A media initialization section: EXT-X-MAP, such as the init segment of fragmented MP4.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsPackager.html">HlsPackager</a></dt>
+      <dd><p>Writes several renditions of one presentation as HLS (draft-pantos-hls-rfc8216bis-22): each video track a variant, each audio
+track an alternative audio rendition and each text subtitle track a WebVTT subtitle rendition, with one multivariant playlist
+that lists them with their BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION and FRAME-RATE. Feed it the packets of every
+rendition, as from a bitrate ladder (<a class="xref" href="Egami.Video.Containers.HlsLadder.html">HlsLadder</a> encodes one).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsPackagerOptions.html">HlsPackagerOptions</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Video.Containers.HlsPackager.html">HlsPackager</a> cuts segments and writes its playlists.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -214,6 +239,11 @@ offers.</p>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Containers.HlsRequest.html">HlsRequest</a></dt>
       <dd><p>One resource an HLS reader needs, given to <a class="xref" href="Egami.Video.Containers.HlsFormat.html#Egami_Video_Containers_HlsFormat_Open">Open</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsRung.html">HlsRung</a></dt>
+      <dd><p>A rung of an <a class="xref" href="Egami.Video.Containers.HlsLadder.html">HlsLadder</a>: a picture height and the bitrate to encode it at.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -300,8 +330,8 @@ numbered media segments (styp, sidx, moof and mdat), cut at the first video keyf
 <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_SegmentDuration">SegmentDuration</a> so every segment starts with one, plus an HLS multivariant playlist with a
 media playlist a track and a static DASH MPD. Each segment, read after its track's init segment, is valid fragmented MP4.
 A track is named after its kind and number: video1-init.mp4, video1-00001.m4s, video1.m3u8; the playlists are master.m3u8
-and manifest.mpd. Holds the audio and video codecs <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> writes, one rendition (bitrate ladders are not
-written); <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Hls">Hls</a> adds live and event playlists, AES-128 encryption, byte ranges, I-frame
+and manifest.mpd. Holds the audio and video codecs <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> writes, one rendition (<a class="xref" href="Egami.Video.Containers.HlsPackager.html">HlsPackager</a>
+writes several, and <a class="xref" href="Egami.Video.Containers.HlsLadder.html">HlsLadder</a> encodes a bitrate ladder); <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Hls">Hls</a> adds live and event playlists, AES-128 encryption, byte ranges, I-frame
 playlists and WebVTT subtitle renditions.</p>
 </dd>
     </dl>

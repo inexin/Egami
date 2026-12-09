@@ -166,8 +166,9 @@ segment. Bandwidths are measured from the segments; CODECS come from the tracks 
 SegmentTemplate with a SegmentTimeline.</li>
 </ul>
 <p>The writer takes a folder, or a <code>Func&lt;string, Stream&gt;</code> that opens each file by name, for blob storage: it writes the whole
-file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder, run a
-transcode a rung. <code>Mp4SegmentOptions.Hls</code> adds live and event playlists, AES-128 encryption, byte ranges, I-frame playlists and
+file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder,
+<code>HlsPackager</code> writes several renditions under one multivariant playlist and <code>HlsLadder</code> encodes them in one pass
+(<a href="hls.html#bitrate-ladders">Bitrate ladders</a>). <code>Mp4SegmentOptions.Hls</code> adds live and event playlists, AES-128 encryption, byte ranges, I-frame playlists and
 WebVTT subtitles to the HLS output (<a href="hls.html#writing-hls">Writing HLS</a>); low-latency chunks are not written.</p>
 
 </article>

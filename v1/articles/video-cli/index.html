@@ -140,6 +140,11 @@ egami-video audio in.mkv -o sound.flac
 <td><code>-f segment</code>, <code>-f hls</code>, <code>-f dash</code></td>
 </tr>
 <tr>
+<td><code>hls</code></td>
+<td>Encode a bitrate ladder in one pass and write it as HLS</td>
+<td><code>-f hls -var_stream_map</code></td>
+</tr>
+<tr>
 <td><code>timestamps</code></td>
 <td>Shift, set a frame rate, repair timestamps</td>
 <td><code>-itsoffset</code>, <code>-r</code>, <code>setts</code></td>
@@ -392,6 +397,18 @@ names the multivariant playlist. ffmpeg's <code>-f hls</code> maps to it (segmen
 <pre><code class="lang-sh">egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
 egami-video segment in.mkv --hls --live 6 --delete-old --encrypt auto --every 2 -o live/
+</code></pre>
+<p><code>hls</code> encodes a video to a bitrate ladder in one pass and writes it as HLS: the input is decoded once, scaled to each variant
+(never enlarged) and encoded with keyframes at the same frames, so players can switch at any segment. <code>--ladder auto</code> (the
+default) takes 2160, 1440, 1080, 720, 480 and 360 lines as far as the source goes (<code>--max-height</code> caps it); <code>--ladder 1080,720,480</code> names the heights, each with its bitrate if wanted (<code>720:2500k</code>). <code>--every</code> sets the segment length (6 seconds),
+<code>--codec</code> the codec (VP9 by default, or AV1: egami-video does not encode H.264 or HEVC), <code>--effort</code> how hard it works and
+<code>--audio-bitrate</code> the AAC bitrate: each audio track is encoded once in AAC (copied when it is AAC already) and shared by every
+variant, and text subtitle tracks become WebVTT. Each variant goes in a folder of its own (<code>720p/</code>), the audio in <code>audio/</code> or
+<code>audio-en/</code>, with <code>master.m3u8</code> at the top. <code>--live</code>, <code>--event</code>, <code>--delete-old</code>, <code>--encrypt</code>, <code>--byte-range</code>, <code>--iframes</code>,
+<code>--program-date-time</code> and <code>--master</code> work as with <code>segment --hls</code>; a key file is copied next to <code>master.m3u8</code>. ffmpeg's <code>-f hls</code>
+with <code>-var_stream_map</code> and a size for each variant (<code>-s:v:N</code>, <code>-b:v:N</code>) maps to it.</p>
+<pre><code class="lang-sh">egami-video hls in.mp4 -o stream/
+egami-video hls in.mkv --ladder 720:3M,480:1200k,360:700k --every 4 --encrypt auto -o stream/
 </code></pre>
 <h2 id="quicktime">QuickTime</h2>
 <p>A .mov output (or <code>--format mov</code>) is a QuickTime movie, as cameras and editing applications write them; <code>--format mp4</code> writes

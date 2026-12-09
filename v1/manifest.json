@@ -20573,6 +20573,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsLadder.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsLadder.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsLadder",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsLadder.yml\" sourcestartlinenumber=\"1\">A bitrate ladder for HLS: the sizes and bitrates a video is encoded at, each a variant that players switch between.\n<xref href=\"Egami.Video.Containers.HlsLadder.Write(System.String%2cSystem.String%2cEgami.Video.Containers.HlsLadderOptions%2cEgami.Video.MediaContext%2cSystem.IProgress%7bEgami.Video.MediaProgress%7d%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> encodes a\nfile to every rung in one pass and packages the result with <xref href=\"Egami.Video.Containers.HlsPackager\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsLadderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsLadderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsLadderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsLadderOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Video.Containers.HlsLadder\" data-throw-if-not-resolved=\"false\"></xref> encodes and packages.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.Containers.HlsMap.yml",
       "output": {
         ".html": {
@@ -20584,6 +20612,34 @@
       "IsMRef": true,
       "Title": "Egami.Video.Containers.HlsMap",
       "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsMap.yml\" sourcestartlinenumber=\"1\">A media initialization section: EXT-X-MAP, such as the init segment of fragmented MP4.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsPackager.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsPackager.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsPackager",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsPackager.yml\" sourcestartlinenumber=\"1\">Writes several renditions of one presentation as HLS (draft-pantos-hls-rfc8216bis-22): each video track a variant, each audio\ntrack an alternative audio rendition and each text subtitle track a WebVTT subtitle rendition, with one multivariant playlist\nthat lists them with their BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION and FRAME-RATE. Feed it the packets of every\nrendition, as from a bitrate ladder (<xref href=\"Egami.Video.Containers.HlsLadder\" data-throw-if-not-resolved=\"false\"></xref> encodes one).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsPackagerOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsPackagerOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsPackagerOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsPackagerOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Video.Containers.HlsPackager\" data-throw-if-not-resolved=\"false\"></xref> cuts segments and writes its playlists.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -20668,6 +20724,20 @@
       "IsMRef": true,
       "Title": "Egami.Video.Containers.HlsResourceKind",
       "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsResourceKind.yml\" sourcestartlinenumber=\"1\">What an HLS reader asks for: a playlist, a media segment, a media initialization section or a key.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Containers.HlsRung.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Containers.HlsRung.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Containers.HlsRung",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.HlsRung.yml\" sourcestartlinenumber=\"1\">A rung of an <xref href=\"Egami.Video.Containers.HlsLadder\" data-throw-if-not-resolved=\"false\"></xref>: a picture height and the bitrate to encode it at.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -20877,7 +20947,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Video.Containers.Mp4SegmentWriter",
-      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.Mp4SegmentWriter.yml\" sourcestartlinenumber=\"1\">Writes a file as segments for HLS and DASH (V4.3 Design Q6 and Q7): for each track a CMAF init segment (ftyp and moov) and\nnumbered media segments (styp, sidx, moof and mdat), cut at the first video keyframe after\n<xref href=\"Egami.Video.Containers.Mp4SegmentOptions.SegmentDuration\" data-throw-if-not-resolved=\"false\"></xref> so every segment starts with one, plus an HLS multivariant playlist with a\nmedia playlist a track and a static DASH MPD. Each segment, read after its track's init segment, is valid fragmented MP4.\nA track is named after its kind and number: video1-init.mp4, video1-00001.m4s, video1.m3u8; the playlists are master.m3u8\nand manifest.mpd. Holds the audio and video codecs <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref> writes, one rendition (bitrate ladders are not\nwritten); <xref href=\"Egami.Video.Containers.Mp4SegmentOptions.Hls\" data-throw-if-not-resolved=\"false\"></xref> adds live and event playlists, AES-128 encryption, byte ranges, I-frame\nplaylists and WebVTT subtitle renditions.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.Mp4SegmentWriter.yml\" sourcestartlinenumber=\"1\">Writes a file as segments for HLS and DASH (V4.3 Design Q6 and Q7): for each track a CMAF init segment (ftyp and moov) and\nnumbered media segments (styp, sidx, moof and mdat), cut at the first video keyframe after\n<xref href=\"Egami.Video.Containers.Mp4SegmentOptions.SegmentDuration\" data-throw-if-not-resolved=\"false\"></xref> so every segment starts with one, plus an HLS multivariant playlist with a\nmedia playlist a track and a static DASH MPD. Each segment, read after its track's init segment, is valid fragmented MP4.\nA track is named after its kind and number: video1-init.mp4, video1-00001.m4s, video1.m3u8; the playlists are master.m3u8\nand manifest.mpd. Holds the audio and video codecs <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref> writes, one rendition (<xref href=\"Egami.Video.Containers.HlsPackager\" data-throw-if-not-resolved=\"false\"></xref>\nwrites several, and <xref href=\"Egami.Video.Containers.HlsLadder\" data-throw-if-not-resolved=\"false\"></xref> encodes a bitrate ladder); <xref href=\"Egami.Video.Containers.Mp4SegmentOptions.Hls\" data-throw-if-not-resolved=\"false\"></xref> adds live and event playlists, AES-128 encryption, byte ranges, I-frame\nplaylists and WebVTT subtitle renditions.</p>\n"
     },
     {
       "type": "ManagedReference",

@@ -141,6 +141,10 @@ egami-video ffprobe -v error -show_entries format=duration -of default=noprint_w
 <td><code>segment</code></td>
 </tr>
 <tr>
+<td><code>-f hls</code> (or an .m3u8 output) with <code>-hls_time</code>, <code>-hls_list_size</code>, <code>-hls_playlist_type</code>, <code>-hls_flags</code>, <code>-hls_key_info_file</code>, <code>-master_pl_name</code></td>
+<td><code>segment --hls</code>; with <code>-var_stream_map</code>, <code>-s:v:N</code> and <code>-b:v:N</code>, <code>hls --ladder</code></td>
+</tr>
+<tr>
 <td><code>-itsoffset</code>, or <code>-r</code> with <code>-c copy</code></td>
 <td><code>timestamps</code></td>
 </tr>
