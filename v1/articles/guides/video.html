@@ -858,7 +858,8 @@ Console.WriteLine($&quot;{result.Scenes.Count} scenes in {result.VideoFrames} fr
 </code></pre><h2 id="limits-and-warnings">Limits and warnings</h2>
 <p>A <code>MediaContext</code> holds the containers and codecs, the Egami context (memory, threads, safety limits), the <code>MediaLimits</code> for
 files from outside (packet, header and index sizes, tracks, nesting) and a handler for <code>MediaWarning</code>s: what a reader
-recovered from. VP9 decodes tile columns and loop filter rows on up to <code>MaxParallelism</code> threads.</p>
+recovered from. VP9 decodes several frames at once on up to <code>MaxParallelism</code> threads, and tile columns and loop filter rows within each;
+<code>VideoDecoderOptions.LowDelay</code> or a <code>MaxFramesInFlight</code> of 1 keeps it to one frame at a time.</p>
 <pre><code class="lang-csharp">// Limits for files from outside, and a handler for what a reader recovers from (a broken index, a cut-off cluster).
 List&lt;MediaWarning&gt; warnings = [];
 MediaContext context = MediaContext.Default with
