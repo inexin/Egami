@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Containers_MpegTsFormat" data-uid="Egami.Video.Containers.MpegTsFormat" class="text-break">
-Class MpegTsFormat  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L34"><i class="bi bi-code-slash"></i></a>
+Class MpegTsFormat  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -184,7 +184,8 @@ Video packets are one access unit each, in Annex B form as raw .h264 and .h265 f
 recovery-point pictures and HEVC IRAP pictures. Audio packets are one frame each, AAC without its ADTS header, as MP4 and
 Matroska store it. Timestamps are in 90 kHz ticks and start at zero: the program's first presentation time is subtracted,
 33-bit wraps are unwrapped and jumps are stitched ("ts-discontinuity"), and the original start goes in the "start_time"
-tag, in seconds. A packet whose continuity counter skips loses its PES packet, reported as "ts-continuity".
+tag, in seconds. Where a continuity counter skips ("ts-continuity"), video keeps the access unit gathered so far, as
+FFmpeg does, and audio its whole frames.
 </p>
 <p>
 Seeking bisects the file by the track's timestamps, then reads on to the last keyframe at or before the time; where the
@@ -202,7 +203,7 @@ last timestamps near the end of the file.
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_Extensions" data-uid="Egami.Video.Containers.MpegTsFormat.Extensions">
   Extensions
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L44"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the file extensions, with the dot, the first being the one writers use.</p>
@@ -234,7 +235,7 @@ last timestamps near the end of the file.
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_Instance" data-uid="Egami.Video.Containers.MpegTsFormat.Instance">
   Instance
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the MPEG-TS format, which reads the first program with video.</p>
@@ -266,7 +267,7 @@ last timestamps near the end of the file.
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_Name" data-uid="Egami.Video.Containers.MpegTsFormat.Name">
   Name
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L41"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the format's name, such as &quot;AVI&quot; or &quot;Matroska&quot;.</p>
@@ -298,7 +299,7 @@ last timestamps near the end of the file.
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_ProgramNumber" data-uid="Egami.Video.Containers.MpegTsFormat.ProgramNumber">
   ProgramNumber
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L53"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L54"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the program_number of the program to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for the first program in the
@@ -332,7 +333,7 @@ program association table that has video, or else its first program. Opening a f
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_SignatureLength" data-uid="Egami.Video.Containers.MpegTsFormat.SignatureLength">
   SignatureLength
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L47"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many leading bytes <a class="xref" href="Egami.Video.Containers.ContainerFormat.html#Egami_Video_Containers_ContainerFormat_IsMatch_System_ReadOnlySpan_System_Byte__">IsMatch(ReadOnlySpan&lt;byte&gt;)</a> needs to decide.</p>
@@ -368,7 +369,7 @@ program association table that has video, or else its first program. Opening a f
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_IsMatch_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Video.Containers.MpegTsFormat.IsMatch(System.ReadOnlySpan{System.Byte})">
   IsMatch(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L62"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns whether the data holds transport stream packets: at least three sync bytes (0x47) 188, 192 or 204 bytes apart,
@@ -408,7 +409,7 @@ within the first packet's length, and every further one the header holds.</p>
 
   <h3 id="Egami_Video_Containers_MpegTsFormat_OpenDemuxer_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.Containers.MpegTsFormat.OpenDemuxer(System.IO.Stream,Egami.Video.MediaContext,System.Boolean)">
   OpenDemuxer(Stream, MediaContext, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L64"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L65"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a demuxer that reads packets from <code class="paramref">stream</code>, starting at its current position.</p>
@@ -462,7 +463,7 @@ within the first packet's length, and every further one the header holds.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L34" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/MpegTsFormat.cs/#L35" class="edit-link">Edit this page</a>
         </div>
 
 
