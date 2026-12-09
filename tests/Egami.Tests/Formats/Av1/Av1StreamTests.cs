@@ -109,7 +109,7 @@ public class Av1StreamTests
         Assert.Equal(expected.Length, index);
     }
 
-    private static string Md5(YuvRaster picture)
+    internal static string Md5(YuvRaster picture)
     {
         using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
         byte[] row = new byte[picture.Width * 2];

@@ -145,6 +145,16 @@ public class Av1Tests
             }
         }
 
+        // The end of the stream: frames still decoding on frame threads come out.
+        decoder.Flush();
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            using (frame)
+            {
+                md5.Add(Av1Corpus.Md5(frame.Raster));
+            }
+        }
+
         Assert.Equal(Av1Corpus.ReadReference("tools-8bit").Select(r => r.Md5), md5);
         Assert.Equal(("Av1.KeyframeFlagMismatch", 3), Assert.Single(reported).Pipe(d => (d.Id, d.Frame)));
     }
@@ -173,6 +183,15 @@ public class Av1Tests
                 {
                     md5.Add(Av1Corpus.Md5(frame.Raster));
                 }
+            }
+        }
+
+        decoder.Flush();
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            using (frame)
+            {
+                md5.Add(Av1Corpus.Md5(frame.Raster));
             }
         }
 

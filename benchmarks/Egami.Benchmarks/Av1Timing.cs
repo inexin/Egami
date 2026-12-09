@@ -21,7 +21,7 @@ internal static class Av1Timing
         // --one-thread times one thread only, for profiling; --runs=N runs N times (tools/video/count-instructions.py); --repeat=N
         // decodes the clip N times over in each run, for the steady state; --parse-only and --no-filter time parts of the
         // decoder; --alloc-types lists what was allocated.
-        int[] counts = files.Contains("--one-thread") ? [1] : [1, Environment.ProcessorCount];
+        int[] counts = files.Contains("--one-thread") ? [1] : files.FirstOrDefault(f => f.StartsWith("--threads=", StringComparison.Ordinal)) is { } tc ? [int.Parse(tc["--threads=".Length..], System.Globalization.CultureInfo.InvariantCulture)] : [1, Environment.ProcessorCount];
         int runs = files.FirstOrDefault(f => f.StartsWith("--runs=", StringComparison.Ordinal)) is { } r
             ? int.Parse(r["--runs=".Length..], System.Globalization.CultureInfo.InvariantCulture) : 5;
         foreach (string file in files.Where(f => !f.StartsWith("--", StringComparison.Ordinal)))
@@ -43,15 +43,37 @@ internal static class Av1Timing
                     TimeSpan paused = GC.GetTotalPauseDuration();
                     (int c0, int c2) = (GC.CollectionCount(0), GC.CollectionCount(2));
                     long cycles = Vp8Timing.ThreadCycles();
-                    Av1Stream stream = new("AV1") { Parallelism = threads, Reconstruct = !files.Contains("--parse-only"), Filter = !files.Contains("--no-filter"), Recycle = true };
+                    using Egami.FrameThreads.FrameWorkers? workers = threads > 1 && files.Contains("--frame-threads") ? new(Math.Min(16, threads), "AV1") : null;
+                    Av1Stream stream = new("AV1")
+                    {
+                        Parallelism = threads,
+                        Reconstruct = !files.Contains("--parse-only"),
+                        Filter = !files.Contains("--no-filter"),
+                        Recycle = true,
+                        Workers = workers,
+                    };
+                    Queue<Av1Frame> pending = new();
                     long start = Stopwatch.GetTimestamp();
                     foreach (byte[] unit in units)
                     {
                         foreach ((Av1Frame frame, _) in stream.DecodeUnit(unit, 0, unit.Length))
                         {
-                            Av1FilmGrainSynthesis.Apply(frame);
-                            Av1Stream.Release(frame);
+                            pending.Enqueue(frame);
                         }
+
+                        // Frames come out in order once decoded, as a player takes them.
+                        while (pending.TryPeek(out Av1Frame? next) && (next.Job?.IsDone ?? true))
+                        {
+                            Av1FilmGrainSynthesis.Apply(pending.Dequeue());
+                            Av1Stream.Release(next);
+                        }
+                    }
+
+                    while (pending.TryDequeue(out Av1Frame? last))
+                    {
+                        last.Job?.WaitDone();
+                        Av1FilmGrainSynthesis.Apply(last);
+                        Av1Stream.Release(last);
                     }
 
                     best = Math.Min(best, Stopwatch.GetElapsedTime(start).TotalMilliseconds / units.Count);
@@ -61,7 +83,7 @@ internal static class Av1Timing
                 }
 
                 sampler?.Report(units.Count * runs);
-                Console.WriteLine($"{Path.GetFileName(file)}: {best:F2} ms a unit on {threads} thread{(threads == 1 ? "" : "s")}{(threads == 1 ? $", {bestCycles:F1} M cycles" : "")}"
+                Console.WriteLine($"{Path.GetFileName(file)}: {best:F2} ms a unit on {threads} thread{(threads == 1 ? "" : "s")}{$", {bestCycles:F1} M cycles"}"
                     + $"; last run {allocated / 1e6 / units.Count:F2} MB allocated a unit, {gen0} gen-0 and {gen2} gen-2 collections pausing {pause:F2} ms a unit");
             }
         }
@@ -75,7 +97,15 @@ internal static class Av1Timing
     {
         foreach (string file in files.Where(f => !f.StartsWith("--", StringComparison.Ordinal)))
         {
-            Av1Stream stream = new("AV1") { Parallelism = 1, Recycle = !files.Contains("--no-recycle") };
+            int workers = files.FirstOrDefault(f => f.StartsWith("--workers=", StringComparison.Ordinal)) is { } wk
+                ? int.Parse(wk["--workers=".Length..], System.Globalization.CultureInfo.InvariantCulture) : 0;
+            using Egami.FrameThreads.FrameWorkers? pool = workers > 0 ? new(workers, "AV1") : null;
+            Av1Stream stream = new("AV1") { Parallelism = 1, Recycle = !files.Contains("--no-recycle"), Workers = pool };
+            if (files.FirstOrDefault(f => f.StartsWith("--in-flight=", StringComparison.Ordinal)) is { } inFlight)
+            {
+                stream.MaxFramesInFlight = int.Parse(inFlight["--in-flight=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+            }
+
             using System.Security.Cryptography.IncrementalHash md5 = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.MD5);
             int frames = 0;
             foreach (byte[] unit in Vp8Timing.ReadIvf(file))
@@ -83,11 +113,29 @@ internal static class Av1Timing
                 foreach ((Av1Frame frame, _) in stream.DecodeUnit(unit, 0, unit.Length))
                 {
                     using Releaser releaser = new(frame);
+                    frame.Job?.WaitDone();
+                    if (frame.Job?.Error is { } error)
+                    {
+                        throw error;
+                    }
 
                     // The frame as output, with its film grain: 8-bit samples whether the grain comes back as bytes or words.
                     Array[] planes = Av1FilmGrainSynthesis.Apply(frame);
                     if (!frame.Compact)
                     {
+                        // Deeper frames: their 16-bit samples as they are.
+                        for (int plane = 0; plane < frame.Header.NumPlanes; plane++)
+                        {
+                            int ssx = plane > 0 ? frame.Sequence.SubsamplingX : 0, ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
+                            int w = (frame.Header.UpscaledWidth + ssx) >> ssx, h = (frame.Header.FrameHeight + ssy) >> ssy;
+                            ushort[] words = planes[plane] as ushort[] ?? [.. ((byte[])planes[plane]).Select(v => (ushort)v)];
+                            for (int y = 0; y < h; y++)
+                            {
+                                md5.AppendData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(words.AsSpan(y * frame.Strides[plane], w)));
+                            }
+                        }
+
+                        frames++;
                         continue;
                     }
 

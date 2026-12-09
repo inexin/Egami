@@ -181,6 +181,33 @@ internal static class Av1Warp
         }
     }
 
+    /// <summary>
+    /// Gets the last row of a plane <see cref="Block"/> reads for the 8x8 blocks of a <paramref name="w"/> by
+    /// <paramref name="h"/> block at (<paramref name="x"/>, <paramref name="y"/>): each reads 7 rows past its projected center.
+    /// </summary>
+    internal static int LastRow(int[] mat, int x, int y, int w, int h, int ssx, int ssy, int height)
+    {
+        long last = 0;
+        for (int i8 = 0; i8 <= (h - 1) >> 3; i8++)
+        {
+            for (int j8 = 0; j8 <= (w - 1) >> 3; j8++)
+            {
+                int srcX = (x + (j8 * 8) + 4) << ssx, srcY = (y + (i8 * 8) + 4) << ssy;
+                long dstY = ((long)mat[4] * srcX) + ((long)mat[5] * srcY) + mat[1];
+                long iy4 = (dstY >> ssy) >> PrecBits;
+                if (iy4 != (int)iy4)
+                {
+                    // Block's row wraps around: any row.
+                    return height - 1;
+                }
+
+                last = Math.Max(last, iy4 + 7);
+            }
+        }
+
+        return (int)Math.Clamp(last, 0, height - 1);
+    }
+
     /// <summary>The warp filters as 16-bit taps, a row of eight per phase, for vpmaddwd.</summary>
     private static readonly short[] ShortFilters = [.. Av1Tables.WarpedFilter.Select(f => (short)f)];
 

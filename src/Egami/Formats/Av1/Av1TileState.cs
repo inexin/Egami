@@ -47,7 +47,8 @@ internal abstract partial class Av1TileState
     /// Starts a tile of a frame: its bounds, its CDFs (a copy of the frame's) and empty above and left contexts, or the above
     /// contexts of <paramref name="shared"/>, another state of the same tile whose superblock rows this one takes turns with.
     /// </summary>
-    private protected Av1TileState(Av1Frame frame, int tileRow, int tileCol, Av1TileState? shared = null, Av1FrameContext? context = null)
+    private protected Av1TileState(Av1Frame frame, int tileRow, int tileCol, Av1TileState? shared = null, Av1FrameContext? context = null,
+        bool replay = false)
     {
         _frame = frame;
         _header = frame.Header;
@@ -61,7 +62,12 @@ internal abstract partial class Av1TileState
         MiRowEnd = Math.Min(_header.MiRowStarts[tileRow + 1], frame.MiRows);
         MiColStart = _header.MiColStarts[tileCol];
         MiColEnd = Math.Min(_header.MiColStarts[tileCol + 1], frame.MiCols);
-        if (shared is not null)
+        if (replay)
+        {
+            // A replayed tile reads no context of its neighbours.
+            (_aboveEntropy, _abovePartition, _aboveTxfm) = ([[], [], []], [], []);
+        }
+        else if (shared is not null)
         {
             (_aboveEntropy, _abovePartition, _aboveTxfm) = (shared._aboveEntropy, shared._abovePartition, shared._aboveTxfm);
         }
@@ -74,7 +80,7 @@ internal abstract partial class Av1TileState
             _aboveTxfm.AsSpan().Fill(64);
         }
 
-        Context = context ?? frame.Context.Clone();
+        Context = replay ? frame.Context : context ?? frame.Context.Clone();
         _cdf = Context.Cdf;
         _currentQIndex = _header.BaseQIdx;
         for (int plane = 0; plane < 3; plane++)

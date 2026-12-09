@@ -45,7 +45,7 @@ internal sealed class Av1RestorationPlane
 /// The state of one frame being decoded: the mode info grid the tiles fill in, the maps later stages read (segments, transform
 /// sizes and types, CDEF indexes, loop restoration units) and the tile data of the frame's tile groups.
 /// </summary>
-internal sealed class Av1Frame
+internal sealed partial class Av1Frame
 {
     /// <summary>Creates the state of a frame.</summary>
     /// <param name="header">The frame header.</param>
@@ -192,6 +192,8 @@ internal sealed class Av1Frame
     private Av1FrameContext? _context;
     private Av1FrameContext? _savedStore;
     private IAv1Reconstructor?[]? _reconstructors;
+
+    private readonly Lock _tileLock = new();
     private Array[]? _deblocked;
     private Array?[]? _spare;
 
@@ -267,13 +269,17 @@ internal sealed class Av1Frame
     /// <summary>Gets the reconstructor of tile <paramref name="tile"/>, which the frame keeps for its next frames.</summary>
     internal IAv1Reconstructor Reconstructor(int tile)
     {
-        int tiles = Header.TileCols * Header.TileRows;
-        if (_reconstructors is null || _reconstructors.Length < tiles)
+        // Tiles ask from several threads at once.
+        lock (_tileLock)
         {
-            Array.Resize(ref _reconstructors, tiles);
-        }
+            int tiles = Header.TileCols * Header.TileRows;
+            if (_reconstructors is null || _reconstructors.Length < tiles)
+            {
+                Array.Resize(ref _reconstructors, tiles);
+            }
 
-        return _reconstructors[tile] ??= Compact ? new Av1Reconstructor<byte>(this) : new Av1Reconstructor<ushort>(this);
+            return _reconstructors[tile] ??= Compact ? new Av1Reconstructor<byte>(this) : new Av1Reconstructor<ushort>(this);
+        }
     }
 
     /// <summary>Gets an array the size of <paramref name="like"/> to write plane <paramref name="plane"/>'s next samples into, which <see cref="SwapPlane"/> then makes the plane.</summary>
@@ -294,22 +300,10 @@ internal sealed class Av1Frame
     /// <summary>Gets a copy of the frame's planes as they are now, in buffers the frame keeps, for loop restoration.</summary>
     internal T[][] CopyPlanes<T>()
     {
-        Array[] planes = Planes!;
-        if (_deblocked is null || _deblocked.Length != planes.Length)
+        T[][] copies = DeblockedBuffers<T>();
+        for (int plane = 0; plane < copies.Length; plane++)
         {
-            _deblocked = new T[planes.Length][];
-        }
-
-        T[][] copies = (T[][])_deblocked;
-        for (int plane = 0; plane < planes.Length; plane++)
-        {
-            T[] from = (T[])planes[plane];
-            if (copies[plane] is null || copies[plane].Length != from.Length)
-            {
-                copies[plane] = new T[from.Length];
-            }
-
-            from.AsSpan().CopyTo(copies[plane]);
+            ((T[])Planes![plane]).AsSpan().CopyTo(copies[plane]);
         }
 
         return copies;
@@ -634,9 +628,20 @@ internal sealed class Av1Frame
     internal void DecodeTile(int tile, byte[] data, int offset, int size)
     {
         int row = tile / Header.TileCols, col = tile % Header.TileCols;
-        IAv1Reconstructor? reconstructor = Planes is null ? null : Reconstructor(tile);
+        IAv1Reconstructor? reconstructor = Planes is null ? null : Record ? Recording(tile) : Reconstructor(tile);
+        if (reconstructor is Av1Recording begin)
+        {
+            begin.Begin(this, Header.MiRowStarts[row]);
+        }
+
         Av1TileParser parser = new(this, row, col, data, offset, size, reconstructor, TileContext(tile));
         parser.Parse();
+        if (reconstructor is Av1Recording end)
+        {
+            int sbRows = (Math.Min(Header.MiRowStarts[row + 1], MiRows) - Header.MiRowStarts[row] + (1 << SbMiLog2) - 1) >> SbMiLog2;
+            end.End(sbRows);
+        }
+
         if (tile == Header.ContextUpdateTileId && !Header.DisableFrameEndUpdateCdf)
         {
             if (_savedStore is null)

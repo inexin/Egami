@@ -1,4 +1,12 @@
 #nullable enable
+Egami.Formats.Av1.Av1DecoderOptions.FrameThreads.get -> bool
+Egami.Formats.Av1.Av1DecoderOptions.FrameThreads.init -> void
+Egami.Formats.Av1.Av1DecoderOptions.LowDelay.get -> bool
+Egami.Formats.Av1.Av1DecoderOptions.LowDelay.init -> void
+Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight.get -> int?
+Egami.Formats.Av1.Av1DecoderOptions.MaxFramesInFlight.init -> void
+Egami.Formats.Av1.Av1StreamDecoder.Flush() -> void
+Egami.Formats.Av1.Av1StreamDecoder.PendingFrames.get -> int
 Egami.Formats.Eps.EpsBoundingBox
 Egami.Formats.Eps.EpsBoundingBox.Bottom.get -> double
 Egami.Formats.Eps.EpsBoundingBox.Bottom.init -> void

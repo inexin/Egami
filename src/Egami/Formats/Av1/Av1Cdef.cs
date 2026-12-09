@@ -27,19 +27,27 @@ internal static class Av1Cdef
         -1, 1, -2, 2, 0, 1, -1, 2, 0, 1, 0, 2, 0, 1, 1, 2, 1, 1, 2, 2, 1, 0, 2, 1, 1, 0, 2, 0, 1, 0, 2, -1,
     ];
 
+    /// <summary>Gets whether the frame is filtered.</summary>
+    internal static bool Enabled(Av1Frame frame)
+    {
+        Av1FrameHeader h = frame.Header;
+        return !h.CodedLossless && !h.AllowIntrabc && (h.CdefBits != 0 || h.CdefYPriStrength[0] != 0 || h.CdefYSecStrength[0] != 0
+            || h.CdefUvPriStrength[0] != 0 || h.CdefUvSecStrength[0] != 0);
+    }
+
+    /// <summary>
+    /// Filters rows <paramref name="fbrStart"/> to <paramref name="fbrEnd"/> - 1 of 64x64 units in place, reading
+    /// <paramref name="deblocked"/>, a copy of the deblocked planes whose rows the units' taps reach are final.
+    /// </summary>
+    internal static void FilterRows<T>(Av1Frame frame, T[][] deblocked, int fbrStart, int fbrEnd)
+        where T : unmanaged => Filter(frame, deblocked, fbrStart, fbrEnd);
+
     /// <summary>Filters the frame's planes in place.</summary>
     internal static void Apply<T>(Av1Frame frame)
         where T : unmanaged
     {
         Av1FrameHeader h = frame.Header;
-        if (h.CodedLossless || h.AllowIntrabc)
-        {
-            return;
-        }
-
-        bool any = h.CdefBits != 0 || h.CdefYPriStrength[0] != 0 || h.CdefYSecStrength[0] != 0 || h.CdefUvPriStrength[0] != 0
-            || h.CdefUvSecStrength[0] != 0;
-        if (!any)
+        if (!Enabled(frame))
         {
             return;
         }
@@ -56,7 +64,7 @@ internal static class Av1Cdef
 
         try
         {
-            Filter(frame, source);
+            Filter(frame, source, 0, (frame.MiRows + 15) >> 4);
         }
         finally
         {
@@ -67,7 +75,7 @@ internal static class Av1Cdef
         }
     }
 
-    private static void Filter<T>(Av1Frame frame, T[][] source)
+    private static void Filter<T>(Av1Frame frame, T[][] source, int fbrStart, int fbrEnd)
         where T : unmanaged
     {
         Av1FrameHeader h = frame.Header;
@@ -76,8 +84,9 @@ internal static class Av1Cdef
         int ssx = frame.Sequence.SubsamplingX, ssy = frame.Sequence.SubsamplingY;
         int rows64 = (frame.MiRows + 15) >> 4, cols64 = (frame.MiCols + 15) >> 4;
         // Every tap reads the deblocked copy, so the rows of 64x64 units filter on their own.
-        frame.For(rows64, fbr =>
+        frame.For(Math.Min(fbrEnd, rows64) - fbrStart, i =>
         {
+            int fbr = fbrStart + i;
             Span<int> dirs = stackalloc int[64];
             Span<int> vars = stackalloc int[64];
             Span<byte> list = stackalloc byte[64];

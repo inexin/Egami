@@ -1,3 +1,5 @@
+using Egami.FrameThreads;
+
 namespace Egami.Formats.Av1;
 
 /// <summary>
@@ -9,7 +11,9 @@ internal sealed class Av1Stream
     private readonly string _formatName;
     private readonly Stack<Av1Frame> _free = new();
     private readonly Av1Frame?[] _held = new Av1Frame?[8];
+    private readonly Queue<(Av1FrameJob Job, long Bytes)> _jobs = new();
     private byte[] _sequenceBytes = [];
+    private long _bytesInFlight;
 
     /// <summary>Starts a stream.</summary>
     /// <param name="formatName">The format named in errors.</param>
@@ -36,6 +40,27 @@ internal sealed class Av1Stream
     /// <summary>Gets or sets how many threads tiles and filters may use.</summary>
     internal int Parallelism { get; set; } = 1;
 
+    /// <summary>
+    /// Gets or sets the frame workers that reconstruct and filter frames while the next ones parse, or null to decode each frame
+    /// before <see cref="DecodeUnit"/> returns. Frames come out still decoding: <see cref="Av1Frame.Job"/> says when they are done.
+    /// </summary>
+    internal FrameWorkers? Workers { get; set; }
+
+    /// <summary>Gets or sets how many frames may decode on <see cref="Workers"/> at once.</summary>
+    internal int MaxFramesInFlight { get; set; } = 16;
+
+    /// <summary>Gets or sets about how many bytes the frames decoding on <see cref="Workers"/> may hold.</summary>
+    internal long MaxBytesInFlight { get; set; } = 200L << 20;
+
+    /// <summary>
+    /// Gets the frames the last temporal unit decoded or showed again, in order, with whether each was shown and the work that
+    /// decodes it on <see cref="Workers"/>; they are not held. The frames <see cref="DecodeUnit"/> gives are the last of those shown.
+    /// </summary>
+    internal List<(Av1Frame Frame, bool Shown, FrameWork? Job)> Decoded { get; } = [];
+
+    /// <summary>Gets the most frames that were decoding on <see cref="Workers"/> at once.</summary>
+    internal int PeakInFlight { get; private set; }
+
     /// <summary>Gets or sets the limits a frame's size is checked against, or null.</summary>
     internal SafetyLimits? Limits { get; set; }
 
@@ -55,6 +80,16 @@ internal sealed class Av1Stream
         SyncSlots();
         Sequence = null;
         _sequenceBytes = [];
+    }
+
+    /// <summary>Waits until every frame started on the workers is decoded.</summary>
+    internal void WaitForJobs()
+    {
+        while (_jobs.TryDequeue(out (Av1FrameJob Job, long Bytes) job))
+        {
+            job.Job.WaitDone();
+            _bytesInFlight -= job.Bytes;
+        }
     }
 
     /// <summary>Holds a recycled frame, so it is not reused until <see cref="Release"/>.</summary>
@@ -139,6 +174,7 @@ internal sealed class Av1Stream
     {
         List<(Av1Frame Frame, bool Existing)> shown = [];
         LastHeaders.Clear();
+        Decoded.Clear();
         Av1Frame? frame = null;
         int tilesLeft = 0;
         try
@@ -275,6 +311,7 @@ internal sealed class Av1Stream
         }
 
         shown.Add((existing, true));
+        Decoded.Add((existing, true, existing.Job));
         Hold(existing);
         if (existing.Header.FrameType == Av1FrameType.Key)
         {
@@ -286,14 +323,26 @@ internal sealed class Av1Stream
 
     private void Finish(Av1Frame frame, byte[] data, List<(int Tile, int Offset, int Size)> tiles, List<(Av1Frame Frame, bool Existing)> shown)
     {
+        bool threaded = Workers is not null && frame.Planes is not null;
+        frame.Record = threaded;
+        frame.Job = null;
         frame.DecodeTiles(data, tiles);
-        if (Filter)
+        if (threaded)
         {
-            frame.ApplyFilters();
+            Av1MotionField.Save(frame);
+            Start(frame);
+        }
+        else
+        {
+            if (Filter)
+            {
+                frame.ApplyFilters();
+            }
+
+            Av1MotionField.Save(frame);
+            frame.Header.ReleaseReferences();
         }
 
-        Av1MotionField.Save(frame);
-        frame.Header.ReleaseReferences();
         for (int i = 0; i < 8; i++)
         {
             if (((frame.Header.RefreshFrameFlags >> i) & 1) != 0)
@@ -302,6 +351,7 @@ internal sealed class Av1Stream
             }
         }
 
+        Decoded.Add((frame, frame.Header.ShowFrame, frame.Job));
         if (frame.Header.ShowFrame)
         {
             shown.Add((frame, false));
@@ -309,6 +359,77 @@ internal sealed class Av1Stream
         }
 
         SyncSlots();
+    }
+
+    /// <summary>
+    /// Starts reconstructing and filtering a parsed frame on the workers, holding it and its references until done, once fewer
+    /// than <see cref="MaxFramesInFlight"/> frames and <see cref="MaxBytesInFlight"/> bytes are in flight.
+    /// </summary>
+    private void Start(Av1Frame frame)
+    {
+        long bytes = frame.Bytes;
+        while (_jobs.TryPeek(out (Av1FrameJob Job, long Bytes) oldest)
+            && (oldest.Job.IsDone || _jobs.Count >= Math.Max(1, MaxFramesInFlight) || _bytesInFlight + bytes > MaxBytesInFlight))
+        {
+            oldest.Job.WaitDone();
+            _jobs.Dequeue();
+            _bytesInFlight -= oldest.Bytes;
+        }
+
+        (frame.Progress ??= new FrameProgress()).Reset(frame.MiRows * 4, 0);
+        Av1FrameJob job = new(frame, Filter);
+        frame.Job = job;
+        _jobs.Enqueue((job, bytes));
+        _bytesInFlight += bytes;
+        PeakInFlight = Math.Max(PeakInFlight, _jobs.Count);
+        Workers!.Start(job);
+    }
+
+    /// <summary>A frame's reconstruction and filters on a frame worker.</summary>
+    private sealed class Av1FrameJob : FrameWork
+    {
+        private readonly Av1Frame _frame;
+        private readonly bool _filter;
+        private readonly List<Av1Frame> _held = [];
+
+        internal Av1FrameJob(Av1Frame frame, bool filter)
+        {
+            _frame = frame;
+            _filter = filter;
+            Hold(frame);
+            foreach (Av1Frame? reference in frame.Header.RefFrames)
+            {
+                if (reference is not null && reference != frame && !_held.Contains(reference))
+                {
+                    Hold(reference);
+                    _held.Add(reference);
+                }
+            }
+        }
+
+        protected override void Execute()
+        {
+            try
+            {
+                _frame.Rebuild(_filter);
+            }
+            finally
+            {
+                // Readers wake whether the frame decoded or failed; the failure comes out with the frame.
+                _frame.Progress!.Release();
+                _frame.Header.ReleaseReferences();
+                foreach (Av1Frame reference in _held)
+                {
+                    Release(reference);
+                }
+
+                Release(_frame);
+            }
+        }
+
+        protected override void OnFailed()
+        {
+        }
     }
 
     private static int AddTileGroup(Av1Frame frame, List<(int Tile, int Offset, int Size)> tiles, byte[] data, int start, int length)

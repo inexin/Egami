@@ -154,6 +154,18 @@ Variable subsets.
 
 ## Egami 1.6.0 (unreleased)
 
+- `Av1StreamDecoder` decodes several AV1 frames at once with frame threads: made with
+  `new Av1StreamDecoder(new Av1DecoderOptions { FrameThreads = true }, context)`, `Send` parses each frame on the caller's
+  thread (tiles in parallel), which is where the next frame's probabilities come from, and a frame worker reconstructs it and
+  runs deblocking, CDEF and loop restoration a superblock row at a time while the next frames parse. A frame waits only for
+  the rows of its references its predictions reach, scaled references, OBMC and warps included, so the frames are the same as
+  without frame threads, bit for bit, at any thread count. Frames come out of `TryReceiveFrame` in stream order once done;
+  `Flush` waits for the rest, and `PendingFrames` counts the frames waiting. `Av1DecoderOptions.LowDelay` and
+  `MaxFramesInFlight` (up to 16 frames, near 200 MB in flight) bound it. A broken unit still throws from `Send`, once the frames
+  before it are done; an error rebuilding a frame, hidden or shown, is thrown in its turn by `TryReceiveFrame`. The caller's
+  parse bounds the speed: a 1080p stream decodes 1.6 times as fast on 24 threads as on one with one tile (31 to 19.7 ms a
+  temporal unit), 3.4 times with four tiles (31 to 9 ms). Without the option nothing changes. The idea follows dav1d's and
+  FFmpeg's documented frame threads; no code of theirs was read.
 - `Av1StreamDecoder` reuses its frames' buffers: a frame that no reference slot or waiting output holds any longer lends its
   planes, block info, maps, motion field and CDFs to the next frame, and tiles keep their reconstructors and CDFs, loop
   restoration its scratch rows. A 1080p stream allocates about 30 KB a temporal unit once the decoder has warmed up, down
@@ -1091,7 +1103,7 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
   each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
   was read.
-- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC and VP9 decoders decode at once with frame threads,
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC, VP9 and AV1 decoders decode at once with frame threads,
   and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
   frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
 - **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
@@ -1113,6 +1125,14 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
   bounded by reading on one thread.
   The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
+- **AV1 frame threads**: the AV1 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
+  `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1, through Egami's new `Av1DecoderOptions.FrameThreads`. Each
+  frame parses on the caller's thread and is rebuilt and filtered on a frame worker that waits only for the reference rows its
+  predictions reach. The frames are the same, bit for bit, and come out in the same order; a broken unit is raised, skipped or
+  concealed once the frames before it are out, and an error rebuilding a hidden frame in its turn. A frame comes out once it is
+  done, so callers that stop sending must call `Flush`, as the decoder contract says. 1080p decodes 1.6 times faster on 24
+  threads than on one with one tile, 3.4 times with four (the caller's parse bounds it). Egami.Video built against the
+  released Egami (`UseReleasedDependencies`) decodes each frame before `Send` returns, as before.
 - **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
   that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
   runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and

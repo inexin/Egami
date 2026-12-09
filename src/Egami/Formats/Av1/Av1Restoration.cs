@@ -33,8 +33,40 @@ internal static partial class Av1Restoration
 
             T[] output = frame.SparePlane(plane, cdef[plane]);
             cdef[plane].AsSpan().CopyTo(output);
-            PlaneFilter<T>.Run(frame, plane, lr, cdef[plane], deblocked[plane], output, strides[plane]);
+            PlaneFilter<T>.Run(frame, plane, lr, cdef[plane], deblocked[plane], output, strides[plane], 0, int.MaxValue);
             frame.SwapPlane(plane, output);
+        }
+    }
+
+    /// <summary>
+    /// Restores the stripes of luma rows <paramref name="lumaFrom"/> to <paramref name="lumaTo"/> (both on stripe boundaries, 8 rows
+    /// above a multiple of 64, or the frame's edges) in place: each plane's CDEF output there goes to
+    /// <paramref name="scratch"/> first, as the filter reads it, while <paramref name="deblocked"/> must be final 3 rows past them.
+    /// A stripe reads no other stripe's CDEF output, so stripes restore as soon as theirs is final.
+    /// </summary>
+    internal static void ApplyRows<T>(Av1Frame frame, T[][] scratch, T[][] deblocked, int lumaFrom, int lumaTo)
+        where T : unmanaged
+    {
+        for (int plane = 0; plane < frame.Header.NumPlanes; plane++)
+        {
+            Av1RestorationPlane lr = frame.Restoration[plane];
+            if (lr.Type == Av1RestorationType.None)
+            {
+                continue;
+            }
+
+            int ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
+            int stride = frame.Strides[plane];
+            T[] samples = frame.Plane<T>(plane);
+            int from = lumaFrom >> ssy;
+            int to = Math.Min(lumaTo == int.MaxValue ? int.MaxValue : lumaTo >> ssy, (frame.Header.FrameHeight + ssy) >> ssy);
+            if (to <= from)
+            {
+                continue;
+            }
+
+            samples.AsSpan(from * stride, (to - from) * stride).CopyTo(scratch[plane].AsSpan(from * stride));
+            PlaneFilter<T>.Run(frame, plane, lr, scratch[plane], deblocked[plane], samples, stride, from, to);
         }
     }
 
@@ -60,7 +92,7 @@ internal static partial class Av1Restoration
         }
 
         /// <summary>Filters a plane's units, each row of units on its own thread: they read the CDEF and deblocked planes only.</summary>
-        internal static void Run(Av1Frame frame, int plane, Av1RestorationPlane lr, T[] cdef, T[] deblocked, T[] output, int stride)
+        internal static void Run(Av1Frame frame, int plane, Av1RestorationPlane lr, T[] cdef, T[] deblocked, T[] output, int stride, int vFrom, int vTo)
         {
             PlaneFilter<T> shape = new(frame, plane, cdef, deblocked, output, stride);
             int unitSize = lr.UnitSize, extSize = unitSize * 3 / 2;
@@ -74,8 +106,23 @@ internal static partial class Av1Restoration
                 y0 += h;
             }
 
-            frame.For(rows.Count, row =>
+            // Only the unit rows that cross the rows asked for, cut to them.
+            int first = 0;
+            while (first < rows.Count && rows[first].VEnd <= vFrom)
             {
+                first++;
+            }
+
+            int last = first;
+            while (last < rows.Count && rows[last].VStart < vTo)
+            {
+                rows[last] = (Math.Max(rows[last].VStart, vFrom), Math.Min(rows[last].VEnd, vTo));
+                last++;
+            }
+
+            frame.For(last - first, i =>
+            {
+                int row = first + i;
                 PlaneFilter<T> filter = new(frame, plane, cdef, deblocked, output, stride);
                 filter.TakeScratch();
                 int x0 = 0, col = 0;
