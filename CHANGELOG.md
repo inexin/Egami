@@ -1140,7 +1140,7 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
   each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
   was read.
-- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC, VP9 and AV1 decoders decode at once with frame threads,
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC, VP9, AV1 and FFV1 decoders decode at once with frame threads,
   and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
   frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
 - **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
@@ -1162,6 +1162,15 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
   bounded by reading on one thread.
   The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
+- **FFV1 frame threads**: version 3 keyframes decode several at once where `EgamiContext.MaxParallelism` is above the slices a
+  frame has, unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1: each keyframe, whose slice states start
+  afresh, decodes on a frame worker with a decoder of its own and its slices in parallel on the threads left, and what follows
+  (damaged slices reported, skipped or concealed, the last good frame kept) happens in stream order on the caller's thread, so
+  the frames, warnings and errors are the same, bit for bit and in order, at any thread count. A non-keyframe waits for the
+  frames before it and decodes as before. Up to 16 frames, about 200 MB, are in flight. An all-keyframe 1080p file with four
+  slices decodes in 4.8 ms a frame on 24 threads, from 77 ms on one (FFmpeg: 7.3 ms); files with more slices than threads
+  decode as before. A frame comes out once it is done, so callers that stop sending must call `Flush`, as the decoder
+  contract says. The idea follows FFmpeg's documented frame threads; no code of theirs was read.
 - **AV1 frame threads**: the AV1 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
   `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1, through Egami's new `Av1DecoderOptions.FrameThreads`. Each
   frame parses on the caller's thread and is rebuilt and filtered on a frame worker that waits only for the reference rows its

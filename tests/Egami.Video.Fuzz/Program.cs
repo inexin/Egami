@@ -119,13 +119,14 @@ static Action<Stream> Target(string name) => name switch
     "trim" => Trim,
     "ffv1" => ReadFfv1,
     "ffv1raw" => DecodeFfv1Packets,
+    "ffv1threads" => CompareFfv1Threads,
     "ffv1enc" => EncodeFfv1,
     "h264enc" => EncodeH264,
     "hevcenc" => EncodeHevc,
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -1406,6 +1407,9 @@ static void CompareVp9Threads(Stream stream) => CompareThreads(stream, "VP9");
 // AV1 IVF, WebM, MP4 and OBU files on one thread and with frame threads (V10 stage E): the same frames, errors in their turn.
 static void CompareAv1Threads(Stream stream) => CompareThreads(stream, "AV1");
 
+// FFV1 Matroska and AVI files on one thread and with frame threads for keyframes (V10 stage F): the same frames, damage in turn.
+static void CompareFfv1Threads(Stream stream) => CompareThreads(stream, "FFV1");
+
 static void CompareThreads(Stream stream, string format)
 {
     byte[] data = ReadAll(stream);
@@ -1435,44 +1439,57 @@ static List<string>? VideoFrames(byte[] data, int threads, DecodeErrorMode mode,
     MediaContext codecs = format switch { "H.264" => Context().WithH264(), "HEIC" => Context().WithHevc(), _ => Context() };
     MediaContext context = codecs with { Egami = Context().Egami with { MaxParallelism = threads, Diagnostics = _ => { } } };
     List<string> hashes = [];
+    VideoReader reader;
     try
     {
-        using VideoReader reader = VideoReader.Open(new MemoryStream(data), new VideoReaderOptions { Errors = mode }, context);
-        if (reader.Track.Width > 2048 || reader.Track.Height > 2048)
-        {
-            return null;
-        }
+        reader = VideoReader.Open(new MemoryStream(data), new VideoReaderOptions { Errors = mode }, context);
+    }
+    catch (EgamiException)
+    {
+        // A file that cannot be opened in any mode, an FFV1 track whose configuration record cannot be read among them.
+        return null;
+    }
 
-        while (hashes.Count < 40 && reader.ReadFrame() is { } frame)
+    try
+    {
+        using (reader)
         {
-            using (frame)
+            if (reader.Track.Width > 2048 || reader.Track.Height > 2048)
             {
-                using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-                switch (frame.Raster)
+                return null;
+            }
+
+            while (hashes.Count < 40 && reader.ReadFrame() is { } frame)
+            {
+                using (frame)
                 {
-                    case YuvRaster<byte> r8:
-                        foreach (YuvPlane<byte>? plane in new[] { r8.Y, r8.U, r8.V })
-                        {
-                            for (int y = 0; plane is not null && y < plane.Height; y++)
+                    using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+                    switch (frame.Raster)
+                    {
+                        case YuvRaster<byte> r8:
+                            foreach (YuvPlane<byte>? plane in new[] { r8.Y, r8.U, r8.V })
                             {
-                                md5.AppendData(plane.Row(y));
+                                for (int y = 0; plane is not null && y < plane.Height; y++)
+                                {
+                                    md5.AppendData(plane.Row(y));
+                                }
                             }
-                        }
 
-                        break;
-                    case YuvRaster<ushort> r16:
-                        foreach (YuvPlane<ushort>? plane in new[] { r16.Y, r16.U, r16.V })
-                        {
-                            for (int y = 0; plane is not null && y < plane.Height; y++)
+                            break;
+                        case YuvRaster<ushort> r16:
+                            foreach (YuvPlane<ushort>? plane in new[] { r16.Y, r16.U, r16.V })
                             {
-                                md5.AppendData(MemoryMarshal.AsBytes(plane.Row(y)));
+                                for (int y = 0; plane is not null && y < plane.Height; y++)
+                                {
+                                    md5.AppendData(MemoryMarshal.AsBytes(plane.Row(y)));
+                                }
                             }
-                        }
 
-                        break;
+                            break;
+                    }
+
+                    hashes.Add(Convert.ToHexString(md5.GetHashAndReset()));
                 }
-
-                hashes.Add(Convert.ToHexString(md5.GetHashAndReset()));
             }
         }
     }

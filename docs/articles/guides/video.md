@@ -251,7 +251,13 @@ without alpha, at 8 to 16 bits. Every frame equals FFmpeg's sample for sample.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-ffv1)]
 
-Slices decode in parallel up to `EgamiContext.MaxParallelism`, with the same frame at any thread count.
+Slices decode in parallel up to `EgamiContext.MaxParallelism`, with the same frame at any thread count. Where a version 3 file's
+frames have fewer slices than there are threads, its keyframes also decode several at once, each with its slices in parallel
+on the threads left: an all-keyframe 1080p file with four slices decodes about 16 times as fast on 24 threads as on one. A
+frame then comes out a few packets after it was sent, or at `Flush`, and damaged slices and broken frames are reported,
+skipped or concealed in stream order, as on one thread. A non-keyframe waits for the frames before it, as it needs their
+states. `VideoDecoderOptions.LowDelay` or a `MaxFramesInFlight` of 1 decodes each frame in `Send`; up to 16 frames, about
+200 MB of them, are in flight otherwise.
 
 `Ffv1Codec.Verify` checks a file's fixity without decoding pictures: the configuration record's CRC and every slice's, far faster
 than a decode. The `Ffv1VerifyResult` says how many frames and slices it checked and lists each `Ffv1VerifyError`; a version 0 or 1
