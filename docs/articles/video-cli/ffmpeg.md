@@ -31,6 +31,7 @@ prints `egami-video run in.mkv resize 640 + flip horizontal -o out.mkv --codec m
 | several `-i` with `-map 0 -map 1:a` | `embed` |
 | `-f concat -i list.txt -c copy` | `concat` with the files the list names |
 | `-f segment -segment_time` or `-segment_times` | `segment` |
+| `-f hls` (or an .m3u8 output) with `-hls_time`, `-hls_list_size`, `-hls_playlist_type`, `-hls_flags`, `-hls_key_info_file`, `-master_pl_name` | `segment --hls`; with `-var_stream_map`, `-s:v:N` and `-b:v:N`, `hls --ladder` |
 | `-itsoffset`, or `-r` with `-c copy` | `timestamps` |
 | `-metadata key=value`, `-map_metadata -1` | `metadata` |
 | an image output, `%04d` patterns, `-vf fps=`, `-frames:v` | `frames` |

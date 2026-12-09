@@ -196,6 +196,10 @@
 => segment in.mp4 --hls -o hls/ --master index.m3u8 --every 6 --event | ffmpeg -i in.mp4 -c copy -f hls -hls_time 6 -hls_playlist_type event hls/index.m3u8
 => segment in.mp4 --hls -o ./ --master master.m3u8 --every 4 --byte-range --iframes | ffmpeg -i in.mp4 -c copy -hls_time 4 -hls_list_size 0 -hls_segment_type fmp4 -hls_flags single_file+iframes_only -master_pl_name master.m3u8 out.m3u8
 !! -hls_segment_type mpegts | ffmpeg -i in.mp4 -c copy -f hls -hls_segment_type mpegts out.m3u8
+=> hls in.mp4 -o hls/ --master master.m3u8 --codec vp9 --ladder 720:3M,360:800k --audio-bitrate 128k --every 4 | ffmpeg -i in.mp4 -map 0:v -map 0:a -map 0:v -map 0:a -s:v:0 1280x720 -b:v:0 3M -s:v:1 640x360 -b:v:1 800k -c:v libvpx-vp9 -c:a aac -b:a 128k -f hls -hls_time 4 -hls_playlist_type vod -hls_segment_type fmp4 -var_stream_map "v:0,a:0 v:1,a:1" -master_pl_name master.m3u8 hls/out_%v.m3u8
+!! -c:v libx264 for a ladder | ffmpeg -i in.mp4 -map 0:v -map 0:v -s:v:0 1280x720 -s:v:1 640x360 -c:v libx264 -f hls -var_stream_map "v:0 v:1" out_%v.m3u8
+!! -s:v:1 | ffmpeg -i in.mp4 -map 0:v -map 0:v -s:v:0 1280x720 -c:v libvpx-vp9 -f hls -var_stream_map "v:0 v:1" out_%v.m3u8
+!! -s:v:0 without -var_stream_map | ffmpeg -i in.mp4 -c copy -s:v:0 1280x720 -f hls out.m3u8
 !! -lavfi blend | ffmpeg -i a.mkv -i b.mkv -lavfi blend out.mkv
 => info in.mp4 --format ffprobe | ffprobe -v quiet -print_format json -show_format -show_streams in.mp4
 => info in.mkv --format ffprobe --packets --track v:0 | ffprobe -select_streams v:0 -show_packets -of csv in.mkv

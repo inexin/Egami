@@ -354,7 +354,7 @@ internal static class CutCommands
     }
 
     /// <summary>Writes a file under a temporary name and moves it over the real one when disposed.</summary>
-    private sealed class ReplacingStream(string path) : FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None, 4096)
+    internal sealed class ReplacingStream(string path) : FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None, 4096)
     {
         private bool _moved;
 

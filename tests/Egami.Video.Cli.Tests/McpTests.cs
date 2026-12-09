@@ -45,7 +45,7 @@ public sealed class McpTests : IAsyncDisposable
         IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: Token);
         string[] expected =
         [
-            "info", "remux", "trim", "concat", "segment", "timestamps", "extract", "embed", "metadata",
+            "info", "remux", "trim", "concat", "segment", "hls", "timestamps", "extract", "embed", "metadata",
             "subs_convert", "subs_shift", "subs_sync", "subs_extract", "subs_embed", "subs_burn", "frames", "encode", "run",
             "thumbnail", "scenes", "analyze", "waveform", "spectrum", "generate", "sheet", "animate", "hash", "compare", "verify", "audio",
             "join", "fade", "overlay", "pip", "stack", "speed", "reverse", "loop", "freeze", "slideshow", "stabilize", "edit", "formats", "hwprobe",
