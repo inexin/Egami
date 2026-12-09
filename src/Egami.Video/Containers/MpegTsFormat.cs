@@ -20,7 +20,8 @@ namespace Egami.Video.Containers;
 /// recovery-point pictures and HEVC IRAP pictures. Audio packets are one frame each, AAC without its ADTS header, as MP4 and
 /// Matroska store it. Timestamps are in 90 kHz ticks and start at zero: the program's first presentation time is subtracted,
 /// 33-bit wraps are unwrapped and jumps are stitched ("ts-discontinuity"), and the original start goes in the "start_time"
-/// tag, in seconds. A packet whose continuity counter skips loses its PES packet, reported as "ts-continuity".
+/// tag, in seconds. Where a continuity counter skips ("ts-continuity"), video keeps the access unit gathered so far, as
+/// FFmpeg does, and audio its whole frames.
 /// </para>
 /// <para>
 /// Seeking bisects the file by the track's timestamps, then reads on to the last keyframe at or before the time; where the

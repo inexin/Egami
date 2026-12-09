@@ -1156,12 +1156,28 @@ internal sealed class MpegTsDemuxer : IDemuxer
         Feed(stream, payload, unitStart);
     }
 
-    /// <summary>Drops the PES packet a lost transport packet broke.</summary>
+    /// <summary>
+    /// Ends the PES packet a skipped continuity counter broke. Video gives the access unit gathered so far, as FFmpeg does: at a
+    /// splice the counters start over though nothing is lost, and where something was lost the decoder conceals it. Audio gives
+    /// the whole frames gathered so far; a frame the gap cut into is dropped, and so is a PES packet of LPCM or subtitles.
+    /// </summary>
     private void Lost(TsStream s)
     {
         if (!s.Waiting || s.Length > 0)
         {
-            Warn("ts-continuity", $"A packet of PID {s.Pid} was lost; its PES packet is dropped.", _probing ? null : s.TrackNumber);
+            Warn("ts-continuity", $"A packet of PID {s.Pid} was lost or the counters started over; the data after the gap waits for the next PES packet.", _probing ? null : s.TrackNumber);
+        }
+
+        if (!s.Waiting && !s.SkipPes)
+        {
+            if (s.IsVideo)
+            {
+                EmitVideo(s);
+            }
+            else if (!s.IsPerPes)
+            {
+                DrainAudio(s, final: false);
+            }
         }
 
         s.Drop();

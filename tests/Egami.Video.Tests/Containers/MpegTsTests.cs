@@ -110,7 +110,7 @@ public class MpegTsTests
     }
 
     [Fact]
-    public void ALostPacketDropsItsPesPacket()
+    public void ALostPacketCutsItsPesPacket()
     {
         byte[] file = File.ReadAllBytes(Path.Combine(Folder, "h264-aac.ts"));
 
@@ -135,30 +135,34 @@ public class MpegTsTests
         MediaWarning warning = Assert.Single(warnings, w => w.Code == "ts-continuity");
         Assert.Equal(1, warning.TrackNumber);
 
-        // Every packet left is one of the original ones; one video packet is gone.
+        // Every packet is there, at its time; the one the lost packet broke is given as far as it got, as FFmpeg gives it.
         Reference reference = Reference.Read("h264-aac.ts", null);
         HashSet<string> hashes = [.. reference.Packets.Select(p => p.Sha256)];
-        Assert.All(packets, p => Assert.Contains(p.Sha256, hashes));
-        Assert.Equal(reference.Packets.Count(p => p.Track == 1) - 1, packets.Count(p => p.Track == 1));
+        Assert.Equal(reference.Packets.Count(p => p.Track == 1), packets.Count(p => p.Track == 1));
         Assert.Equal(reference.Packets.Count(p => p.Track == 2), packets.Count(p => p.Track == 2));
+        Packet cut = Assert.Single(packets, p => !hashes.Contains(p.Sha256));
+        Assert.Equal(1, cut.Track);
+        Assert.Contains(reference.Packets, p => p.Track == 1 && p.Pts == cut.Pts && p.Dts == cut.Dts);
     }
 
     [Fact]
     public void ASpliceIsStitched()
     {
-        // Two copies back to back: the second's times start over, and its counters too, which drops the last video PES packet.
+        // Two copies back to back: the second's times start over, and its counters too. The last video PES packet before the
+        // jump is whole, so it is kept, as FFmpeg keeps it.
         byte[] file = File.ReadAllBytes(Path.Combine(Folder, "h264-aac.ts"));
         List<MediaWarning> warnings = [];
         MediaContext context = MediaContext.Default with { Warnings = warnings.Add };
         using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream([.. file, .. file]), context, leaveOpen: false);
         List<Packet> packets = ReadAll(demuxer);
         Assert.Single(warnings, w => w.Code == "ts-discontinuity");
+        Assert.Contains(warnings, w => w.Code == "ts-continuity" && w.TrackNumber == 1);
         Reference reference = Reference.Read("h264-aac.ts", null);
         foreach (int track in new[] { 1, 2 })
         {
             List<Packet> expected = [.. reference.Packets.Where(p => p.Track == track)];
             List<Packet> got = [.. packets.Where(p => p.Track == track)];
-            int firstHalf = track == 1 ? expected.Count - 1 : expected.Count;
+            int firstHalf = expected.Count;
             Assert.Equal(firstHalf + expected.Count, got.Count);
             for (int i = 1; i < got.Count; i++)
             {
