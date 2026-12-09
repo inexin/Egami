@@ -167,7 +167,8 @@ SegmentTemplate with a SegmentTimeline.</li>
 </ul>
 <p>The writer takes a folder, or a <code>Func&lt;string, Stream&gt;</code> that opens each file by name, for blob storage: it writes the whole
 file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder, run a
-transcode a rung. Live playlists, low-latency chunks and encryption are not written.</p>
+transcode a rung. <code>Mp4SegmentOptions.Hls</code> adds live and event playlists, AES-128 encryption, byte ranges, I-frame playlists and
+WebVTT subtitles to the HLS output (<a href="hls.html#writing-hls">Writing HLS</a>); low-latency chunks are not written.</p>
 
 </article>
 

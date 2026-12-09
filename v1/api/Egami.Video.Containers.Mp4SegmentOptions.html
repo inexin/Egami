@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Containers_Mp4SegmentOptions" data-uid="Egami.Video.Containers.Mp4SegmentOptions" class="text-break">
-Class Mp4SegmentOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L252"><i class="bi bi-code-slash"></i></a>
+Class Mp4SegmentOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L335"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -171,11 +171,69 @@ using (Mp4SegmentWriter writer = new("stream", demuxer.Tracks, options: new Mp4S
 </h2>
 
 
+  <a id="Egami_Video_Containers_Mp4SegmentOptions_Hls_" data-uid="Egami.Video.Containers.Mp4SegmentOptions.Hls*"></a>
+
+  <h3 id="Egami_Video_Containers_Mp4SegmentOptions_Hls" data-uid="Egami.Video.Containers.Mp4SegmentOptions.Hls">
+  Hls
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L351"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how HLS is written beyond a VOD playlist: live and event playlists, encryption, byte ranges, I-frame playlists and
+subtitles. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) writes the plain VOD playlists, byte for byte as before. Needs
+<a class="xref" href="Egami.Video.Containers.SegmentPlaylists.html#Egami_Video_Containers_SegmentPlaylists_Hls">Hls</a> in <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Playlists">Playlists</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public HlsWriteOptions? Hls { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.Containers.HlsWriteOptions.html">HlsWriteOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_Mp4SegmentOptions_Hls_examples">Examples</h4>
+  <pre><code class="lang-csharp">// Live HLS: each playlist is rewritten after every segment and lists the last six; segments that left the window are
+// deleted a window later. The segments are encrypted with AES-128 under a random key, written as key1.key.
+HlsWriteOptions hls = new()
+{
+    PlaylistType = HlsPlaylistType.None,
+    WindowSegments = 6,
+    DeleteOldSegments = true,
+    ProgramDateTime = DateTimeOffset.UtcNow,
+    Encryption = new HlsEncryption(),
+};
+Mp4SegmentOptions options = new() { SegmentDuration = TimeSpan.FromSeconds(2), Playlists = SegmentPlaylists.Hls, Hls = hls };
+using IDemuxer demuxer = MediaFile.OpenDemuxer("movie.webm");
+using (Mp4SegmentWriter writer = new("live", demuxer.Tracks, options: options))
+{
+    while (demuxer.ReadPacket() is { } packet)
+    {
+        using (packet)
+        {
+            writer.WritePacket(packet);
+        }
+    }
+}</code></pre>
+
+
+
+
+
+
   <a id="Egami_Video_Containers_Mp4SegmentOptions_Playlists_" data-uid="Egami.Video.Containers.Mp4SegmentOptions.Playlists*"></a>
 
   <h3 id="Egami_Video_Containers_Mp4SegmentOptions_Playlists" data-uid="Egami.Video.Containers.Mp4SegmentOptions.Playlists">
   Playlists
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L258"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L341"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets which playlists are written. Default both HLS and DASH.</p>
@@ -207,7 +265,7 @@ using (Mp4SegmentWriter writer = new("stream", demuxer.Tracks, options: new Mp4S
 
   <h3 id="Egami_Video_Containers_Mp4SegmentOptions_SegmentDuration" data-uid="Egami.Video.Containers.Mp4SegmentOptions.SegmentDuration">
   SegmentDuration
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L338"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how long a segment lasts at least, up to the next video keyframe. Default 6 seconds, as Apple's HLS authoring spec suggests.</p>
@@ -239,7 +297,7 @@ using (Mp4SegmentWriter writer = new("stream", demuxer.Tracks, options: new Mp4S
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L252" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/Mp4/Mp4SegmentWriter.cs/#L335" class="edit-link">Edit this page</a>
         </div>
 
 

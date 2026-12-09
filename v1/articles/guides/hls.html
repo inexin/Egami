@@ -92,7 +92,8 @@ streaming servers, encoders and packagers (the spec is RFC 8216 and its successo
 <code>MediaContext.Default</code>, so <code>MediaFile.Probe</code>, <code>MediaFile.Remux</code>, <code>VideoReader</code> and <code>AudioReader</code> open a playlist on disk by its
 content or extension and read the segments as one presentation. The <code>Uri</code> overloads (<code>MediaFile.OpenDemuxer</code>, <code>MediaFile.Probe</code>,
 their async forms, <code>VideoReader.Open</code>, <code>VideoReader.OpenAsync</code> and <code>AudioReader.Open</code>) read one over http and https, and a live
-playlist is reloaded as it grows. Writing HLS comes in a later release.</p>
+playlist is reloaded as it grows. <code>Mp4SegmentWriter</code> writes HLS: VOD, event and live playlists of fMP4 (CMAF) segments, encrypted
+or not, with I-frame playlists and WebVTT subtitles (see <a href="#writing-hls">Writing HLS</a>).</p>
 <pre><code class="lang-csharp">// A multivariant playlist: the highest-bandwidth variant is read, with its audio and subtitle renditions as tracks.
 MediaInfo info = MediaFile.Probe(&quot;stream/master.m3u8&quot;);
 foreach (TrackInfo track in info.Tracks)
@@ -275,14 +276,78 @@ read from a stream with no location is read as it stands.</p>
 <p>VOD and EVENT playlists and playlists with EXT-X-ENDLIST can seek: <code>Seek</code> finds the segment that holds the time and reads to the
 last keyframe at or before it, and the renditions follow from there. <code>MediaInfo.Duration</code> is the sum of the segments'
 durations when the playlist is complete.</p>
+<h2 id="writing-hls">Writing HLS</h2>
+<p><code>Mp4SegmentWriter</code> cuts the audio and video tracks into CMAF segments at the first video keyframe after
+<code>Mp4SegmentOptions.SegmentDuration</code> and writes <code>master.m3u8</code> and a media playlist a track (see <a href="streaming-mp4.html">Streaming MP4</a>).
+Without more options the playlists are VOD, written at the end. <code>Mp4SegmentOptions.Hls</code> takes an <code>HlsWriteOptions</code> for the rest:</p>
+<ul>
+<li><strong>Event and live.</strong> <code>PlaylistType = HlsPlaylistType.Event</code> rewrites each media playlist after every segment and keeps them
+all; <code>HlsPlaylistType.None</code> writes a live playlist, a window of the last <code>WindowSegments</code> (6) segments, longer when it needs to
+last three target durations, with EXT-X-MEDIA-SEQUENCE moving on. The multivariant playlist is written after the first segment
+and again at the end with the measured bandwidths. When the writer finishes, EVENT playlists and (unless
+<code>EndListOnFinish</code> is false) live ones get EXT-X-ENDLIST. A segment that lasts longer than the target duration raises it, with
+an <code>hls-target-duration</code> warning: keep keyframes at most <code>SegmentDuration</code> apart for a steady live playlist.</li>
+<li><strong>Rewrites.</strong> In a folder a playlist is written to a temporary file that replaces the old one, so a web server never sends half
+of it. Through a <code>Func&lt;string, Stream&gt;</code> the named file is opened again and written whole.</li>
+<li><strong>Deleting old segments.</strong> <code>DeleteOldSegments</code> (live only) deletes a segment once it left the window a window ago, so a
+client that loaded an older playlist can still fetch it. A folder's files are deleted; through a stream function <code>Delete</code> is
+called with the name, and without it only the window moves.</li>
+<li><strong>Program date and time.</strong> <code>ProgramDateTime</code> writes EXT-X-PROGRAM-DATE-TIME (UTC, milliseconds) before the first segment each
+playlist lists, counted from that start time.</li>
+<li><strong>Encryption.</strong> <code>Encryption = new HlsEncryption()</code> encrypts every audio and video segment whole with AES-128 (CBC, PKCS7
+padding) under a random key written as <code>key1.key</code>; <code>KeyRotation</code> starts a new key every so many segments (<code>key2.key</code> and so
+on), and <code>KeyUri</code> goes before the key files' names in the playlists. A caller's own 16-byte <code>Key</code> needs the <code>KeyUri</code> players
+fetch it from, and no file is written. <code>Iv</code> is <code>HlsIvMode.Random</code> (a random IV a segment, in an IV attribute) or
+<code>HlsIvMode.MediaSequence</code> (no IV attribute: the media sequence number, as the spec says). The init segments stay clear: their
+EXT-X-MAP comes before the first EXT-X-KEY.</li>
+<li><strong>Byte ranges.</strong> <code>ByteRanges</code> writes each track as one fragmented MP4 file (<code>video1.mp4</code>: the init segment, then the
+fragments) that the playlist addresses with EXT-X-BYTERANGE and a byte-range EXT-X-MAP. Encrypted, each range is encrypted on
+its own, as the spec decrypts each segment. The files stay open while the writer writes.</li>
+<li><strong>I-frame playlists.</strong> <code>IFramePlaylists</code> adds <code>video1-iframes.m3u8</code> (EXT-X-I-FRAMES-ONLY) for each video track and an
+EXT-X-I-FRAME-STREAM-INF for it. Each entry is the keyframe that starts a segment: a byte range from the segment's start
+through that sample's data, which may leave out the rest of the media data as the spec allows.</li>
+<li><strong>Subtitles.</strong> Text subtitle tracks (SubRip, WebVTT, ASS, mov_text and MP4 WebVTT) given to the writer with <code>Hls</code> set become
+WebVTT segments cut at the same times as the video, a cue that crosses a boundary written in both. Each starts with
+<code>X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000</code>, so cue times are times on the media's time line, and the multivariant playlist
+lists them as an EXT-X-MEDIA TYPE=SUBTITLES group that every variant names.</li>
+</ul>
+<pre><code class="lang-csharp">// Live HLS: each playlist is rewritten after every segment and lists the last six; segments that left the window are
+// deleted a window later. The segments are encrypted with AES-128 under a random key, written as key1.key.
+HlsWriteOptions hls = new()
+{
+    PlaylistType = HlsPlaylistType.None,
+    WindowSegments = 6,
+    DeleteOldSegments = true,
+    ProgramDateTime = DateTimeOffset.UtcNow,
+    Encryption = new HlsEncryption(),
+};
+Mp4SegmentOptions options = new() { SegmentDuration = TimeSpan.FromSeconds(2), Playlists = SegmentPlaylists.Hls, Hls = hls };
+using IDemuxer demuxer = MediaFile.OpenDemuxer(&quot;movie.webm&quot;);
+using (Mp4SegmentWriter writer = new(&quot;live&quot;, demuxer.Tracks, options: options))
+{
+    while (demuxer.ReadPacket() is { } packet)
+    {
+        using (packet)
+        {
+            writer.WritePacket(packet);
+        }
+    }
+}
+</code></pre>
+<p>Some combinations are refused with a <code>NotSupportedException</code> that says why: DASH with byte ranges, encryption or deleted segments
+(DASH cannot describe them; subtitles are left out of DASH with a <code>segment-subtitles-dash</code> warning), deleting segments from
+byte-range files, and I-frame playlists of encrypted segments. Segments are fMP4 only; MPEG-TS segments, low-latency HLS and
+SAMPLE-AES are not written.</p>
 <h2 id="limits">Limits</h2>
 <p>Playlists are checked against <code>MediaLimits.MaxHeaderBytes</code> (with their variables substituted) and their segments against
 <code>MediaLimits.MaxIndexEntries</code>; each segment and initialization section against <code>MediaLimits.MaxPacketBytes</code>. Each segment is
 read whole into memory, one at a time for the variant and each rendition.</p>
 <h2 id="sources">Sources</h2>
-<p>Written from RFC 8216 and draft-pantos-hls-rfc8216bis-22 (playlists, tags, encryption and the packed audio and WebVTT rules),
+<p>Written from RFC 8216 and draft-pantos-hls-rfc8216bis-22 (playlists, tags, encryption, the packed audio and WebVTT rules, and
+the server rules for live, encrypted, byte-range and I-frame playlists),
 with the segment formats read by Egami.Video's own MPEG-TS, MP4, ADTS, MP3, AC-3 and WebVTT readers. The test presentations were
-made with FFmpeg and checked against ffprobe's packets, with FFmpeg as a black box only.</p>
+made with FFmpeg and checked against ffprobe's packets, and what the writer writes is read back by ffprobe, with FFmpeg as a black
+box only.</p>
 
 </article>
 

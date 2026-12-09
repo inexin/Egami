@@ -178,6 +178,11 @@ and turns part of the padding into a seek table with a point every 10 seconds.</
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsEncryption.html">HlsEncryption</a></dt>
+      <dd><p>AES-128 encryption of HLS segments (METHOD=AES-128: whole segments, CBC with PKCS7 padding).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Containers.HlsFormat.html">HlsFormat</a></dt>
       <dd><p>HTTP Live Streaming playlists (.m3u8; draft-pantos-hls-rfc8216bis-22): a multivariant or media playlist and the segments it
 lists, read as one file. Reading only, from local files or through <a class="xref" href="Egami.Video.Containers.HlsFormat.html#Egami_Video_Containers_HlsFormat_Open">Open</a>.</p>
@@ -225,6 +230,14 @@ offers.</p>
       <dt><a class="xref" href="Egami.Video.Containers.HlsVariantSelector.html">HlsVariantSelector</a></dt>
       <dd><p>Picks the variant stream an <a class="xref" href="Egami.Video.Containers.HlsFormat.html">HlsFormat</a> reader reads from a multivariant playlist. The default,
 <a class="xref" href="Egami.Video.Containers.HlsVariantSelector.html#Egami_Video_Containers_HlsVariantSelector_HighestBandwidth">HighestBandwidth</a>, takes the best quality.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsWriteOptions.html">HlsWriteOptions</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Video.Containers.Mp4SegmentWriter.html">Mp4SegmentWriter</a> writes HLS beyond a plain VOD playlist (draft-pantos-hls-rfc8216bis): live and event
+playlists rewritten after each segment, AES-128 encryption, one file a track with byte ranges, I-frame playlists and
+WebVTT subtitle renditions. Set it on <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Hls">Hls</a>; left <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, the writer writes
+what it always has.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -287,8 +300,9 @@ numbered media segments (styp, sidx, moof and mdat), cut at the first video keyf
 <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_SegmentDuration">SegmentDuration</a> so every segment starts with one, plus an HLS multivariant playlist with a
 media playlist a track and a static DASH MPD. Each segment, read after its track's init segment, is valid fragmented MP4.
 A track is named after its kind and number: video1-init.mp4, video1-00001.m4s, video1.m3u8; the playlists are master.m3u8
-and manifest.mpd. Holds the audio and video codecs <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> writes, one rendition: bitrate ladders, live
-playlists and encryption are not written (Q8, Q9).</p>
+and manifest.mpd. Holds the audio and video codecs <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> writes, one rendition (bitrate ladders are not
+written); <a class="xref" href="Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Hls">Hls</a> adds live and event playlists, AES-128 encryption, byte ranges, I-frame
+playlists and WebVTT subtitle renditions.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -356,6 +370,11 @@ Interfaces
     <h3 id="enums">
 Enums
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Containers.HlsIvMode.html">HlsIvMode</a></dt>
+      <dd><p>Where the initialization vector of an encrypted HLS segment comes from.</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Containers.HlsPlaylistType.html">HlsPlaylistType</a></dt>
       <dd><p>Whether a media playlist can change: EXT-X-PLAYLIST-TYPE.</p>

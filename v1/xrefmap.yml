@@ -141875,6 +141875,64 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.HlsByteRange.Offset
   nameWithType: HlsByteRange.Offset
+- uid: Egami.Video.Containers.HlsEncryption
+  name: HlsEncryption
+  href: api/Egami.Video.Containers.HlsEncryption.html
+  commentId: T:Egami.Video.Containers.HlsEncryption
+  fullName: Egami.Video.Containers.HlsEncryption
+  nameWithType: HlsEncryption
+- uid: Egami.Video.Containers.HlsEncryption.Iv
+  name: Iv
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_Iv
+  commentId: P:Egami.Video.Containers.HlsEncryption.Iv
+  fullName: Egami.Video.Containers.HlsEncryption.Iv
+  nameWithType: HlsEncryption.Iv
+- uid: Egami.Video.Containers.HlsEncryption.Iv*
+  name: Iv
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_Iv_
+  commentId: Overload:Egami.Video.Containers.HlsEncryption.Iv
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsEncryption.Iv
+  nameWithType: HlsEncryption.Iv
+- uid: Egami.Video.Containers.HlsEncryption.Key
+  name: Key
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_Key
+  commentId: P:Egami.Video.Containers.HlsEncryption.Key
+  fullName: Egami.Video.Containers.HlsEncryption.Key
+  nameWithType: HlsEncryption.Key
+- uid: Egami.Video.Containers.HlsEncryption.Key*
+  name: Key
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_Key_
+  commentId: Overload:Egami.Video.Containers.HlsEncryption.Key
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsEncryption.Key
+  nameWithType: HlsEncryption.Key
+- uid: Egami.Video.Containers.HlsEncryption.KeyRotation
+  name: KeyRotation
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_KeyRotation
+  commentId: P:Egami.Video.Containers.HlsEncryption.KeyRotation
+  fullName: Egami.Video.Containers.HlsEncryption.KeyRotation
+  nameWithType: HlsEncryption.KeyRotation
+- uid: Egami.Video.Containers.HlsEncryption.KeyRotation*
+  name: KeyRotation
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_KeyRotation_
+  commentId: Overload:Egami.Video.Containers.HlsEncryption.KeyRotation
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsEncryption.KeyRotation
+  nameWithType: HlsEncryption.KeyRotation
+- uid: Egami.Video.Containers.HlsEncryption.KeyUri
+  name: KeyUri
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_KeyUri
+  commentId: P:Egami.Video.Containers.HlsEncryption.KeyUri
+  fullName: Egami.Video.Containers.HlsEncryption.KeyUri
+  nameWithType: HlsEncryption.KeyUri
+- uid: Egami.Video.Containers.HlsEncryption.KeyUri*
+  name: KeyUri
+  href: api/Egami.Video.Containers.HlsEncryption.html#Egami_Video_Containers_HlsEncryption_KeyUri_
+  commentId: Overload:Egami.Video.Containers.HlsEncryption.KeyUri
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsEncryption.KeyUri
+  nameWithType: HlsEncryption.KeyUri
 - uid: Egami.Video.Containers.HlsFormat
   name: HlsFormat
   href: api/Egami.Video.Containers.HlsFormat.html
@@ -142095,6 +142153,24 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.HlsFormat.Variant
   nameWithType: HlsFormat.Variant
+- uid: Egami.Video.Containers.HlsIvMode
+  name: HlsIvMode
+  href: api/Egami.Video.Containers.HlsIvMode.html
+  commentId: T:Egami.Video.Containers.HlsIvMode
+  fullName: Egami.Video.Containers.HlsIvMode
+  nameWithType: HlsIvMode
+- uid: Egami.Video.Containers.HlsIvMode.MediaSequence
+  name: MediaSequence
+  href: api/Egami.Video.Containers.HlsIvMode.html#Egami_Video_Containers_HlsIvMode_MediaSequence
+  commentId: F:Egami.Video.Containers.HlsIvMode.MediaSequence
+  fullName: Egami.Video.Containers.HlsIvMode.MediaSequence
+  nameWithType: HlsIvMode.MediaSequence
+- uid: Egami.Video.Containers.HlsIvMode.Random
+  name: Random
+  href: api/Egami.Video.Containers.HlsIvMode.html#Egami_Video_Containers_HlsIvMode_Random
+  commentId: F:Egami.Video.Containers.HlsIvMode.Random
+  fullName: Egami.Video.Containers.HlsIvMode.Random
+  nameWithType: HlsIvMode.Random
 - uid: Egami.Video.Containers.HlsKey
   name: HlsKey
   href: api/Egami.Video.Containers.HlsKey.html
@@ -143226,6 +143302,129 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.HlsVariantSelector.ToString
   nameWithType: HlsVariantSelector.ToString
+- uid: Egami.Video.Containers.HlsWriteOptions
+  name: HlsWriteOptions
+  href: api/Egami.Video.Containers.HlsWriteOptions.html
+  commentId: T:Egami.Video.Containers.HlsWriteOptions
+  fullName: Egami.Video.Containers.HlsWriteOptions
+  nameWithType: HlsWriteOptions
+- uid: Egami.Video.Containers.HlsWriteOptions.ByteRanges
+  name: ByteRanges
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_ByteRanges
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.ByteRanges
+  fullName: Egami.Video.Containers.HlsWriteOptions.ByteRanges
+  nameWithType: HlsWriteOptions.ByteRanges
+- uid: Egami.Video.Containers.HlsWriteOptions.ByteRanges*
+  name: ByteRanges
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_ByteRanges_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.ByteRanges
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.ByteRanges
+  nameWithType: HlsWriteOptions.ByteRanges
+- uid: Egami.Video.Containers.HlsWriteOptions.Delete
+  name: Delete
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_Delete
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.Delete
+  fullName: Egami.Video.Containers.HlsWriteOptions.Delete
+  nameWithType: HlsWriteOptions.Delete
+- uid: Egami.Video.Containers.HlsWriteOptions.Delete*
+  name: Delete
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_Delete_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.Delete
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.Delete
+  nameWithType: HlsWriteOptions.Delete
+- uid: Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments
+  name: DeleteOldSegments
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_DeleteOldSegments
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments
+  fullName: Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments
+  nameWithType: HlsWriteOptions.DeleteOldSegments
+- uid: Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments*
+  name: DeleteOldSegments
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_DeleteOldSegments_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.DeleteOldSegments
+  nameWithType: HlsWriteOptions.DeleteOldSegments
+- uid: Egami.Video.Containers.HlsWriteOptions.Encryption
+  name: Encryption
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_Encryption
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.Encryption
+  fullName: Egami.Video.Containers.HlsWriteOptions.Encryption
+  nameWithType: HlsWriteOptions.Encryption
+- uid: Egami.Video.Containers.HlsWriteOptions.Encryption*
+  name: Encryption
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_Encryption_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.Encryption
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.Encryption
+  nameWithType: HlsWriteOptions.Encryption
+- uid: Egami.Video.Containers.HlsWriteOptions.EndListOnFinish
+  name: EndListOnFinish
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_EndListOnFinish
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.EndListOnFinish
+  fullName: Egami.Video.Containers.HlsWriteOptions.EndListOnFinish
+  nameWithType: HlsWriteOptions.EndListOnFinish
+- uid: Egami.Video.Containers.HlsWriteOptions.EndListOnFinish*
+  name: EndListOnFinish
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_EndListOnFinish_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.EndListOnFinish
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.EndListOnFinish
+  nameWithType: HlsWriteOptions.EndListOnFinish
+- uid: Egami.Video.Containers.HlsWriteOptions.IFramePlaylists
+  name: IFramePlaylists
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_IFramePlaylists
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.IFramePlaylists
+  fullName: Egami.Video.Containers.HlsWriteOptions.IFramePlaylists
+  nameWithType: HlsWriteOptions.IFramePlaylists
+- uid: Egami.Video.Containers.HlsWriteOptions.IFramePlaylists*
+  name: IFramePlaylists
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_IFramePlaylists_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.IFramePlaylists
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.IFramePlaylists
+  nameWithType: HlsWriteOptions.IFramePlaylists
+- uid: Egami.Video.Containers.HlsWriteOptions.PlaylistType
+  name: PlaylistType
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_PlaylistType
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.PlaylistType
+  fullName: Egami.Video.Containers.HlsWriteOptions.PlaylistType
+  nameWithType: HlsWriteOptions.PlaylistType
+- uid: Egami.Video.Containers.HlsWriteOptions.PlaylistType*
+  name: PlaylistType
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_PlaylistType_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.PlaylistType
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.PlaylistType
+  nameWithType: HlsWriteOptions.PlaylistType
+- uid: Egami.Video.Containers.HlsWriteOptions.ProgramDateTime
+  name: ProgramDateTime
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_ProgramDateTime
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.ProgramDateTime
+  fullName: Egami.Video.Containers.HlsWriteOptions.ProgramDateTime
+  nameWithType: HlsWriteOptions.ProgramDateTime
+- uid: Egami.Video.Containers.HlsWriteOptions.ProgramDateTime*
+  name: ProgramDateTime
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_ProgramDateTime_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.ProgramDateTime
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.ProgramDateTime
+  nameWithType: HlsWriteOptions.ProgramDateTime
+- uid: Egami.Video.Containers.HlsWriteOptions.WindowSegments
+  name: WindowSegments
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_WindowSegments
+  commentId: P:Egami.Video.Containers.HlsWriteOptions.WindowSegments
+  fullName: Egami.Video.Containers.HlsWriteOptions.WindowSegments
+  nameWithType: HlsWriteOptions.WindowSegments
+- uid: Egami.Video.Containers.HlsWriteOptions.WindowSegments*
+  name: WindowSegments
+  href: api/Egami.Video.Containers.HlsWriteOptions.html#Egami_Video_Containers_HlsWriteOptions_WindowSegments_
+  commentId: Overload:Egami.Video.Containers.HlsWriteOptions.WindowSegments
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsWriteOptions.WindowSegments
+  nameWithType: HlsWriteOptions.WindowSegments
 - uid: Egami.Video.Containers.IDemuxer
   name: IDemuxer
   href: api/Egami.Video.Containers.IDemuxer.html
@@ -144113,6 +144312,19 @@ references:
   commentId: T:Egami.Video.Containers.Mp4SegmentOptions
   fullName: Egami.Video.Containers.Mp4SegmentOptions
   nameWithType: Mp4SegmentOptions
+- uid: Egami.Video.Containers.Mp4SegmentOptions.Hls
+  name: Hls
+  href: api/Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Hls
+  commentId: P:Egami.Video.Containers.Mp4SegmentOptions.Hls
+  fullName: Egami.Video.Containers.Mp4SegmentOptions.Hls
+  nameWithType: Mp4SegmentOptions.Hls
+- uid: Egami.Video.Containers.Mp4SegmentOptions.Hls*
+  name: Hls
+  href: api/Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Hls_
+  commentId: Overload:Egami.Video.Containers.Mp4SegmentOptions.Hls
+  isSpec: "True"
+  fullName: Egami.Video.Containers.Mp4SegmentOptions.Hls
+  nameWithType: Mp4SegmentOptions.Hls
 - uid: Egami.Video.Containers.Mp4SegmentOptions.Playlists
   name: Playlists
   href: api/Egami.Video.Containers.Mp4SegmentOptions.html#Egami_Video_Containers_Mp4SegmentOptions_Playlists

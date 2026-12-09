@@ -32,6 +32,8 @@ Egami.Video.Cli`). `egami-video ffmpeg` and `egami-video ffprobe` take a subset 
 - Tracks (`-t`): `v`, `a`, `s`, `d`, with `:index` or `:language` (`a:1`, `s:eng`), or a track number as `info` shows it.
 - `--progress -` writes progress for a script to read: ffmpeg's `key=value` blocks, or JSON lines with `--progress-format json`.
 - Inputs may be http or https URLs: HLS playlists (`--variant 1`, `--variant 720p`) and other media files, read forward.
+- `segment --hls -o folder/ --every 2` writes HLS (fMP4 segments); add `--live 6 --delete-old` or `--event`, `--encrypt auto`,
+  `--byte-range`, `--iframes`, `--subs file.srt`. `--dash` does not go with `--encrypt`, `--byte-range` or `--delete-old`.
 
 Exit codes: 0 everything worked; 1 a file failed, or `compare` or `verify` found a difference; 2 the command line is wrong; 3
 an input exceeded a safety limit (`--limit`, `EGAMI_LIMITS`).

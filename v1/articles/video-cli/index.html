@@ -381,9 +381,17 @@ pairs, each starting at the first video keyframe after 2 seconds (<code>--fragme
 every keyframe). Such a file is written as it goes, so it suits uploads, cloud storage and browsers' Media Source Extensions.</p>
 <p><code>segment --hls --dash</code> writes the audio and video tracks as CMAF segments into the folder <code>-o</code> names, cut at the first video
 keyframe after <code>--every</code> (6 seconds by default), with <code>master.m3u8</code> and a playlist a track for HLS and <code>manifest.mpd</code> for DASH;
-give one of the two for its playlists only. Subtitle and data tracks are left out.</p>
+give one of the two for its playlists only. Data tracks are left out, and subtitle tracks too unless <code>--hls</code> is given.</p>
+<p>With <code>--hls</code>, text subtitle tracks become WebVTT subtitle renditions (<code>--subs file.srt</code> adds a file), and more options shape the
+HLS output: <code>--live N</code> writes a live playlist of the last N segments, rewritten after each one (<code>--delete-old</code> deletes the
+segments that left it), <code>--event</code> an event playlist; <code>--encrypt auto</code> encrypts the segments with AES-128 under a random key
+written as <code>key1.key</code> (<code>--key-rotation N</code> starts a new key every N segments), <code>--encrypt key.bin</code> with a key of your own, which
+is copied next to the playlists unless <code>--key-uri</code> says where players fetch it; <code>--byte-range</code> puts each track in one file;
+<code>--iframes</code> adds I-frame playlists; <code>--program-date-time</code> writes EXT-X-PROGRAM-DATE-TIME from now or a given time; <code>--master</code>
+names the multivariant playlist. ffmpeg's <code>-f hls</code> maps to it (segments are fMP4 only).</p>
 <pre><code class="lang-sh">egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
+egami-video segment in.mkv --hls --live 6 --delete-old --encrypt auto --every 2 -o live/
 </code></pre>
 <h2 id="quicktime">QuickTime</h2>
 <p>A .mov output (or <code>--format mov</code>) is a QuickTime movie, as cameras and editing applications write them; <code>--format mp4</code> writes
