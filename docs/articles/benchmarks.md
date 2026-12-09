@@ -64,6 +64,33 @@ At 1 thread, lossless WebP at effort 4 on the photo is also about 2.3× slower t
 
 The JPEG quality 90 case is not like for like: Egami writes optimized Huffman tables there, ImageSharp does not.
 
+## Video decoding on several threads
+
+Egami.Video's decoders against FFmpeg 8.1.1 (its own decoders, and dav1d for AV1), on one thread and on all 24, measured on 9 December 2026 against Egami
+5f761298 (after the frame thread work, #540 to #559) on the same AMD Ryzen 9 3900X, under Windows 11. Times are milliseconds a
+frame, the best of three runs, decoding 1080p clips from memory through `IVideoDecoder`, as `VideoReader` does: frames are
+handed out and disposed, not converted to RGB. FFmpeg ran `ffmpeg -benchmark -threads 1` and with its default threads, writing to
+the null muxer; its wall time is used. The ratio is Egami's time over FFmpeg's. The bar each codec was built to meet is an
+all-cores ratio at most 1.2 times its one-thread ratio, so that Egami scales at least about as well as FFmpeg.
+
+| Clip | Egami, 1 thread | FFmpeg, 1 thread | Ratio | Egami, 24 threads | FFmpeg, all | Ratio | Bar | Peak memory, 24 threads |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| H.264, x264 medium, 1 slice | 17.0 ms | 9.98 ms | 1.70× | 2.53 ms | 1.83 ms | 1.38× | met | 612 MB (+472) |
+| HEVC, x265 medium, wavefront | 20.2 ms | 11.5 ms | 1.76× | 5.04 ms | 3.91 ms | 1.29× | met | 1,064 MB (+876) |
+| VP8, 1 partition | 6.59 ms | 4.47 ms | 1.48× | 1.45 ms | 1.06 ms | 1.37× | met | 202 MB (+139) |
+| VP9, 4 tile columns | 26.7 ms | 17.2 ms | 1.55× | 6.03 ms | 4.68 ms | 1.29× | met | 457 MB (+369) |
+| VP9, 1 tile | 26.4 ms | 17.2 ms | 1.53× | 18.1 ms | 4.70 ms | 3.85× | missed, accepted | 258 MB (+170) |
+| AV1, SVT-AV1 preset 8, 1 tile | 31.1 ms | 11.0 ms (dav1d) | 2.84× | 19.7 ms | 4.12 ms | 4.78× | missed, accepted | 789 MB (+568) |
+| AV1, 2×2 tiles | 31.2 ms | 10.8 ms (dav1d) | 2.89× | 9.53 ms | 2.18 ms | 4.36× | missed, accepted | 1,243 MB (+945) |
+| FFV1 level 3, all keyframes, 4 slices | 74.1 ms | 64.3 ms | 1.15× | 4.82 ms | 7.57 ms | 0.64× | met | 270 MB (+88) |
+| FFV1 level 3, 20 slices | 71.1 ms | 63.7 ms | 1.12× | 5.90 ms | 7.87 ms | 0.75× | met | 194 MB (+10) |
+
+Peak memory is the process's peak working set, with the clip's packets held in memory; the number in brackets is what 24
+threads add over one. Single-tile VP9 and AV1 scale less because each frame's headers and, for AV1, its whole parse run on the
+calling thread before its rows are spread over the workers; both misses were accepted. FFV1 beats FFmpeg on all cores because
+its keyframes decode several at once with their slices in parallel. The clips are 120 frames (FFV1: 60) of the crowd_run test
+sequence at 1080p. [Decoding on several threads](guides/video.md#decoding-on-several-threads) explains the options.
+
 ## How it was measured
 
 The numbers come from a comparison harness kept apart from the Egami repository, so that Egami itself never references the
@@ -77,7 +104,8 @@ on 3 November against c7adaa2e (after the encode speed work in #244 to #246); We
   about 10% as a tie.
 - **Threads:** "1 thread" sets Egami's `MaxParallelism` and ImageSharp's `MaxDegreeOfParallelism` to 1; "All cores" leaves them
   at the processor count. SkiaSharp and Magick.NET choose their own threading.
-- **Left out:** drawing, text, SVG, barcode and video speed are timed separately and are not on this page.
+- **Left out:** drawing, text, SVG and barcode speed are timed separately and are not on this page; video decoding has its
+  own section above, measured as it says.
 
 ## Full results
 
