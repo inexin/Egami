@@ -7,9 +7,13 @@ using Egami.Pixels;
 namespace Egami.Video.Codecs.Av1;
 
 /// <summary>
-/// The AV1 codec adapter: the send and receive loop over Egami's <see cref="Av1StreamDecoder"/>. A packet is a temporal unit;
-/// decoding is synchronous, so its shown frame is ready right after it is sent, and a unit of hidden frames gives none. Frames
-/// come out at their own size, as YuvRaster&lt;byte&gt; at 8 bits and YuvRaster&lt;ushort&gt; at 10 and 12, 4:0:0 for monochrome.
+/// The AV1 codec adapter: the send and receive loop over Egami's <see cref="Av1StreamDecoder"/>. A packet is a temporal unit,
+/// and a unit of hidden frames gives no frame. Frames come out at their own size, as YuvRaster&lt;byte&gt; at 8 bits and
+/// YuvRaster&lt;ushort&gt; at 10 and 12, 4:0:0 for monochrome. With frame threads (where <see cref="EgamiContext.MaxParallelism"/>
+/// is above 1, unless <see cref="VideoDecoderOptions.LowDelay"/> or a <see cref="VideoDecoderOptions.MaxFramesInFlight"/> of 1)
+/// each unit is parsed in <see cref="Send"/>, so a broken unit is found there as without them, and its frames are rebuilt on
+/// worker threads: a frame comes out once it is rebuilt, a few packets later, and so does a frame that stands in for a broken
+/// one. Otherwise each frame decodes before <see cref="Send"/> returns.
 /// </summary>
 internal sealed class Av1VideoDecoder : IVideoDecoder
 {
@@ -28,13 +32,29 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
     private bool _waitingForKeyframe;
     private int _packet = -1;
     private bool _disposed;
+#if !EGAMI_RELEASED_DEPENDENCIES
+    private readonly bool _frameThreads;
+    private readonly Queue<Pending> _pending = new();
+
+    // A frame failed on a frame thread after later packets were sent: their frames are dropped, or stood in for, up to the
+    // next shown key frame, as one thread drops the packets themselves.
+    private bool _dropping;
+#endif
 
     public Av1VideoDecoder(VideoTrackInfo track, VideoDecoderOptions options, MediaContext context)
     {
         _track = track;
         _egami = context.Egami;
         _errors = options.Errors;
+#if EGAMI_RELEASED_DEPENDENCIES
         _decoder = new Av1StreamDecoder(new Av1DecoderOptions { ApplyFilmGrain = options.ApplyFilmGrain }, _egami);
+#else
+        // Frame threads unless the caller wants each frame at once: frames come out a few frames later, the same bit for bit.
+        _frameThreads = !options.LowDelay && options.MaxFramesInFlight != 1 && _egami.MaxParallelism > 1;
+        _decoder = new Av1StreamDecoder(
+            new Av1DecoderOptions { ApplyFilmGrain = options.ApplyFilmGrain, FrameThreads = _frameThreads, MaxFramesInFlight = options.MaxFramesInFlight },
+            _egami);
+#endif
         if (Av1Config.Parse(track.CodecPrivate.Span) is { } config && !config.ConfigObus.IsEmpty)
         {
             try
@@ -90,10 +110,13 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
 
         if (_waitingForKeyframe && !unit.IsShownKeyFrame)
         {
-            Conceal(packet, unit);
+            Conceal(packet.Timestamp, packet.Duration, unit);
             return;
         }
 
+#if !EGAMI_RELEASED_DEPENDENCIES
+        int pendingBefore = _decoder.PendingFrames;
+#endif
         try
         {
             if (_needSequence && unit.Sequence is null && _configSequence is not null)
@@ -119,10 +142,24 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
         _decodedKey |= unit.HasKeyFrame;
         _waitingForKeyframe = false;
         UpdateHdr(unit);
+        Hdr10PlusMetadata? hdr10Plus = unit.Hdr10Plus ?? Hdr10PlusAddition(packet);
+#if !EGAMI_RELEASED_DEPENDENCIES
+        if (_frameThreads)
+        {
+            // The unit's shown frames may still decode: they come out in turn, with this packet's time.
+            for (int i = _decoder.PendingFrames - pendingBefore; i > 0; i--)
+            {
+                _pending.Enqueue(new Pending(packet.Timestamp, packet.Duration, hdr10Plus, _packet, unit.IsShownKeyFrame));
+            }
+
+            Drain();
+            return;
+        }
+#endif
 
         while (_decoder.NextFrame is { } next)
         {
-            YuvVideoFrame frame = Receive(next, packet, unit);
+            YuvVideoFrame frame = Receive(next, packet.Timestamp, packet.Duration, hdr10Plus);
             _ready.Enqueue(frame);
             Remember(frame);
         }
@@ -130,6 +167,13 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
 
     public void Flush()
     {
+#if !EGAMI_RELEASED_DEPENDENCIES
+        if (_frameThreads)
+        {
+            _decoder.Flush();
+            Drain();
+        }
+#endif
     }
 
     public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame) => _ready.TryDequeue(out frame);
@@ -141,6 +185,10 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
             frame.Dispose();
         }
 
+#if !EGAMI_RELEASED_DEPENDENCIES
+        _pending.Clear();
+        _dropping = false;
+#endif
         _decoder.Reset();
         _needSequence = true;
         _decodedKey = false;
@@ -199,7 +247,90 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
         _streamHdr = hdr;
     }
 
-    private YuvVideoFrame Receive(Av1FrameInfo next, EncodedPacket packet, Av1UnitInfo unit)
+#if !EGAMI_RELEASED_DEPENDENCIES
+    /// <summary>
+    /// Takes the frames that are done, in order, while their packets wait in <see cref="_pending"/>. An error a frame's
+    /// reconstruction met on a frame thread comes out in its turn, as it would have from <see cref="Send"/> on one thread.
+    /// </summary>
+    private void Drain()
+    {
+        while (_pending.TryPeek(out Pending next))
+        {
+            int before = _decoder.PendingFrames;
+            YuvVideoFrame frame;
+            try
+            {
+                if (_decoder.NextFrame is not { } info)
+                {
+                    return;
+                }
+
+                frame = Receive(info, next.Timestamp, next.Duration, next.Hdr10Plus);
+            }
+            catch (CorruptDataException e)
+            {
+                // A shown frame's error takes its turn; a hidden one's (the frame not taken) reports only.
+                bool shown = _decoder.PendingFrames < before;
+                if (shown)
+                {
+                    _pending.Dequeue();
+                }
+
+                if (_dropping && !(shown && next.Key))
+                {
+                    // A frame one thread would not have decoded: it stands in, silently, as its packet would have.
+                    if (shown)
+                    {
+                        Conceal(next.Timestamp, next.Duration, null, flush: false);
+                    }
+
+                    continue;
+                }
+
+                int packet = _packet;
+                _packet = next.Packet;
+                bool rethrow = Failed(next.Timestamp, next.Duration, e, null, conceal: shown, flush: false);
+                _packet = packet;
+                if (rethrow)
+                {
+                    throw;
+                }
+
+                // The packets already sent wait for their shown key frame here; later ones in Send, if none was sent yet.
+                _dropping = true;
+                _waitingForKeyframe = !_pending.Any(p => p.Key);
+                continue;
+            }
+
+            _pending.Dequeue();
+            if (_dropping && !next.Key)
+            {
+                frame.Dispose();
+                Conceal(next.Timestamp, next.Duration, null, flush: false);
+                continue;
+            }
+
+            _dropping = false;
+            _ready.Enqueue(frame);
+            Remember(frame);
+        }
+    }
+
+    /// <summary>Waits for the frames still decoding and takes them, before an error or a stand-in frame takes its turn.</summary>
+    private void FlushPending()
+    {
+        if (_frameThreads && _pending.Count > 0)
+        {
+            _decoder.Flush();
+            Drain();
+        }
+    }
+
+    /// <summary>A packet whose shown frame may still decode.</summary>
+    private readonly record struct Pending(MediaTime Timestamp, MediaTime? Duration, Hdr10PlusMetadata? Hdr10Plus, int Packet, bool Key);
+#endif
+
+    private YuvVideoFrame Receive(Av1FrameInfo next, MediaTime timestamp, MediaTime? duration, Hdr10PlusMetadata? hdr10Plus)
     {
         ColorCodePoints color = MergeColor(next.Color, _track.Color);
         ChromaSiting siting = _track.ChromaSiting ?? _sequence?.Siting ?? ChromaSiting.Left;
@@ -213,10 +344,10 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
             HdrMetadata? hdr = _streamHdr ?? _track.Hdr;
             raster.Metadata.CodePoints = color;
             raster.Metadata.Hdr = hdr;
-            return new YuvVideoFrame(raster, packet.Timestamp, packet.Duration, color)
+            return new YuvVideoFrame(raster, timestamp, duration, color)
             {
                 Hdr = hdr,
-                Hdr10Plus = unit.Hdr10Plus ?? Hdr10PlusAddition(packet),
+                Hdr10Plus = hdr10Plus,
                 RenderSize = new Size(info.RenderWidth, info.RenderHeight),
             };
         }
@@ -244,6 +375,15 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
     /// <summary>Reports a unit that cannot be decoded and conceals it; returns true in Throw mode, where the caller rethrows.</summary>
     private bool Failed(EncodedPacket packet, CorruptDataException e, Av1UnitInfo? unit)
     {
+#if !EGAMI_RELEASED_DEPENDENCIES
+        // The frames before the broken unit come out first.
+        FlushPending();
+#endif
+        return Failed(packet.Timestamp, packet.Duration, e, unit, conceal: true, flush: true);
+    }
+
+    private bool Failed(MediaTime timestamp, MediaTime? duration, CorruptDataException e, Av1UnitInfo? unit, bool conceal, bool flush)
+    {
         bool missing = !_decodedKey && unit is not null && !unit.HasKeyFrame;
         string id = missing ? "Av1.MissingReference" : "Av1.CorruptFrame";
         string message = missing
@@ -256,12 +396,16 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
         }
 
         _waitingForKeyframe = true;
-        Conceal(packet, unit);
+        if (conceal)
+        {
+            Conceal(timestamp, duration, unit, flush);
+        }
+
         return false;
     }
 
     /// <summary>Conceal mode: a unit that cannot be decoded shows the last good frame again (mid-gray before any), at its own time.</summary>
-    private void Conceal(EncodedPacket packet, Av1UnitInfo? unit)
+    private void Conceal(MediaTime timestamp, MediaTime? duration, Av1UnitInfo? unit, bool flush = true)
     {
         // A unit of hidden frames would have shown nothing, so it stands in for nothing either.
         if (_errors != DecodeErrorMode.Conceal || unit is { ShowsFrame: false })
@@ -269,11 +413,21 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
             return;
         }
 
+#if !EGAMI_RELEASED_DEPENDENCIES
+        if (flush)
+        {
+            // The frames still decoding come out before the stand-in.
+            FlushPending();
+        }
+#else
+        _ = flush;
+#endif
+
         YuvVideoFrame frame;
         if (_lastShown is not null)
         {
             YuvRaster copy = _lastShown.Raster.Crop(new Rect(0, 0, _lastShown.Width, _lastShown.Height));
-            frame = new YuvVideoFrame(copy, packet.Timestamp, packet.Duration, _lastShown.Color) { Hdr = _lastShown.Hdr, RenderSize = _lastShown.RenderSize };
+            frame = new YuvVideoFrame(copy, timestamp, duration, _lastShown.Color) { Hdr = _lastShown.Hdr, RenderSize = _lastShown.RenderSize };
         }
         else
         {
@@ -295,7 +449,7 @@ internal sealed class Av1VideoDecoder : IVideoDecoder
                 gray.V!.Row(y).Fill(128);
             }
 
-            frame = new YuvVideoFrame(gray, packet.Timestamp, packet.Duration, new ColorCodePoints(2, 2, 2, false)) { Hdr = _track.Hdr };
+            frame = new YuvVideoFrame(gray, timestamp, duration, new ColorCodePoints(2, 2, 2, false)) { Hdr = _track.Hdr };
         }
 
         _ready.Enqueue(frame);

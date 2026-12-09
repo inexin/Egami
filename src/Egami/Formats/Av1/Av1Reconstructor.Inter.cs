@@ -114,6 +114,7 @@ internal sealed partial class Av1Reconstructor<T>
             if (warp is not null)
             {
                 Av1Warp.Shear(warp, out int alpha, out int beta, out int gamma, out int delta);
+                reference.WaitForRows(plane, Av1Warp.LastRow(warp, x, y, w, h, ssx, ssy, refPlaneH));
                 for (int i8 = 0; i8 <= (h - 1) >> 3; i8++)
                 {
                     for (int j8 = 0; j8 <= (w - 1) >> 3; j8++)
@@ -350,6 +351,8 @@ internal sealed partial class Av1Reconstructor<T>
         int ssx = plane > 0 ? _ssx : 0, ssy = plane > 0 ? _ssy : 0;
         int lastX = ((reference.Header.UpscaledWidth + ssx) >> ssx) - 1;
         int lastY = ((reference.Header.FrameHeight + ssy) >> ssy) - 1;
+        // A frame worker may still decode the reference: its rows the taps reach must be final (8 more, to spare).
+        reference.WaitForRows(plane, (int)Math.Min(lastY, ((y + ((long)(h - 1) * stepY)) >> 10) + 8));
         T[] src = ReferencePlane(reference, plane);
         int stride = reference.Strides[plane];
         short[] fx = Filters(filterX, w), fy = Filters(filterY, h);

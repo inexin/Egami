@@ -121,6 +121,7 @@ public class Av1HdrTests
         byte[] stripped = WithoutMetadata(first.Data.Span);
         Assert.True(stripped.Length < first.Data.Length);
         decoder.Send(new EncodedPacket(first.TrackNumber, stripped, first.Timestamp) { IsKeyframe = true });
+        decoder.Flush();
         Assert.True(decoder.TryReceive(out YuvVideoFrame? frame));
         using (frame)
         {

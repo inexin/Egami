@@ -44,8 +44,8 @@ internal static class Av1MotionField
     {
         Av1FrameHeader h = frame.Header;
         int rows = (frame.MiRows + 1) >> 1, cols = (frame.MiCols + 1) >> 1;
-        sbyte[] refs = new sbyte[rows * cols];
-        int[] mvRows = new int[rows * cols], mvCols = new int[rows * cols];
+        sbyte[] refs = Av1Frame.Fresh(frame.SavedRefFrames, rows * cols);
+        int[] mvRows = Av1Frame.Fresh(frame.SavedMvRows, rows * cols), mvCols = Av1Frame.Fresh(frame.SavedMvCols, rows * cols);
         refs.AsSpan().Fill(-1);
         if (!h.FrameIsIntra)
         {
@@ -94,9 +94,9 @@ internal static class Av1MotionField
         Av1FrameHeader h = frame.Header;
         int rows = (frame.MiRows + 1) >> 1, cols = (frame.MiCols + 1) >> 1;
         frame.MotionFieldStride = cols;
-        frame.MotionFieldRows = new short[rows * cols];
-        frame.MotionFieldCols = new short[rows * cols];
-        frame.MotionFieldOffsets = new sbyte[rows * cols];
+        frame.MotionFieldRows = Av1Frame.Fresh(frame.MotionFieldRows, rows * cols);
+        frame.MotionFieldCols = Av1Frame.Fresh(frame.MotionFieldCols, rows * cols);
+        frame.MotionFieldOffsets = Av1Frame.Fresh(frame.MotionFieldOffsets, rows * cols);
         if (!h.Sequence.EnableOrderHint)
         {
             return;

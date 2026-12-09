@@ -38,9 +38,32 @@ must start a sequence again. A frame larger than the context's `SafetyLimits` th
 
 ### Memory and threads
 
-The decoder keeps the eight reference frames and the frame being decoded. A frame's tiles decode on up to
+The decoder keeps the eight reference frames and the frame being decoded, and reuses a frame's buffers once no reference or
+waiting output holds it, so a stream allocates little once it is under way. A frame's tiles decode on up to
 `EgamiContext.MaxParallelism` threads, and its loop filter, CDEF and loop restoration run in rows on the same threads; the result
 does not depend on the thread count.
+
+### Frame threads
+
+A decoder made with `Av1DecoderOptions { FrameThreads = true }` decodes several frames at once, as dav1d and FFmpeg do with frame
+threads: `Send` parses each frame on the caller's thread (its tiles in parallel), where the probabilities the next frame starts
+from are made, and a frame worker then reconstructs it and runs its in-loop filters a superblock row at a time while the next
+frames parse. A frame waits only for the rows of its references that its predictions reach (scaled references, OBMC and warps
+included), which every filter of those rows has finished. The frame comes out of `TryReceiveFrame` in stream order once it is
+done; `NextFrame` is null while it still decodes, and `Flush` waits for the frames still decoding. The frames are the same as
+without frame threads, bit for bit, at any thread count.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Av1.cs#av1-frame-threads)]
+
+Up to 16 frames decode at once, fewer at large sizes so the frames in flight stay near 200 MB; `MaxFramesInFlight` lowers that,
+and `LowDelay` (or a `MaxFramesInFlight` of 1) decodes each frame in `Send` as before. Frames not yet received stay queued when
+the next unit is sent. A broken unit still throws from `Send`, after the frames before it are done, so they can be taken first;
+an error met while rebuilding a frame, hidden or shown, comes in that frame's turn: `NextFrame` gives its information and
+`TryReceiveFrame` throws the error. Until the next key frame the frames after it predict from what the failed frame left,
+mid-gray where it stopped, the same at any thread count. Since the caller's
+thread parses every frame, a stream with one tile gains less than one with several: a 1080p stream decodes about 1.6 times as
+fast on 24 threads as on one with one tile, and about 3.4 times with four. Egami.Video's AV1 decoder uses frame threads unless
+`VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1.
 
 ## Encoding
 

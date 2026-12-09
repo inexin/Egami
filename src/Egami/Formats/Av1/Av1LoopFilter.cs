@@ -47,6 +47,70 @@ internal static partial class Av1LoopFilter
         }
     }
 
+    /// <summary>
+    /// Works out each plane's 4x4 units for <see cref="ApplyBand"/>, in arrays from the shared pool that
+    /// <see cref="ReturnUnits"/> gives back; null when the frame is not filtered. The frame's blocks must all be parsed.
+    /// </summary>
+    internal static int[]?[]? PrepareUnits(Av1Frame frame)
+    {
+        Av1FrameHeader h = frame.Header;
+        if (h.LoopFilterLevel[0] == 0 && h.LoopFilterLevel[1] == 0)
+        {
+            return null;
+        }
+
+        int[]?[] all = new int[]?[h.NumPlanes];
+        for (int plane = 0; plane < h.NumPlanes; plane++)
+        {
+            if ((plane == 1 && h.LoopFilterLevel[2] == 0) || (plane == 2 && h.LoopFilterLevel[3] == 0))
+            {
+                continue;
+            }
+
+            int ssx = plane > 0 ? frame.Sequence.SubsamplingX : 0, ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
+            int planeMiRows = (frame.MiRows + ssy) >> ssy, planeMiCols = (frame.MiCols + ssx) >> ssx;
+            int[] units = System.Buffers.ArrayPool<int>.Shared.Rent(planeMiRows * planeMiCols);
+            Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units);
+            all[plane] = units;
+        }
+
+        return all;
+    }
+
+    /// <summary>Gives back the arrays of <see cref="PrepareUnits"/>.</summary>
+    internal static void ReturnUnits(int[]?[]? all)
+    {
+        foreach (int[]? units in all ?? [])
+        {
+            if (units is not null)
+            {
+                System.Buffers.ArrayPool<int>.Shared.Return(units);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Filters the edges of one band of 64 luma rows (and the chroma rows under them), vertical edges then horizontal ones, as
+    /// <see cref="Apply"/> filters the frame when bands go top to bottom: the band's horizontal edges also change up to seven
+    /// rows above it, and read no row below it, so the band's rows are final once the band below is filtered too.
+    /// </summary>
+    internal static void ApplyBand<T>(Av1Frame frame, int[]?[] units, int band)
+        where T : unmanaged
+    {
+        for (int plane = 0; plane < units.Length; plane++)
+        {
+            if (units[plane] is not { } planeUnits)
+            {
+                continue;
+            }
+
+            int ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
+            int rows = 16 >> ssy;
+            FilterPlane<T>(frame, plane, planeUnits, vertical: true, band * rows, (band + 1) * rows);
+            FilterPlane<T>(frame, plane, planeUnits, vertical: false, band * rows, (band + 1) * rows);
+        }
+    }
+
     /// <summary>Filters one plane's edges of one direction in place, at the header's levels.</summary>
     internal static void ApplyPlane<T>(Av1Frame frame, int plane, bool vertical)
         where T : unmanaged
@@ -115,28 +179,29 @@ internal static partial class Av1LoopFilter
         });
     }
 
-    private static void FilterPlane<T>(Av1Frame frame, int plane, int[] units, bool vertical)
+    private static void FilterPlane<T>(Av1Frame frame, int plane, int[] units, bool vertical, int yStart = 0, int yEnd = int.MaxValue)
         where T : unmanaged
     {
         Av1FrameHeader h = frame.Header;
         int ssx = plane > 0 ? frame.Sequence.SubsamplingX : 0, ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
         int planeMiRows = (frame.MiRows + ssy) >> ssy, planeMiCols = (frame.MiCols + ssx) >> ssx;
+        yEnd = Math.Min(yEnd, planeMiRows);
         int width = (h.FrameWidth + ssx) >> ssx, height = (h.FrameHeight + ssy) >> ssy;
         T[] buf = frame.Plane<T>(plane);
         int stride = frame.Strides[plane];
         int bitDepth = frame.Sequence.BitDepth;
         if (Runs<T>(bitDepth))
         {
-            FilterPlaneRuns((byte[])(object)buf, stride, units, planeMiRows, planeMiCols, plane, width, height, h.LoopFilterSharpness, vertical, frame);
+            FilterPlaneRuns((byte[])(object)buf, stride, units, yStart, yEnd, planeMiCols, plane, width, height, h.LoopFilterSharpness, vertical, frame);
             return;
         }
 
         // Vertical edges touch only their own rows, horizontal edges only their own columns: bands of 16 run on their own.
         if (vertical)
         {
-            frame.For((planeMiRows + 15) >> 4, band =>
+            frame.For((yEnd - yStart + 15) >> 4, band =>
             {
-                for (int y = band * 16; y < Math.Min(planeMiRows, (band + 1) * 16); y++)
+                for (int y = yStart + (band * 16); y < Math.Min(yEnd, yStart + ((band + 1) * 16)); y++)
                 {
                     for (int x = 0; x < planeMiCols;)
                     {
@@ -158,8 +223,8 @@ internal static partial class Av1LoopFilter
             {
                 int first = band * 16, count = Math.Min(planeMiCols - first, 16);
                 Span<int> next = stackalloc int[16];
-                next.Clear();
-                for (int y = 0; y < planeMiRows; y++)
+                next.Fill(yStart);
+                for (int y = yStart; y < yEnd; y++)
                 {
                     for (int i = 0; i < count; i++)
                     {

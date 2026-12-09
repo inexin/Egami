@@ -36,6 +36,43 @@ public class Av1
     }
 
     [Fact]
+    public void FrameThreads()
+    {
+        using SampleFiles files = new();
+        int shown = 0;
+
+        #region av1-frame-threads
+        // Several frames decode at once on frame threads: Send parses each one, and it comes out once a worker has rebuilt it.
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = 8 };
+        using Av1StreamDecoder decoder = new(new Av1DecoderOptions { FrameThreads = true }, context);
+        void TakeReady()
+        {
+            while (decoder.NextFrame is Av1FrameInfo next)
+            {
+                using YuvRaster picture = next.BitDepth == 8
+                    ? YuvRaster.Create(next.Width, next.Height, next.Chroma, YuvColor.Bt601Limited)
+                    : YuvRaster.Create(next.Width, next.Height, next.Chroma, next.BitDepth, YuvColor.Bt601Limited);
+                if (decoder.TryReceiveFrame(picture, out _))
+                {
+                    shown++; // the frames come out in stream order, the same as without frame threads
+                }
+            }
+        }
+
+        foreach (byte[] temporalUnit in IvfFrames("clip-av1.ivf"))
+        {
+            decoder.Send(temporalUnit);
+            TakeReady(); // the frames that are done by now
+        }
+
+        decoder.Flush(); // waits for the frames still decoding
+        TakeReady();
+        #endregion
+
+        Assert.Equal(12, shown);
+    }
+
+    [Fact]
     public void Encode()
     {
         using SampleFiles files = new();
