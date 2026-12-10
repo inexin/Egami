@@ -82,15 +82,28 @@ internal static class AsyncPackets
             throw new NotSupportedException("The stream cannot seek.");
         }
 
+        // The strict runs stop partway, so a cancelled or failed seek puts the read position back.
+        cancellationToken.ThrowIfCancellationRequested();
         input.ClearNeed();
+        SavedRead? saved = (demuxer as ISavesReadState)?.SaveReadState();
+        bool done = false;
         try
         {
             await SeekStrictAsync(demuxer, input, time, trackNumber, cancellationToken).ConfigureAwait(false);
+            done = true;
         }
         finally
         {
             input.ClearNeed();
             input.ClearSeekRanges();
+            if (done)
+            {
+                saved?.Release();
+            }
+            else
+            {
+                saved?.Restore();
+            }
         }
     }
 

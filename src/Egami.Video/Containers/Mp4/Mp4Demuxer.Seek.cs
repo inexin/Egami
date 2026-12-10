@@ -10,6 +10,8 @@ internal sealed partial class Mp4Demuxer
 {
     private List<(uint Track, long Pts, long Moof, Dictionary<TrackState, long> DecodeTimes)>? _fragmentIndex;
     private long _firstFragment = -1;
+    private List<(uint Track, long Pts, long Moof, Dictionary<TrackState, long> DecodeTimes)>? _fragmentIndexing;
+    private (long Position, Dictionary<TrackState, long> DecodeTimes, long Resume) _fragmentNext;
 
     public void Seek(MediaTime time, int? trackNumber = null)
     {
@@ -134,25 +136,28 @@ internal sealed partial class Mp4Demuxer
     /// </summary>
     private void VerifyVp8Sync(TrackState track)
     {
-        track.SyncChecked = true;
         Mp4SampleTable table = track.Track.Table;
         long resume = _input.Position;
-        List<uint> sync = [];
+        track.SyncFound ??= [];
         Span<byte> tag = stackalloc byte[1];
-        for (Mp4SampleTable.Cursor cursor = table.Start(); !cursor.AtEnd; cursor.Advance())
+        for (Mp4SampleTable.Cursor cursor = table.At(track.SyncNext); !cursor.AtEnd; cursor.Advance())
         {
+            // An asynchronous seek that stops here to fetch bytes reads on from this sample.
             Mp4Sample sample = cursor.Peek();
+            track.SyncNext = sample.Index;
             if (sample.Size > 0 && sample.Offset < _input.Length)
             {
                 _input.Seek(sample.Offset);
                 if (_input.Read(tag) == 1 && (tag[0] & 1) == 0)
                 {
-                    sync.Add((uint)(sample.Index + 1));
+                    track.SyncFound.Add((uint)(sample.Index + 1));
                 }
             }
         }
 
-        table.SyncSamples = [.. sync];
+        table.SyncSamples = [.. track.SyncFound];
+        track.SyncFound = null;
+        track.SyncChecked = true;
         _input.Seek(Math.Min(resume, _input.Length));
     }
 
@@ -183,23 +188,32 @@ internal sealed partial class Mp4Demuxer
             return;
         }
 
-        _fragmentIndex = [];
         if (_firstFragment < 0)
         {
+            _fragmentIndex = [];
             return;
         }
 
-        long resume = _input.Position;
-        Dictionary<TrackState, long> decodeTimes = [];
-        foreach (TrackState track in _tracks)
+        if (_fragmentIndexing is null)
         {
-            decodeTimes[track] = FlatEnd(track) - track.Shift;
+            Dictionary<TrackState, long> times = [];
+            foreach (TrackState track in _tracks)
+            {
+                times[track] = FlatEnd(track) - track.Shift;
+            }
+
+            _fragmentIndexing = [];
+            _fragmentNext = (_firstFragment, times, _input.Position);
         }
 
-        long position = _firstFragment;
+        List<(uint Track, long Pts, long Moof, Dictionary<TrackState, long> DecodeTimes)> index = _fragmentIndexing;
+        (long position, Dictionary<TrackState, long> decodeTimes, long resume) = _fragmentNext;
         List<(TrackState Track, Mp4Sample Sample)> samples = [];
         while (position >= 0 && position < _input.Length)
         {
+            // An asynchronous seek that stops the walk to fetch bytes reads on from this box: a box is read whole before the
+            // decode times change.
+            _fragmentNext = (position, decodeTimes, resume);
             _input.Seek(position);
             if (!NextBoxHeader(out IsoBox box))
             {
@@ -215,13 +229,13 @@ internal sealed partial class Mp4Demuxer
                 {
                     if (sample.IsSync)
                     {
-                        _fragmentIndex.Add((track.Track.Id, sample.DecodeTime + sample.CompositionOffset + track.Shift, box.Start, start));
+                        index.Add((track.Track.Id, sample.DecodeTime + sample.CompositionOffset + track.Shift, box.Start, start));
                     }
                 }
 
-                if (_fragmentIndex.Count > _context.Limits.MaxIndexEntries)
+                if (index.Count > _context.Limits.MaxIndexEntries)
                 {
-                    throw new LimitExceededException("MaxIndexEntries", _context.Limits.MaxIndexEntries, _fragmentIndex.Count);
+                    throw new LimitExceededException("MaxIndexEntries", _context.Limits.MaxIndexEntries, index.Count);
                 }
             }
 
@@ -233,6 +247,8 @@ internal sealed partial class Mp4Demuxer
             position = box.End;
         }
 
+        _fragmentIndex = index;
+        _fragmentIndexing = null;
         _input.Seek(Math.Min(resume, _input.Length));
     }
 }

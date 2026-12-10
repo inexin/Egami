@@ -12,7 +12,7 @@ namespace Egami.Video.Containers.Avi;
 /// other lists and index chunks are skipped. That lets the reader resume anywhere a chunk header starts, which is what
 /// seeking needs, and keeps reading through files whose list sizes are wrong.
 /// </remarks>
-internal sealed class AviDemuxer : IDemuxer
+internal sealed class AviDemuxer : IDemuxer, ISavesReadState
 {
     private const int AviifList = 0x01;
     private const int AviifKeyframe = 0x10;
@@ -185,6 +185,20 @@ internal sealed class AviDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        long position = _input.Position;
+        (int Chunks, long Ticks)[] streams = [.. _streams.Select(s => (s.ChunkCount, s.Ticks))];
+        return new SavedRead(() =>
+        {
+            _input.Seek(position);
+            for (int i = 0; i < streams.Length; i++)
+            {
+                _streams[i].Restore(streams[i]);
+            }
+        });
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
@@ -817,6 +831,8 @@ internal sealed class AviDemuxer : IDemuxer
             ChunkCount++;
             Ticks += TicksFor(bytes);
         }
+
+        public void Restore((int Chunks, long Ticks) state) => (ChunkCount, Ticks) = state;
 
         public void Reposition(int chunk)
         {

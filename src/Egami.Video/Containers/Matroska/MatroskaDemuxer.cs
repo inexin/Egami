@@ -15,7 +15,7 @@ namespace Egami.Video.Containers.Matroska;
 /// blocks are parsed and everything else is skipped. An unknown-size Cluster then needs no special end handling, and the
 /// reader can resume at any Cluster, which is what seeking does.
 /// </remarks>
-internal sealed class MatroskaDemuxer : IDemuxer
+internal sealed class MatroskaDemuxer : IDemuxer, ISavesReadState
 {
     private const int ResyncLimit = 16 << 20;
 
@@ -40,6 +40,9 @@ internal sealed class MatroskaDemuxer : IDemuxer
 
     /// <summary>Where a cluster scan stopped by an asynchronous seek resumes, with its state.</summary>
     private (long At, long Cluster, long ClusterTime, long Entries)? _scan;
+
+    // Where reading goes on after the index pass: kept while an asynchronous seek stops the pass to fetch bytes and runs it again.
+    private long _indexResume = -1;
 
     public MatroskaDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
@@ -184,6 +187,27 @@ internal sealed class MatroskaDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long clusterTimestamp, long segmentEnd) = (_input.Position, _clusterTimestamp, _segmentEnd);
+        (TrackState Track, Audio.Codecs.Vorbis.VorbisPacketClock? Clock, int Previous)[] vorbis = [.. _trackOrder.Select(t => (t, t.Vorbis, t.Vorbis?.Previous ?? 0))];
+        return SavedRead.WithQueue(_pending, () =>
+        {
+            _input.Seek(position);
+            (_clusterTimestamp, _segmentEnd) = (clusterTimestamp, segmentEnd);
+            foreach ((TrackState track, Audio.Codecs.Vorbis.VorbisPacketClock? clock, int previous) in vorbis)
+            {
+                track.Vorbis = clock;
+                if (clock is not null)
+                {
+                    clock.Previous = previous;
+                }
+            }
+
+            _indexResume = -1;
+        });
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
@@ -1046,7 +1070,11 @@ internal sealed class MatroskaDemuxer : IDemuxer
             return;
         }
 
-        long resume = _input.Position;
+        if (_indexResume < 0)
+        {
+            _indexResume = _input.Position;
+        }
+
         if (_cuesPosition >= 0 && _scan is null)
         {
             ReadElementAt(_cuesPosition, MatroskaIds.Cues, ReadCues);
@@ -1058,7 +1086,8 @@ internal sealed class MatroskaDemuxer : IDemuxer
         }
 
         _indexBuilt = true;
-        _input.Seek(resume);
+        _input.Seek(_indexResume);
+        _indexResume = -1;
     }
 
     private void ReadCues(ReadOnlyMemory<byte> cues)

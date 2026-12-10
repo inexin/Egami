@@ -107,6 +107,80 @@ public class AsyncPacketTests
         Assert.True(seekReads == 0, $"{clip}: {seekReads} blocking reads in the seek");
     }
 
+    [Theory]
+    [MemberData(nameof(Files))]
+    public async Task ACancelledSeekAsyncKeepsTheReadPosition(string clip)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        byte[] file = File.ReadAllBytes(Corpus.PathOf(clip));
+        if (ReadSync(file, seekable: true) is not { Error: null } all || all.Packets.Count < 2)
+        {
+            return;
+        }
+
+        // Where a seek lands, read without cancelling.
+        int before = Math.Min(3, all.Packets.Count / 2);
+        List<PacketSummary> rest = all.Packets[before..];
+        MediaTime target;
+        (List<PacketSummary> Packets, Type? Error) sought;
+        using (IDemuxer sync = MediaFile.OpenDemuxer(new MemoryStream(file)))
+        {
+            if (!sync.CanSeek)
+            {
+                return;
+            }
+
+            target = sync.Info.Duration is { } d ? MediaTime.FromSeconds(d.Seconds * 0.6) : MediaTime.FromSeconds(1);
+            sought = Try(() =>
+            {
+                sync.Seek(target);
+                return Drain(sync, 5);
+            });
+        }
+
+        if (sought.Error is not null)
+        {
+            return;
+        }
+
+        // Cancel inside the n-th fetch, for growing n, until the seek finishes first. A small window makes many fetches.
+        int previous = 0;
+        for (int reads = 0; ; (previous, reads) = (reads, reads + Math.Max(1, previous)))
+        {
+            TestStream stream = new(file, seekable: true, maxRead: int.MaxValue);
+            await using IDemuxer demuxer = MediaFile.OpenDemuxer(stream, MediaContext.Default with { ReadAheadBytes = 4 << 10 });
+            Assert.Equal(all.Packets[..before], Drain(demuxer, before));
+            using CancellationTokenSource cancel = new();
+            stream.CancelAfterReads(cancel, reads);
+            bool cancelled = false;
+            try
+            {
+                await demuxer.SeekAsync(target, cancellationToken: cancel.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+            finally
+            {
+                stream.CancelAfterReads(null, 0);
+            }
+
+            if (!cancelled)
+            {
+                break;
+            }
+
+            // The next packets are those that came without the seek, read either way.
+            List<PacketSummary> after = reads % 2 == 0 ? await DrainAsync(demuxer, int.MaxValue, token) : Drain(demuxer, int.MaxValue);
+            Assert.True(rest.SequenceEqual(after), $"{clip}: cancelled in fetch {reads}, first difference at {FirstDifference(rest, after)} of {rest.Count}");
+
+            // And a later seek still works.
+            await demuxer.SeekAsync(target, cancellationToken: token);
+            Assert.True(sought.Packets.SequenceEqual(await DrainAsync(demuxer, 5, token)), $"{clip}: the seek after one cancelled in fetch {reads} differs");
+        }
+    }
+
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData("audio/aac/fdk-lc-51-48k.aac", 0)]
@@ -574,6 +648,20 @@ public class AsyncPacketTests
     {
         List<PacketSummary> packets = [];
         while (packets.Count < count && demuxer.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                packets.Add(PacketSummary.Of(packet));
+            }
+        }
+
+        return packets;
+    }
+
+    private static async Task<List<PacketSummary>> DrainAsync(IDemuxer demuxer, int count, CancellationToken cancellationToken)
+    {
+        List<PacketSummary> packets = [];
+        while (packets.Count < count && await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
         {
             using (packet)
             {

@@ -10,7 +10,7 @@ namespace Egami.Video.Containers.Ivf;
 /// count, unused) and frames, each a 12-byte header (size, 64-bit timestamp) and the frame's bytes. IVF has no keyframe flags or
 /// index, so keyframes come from the frames' own bits and seeking scans the frame headers once.
 /// </summary>
-internal sealed class IvfDemuxer : IDemuxer
+internal sealed class IvfDemuxer : IDemuxer, ISavesReadState
 {
     public const int FileHeaderSize = 32;
     public const int FrameHeaderSize = 12;
@@ -180,6 +180,12 @@ internal sealed class IvfDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        long position = _input.Position;
+        return new SavedRead(() => _input.Seek(position));
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);

@@ -33,7 +33,7 @@ internal enum TsCodec
 /// </summary>
 internal sealed class TsStream(int pid, TsCodec codec, string? language, int trackNumber, int clockIndex)
 {
-    private readonly List<(int Offset, long Time, long Position, TsClock.State Clock)> _anchors = [];
+    private List<(int Offset, long Time, long Position, TsClock.State Clock)> _anchors = [];
 
     public int Pid { get; } = pid;
 
@@ -231,6 +231,15 @@ internal sealed class TsStream(int pid, TsCodec codec, string? language, int tra
         HasTime = false;
         PesTime = null;
         SkipPes = false;
+    }
+
+    /// <summary>Copies the stream with what it has gathered, for a seek that may have to put it back.</summary>
+    public TsStream Clone()
+    {
+        TsStream copy = (TsStream)MemberwiseClone();
+        copy.Data = (byte[])Data.Clone();
+        copy._anchors = [.. _anchors];
+        return copy;
     }
 
     /// <summary>Forgets all state of the position, after a seek.</summary>

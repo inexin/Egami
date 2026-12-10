@@ -6,7 +6,7 @@ namespace Egami.Video.Containers.Flac;
 /// Reads native FLAC: the metadata blocks, then frames found by sync code. A frame ends where the next valid header starts
 /// (sync code, CRC-8, the same stream parameters and the next frame or sample number) and the bytes before it pass CRC-16.
 /// </summary>
-internal sealed class FlacDemuxer : IDemuxer
+internal sealed class FlacDemuxer : IDemuxer, ISavesReadState
 {
     private readonly MediaInput _input;
     private readonly MediaContext _context;
@@ -231,6 +231,12 @@ internal sealed class FlacDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        long position = _bufferPosition + _start;
+        return new SavedRead(() => MoveTo(position));
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);

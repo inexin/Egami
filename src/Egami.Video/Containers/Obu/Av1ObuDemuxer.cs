@@ -10,7 +10,7 @@ namespace Egami.Video.Containers.Obu;
 /// timestamps, so temporal unit n is at n frames of the caller's frame rate. Keyframes come from the units' own frame headers;
 /// seeking reads the file once to find them.
 /// </summary>
-internal sealed class Av1ObuDemuxer : IDemuxer
+internal sealed class Av1ObuDemuxer : IDemuxer, ISavesReadState
 {
     private readonly MediaInput _input;
     private readonly MediaContext _context;
@@ -123,6 +123,16 @@ internal sealed class Av1ObuDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long next) = (_input.Position, _next);
+        return new SavedRead(() =>
+        {
+            _input.Seek(position);
+            _next = next;
+        });
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);

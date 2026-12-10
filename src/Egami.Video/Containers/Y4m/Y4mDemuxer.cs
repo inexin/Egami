@@ -11,7 +11,7 @@ namespace Egami.Video.Containers.Y4m;
 /// Reads YUV4MPEG2: a one-line text header (size, frame rate, interlacing, pixel aspect, color space and X comments), then
 /// frames, each a "FRAME" line and the raw planes (little-endian 16-bit samples above 8 bits).
 /// </summary>
-internal sealed class Y4mDemuxer : IDemuxer
+internal sealed class Y4mDemuxer : IDemuxer, ISavesReadState
 {
     private const int MaxHeaderLine = 4096;
 
@@ -135,6 +135,16 @@ internal sealed class Y4mDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long next) = (_input.Position, _nextFrame);
+        return new SavedRead(() =>
+        {
+            _input.Seek(position);
+            _nextFrame = next;
+        });
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);

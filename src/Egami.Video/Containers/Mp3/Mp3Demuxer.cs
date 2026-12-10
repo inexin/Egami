@@ -8,7 +8,7 @@ namespace Egami.Video.Containers.Mp3;
 /// and left out, and its LAME tag's delay and padding make the packet times and durations gapless. Seeks are exact: one pass
 /// over the frame headers builds an index, and the seek starts early enough to fill the bit reservoir and the filter banks.
 /// </summary>
-internal sealed class Mp3Demuxer : IDemuxer
+internal sealed class Mp3Demuxer : IDemuxer, ISavesReadState
 {
     /// <summary>How far the first frame is searched for before the file is taken as not MPEG audio.</summary>
     private const int MaxLeadingJunk = 1 << 20;
@@ -212,6 +212,16 @@ internal sealed class Mp3Demuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long frame, bool resync) = (Position, _frameIndex, _resync);
+        return new SavedRead(() =>
+        {
+            MoveTo(position, frame);
+            _resync = resync;
+        });
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);

@@ -9,7 +9,7 @@ namespace Egami.Video.Containers.Adts;
 /// bytes between frames are skipped up to the next header that is followed by another. The duration is estimated from the
 /// mean size of the first frames; a seek builds a frame index in one pass over the headers.
 /// </summary>
-internal sealed class AdtsDemuxer : IDemuxer
+internal sealed class AdtsDemuxer : IDemuxer, ISavesReadState
 {
     /// <summary>How far to look for the first frame.</summary>
     private const int MaxLeadingBytes = 1 << 16;
@@ -152,6 +152,16 @@ internal sealed class AdtsDemuxer : IDemuxer
     }
 
     public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long sample) = (Position, _sample);
+        return new SavedRead(() =>
+        {
+            MoveTo(position);
+            _sample = sample;
+        });
+    }
 
     public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
         AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
