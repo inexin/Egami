@@ -89,7 +89,7 @@
 
 <p>Egami reads JBIG2 (ITU-T T.88 | ISO/IEC 14492), the bi-level format of scanned documents and of the JBIG2Decode images in PDF,
 written from the 2018 edition of T.88 and the PDF specification. <code>Jbig2Format.Info</code> is registered in <code>EgamiContext.Default</code>.
-JBIG2 is never written. Every page of Egami's corpus (made with jbig2enc in each of its modes), of PDFBox's JBIG2 test streams and
+<code>Jbig2Encoder</code> writes it losslessly, for PDF and as .jb2 files (<a href="#writing">Writing</a>). Every page of Egami's corpus (made with jbig2enc in each of its modes), of PDFBox's JBIG2 test streams and
 of the T.88 Annex H datastream decodes bit for bit as PDFium and jbig2dec decode it.</p>
 <h2 id="reading-files">Reading files</h2>
 <p>A standalone file starts with the T.88 file header, so <code>Raster.Load</code> recognizes it. Each page loads as <code>Gray8</code>: black 0, white
@@ -156,7 +156,100 @@ information's resolution goes to <code>RasterMetadata.Resolution</code>.</p>
 var details = (Jbig2Details)page.Metadata.FormatDetails!;
 Console.WriteLine($&quot;Page {details.PageIndex}, {details.Organization}, regions {details.Regions}&quot;);
 Console.WriteLine($&quot;Default pixel {details.DefaultPixel}, combined by {details.CombinationOperator}, lossless {details.Lossless}&quot;);
-</code></pre><h2 id="damaged-and-hostile-data">Damaged and hostile data</h2>
+</code></pre><h2 id="writing">Writing</h2>
+<p><code>Jbig2Encoder</code> codes bilevel pages losslessly with the MQ arithmetic coder, in the two ways that make up most of the JBIG2
+images in PDF files:</p>
+<ul>
+<li><strong>A generic region</strong>: <code>Jbig2Encoder.Encode(rows, width, height)</code> codes any page as one region with template 0 and typical
+prediction. The rows are packed eight pixels a byte, most significant bit first, 1 for black, each starting on a whole byte;
+padding bits are ignored. On scanned text pages it comes out 30 to 45 % smaller than CCITT Group 4.</li>
+<li><strong>Symbols</strong>: a <code>Jbig2Page</code> lists <code>Jbig2Symbol</code>s (small bitmaps) and <code>Jbig2Placement</code>s (a symbol and its top left corner on
+the page), and <code>Encode(page, shared)</code> codes them as a symbol dictionary and a text region. Symbols several pages share go
+through <code>EncodeGlobals</code> into a PDF's /JBIG2Globals stream, coded once; placements count the shared symbols first, then the
+page's own. Placements may run off the page, and where they overlap their black pixels are combined. Egami does not find
+the symbols itself: they come from a source that has them, such as a DjVu page's JB2 shapes
+(<a href="djvu.html#pages-as-parts"><code>DjVuBook</code></a>). A <code>Jbig2Page.Bitmap</code>, if set, is coded as a generic region under the symbols.</li>
+</ul>
+<p><code>Encode</code> returns T.88's embedded form, the bytes of a PDF image with /Filter /JBIG2Decode (and /DecodeParms /JBIG2Globals
+for symbol pages that share); <code>EncodeFile</code> writes a standalone sequential file of every page, which <code>Raster.Load</code> reads. Pages
+carry their resolution; no refinement, halftone or Huffman coding is written.</p>
+<pre><code class="lang-csharp">// Pack a bilevel page eight pixels a byte, most significant bit first, 1 for black; each row starts on a whole byte.
+int stride = (scan.Width + 7) / 8;
+byte[] rows = new byte[stride * scan.Height];
+for (int y = 0; y &lt; scan.Height; y++)
+{
+    Span&lt;Gray8&gt; row = scan.Row(y);
+    for (int x = 0; x &lt; scan.Width; x++)
+    {
+        if (row[x].L &lt; 128)
+        {
+            rows[(y * stride) + (x &gt;&gt; 3)] |= (byte)(0x80 &gt;&gt; (x &amp; 7));
+        }
+    }
+}
+
+// One generic region, lossless: the bytes of a PDF image with /Filter /JBIG2Decode.
+byte[] stream = Jbig2Encoder.Encode(rows, scan.Width, scan.Height);
+
+// Or a standalone .jb2 file, which Raster.Load reads back.
+Jbig2Page page = new(scan.Width, scan.Height) { Bitmap = rows, Resolution = 300 };
+File.WriteAllBytes(&quot;page.jb2&quot;, Jbig2Encoder.EncodeFile([page]));
+</code></pre><pre><code class="lang-csharp">// Text pages coded once as shapes (here a DjVu document's JB2 shapes) become JBIG2 symbols: the shapes several pages
+// share go in the globals, a PDF's /JBIG2Globals stream, and each page codes its own shapes and where they are drawn.
+using DjVuBook book = DjVuBook.Open(&quot;pages.djvu&quot;, EgamiContext.Default.WithDjVu());
+List&lt;Jbig2Symbol&gt;? shared = null;
+for (int i = 0; i &lt; book.PageCount; i++)
+{
+    using DjVuPage page = book.ReadPage(i);
+    shared ??= page.SharedShapes?.Shapes.Select(s =&gt; new Jbig2Symbol(s.Width, s.Height, s.Rows)).ToList();
+    Jbig2Page symbols = new(page.Width, page.Height) { Resolution = page.Resolution };
+    foreach (DjVuShape shape in page.Shapes)
+    {
+        symbols.Symbols.Add(new Jbig2Symbol(shape.Width, shape.Height, shape.Rows));
+    }
+
+    foreach (DjVuBlit blit in page.Blits)
+    {
+        // Symbol numbers count the shared symbols first, then the page's own, as DjVu's blits do.
+        symbols.Placements.Add(new Jbig2Placement(blit.Shape, blit.X, blit.Y));
+    }
+
+    streams.Add(Jbig2Encoder.Encode(symbols, shared));
+}
+
+byte[]? globals = shared is null ? null : Jbig2Encoder.EncodeGlobals(shared);
+</code></pre>
+<p>Every page written decodes bit for bit in Egami's own decoder and in PDFBox's (Egami's DjVu, JBIG2 and CCITT test pages and
+a 28-page scanned book, as generic regions and as symbols with globals), and in jbig2dec (through Ghostscript) and Poppler
+(the DjVu pages and the book). Totals, the globals counted once:</p>
+<table>
+<thead>
+<tr>
+<th>28 scanned pages, 2550×3300</th>
+<th style="text-align: right;">CCITT G4</th>
+<th style="text-align: right;">JBIG2 generic</th>
+<th style="text-align: right;">JBIG2 symbols</th>
+<th style="text-align: right;">DjVu JB2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20 bilevel pages</td>
+<td style="text-align: right;">1,597 KB</td>
+<td style="text-align: right;">1,112 KB</td>
+<td style="text-align: right;">249 KB</td>
+<td style="text-align: right;">192 KB</td>
+</tr>
+<tr>
+<td>8 colour pages' masks</td>
+<td style="text-align: right;">402 KB</td>
+<td style="text-align: right;">221 KB</td>
+<td style="text-align: right;">180 KB</td>
+<td style="text-align: right;">180 KB</td>
+</tr>
+</tbody>
+</table>
+<h2 id="damaged-and-hostile-data">Damaged and hostile data</h2>
 <p>JBIG2 decoders are a long-standing attack surface (FORCEDENTRY, in 2021, was an integer overflow in one), so every size is
 checked arithmetic and counted against <code>SafetyLimits</code> before memory is taken: page and region sizes against <code>MaxWidth</code>,
 <code>MaxHeight</code> and <code>MaxPixels</code>; symbols, patterns, tables and every bitmap together against <code>MaxTotalBytes</code>. A segment that refers to

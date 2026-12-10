@@ -100,6 +100,14 @@ Classes
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Jbig2.Jbig2Encoder.html">Jbig2Encoder</a></dt>
+      <dd><p>Writes JBIG2 (ITU-T T.88): lossless bi-level pages, coded pixel by pixel (a generic region: template 0 with typical
+prediction, arithmetic coded) or as symbols the caller has already grouped (a symbol dictionary and a text region). Pages
+come out in the embedded form a PDF's JBIG2Decode stream holds, with an optional globals stream for symbols several pages
+share, or as a standalone .jb2 file. Everything written decodes with <a class="xref" href="Egami.Formats.Jbig2.Jbig2Format.html">Jbig2Format</a> to the pixels given.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Jbig2.Jbig2Format.html">Jbig2Format</a></dt>
       <dd><p>The JBIG2 bi-level format (ITU-T T.88), read only, registered in <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>. Standalone files are
 detected by their header; the embedded form a PDF holds has none, so it loads only with the format named, as in
@@ -114,8 +122,28 @@ that refers to it reuses the decoded symbols.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Jbig2.Jbig2Page.html">Jbig2Page</a></dt>
+      <dd><p>A page for <a class="xref" href="Egami.Formats.Jbig2.Jbig2Encoder.html">Jbig2Encoder</a>: a bitmap coded pixel by pixel (a generic region), symbols drawn at their places (a
+symbol dictionary and a text region), or both, the symbols drawn over the bitmap. Black wins where they meet.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Jbig2.Jbig2ReaderOptions.html">Jbig2ReaderOptions</a></dt>
       <dd><p>Options for reading JBIG2.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Jbig2.Jbig2Symbol.html">Jbig2Symbol</a></dt>
+      <dd><p>A symbol for <a class="xref" href="Egami.Formats.Jbig2.Jbig2Encoder.html">Jbig2Encoder</a>: a small bi-level bitmap a page draws one or more times, as a glyph of scanned text
+is. Its rows are packed, most significant bit first, 1 for black, each padded to whole bytes; padding bits are ignored.</p>
+</dd>
+    </dl>
+    <h3 id="structs">
+Structs
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Jbig2.Jbig2Placement.html">Jbig2Placement</a></dt>
+      <dd><p>Where a page draws a symbol: the symbol's index and the page pixel its top left corner lands on.</p>
 </dd>
     </dl>
     <h3 id="enums">

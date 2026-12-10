@@ -95,6 +95,19 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuBook.html">DjVuBook</a></dt>
+      <dd><p>A DjVu document read as its parts rather than as pictures: each page's JB2 shapes and where they are drawn, its colour
+layers at the resolution they are stored at (with a JPEG or JPEG 2000 layer's own bytes), its hidden text, hyperlinks and
+metadata, and the document's bookmarks and page titles. A converter that keeps DjVu's layers (to PDF, say) reads it here;
+to show a page, load it with <a class="xref" href="Egami.Raster.html#Egami_Raster_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(string, EgamiContext?, ReaderOptions?)</a> instead.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuBookmark.html">DjVuBookmark</a></dt>
+      <dd><p>A bookmark of a DjVu document's outline.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuDetails.html">DjVuDetails</a></dt>
       <dd><p>Details only DjVu has, kept in <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_FormatDetails">FormatDetails</a>: which page this is and what its INFO chunk says.</p>
 </dd>
@@ -113,8 +126,44 @@ metadata annotations load into <a class="xref" href="Egami.Metadata.RasterMetada
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLayerImage.html">DjVuLayerImage</a></dt>
+      <dd><p>A page's background or foreground at the resolution it is stored at.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLink.html">DjVuLink</a></dt>
+      <dd><p>A hyperlink or highlighted area of a page (a maparea annotation, DjVu v3 specification 8.3.4.2).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuPage.html">DjVuPage</a></dt>
+      <dd><p>One page of a <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuBook.html">DjVuBook</a> in its parts. The page is the background (white without one), with every blit's shape
+drawn over it in its colour: the colour of the blit's palette entry, or the foreground image's colour under it, or black.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuReaderOptions.html">DjVuReaderOptions</a></dt>
       <dd><p>Options for reading DjVu.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuShape.html">DjVuShape</a></dt>
+      <dd><p>A JB2 shape: a bilevel bitmap of packed rows, most significant bit first, 1 for black, each padded to whole bytes. A library
+shape with no black pixel at all is 0 by 0, and no blit draws it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuSharedShapes.html">DjVuSharedShapes</a></dt>
+      <dd><p>A shared JB2 shape dictionary (a Djbz chunk), which several pages draw from: the shapes of any dictionary it builds on
+first, then its own.</p>
+</dd>
+    </dl>
+    <h3 id="structs">
+Structs
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuBlit.html">DjVuBlit</a></dt>
+      <dd><p>Where a page draws a shape.</p>
 </dd>
     </dl>
     <h3 id="enums">
@@ -123,6 +172,11 @@ Enums
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLayer.html">DjVuLayer</a></dt>
       <dd><p>Which of a DjVu page's layers to read, with <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuReaderOptions.html#Egami_Formats_Extended_DjVu_DjVuReaderOptions_Layer">Layer</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLinkShape.html">DjVuLinkShape</a></dt>
+      <dd><p>The shape of a <a class="xref" href="Egami.Formats.Extended.DjVu.DjVuLink.html">DjVuLink</a>'s area.</p>
 </dd>
     </dl>
 

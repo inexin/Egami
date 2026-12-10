@@ -105,11 +105,11 @@ the Egami.Formats.Extended package: register it with <code>WithDjVu()</code> or 
 </tr>
 <tr>
 <td>Also reads</td>
-<td>Hidden text (TXTa, TXTz) as <code>OcrResult</code>s with <code>DjVuFormat.ReadText</code>; the metadata and XMP packet of annotations (ANTa, ANTz, shared ones through INCL); one layer alone (<code>DjVuReaderOptions.Layer</code>)</td>
+<td>Hidden text (TXTa, TXTz) as <code>OcrResult</code>s with <code>DjVuFormat.ReadText</code>; the metadata and XMP packet of annotations (ANTa, ANTz, shared ones through INCL); one layer alone (<code>DjVuReaderOptions.Layer</code>); a document as its parts with <code>DjVuBook</code>: JB2 shapes and blits, layers at their stored size, hyperlinks (mapareas), bookmarks (NAVM) and page titles</td>
 </tr>
 <tr>
 <td>Skipped</td>
-<td>Annotations other than metadata: hyperlinks and other mapareas, highlights, background colour, zoom, mode, alignment, printed headers and footers</td>
+<td>Annotations other than metadata and mapareas: highlights' look, background colour, zoom, mode, alignment, printed headers and footers</td>
 </tr>
 <tr>
 <td>Writes</td>
@@ -200,7 +200,7 @@ foreach (TextEntry entry in page.Metadata.Text)
 <code>RasterMetadata.Text</code>, and an <code>(xmp ...)</code> packet is in <code>RasterMetadata.Xmp</code>. A bundled document's shared annotations come
 first and a page's own replace them key by key. The rest of the annotations (hyperlinks and other mapareas, highlights,
 background colour, zoom, mode, alignment, printed headers and footers) describe how a viewer shows the page, not the image,
-and are skipped. <code>ReaderOptions.ReadMetadata = false</code> skips the metadata too. A damaged text chunk throws
+and a load skips them; <code>DjVuBook</code> reads the hyperlinks. <code>ReaderOptions.ReadMetadata = false</code> skips the metadata too. A damaged text chunk throws
 <code>CorruptDataException</code> when strict and keeps what read when lenient; damaged annotations warn (<code>DjVu.AnnotationsDamaged</code>).</p>
 <h2 id="layers">Layers</h2>
 <p><code>DjVuReaderOptions.Layer</code> loads one layer of a page instead of the whole: <code>Mask</code> (the text, black on white, as <code>Gray8</code>),
@@ -213,6 +213,51 @@ resolution is in the page: a background stored at a third of the page's size is 
 using Raster mask = Raster.Load(&quot;magazine.djvu&quot;, context, new DjVuReaderOptions { Layer = DjVuLayer.Mask });
 using Raster background = Raster.Load(&quot;magazine.djvu&quot;, context, new DjVuReaderOptions { Layer = DjVuLayer.Background });
 background.Save(&quot;background.png&quot;);
+</code></pre><h2 id="pages-as-parts">Pages as parts</h2>
+<p><code>DjVuBook</code> reads a document as DjVu stores it, for a converter that keeps its layers (to PDF, with the text as JBIG2 symbols
+and the background as it was coded, say) rather than painting each page. <code>DjVuBook.Open</code> takes a path, a stream or bytes and
+reads the directory and the bookmarks (<code>DjVuBookmark</code>: title, URL, the page it goes to and the bookmarks under it), and
+<code>ReadPage</code> decodes one page into a <code>DjVuPage</code>:</p>
+<ul>
+<li>its size, resolution, gamma, rotation and directory id and title;</li>
+<li>the mask as <code>DjVuShape</code>s (packed rows, 1 for black, each cropped to its black pixels) and <code>DjVuBlit</code>s: a shape, its top
+left corner from the page's top left, and its FGbz palette entry. A shared dictionary (Djbz, through INCL) is a
+<code>DjVuSharedShapes</code> that every page drawing from it gets as the same object, and blits number its shapes first. An MMR mask
+is one shape the size of the page;</li>
+<li>the FGbz palette (<code>Rgb8</code>), and the background and foreground as <code>DjVuLayerImage</code>s at their stored size, with their
+subsampling; a JPEG or JPEG 2000 layer also keeps its own bytes;</li>
+<li>the hidden text (<code>OcrResult</code>, on the page as stored), the metadata, and the hyperlinks and highlighted areas as <code>DjVuLink</code>s,
+their areas (<code>DjVuLinkShape</code>) in pixels from the top left and the page a <code>#</code> link goes to resolved.</li>
+</ul>
+<p>Painting the background, then each blit's shape in its colour (its palette entry, the foreground's colour under it, or
+black), then the gamma correction gives the page <code>Raster.Load</code> gives, bit for bit: every page of the test corpus is checked
+that way. The links, bookmarks and page titles match <code>djvused print-ant</code>, <code>print-outline</code> and <code>ls</code>.</p>
+<pre><code class="lang-csharp">// DjVuBook reads a document as its parts, for a converter that keeps DjVu's layers: the bookmarks, then per page the
+// JB2 shapes and where each is drawn, the colour layers at their stored size, the hidden text and the hyperlinks.
+using DjVuBook book = DjVuBook.Open(&quot;linked.djvu&quot;, EgamiContext.Default.WithDjVu());
+foreach (DjVuBookmark bookmark in book.Bookmarks)
+{
+    Console.WriteLine($&quot;{bookmark.Title} → page {bookmark.Page + 1}, {bookmark.Children.Count} below&quot;);
+}
+
+using DjVuPage page = book.ReadPage(0);
+Console.WriteLine($&quot;{page.Width}×{page.Height} at {page.Resolution} dpi: {page.Blits.Count} blits of {page.Shapes.Count} shapes&quot;);
+foreach (DjVuBlit blit in page.Blits.Take(3))
+{
+    DjVuShape shape = page.ShapeOf(blit);
+    Console.WriteLine($&quot;{shape.Width}×{shape.Height} shape at ({blit.X}, {blit.Y}), colour {blit.Color}&quot;);
+}
+
+if (page.Background is DjVuLayerImage background)
+{
+    // An IW44 layer decoded at its own size; a JPEG or JPEG 2000 layer also keeps its bytes for a PDF to hold as they are.
+    Console.WriteLine($&quot;background {background.Image.Width}×{background.Image.Height} ({background.Coding}), 1/{background.Subsampling}&quot;);
+}
+
+foreach (DjVuLink link in page.Links)
+{
+    Console.WriteLine($&quot;{link.Shape} {link.Bounds} → {link.Url} (page {link.Page})&quot;);
+}
 </code></pre><h2 id="smaller-pages-and-thumbnails">Smaller pages and thumbnails</h2>
 <p>With <code>ReaderOptions.MinimumSize</code> the page is painted at the largest power-of-two reduction (up to 16) that keeps it at least
 that size: the IW44 layers stop their inverse wavelet that many steps short, and each output pixel mixes the foreground and

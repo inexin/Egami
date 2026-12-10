@@ -7945,6 +7945,48 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuBlit.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuBlit.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuBlit",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuBlit.yml\" sourcestartlinenumber=\"1\">Where a page draws a shape.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuBook.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuBook.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuBook",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuBook.yml\" sourcestartlinenumber=\"1\">A DjVu document read as its parts rather than as pictures: each page's JB2 shapes and where they are drawn, its colour\nlayers at the resolution they are stored at (with a JPEG or JPEG 2000 layer's own bytes), its hidden text, hyperlinks and\nmetadata, and the document's bookmarks and page titles. A converter that keeps DjVu's layers (to PDF, say) reads it here;\nto show a page, load it with <xref href=\"Egami.Raster.Load(System.String%2cEgami.EgamiContext%2cEgami.Formats.ReaderOptions)\" data-throw-if-not-resolved=\"false\"></xref> instead.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuBookmark.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuBookmark.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuBookmark",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuBookmark.yml\" sourcestartlinenumber=\"1\">A bookmark of a DjVu document's outline.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuDetails.yml",
       "output": {
         ".html": {
@@ -7987,6 +8029,62 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuLayerImage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuLayerImage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuLayerImage",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuLayerImage.yml\" sourcestartlinenumber=\"1\">A page's background or foreground at the resolution it is stored at.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuLink.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuLink.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuLink",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuLink.yml\" sourcestartlinenumber=\"1\">A hyperlink or highlighted area of a page (a maparea annotation, DjVu v3 specification 8.3.4.2).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuLinkShape.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuLinkShape.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuLinkShape",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuLinkShape.yml\" sourcestartlinenumber=\"1\">The shape of a <xref href=\"Egami.Formats.Extended.DjVu.DjVuLink\" data-throw-if-not-resolved=\"false\"></xref>'s area.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuPage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuPage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuPage",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuPage.yml\" sourcestartlinenumber=\"1\">One page of a <xref href=\"Egami.Formats.Extended.DjVu.DjVuBook\" data-throw-if-not-resolved=\"false\"></xref> in its parts. The page is the background (white without one), with every blit's shape\ndrawn over it in its colour: the colour of the blit's palette entry, or the foreground image's colour under it, or black.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.yml",
       "output": {
         ".html": {
@@ -7998,6 +8096,34 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.DjVu.DjVuReaderOptions",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuReaderOptions.yml\" sourcestartlinenumber=\"1\">Options for reading DjVu.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuShape.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuShape.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuShape",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuShape.yml\" sourcestartlinenumber=\"1\">A JB2 shape: a bilevel bitmap of packed rows, most significant bit first, 1 for black, each padded to whole bytes. A library\nshape with no black pixel at all is 0 by 0, and no blit draws it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.DjVu.DjVuSharedShapes.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.DjVu.DjVuSharedShapes.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.DjVu.DjVuSharedShapes",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.DjVu.DjVuSharedShapes.yml\" sourcestartlinenumber=\"1\">A shared JB2 shape dictionary (a Djbz chunk), which several pages draw from: the shapes of any dictionary it builds on\nfirst, then its own.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -9611,6 +9737,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Jbig2.Jbig2Encoder.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Jbig2.Jbig2Encoder.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Jbig2.Jbig2Encoder",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Jbig2.Jbig2Encoder.yml\" sourcestartlinenumber=\"1\">Writes JBIG2 (ITU-T T.88): lossless bi-level pages, coded pixel by pixel (a generic region: template 0 with typical\nprediction, arithmetic coded) or as symbols the caller has already grouped (a symbol dictionary and a text region). Pages\ncome out in the embedded form a PDF's JBIG2Decode stream holds, with an optional globals stream for symbols several pages\nshare, or as a standalone .jb2 file. Everything written decodes with <xref href=\"Egami.Formats.Jbig2.Jbig2Format\" data-throw-if-not-resolved=\"false\"></xref> to the pixels given.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Jbig2.Jbig2Format.yml",
       "output": {
         ".html": {
@@ -9653,6 +9793,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Jbig2.Jbig2Page.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Jbig2.Jbig2Page.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Jbig2.Jbig2Page",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Jbig2.Jbig2Page.yml\" sourcestartlinenumber=\"1\">A page for <xref href=\"Egami.Formats.Jbig2.Jbig2Encoder\" data-throw-if-not-resolved=\"false\"></xref>: a bitmap coded pixel by pixel (a generic region), symbols drawn at their places (a\nsymbol dictionary and a text region), or both, the symbols drawn over the bitmap. Black wins where they meet.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Jbig2.Jbig2Placement.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Jbig2.Jbig2Placement.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Jbig2.Jbig2Placement",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Jbig2.Jbig2Placement.yml\" sourcestartlinenumber=\"1\">Where a page draws a symbol: the symbol's index and the page pixel its top left corner lands on.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Jbig2.Jbig2ReaderOptions.yml",
       "output": {
         ".html": {
@@ -9678,6 +9846,20 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Jbig2.Jbig2RegionKinds",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Jbig2.Jbig2RegionKinds.yml\" sourcestartlinenumber=\"1\">The kinds of region a JBIG2 page is made of.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Jbig2.Jbig2Symbol.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Jbig2.Jbig2Symbol.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Jbig2.Jbig2Symbol",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Jbig2.Jbig2Symbol.yml\" sourcestartlinenumber=\"1\">A symbol for <xref href=\"Egami.Formats.Jbig2.Jbig2Encoder\" data-throw-if-not-resolved=\"false\"></xref>: a small bi-level bitmap a page draws one or more times, as a glyph of scanned text\nis. Its rows are packed, most significant bit first, 1 for black, each padded to whole bytes; padding bits are ignored.</p>\n"
     },
     {
       "type": "ManagedReference",
