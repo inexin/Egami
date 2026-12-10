@@ -13,9 +13,21 @@ namespace Egami.Fonts.Layout;
 /// Every character's advance from the paragraph's shaping, and the spacing after it, as prefix sums, so a line's width is a
 /// subtraction until a break falls where shaping must be redone.
 /// </summary>
-internal sealed class AdvanceTable
+internal class AdvanceTable
 {
-    public AdvanceTable(RichText text, ResolvedStyle[] styles, ParagraphRun[] runs, CombineTable? combine = null, ParagraphStyle? paragraph = null)
+    /// <summary>Measures a paragraph's text: with East Asian spacing, in a table that also keeps its lead and autospace.</summary>
+    public static AdvanceTable Create(RichText text, ResolvedStyle[] styles, ParagraphRun[] runs, CombineTable? combine, ParagraphStyle paragraph)
+    {
+        if (!EastAsianSpacing.AppliesTo(paragraph))
+        {
+            return new AdvanceTable(text, styles, runs, combine);
+        }
+
+        int n = text.Text.Length;
+        return new EastAsianAdvanceTable(text, styles, runs, combine, paragraph, new float[n], paragraph.Autospace != TextAutospace.None ? new float[n] : null);
+    }
+
+    public AdvanceTable(RichText text, ResolvedStyle[] styles, ParagraphRun[] runs, CombineTable? combine = null, ParagraphStyle? paragraph = null, float[]? lead = null, float[]? autospace = null)
     {
         string s = text.Text;
         int n = s.Length;
@@ -73,17 +85,13 @@ internal sealed class AdvanceTable
             spacing[cluster.Start] = extra;
         }
 
-        float[]? lead = null;
-        if (paragraph is not null && EastAsianSpacing.AppliesTo(paragraph))
+        if (paragraph is not null && lead is not null)
         {
             // East Asian spacing: punctuation trimmed where it meets more, autospace and the character grid.
-            lead = new float[n];
-            Autospace = paragraph.Autospace != TextAutospace.None ? new float[n] : null;
-            EastAsianSpacing.Apply(s, paragraph, styles, text, RunOf, runs, advance, spacing, lead, Autospace);
+            EastAsianSpacing.Apply(s, paragraph, styles, text, RunOf, runs, advance, spacing, lead, autospace);
         }
 
         Spacing = spacing;
-        Lead = lead;
         Prefix = new float[n + 1];
         for (int i = 0; i < n; i++)
         {
@@ -145,11 +153,11 @@ internal sealed class AdvanceTable
 
     /// <summary>The space before the cluster starting at each index (negative where punctuation is trimmed), or null for
     /// none: only East Asian spacing sets it.</summary>
-    public float[]? Lead { get; }
+    public float[]? Lead => (this as EastAsianAdvanceTable)?.LeadSpace;
 
     /// <summary>The autospace inside <see cref="Spacing"/> after each index, which a line's end drops, or null when autospace is
     /// off.</summary>
-    public float[]? Autospace { get; }
+    public float[]? Autospace => (this as EastAsianAdvanceTable)?.AutospaceAfter;
 
     /// <summary>The space before the cluster at an index.</summary>
     public float LeadAt(int i) => Lead is null ? 0 : Lead[i];
@@ -174,6 +182,17 @@ internal sealed class AdvanceTable
 }
 
 /// <summary>A line decided but not yet placed: its text range and its runs in visual order with relative positions.</summary>
+/// <summary>An advance table with East Asian spacing: a subclass, so paragraphs without it carry no fields for it.</summary>
+internal sealed class EastAsianAdvanceTable(RichText text, ResolvedStyle[] styles, ParagraphRun[] runs, CombineTable? combine, ParagraphStyle paragraph, float[] lead, float[]? autospace)
+    : AdvanceTable(text, styles, runs, combine, paragraph, lead, autospace)
+{
+    /// <summary>The space before each cluster.</summary>
+    public float[] LeadSpace { get; } = lead;
+
+    /// <summary>The autospace after each cluster, or null when autospace is off.</summary>
+    public float[]? AutospaceAfter { get; } = autospace;
+}
+
 internal sealed class LineDraft
 {
     public required int Start { get; init; }
@@ -273,7 +292,7 @@ internal sealed partial class LineBuilder
     private float _width = float.PositiveInfinity;
 
     /// <summary>Whether East Asian spacing changes lines at their edges (<see cref="EastAsianSpacing.AtEdges"/>).</summary>
-    private readonly bool _edges;
+    private bool Edges => EastAsianSpacing.AtEdges(_paragraph.Style);
 
     public LineBuilder(Paragraph paragraph)
     {
@@ -281,7 +300,6 @@ internal sealed partial class LineBuilder
         _text = paragraph.Text;
         _m = paragraph.Measures;
         _ruby = paragraph.Ruby;
-        _edges = EastAsianSpacing.AtEdges(paragraph.Style);
         if (paragraph.Style.SpaceShrink > 0)
         {
             // The sums of shrinkable spaces ride on the lazy state, so paragraphs without shrinking keep it as small as before.
@@ -419,7 +437,7 @@ internal sealed partial class LineBuilder
     /// </summary>
     private float EdgeTrim(int start, int contentEnd)
     {
-        if (!_edges || contentEnd <= start)
+        if (!Edges || contentEnd <= start)
         {
             return 0;
         }
@@ -448,7 +466,7 @@ internal sealed partial class LineBuilder
     private float EndTrim(int start, int contentEnd, TextSpacingTrim flag)
     {
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
-        if (!_edges || (trim & flag) == 0 || (trim & TextSpacingTrim.TrimAll) != 0 || contentEnd <= start)
+        if (!Edges || (trim & flag) == 0 || (trim & TextSpacingTrim.TrimAll) != 0 || contentEnd <= start)
         {
             return 0;
         }
@@ -1327,7 +1345,7 @@ internal sealed partial class LineBuilder
         float pen = 0;
         AddSegment(pieces, boxes, rubies, start, end, levels, hyphen, ref pen, start, contentEnd, paragraphLevel);
         float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
-        if (_edges && contentEnd > start)
+        if (Edges && contentEnd > start)
         {
             content -= TrimEdges(pieces, start, contentEnd, hyphen ? 0 : EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd), content);
         }

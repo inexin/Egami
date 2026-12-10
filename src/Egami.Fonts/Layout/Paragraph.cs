@@ -298,7 +298,7 @@ public sealed class Paragraph
         (Font, GlyphBuffer)[]? ellipses = !string.IsNullOrEmpty(style.Ellipsis) && (style.MaxLines is not null || style.MaxHeight is not null) && styles.All(st => st.Primary is not null)
             ? [.. styles.Select(st => Itemizer.ShapeAlone(style.Ellipsis, st, style.Fallback, fonts))]
             : null;
-        AdvanceTable measures = new(text, styles, runs, combine, style);
+        AdvanceTable measures = AdvanceTable.Create(text, styles, runs, combine, style);
         EmphasisTable? emphasis = EmphasisTable.Create(style, styles, spanStyles, fonts);
         RubyTable? ruby = null;
         if (text.Ruby.Count > 0)
