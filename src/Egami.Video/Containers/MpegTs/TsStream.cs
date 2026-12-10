@@ -96,7 +96,7 @@ internal sealed class TsStream(int pid, TsCodec codec, string? language, int tra
     public bool Waiting { get; set; } = true;
 
     // The PES header being read: 9 bytes, then PES_header_data_length more (2.4.3.6).
-    public byte[] Header { get; } = new byte[9 + 255];
+    public byte[] Header { get; private set; } = new byte[9 + 255];
 
     public bool InHeader { get; set; }
 
@@ -237,7 +237,11 @@ internal sealed class TsStream(int pid, TsCodec codec, string? language, int tra
     public TsStream Clone()
     {
         TsStream copy = (TsStream)MemberwiseClone();
+        // Everything the parser writes into in place: the copy owns its own.
         copy.Data = (byte[])Data.Clone();
+        copy.Header = (byte[])Header.Clone();
+        copy.PesClock = PesClock.Mapping is null ? PesClock : TsClock.Copy(PesClock);
+        copy.UnitClock = UnitClock.Mapping is null ? UnitClock : TsClock.Copy(UnitClock);
         copy._anchors = [.. _anchors];
         return copy;
     }

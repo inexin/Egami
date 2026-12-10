@@ -127,16 +127,76 @@ public class AsyncPacketTests
     [MemberData(nameof(Files))]
     public async Task ACancelledSeekAsyncKeepsTheReadPosition(string clip)
     {
-        CancellationToken token = TestContext.Current.CancellationToken;
         byte[] file = File.ReadAllBytes(Corpus.PathOf(clip));
-        if (ReadSync(file, seekable: true) is not { Error: null } all || all.Packets.Count < 2)
+        if (ReadSync(file, seekable: true) is { Error: null } all && all.Packets.Count >= 2)
         {
-            return;
+            await AssertACancelledSeekKeepsThePosition(file, clip, all.Packets, Math.Min(3, all.Packets.Count / 2));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACancelledSeekAsyncKeepsATransportStreamMidPesHeader(bool jump)
+    {
+        // Every audio PES header split across two transport packets after its first PTS bytes, with the start of a video PES packet between the halves,
+        // which gives a video packet: reading stops with the audio header half gathered. Twice over, the second time with the
+        // timestamps jumping back.
+        byte[] file = SplitPesHeaders(File.ReadAllBytes(Corpus.PathOf("mpegts/h264-aac.ts")), pid: 257, other: 256, keep: 12);
+        if (jump)
+        {
+            file = [.. file, .. file];
         }
 
-        // Where a seek lands, read without cancelling.
-        int before = Math.Min(3, all.Packets.Count / 2);
-        List<PacketSummary> rest = all.Packets[before..];
+        Expected all = ReadSync(file, seekable: true)!;
+        Assert.Null(all.Error);
+        for (int before = 20; before <= 60; before++)
+        {
+            await AssertACancelledSeekKeepsThePosition(file, $"split{(jump ? ", jumping" : "")}", all.Packets, before);
+        }
+    }
+
+    [Fact]
+    public void ACopiedTransportStreamOwnsWhatTheParserWritesInPlace()
+    {
+        // A seek's saved state is a copy of each stream: nothing the parser writes into in place may be shared with it.
+        Egami.Video.Containers.MpegTs.TsClock clock = new(2);
+        Egami.Video.Containers.MpegTs.TsStream stream = new(256, Egami.Video.Containers.MpegTs.TsCodec.H264, null, 1, 0)
+        {
+            PesClock = clock.NewState(),
+            UnitClock = clock.NewState(),
+        };
+        stream.Append([1, 2, 3]);
+        stream.Header[0] = 7;
+        stream.AddAnchor(5, 6, clock.Save());
+
+        Egami.Video.Containers.MpegTs.TsStream copy = stream.Clone();
+        Assert.NotSame(stream.Data, copy.Data);
+        Assert.NotSame(stream.Header, copy.Header);
+        Assert.NotSame(stream.PesClock.Mapping, copy.PesClock.Mapping);
+        Assert.NotSame(stream.PesClock.StreamLast, copy.PesClock.StreamLast);
+        Assert.NotSame(stream.PesClock.Has, copy.PesClock.Has);
+        Assert.NotSame(stream.UnitClock.Mapping, copy.UnitClock.Mapping);
+        Assert.NotSame(stream.UnitClock.StreamLast, copy.UnitClock.StreamLast);
+        Assert.NotSame(stream.UnitClock.Has, copy.UnitClock.Has);
+
+        stream.Header[0] = 9;
+        stream.PesClock.Mapping[0] = 3;
+        stream.Drop();
+        Assert.Equal(7, copy.Header[0]);
+        Assert.Equal(0, copy.PesClock.Mapping[0]);
+        Assert.True(copy.TakeAnchor(int.MaxValue, out long time, out _, out _));
+        Assert.Equal(5, time);
+    }
+
+    /// <summary>
+    /// Reads <paramref name="before"/> packets, then cancels a seek inside its n-th fetch, for growing n until the seek finishes
+    /// first: the packets read on, either way, must be those that came without the seek, and a later seek must still work.
+    /// </summary>
+    private static async Task AssertACancelledSeekKeepsThePosition(byte[] file, string name, List<PacketSummary> all, int before)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        List<PacketSummary> rest = all[before..];
         MediaTime target;
         (List<PacketSummary> Packets, Type? Error) sought;
         using (IDemuxer sync = MediaFile.OpenDemuxer(new MemoryStream(file)))
@@ -159,13 +219,13 @@ public class AsyncPacketTests
             return;
         }
 
-        // Cancel inside the n-th fetch, for growing n, until the seek finishes first. A small window makes many fetches.
+        // A small window makes many fetches.
         int previous = 0;
         for (int reads = 0; ; (previous, reads) = (reads, reads + Math.Max(1, previous)))
         {
             TestStream stream = new(file, seekable: true, maxRead: int.MaxValue);
             await using IDemuxer demuxer = MediaFile.OpenDemuxer(stream, MediaContext.Default with { ReadAheadBytes = 4 << 10 });
-            Assert.Equal(all.Packets[..before], Drain(demuxer, before));
+            Assert.Equal(all[..before], Drain(demuxer, before));
             using CancellationTokenSource cancel = new();
             stream.CancelAfterReads(cancel, reads);
             bool cancelled = false;
@@ -187,13 +247,81 @@ public class AsyncPacketTests
                 break;
             }
 
-            // The next packets are those that came without the seek, read either way.
             List<PacketSummary> after = reads % 2 == 0 ? await DrainAsync(demuxer, int.MaxValue, token) : Drain(demuxer, int.MaxValue);
-            Assert.True(rest.SequenceEqual(after), $"{clip}: cancelled in fetch {reads}, first difference at {FirstDifference(rest, after)} of {rest.Count}");
-
-            // And a later seek still works.
+            Assert.True(rest.SequenceEqual(after), $"{name}: {before} read, cancelled in fetch {reads}, first difference at {FirstDifference(rest, after)} of {rest.Count}");
             await demuxer.SeekAsync(target, cancellationToken: token);
-            Assert.True(sought.Packets.SequenceEqual(await DrainAsync(demuxer, 5, token)), $"{clip}: the seek after one cancelled in fetch {reads} differs");
+            Assert.True(sought.Packets.SequenceEqual(await DrainAsync(demuxer, 5, token)), $"{name}: the seek after one cancelled in fetch {reads} differs");
+        }
+    }
+
+    /// <summary>
+    /// Rewrites a transport stream so each PES packet of <paramref name="pid"/> starts with a transport packet holding only its first
+    /// <paramref name="keep"/> bytes; the rest, and the packets of <paramref name="pid"/> after it, follow once a PES packet of
+    /// <paramref name="other"/> has started, which gives that stream's frames before the header is whole.
+    /// </summary>
+    private static byte[] SplitPesHeaders(byte[] ts, int pid, int other, int keep)
+    {
+        List<byte[]> output = [];
+        List<byte[]> held = [];
+        int continuity = 0;
+        for (int i = 0; i + 188 <= ts.Length; i += 188)
+        {
+            byte[] p = ts[i..(i + 188)];
+            int packetPid = ((p[1] & 0x1F) << 8) | p[2];
+            if (packetPid != pid)
+            {
+                output.Add(p);
+                if (packetPid == other && (p[1] & 0x40) != 0 && held.Count > 0)
+                {
+                    output.AddRange(held);
+                    held.Clear();
+                }
+
+                continue;
+            }
+
+            List<byte[]> into = held.Count > 0 ? held : output;
+            int payloadStart = (p[3] & 0x20) != 0 ? 5 + p[4] : 4;
+            byte[] adaptation = (p[3] & 0x20) != 0 && p[4] > 0 ? p[5..(5 + p[4])] : [];
+            byte[] payload = (p[3] & 0x10) != 0 ? p[payloadStart..] : [];
+            bool unitStart = (p[1] & 0x40) != 0;
+            if (!unitStart || payload.Length <= keep || held.Count > 0)
+            {
+                into.Add(payload.Length == 0 ? p : Packet(p, adaptation, payload, unitStart, ref continuity));
+                continue;
+            }
+
+            output.Add(Packet(p, adaptation, payload[..keep], unitStart: true, ref continuity));
+            held.Add(Packet(p, [], payload[keep..], unitStart: false, ref continuity));
+        }
+
+        output.AddRange(held);
+        return [.. output.SelectMany(p => p)];
+
+        static byte[] Packet(byte[] original, byte[] adaptation, byte[] payload, bool unitStart, ref int continuity)
+        {
+            byte[] p = new byte[188];
+            p[0] = 0x47;
+            p[1] = (byte)((original[1] & 0xBF) | (unitStart ? 0x40 : 0));
+            p[2] = original[2];
+            p[3] = (byte)((original[3] & 0xC0) | 0x30 | (continuity++ & 0x0F));
+            int field = 184 - payload.Length;
+            p[4] = (byte)(field - 1);
+            if (field > 1)
+            {
+                p.AsSpan(5, field - 1).Fill(0xFF);
+                if (adaptation.Length > 0)
+                {
+                    adaptation.CopyTo(p.AsSpan(5));
+                }
+                else
+                {
+                    p[5] = 0;
+                }
+            }
+
+            payload.CopyTo(p.AsSpan(4 + field));
+            return p;
         }
     }
 
