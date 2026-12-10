@@ -1058,6 +1058,8 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
 
 ## Egami.Video 1.4.0 (unreleased)
 
+- Egami.Video now needs Egami 1.6.0 or later, for `YuvRaster.ToneMap`, which `MediaFile.Transcode` uses for HDR input, and
+  Egami.Video.Hevc needs Egami.Heic 1.6.0, since Egami.Heic 1.4.0 pins Egami 1.4.0 exactly.
 - `MediaFile.Transcode(Stream, IReadOnlyList<TranscodeOutput>, ...)` and `TranscodeAsync` read a video once and write several
   outputs from one decode. `TranscodeOutput.Video` writes a codec and container at a size fitted inside `MaxWidth` and
   `MaxHeight`, and `TranscodeOutput.Still` writes a poster image. Each frame is tone mapped and turned at most once and scaled

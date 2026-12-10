@@ -36,7 +36,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseReleasedDependencies)' == 'true'">
-    <PackageReference Include="Egami.Heic" VersionOverride="1.4.0" />
+    <PackageReference Include="Egami.Heic" VersionOverride="1.6.0" />
   </ItemGroup>
 
   <!-- The released Egami.Heic has no frame threads in HevcStreamDecoder: the package built against it decodes without them. -->
