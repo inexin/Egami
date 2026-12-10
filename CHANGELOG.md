@@ -5,6 +5,14 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: Cloud Optimized GeoTIFF writing. `TiffWriterOptions.CloudOptimized` writes GDAL's COG layout: 512-pixel tiles,
+  overviews in the main IFD chain (`OverviewFilter`, Bicubic by default; `OverviewCount`, by default until one tile holds the
+  smallest), every IFD before the data, the smallest overview's tiles first, and GDAL's structural metadata with each tile's
+  size before it and its last 4 bytes after it. The geo reference goes in the full image's IFD only. Overviews are made as rows
+  arrive, so Save, SaveAsync, row encoders and `TiffImage.WriteBands` all write COGs, BigTIFF when the file passes 4 GB.
+  `TiffImage.CheckCloudOptimized` checks a file's layout as GDAL's validator does (`CloudOptimizedCheck`), and
+  `TiffDetails.IsCloudOptimized` says whether a loaded file is one.
+
 - Egami: JBIG2 writing. `Jbig2Encoder` codes bilevel pages losslessly with the MQ arithmetic coder: `Encode(rows, width,
   height)` as one generic region (template 0, typical prediction), 30 to 45 % smaller than CCITT Group 4 on scanned text;
   `Encode(Jbig2Page, shared)` as a symbol dictionary and a text region from `Jbig2Symbol`s and `Jbig2Placement`s the caller

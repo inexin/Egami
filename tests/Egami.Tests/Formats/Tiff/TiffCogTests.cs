@@ -1,0 +1,567 @@
+using System.Buffers.Binary;
+using System.Text;
+
+using Egami.Formats;
+using Egami.Formats.Tiff;
+using Egami.Metadata;
+using Egami.Operations;
+using Egami.Pixels;
+
+namespace Egami.Tests.Formats.Tiff;
+
+/// <summary>Cloud Optimized GeoTIFF writing: GDAL's COG layout, overviews made as rows arrive, and the layout check.</summary>
+public class TiffCogTests
+{
+    private static readonly TiffWriterOptions Cog = new() { CloudOptimized = true, TileSize = 64 };
+
+    private static Raster<TPixel> Pattern<TPixel>(int width, int height, Func<int, int, TPixel> pixel)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> raster = Raster.Create<TPixel>(width, height);
+        for (int y = 0; y < height; y++)
+        {
+            Span<TPixel> row = raster.Row(y);
+            for (int x = 0; x < width; x++)
+            {
+                row[x] = pixel(x, y);
+            }
+        }
+
+        return raster;
+    }
+
+    private static byte[] Save(Raster raster, TiffWriterOptions options)
+    {
+        using MemoryStream file = new();
+        raster.Save(file, TiffFormat.Info, options);
+        return file.ToArray();
+    }
+
+    private static Raster<Rgb8> Rgb(int width, int height) => Pattern(width, height, (x, y) => new Rgb8((byte)(x * 7 + y), (byte)(y * 3), (byte)((x ^ y) * 5)));
+
+    [Fact]
+    public void Rgb8RoundTripsExactlyWithItsOverviews()
+    {
+        using Raster<Rgb8> source = Rgb(300, 200);
+        byte[] file = Save(source, Cog);
+        using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(loaded));
+        Assert.True(((TiffDetails)loaded.Metadata.FormatDetails!).IsCloudOptimized);
+
+        // 300 × 200 in 64-pixel tiles: 150 × 100, 75 × 50, 38 × 25, the last the first to fit one tile.
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal([(300, 200), (150, 100), (75, 50), (38, 25)], pages.Select(p => (p.Width, p.Height)));
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
+        Assert.True(check.IsCloudOptimized, string.Join("; ", check.Errors));
+        Assert.Empty(check.Warnings);
+    }
+
+    [Fact]
+    public void OverviewsAreAResizeOfTheLevelAbove()
+    {
+        // Straight alpha weighs the colors as Resize does: a transparent pixel's color does not bleed into its neighbors.
+        using Raster<Rgba8> source = Pattern(130, 90, (x, y) => (x / 9 + y / 7) % 3 == 0 ? new Rgba8(255, 0, 0, 0) : new Rgba8((byte)(x * 2), (byte)(y * 2), 90, (byte)(128 + (x % 2) * 127)));
+        byte[] file = Save(source, Cog);
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(pages[0]));
+        using Raster resized = source.Derive(x => x.Resize(65, 45, ResampleFilter.Bicubic), TestContext.Current.CancellationToken);
+        AssertClose(resized, pages[1], 1);
+    }
+
+    [Fact]
+    public void TheOverviewFilterIsUsed()
+    {
+        using Raster<Gray8> source = Pattern(100, 80, (x, y) => new Gray8((byte)((x * 13 + y * 7) % 256)));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewFilter = ResampleFilter.Box });
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        using Raster resized = source.Derive(x => x.Resize(50, 40, ResampleFilter.Box), TestContext.Current.CancellationToken);
+        AssertClose(resized, pages[1], 1);
+    }
+
+    /// <summary>
+    /// Asserts two images agree within <paramref name="tolerance"/> in alpha and in each color weighed by its alpha, where a
+    /// nearly transparent pixel's straight color may differ by more.
+    /// </summary>
+    private static void AssertClose(Raster expected, Raster actual, int tolerance)
+    {
+        using Raster<Rgba8> e = expected.As<Rgba8>();
+        using Raster<Rgba8> a = actual.As<Rgba8>();
+        Assert.Equal((e.Width, e.Height), (a.Width, a.Height));
+        for (int y = 0; y < e.Height; y++)
+        {
+            for (int x = 0; x < e.Width; x++)
+            {
+                Rgba8 p = e.Row(y)[x];
+                Rgba8 q = a.Row(y)[x];
+                Assert.True(Math.Abs(p.A - q.A) <= tolerance, $"Alpha at ({x}, {y}): {p.A} and {q.A}.");
+                Assert.True(Math.Abs((p.R * p.A) - (q.R * q.A)) <= (tolerance + 1) * 255, $"Red at ({x}, {y}): {p} and {q}.");
+                Assert.True(Math.Abs((p.G * p.A) - (q.G * q.A)) <= (tolerance + 1) * 255, $"Green at ({x}, {y}): {p} and {q}.");
+                Assert.True(Math.Abs((p.B * p.A) - (q.B * q.A)) <= (tolerance + 1) * 255, $"Blue at ({x}, {y}): {p} and {q}.");
+            }
+        }
+    }
+
+    [Fact]
+    public void Gray16RoundTripsExactly()
+    {
+        using Raster<Gray16> source = Pattern(200, 150, (x, y) => new Gray16((ushort)(x * 311 + y * 101)));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Compression = TiffCompression.Zstd });
+        using Raster<Gray16> loaded = Raster.Load<Gray16>(file);
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(loaded));
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.All(pages, p => Assert.IsType<Raster<Gray16>>(p));
+    }
+
+    [Fact]
+    public void ElevationKeepsItsGeoReferenceAndValuesOutsideZeroToOne()
+    {
+        using Raster<GrayF32> dem = Pattern(160, 140, (x, y) => new GrayF32(x == 5 && y == 5 ? -9999f : 1200f + x * 0.5f - y * 0.25f));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+        dem.Metadata.GeoReference.NoData = -9999;
+        byte[] file = Save(dem, Cog);
+        using Raster<GrayF32> loaded = Raster.Load<GrayF32>(file);
+        Assert.Equal(TiffReference.Bytes(dem), TiffReference.Bytes(loaded));
+        GeoReference geo = loaded.Metadata.GeoReference!;
+        Assert.Equal(new GeoTransform(500000, 6600000, 30, -30), geo.Transform);
+        Assert.Equal(-9999, geo.NoData);
+        Assert.Equal(32633, geo.Crs.ProjectedCrs);
+
+        // The overview has no geo tags of its own; its reference is the full image's, scaled. Elevations stay elevations.
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(new GeoTransform(500000, 6600000, 60, -60), pages[1].Metadata.GeoReference!.Transform);
+        float far = ((Raster<GrayF32>)pages[1]).Row(60)[70].L;
+        Assert.InRange(far, 1200f + (140 * 0.5f) - (120 * 0.25f) - 1, 1200f + (141 * 0.5f) - (120 * 0.25f) + 1);
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Contains(GeoKeyDirectory, view.Ifds[0].Tags.Keys);
+        Assert.Contains(GdalNoData, view.Ifds[0].Tags.Keys);
+        Assert.All(view.Ifds.Skip(1), ifd => Assert.DoesNotContain(ifd.Tags.Keys, t => t is >= 33550 and <= 34737 or GdalNoData or 42112));
+    }
+
+    private const int GeoKeyDirectory = 34735;
+    private const int GdalNoData = 42113;
+
+    [Fact]
+    public void PalettePagesPickTheirOverviewPixels()
+    {
+        Rgb8[] colors = [new(200, 10, 10), new(10, 200, 10), new(10, 10, 200), new(240, 240, 0)];
+        using Raster<Rgb8> source = Pattern(150, 100, (x, y) => colors[((x / 5) + (y / 3)) % 4]);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Reduce = true });
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Equal(3, view.Ifds.Count);
+        Assert.All(view.Ifds, ifd => Assert.Equal(3UL, ifd.Value(262)));
+        using RasterList pages = Raster.LoadAll<Rgb8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(pages[0]));
+        foreach (Raster page in pages)
+        {
+            Raster<Rgb8> rgb = (Raster<Rgb8>)page;
+            for (int y = 0; y < rgb.Height; y++)
+            {
+                Assert.All(rgb.Row(y).ToArray(), p => Assert.Contains(p, colors));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(TiffCompression.Deflate)]
+    [InlineData(TiffCompression.CcittGroup4)]
+    public void BilevelPagesStayBilevel(TiffCompression compression)
+    {
+        using Raster<Gray8> source = Pattern(203, 131, (x, y) => new Gray8((byte)(((x / 3) + (y / 2)) % 2 == 0 ? 0 : 255)));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Reduce = true, Compression = compression });
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Equal(3, view.Ifds.Count);
+        Assert.All(view.Ifds, ifd => Assert.Equal(1UL, ifd.Value(258)));
+        using RasterList pages = Raster.LoadAll<Gray8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(pages[0]));
+        Assert.All(pages.Skip(1), p => Assert.All(TiffReference.Bytes(p), b => Assert.True(b is 0 or 255)));
+        Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
+    }
+
+    [Fact]
+    public void BandsWriteAsACog()
+    {
+        Raster<GrayF32>[] bands = [.. Enumerable.Range(0, 3).Select(b => Pattern(170, 90, (x, y) => new GrayF32(b * 1000 - x + y)))];
+        try
+        {
+            using MemoryStream stream = new();
+            TiffImage.WriteBands(stream, bands, TiffBandType.Int16, Cog);
+            byte[] file = stream.ToArray();
+            Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
+            TiffFileView view = TiffFileView.Read(file);
+            Assert.Equal(3, view.Ifds.Count);
+            Assert.All(view.Ifds, ifd => Assert.Equal(3UL, ifd.Value(277)));
+            for (int b = 0; b < 3; b++)
+            {
+                using Raster<GrayF32> band = TiffImage.ReadBand(new MemoryStream(file), b);
+                Assert.Equal(TiffReference.Bytes(bands[b]), TiffReference.Bytes(band));
+            }
+
+            // The overview's band 2 at (40, 20) averages values about 2000 − 81 + 41.
+            using Raster<GrayF32> reduced = TiffImage.ReadBand(new MemoryStream(file), 2, new TiffReaderOptions { IncludeReducedPages = true, Directory = (1, -1) });
+            Assert.InRange(reduced.Row(20)[40].L, 1955, 1965);
+        }
+        finally
+        {
+            foreach (Raster<GrayF32> band in bands)
+            {
+                band.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public void BigTiffOnRequest()
+    {
+        using Raster<Rgb8> source = Rgb(150, 70);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Layout = TiffLayout.Big });
+        Assert.Equal(43, BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(2)));
+        Assert.Equal(200UL, BinaryPrimitives.ReadUInt64LittleEndian(file.AsSpan(8)));
+        using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(loaded));
+        Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
+        Assert.Equal(TiffLayout.Big, ((TiffDetails)loaded.Metadata.FormatDetails!).Layout);
+    }
+
+    [Fact]
+    public void ClassicIsWrittenWhenItFits()
+    {
+        using Raster<Rgb8> source = Rgb(70, 70);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true });
+        Assert.Equal(42, BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(2)));
+        Assert.Equal(192U, BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4)));
+    }
+
+    [Fact]
+    public void AnImageInOneTileHasNoOverviews()
+    {
+        using Raster<Rgb8> source = Rgb(500, 300);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true });
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Single(view.Ifds);
+        Assert.Equal(512UL, view.Ifds[0].Value(322));
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
+        Assert.True(check.IsCloudOptimized);
+        Assert.Empty(check.Warnings);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 2)]
+    [InlineData(5, 6)]
+    [InlineData(12, 10)]
+    public void OverviewCountSetsTheLevels(int count, int ifds)
+    {
+        // 300 × 200 halves to 1 × 1 in 9 steps; halving stops there.
+        using Raster<Rgb8> source = Rgb(300, 200);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewCount = count });
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Equal(ifds, view.Ifds.Count);
+        Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
+    }
+
+    [Theory]
+    [InlineData(TiffCompression.None, true)]
+    [InlineData(TiffCompression.Lzw, true)]
+    [InlineData(TiffCompression.Deflate, true)]
+    [InlineData(TiffCompression.Zstd, true)]
+    [InlineData(TiffCompression.Lzma, true)]
+    [InlineData(TiffCompression.PackBits, true)]
+    [InlineData(TiffCompression.Jpeg, false)]
+    [InlineData(TiffCompression.Webp, false)]
+    [InlineData(TiffCompression.JpegXl, true)]
+    public void EveryCompressionWritesACog(TiffCompression compression, bool exact)
+    {
+        using Raster<Rgb8> source = Rgb(150, 100);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Compression = compression });
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
+        Assert.True(check.IsCloudOptimized, string.Join("; ", check.Errors));
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Equal(3, view.Ifds.Count);
+        Assert.All(view.Ifds, ifd => Assert.Equal((ulong)compression, ifd.Value(259)));
+        using RasterList pages = Raster.LoadAll<Rgb8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal([(150, 100), (75, 50), (38, 25)], pages.Select(p => (p.Width, p.Height)));
+        if (exact)
+        {
+            Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(pages[0]));
+        }
+    }
+
+    [Fact]
+    public void TheLayoutIsGdals()
+    {
+        using Raster<Rgb8> source = Rgb(300, 200);
+        source.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(10, 60, 0.001, -0.001), GeoCrs.FromEpsg(4326));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Compression = TiffCompression.Deflate });
+
+        // The ghost area right after the header, then the full image's IFD.
+        string ghost = Encoding.ASCII.GetString(file, 8, 183);
+        Assert.Equal("GDAL_STRUCTURAL_METADATA_SIZE=000140 bytes\nLAYOUT=IFDS_BEFORE_DATA\nBLOCK_ORDER=ROW_MAJOR\nBLOCK_LEADER=SIZE_AS_UINT4\nBLOCK_TRAILER=LAST_4_BYTES_REPEATED\nKNOWN_INCOMPATIBLE_EDITION=NO\n ", ghost);
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Equal(192, view.Ifds[0].Offset);
+        Assert.Equal(4, view.Ifds.Count);
+        Assert.Equal(0UL, view.Ifds[0].Value(254, 0));
+        Assert.All(view.Ifds.Skip(1), ifd => Assert.Equal(1UL, ifd.Value(254)));
+        Assert.All(view.Ifds.Skip(1), ifd => Assert.False(ifd.Tags.ContainsKey(282)));
+        Assert.True(view.Ifds.Zip(view.Ifds.Skip(1)).All(p => p.First.Offset < p.Second.Offset));
+
+        // Every IFD before the data; the smallest level's tiles first, each level in row order; leaders and trailers.
+        long lastIfd = view.Ifds[^1].Offset;
+        ulong previous = (ulong)lastIfd;
+        for (int l = view.Ifds.Count - 1; l >= 0; l--)
+        {
+            ulong[] offsets = view.Ifds[l].Values(324);
+            ulong[] counts = view.Ifds[l].Values(325);
+            for (int t = 0; t < offsets.Length; t++)
+            {
+                Assert.True(offsets[t] > previous);
+                Assert.Equal(counts[t], BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan((int)offsets[t] - 4)));
+                int end = (int)(offsets[t] + counts[t]);
+                Assert.Equal(file.AsSpan(end - 4, 4).ToArray(), file.AsSpan(end, 4).ToArray());
+                previous = offsets[t] + counts[t] + 4;
+            }
+        }
+
+        Assert.Equal((ulong)file.Length, previous);
+    }
+
+    [Fact]
+    public void StreamedAndUnseekableSavesWriteTheSameFile()
+    {
+        using Raster<Rgba8> source = Pattern(150, 100, (x, y) => new Rgba8((byte)x, (byte)y, 7, (byte)(x + y)));
+        byte[] saved = Save(source, Cog);
+        using MemoryStream forward = new();
+        source.Save(new ForwardOnly(forward), TiffFormat.Info, Cog);
+        Assert.Equal(saved, forward.ToArray());
+
+        using MemoryStream streamed = new();
+        using (RasterEncoder<Rgba8> encoder = RasterEncoder.Create<Rgba8>(streamed, TiffFormat.Info, 150, 100, Cog))
+        {
+            using Raster<Rgba8> band = Raster.Create<Rgba8>(150, 32);
+            for (int y = 0; y < 100; y += 32)
+            {
+                int rows = Math.Min(32, 100 - y);
+                for (int r = 0; r < rows; r++)
+                {
+                    source.Row(y + r).CopyTo(band.Row(r));
+                }
+
+                encoder.WriteRows(band, rows);
+            }
+
+            encoder.Complete();
+        }
+
+        Assert.Equal(saved, streamed.ToArray());
+    }
+
+    [Fact]
+    public async Task SaveAsyncWritesTheSameFile()
+    {
+        using Raster<Rgb8> source = Rgb(150, 100);
+        byte[] saved = Save(source, Cog);
+        using MemoryStream file = new();
+        await source.SaveAsync(file, TiffFormat.Info, Cog, TestContext.Current.CancellationToken);
+        Assert.Equal(saved, file.ToArray());
+    }
+
+    [Fact]
+    public void ParallelCompressionWritesTheSameFile()
+    {
+        using Raster<Rgb8> source = Rgb(300, 200);
+        Assert.Equal(Save(source, Cog), Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, ParallelCompression = true }));
+    }
+
+    [Fact]
+    public void ACogHoldsOneImage()
+    {
+        using Raster<Rgb8> a = Rgb(20, 20);
+        using Raster<Rgb8> b = Rgb(20, 20);
+        using MemoryStream file = new();
+        Assert.Throws<ArgumentException>(() => Raster.SaveAll([a, b], file, TiffFormat.Info, Cog));
+        Assert.Throws<ArgumentException>(() => a.Save(new MemoryStream(), TiffFormat.Info, new TiffWriterOptions { CloudOptimized = true, TileSize = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiffWriterOptions { OverviewCount = -1 });
+    }
+
+    [Fact]
+    public void APlainTiledTiffIsNotACog()
+    {
+        using Raster<Rgb8> source = Rgb(600, 300);
+        byte[] file = Save(source, new TiffWriterOptions { TileSize = 64 });
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
+        Assert.False(check.IsCloudOptimized);
+        Assert.Contains(check.Errors, e => e.Contains("before the data", StringComparison.Ordinal));
+        Assert.Contains(check.Warnings, w => w.Contains("structural metadata", StringComparison.Ordinal));
+        Assert.Contains(check.Warnings, w => w.Contains("no overviews", StringComparison.Ordinal));
+        using Raster loaded = Raster.Load(file);
+        Assert.False(((TiffDetails)loaded.Metadata.FormatDetails!).IsCloudOptimized);
+    }
+
+    [Fact]
+    public void ADamagedTrailerIsFound()
+    {
+        using Raster<Rgb8> source = Rgb(150, 100);
+        byte[] file = Save(source, Cog);
+        TiffFileView view = TiffFileView.Read(file);
+        ulong offset = view.Ifds[0].Values(324)[0];
+        ulong count = view.Ifds[0].Values(325)[0];
+        file[(int)(offset + count)] ^= 0xFF;
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
+        Assert.False(check.IsCloudOptimized);
+        Assert.Contains(check.Errors, e => e.Contains("BLOCK_TRAILER", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AReducedLoadReadsOnlyTheOverview()
+    {
+        // Noise compresses badly, so the bytes read show which tiles were.
+        Random random = new(5);
+        using Raster<Gray8> source = Pattern(1024, 1024, (_, _) => new Gray8((byte)random.Next(256)));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 128 });
+        using RasterList pages = Raster.LoadAll<Gray8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(4, pages.Count);
+
+        CountingStream small = new(file);
+        using Raster<Gray8> reduced = Raster.Load<Gray8>(small, options: new ReaderOptions { MinimumSize = new Size(128, 128) });
+        Assert.Equal(TiffReference.Bytes(pages[3]), TiffReference.Bytes(reduced));
+        Assert.InRange(small.BytesRead, 1, file.Length / 16);
+
+        CountingStream part = new(file);
+        using Raster<Gray8> region = Raster.Load<Gray8>(part, options: new ReaderOptions { Region = new Rect(300, 300, 100, 100) });
+        Assert.True(region.Row(10).SequenceEqual(source.Row(310).Slice(300, 100)));
+        Assert.InRange(part.BytesRead, 1, file.Length / 8);
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void ALargeImageGetsDefaultTilesAndLevels()
+    {
+        using Raster<Rgb8> source = Rgb(5000, 3000);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, ParallelCompression = true });
+        TiffFileView view = TiffFileView.Read(file);
+        Assert.Equal([5000UL, 2500, 1250, 625, 313], view.Ifds.Select(i => i.Value(256)));
+        Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
+        using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(loaded));
+    }
+
+    /// <summary>A seekable stream over bytes that counts the bytes read from it.</summary>
+    private sealed class CountingStream(byte[] data) : Stream
+    {
+        private readonly MemoryStream _inner = new(data, writable: false);
+
+        public long BytesRead { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => _inner.Length;
+
+        public override long Position { get => _inner.Position; set => _inner.Position = value; }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int n = _inner.Read(buffer);
+            BytesRead += n;
+            return n;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>A stream that cannot seek.</summary>
+    private sealed class ForwardOnly(Stream inner) : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush() => inner.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+        public override void Write(ReadOnlySpan<byte> buffer) => inner.Write(buffer);
+    }
+
+    /// <summary>The main chain of a little-endian TIFF or BigTIFF, read plainly: each IFD's offset and its entries.</summary>
+    private sealed record TiffFileView(List<IfdView> Ifds)
+    {
+        public static TiffFileView Read(byte[] file)
+        {
+            bool big = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(2)) == 43;
+            long next = big ? (long)BinaryPrimitives.ReadUInt64LittleEndian(file.AsSpan(8)) : BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(4));
+            List<IfdView> ifds = [];
+            while (next != 0)
+            {
+                int at = (int)next;
+                long count = big ? (long)BinaryPrimitives.ReadUInt64LittleEndian(file.AsSpan(at)) : BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at));
+                int entry = big ? 20 : 12;
+                int first = at + (big ? 8 : 2);
+                Dictionary<int, ulong[]> tags = [];
+                for (int i = 0; i < count; i++)
+                {
+                    ReadOnlySpan<byte> e = file.AsSpan(first + (i * entry), entry);
+                    int tag = BinaryPrimitives.ReadUInt16LittleEndian(e);
+                    int type = BinaryPrimitives.ReadUInt16LittleEndian(e[2..]);
+                    long n = big ? (long)BinaryPrimitives.ReadUInt64LittleEndian(e[4..]) : BinaryPrimitives.ReadUInt32LittleEndian(e[4..]);
+                    int size = type switch { 1 or 2 or 6 or 7 => 1, 3 or 8 => 2, 4 or 9 or 11 or 13 => 4, _ => 8 };
+                    ReadOnlySpan<byte> field = e.Slice(big ? 12 : 8, big ? 8 : 4);
+                    ReadOnlySpan<byte> values = n * size <= field.Length ? field
+                        : file.AsSpan((int)(big ? (long)BinaryPrimitives.ReadUInt64LittleEndian(field) : BinaryPrimitives.ReadUInt32LittleEndian(field)), (int)(n * size));
+                    ulong[] numbers = new ulong[type is 3 or 4 or 16 or 1 ? n : 0];
+                    for (int k = 0; k < numbers.Length; k++)
+                    {
+                        numbers[k] = size switch
+                        {
+                            1 => values[k],
+                            2 => BinaryPrimitives.ReadUInt16LittleEndian(values[(k * 2)..]),
+                            4 => BinaryPrimitives.ReadUInt32LittleEndian(values[(k * 4)..]),
+                            _ => BinaryPrimitives.ReadUInt64LittleEndian(values[(k * 8)..]),
+                        };
+                    }
+
+                    tags[tag] = numbers;
+                }
+
+                ifds.Add(new IfdView(at, tags));
+                int nextAt = first + (int)(count * entry);
+                next = big ? (long)BinaryPrimitives.ReadUInt64LittleEndian(file.AsSpan(nextAt)) : BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(nextAt));
+            }
+
+            return new TiffFileView(ifds);
+        }
+    }
+
+    private sealed record IfdView(long Offset, Dictionary<int, ulong[]> Tags)
+    {
+        public ulong Value(int tag) => Tags[tag][0];
+
+        public ulong Value(int tag, ulong fallback) => Tags.TryGetValue(tag, out ulong[]? v) ? v[0] : fallback;
+
+        public ulong[] Values(int tag) => Tags[tag];
+    }
+}

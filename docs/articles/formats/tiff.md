@@ -95,6 +95,9 @@ unsigned. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` writes the off
 | `Reduce` | `false` | Writes the smallest exact form: 1 bit, gray, a palette of up to 256 colors, or 8 bits from 16 |
 | `AssociatedAlpha` | `false` | Writes straight alpha premultiplied (ExtraSamples 1) |
 | `ParallelCompression` | `false` | Compresses strips and tiles on several threads; the file is the same |
+| `CloudOptimized` | `false` | Writes a Cloud Optimized GeoTIFF; see [Cloud Optimized GeoTIFF](#cloud-optimized-geotiff) |
+| `OverviewFilter` | `null` (`Bicubic`) | The filter each COG overview is made with; palette and 1-bit pages always pick with `Nearest` |
+| `OverviewCount` | `null` (halve until one tile holds it) | How many COG overviews to write; 0 writes none |
 
 Every pixel type is written at its own depth: gray and RGB at 8 and 16 bits with or without alpha, `GrayF32`, `RgbF32`,
 `RgbaF32` and `RgbaF16` as floats, `Cmyk8` and `Cmyk16` as separated, premultiplied types as associated alpha; packed types widen
@@ -188,6 +191,35 @@ support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warni
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-write)]
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-read)]
+
+### Cloud Optimized GeoTIFF
+
+`TiffWriterOptions.CloudOptimized` writes a Cloud Optimized GeoTIFF (COG), laid out as GDAL's COG driver lays one out, so a
+reader that fetches byte ranges over HTTP reads any area at any zoom level with a few requests:
+
+- tiles of 512 pixels unless `TileSize` says otherwise (0, strips, throws);
+- overviews in the main chain of IFDs right after the full image, each half the one before (rounded up) until one tile holds
+  it, or `OverviewCount` of them, with the full image's pixel type, samples and compression, made with `OverviewFilter`
+  (Catmull-Rom `Bicubic` by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels);
+- every IFD and its values before any pixel data, the tile offset and byte count arrays after them, then the tiles: the
+  smallest overview's first and the full image's last, each level in row order;
+- GDAL's structural metadata after the header (LAYOUT=IFDS_BEFORE_DATA, BLOCK_ORDER=ROW_MAJOR, BLOCK_LEADER=SIZE_AS_UINT4,
+  BLOCK_TRAILER=LAST_4_BYTES_REPEATED), each tile's byte count before it and its last 4 bytes after it;
+- the `GeoReference` and the other metadata in the full image's IFD only, as OGC's COG standard asks; each overview is a
+  reduced-resolution page (NewSubfileType 1) whose reference a reader scales from the full image's.
+
+The file is BigTIFF when `Layout` is `Big`, or when it would pass 4 GB; `Classic` acts as `Auto` here. A COG holds one image,
+so `Raster.SaveAll` with more than one throws. Overviews are made as rows arrive, each from the level above, so `Save`,
+`SaveAsync`, a `RasterEncoder` and `TiffImage.WriteBands` all write COGs; the compressed tiles wait in memory until the image
+ends, since only then is every offset known. Nothing is patched afterwards, so a stream that cannot seek is written straight
+through.
+
+Reading a COG needs nothing special: `ReaderOptions.MinimumSize` picks the overview that serves it and `ReaderOptions.Region`
+reads only the tiles it touches. `TiffDetails.IsCloudOptimized` says whether a loaded file declared itself a COG and its IFDs
+bear that out, and `TiffImage.CheckCloudOptimized` checks a file's whole layout, every tile's leader and trailer included, as
+GDAL's validate_cloud_optimized_geotiff.py does: `CloudOptimizedCheck` lists the errors and warnings.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-cog)]
 
 ### What operations do to the placement
 

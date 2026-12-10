@@ -26,6 +26,18 @@ Egami.Formats.Jbig2.Jbig2Symbol.Height.get -> int
 Egami.Formats.Jbig2.Jbig2Symbol.Jbig2Symbol(int width, int height, System.ReadOnlyMemory<byte> rows) -> void
 Egami.Formats.Jbig2.Jbig2Symbol.Rows.get -> System.ReadOnlyMemory<byte>
 Egami.Formats.Jbig2.Jbig2Symbol.Width.get -> int
+Egami.Formats.Tiff.CloudOptimizedCheck
+Egami.Formats.Tiff.CloudOptimizedCheck.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized.get -> bool
+Egami.Formats.Tiff.CloudOptimizedCheck.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Formats.Tiff.TiffDetails.IsCloudOptimized.get -> bool
+Egami.Formats.Tiff.TiffDetails.IsCloudOptimized.set -> void
+Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized.get -> bool
+Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized.init -> void
+Egami.Formats.Tiff.TiffWriterOptions.OverviewCount.get -> int?
+Egami.Formats.Tiff.TiffWriterOptions.OverviewCount.init -> void
+Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter.get -> Egami.Operations.ResampleFilter?
+Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter.init -> void
 override Egami.Formats.Jbig2.Jbig2Placement.GetHashCode() -> int
 static Egami.Formats.Jbig2.Jbig2Encoder.Encode(Egami.Formats.Jbig2.Jbig2Page! page, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
 static Egami.Formats.Jbig2.Jbig2Encoder.Encode(System.ReadOnlySpan<byte> rows, int width, int height) -> byte[]!
@@ -33,5 +45,7 @@ static Egami.Formats.Jbig2.Jbig2Encoder.EncodeFile(System.Collections.Generic.IR
 static Egami.Formats.Jbig2.Jbig2Encoder.EncodeGlobals(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>! shared) -> byte[]!
 static Egami.Formats.Jbig2.Jbig2Placement.operator !=(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
 static Egami.Formats.Jbig2.Jbig2Placement.operator ==(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
+static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string! path) -> Egami.Formats.Tiff.CloudOptimizedCheck!
+static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream! stream) -> Egami.Formats.Tiff.CloudOptimizedCheck!
 ~override Egami.Formats.Jbig2.Jbig2Placement.Equals(object obj) -> bool
 ~override Egami.Formats.Jbig2.Jbig2Placement.ToString() -> string

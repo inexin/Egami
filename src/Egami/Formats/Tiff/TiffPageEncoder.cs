@@ -14,10 +14,11 @@ namespace Egami.Formats.Tiff;
 /// Writes one page: rows converted to the stored type as they arrive, gathered into a strip (or a band of tile rows), each strip or
 /// tile run through the predictor and the compression and written out, then the page's IFD.
 /// </summary>
-internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
+internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredRows
     where TPixel : unmanaged, IPixelType<TPixel>
 {
     private readonly TiffOutput _file;
+    private readonly TiffTileStore? _held;
     private readonly bool _ownsFile;
     private readonly EncodeStart<TPixel> _start;
     private readonly TiffPlan _plan;
@@ -50,11 +51,13 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
     /// <summary>
     /// Starts a page. <paramref name="plan"/> gives the stored samples when the caller writes them itself with
     /// <see cref="WriteStored"/>, as <see cref="TiffImage.WriteBands(Stream, IReadOnlyList{Raster{GrayF32}}, TiffBandType?, TiffWriterOptions?, EgamiContext?)"/>
-    /// does; otherwise they follow from the pixel type and the options.
+    /// does; otherwise they follow from the pixel type and the options. With <paramref name="held"/>, compressed units go there
+    /// instead of the file and <see cref="Complete"/> writes no IFD: a Cloud Optimized GeoTIFF places them once every level is done.
     /// </summary>
-    public TiffPageEncoder(TiffOutput file, EncodeStart<TPixel> start, int pageIndex, int pageCount, bool ownsFile, TiffPlan? plan = null)
+    public TiffPageEncoder(TiffOutput file, EncodeStart<TPixel> start, int pageIndex, int pageCount, bool ownsFile, TiffPlan? plan = null, TiffTileStore? held = null)
     {
         _file = file;
+        _held = held;
         _ownsFile = ownsFile;
         _start = start;
         _pageIndex = pageIndex;
@@ -132,6 +135,24 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         }
     }
 
+    /// <summary>Gets the choices the page is written with.</summary>
+    public TiffPlan Plan => _plan;
+
+    /// <summary>Gets the page's width.</summary>
+    public int Width => _width;
+
+    /// <summary>Gets the page's height.</summary>
+    public int Height => _height;
+
+    /// <summary>Gets the page's strips or tiles, in order: where each went in the file, or its index in the held store.</summary>
+    public ReadOnlySpan<ulong> Units => _offsets;
+
+    /// <summary>Gets each strip's or tile's compressed bytes, in order.</summary>
+    public ReadOnlySpan<ulong> UnitBytes => _counts;
+
+    /// <summary>Gets or sets where each row goes too, in the stored form, once stored: the next overview's reducer.</summary>
+    public ITiffRowSink? Next { get; set; }
+
     public override void WriteRow(ReadOnlySpan<TPixel> row)
     {
         if (_y >= _height)
@@ -152,6 +173,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
             Store(row, target);
         }
 
+        Next?.Take(target[.._rowBytes]);
         _y++;
         if (_y - _bandStart == _unitRows || _y == _height)
         {
@@ -161,7 +183,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
 
     /// <summary>
     /// Writes a row already in the stored form, whole-byte samples in the host's order; tiles past the right edge repeat its last
-    /// pixel.
+    /// pixel. Samples of fewer than 8 bits come as the band's whole row, padding included.
     /// </summary>
     public void WriteStored(ReadOnlySpan<byte> row)
     {
@@ -173,11 +195,12 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         Span<byte> target = _band.AsSpan((_y - _bandStart) * _bandRowBytes, _bandRowBytes);
         row.CopyTo(target);
         int pixel = _plan.PixelBytes;
-        for (int at = row.Length; at + pixel <= target.Length; at += pixel)
+        for (int at = row.Length; pixel > 0 && at + pixel <= target.Length; at += pixel)
         {
             row[^pixel..].CopyTo(target[at..]);
         }
 
+        Next?.Take(target[.._rowBytes]);
         _y++;
         if (_y - _bandStart == _unitRows || _y == _height)
         {
@@ -414,6 +437,14 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
 
     private void Write(ReadOnlySpan<byte> packed)
     {
+        if (_held is not null)
+        {
+            _offsets[_unitIndex] = (ulong)_held.Add(packed);
+            _counts[_unitIndex] = (ulong)packed.Length;
+            _unitIndex++;
+            return;
+        }
+
         _offsets[_unitIndex] = (ulong)_file.Position;
         _counts[_unitIndex] = (ulong)packed.Length;
         _unitIndex++;
@@ -564,6 +595,11 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
 
         _completed = true;
         FlushPending();
+        if (_held is not null)
+        {
+            return;
+        }
+
         WriteIfd();
         if (_ownsFile)
         {
@@ -573,9 +609,36 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
 
     private void WriteIfd()
     {
-        TiffPlan plan = _plan;
         TiffIfdWriter ifd = new(_file);
-        if (_pageCount > 1)
+        AddTags(ifd, reduced: false);
+        int offsetType = _file.Big ? 16 : 4;
+        if (_plan.TileSize == 0)
+        {
+            ifd.Add(TiffTags.StripOffsets, offsetType, _offsets);
+            ifd.Add(TiffTags.StripByteCounts, offsetType, _counts);
+        }
+        else
+        {
+            ifd.Add(TiffTags.TileOffsets, offsetType, _offsets);
+            ifd.Add(TiffTags.TileByteCounts, offsetType, _counts);
+        }
+
+        ifd.Write();
+    }
+
+    /// <summary>
+    /// Adds the page's tags to <paramref name="ifd"/>, all but the offsets and byte counts of its strips or tiles. A
+    /// <paramref name="reduced"/> page, a Cloud Optimized GeoTIFF's overview, says so in NewSubfileType and carries only the
+    /// tags that describe its pixels: no resolution, metadata or geo tags.
+    /// </summary>
+    public void AddTags(TiffIfdWriter ifd, bool reduced)
+    {
+        TiffPlan plan = _plan;
+        if (reduced)
+        {
+            ifd.Add(TiffTags.NewSubfileType, 4, 1);
+        }
+        else if (_pageCount > 1)
         {
             ifd.Add(TiffTags.NewSubfileType, 4, 2);
         }
@@ -585,25 +648,22 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         ifd.Add(TiffTags.BitsPerSample, 3, [.. Enumerable.Repeat((ulong)plan.Bits, plan.Samples)]);
         ifd.Add(TiffTags.Compression, 3, (ulong)plan.Compression);
         ifd.Add(TiffTags.Photometric, 3, (ulong)plan.Photometric);
-        int offsetType = _file.Big ? 16 : 4;
-        if (plan.TileSize == 0)
-        {
-            ifd.Add(TiffTags.StripOffsets, offsetType, _offsets);
-        }
-
         ifd.Add(TiffTags.SamplesPerPixel, 3, (ulong)plan.Samples);
         if (plan.TileSize == 0)
         {
             ifd.Add(TiffTags.RowsPerStrip, 4, (ulong)_unitRows);
-            ifd.Add(TiffTags.StripByteCounts, offsetType, _counts);
         }
 
-        (ulong xn, ulong xd, ulong yn, ulong yd, int unit) = Resolution(_start.Metadata.Resolution);
-        ifd.AddRational(TiffTags.XResolution, xn, xd);
-        ifd.AddRational(TiffTags.YResolution, yn, yd);
+        if (!reduced)
+        {
+            (ulong xn, ulong xd, ulong yn, ulong yd, int unit) = Resolution(_start.Metadata.Resolution);
+            ifd.AddRational(TiffTags.XResolution, xn, xd);
+            ifd.AddRational(TiffTags.YResolution, yn, yd);
+            ifd.Add(TiffTags.ResolutionUnit, 3, (ulong)unit);
+        }
+
         ifd.Add(TiffTags.PlanarConfiguration, 3, 1);
-        ifd.Add(TiffTags.ResolutionUnit, 3, (ulong)unit);
-        if (_pageCount > 1)
+        if (_pageCount > 1 && !reduced)
         {
             ifd.Add(TiffTags.PageNumber, 3, [(ulong)_pageIndex, (ulong)_pageCount]);
         }
@@ -617,8 +677,6 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
         {
             ifd.Add(TiffTags.TileWidth, 4, (ulong)plan.TileSize);
             ifd.Add(TiffTags.TileLength, 4, (ulong)plan.TileSize);
-            ifd.Add(TiffTags.TileOffsets, offsetType, _offsets);
-            ifd.Add(TiffTags.TileByteCounts, offsetType, _counts);
         }
 
         if (plan.Photometric == 5)
@@ -669,8 +727,10 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
             ifd.Add(TiffTags.SampleFormat, 3, [.. Enumerable.Repeat((ulong)plan.Format, plan.Samples)]);
         }
 
-        TiffMetadataWriter.Add(ifd, _start.Metadata, _start.Options);
-        ifd.Write();
+        if (!reduced)
+        {
+            TiffMetadataWriter.Add(ifd, _start.Metadata, _start.Options);
+        }
     }
 
     /// <summary>Returns the resolution as rationals and a ResolutionUnit: 72 per inch when the raster has none.</summary>
@@ -732,10 +792,25 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>
     }
 }
 
+/// <summary>Takes a page's rows in the stored form as they are stored, as an overview's reducer does.</summary>
+internal interface ITiffRowSink
+{
+    /// <summary>Takes the next row: its pixels in the stored form, whole-byte samples in the host's order.</summary>
+    void Take(ReadOnlySpan<byte> row);
+}
+
+/// <summary>A page that takes rows already in the stored form.</summary>
+internal interface ITiffStoredRows
+{
+    /// <summary>Writes the next row, already in the stored form.</summary>
+    void WriteStored(ReadOnlySpan<byte> row);
+}
+
 /// <summary>Collects a page's entries and writes its IFD: entries in ascending tag order, long values after it, aligned.</summary>
 internal sealed class TiffIfdWriter(TiffOutput file)
 {
     private readonly SortedDictionary<int, (int Type, long Count, byte[] Value)> _entries = [];
+    private Dictionary<int, long>? _external;
 
     /// <summary>Adds integer values of a type (SHORT 3, LONG 4, LONG8 16).</summary>
     public void Add(int tag, int type, params ulong[] values)
@@ -771,6 +846,34 @@ internal sealed class TiffIfdWriter(TiffOutput file)
         _entries[tag] = (type, count, value);
     }
 
+    /// <summary>
+    /// Adds an entry whose values lie elsewhere, written by the caller at <paramref name="at"/>, as a Cloud Optimized GeoTIFF keeps
+    /// its tile offsets and byte counts after every IFD.
+    /// </summary>
+    public void AddExternal(int tag, int type, long count, long at)
+    {
+        _entries[tag] = (type, count, []);
+        (_external ??= [])[tag] = at;
+    }
+
+    /// <summary>Returns the bytes <see cref="Write"/> writes from the IFD's (aligned) offset: its entries and the values after them.</summary>
+    public long Size()
+    {
+        bool big = file.Big;
+        int inline = big ? 8 : 4;
+        int unit = big ? 8 : 2;
+        long size = (big ? 8 : 2) + ((long)_entries.Count * (big ? 20 : 12)) + (big ? 8 : 4);
+        foreach ((int tag, (_, _, byte[] value)) in _entries)
+        {
+            if (value.Length > inline && _external?.ContainsKey(tag) != true)
+            {
+                size += (value.Length + unit - 1) / unit * unit;
+            }
+        }
+
+        return size;
+    }
+
     public bool Has(int tag) => _entries.ContainsKey(tag);
 
     /// <summary>Gets whether the file is big-endian.</summary>
@@ -782,8 +885,11 @@ internal sealed class TiffIfdWriter(TiffOutput file)
     /// <summary>Gets whether the file is BigTIFF.</summary>
     public bool Big => file.Big;
 
-    /// <summary>Writes the IFD at the next aligned offset, its long values after it, and links it into the chain unless it is a sub-IFD.</summary>
-    public long Write(bool link = true)
+    /// <summary>
+    /// Writes the IFD at the next aligned offset, its long values after it, and links it into the chain unless it is a sub-IFD.
+    /// <paramref name="next"/> is the next IFD's offset, for a file whose IFDs are placed before they are written.
+    /// </summary>
+    public long Write(bool link = true, long next = 0)
     {
         bool big = file.Big;
         int entrySize = big ? 20 : 12;
@@ -821,7 +927,18 @@ internal sealed class TiffIfdWriter(TiffOutput file)
             }
 
             Span<byte> field = buffer.Slice(big ? 12 : 8, inline);
-            if (value.Length <= inline)
+            if (_external is not null && _external.TryGetValue(tag, out long external))
+            {
+                if (big)
+                {
+                    file.Put64(field, (ulong)external);
+                }
+                else
+                {
+                    file.Put32(field, checked((uint)external));
+                }
+            }
+            else if (value.Length <= inline)
             {
                 value.CopyTo(field);
             }
@@ -847,13 +964,23 @@ internal sealed class TiffIfdWriter(TiffOutput file)
             head.Write(buffer[..entrySize]);
         }
 
-        long next = ifd + headBytes - (big ? 8 : 4);
-        head.Write(new byte[big ? 8 : 4]);
+        long nextField = ifd + headBytes - (big ? 8 : 4);
+        Span<byte> nextValue = buffer[..(big ? 8 : 4)];
+        if (big)
+        {
+            file.Put64(nextValue, (ulong)next);
+        }
+        else
+        {
+            file.Put32(nextValue, checked((uint)next));
+        }
+
+        head.Write(nextValue);
         file.Write(head.GetBuffer().AsSpan(0, (int)head.Length));
         file.Write(tail.GetBuffer().AsSpan(0, (int)tail.Length));
         if (link)
         {
-            file.Link(ifd, next);
+            file.Link(ifd, nextField);
         }
 
         return ifd;

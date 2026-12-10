@@ -44,7 +44,8 @@ filter operations leave it alone, though they change pixel values: an elevation 
 TIFF is the one format that keeps the placement in the file. Saving to any other format drops it with `Save.MetadataDropped`,
 unless `WriterOptions.WriteWorldFile` writes a world file beside the image; saving a north-up raster to TIFF writes a tie point
 and pixel scale, and a turned or mirrored one a ModelTransformation. A load and save that changes nothing gives back the same
-tags, byte for byte.
+tags, byte for byte. `TiffWriterOptions.CloudOptimized` writes a Cloud Optimized GeoTIFF, with overviews, for map servers and
+web maps that read byte ranges over HTTP.
 
 ## From the command line
 
@@ -93,3 +94,10 @@ and the centre, or `null`), `noData` (a number, or `"nan"`, `"inf"` or `"-inf"`)
 ### Turn a scanned map with a world file into a GeoTIFF
 
 [!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-scan-world-file)]
+
+### Save a Cloud Optimized GeoTIFF
+
+[!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-cog)]
+
+The file has overviews and GDAL's COG layout, so a map server or a browser library reads any area at any zoom over HTTP; see
+[Cloud Optimized GeoTIFF](../formats/tiff.md#cloud-optimized-geotiff).

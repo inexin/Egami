@@ -1,4 +1,5 @@
 using Egami.Formats;
+using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -116,6 +117,27 @@ public class MapImages
         GeoReference saved = Raster.Probe("scan.tif").GeoReference!;
         Assert.Equal(25833, saved.Crs.ProjectedCrs);
         Assert.Equal(new GeoPoint(262000.25, 6650999.75), saved.PixelToModel(0.5, 0.5));
+    }
+
+    [Fact]
+    public void CloudOptimizedGeoTiff()
+    {
+        using SampleFiles files = new();
+        MakeDem();
+
+        #region map-cog
+        // A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
+        using Raster dem = Raster.Load("dem.tif");
+        dem.Save("dem-cog.tif", new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });
+
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized("dem-cog.tif");
+        Console.WriteLine(check.IsCloudOptimized ? "A valid COG" : string.Join(Environment.NewLine, check.Errors));
+        #endregion
+
+        Assert.True(check.IsCloudOptimized);
+        using Raster cog = Raster.Load("dem-cog.tif");
+        Assert.True(((TiffDetails)cog.Metadata.FormatDetails!).IsCloudOptimized);
+        Assert.Equal(dem.Metadata.GeoReference!.Transform, cog.Metadata.GeoReference!.Transform);
     }
 
     // 256 × 256 pixels of 30 m in WGS 84 / UTM zone 33N, as the TIFF guide's elevation model.

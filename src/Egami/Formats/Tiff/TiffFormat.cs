@@ -1,4 +1,5 @@
 using Egami.Metadata;
+using Egami.Operations;
 
 namespace Egami.Formats.Tiff;
 
@@ -61,6 +62,7 @@ public sealed class TiffWriterOptions : WriterOptions
     private readonly int? _tileSize;
     private readonly float? _jxlDistance;
     private readonly int _jxlEffort = 5;
+    private readonly int? _overviewCount;
 
     /// <summary>Gets the default options.</summary>
     public static new TiffWriterOptions Default { get; } = new();
@@ -176,7 +178,8 @@ public sealed class TiffWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the side of square tiles, a multiple of 16, or 0 for strips of about 64 KB of uncompressed rows, or
-    /// <see langword="null"/> (the default) for the source's layout, else strips.
+    /// <see langword="null"/> (the default) for the source's layout, else strips. With <see cref="CloudOptimized"/>,
+    /// <see langword="null"/> means 512 and 0 throws.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative or not a multiple of 16.</exception>
     public int? TileSize
@@ -189,7 +192,8 @@ public sealed class TiffWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets whether classic TIFF or BigTIFF is written. Defaults to <see cref="TiffLayout.Classic"/>, which throws before writing
-    /// anything when the uncompressed pixels pass 4 GB.
+    /// anything when the uncompressed pixels pass 4 GB. With <see cref="CloudOptimized"/>, <see cref="TiffLayout.Classic"/> acts
+    /// as <see cref="TiffLayout.Auto"/>: the file is BigTIFF only when it would pass 4 GB, decided from its finished size.
     /// </summary>
     public TiffLayout Layout { get; init; }
 
@@ -211,6 +215,54 @@ public sealed class TiffWriterOptions : WriterOptions
     /// either way. Defaults to <see langword="false"/>.
     /// </summary>
     public bool ParallelCompression { get; init; }
+
+    /// <summary>
+    /// Gets whether to write a Cloud Optimized GeoTIFF (COG), laid out as GDAL's COG driver writes one: tiled (512 pixels square
+    /// unless <see cref="TileSize"/> says otherwise), reduced-resolution overviews in the main chain of IFDs after the full image,
+    /// every IFD before the pixel data, and the tiles ordered smallest overview first and full resolution last, each with GDAL's
+    /// 4-byte size before it and its last 4 bytes repeated after it. A reader that fetches byte ranges over HTTP can then read
+    /// any area at any zoom level with a few requests. Defaults to <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A COG holds one image: saving more than one throws <see cref="ArgumentException"/>. The compression, predictor and quality
+    /// options apply to the overviews too, which have the full image's pixel type and samples. The
+    /// <see cref="Metadata.GeoReference"/> and the other metadata go in the full image's IFD only. Overviews are made as rows
+    /// arrive, each from the level above it, so Save, SaveAsync and streamed encodes all work; the compressed tiles are held in
+    /// memory until the image ends, since every offset in the file is known only then.
+    /// </para>
+    /// <para>
+    /// <see cref="TiffImage.CheckCloudOptimized(string)"/> checks a file's layout, and <see cref="TiffDetails.IsCloudOptimized"/>
+    /// says whether a loaded file declared itself one.
+    /// </para>
+    /// </remarks>
+    public bool CloudOptimized { get; init; }
+
+    /// <summary>
+    /// Gets the filter that makes each overview of a <see cref="CloudOptimized"/> file from the level above it, or
+    /// <see langword="null"/> (the default) for <see cref="ResampleFilter.Bicubic"/>. Alpha weighs the colors as a resize does.
+    /// Palette and 1-bit pages always take <see cref="ResampleFilter.Nearest"/>, which keeps their values.
+    /// </summary>
+    public ResampleFilter? OverviewFilter { get; init; }
+
+    /// <summary>
+    /// Gets how many overviews a <see cref="CloudOptimized"/> file has, each half the size of the one before it (rounded up), or
+    /// <see langword="null"/> (the default) to halve until the smallest fits in one tile. 0 writes none. Halving stops at 1 × 1.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public int? OverviewCount
+    {
+        get => _overviewCount;
+        init
+        {
+            if (value is int n)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(n, nameof(value));
+            }
+
+            _overviewCount = value;
+        }
+    }
 }
 
 /// <summary>A TIFF compression scheme, by its code in the Compression tag.</summary>
@@ -481,6 +533,14 @@ public sealed class TiffDetails : FormatDetails
     /// <summary>Gets or sets the ink names of a separated page.</summary>
     public IList<string> InkNames { get; set; } = [];
 
+    /// <summary>
+    /// Gets or sets whether the file is a Cloud Optimized GeoTIFF as GDAL lays one out: its header is followed by GDAL's
+    /// structural metadata saying LAYOUT=IFDS_BEFORE_DATA, its pages are tiled, its IFDs come in ascending order, and the last
+    /// one ends before the first tile of the smallest level. <see cref="TiffImage.CheckCloudOptimized(string)"/> checks every
+    /// tile as well.
+    /// </summary>
+    public bool IsCloudOptimized { get; set; }
+
     /// <summary>Gets the tags Egami does not map, kept raw so the TIFF writer writes them back.</summary>
     public IList<TiffTag> OtherTags { get; } = [];
 
@@ -518,6 +578,7 @@ public sealed class TiffDetails : FormatDetails
             TileWidth = TileWidth,
             TileHeight = TileHeight,
             RowsPerStrip = RowsPerStrip,
+            IsCloudOptimized = IsCloudOptimized,
             ExtraSamples = [.. ExtraSamples],
             InkNames = [.. InkNames],
             Unchanged = Unchanged,
