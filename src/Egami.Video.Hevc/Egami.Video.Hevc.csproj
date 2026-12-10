@@ -39,7 +39,8 @@
     <PackageReference Include="Egami.Heic" VersionOverride="1.6.0" />
   </ItemGroup>
 
-  <!-- The released Egami.Heic has no frame threads in HevcStreamDecoder: the package built against it decodes without them. -->
+  <!-- Code that needs Egami.Heic newer than the release goes under #if !EGAMI_RELEASED_DEPENDENCIES, left out of that build. Egami.Heic
+       1.6.0 has HevcStreamDecoder's frame threads, so the package uses them. -->
   <PropertyGroup Condition="'$(UseReleasedDependencies)' == 'true'">
     <DefineConstants>$(DefineConstants);EGAMI_RELEASED_DEPENDENCIES</DefineConstants>
   </PropertyGroup>
@@ -61,5 +62,13 @@
     <InternalsVisibleTo Include="Egami.Video.Benchmarks" />
     <InternalsVisibleTo Include="Egami.Video.Fuzz" />
   </ItemGroup>
+
+  <!-- The HEVC encoder runs on Egami.Video's internal encoder core, so the package depends on exactly the Egami.Video it was built
+       with, [1.4.0] rather than 1.4.0 or later, as Egami.Video.H264 does: both release together at one version. -->
+  <Target Name="PinEgamiVideoVersion" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" Condition="'%(Filename)' == 'Egami.Video'" ProjectVersion="[%(_ProjectReferencesWithVersions.ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
 
 </Project>

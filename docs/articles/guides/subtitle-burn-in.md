@@ -3,7 +3,7 @@
 Egami.Video.Drawing draws subtitles into video frames: the cues of a `SubtitleDocument` (SRT, WebVTT, ASS or SSA, see
 [Subtitles](subtitles.md)) become pixels of the picture, as FFmpeg's `subtitles` filter burns them in. It is fully managed:
 the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
-Egami.Drawing. The package is in preview with Egami.Video, at its version; `egami-video subs burn` does the same from a shell.
+Egami.Drawing. The package ships with Egami.Video, at its version; `egami-video subs burn` does the same from a shell.
 
 - `SubtitleRenderer` draws into a `YuvVideoFrame`'s planes, in the frame's own matrix, range and bit depth (8 to 16 bits,
   4:2:0, 4:2:2 and 4:4:4), or onto a `Raster<Rgba8>`. PQ and HLG frames get white at 203 cd/m², as BT.2408 says. On SD and

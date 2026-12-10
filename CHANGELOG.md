@@ -3,6 +3,457 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
+
+Egami.Video, Egami.Video.H264, Egami.Video.Hevc and Egami.Video.Cli move to 1.4.0, and two packages are new: Egami.Video.Drawing
+1.4.0 and Egami.Video.Hardware 0.1.0-preview.1. Egami.Video adds API and removes none, so code built against 1.3.0 keeps
+working; the behaviour changes are listed below (a .mov output is now a QuickTime movie, and `VideoReader.OpenAsync(Stream)`
+no longer copies a stream that cannot seek). The sections below list the changes package by package.
+
+- New: an HEVC encoder in Egami.Video.Hevc, MPEG transport stream reading, HTTP Live Streaming reading and writing (live,
+  encrypted, byte ranges, bitrate ladders) and media over HTTP(S), QuickTime writing with timecode, `MediaFile.Transcode` for
+  several outputs from one decode, frame threads in the H.264, HEVC, VP8, VP9, AV1 and FFV1 decoders, tracing, and subtitle
+  burn-in (Egami.Video.Drawing).
+- Egami.Video needs Egami 1.6.0 or later, and Egami.Video.Hevc Egami.Heic 1.6.0. Built against them, the packages decode with
+  frame threads in the AV1, VP8 and HEVC decoders too, which the 1.6.0 release of Egami and Egami.Heic brought.
+- Egami.Video.H264, Egami.Video.Hevc and Egami.Video.Drawing depend on exactly Egami.Video 1.4.0: install the same version of
+  each. Egami.Video.Drawing also needs Egami.Fonts, Egami.Drawing and Egami.Css 1.6.0.
+- Egami.Video.Hardware 0.1.0-preview.1 is a new package, in preview: H.264 and HEVC decoding and encoding on the GPU through
+  Vulkan Video, opt-in with `MediaContext.WithHardwareCodecs`. It is the one Egami package that calls native code (the
+  Vulkan loader the GPU driver installs) and it needs Vortice.Vulkan 3.4.0. NuGet installs a preview only when asked
+  (`dotnet add package Egami.Video.Hardware --prerelease`).
+
+## Egami.Video, Egami.Video.H264 and Egami.Video.Hevc 1.4.0 (2026-12-10)
+
+- Egami.Video now needs Egami 1.6.0 or later, for `YuvRaster.ToneMap`, which `MediaFile.Transcode` uses for HDR input, and
+  Egami.Video.Hevc needs Egami.Heic 1.6.0, since Egami.Heic 1.4.0 pins Egami 1.4.0 exactly.
+
+### Transcoding and writing
+
+- `MediaFile.Transcode(Stream, IReadOnlyList<TranscodeOutput>, ...)` and `TranscodeAsync` read a video once and write several
+  outputs from one decode. `TranscodeOutput.Video` writes a codec and container at a size fitted inside `MaxWidth` and
+  `MaxHeight`, and `TranscodeOutput.Still` writes a poster image. Each frame is tone mapped and turned at most once and scaled
+  once per size, on the planes. `TranscodeOptions` picks:
+  - the audio: `BrowserSafe` by default, which copies AAC and MP3 into MP4 and QuickTime and Opus and Vorbis into WebM, and
+    encodes the rest once (AAC or Opus) for every output; or `Copy`, `Encode` or `Drop`;
+  - the orientation: the display matrix in MP4 and QuickTime (`Flag`), or `Upright`;
+  - HDR tone mapping with `YuvRaster.ToneMap`;
+  - the tracks;
+  - one progress stream for the job.
+
+  `TranscodeResult` gives each output's size, frames, packets, bytes and written tracks. Setting `FrameRate` on an output throws
+  `ArgumentException`, since the source's timestamps are kept. For SDR input it writes the same bytes as the hand-written loop
+  in the transcoding-pipelines guide.
+- Docs: a [Transcoding pipelines](docs/articles/guides/transcoding-pipelines.md) guide (one stream in; H.264 MP4 at several
+  sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
+  `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
+  unless `Mp4Format.NonSeekable` is `TempFile`.
+- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
+  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
+  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
+- `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
+  flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
+  seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
+  `Path.GetTempPath()`.
+- `VideoWriterOptions.Progress` reports a `VideoWriter`'s progress as `MediaFile`'s jobs do: a `MediaProgress` when the file
+  starts, at most every 250 ms as packets are written, and a final one when `Finish` completes, with frames, packets, bytes
+  written, position and speed. `VideoWriterOptions.Duration` is a hint, such as the source's duration, that gives the reports
+  a `Fraction`.
+- **Behaviour change.** `VideoReader.OpenAsync(Stream)` and `MediaFile.ProbeAsync(Stream)` no longer copy a stream that is
+  not a `FileStream` or `MemoryStream` into memory whole. They read only what detection, the headers and the first frame need,
+  asynchronously: on a seekable stream just those ranges, even with an MP4's moov after its media; on a forward-only stream up
+  to the end of the headers, plus up to a few MB fetched ahead. Opening a 2.8 MB upload now reads about 66 KB. The frames are
+  then read from the stream as they are decoded, on the reader's thread, and a reader on a forward-only stream cannot seek. A
+  forward-only MP4 with its moov after its media is still read whole into memory. The signatures are unchanged.
+- `VideoWriterOptions.Orientation` writes a display orientation for the video track: the tkhd matrix in MP4 and QuickTime,
+  flat and fragmented, as `VideoTrackInfo.Orientation` reads it back. Other containers write the frames as they are with an
+  orientation-dropped warning.
+- `VideoWriter.WritePacket` before the first frame no longer throws `InvalidOperationException`: the packet is copied and
+  held until the first frame starts the file, then written ahead of the video, as `WriteAudio` already did. Packets of a
+  writer that gets no frame are dropped. `WritePacket` after `Finish` or `Dispose` throws `ObjectDisposedException`.
+
+### MPEG transport streams and HLS
+
+- **MPEG transport streams** (`MpegTsFormat`, in `MediaContext.Default`): .ts, .m2ts, .mts, .m2t and .tp files are read, in
+  188-byte, 192-byte (M2TS) and 204-byte packets, finding their place again after damage. One program is read: the first with
+  video, or the one `ProgramNumber` names. H.264 and HEVC become tracks with one Annex B access unit a packet, the size,
+  colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
+  audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
+  in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
+  skipped continuity counter gives a `ts-continuity` warning: video keeps the access unit gathered so far, as FFmpeg does
+  (whole at a splice, where the counters start over), audio its whole frames. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+- **MPEG-TS seeking and duration.** `Seek` bisects the file by the track's timestamps and reads on to the last keyframe at or
+  before the time (about 13 ms on a 1 GB file), falling back to reading forward where the timestamps fall at a splice;
+  `MediaInfo.Duration` comes from the last timestamps near the end of the file.
+- **MPEG-TS pass-through streams.** MPEG-1 and MPEG-2 video, E-AC-3, DTS, Dolby TrueHD, AAC in LATM, DVB subtitles, DVB teletext
+  and Blu-ray PGS are listed as tracks and copied byte for byte, with new `CodecIds` (`Mpeg1Video`, `Mpeg2Video`, `Dts`,
+  `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
+  refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
+  changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
+- **Annex B H.264 and HEVC into MP4, QuickTime and Matroska.** Copies of a transport stream's video, or of a raw .h264 or
+  .h265 file, used to keep the start codes and leave the avcC or hvcC record empty, which only lenient players read. The MP4,
+  QuickTime, fragmented MP4 and Matroska writers now store each access unit length-prefixed without its access unit
+  delimiters, and move the parameter sets into the record; sets that change mid-stream stay in the samples, with the avc3 or
+  hev1 sample entry in MP4 and QuickTime. FFmpeg decodes the copies to the same frames as the sources. `MediaFile.Remux`,
+  `MediaFile.Trim` and `egami-video remux` all go through these writers.
+- **MP4 and QuickTime hold more of what transport streams carry**: MP4 writes MPEG-1 and MPEG-2 video (mp4v with the sequence
+  header, and reads it back), and QuickTime writes AC-3 and E-AC-3 (ac-3 with dac3, ec-3 with dec3).
+- **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
+  presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
+  bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions
+  as more tracks; every variant is listed in tags. Segments are MPEG-TS, fragmented MP4 with EXT-X-MAP, packed AAC, MP3 and
+  AC-3 (ID3 timestamps) and WebVTT (X-TIMESTAMP-MAP), found by content, with byte ranges. Times start at zero and run across
+  discontinuities; AES-128 segments are decrypted, with keys from their URI or `HlsFormat.Keys`. Missing segments and gaps are
+  skipped with warnings, VOD and EVENT playlists seek, and live playlists start three segments from their end. Files are read
+  from disk, relative to the playlist; `HlsFormat.Open` opens them from anywhere else. `HlsPlaylist.Parse` gives the playlist
+  model. Writing comes later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
+- **Media over HTTP(S), and live HLS.** `MediaFile.OpenDemuxer`, `MediaFile.OpenDemuxerAsync`, `MediaFile.Probe`,
+  `MediaFile.ProbeAsync`, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open` take a `Uri`: a file, or over http
+  and https an HLS playlist or another media file, read forward; `MediaFile.OpenRead` gives the stream, which remembers its URL
+  after redirects. HLS fetches through `HlsFormat.HttpClient` (or a shared client with timeouts), asks for byte ranges with
+  Range headers, retries 5xx, 408, 429, timeouts and cut bodies with back-off (`MaxRetries`, `RetryDelay`) and fetches keys the
+  same way; a network playlist still never reaches local files. A live or growing EVENT playlist is reloaded a target duration
+  after the last load (half of it after one that brought nothing), from EXT-X-START or three segments from its end, by media
+  sequence number, until EXT-X-ENDLIST, a cancel or `MaxStalledReloads` (15) empty reloads, with `hls-live-behind`,
+  `hls-live-stalled` and `hls-reload-failed` warnings. The token of an async overload cancels every later request and wait.
+- **Live, encrypted and byte-range HLS writing.** `Mp4SegmentOptions.Hls` takes an `HlsWriteOptions`: event playlists and live
+  sliding windows (`PlaylistType`, `WindowSegments`, `DeleteOldSegments` with a `Delete` callback for stream functions,
+  `EndListOnFinish`) rewritten after each segment, through a temporary file that replaces the old one in a folder;
+  EXT-X-PROGRAM-DATE-TIME from `ProgramDateTime`; AES-128 encryption of whole segments (`HlsEncryption`: a random key written as
+  a key file, or the caller's key and `KeyUri`, `KeyRotation`, and `HlsIvMode` random IVs or the media sequence number), with the
+  init segments left clear; one fMP4 file a track addressed with EXT-X-BYTERANGE (`ByteRanges`); I-frame playlists of each
+  segment's keyframe (`IFramePlaylists`); and text subtitle tracks as WebVTT segments with X-TIMESTAMP-MAP in a SUBTITLES group.
+  DASH is refused with byte ranges, encryption and deleted segments, and leaves subtitles out. Without `Hls` the output is the
+  same, byte for byte.
+- **HLS bitrate ladders.** `HlsPackager` writes several renditions under one multivariant playlist: each video track a variant,
+  each audio track an alternative audio rendition (grouped by codec), text subtitles as WebVTT, each in a folder of its own
+  (`720p/`, `audio-en/`, `subtitles/`), with BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION, FRAME-RATE, AUDIO and SUBTITLES
+  groups and I-frame playlists; every `HlsWriteOptions` setting applies, and variants whose segments start at different times
+  raise an `hls-variants-misaligned` warning. `HlsLadder` encodes a ladder of `HlsRung`s in one pass: decoded once, scaled to
+  each rung (never enlarged, even sizes, the source's shape) and encoded side by side on threads with keyframes forced at the
+  same frames, in H.264 when the context has it (else VP9, AV1 or HEVC); the audio is encoded once in AAC and shared.
+  `HlsLadder.FromSource` picks rungs up to the source height, with progress and cancelling. Three rungs in one pass take about
+  0.4 of the time of three separate encodes. See [Bitrate ladders](docs/articles/guides/hls.md#bitrate-ladders).
+
+### Decoding on several threads, and speed
+
+- **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
+  fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
+  picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
+  reference pictures that its motion vectors reach. The frames are the same, byte for byte, at any thread count, and come out
+  in the same order; an error in Throw mode is raised when its frame comes out. A single-slice 1080p stream decodes about 7
+  times faster on 24 threads than on one (16.2 to 2.3 ms a frame). `VideoDecoderOptions.LowDelay` turns frame threads off, so
+  each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
+  no code of theirs was read.
+- **Frame threads (HEVC).** With `EgamiContext.MaxParallelism` above 1 the HEVC decoder decodes up to 16 pictures at once,
+  fewer at large sizes (picture buffers near 200 MB; at 4K, where three fit, pictures with wavefront rows or tiles decode one
+  at a time with those on all threads, as before, which is faster there): a picture's slices decode on a frame worker while
+  the next pictures' headers are read, the deblocking filter and SAO follow its decoding row by row, and a worker waits only
+  for the rows of its reference pictures that its motion vectors reach. The frames are the same, bit for bit, at any thread count, and come out in the same order;
+  damaged slice data in Throw mode is raised when its frame comes out, and Skip drops that frame. On 24 threads a
+  single-slice 1080p stream decodes about 4 times faster than on one (20.5 to 5.0 ms a frame) and a wavefront 1080p stream
+  4 times (20.0 to 5.0 ms, against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
+  `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Egami.Video.Hevc is packed against the released
+  Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
+  each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
+  was read.
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC, VP9, AV1 and FFV1 decoders decode at once with frame threads,
+  and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
+  frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
+- **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
+  Egami's new `Vp8StreamDecoder.Send` (WebM alpha included), unless `VideoDecoderOptions.LowDelay` is set or
+  `MaxFramesInFlight` is 1. The frames are the same, bit for bit, and come out in the same order; damaged modes or token data
+  in Throw mode are raised when the frame comes out (a hidden frame's, such as an alternate reference, in its turn), and Skip
+  drops the frames up to the next keyframe. 1080p decodes about 6
+  times faster on 24 threads than on one. Egami.Video built against the released Egami (`UseReleasedDependencies`) has no
+  VP8 frame threads until it is packed on an Egami release that has `Vp8DecoderOptions`; until then it decodes each frame
+  before `Send` returns, as before.
+- **VP9 frame threads**: the VP9 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
+  `VideoDecoderOptions.LowDelay` is set, `MaxFramesInFlight` is 1 or the stream has WebM alpha. Each frame's header, modes and
+  coefficients are read on the caller's thread, where the probability adaptation the next frame needs happens (tile columns
+  still in parallel), and its prediction, reconstruction and loop filter run on a frame worker, which waits only for the rows
+  of its reference frames, scaled ones included, that its motion vectors reach. Up to 16 frames are in flight, fewer at large
+  sizes so their buffers stay near 200 MB. The frames are the same, bit for bit, at any thread count, and come out in the same
+  order; damaged data in a hidden frame is raised, skipped or concealed in its turn, as on one thread. A 1080p stream with four
+  tile columns decodes about 4.7 times faster on 24 threads than on one (25.9 to 5.5 ms a frame), where tile columns alone gave 8.4 ms,
+  and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
+  bounded by reading on one thread.
+  The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
+- **FFV1 frame threads**: version 3 keyframes decode several at once where `EgamiContext.MaxParallelism` is above the slices a
+  frame has, unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1: each keyframe, whose slice states start
+  afresh, decodes on a frame worker with a decoder of its own and its slices in parallel on the threads left, and what follows
+  (damaged slices reported, skipped or concealed, the last good frame kept) happens in stream order on the caller's thread, so
+  the frames, warnings and errors are the same, bit for bit and in order, at any thread count. A non-keyframe waits for the
+  frames before it and decodes as before. Up to 16 frames, about 200 MB, are in flight. An all-keyframe 1080p file with four
+  slices decodes in 4.8 ms a frame on 24 threads, from 77 ms on one (FFmpeg: 7.3 ms); files with more slices than threads
+  decode as before. A frame comes out once it is done, so callers that stop sending must call `Flush`, as the decoder
+  contract says. The idea follows FFmpeg's documented frame threads; no code of theirs was read.
+- **AV1 frame threads**: the AV1 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
+  `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1, through Egami's new `Av1DecoderOptions.FrameThreads`. Each
+  frame parses on the caller's thread and is rebuilt and filtered on a frame worker that waits only for the reference rows its
+  predictions reach. The frames are the same, bit for bit, and come out in the same order; a broken unit is raised, skipped or
+  concealed once the frames before it are out, and an error rebuilding a frame, hidden or shown, in its turn, with the
+  frames already sent after it dropped or stood in for up to the next shown key frame, as one thread drops their packets. A frame comes out once it is
+  done, so callers that stop sending must call `Flush`, as the decoder contract says. 1080p decodes 1.6 times faster on 24
+  threads than on one with one tile, 3.4 times with four (the caller's parse bounds it). Egami.Video built against the
+  released Egami (`UseReleasedDependencies`) decodes each frame before `Send` returns, as before.
+- **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
+  that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
+  runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and
+  the picture decoded last is not reused while it may stand in for a missing one. A seek between the two fields of a field
+  pair no longer keeps a frame buffer with frame threads. Valid streams decode as before.
+- Docs: the Video guide has a section on decoding on several threads (frame threads, `LowDelay`, `MaxFramesInFlight` and
+  memory, `Flush`, errors in stream order), and the Benchmarks page a table of one-thread and 24-thread decode times at 1080p
+  for each codec against FFmpeg and dav1d.
+- **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
+  prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
+  there, with the same pictures.
+- **Speed without AVX2.** The H.264 and VP9 decoders and the H.264, HEVC and VP9 encoders gained 128-bit vector forms of the
+  kernels that needed AVX2 (or SSE2, which Arm64 lacks): H.264 8-bit inter prediction and 8x8 inverse transform; VP9 inverse
+  transforms, loop filter and compound averaging; the encoders' SAD, SATD, forward transforms, quantization and rate
+  tables. On Arm64 and on x86 without AVX2 they run on vectors with the same output, byte for byte; with AVX2 nothing
+  changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
+  H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
+  speed).
+- **AVX-512.** Where the CPU has AVX-512 (Intel since Ice Lake, AMD since Zen 4), the VP9 encoder and decoder and the HEVC
+  encoder take 512-bit forms of the kernels that work on wide blocks: VP9 convolution, 16x16 and 32x32 transforms, SAD, SSE,
+  residuals and the quantizer's pre-pass; the HEVC encoder's 32x32 forward transform, trial quantization, residuals, SSE and
+  SADs. The output is the same, byte for byte. VP9 encoding takes about 5 % fewer instructions and the rest about 1 %:
+  most of their time is in entropy coding, which vectors do not help.
+
+### HEVC encoding (Egami.Video.Hevc)
+
+- **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
+  progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
+  encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
+  `VideoWriterOptions.Hevc`) sets the `HevcProfile`, the level (else the lowest Main tier level the size, frame rate, bitrate
+  and buffer fit), quantizer limits, adaptive quantization, B-frames and Annex B packets. Packets are otherwise
+  length-prefixed with the parameter sets in the track's hvcC record (an hvc1 sample entry in MP4 and MOV); the VUI carries
+  the colour, range and frame rate.
+- **Pictures.** IDR keyframes; P pictures from up to four earlier pictures by effort, with quarter-sample motion search, merge
+  and skip, AMVP and temporal vector prediction, 2Nx2N, (from effort 5) Nx2N/2NxN and (from effort 8) asymmetric
+  2NxnU/2NxnD/nLx2N/nRx2N partitions, inter transform trees and intra coding units where the residual calls for them; B pictures, three between P pictures by default
+  (`HevcEncoderOptions.BFrames`, 0 to 16, in `LatencyMode.Quality`), in a pyramid, with bi-prediction and joint
+  refinement. The frame analysis plans B pictures and their quantizers as the H.264 encoder does.
+- **Rate control and perceptual tools** as the H.264 encoder's: constant quality, quantizer, one- and two-pass bitrate and
+  constant bitrate with the buffer model; adaptive quantization through cu_qp_delta, leaving flat areas (letterbox bars, blank
+  areas) out of the picture's mean; the frame tree from effort 1 and the quantizer-aware block tree from effort 5. A frame's
+  `VideoFrame.Hdr` goes into each IDR access unit as mastering display colour volume and content light level SEI messages.
+- **Threads.** CTB rows are wavefront substreams, and the lookahead's analysis (shared with the other encoders, whose output is
+  unchanged) runs as a wavefront too: the same bytes on any number of threads.
+- **Conformance.** Egami's decoder, FFmpeg and the HM reference decoder decode every test stream to the encoder's own
+  reconstruction, bit for bit (tools/video/check-hevc-encoder.py).
+- **Compression and speed** (tools/video/time-hevc-encoder.py, four Xiph clips at 720p against x265 3.6): at effort 4, 2.3 %
+  fewer bits than x265 --preset medium for the same PSNR-Y (3.1 % for the same SSIM), 10.6 % fewer at effort 5,
+  13.1 % at 6 and 16.9 % at 10, and about 12 % fewer than Egami's H.264 encoder at effort 4; 1.5 times x265 medium's one-thread CPU cycles a frame at quality
+  50 and 1.8 times at 34. The efforts form a ladder each step of which needs fewer bits than the one below: effort 0 to 4 keep
+  early skip, which from effort 5 is off (a skipped coding unit is still split), and the intra search of video differs from
+  HEIC's where that paid (HEIC's output is unchanged). The search prices trial codings from static rate tables and codes only the kept one with RDOQ, and runs AVX2/SSE2/
+  Vector128 SAD, SATD, interpolation and quantization kernels; the shared forward transform gained 4x4 and even/odd-split
+  16x16/32x32 kernels, which make HEIC encoding a few percent faster with byte-identical output.
+- Allocation budget tests guard the encoder's steady state, and the `hevcenc` fuzz target in tests/Egami.Video.Fuzz drives its
+  options and input paths.
+- **Stopping an encode.** `VideoEncoderOptions.CancellationToken` and `VideoWriterOptions.CancellationToken` stop an encoder:
+  once cancelled, `Send` and `Flush` (`WriteFrame` and `Finish`) throw `OperationCanceledException`. The H.264 and HEVC
+  encoders stop within a row of blocks of the frame they are coding, VP8, VP9 and AV1 before the next frame they code, and
+  the others before the next frame sent. `VideoEdit.Render` and smart trims pass their token to the encoder, so they no
+  longer finish the frames the lookahead holds before stopping. A cancelled `VideoWriter` closes the file without finishing it.
+
+### H.264 and HEVC
+
+- Egami.Video.H264: average bitrate (one and two passes) pays an overspend back over a third of a second instead of two.
+  With two, 60-frame clips of still 60 fps scenes (johnny, kristen_sara at 2000 and 600 kbit/s) ended 47–57 % over the
+  target; now 46 of the 48 runs on the eight clips are within 3.4 % and the other two within 5.0 %. Constant bitrate,
+  constant quality and quantizer output is byte-identical.
+- Egami.Video.Hevc compiles Egami.Heic's HEVC encoder and decoder files in as internal source, so a Video release does not wait
+  for an Egami.Heic release; it installs beside Egami.Heic 1.6.0. HEIC output is unchanged.
+- Egami.Video.Hevc: 9-bit and 11-bit streams decode to 10-bit and 12-bit frames, with the samples shifted up one bit;
+  they threw `ArgumentOutOfRangeException` (found by fuzzing). `HevcStreamDecoder.TryReceiveFrame` takes such rasters.
+- `MediaFile.Probe` reports the bit depth and chroma subsampling of H.264 and HEVC tracks in MP4, MOV and Matroska, read from
+  their avcC and hvcC records; a 10-bit HEVC MP4 said 0.
+
+### QuickTime
+
+- **QuickTime output.** A .mov (or .qt) output is now a QuickTime movie, written by the new `MovFormat`, instead of ISO MP4:
+  the qt brand, a wide atom before mdat, QuickTime's media and data handlers, sound descriptions of version 0, 1 or 2 (PCM as
+  sowt, twos, raw, in24, in32, fl32, fl64 or lpcm, AAC, MP3 and ALAC with a wave atom) with chan layouts, and video
+  descriptions with colr (nclc), fiel, pasp and clap; tags are also QuickTime user data text (©nam and the like). It holds H.264, HEVC, Motion JPEG, uncompressed 4:2:2 as 2vuy and v210
+  and RGB as raw (planar, YUY2 and AVI BGR packets are repacked), AAC, MP3, ALAC, PCM and mov_text, and writes tracks read from
+  a .mov in other codecs (a timecode, say) back byte for byte. Other codecs (AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, AC-3)
+  throw `NotSupportedException` naming MP4 or Matroska, where .mov used to take them as MP4. `MovFormat` comes before
+  `Mp4Format` in `MediaContext.Default`; `Mp4Format` chosen by name still writes MP4.
+- **QuickTime timecode and meta keys.** `MovFormat.StartTimecode` ("01:00:00:00", or "01:00:00;00" for drop-frame timecode at
+  29.97 and 59.94) adds a timecode (tmcd) track counted at the first video track's frame rate, which the video track refers
+  to; it takes the place of a source's timecode track, which is otherwise written back with the video's reference and the
+  timecode media information it lacked. Strings that are no timecode throw `ArgumentException` when set; timecodes the frame
+  rate does not have (frame 25 at 25, drop frame at 25, a frame number drop-frame timecode skips) throw `ArgumentException`
+  from `CreateMuxer`. Tags with one of Apple's keys (TITLE as com.apple.quicktime.title, DATE as creationdate, LOCATION as
+  location.ISO6709, ENCODER as software, MAKE, MODEL, COMMENT, ARTIST and the like) are also written as QuickTime meta keys
+  (an mdta meta atom in moov), as are tags named with an Apple key; MAKE, MODEL and those named with a key are no longer
+  iTunes freeform items too. The MP4 and QuickTime writers take tag names in any case, so FFmpeg's title and comment are
+  ©nam and ©cmt.
+- QuickTime PCM is written a sample a frame in chunks of about half a second, as QuickTime and FFmpeg write it, instead of a
+  sample a packet; the bytes and times are unchanged, and the reader reads both layouts. A PCM track with gaps between its
+  packets keeps a sample a packet.
+- The MP4 reader reads the QuickTime meta keys com.apple.quicktime.director, producer, publisher and keywords as DIRECTOR,
+  PRODUCER, PUBLISHER and KEYWORDS.
+- The MP4 reader reads AAC and MP3 whose esds sits in a QuickTime wave atom (as QuickTime and FFmpeg write .mov files) as AAC
+  and MP3, not as a pass-through track, and takes in24 and in32's byte order from the wave atom's enda.
+- QuickTime's 2vuy, v210 and 24-bit raw video read as uncompressed video (`CodecIds.Uncompressed`, FourCC "UYVY", "v210" or
+  "raw ") and decode to frames; they read as `CodecIds.QuickTimeVideo` pass-through tracks before. A MOV or MP4 remux still
+  writes their sample descriptions and samples back byte for byte. `RawVideoCodec` decodes and encodes the "raw " layout.
+- A Motion JPEG track read from QuickTime as mjpa (or dmb1, AVDJ) keeps that type when written to a QuickTime movie; other
+  Motion JPEG tracks are written as jpeg.
+
+### Tracing, subtitles and fixes
+
+- Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
+  `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
+  `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`
+  event per frame and a writer an `egami.packet` event per video packet, up to 100, when the listener asks for all data.
+  `MediaFile.Remux` and `Transcode` and `VideoEdit.Render` are one activity each (`Egami.Video.Remux`, `Transcode`, `Render`)
+  with an `egami.track` event per track giving its packets. Sessions never become `Activity.Current`; a failure marks the
+  activity, and a session never disposed ends as `egami.not_disposed`. Nothing is started or allocated while nobody listens.
+- An ASS event that mixes plain `\k` karaoke with `\kf`, `\K` or `\ko` keeps every karaoke tag as written in
+  `SubtitleSpan.OtherTags`, with no `Timestamp`: a timestamp keeps when a syllable starts but not how long the last plain one
+  lasts, which times the tags after it. It also saves back as written. Events with plain `\k` alone still read as timestamps.
+- Fixed: an FFV1 track written from full-range video (Motion JPEG's JFIF planes, yuvj in FFmpeg) lost its range, so players
+  and the FFV1 decoder read it back as limited range. FFV1 carries no color (RFC 9043), so the encoder now states the frames'
+  color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
+  AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
+
+## Egami.Video.Drawing 1.4.0 (2026-12-10)
+
+A new package: subtitle burn-in for Egami.Video, at Egami.Video's version.
+
+- `SubtitleRenderer` draws the cues of a `SubtitleDocument` into a `YuvVideoFrame`'s planes, in its own matrix, range and bit
+  depth (8 to 16 bits, 4:2:0, 4:2:2 and 4:4:4; PQ and HLG with white at 203 cd/m²), or onto a `Raster<Rgba8>` at a time.
+- Laid out with Egami.Fonts as libass lays it out: ASS styles (font, size, bold, italic, underline, strikeout, colors with
+  alpha, outline and shadow or the opaque box, `ScaleX` and `ScaleY`, spacing, the nine alignments, margins) scaled from
+  `PlayResX` and `PlayResY`, span styles, `\N` breaks and libass's wrapping for each `WrapStyle`. SRT cues look as FFmpeg
+  draws them; WebVTT cues get the W3C default look.
+- Each cue is drawn once and kept while it shows: frames whose cues have not changed allocate nothing.
+- `SubtitleBurnIn` (an `IVideoFilter`) and `SubtitleRenderer.AsEffect` (for `EditEffect.Of`).
+- `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts`, `Fallback`, `ForceStyle` and `AuthoredSize`. Missing fonts
+  and features not drawn yet (vertical WebVTT cues, ruby) are reported through `MediaContext.Warnings`.
+- Full ASS override tags, as libass draws them: `\t` animation (with times and acceleration), `\k`, `\K`/`\kf` and `\ko`
+  karaoke, rectangle and vector `\clip` and `\iclip`, `\frx`, `\fry` and `\frz` turns in perspective about the alignment's
+  point or `\org`, `\fax` and `\fay`, `\blur` and `\be`, `\p` drawings with `\pbo`, `\q`, `\r`, and per-span sizes, scales,
+  spacing, weights, colors, alphas, borders and shadows. Animated cues are drawn again only when their look changes.
+- `\r` resets only the look: a clip, `\org`, `\q` and karaoke before it in the block still hold, as in libass. A `\t`
+  inside a `\t` is skipped (a line of nested ones overflowed the stack while loading).
+- Scales (`ScaleX`, `ScaleY`, `\fscx`, `\fscy`) are drawn up to 10000 %: larger ones took minutes to flatten.
+- Synthetic bold is grown one glyph at a time and kept per face, so a long bold line lays out in well under a second, not
+  several.
+- Placement: ASS `\pos`, `\move` and `\fad`/`\fade`, and collision stacking of cues shown together, as libass does them.
+  WebVTT cue settings (`line`, `position`, `size`, `align`) with the overlap rule, regions with `scroll:up`, and `::cue` style
+  sheets through Egami.Css, as W3C WebVTT gives them.
+- Fonts attached to a Matroska file are used before the others, and `SubtitleRenderer.FromTrack` reads a file's subtitle track
+  with them.
+- With Egami.Fonts.Substitutes as `Fallback`, a missing Arial or Helvetica is drawn in Liberation Sans, Times New Roman in
+  Liberation Serif, Courier New in Liberation Mono, Calibri in Carlito and Cambria in Caladea, at the same widths; any other
+  missing font in Liberation Sans. Before, every missing font took the collection's first family.
+- BorderStyle 3 at Outline 0 draws its shadow box alone, as FFmpeg's subtitles filter does; before, the box in the outline
+  color was drawn too.
+- An ASS script's colors go into SD and HD frames as its `YCbCr Matrix` line says (TV.601 or PC.601, TV.709 or PC.709, `None`
+  for the frame's own; BT.601 when there is none), as FFmpeg's subtitles filter has them. Before, they always took the
+  frame's matrix.
+- ASS and SRT underlines run straight through descenders (g, j, p, q, y), as FFmpeg's subtitles filter draws them; before,
+  they left gaps around the ink. WebVTT keeps CSS's skip-ink.
+
+## Egami.Video.Cli 1.4.0 (2026-12-10)
+
+- Inputs may be http and https URLs: `egami-video info https://host/master.m3u8`, `remux https://host/master.m3u8 -o out.mp4`
+  and `ffmpeg -i https://host/live.m3u8 ...` read HLS playlists, live ones too, and other media files over the network.
+  `--variant <index|720p|max-bandwidth>` picks an HLS variant, for every command and as the MCP tools' `variant`. Commands that
+  read an input twice (`analyze`, `segment --scenes`, `--crop auto`) say they need a file. `info` on an HLS playlist shows the
+  variant's BANDWIDTH as its bit rate instead of one from the playlist's own size.
+- `segment --hls` takes `--live N` (with `--delete-old`), `--event`, `--encrypt auto|keyfile` (with `--key-uri` and
+  `--key-rotation`), `--byte-range`, `--iframes`, `--subs file`, `--program-date-time [time]` and `--master name`, and keeps the
+  input's text subtitle tracks as WebVTT renditions; the MCP `segment` tool takes the same. ffmpeg's `-f hls` (or an .m3u8
+  output) maps to it with `-hls_time`, `-hls_list_size`, `-hls_playlist_type`, `-hls_flags` (`delete_segments`, `single_file`,
+  `iframes_only`, `program_date_time`, `independent_segments`), `-hls_key_info_file`, `-hls_enc` and `-master_pl_name`;
+  `-hls_segment_type mpegts` is refused, since the segments are fMP4.
+- `hls` encodes a bitrate ladder in one pass and writes it as HLS: `--ladder auto|720:3M,480,...` (`--max-height` caps auto),
+  `--codec vp9|av1`, `--every`, `--effort`, `--audio-bitrate`, and `segment --hls`'s `--live`, `--event`, `--delete-old`,
+  `--encrypt`, `--key-uri`, `--key-rotation`, `--byte-range`, `--iframes`, `--program-date-time` and `--master`; an `hls` MCP
+  tool takes the same. ffmpeg's `-f hls -var_stream_map` with `-s:v:N` and `-b:v:N` (VP9 or AV1, AAC audio) maps to it.
+- `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
+  command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
+- Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the
+  planes; a full-range source encoded to FFV1 came out untagged. They now reach the encoder.
+- `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the
+  video again, copying the sound and the subtitle tracks: a subtitle file, or a media file's text subtitle track
+  (`--subtitle-track`, the video's own when no file is named) with its attached fonts. It takes `--fonts-dir`,
+  `--force-style` (ASS style fields, as ffmpeg's force_style), `--original-size`, `--no-system-fonts`, `--encoding`, and
+  the encoder and deinterlace options of `run`. Egami.Fonts.Substitutes stands in for missing common fonts unless
+  `--no-substitutes`.
+- ffmpeg mode takes `-vf subtitles=` and `-vf ass=` with filename, original_size, fontsdir, charenc, stream_index (si),
+  force_style, alpha=0, wrap_unicode and shaping, as `subs burn`; with other filters, or in `-filter_complex`, they are an
+  edit with the subtitles effect.
+- Edit files take the effect `subtitles file [options]`, which draws subtitles over what it is on, its paths read from the
+  edit file's folder.
+- A .mov output, and `--format mov` (or qt, quicktime), is a QuickTime movie (`MovFormat`) instead of MP4; `--format mp4`
+  still writes MP4 whatever the extension. In ffmpeg mode, `-f mov` writes QuickTime and `-f mp4` MP4. `--fragment` to a
+  .mov still writes fragmented MP4, as QuickTime has no fragmented layout.
+- `remux`, `encode` and `metadata` take `--timecode HH:MM:SS:FF` (";" before the frames for drop frame) for a QuickTime
+  timecode track; without it a .mov input's timecode is kept. In ffmpeg mode, `-timecode` with `-c copy`, `-metadata` or an
+  encode of images.
+- `egami-video encode` takes an animated SVG and draws it frame by frame at `--rate` (25 by default), for `--duration` or the
+  length the document gives, at the size `--size` fits.
+- `egami-video mcp` serves four resources: `egami-video://schema/info` and `egami-video://schema/metadata` (the JSON schemas of
+  `info` and `metadata`), `egami-video://formats` (what `egami-video formats --json` prints) and `egami-video://guide` (the
+  agent guide). It offers four prompts, each one message naming the tools to call: `make_clip`, `make_gif`, `web_video` and
+  `extract_audio`. `web_video` copies H.264 and HEVC into MP4 and encodes anything else to AV1, as egami-video encodes
+  neither H.264 nor HEVC.
+- The package carries `AGENTS.md`, a guide for coding agents that call egami-video from scripts or through `egami-video mcp`.
+  Its command lines run with the tests.
+
+## Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
+
+A new package, Egami.Video.Hardware: hardware video through Vulkan Video on Windows and Linux (Vulkan Video Build Plan, PR A
+of five). This first preview finds the hardware, decodes and encodes H.264 and HEVC, and plugs into `MediaContext`.
+
+- `HardwareVideoCodecs.IsAvailable(codecId, HardwareDirection)` and `HardwareVideoCodecs.GetDevices()` probe the GPUs once per
+  process and never throw: `HardwareVideoDevice` (name, kind, PCI ids, Vulkan and driver versions) with its
+  `HardwareVideoProfile`s for H.264 (decode High; encode High, Main, Baseline) and HEVC (Main, Main 10): size limits, level,
+  references, and for encoders `HardwareRateControl`, quality levels, bit rate and P/B reference counts.
+  `HardwareVideoCodecs.UnavailableReason` says why the list is empty. `HardwareVideoException` carries the driver's result.
+- The package is the one exception to Egami's no-native-code rule (AGENTS.md, CONTRIBUTING.md): it calls only the Vulkan
+  loader the driver installs, through `vkGetInstanceProcAddr`. Its Vulkan bindings are the Vortice.Vulkan package (MIT,
+  3.4.0), used internally and kept out of the public API, in place of the bindings Egami generated from the Khronos registry
+  before (`tools/video/make-vulkan-bindings.py` is gone). Tests check the sizes and field offsets of the 186 structs it
+  passes to the driver and the bit positions of the `StdVideo*Flags` bit-fields against the C headers (Vulkan-Headers
+  1.4.309). Decoded frames, encoded streams and speed are the same as with the generated bindings.
+- `HardwareVideoCodecs.H264` encodes H.264 on the GPU (PR B): a `VideoCodec` that takes the software encoder's
+  `VideoEncoderOptions` and `H264EncoderOptions`, for `VideoWriter` or `CreateEncoder`. 8-bit 4:2:0 in Constrained Baseline,
+  Main and High; constant QP from `Quality` or `Quantizer`, the driver's constant and variable bitrate, keyframe interval and
+  forced keyframes, levels, CABAC or CAVLC, slices, Annex B or length-prefixed packets, and the VUI with the frames' color.
+  `Effort` picks the driver's quality level. B-frames only when `BFrames` asks: a GeForce GTX 1070 predicts B pictures from
+  the earlier reference only. On that GPU it encodes about 300 frames per second at 1080p, with files 8 to 17 % smaller than
+  the software encoder's at effort 0 and 15 to 70 % bigger than at its default effort 4. No two-pass mode.
+- `HardwareVideoCodecs.H264` decodes H.264 on the GPU (PR C): progressive 8-bit 4:2:0 streams, read with Egami's own H.264
+  parser (picture order count, frame_num gaps, reference marking with all MMCOs, output order), each picture decoded into a
+  Vulkan DPB slot and copied back, up to four in flight. Every such clip of the H.264 test set decodes to the same samples
+  and timestamps as Egami's software decoder; field pictures, MBAFF, monochrome, 4:2:2 and 10-bit throw
+  `UnsupportedFormatException`. About 200 frames per second at 1080p on a GeForce GTX 1070, against 9 to 21 for the software
+  decoder.
+- `HardwareVideoCodecs.Hevc` decodes and encodes HEVC on the GPU (PR D). The decoder takes 4:2:0 Main and Main 10 streams,
+  read with Egami's own HEVC parser (picture order count, reference picture sets, bumping), and every such clip of the HEVC
+  test set decodes to the same samples, timestamps, color and HDR metadata as Egami's software decoder; monochrome, 4:2:2,
+  4:4:4 and 12-bit throw `UnsupportedFormatException`. The encoder writes Main and Main 10 with the software encoder's
+  `VideoEncoderOptions` and `HevcEncoderOptions`: constant QP, the driver's constant and variable bitrate, keyframes, levels,
+  Annex B or length-prefixed packets with an hvcC record. On a GeForce GTX 1070 it encodes about 150 frames per second at
+  1080p, with files 25 to 67 % smaller than the software encoder's at effort 0 and up to 25 % bigger than at effort 4, and
+  decodes about 430 frames per second at 720p. The shared HEVC parser (Egami.Heic) keeps a few more syntax values for it. Both hardware decoders now copy
+  slice data out of the packets they are sent, which callers such as `VideoReader` dispose and reuse at once.
+- `MediaContext.WithHardwareCodecs(HardwareUse)` (PR E) wraps the context's H.264 and HEVC codecs: tracks decode on the GPU
+  where it can and with the software decoder otherwise (tracks it turns down, scaled decoding, and streams refused at their
+  first picture, whose packets are sent again), with the same frames. `HardwareUse.Encode` also encodes on the GPU,
+  falling back to software for first-pass statistics and what the GPU cannot code. Without a GPU the context is unchanged.
+- `egami-video hwprobe` lists the GPUs and their video profiles, as text or `--json`, and as an MCP tool.
+- Tests that need a GPU carry the `Gpu` category and skip where there is none.
+
 ## Egami train 1.6.0, Egami.Barcodes and Egami.Metafiles 1.1.0, Egami.SystemDrawing 1.0.0-preview.5, Egami.VectorFormats 0.1.0-preview.1 (2026-12-09)
 
 The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and
@@ -1011,419 +1462,6 @@ MCP prompts and resources, a guide for coding agents, animated SVG input and fon
   so other tools built on it can offer their own.
 - The package carries `AGENTS.md`, a guide for coding agents that call egami from scripts or through `egami mcp`: commands,
   workflow files, exit codes and common mistakes. Its command lines run with the tests.
-## Egami.Video.Hardware 0.1.0-preview.1 (unreleased)
-
-A new package, Egami.Video.Hardware: hardware video through Vulkan Video on Windows and Linux (Vulkan Video Build Plan, PR A
-of five). This first preview finds the hardware, decodes and encodes H.264 and HEVC, and plugs into `MediaContext`.
-
-- `HardwareVideoCodecs.IsAvailable(codecId, HardwareDirection)` and `HardwareVideoCodecs.GetDevices()` probe the GPUs once per
-  process and never throw: `HardwareVideoDevice` (name, kind, PCI ids, Vulkan and driver versions) with its
-  `HardwareVideoProfile`s for H.264 (decode High; encode High, Main, Baseline) and HEVC (Main, Main 10): size limits, level,
-  references, and for encoders `HardwareRateControl`, quality levels, bit rate and P/B reference counts.
-  `HardwareVideoCodecs.UnavailableReason` says why the list is empty. `HardwareVideoException` carries the driver's result.
-- The package is the one exception to Egami's no-native-code rule (AGENTS.md, CONTRIBUTING.md): it calls only the Vulkan
-  loader the driver installs, through `vkGetInstanceProcAddr`. Its Vulkan bindings are the Vortice.Vulkan package (MIT,
-  3.4.0), used internally and kept out of the public API, in place of the bindings Egami generated from the Khronos registry
-  before (`tools/video/make-vulkan-bindings.py` is gone). Tests check the sizes and field offsets of the 186 structs it
-  passes to the driver and the bit positions of the `StdVideo*Flags` bit-fields against the C headers (Vulkan-Headers
-  1.4.309). Decoded frames, encoded streams and speed are the same as with the generated bindings.
-- `HardwareVideoCodecs.H264` encodes H.264 on the GPU (PR B): a `VideoCodec` that takes the software encoder's
-  `VideoEncoderOptions` and `H264EncoderOptions`, for `VideoWriter` or `CreateEncoder`. 8-bit 4:2:0 in Constrained Baseline,
-  Main and High; constant QP from `Quality` or `Quantizer`, the driver's constant and variable bitrate, keyframe interval and
-  forced keyframes, levels, CABAC or CAVLC, slices, Annex B or length-prefixed packets, and the VUI with the frames' color.
-  `Effort` picks the driver's quality level. B-frames only when `BFrames` asks: a GeForce GTX 1070 predicts B pictures from
-  the earlier reference only. On that GPU it encodes about 300 frames per second at 1080p, with files 8 to 17 % smaller than
-  the software encoder's at effort 0 and 15 to 70 % bigger than at its default effort 4. No two-pass mode.
-- `HardwareVideoCodecs.H264` decodes H.264 on the GPU (PR C): progressive 8-bit 4:2:0 streams, read with Egami's own H.264
-  parser (picture order count, frame_num gaps, reference marking with all MMCOs, output order), each picture decoded into a
-  Vulkan DPB slot and copied back, up to four in flight. Every such clip of the H.264 test set decodes to the same samples
-  and timestamps as Egami's software decoder; field pictures, MBAFF, monochrome, 4:2:2 and 10-bit throw
-  `UnsupportedFormatException`. About 200 frames per second at 1080p on a GeForce GTX 1070, against 9 to 21 for the software
-  decoder.
-- `HardwareVideoCodecs.Hevc` decodes and encodes HEVC on the GPU (PR D). The decoder takes 4:2:0 Main and Main 10 streams,
-  read with Egami's own HEVC parser (picture order count, reference picture sets, bumping), and every such clip of the HEVC
-  test set decodes to the same samples, timestamps, color and HDR metadata as Egami's software decoder; monochrome, 4:2:2,
-  4:4:4 and 12-bit throw `UnsupportedFormatException`. The encoder writes Main and Main 10 with the software encoder's
-  `VideoEncoderOptions` and `HevcEncoderOptions`: constant QP, the driver's constant and variable bitrate, keyframes, levels,
-  Annex B or length-prefixed packets with an hvcC record. On a GeForce GTX 1070 it encodes about 150 frames per second at
-  1080p, with files 25 to 67 % smaller than the software encoder's at effort 0 and up to 25 % bigger than at effort 4, and
-  decodes about 430 frames per second at 720p. The shared HEVC parser (Egami.Heic) keeps a few more syntax values for it. Both hardware decoders now copy
-  slice data out of the packets they are sent, which callers such as `VideoReader` dispose and reuse at once.
-- `MediaContext.WithHardwareCodecs(HardwareUse)` (PR E) wraps the context's H.264 and HEVC codecs: tracks decode on the GPU
-  where it can and with the software decoder otherwise (tracks it turns down, scaled decoding, and streams refused at their
-  first picture, whose packets are sent again), with the same frames. `HardwareUse.Encode` also encodes on the GPU,
-  falling back to software for first-pass statistics and what the GPU cannot code. Without a GPU the context is unchanged.
-- `egami-video hwprobe` lists the GPUs and their video profiles, as text or `--json`, and as an MCP tool.
-- Tests that need a GPU carry the `Gpu` category and skip where there is none.
-
-## Egami.Video 1.4.0 (unreleased)
-
-- Egami.Video now needs Egami 1.6.0 or later, for `YuvRaster.ToneMap`, which `MediaFile.Transcode` uses for HDR input, and
-  Egami.Video.Hevc needs Egami.Heic 1.6.0, since Egami.Heic 1.4.0 pins Egami 1.4.0 exactly.
-- `MediaFile.Transcode(Stream, IReadOnlyList<TranscodeOutput>, ...)` and `TranscodeAsync` read a video once and write several
-  outputs from one decode. `TranscodeOutput.Video` writes a codec and container at a size fitted inside `MaxWidth` and
-  `MaxHeight`, and `TranscodeOutput.Still` writes a poster image. Each frame is tone mapped and turned at most once and scaled
-  once per size, on the planes. `TranscodeOptions` picks:
-  - the audio: `BrowserSafe` by default, which copies AAC and MP3 into MP4 and QuickTime and Opus and Vorbis into WebM, and
-    encodes the rest once (AAC or Opus) for every output; or `Copy`, `Encode` or `Drop`;
-  - the orientation: the display matrix in MP4 and QuickTime (`Flag`), or `Upright`;
-  - HDR tone mapping with `YuvRaster.ToneMap`;
-  - the tracks;
-  - one progress stream for the job.
-
-  `TranscodeResult` gives each output's size, frames, packets, bytes and written tracks. Setting `FrameRate` on an output throws
-  `ArgumentException`, since the source's timestamps are kept. For SDR input it writes the same bytes as the hand-written loop
-  in the transcoding-pipelines guide.
-An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
-
-- **MPEG transport streams** (`MpegTsFormat`, in `MediaContext.Default`): .ts, .m2ts, .mts, .m2t and .tp files are read, in
-  188-byte, 192-byte (M2TS) and 204-byte packets, finding their place again after damage. One program is read: the first with
-  video, or the one `ProgramNumber` names. H.264 and HEVC become tracks with one Annex B access unit a packet, the size,
-  colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
-  audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
-  in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
-  skipped continuity counter gives a `ts-continuity` warning: video keeps the access unit gathered so far, as FFmpeg does
-  (whole at a splice, where the counters start over), audio its whole frames. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
-- **MPEG-TS seeking and duration.** `Seek` bisects the file by the track's timestamps and reads on to the last keyframe at or
-  before the time (about 13 ms on a 1 GB file), falling back to reading forward where the timestamps fall at a splice;
-  `MediaInfo.Duration` comes from the last timestamps near the end of the file.
-- **MPEG-TS pass-through streams.** MPEG-1 and MPEG-2 video, E-AC-3, DTS, Dolby TrueHD, AAC in LATM, DVB subtitles, DVB teletext
-  and Blu-ray PGS are listed as tracks and copied byte for byte, with new `CodecIds` (`Mpeg1Video`, `Mpeg2Video`, `Dts`,
-  `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
-  refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
-  changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
-- **Annex B H.264 and HEVC into MP4, QuickTime and Matroska.** Copies of a transport stream's video, or of a raw .h264 or
-  .h265 file, used to keep the start codes and leave the avcC or hvcC record empty, which only lenient players read. The MP4,
-  QuickTime, fragmented MP4 and Matroska writers now store each access unit length-prefixed without its access unit
-  delimiters, and move the parameter sets into the record; sets that change mid-stream stay in the samples, with the avc3 or
-  hev1 sample entry in MP4 and QuickTime. FFmpeg decodes the copies to the same frames as the sources. `MediaFile.Remux`,
-  `MediaFile.Trim` and `egami-video remux` all go through these writers.
-- **MP4 and QuickTime hold more of what transport streams carry**: MP4 writes MPEG-1 and MPEG-2 video (mp4v with the sequence
-  header, and reads it back), and QuickTime writes AC-3 and E-AC-3 (ac-3 with dac3, ec-3 with dec3).
-- **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
-  presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
-  bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions
-  as more tracks; every variant is listed in tags. Segments are MPEG-TS, fragmented MP4 with EXT-X-MAP, packed AAC, MP3 and
-  AC-3 (ID3 timestamps) and WebVTT (X-TIMESTAMP-MAP), found by content, with byte ranges. Times start at zero and run across
-  discontinuities; AES-128 segments are decrypted, with keys from their URI or `HlsFormat.Keys`. Missing segments and gaps are
-  skipped with warnings, VOD and EVENT playlists seek, and live playlists start three segments from their end. Files are read
-  from disk, relative to the playlist; `HlsFormat.Open` opens them from anywhere else. `HlsPlaylist.Parse` gives the playlist
-  model. Writing comes later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
-- **Media over HTTP(S), and live HLS.** `MediaFile.OpenDemuxer`, `MediaFile.OpenDemuxerAsync`, `MediaFile.Probe`,
-  `MediaFile.ProbeAsync`, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open` take a `Uri`: a file, or over http
-  and https an HLS playlist or another media file, read forward; `MediaFile.OpenRead` gives the stream, which remembers its URL
-  after redirects. HLS fetches through `HlsFormat.HttpClient` (or a shared client with timeouts), asks for byte ranges with
-  Range headers, retries 5xx, 408, 429, timeouts and cut bodies with back-off (`MaxRetries`, `RetryDelay`) and fetches keys the
-  same way; a network playlist still never reaches local files. A live or growing EVENT playlist is reloaded a target duration
-  after the last load (half of it after one that brought nothing), from EXT-X-START or three segments from its end, by media
-  sequence number, until EXT-X-ENDLIST, a cancel or `MaxStalledReloads` (15) empty reloads, with `hls-live-behind`,
-  `hls-live-stalled` and `hls-reload-failed` warnings. The token of an async overload cancels every later request and wait.
-- **Live, encrypted and byte-range HLS writing.** `Mp4SegmentOptions.Hls` takes an `HlsWriteOptions`: event playlists and live
-  sliding windows (`PlaylistType`, `WindowSegments`, `DeleteOldSegments` with a `Delete` callback for stream functions,
-  `EndListOnFinish`) rewritten after each segment, through a temporary file that replaces the old one in a folder;
-  EXT-X-PROGRAM-DATE-TIME from `ProgramDateTime`; AES-128 encryption of whole segments (`HlsEncryption`: a random key written as
-  a key file, or the caller's key and `KeyUri`, `KeyRotation`, and `HlsIvMode` random IVs or the media sequence number), with the
-  init segments left clear; one fMP4 file a track addressed with EXT-X-BYTERANGE (`ByteRanges`); I-frame playlists of each
-  segment's keyframe (`IFramePlaylists`); and text subtitle tracks as WebVTT segments with X-TIMESTAMP-MAP in a SUBTITLES group.
-  DASH is refused with byte ranges, encryption and deleted segments, and leaves subtitles out. Without `Hls` the output is the
-  same, byte for byte.
-- **HLS bitrate ladders.** `HlsPackager` writes several renditions under one multivariant playlist: each video track a variant,
-  each audio track an alternative audio rendition (grouped by codec), text subtitles as WebVTT, each in a folder of its own
-  (`720p/`, `audio-en/`, `subtitles/`), with BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION, FRAME-RATE, AUDIO and SUBTITLES
-  groups and I-frame playlists; every `HlsWriteOptions` setting applies, and variants whose segments start at different times
-  raise an `hls-variants-misaligned` warning. `HlsLadder` encodes a ladder of `HlsRung`s in one pass: decoded once, scaled to
-  each rung (never enlarged, even sizes, the source's shape) and encoded side by side on threads with keyframes forced at the
-  same frames, in H.264 when the context has it (else VP9, AV1 or HEVC); the audio is encoded once in AAC and shared.
-  `HlsLadder.FromSource` picks rungs up to the source height, with progress and cancelling. Three rungs in one pass take about
-  0.4 of the time of three separate encodes. See [Bitrate ladders](docs/articles/guides/hls.md#bitrate-ladders).
-- **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
-  fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
-  picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
-  reference pictures that its motion vectors reach. The frames are the same, byte for byte, at any thread count, and come out
-  in the same order; an error in Throw mode is raised when its frame comes out. A single-slice 1080p stream decodes about 7
-  times faster on 24 threads than on one (16.2 to 2.3 ms a frame). `VideoDecoderOptions.LowDelay` turns frame threads off, so
-  each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
-  no code of theirs was read.
-- **Frame threads (HEVC).** With `EgamiContext.MaxParallelism` above 1 the HEVC decoder decodes up to 16 pictures at once,
-  fewer at large sizes (picture buffers near 200 MB; at 4K, where three fit, pictures with wavefront rows or tiles decode one
-  at a time with those on all threads, as before, which is faster there): a picture's slices decode on a frame worker while
-  the next pictures' headers are read, the deblocking filter and SAO follow its decoding row by row, and a worker waits only
-  for the rows of its reference pictures that its motion vectors reach. The frames are the same, bit for bit, at any thread count, and come out in the same order;
-  damaged slice data in Throw mode is raised when its frame comes out, and Skip drops that frame. On 24 threads a
-  single-slice 1080p stream decodes about 4 times faster than on one (20.5 to 5.0 ms a frame) and a wavefront 1080p stream
-  4 times (20.0 to 5.0 ms, against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
-  `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Egami.Video.Hevc is packed against the released
-  Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
-  each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
-  was read.
-- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC, VP9, AV1 and FFV1 decoders decode at once with frame threads,
-  and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
-  frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
-- **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
-  Egami's new `Vp8StreamDecoder.Send` (WebM alpha included), unless `VideoDecoderOptions.LowDelay` is set or
-  `MaxFramesInFlight` is 1. The frames are the same, bit for bit, and come out in the same order; damaged modes or token data
-  in Throw mode are raised when the frame comes out (a hidden frame's, such as an alternate reference, in its turn), and Skip
-  drops the frames up to the next keyframe. 1080p decodes about 6
-  times faster on 24 threads than on one. Egami.Video built against the released Egami (`UseReleasedDependencies`) has no
-  VP8 frame threads until it is packed on an Egami release that has `Vp8DecoderOptions`; until then it decodes each frame
-  before `Send` returns, as before.
-- **VP9 frame threads**: the VP9 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
-  `VideoDecoderOptions.LowDelay` is set, `MaxFramesInFlight` is 1 or the stream has WebM alpha. Each frame's header, modes and
-  coefficients are read on the caller's thread, where the probability adaptation the next frame needs happens (tile columns
-  still in parallel), and its prediction, reconstruction and loop filter run on a frame worker, which waits only for the rows
-  of its reference frames, scaled ones included, that its motion vectors reach. Up to 16 frames are in flight, fewer at large
-  sizes so their buffers stay near 200 MB. The frames are the same, bit for bit, at any thread count, and come out in the same
-  order; damaged data in a hidden frame is raised, skipped or concealed in its turn, as on one thread. A 1080p stream with four
-  tile columns decodes about 4.7 times faster on 24 threads than on one (25.9 to 5.5 ms a frame), where tile columns alone gave 8.4 ms,
-  and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
-  bounded by reading on one thread.
-  The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
-- Docs: the Video guide has a section on decoding on several threads (frame threads, `LowDelay`, `MaxFramesInFlight` and
-  memory, `Flush`, errors in stream order), and the Benchmarks page a table of one-thread and 24-thread decode times at 1080p
-  for each codec against FFmpeg and dav1d.
-- **FFV1 frame threads**: version 3 keyframes decode several at once where `EgamiContext.MaxParallelism` is above the slices a
-  frame has, unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1: each keyframe, whose slice states start
-  afresh, decodes on a frame worker with a decoder of its own and its slices in parallel on the threads left, and what follows
-  (damaged slices reported, skipped or concealed, the last good frame kept) happens in stream order on the caller's thread, so
-  the frames, warnings and errors are the same, bit for bit and in order, at any thread count. A non-keyframe waits for the
-  frames before it and decodes as before. Up to 16 frames, about 200 MB, are in flight. An all-keyframe 1080p file with four
-  slices decodes in 4.8 ms a frame on 24 threads, from 77 ms on one (FFmpeg: 7.3 ms); files with more slices than threads
-  decode as before. A frame comes out once it is done, so callers that stop sending must call `Flush`, as the decoder
-  contract says. The idea follows FFmpeg's documented frame threads; no code of theirs was read.
-- **AV1 frame threads**: the AV1 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
-  `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1, through Egami's new `Av1DecoderOptions.FrameThreads`. Each
-  frame parses on the caller's thread and is rebuilt and filtered on a frame worker that waits only for the reference rows its
-  predictions reach. The frames are the same, bit for bit, and come out in the same order; a broken unit is raised, skipped or
-  concealed once the frames before it are out, and an error rebuilding a frame, hidden or shown, in its turn, with the
-  frames already sent after it dropped or stood in for up to the next shown key frame, as one thread drops their packets. A frame comes out once it is
-  done, so callers that stop sending must call `Flush`, as the decoder contract says. 1080p decodes 1.6 times faster on 24
-  threads than on one with one tile, 3.4 times with four (the caller's parse bounds it). Egami.Video built against the
-  released Egami (`UseReleasedDependencies`) decodes each frame before `Send` returns, as before.
-- **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
-  that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
-  runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and
-  the picture decoded last is not reused while it may stand in for a missing one. A seek between the two fields of a field
-  pair no longer keeps a frame buffer with frame threads. Valid streams decode as before.
-- Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
-  `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
-  `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`
-  event per frame and a writer an `egami.packet` event per video packet, up to 100, when the listener asks for all data.
-  `MediaFile.Remux` and `Transcode` and `VideoEdit.Render` are one activity each (`Egami.Video.Remux`, `Transcode`, `Render`)
-  with an `egami.track` event per track giving its packets. Sessions never become `Activity.Current`; a failure marks the
-  activity, and a session never disposed ends as `egami.not_disposed`. Nothing is started or allocated while nobody listens.
-- **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
-  prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
-  there, with the same pictures.
-- **Speed without AVX2.** The H.264 and VP9 decoders and the H.264, HEVC and VP9 encoders gained 128-bit vector forms of the
-  kernels that needed AVX2 (or SSE2, which Arm64 lacks): H.264 8-bit inter prediction and 8x8 inverse transform; VP9 inverse
-  transforms, loop filter and compound averaging; the encoders' SAD, SATD, forward transforms, quantization and rate
-  tables. On Arm64 and on x86 without AVX2 they run on vectors with the same output, byte for byte; with AVX2 nothing
-  changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
-  H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
-  speed).
-- **AVX-512.** Where the CPU has AVX-512 (Intel since Ice Lake, AMD since Zen 4), the VP9 encoder and decoder and the HEVC
-  encoder take 512-bit forms of the kernels that work on wide blocks: VP9 convolution, 16x16 and 32x32 transforms, SAD, SSE,
-  residuals and the quantizer's pre-pass; the HEVC encoder's 32x32 forward transform, trial quantization, residuals, SSE and
-  SADs. The output is the same, byte for byte. VP9 encoding takes about 5 % fewer instructions and the rest about 1 %:
-  most of their time is in entropy coding, which vectors do not help.
-- **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
-  progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
-  encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
-  `VideoWriterOptions.Hevc`) sets the `HevcProfile`, the level (else the lowest Main tier level the size, frame rate, bitrate
-  and buffer fit), quantizer limits, adaptive quantization, B-frames and Annex B packets. Packets are otherwise
-  length-prefixed with the parameter sets in the track's hvcC record (an hvc1 sample entry in MP4 and MOV); the VUI carries
-  the colour, range and frame rate.
-- **Pictures.** IDR keyframes; P pictures from up to four earlier pictures by effort, with quarter-sample motion search, merge
-  and skip, AMVP and temporal vector prediction, 2Nx2N, (from effort 5) Nx2N/2NxN and (from effort 8) asymmetric
-  2NxnU/2NxnD/nLx2N/nRx2N partitions, inter transform trees and intra coding units where the residual calls for them; B pictures, three between P pictures by default
-  (`HevcEncoderOptions.BFrames`, 0 to 16, in `LatencyMode.Quality`), in a pyramid, with bi-prediction and joint
-  refinement. The frame analysis plans B pictures and their quantizers as the H.264 encoder does.
-- **Rate control and perceptual tools** as the H.264 encoder's: constant quality, quantizer, one- and two-pass bitrate and
-  constant bitrate with the buffer model; adaptive quantization through cu_qp_delta, leaving flat areas (letterbox bars, blank
-  areas) out of the picture's mean; the frame tree from effort 1 and the quantizer-aware block tree from effort 5. A frame's
-  `VideoFrame.Hdr` goes into each IDR access unit as mastering display colour volume and content light level SEI messages.
-- **Threads.** CTB rows are wavefront substreams, and the lookahead's analysis (shared with the other encoders, whose output is
-  unchanged) runs as a wavefront too: the same bytes on any number of threads.
-- **Conformance.** Egami's decoder, FFmpeg and the HM reference decoder decode every test stream to the encoder's own
-  reconstruction, bit for bit (tools/video/check-hevc-encoder.py).
-- **Compression and speed** (tools/video/time-hevc-encoder.py, four Xiph clips at 720p against x265 3.6): at effort 4, 2.3 %
-  fewer bits than x265 --preset medium for the same PSNR-Y (3.1 % for the same SSIM), 10.6 % fewer at effort 5,
-  13.1 % at 6 and 16.9 % at 10, and about 12 % fewer than Egami's H.264 encoder at effort 4; 1.5 times x265 medium's one-thread CPU cycles a frame at quality
-  50 and 1.8 times at 34. The efforts form a ladder each step of which needs fewer bits than the one below: effort 0 to 4 keep
-  early skip, which from effort 5 is off (a skipped coding unit is still split), and the intra search of video differs from
-  HEIC's where that paid (HEIC's output is unchanged). The search prices trial codings from static rate tables and codes only the kept one with RDOQ, and runs AVX2/SSE2/
-  Vector128 SAD, SATD, interpolation and quantization kernels; the shared forward transform gained 4x4 and even/odd-split
-  16x16/32x32 kernels, which make HEIC encoding a few percent faster with byte-identical output.
-- Allocation budget tests guard the encoder's steady state, and the `hevcenc` fuzz target in tests/Egami.Video.Fuzz drives its
-  options and input paths.
-- Egami.Video.H264: average bitrate (one and two passes) pays an overspend back over a third of a second instead of two.
-  With two, 60-frame clips of still 60 fps scenes (johnny, kristen_sara at 2000 and 600 kbit/s) ended 47–57 % over the
-  target; now 46 of the 48 runs on the eight clips are within 3.4 % and the other two within 5.0 %. Constant bitrate,
-  constant quality and quantizer output is byte-identical.
-- Egami.Video.Hevc compiles Egami.Heic's HEVC encoder and decoder files in as internal source, so a Video release does not wait
-  for an Egami.Heic release; it still installs beside Egami.Heic 1.4.0. HEIC output is unchanged.
-- Egami.Video.Hevc: 9-bit and 11-bit streams decode to 10-bit and 12-bit frames, with the samples shifted up one bit;
-  they threw `ArgumentOutOfRangeException` (found by fuzzing). `HevcStreamDecoder.TryReceiveFrame` takes such rasters.
-- **Stopping an encode.** `VideoEncoderOptions.CancellationToken` and `VideoWriterOptions.CancellationToken` stop an encoder:
-  once cancelled, `Send` and `Flush` (`WriteFrame` and `Finish`) throw `OperationCanceledException`. The H.264 and HEVC
-  encoders stop within a row of blocks of the frame they are coding, VP8, VP9 and AV1 before the next frame they code, and
-  the others before the next frame sent. `VideoEdit.Render` and smart trims pass their token to the encoder, so they no
-  longer finish the frames the lookahead holds before stopping. A cancelled `VideoWriter` closes the file without finishing it.
-- `MediaFile.Probe` reports the bit depth and chroma subsampling of H.264 and HEVC tracks in MP4, MOV and Matroska, read from
-  their avcC and hvcC records; a 10-bit HEVC MP4 said 0.
-- **QuickTime output.** A .mov (or .qt) output is now a QuickTime movie, written by the new `MovFormat`, instead of ISO MP4:
-  the qt brand, a wide atom before mdat, QuickTime's media and data handlers, sound descriptions of version 0, 1 or 2 (PCM as
-  sowt, twos, raw, in24, in32, fl32, fl64 or lpcm, AAC, MP3 and ALAC with a wave atom) with chan layouts, and video
-  descriptions with colr (nclc), fiel, pasp and clap; tags are also QuickTime user data text (©nam and the like). It holds H.264, HEVC, Motion JPEG, uncompressed 4:2:2 as 2vuy and v210
-  and RGB as raw (planar, YUY2 and AVI BGR packets are repacked), AAC, MP3, ALAC, PCM and mov_text, and writes tracks read from
-  a .mov in other codecs (a timecode, say) back byte for byte. Other codecs (AV1, VP9, VP8, FFV1, Opus, FLAC, Vorbis, AC-3)
-  throw `NotSupportedException` naming MP4 or Matroska, where .mov used to take them as MP4. `MovFormat` comes before
-  `Mp4Format` in `MediaContext.Default`; `Mp4Format` chosen by name still writes MP4.
-- **QuickTime timecode and meta keys.** `MovFormat.StartTimecode` ("01:00:00:00", or "01:00:00;00" for drop-frame timecode at
-  29.97 and 59.94) adds a timecode (tmcd) track counted at the first video track's frame rate, which the video track refers
-  to; it takes the place of a source's timecode track, which is otherwise written back with the video's reference and the
-  timecode media information it lacked. Strings that are no timecode throw `ArgumentException` when set; timecodes the frame
-  rate does not have (frame 25 at 25, drop frame at 25, a frame number drop-frame timecode skips) throw `ArgumentException`
-  from `CreateMuxer`. Tags with one of Apple's keys (TITLE as com.apple.quicktime.title, DATE as creationdate, LOCATION as
-  location.ISO6709, ENCODER as software, MAKE, MODEL, COMMENT, ARTIST and the like) are also written as QuickTime meta keys
-  (an mdta meta atom in moov), as are tags named with an Apple key; MAKE, MODEL and those named with a key are no longer
-  iTunes freeform items too. The MP4 and QuickTime writers take tag names in any case, so FFmpeg's title and comment are
-  ©nam and ©cmt.
-- QuickTime PCM is written a sample a frame in chunks of about half a second, as QuickTime and FFmpeg write it, instead of a
-  sample a packet; the bytes and times are unchanged, and the reader reads both layouts. A PCM track with gaps between its
-  packets keeps a sample a packet.
-- The MP4 reader reads the QuickTime meta keys com.apple.quicktime.director, producer, publisher and keywords as DIRECTOR,
-  PRODUCER, PUBLISHER and KEYWORDS.
-- The MP4 reader reads AAC and MP3 whose esds sits in a QuickTime wave atom (as QuickTime and FFmpeg write .mov files) as AAC
-  and MP3, not as a pass-through track, and takes in24 and in32's byte order from the wave atom's enda.
-- QuickTime's 2vuy, v210 and 24-bit raw video read as uncompressed video (`CodecIds.Uncompressed`, FourCC "UYVY", "v210" or
-  "raw ") and decode to frames; they read as `CodecIds.QuickTimeVideo` pass-through tracks before. A MOV or MP4 remux still
-  writes their sample descriptions and samples back byte for byte. `RawVideoCodec` decodes and encodes the "raw " layout.
-- A Motion JPEG track read from QuickTime as mjpa (or dmb1, AVDJ) keeps that type when written to a QuickTime movie; other
-  Motion JPEG tracks are written as jpeg.
-- An ASS event that mixes plain `\k` karaoke with `\kf`, `\K` or `\ko` keeps every karaoke tag as written in
-  `SubtitleSpan.OtherTags`, with no `Timestamp`: a timestamp keeps when a syllable starts but not how long the last plain one
-  lasts, which times the tags after it. It also saves back as written. Events with plain `\k` alone still read as timestamps.
-- Fixed: an FFV1 track written from full-range video (Motion JPEG's JFIF planes, yuvj in FFmpeg) lost its range, so players
-  and the FFV1 decoder read it back as limited range. FFV1 carries no color (RFC 9043), so the encoder now states the frames'
-  color code points in its track (the frame's, else its planes' matrix and range), which Matroska writes in its Colour element.
-  AVI has no place for them, so an FFV1 AVI is still read as BT.601 limited range.
-
-- Docs: a [Transcoding pipelines](docs/articles/guides/transcoding-pipelines.md) guide (one stream in; H.264 MP4 at several
-  sizes, the audio copied and a poster out; turned and HDR video, timestamps, memory and temporary files), the H.264
-  `Quality` to x264 CRF mapping, and a fix to the Video guide, which said a forward-only MP4 output is flat: it is fragmented
-  unless `Mp4Format.NonSeekable` is `TempFile`.
-- `VideoWriterOptions.Lookahead` and `VideoEncoderOptions.Lookahead` set how many frames the VP8, VP9, AV1, H.264 and HEVC
-  encoders hold ahead in `LatencyMode.Quality`, 0 to 25 (`null` keeps 25, and 40 for AV1 with `Pyramid`), so many encoders
-  at once can use less memory; 0 codes as `LatencyMode.Realtime` does.
-- `MediaContext.TempDirectory` and `MediaContext.WithTempDirectory(string)` pick the folder for temporary files: the media of
-  flat MP4 and QuickTime written to a stream that cannot seek and read back, AIFF and CAF written to a stream that cannot
-  seek, and the copy waveform and spectrogram pictures make of a stream without a duration. `null`, the default, keeps
-  `Path.GetTempPath()`.
-- `VideoWriterOptions.Progress` reports a `VideoWriter`'s progress as `MediaFile`'s jobs do: a `MediaProgress` when the file
-  starts, at most every 250 ms as packets are written, and a final one when `Finish` completes, with frames, packets, bytes
-  written, position and speed. `VideoWriterOptions.Duration` is a hint, such as the source's duration, that gives the reports
-  a `Fraction`.
-- **Behaviour change.** `VideoReader.OpenAsync(Stream)` and `MediaFile.ProbeAsync(Stream)` no longer copy a stream that is
-  not a `FileStream` or `MemoryStream` into memory whole. They read only what detection, the headers and the first frame need,
-  asynchronously: on a seekable stream just those ranges, even with an MP4's moov after its media; on a forward-only stream up
-  to the end of the headers, plus up to a few MB fetched ahead. Opening a 2.8 MB upload now reads about 66 KB. The frames are
-  then read from the stream as they are decoded, on the reader's thread, and a reader on a forward-only stream cannot seek. A
-  forward-only MP4 with its moov after its media is still read whole into memory. The signatures are unchanged.
-- `VideoWriterOptions.Orientation` writes a display orientation for the video track: the tkhd matrix in MP4 and QuickTime,
-  flat and fragmented, as `VideoTrackInfo.Orientation` reads it back. Other containers write the frames as they are with an
-  orientation-dropped warning.
-- `VideoWriter.WritePacket` before the first frame no longer throws `InvalidOperationException`: the packet is copied and
-  held until the first frame starts the file, then written ahead of the video, as `WriteAudio` already did. Packets of a
-  writer that gets no frame are dropped. `WritePacket` after `Finish` or `Dispose` throws `ObjectDisposedException`.
-
-## Egami.Video.Drawing 1.4.0 (unreleased)
-
-A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's version.
-
-- `SubtitleRenderer` draws the cues of a `SubtitleDocument` into a `YuvVideoFrame`'s planes, in its own matrix, range and bit
-  depth (8 to 16 bits, 4:2:0, 4:2:2 and 4:4:4; PQ and HLG with white at 203 cd/m²), or onto a `Raster<Rgba8>` at a time.
-- Laid out with Egami.Fonts as libass lays it out: ASS styles (font, size, bold, italic, underline, strikeout, colors with
-  alpha, outline and shadow or the opaque box, `ScaleX` and `ScaleY`, spacing, the nine alignments, margins) scaled from
-  `PlayResX` and `PlayResY`, span styles, `\N` breaks and libass's wrapping for each `WrapStyle`. SRT cues look as FFmpeg
-  draws them; WebVTT cues get the W3C default look.
-- Each cue is drawn once and kept while it shows: frames whose cues have not changed allocate nothing.
-- `SubtitleBurnIn` (an `IVideoFilter`) and `SubtitleRenderer.AsEffect` (for `EditEffect.Of`).
-- `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts`, `Fallback`, `ForceStyle` and `AuthoredSize`. Missing fonts
-  and features not drawn yet (vertical WebVTT cues, ruby) are reported through `MediaContext.Warnings`.
-- Full ASS override tags, as libass draws them: `\t` animation (with times and acceleration), `\k`, `\K`/`\kf` and `\ko`
-  karaoke, rectangle and vector `\clip` and `\iclip`, `\frx`, `\fry` and `\frz` turns in perspective about the alignment's
-  point or `\org`, `\fax` and `\fay`, `\blur` and `\be`, `\p` drawings with `\pbo`, `\q`, `\r`, and per-span sizes, scales,
-  spacing, weights, colors, alphas, borders and shadows. Animated cues are drawn again only when their look changes.
-- `\r` resets only the look: a clip, `\org`, `\q` and karaoke before it in the block still hold, as in libass. A `\t`
-  inside a `\t` is skipped (a line of nested ones overflowed the stack while loading).
-- Scales (`ScaleX`, `ScaleY`, `\fscx`, `\fscy`) are drawn up to 10000 %: larger ones took minutes to flatten.
-- Synthetic bold is grown one glyph at a time and kept per face, so a long bold line lays out in well under a second, not
-  several.
-- Placement: ASS `\pos`, `\move` and `\fad`/`\fade`, and collision stacking of cues shown together, as libass does them.
-  WebVTT cue settings (`line`, `position`, `size`, `align`) with the overlap rule, regions with `scroll:up`, and `::cue` style
-  sheets through Egami.Css, as W3C WebVTT gives them.
-- Fonts attached to a Matroska file are used before the others, and `SubtitleRenderer.FromTrack` reads a file's subtitle track
-  with them.
-- With Egami.Fonts.Substitutes as `Fallback`, a missing Arial or Helvetica is drawn in Liberation Sans, Times New Roman in
-  Liberation Serif, Courier New in Liberation Mono, Calibri in Carlito and Cambria in Caladea, at the same widths; any other
-  missing font in Liberation Sans. Before, every missing font took the collection's first family.
-- BorderStyle 3 at Outline 0 draws its shadow box alone, as FFmpeg's subtitles filter does; before, the box in the outline
-  color was drawn too.
-- An ASS script's colors go into SD and HD frames as its `YCbCr Matrix` line says (TV.601 or PC.601, TV.709 or PC.709, `None`
-  for the frame's own; BT.601 when there is none), as FFmpeg's subtitles filter has them. Before, they always took the
-  frame's matrix.
-- ASS and SRT underlines run straight through descenders (g, j, p, q, y), as FFmpeg's subtitles filter draws them; before,
-  they left gaps around the ink. WebVTT keeps CSS's skip-ink.
-
-## Egami.Video.Cli 1.4.0 (unreleased)
-
-- Inputs may be http and https URLs: `egami-video info https://host/master.m3u8`, `remux https://host/master.m3u8 -o out.mp4`
-  and `ffmpeg -i https://host/live.m3u8 ...` read HLS playlists, live ones too, and other media files over the network.
-  `--variant <index|720p|max-bandwidth>` picks an HLS variant, for every command and as the MCP tools' `variant`. Commands that
-  read an input twice (`analyze`, `segment --scenes`, `--crop auto`) say they need a file. `info` on an HLS playlist shows the
-  variant's BANDWIDTH as its bit rate instead of one from the playlist's own size.
-- `segment --hls` takes `--live N` (with `--delete-old`), `--event`, `--encrypt auto|keyfile` (with `--key-uri` and
-  `--key-rotation`), `--byte-range`, `--iframes`, `--subs file`, `--program-date-time [time]` and `--master name`, and keeps the
-  input's text subtitle tracks as WebVTT renditions; the MCP `segment` tool takes the same. ffmpeg's `-f hls` (or an .m3u8
-  output) maps to it with `-hls_time`, `-hls_list_size`, `-hls_playlist_type`, `-hls_flags` (`delete_segments`, `single_file`,
-  `iframes_only`, `program_date_time`, `independent_segments`), `-hls_key_info_file`, `-hls_enc` and `-master_pl_name`;
-  `-hls_segment_type mpegts` is refused, since the segments are fMP4.
-- `hls` encodes a bitrate ladder in one pass and writes it as HLS: `--ladder auto|720:3M,480,...` (`--max-height` caps auto),
-  `--codec vp9|av1`, `--every`, `--effort`, `--audio-bitrate`, and `segment --hls`'s `--live`, `--event`, `--delete-old`,
-  `--encrypt`, `--key-uri`, `--key-rotation`, `--byte-range`, `--iframes`, `--program-date-time` and `--master`; an `hls` MCP
-  tool takes the same. ffmpeg's `-f hls -var_stream_map` with `-s:v:N` and `-b:v:N` (VP9 or AV1, AAC audio) maps to it.
-- `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
-  command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
-- Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the
-  planes; a full-range source encoded to FFV1 came out untagged. They now reach the encoder.
-- `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the
-  video again, copying the sound and the subtitle tracks: a subtitle file, or a media file's text subtitle track
-  (`--subtitle-track`, the video's own when no file is named) with its attached fonts. It takes `--fonts-dir`,
-  `--force-style` (ASS style fields, as ffmpeg's force_style), `--original-size`, `--no-system-fonts`, `--encoding`, and
-  the encoder and deinterlace options of `run`. Egami.Fonts.Substitutes stands in for missing common fonts unless
-  `--no-substitutes`.
-- ffmpeg mode takes `-vf subtitles=` and `-vf ass=` with filename, original_size, fontsdir, charenc, stream_index (si),
-  force_style, alpha=0, wrap_unicode and shaping, as `subs burn`; with other filters, or in `-filter_complex`, they are an
-  edit with the subtitles effect.
-- Edit files take the effect `subtitles file [options]`, which draws subtitles over what it is on, its paths read from the
-  edit file's folder.
-- A .mov output, and `--format mov` (or qt, quicktime), is a QuickTime movie (`MovFormat`) instead of MP4; `--format mp4`
-  still writes MP4 whatever the extension. In ffmpeg mode, `-f mov` writes QuickTime and `-f mp4` MP4. `--fragment` to a
-  .mov still writes fragmented MP4, as QuickTime has no fragmented layout.
-- `remux`, `encode` and `metadata` take `--timecode HH:MM:SS:FF` (";" before the frames for drop frame) for a QuickTime
-  timecode track; without it a .mov input's timecode is kept. In ffmpeg mode, `-timecode` with `-c copy`, `-metadata` or an
-  encode of images.
-- `egami-video encode` takes an animated SVG and draws it frame by frame at `--rate` (25 by default), for `--duration` or the
-  length the document gives, at the size `--size` fits.
-- `egami-video mcp` serves four resources: `egami-video://schema/info` and `egami-video://schema/metadata` (the JSON schemas of
-  `info` and `metadata`), `egami-video://formats` (what `egami-video formats --json` prints) and `egami-video://guide` (the
-  agent guide). It offers four prompts, each one message naming the tools to call: `make_clip`, `make_gif`, `web_video` and
-  `extract_audio`. `web_video` copies H.264 and HEVC into MP4 and encodes anything else to AV1, as egami-video encodes
-  neither H.264 nor HEVC.
-- The package carries `AGENTS.md`, a guide for coding agents that call egami-video from scripts or through `egami-video mcp`.
-  Its command lines run with the tests.
-
 ## Egami train 1.5.0 (2026-11-23)
 
 The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and

@@ -33,28 +33,18 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
     private bool _waitingForKeyframe;
     private int _packet = -1;
     private bool _disposed;
-#if !EGAMI_RELEASED_DEPENDENCIES
     private readonly bool _frameThreads;
     private readonly Queue<Pending> _pending = new();
     private readonly Queue<int> _hiddenSent = new();
     private int _lastKeySent = -1;
     private bool _dropUntilKey;
     private YuvRaster<byte>? _hiddenScratch;
-#endif
 
     public Vp8VideoDecoder(VideoTrackInfo track, VideoDecoderOptions options, MediaContext context)
     {
         _track = track;
         _egami = context.Egami;
         _errors = options.Errors;
-#if EGAMI_RELEASED_DEPENDENCIES
-        // Packed against an Egami release without VP8 frame threads: each frame decodes before Send returns.
-        _video = new Vp8StreamDecoder(_egami) { ConcealErrors = _errors == DecodeErrorMode.Conceal };
-        if (track.HasAlpha && options.DecodeAlpha)
-        {
-            _alpha = new Vp8StreamDecoder(_egami) { ConcealErrors = _errors == DecodeErrorMode.Conceal };
-        }
-#else
         // Without frame threads the frames go through Decode, as before them; Send's queue is for frame threads.
         _frameThreads = !options.LowDelay && options.MaxFramesInFlight != 1 && _egami.MaxParallelism > 1;
         Vp8DecoderOptions threads = new() { FrameThreads = true, MaxFramesInFlight = options.MaxFramesInFlight };
@@ -65,7 +55,6 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
             _alpha = _frameThreads ? new Vp8StreamDecoder(_egami, threads) : new Vp8StreamDecoder(_egami);
             _alpha.ConcealErrors = _errors == DecodeErrorMode.Conceal;
         }
-#endif
 
         _color = track.Color is { } c ? c.MatrixCoefficients == 2 ? c with { MatrixCoefficients = Vp8Color.MatrixCoefficients } : c : Vp8Color;
         _yuvColor = _color.TryGetYuvColor(track.ChromaSiting ?? ChromaSiting.Center, out YuvColor yuv)
@@ -102,13 +91,11 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
             }
         }
 
-#if !EGAMI_RELEASED_DEPENDENCIES
         if (_frameThreads)
         {
             SendThreaded(packet, data, key);
             return;
         }
-#endif
 
         Vp8FrameInfo info;
         Vp8FrameInfo? alphaInfo = null;
@@ -166,7 +153,6 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
 
     public void Flush()
     {
-#if !EGAMI_RELEASED_DEPENDENCIES
         if (_frameThreads)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -174,7 +160,6 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
             _alpha?.Flush();
             Collect();
         }
-#endif
     }
 
     public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame) => _ready.TryDequeue(out frame);
@@ -186,12 +171,10 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
             frame.Dispose();
         }
 
-#if !EGAMI_RELEASED_DEPENDENCIES
         _pending.Clear();
         _hiddenSent.Clear();
         _dropUntilKey = false;
         _lastKeySent = -1;
-#endif
 
         _video.Reset();
         _alpha?.Reset();
@@ -215,9 +198,7 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
         _video.Dispose();
         _alpha?.Dispose();
         _alphaScratch?.Dispose();
-#if !EGAMI_RELEASED_DEPENDENCIES
         _hiddenScratch?.Dispose();
-#endif
         _diagnostics?.Dispose();
     }
 
@@ -270,7 +251,6 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
         }
     }
 
-#if !EGAMI_RELEASED_DEPENDENCIES
     /// <summary>Sends a packet to the decoders with frame threads; its picture, when it has one, comes out once it is decoded.</summary>
     private void SendThreaded(EncodedPacket packet, ReadOnlySpan<byte> data, bool key)
     {
@@ -554,7 +534,6 @@ internal sealed class Vp8VideoDecoder : IVideoDecoder
 
     /// <summary>A sent packet whose picture is to come out: its time, what its frame and alpha frame were, and whether it is mid-gray.</summary>
     private readonly record struct Pending(MediaTime Timestamp, MediaTime? Duration, int Packet, bool Key, bool Gray, bool AlphaOnly, Vp8FrameInfo Info, Vp8FrameInfo? AlphaInfo);
-#endif
 
     private static void Fill(YuvPlane<byte> plane, byte value, int rows)
     {
