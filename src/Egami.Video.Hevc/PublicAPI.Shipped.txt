@@ -17,3 +17,5 @@ override Egami.Video.Containers.HevcFormat.SignatureLength.get -> int
 static Egami.Video.Codecs.HevcCodec.Instance.get -> Egami.Video.Codecs.HevcCodec!
 static Egami.Video.Containers.HevcFormat.Instance.get -> Egami.Video.Containers.HevcFormat!
 static Egami.Video.HevcMediaContextExtensions.WithHevc(this Egami.Video.MediaContext! context) -> Egami.Video.MediaContext!
+override Egami.Video.Codecs.HevcCodec.CanEncode.get -> bool
+override Egami.Video.Codecs.HevcCodec.CreateEncoder(Egami.Video.Codecs.VideoEncoderOptions! options, Egami.Video.MediaContext! context) -> Egami.Video.Codecs.IVideoEncoder!

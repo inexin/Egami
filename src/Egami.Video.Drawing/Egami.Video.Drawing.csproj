@@ -31,9 +31,9 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseReleasedDependencies)' == 'true'">
-    <PackageReference Include="Egami.Fonts" VersionOverride="1.5.0" />
-    <PackageReference Include="Egami.Drawing" VersionOverride="1.5.0" />
-    <PackageReference Include="Egami.Css" VersionOverride="1.5.0" />
+    <PackageReference Include="Egami.Fonts" VersionOverride="1.6.0" />
+    <PackageReference Include="Egami.Drawing" VersionOverride="1.6.0" />
+    <PackageReference Include="Egami.Css" VersionOverride="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>
