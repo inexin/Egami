@@ -371,6 +371,62 @@ public class TiffCogTests
         Assert.Equal(Save(source, Cog), Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, ParallelCompression = true }));
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void MetadataAndExifSubIfdsKeepTheLayout(bool big, bool bigEndian, bool geo)
+    {
+        // EXIF, GPS and Interoperability sub-IFDs, ICC, XMP and IPTC, with a GeoReference: the sub-IFDs go just before the full
+        // image's IFD, and every offset still lands where it was placed.
+        using Raster loaded = Raster.Load(TiffCorpus.Main.Read("meta-exif.tif"));
+        using Raster<Rgb8> source = Rgb(300, 200);
+        source.Metadata.Exif = loaded.Metadata.Exif!.Copy();
+        source.Metadata.Exif.Set(new ExifKey(0x0001, ExifIfd.Interoperability), "R98");
+        source.Metadata.Exif.Set(ExifKey.DateTimeOriginal, "2026:12:10 12:00:00");
+        source.Metadata.Xmp = loaded.Metadata.Xmp;
+        source.Metadata.Iptc = loaded.Metadata.Iptc;
+        source.Metadata.IccProfile = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "icc", "compact", "DisplayP3-v4.icc"));
+        if (geo)
+        {
+            source.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+        }
+
+        if (bigEndian)
+        {
+            source.Metadata.FormatDetails = new TiffDetails { ByteOrder = TiffByteOrder.BigEndian };
+        }
+
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Layout = big ? TiffLayout.Big : TiffLayout.Classic });
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
+        Assert.True(check.IsCloudOptimized, string.Join("; ", check.Errors));
+        using Raster back = Raster.Load(file);
+        TiffDetails details = (TiffDetails)back.Metadata.FormatDetails!;
+        Assert.True(details.IsCloudOptimized);
+        Assert.Equal(big ? TiffLayout.Big : TiffLayout.Classic, details.Layout);
+        Assert.Equal(bigEndian ? TiffByteOrder.BigEndian : TiffByteOrder.LittleEndian, details.ByteOrder);
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(back));
+        ExifData exif = back.Metadata.Exif!;
+        Assert.Equal(source.Metadata.Exif.CameraMake, exif.CameraMake);
+        Assert.Equal(source.Metadata.Exif.Location, exif.Location);
+        Assert.Equal(source.Metadata.Exif.DateTaken, exif.DateTaken);
+        Assert.NotNull(exif.Location);
+        Assert.True(exif.TryGet(new ExifKey(0x0001, ExifIfd.Interoperability), out ExifEntry? interop));
+        Assert.Equal("R98\0"u8.ToArray(), interop.RawValue.ToArray());
+        Assert.Equal(source.Metadata.IccProfile.ToArray(), back.Metadata.IccProfile.ToArray());
+        Assert.Equal(["Egami"], back.Metadata.XmpData!.Creators);
+        Assert.Equal(["duck", "bird"], back.Metadata.Iptc!.Keywords);
+        Assert.Equal(geo ? new GeoTransform(500000, 6600000, 30, -30) : null, back.Metadata.GeoReference?.Transform);
+
+        // The overviews carry none of it.
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(4, pages.Count);
+        Assert.All(pages.Skip(1), p => Assert.Null(p.Metadata.Exif));
+        Assert.All(pages.Skip(1), p => Assert.True(p.Metadata.IccProfile.IsEmpty && p.Metadata.Xmp.IsEmpty));
+    }
+
     [Fact]
     public void ACogHoldsOneImage()
     {

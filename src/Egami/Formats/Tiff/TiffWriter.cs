@@ -143,15 +143,16 @@ internal sealed class TiffOutput : IDisposable
     /// <paramref name="target"/>, seekable or not, with the header pointing at <paramref name="firstIfd"/> and nothing patched
     /// later. With a null target nothing is written, for an encoder that only needs the byte order, or for measuring.
     /// </summary>
-    private TiffOutput(Stream? target, bool bigEndian, bool big, long firstIfd)
+    private TiffOutput(Stream? target, bool bigEndian, bool big, long firstIfd, long start = -1)
     {
+        _count = Math.Max(0, start);
         _target = target ?? Stream.Null;
         _stream = _target;
         BigEndian = bigEndian;
         Big = big;
         _counted = true;
         _finished = true;
-        if (target is null)
+        if (target is null || start >= 0)
         {
             return;
         }
@@ -178,6 +179,13 @@ internal sealed class TiffOutput : IDisposable
 
     /// <summary>Returns an output that writes nothing: its byte order and layout serve encoders and IFDs being measured.</summary>
     public static TiffOutput Detached(bool bigEndian, bool big = false) => new(null, bigEndian, big, 0);
+
+    /// <summary>
+    /// Returns a part of a file, without a header, written to <paramref name="target"/> and counted from <paramref name="start"/>,
+    /// where it goes in the file: a Cloud Optimized GeoTIFF's EXIF and GPS sub-IFDs, built with the full image's IFD and written
+    /// after every IFD.
+    /// </summary>
+    public static TiffOutput Part(Stream target, bool bigEndian, bool big, long start) => new(target, bigEndian, big, 0, start);
 
     public bool BigEndian { get; }
 

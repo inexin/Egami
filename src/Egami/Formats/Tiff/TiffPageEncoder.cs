@@ -806,8 +806,11 @@ internal interface ITiffStoredRows
     void WriteStored(ReadOnlySpan<byte> row);
 }
 
-/// <summary>Collects a page's entries and writes its IFD: entries in ascending tag order, long values after it, aligned.</summary>
-internal sealed class TiffIfdWriter(TiffOutput file)
+/// <summary>
+/// Collects a page's entries and writes its IFD: entries in ascending tag order, long values after it, aligned. Sub-IFDs go to
+/// <paramref name="subs"/> when given, a part written elsewhere in the file, else straight to <paramref name="file"/>.
+/// </summary>
+internal sealed class TiffIfdWriter(TiffOutput file, TiffOutput? subs = null)
 {
     private readonly SortedDictionary<int, (int Type, long Count, byte[] Value)> _entries = [];
     private Dictionary<int, long>? _external;
@@ -880,7 +883,7 @@ internal sealed class TiffIfdWriter(TiffOutput file)
     public bool BigEndian => file.BigEndian;
 
     /// <summary>Starts a sub-IFD in the same file.</summary>
-    public TiffIfdWriter Sub() => new(file);
+    public TiffIfdWriter Sub() => new(subs ?? file);
 
     /// <summary>Gets whether the file is BigTIFF.</summary>
     public bool Big => file.Big;

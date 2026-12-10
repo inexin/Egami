@@ -124,14 +124,22 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
 
         using TiffOutput file = TiffOutput.Direct(_output, _bigEndian, big, place.Ifds[0]);
         file.Write(TiffCog.Ghost);
+
+        // The full image's EXIF, GPS and Interoperability sub-IFDs are built with its IFD but go after every IFD, as GDAL's
+        // layout keeps the main IFD straight after the ghost area.
+        using MemoryStream held = new();
+        using TiffOutput subs = TiffOutput.Part(held, _bigEndian, big, place.SubIfds);
         for (int i = 0; i < _levels.Count; i++)
         {
-            TiffIfdWriter ifd = Ifd(file, i, place);
+            TiffIfdWriter ifd = Ifd(file, subs, i, place);
             file.Align();
             Expect(file, place.Ifds[i]);
             ifd.Write(link: false, next: i + 1 < _levels.Count ? place.Ifds[i + 1] : 0);
         }
 
+        file.Align();
+        Expect(file, place.SubIfds);
+        file.Write(held.GetBuffer().AsSpan(0, (int)held.Length));
         file.Align();
         int size = big ? 8 : 4;
         byte[] array = [];
@@ -206,10 +214,10 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
     /// Builds level <paramref name="index"/>'s IFD for <paramref name="file"/>: its tags, and its tile offsets and byte counts,
     /// inline or pointing at the arrays after every IFD. Without a placement the tile values are placeholders, for measuring.
     /// </summary>
-    private TiffIfdWriter Ifd(TiffOutput file, int index, Placement? place)
+    private TiffIfdWriter Ifd(TiffOutput file, TiffOutput subs, int index, Placement? place)
     {
         TiffPageEncoder<TPixel> level = _levels[index];
-        TiffIfdWriter ifd = new(file);
+        TiffIfdWriter ifd = new(file, subs);
         level.AddTags(ifd, reduced: index > 0);
         int type = file.Big ? 16 : 4;
         int count = level.Units.Length;
@@ -227,10 +235,15 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
         return ifd;
     }
 
-    /// <summary>Places every part of the file: IFDs, then the tile arrays, then the tiles, smallest level first.</summary>
+    /// <summary>
+    /// Places every part of the file: IFDs, then the full image's EXIF, GPS and Interoperability sub-IFDs, then the tile arrays,
+    /// then the tiles, smallest level first. The sub-IFDs are measured by building them into a detached part counted from an
+    /// aligned zero, so they and their alignment take as many bytes as they do from their aligned place in the file.
+    /// </summary>
     private Placement Place(bool big)
     {
         TiffOutput sizing = TiffOutput.Detached(_bigEndian, big);
+        TiffOutput subs = TiffOutput.Part(Stream.Null, _bigEndian, big, 0);
         int unit = big ? 8 : 2;
         int size = big ? 8 : 4;
         int n = _levels.Count;
@@ -242,10 +255,11 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
         {
             at = Up(at, unit);
             ifds[i] = at;
-            at += Ifd(sizing, i, null).Size();
+            at += Ifd(sizing, subs, i, null).Size();
         }
 
-        at = Up(at, unit);
+        long subIfds = Up(at, unit);
+        at = Up(subIfds + subs.Position, unit);
         for (int i = 0; i < n; i++)
         {
             int count = _levels[i].Units.Length;
@@ -265,7 +279,7 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
             }
         }
 
-        return new Placement(ifds, arrays, tiles, at);
+        return new Placement(ifds, subIfds, arrays, tiles, at);
 
         static long Up(long value, int unit) => (value + unit - 1) / unit * unit;
     }
@@ -281,8 +295,11 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
         base.Dispose(disposing);
     }
 
-    /// <summary>Where each part of the file goes: each level's IFD, its tile arrays (-1 when inline) and its tiles, and the end.</summary>
-    private sealed record Placement(long[] Ifds, long[] OffsetArrays, ulong[][] Tiles, long End);
+    /// <summary>
+    /// Where each part of the file goes: each level's IFD, the full image's sub-IFDs, each level's tile arrays (-1 when inline)
+    /// and its tiles, and the end.
+    /// </summary>
+    private sealed record Placement(long[] Ifds, long SubIfds, long[] OffsetArrays, ulong[][] Tiles, long End);
 }
 
 /// <summary>

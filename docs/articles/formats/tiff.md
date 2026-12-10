@@ -201,8 +201,9 @@ reader that fetches byte ranges over HTTP reads any area at any zoom level with 
 - overviews in the main chain of IFDs right after the full image, each half the one before (rounded up) until one tile holds
   it, or `OverviewCount` of them, with the full image's pixel type, samples and compression, made with `OverviewFilter`
   (Catmull-Rom `Bicubic` by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels);
-- every IFD and its values before any pixel data, the tile offset and byte count arrays after them, then the tiles: the
-  smallest overview's first and the full image's last, each level in row order;
+- every IFD and its values before any pixel data, the full image's EXIF, GPS and Interoperability sub-IFDs after them, then
+  the tile offset and byte count arrays, then the tiles: the smallest overview's first and the full image's last, each level in
+  row order;
 - GDAL's structural metadata after the header (LAYOUT=IFDS_BEFORE_DATA, BLOCK_ORDER=ROW_MAJOR, BLOCK_LEADER=SIZE_AS_UINT4,
   BLOCK_TRAILER=LAST_4_BYTES_REPEATED), each tile's byte count before it and its last 4 bytes after it;
 - the `GeoReference` and the other metadata in the full image's IFD only, as OGC's COG standard asks; each overview is a

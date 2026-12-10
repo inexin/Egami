@@ -11,7 +11,10 @@ changes that break code come only in a new major version.
   size before it and its last 4 bytes after it. The geo reference goes in the full image's IFD only. Overviews are made as rows
   arrive, so Save, SaveAsync, row encoders and `TiffImage.WriteBands` all write COGs, BigTIFF when the file passes 4 GB.
   `TiffImage.CheckCloudOptimized` checks a file's layout as GDAL's validator does (`CloudOptimizedCheck`), and
-  `TiffDetails.IsCloudOptimized` says whether a loaded file is one.
+  `TiffDetails.IsCloudOptimized` says whether a loaded file is one. The full image keeps its EXIF, GPS and Interoperability
+  sub-IFDs, placed after the IFDs.
+- Egami: reading a TIFF keeps the EXIF Interoperability sub-IFD when its pointer has the type IFD or IFD8, as Egami writes it;
+  it was dropped before.
 
 - Egami: JBIG2 writing. `Jbig2Encoder` codes bilevel pages losslessly with the MQ arithmetic coder: `Encode(rows, width,
   height)` as one generic region (template 0, typical prediction), 30 to 45 % smaller than CCITT Group 4 on scanned text;
