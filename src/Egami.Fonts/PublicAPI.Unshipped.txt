@@ -36,3 +36,5 @@ Egami.Fonts.Layout.TextSpacingTrim.TrimEnd = 8 -> Egami.Fonts.Layout.TextSpacing
 Egami.Fonts.Layout.TextSpacingTrim.TrimStart = 1 -> Egami.Fonts.Layout.TextSpacingTrim
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.get -> float
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.init -> void
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.get -> string?
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.init -> void

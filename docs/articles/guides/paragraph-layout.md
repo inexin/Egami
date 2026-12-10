@@ -517,6 +517,7 @@ takes fewer lines and its spaces vary less between loose and tight lines.
 - `PunctuationShrink` lets a justified line fit more text by taking up to half of each fullwidth bracket, stop, comma and
   middle dot from its blank side (JLREQ's reduction of punctuation spacing, Word's punctuation compression). A line that
   overflows its width fits when its punctuation, with any word spaces `SpaceShrink` lets shrink, can give up the overflow.
+  `PunctuationShrinkCharacters` limits it to a set of marks (Word compresses only the ideographic commas and full stops).
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#east-asian-spacing)]
 

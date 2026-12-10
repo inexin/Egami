@@ -211,6 +211,11 @@ public sealed class EastAsianSpacingTests
 
         // A quarter em each is not enough.
         Assert.Equal(2, Layout(text, justified with { PunctuationShrink = 0.2f }, width).Lines.Count);
+
+        // Only the marks in the set compress: brackets give nothing.
+        ParagraphStyle commas = justified with { PunctuationShrink = 0.5f, PunctuationShrinkCharacters = "\u3002" };
+        Assert.Equal(2, Layout(text, commas, width).Lines.Count);
+        Assert.Single(Layout(text, commas with { PunctuationShrinkCharacters = "\u3001" }, width).Lines);
     }
 
     [Fact]

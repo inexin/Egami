@@ -252,6 +252,13 @@ public sealed record class ParagraphStyle
         init => _punctuationShrink = value is >= 0 and <= 0.5f ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "From 0 to 0.5.");
     }
 
+    /// <summary>
+    /// Gets the marks <see cref="PunctuationShrink"/> compresses, or null (the default) for all of them: Word, for one, compresses
+    /// only the ideographic and fullwidth commas and full stops. A mark in the set must still be fullwidth punctuation or a
+    /// middle dot, and gives up space on the side it would anyway.
+    /// </summary>
+    public string? PunctuationShrinkCharacters { get; init; }
+
     /// <summary>Gets whether the first line's space above its ascent and the last line's below its descent are dropped
     /// (CSS <c>text-box-trim</c>).</summary>
     public bool TrimEdges { get; init; }

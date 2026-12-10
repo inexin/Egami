@@ -659,13 +659,15 @@ internal sealed partial class LineBuilder
         }
 
         // A mark that hangs past the end, or that the line's end trims, gives nothing more.
+        string? set = _paragraph.Style.PunctuationShrinkCharacters;
         int last = ClusterBefore(contentEnd);
         bool lastKeeps = HangingEnd(start, contentEnd) > 0 || EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd | TextSpacingTrim.AllowEnd) > 0;
         float total = 0;
         for (int i = start; i < contentEnd; i++)
         {
             char c = _text[i];
-            if (c < '\u00B7' || char.IsLowSurrogate(c) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0 || (i == last && lastKeeps))
+            if (c < '\u00B7' || char.IsLowSurrogate(c) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0 || (i == last && lastKeeps)
+                || (set is not null && !set.Contains(c)))
             {
                 continue;
             }
