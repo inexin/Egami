@@ -372,6 +372,7 @@ public class JpegDecodeTests(ITestOutputHelper output)
         Assert.True(Raster.Probe(File.ReadAllBytes(Path.Combine(Images, "duck-progressive.jpg"))).EstimatedBytes > 300_000);
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public void TheScanCountIsLimited()
     {

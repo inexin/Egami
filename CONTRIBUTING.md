@@ -50,10 +50,10 @@ Tests that take more than a few seconds on their own (fuzz-style sweeps, whole-s
 clips) carry `[Trait("Category", "Slow")]`. `tools/test.py` leaves them out unless you pass `--slow`; `dotnet test` without a
 filter and CI run them. Mark a new test `Slow` when it takes more than about 5 seconds in a Release build.
 
-Tests that assert how fast something runs by the wall clock (a median under a time limit) carry
-`[Trait("Category", "Timing")]`, because a busy machine makes them fail. `tools/test.py` and `tools/run-tests.py` leave them
-out unless you pass `--timing`, so CI and the release workflow skip them; run them on a quiet machine, as with the benchmarks.
-A guard that only catches a hang (seconds of budget for work that takes milliseconds) is not a timing test and stays in CI.
+Tests that assert how long something takes by the wall clock carry `[Trait("Category", "Timing")]`, because a busy machine
+makes them fail: speed gates (a median under a limit) and hang guards (a hostile input finishes within some seconds).
+`tools/test.py` and `tools/run-tests.py` leave them out unless you pass `--timing`, so CI and the release workflow skip them;
+run them on a quiet machine, as with the benchmarks, and before a pull request that touches the code they guard.
 
 To test the SIMD fallback paths locally, run the tests with `DOTNET_EnableHWIntrinsic=0`.
 

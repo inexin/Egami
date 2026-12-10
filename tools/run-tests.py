@@ -10,10 +10,10 @@ Build first (or pass --build). Usage, from the repo root:
   python tools/run-tests.py --build -j 1             # build the solution first, one project at a time
   python tools/run-tests.py -p Egami.Tests -- -class Egami.Tests.Formats.Png.LibpngTests
   python tools/run-tests.py -- -trait- Category=Slow   # everything after -- goes to each runner (filters, -maxThreads ...)
-  python tools/run-tests.py --timing                 # also the wall-clock speed tests, on a quiet machine
+  python tools/run-tests.py --timing                 # also the wall-clock timing tests, on a quiet machine
 
-Tests marked [Trait("Category", "Timing")] assert how fast something runs by the wall clock, so they fail on a busy machine.
-They are left out unless you pass --timing; CI and the release workflow leave them out.
+Tests marked [Trait("Category", "Timing")] assert a wall-clock time limit (speed gates, hang guards), so they fail on a busy
+machine. They are left out unless you pass --timing; CI and the release workflow leave them out.
 
 Results go to TestResults/run-tests/<project>.xml (xUnit v3 XML). Projects whose name contains AotSmoke or Fuzz are not
 test projects and are left out.

@@ -6,14 +6,14 @@ name (tests/Egami.DocSamples/Jxl.cs for jxl). Anything else is used as a FullyQu
 tests/Egami.DocSamples. Give several areas separated by commas.
 
 Tests marked [Trait("Category", "Slow")] are left out unless you pass --slow. Tests marked [Trait("Category", "Timing")] assert
-how fast something runs by the wall clock and fail on a busy machine: they are left out unless you pass --timing, which is
+a wall-clock time limit (speed gates, hang guards) and fail on a busy machine: they are left out unless you pass --timing, which is
 for a quiet machine (a benchmark session). CI runs the slow tests but not the timing ones.
 Caveat: dotnet test drops failures whose message holds control characters; tools/run-tests.py (CI's runner) does not.
 
 Usage (from the repo root):
   python tools/test.py jxl                    # Egami.Tests.Formats.Jxl and DocSamples Jxl, without the slow tests
   python tools/test.py svg,fonts --slow       # the Svg and Fonts test projects, slow tests included
-  python tools/test.py vectorformats --timing  # with the wall-clock speed tests, on a quiet machine
+  python tools/test.py vectorformats --timing  # with the wall-clock timing tests, on a quiet machine
   python tools/test.py png --threads 2        # at most two tests at a time, to keep a shared machine responsive
   python tools/test.py jpeg -- -c Release     # everything after -- goes to dotnet test
   python tools/test.py --list                 # the areas
@@ -98,7 +98,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("areas", nargs="?", help="comma-separated areas, core, or all")
     parser.add_argument("--slow", action="store_true", help="also run the tests marked Category=Slow")
-    parser.add_argument("--timing", action="store_true", help="also run the tests marked Category=Timing (wall-clock speed)")
+    parser.add_argument("--timing", action="store_true", help="also run the tests marked Category=Timing (wall-clock time limits)")
     parser.add_argument("--threads", type=int, help="the most tests xUnit runs at a time in each project")
     parser.add_argument("--list", action="store_true", help="list the areas and exit")
     parser.add_argument("--dry-run", action="store_true", help="print the dotnet test commands without running them")

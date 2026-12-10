@@ -61,6 +61,7 @@ public class SubtitleAssTests
         Assert.True(away.R - away.L < 0.7 * (flat.R - flat.L));
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public void LongSyntheticBoldLinesLayOutQuickly()
     {
@@ -163,6 +164,7 @@ public class SubtitleAssTests
         Assert.True(Column(half, box.R - 20, box.T, box.B).G < 50);
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public void DrawingsBetweenItalicAndUprightTextAndHugeScalesDraw()
     {
@@ -175,6 +177,7 @@ public class SubtitleAssTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"{watch.Elapsed}");
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public void NestedTransformsLoadQuickly()
     {

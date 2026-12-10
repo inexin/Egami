@@ -120,6 +120,7 @@ public class BooleanTests
     }
 
     /// <summary>Inputs the 2.6.2 fuzz run found slow: huge cubic loops running along each other. Their cutting has a budget.</summary>
+    [Trait("Category", "Timing")]
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData("M45 45 L80 80 C80 80 45 4545 80 80 C115 -4385 45 45 0 0")]

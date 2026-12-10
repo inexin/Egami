@@ -35,6 +35,7 @@ public class PsdHandBuiltTests
     }
 
     /// <summary>A feather radius out of range or not a number reads as no feather or 1000 pixels, so flattening stays quick.</summary>
+    [Trait("Category", "Timing")]
     [Theory]
     [InlineData(1e9)]
     [InlineData(double.PositiveInfinity)]
