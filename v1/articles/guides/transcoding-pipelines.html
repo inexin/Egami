@@ -90,6 +90,69 @@
 <p>A service that turns uploaded videos into web renditions reads each upload once and writes several things from it: the video at
 two or three sizes, the sound copied as it is, and a poster image. This page builds that pipeline from Egami.Video's parts, for
 streams such as cloud blobs, with no local copy of the input or the outputs.</p>
+<h2 id="in-one-call">In one call</h2>
+<p><code>MediaFile.Transcode</code> with a list of outputs runs the whole job:</p>
+<pre><code class="lang-csharp">// The pipeline above in one call: one demux and one decode, the planes scaled once per size, the audio copied (AAC plays in
+// every browser), a PNG poster, and forward-only outputs written as flat MP4 with moov first.
+internal static TranscodeResult TranscodeOutputsSample(Stream input, Stream largeOutput, Stream smallOutput, Stream posterOutput, CancellationToken cancellationToken)
+{
+    MediaContext context = MediaContext.Default
+        .WithH264()
+        .WithHevc()
+        .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+    VideoWriterOptions h264 = new() { Codec = H264Codec.Instance, Quality = 54 }; // About x264's CRF 21.
+
+    // Sizes are fitted inside the box as shown, never enlarged, both sides even. A sideways phone video keeps its frames as
+    // stored, with a display matrix that turns them (TranscodeOrientation.Flag); PQ and HLG are tone mapped to SDR.
+    return MediaFile.Transcode(
+        input,
+        [
+            TranscodeOutput.Video(largeOutput, &quot;mp4&quot;, h264, maxWidth: 128, leaveOpen: true),
+            TranscodeOutput.Video(smallOutput, &quot;mp4&quot;, h264, maxWidth: 64, leaveOpen: true),
+            TranscodeOutput.Still(posterOutput, &quot;png&quot;, MediaTime.Zero, leaveOpen: true),
+        ],
+        new TranscodeOptions { Audio = TranscodeAudio.BrowserSafe },
+        context,
+        leaveOpen: true,
+        cancellationToken);
+}
+</code></pre>
+<ul>
+<li><strong>One decode.</strong> The input is demuxed once and its video decoded once. Each frame is tone mapped and turned at most once and
+scaled on the planes once per distinct size (<code>YuvRaster.FitSize</code> and <code>ResizeTo</code>), then handed to every output. For SDR input
+that is not turned, it writes the same bytes as the loop below.</li>
+<li><strong>Outputs.</strong> <code>TranscodeOutput.Video</code> writes a container with a <code>VideoWriterOptions</code> codec. <code>MaxWidth</code> and <code>MaxHeight</code> bound the
+picture as shown, never enlarging it, and both sides are even (<code>DivisibleBy</code>). <code>TranscodeOutput.Still</code> saves the first frame
+at or after a time as an image, such as a poster; past the end of the video it saves the last frame. Leave
+<code>VideoWriterOptions.FrameRate</code> unset: the frames keep the source's timestamps, and setting it throws <code>ArgumentException</code>.</li>
+<li><strong>Audio.</strong> <code>TranscodeAudio.BrowserSafe</code>, the default, copies the audio where the container's browsers play it: AAC and MP3 in
+MP4 and QuickTime, Opus and Vorbis in WebM. Other audio is decoded once and encoded once, AAC for MP4 and Opus for WebM, and
+the packets go to every output that needs them. <code>Copy</code>, <code>Encode</code> (with <code>TranscodeOptions.AudioCodec</code>) and <code>Drop</code> are the
+other choices.</li>
+<li><strong>Turned video.</strong> With <code>TranscodeOrientation.Flag</code>, the default, MP4 and QuickTime outputs keep the frames as stored and write
+the source's display matrix (<code>VideoWriterOptions.Orientation</code>). Other containers and stills get the frames turned upright with
+<code>YuvRaster.AutoOrient</code>. <code>Upright</code> turns them for every output.</li>
+<li><strong>HDR.</strong> PQ and HLG frames are tone mapped to 8-bit SDR BT.709 with <code>YuvRaster.ToneMap</code> (BT.2390), once for all outputs.
+<code>ToneMapHdr = false</code> keeps them for a codec that takes 10 bits.</li>
+<li><strong>The result.</strong> <code>TranscodeResult</code> holds a <code>TranscodeOutputResult</code> per output, with its <code>TranscodeOutputKind</code>, coded size, frames, packets, bytes written, orientation and written tracks.
+<code>TranscodeOptions.Progress</code> gets one <code>MediaProgress</code> stream for the whole job.</li>
+<li><strong>Cancellation.</strong> The token stops the job between packets and inside the encoders. Every stream is then closed as its
+<code>LeaveOpen</code> says, and the outputs are left unfinished.</li>
+</ul>
+<p><code>MediaFile.TranscodeAsync</code> opens the input as <code>VideoReader.OpenAsync</code> does, reading only its headers asynchronously, and then
+runs the job on the thread pool:</p>
+<pre><code class="lang-csharp">// A cloud blob's read stream: only the headers are fetched before the job starts, asynchronously, and the job runs on
+// the thread pool.
+await using Stream blob = File.OpenRead(&quot;upload.mp4&quot;);
+TranscodeResult result = await MediaFile.TranscodeAsync(
+    blob,
+    [
+        TranscodeOutput.Video(large, &quot;mp4&quot;, new VideoWriterOptions { Codec = H264Codec.Instance }, maxWidth: 128, leaveOpen: true),
+        TranscodeOutput.Still(poster, &quot;jpg&quot;, MediaTime.FromSeconds(0.5), leaveOpen: true),
+    ],
+    context: MediaContext.Default.WithH264());
+</code></pre>
+<p>The rest of this page builds the same pipeline from the parts, for jobs the call does not cover.</p>
 <h2 id="the-whole-pipeline">The whole pipeline</h2>
 <pre><code class="lang-csharp">// One pass over one input stream: a video in, the same video at two sizes out as H.264 MP4 with the audio copied, and a
 // PNG poster. The input is read forwards once; the outputs may be upload streams that cannot seek.
@@ -290,20 +353,22 @@ packets. A cancelled writer leaves its output unfinished.</li>
 and read back, so by default Egami writes fragmented MP4 there, with an mp4-fragmented warning (see
 <a href="streaming-mp4.html#forward-only-streams">Streaming MP4</a>). <code>TempFile</code> writes flat MP4 with moov first (fast start), which
 progressive playback in Safari and some older players wants; the media waits in a temporary file meanwhile.</p>
-<h2 id="why-not-videoreader-or-mediafiletranscode">Why not VideoReader or MediaFile.Transcode</h2>
+<h2 id="why-not-videoreader">Why not VideoReader</h2>
 <p><code>VideoReader</code> decodes one video track and skips every other packet, so the sound would need a second pass over the input. One
-pass over one stream needs the demuxer and decoder loop above. <code>MediaFile.Transcode</code> encodes the audio again and copies the
-video, so it does not resize or re-encode video.</p>
+pass over one stream needs the demuxer and decoder loop above, or <code>MediaFile.Transcode</code> with outputs. <code>MediaFile.Transcode</code>
+with a single output stream encodes the audio again and copies the video, so it does not resize or re-encode video.</p>
 <h2 id="turned-and-hdr-video">Turned and HDR video</h2>
 <p>Phone videos are often stored sideways, with a display matrix that says how to turn them: <code>MediaFile.Probe</code> gives it as
 <code>VideoTrackInfo.Orientation</code>, and <code>Width</code> and <code>Height</code> are the coded size, before turning. <code>VideoReaderOptions.AutoOrient</code> turns
 only the RGB frames of <code>VideoReader.ReadFrames&lt;TPixel&gt;</code>; YUV frames, and frames from a decoder you drive yourself, come out as
-coded. <code>VideoWriter</code> cannot write a rotation flag, so the sample turns such frames upright: it sets the raster's EXIF
-orientation from the track and applies <code>AutoOrient</code>, as <code>VideoReader</code> does.</p>
+coded. The loop above turns such frames upright: it sets the raster's EXIF orientation from the track and applies
+<code>AutoOrient</code>, as <code>VideoReader</code> does. <code>VideoWriterOptions.Orientation</code> writes the source's display matrix into MP4 and QuickTime
+instead, and <code>YuvRaster.AutoOrient</code> turns the planes with no RGB step; <code>MediaFile.Transcode</code> does one or the other.</p>
 <p>A 10-bit HDR frame (PQ or HLG) written straight to H.264 is converted to 8-bit SDR without tone mapping, so it looks washed out.
 <code>YuvVideoFrame.ToRaster&lt;Rgb8&gt;(ColorProfile.Srgb)</code> tone maps it (BT.2390 by default, see
 <a href="video.html#hdr">HDR</a>). The sample takes one RGB step for such frames, and for turned ones: convert, turn, then scale. 8-bit SDR
-frames that need no turning stay in YUV.</p>
+frames that need no turning stay in YUV. <code>YuvRaster.ToneMap</code> does the same tone mapping on the planes, several times faster
+(see <a href="planar-yuv.html#hdr-to-sdr">Planar YUV</a>), and <code>MediaFile.Transcode</code> uses it.</p>
 <h2 id="timestamps-and-frame-rate">Timestamps and frame rate</h2>
 <p><code>WriteFrame(raster, timestamp)</code> keeps each frame's own timestamp, rescaled to a clock of 1/<code>FrameRate</code> and rounded to the
 nearest tick, so variable frame rate video does not drift: a frame is at most half a tick off. Two frames that round to the same

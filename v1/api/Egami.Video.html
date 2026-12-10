@@ -219,6 +219,28 @@ written to Matroska unchanged.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeOptions.html">TranscodeOptions</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_Transcode_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TranscodeOutput__Egami_Video_TranscodeOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_">Transcode(Stream, IReadOnlyList&lt;TranscodeOutput&gt;, TranscodeOptions?, MediaContext?, bool, CancellationToken)</a>
+treats the whole job: the audio, the orientation, HDR, the tracks used and progress.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeOutput.html">TranscodeOutput</a></dt>
+      <dd><p>One thing <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_Transcode_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TranscodeOutput__Egami_Video_TranscodeOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_">Transcode(Stream, IReadOnlyList&lt;TranscodeOutput&gt;, TranscodeOptions?, MediaContext?, bool, CancellationToken)</a>
+writes from the decoded frames: a video at a size, or a still image. Make one with <a class="xref" href="Egami.Video.TranscodeOutput.html#Egami_Video_TranscodeOutput_Video_System_IO_Stream_System_String_Egami_Video_VideoWriterOptions_System_Nullable_System_Int32__System_Nullable_System_Int32__System_Boolean_">Video(Stream, string, VideoWriterOptions?, int?, int?, bool)</a> or <a class="xref" href="Egami.Video.TranscodeOutput.html#Egami_Video_TranscodeOutput_Still_System_IO_Stream_System_String_Egami_Video_MediaTime_System_Nullable_System_Int32__System_Nullable_System_Int32__System_Boolean_">Still(Stream, string, MediaTime, int?, int?, bool)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeOutputResult.html">TranscodeOutputResult</a></dt>
+      <dd><p>What one <a class="xref" href="Egami.Video.TranscodeOutput.html">TranscodeOutput</a> wrote.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeResult.html">TranscodeResult</a></dt>
+      <dd><p>What <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_Transcode_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TranscodeOutput__Egami_Video_TranscodeOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_">Transcode(Stream, IReadOnlyList&lt;TranscodeOutput&gt;, TranscodeOptions?, MediaContext?, bool, CancellationToken)</a> did.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.TrimResult.html">TrimResult</a></dt>
       <dd><p>What a trim did: where the cut starts in the input, how much was copied and encoded again, and what it reported.</p>
 </dd>
@@ -356,6 +378,21 @@ Enums
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.TrackKind.html">TrackKind</a></dt>
       <dd><p>What a track holds.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeAudio.html">TranscodeAudio</a></dt>
+      <dd><p>What <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_Transcode_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TranscodeOutput__Egami_Video_TranscodeOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_">Transcode(Stream, IReadOnlyList&lt;TranscodeOutput&gt;, TranscodeOptions?, MediaContext?, bool, CancellationToken)</a> does with the audio.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeOrientation.html">TranscodeOrientation</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Video.MediaFile.html#Egami_Video_MediaFile_Transcode_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Video_TranscodeOutput__Egami_Video_TranscodeOptions_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_">Transcode(Stream, IReadOnlyList&lt;TranscodeOutput&gt;, TranscodeOptions?, MediaContext?, bool, CancellationToken)</a> writes turned video.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.TranscodeOutputKind.html">TranscodeOutputKind</a></dt>
+      <dd><p>What a <a class="xref" href="Egami.Video.TranscodeOutput.html">TranscodeOutput</a> writes.</p>
 </dd>
     </dl>
     <dl class="jumplist">

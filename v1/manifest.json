@@ -22449,6 +22449,104 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeAudio.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeAudio.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeAudio",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeAudio.yml\" sourcestartlinenumber=\"1\">What <xref href=\"Egami.Video.MediaFile.Transcode(System.IO.Stream%2cSystem.Collections.Generic.IReadOnlyList%7bEgami.Video.TranscodeOutput%7d%2cEgami.Video.TranscodeOptions%2cEgami.Video.MediaContext%2cSystem.Boolean%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> does with the audio.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Video.MediaFile.Transcode(System.IO.Stream%2cSystem.Collections.Generic.IReadOnlyList%7bEgami.Video.TranscodeOutput%7d%2cEgami.Video.TranscodeOptions%2cEgami.Video.MediaContext%2cSystem.Boolean%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>\ntreats the whole job: the audio, the orientation, HDR, the tracks used and progress.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeOrientation.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeOrientation.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeOrientation",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeOrientation.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Video.MediaFile.Transcode(System.IO.Stream%2cSystem.Collections.Generic.IReadOnlyList%7bEgami.Video.TranscodeOutput%7d%2cEgami.Video.TranscodeOptions%2cEgami.Video.MediaContext%2cSystem.Boolean%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> writes turned video.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeOutput.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeOutput.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeOutput",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeOutput.yml\" sourcestartlinenumber=\"1\">One thing <xref href=\"Egami.Video.MediaFile.Transcode(System.IO.Stream%2cSystem.Collections.Generic.IReadOnlyList%7bEgami.Video.TranscodeOutput%7d%2cEgami.Video.TranscodeOptions%2cEgami.Video.MediaContext%2cSystem.Boolean%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref>\nwrites from the decoded frames: a video at a size, or a still image. Make one with <xref href=\"Egami.Video.TranscodeOutput.Video(System.IO.Stream%2cSystem.String%2cEgami.Video.VideoWriterOptions%2cSystem.Nullable%7bSystem.Int32%7d%2cSystem.Nullable%7bSystem.Int32%7d%2cSystem.Boolean)\" data-throw-if-not-resolved=\"false\"></xref> or <xref href=\"Egami.Video.TranscodeOutput.Still(System.IO.Stream%2cSystem.String%2cEgami.Video.MediaTime%2cSystem.Nullable%7bSystem.Int32%7d%2cSystem.Nullable%7bSystem.Int32%7d%2cSystem.Boolean)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeOutputKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeOutputKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeOutputKind",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeOutputKind.yml\" sourcestartlinenumber=\"1\">What a <xref href=\"Egami.Video.TranscodeOutput\" data-throw-if-not-resolved=\"false\"></xref> writes.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeOutputResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeOutputResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeOutputResult",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeOutputResult.yml\" sourcestartlinenumber=\"1\">What one <xref href=\"Egami.Video.TranscodeOutput\" data-throw-if-not-resolved=\"false\"></xref> wrote.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.TranscodeResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.TranscodeResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.TranscodeResult",
+      "Summary": "<p sourcefile=\"api/Egami.Video.TranscodeResult.yml\" sourcestartlinenumber=\"1\">What <xref href=\"Egami.Video.MediaFile.Transcode(System.IO.Stream%2cSystem.Collections.Generic.IReadOnlyList%7bEgami.Video.TranscodeOutput%7d%2cEgami.Video.TranscodeOptions%2cEgami.Video.MediaContext%2cSystem.Boolean%2cSystem.Threading.CancellationToken)\" data-throw-if-not-resolved=\"false\"></xref> did.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.TrimMode.yml",
       "output": {
         ".html": {
@@ -22717,11 +22815,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -23850,11 +23948,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -23943,11 +24041,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""
