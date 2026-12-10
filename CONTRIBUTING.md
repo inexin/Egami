@@ -36,6 +36,7 @@ open the pull request:
 python tools/test.py jxl              # Egami.Tests.Formats.Jxl and the Jxl docs samples, without the slow tests
 python tools/test.py svg,fonts        # several areas: test projects, folders of tests/Egami.Tests or docs sample classes
 python tools/test.py jxl --slow       # the slow tests too
+python tools/test.py jxl --timing     # the wall-clock speed tests too, on a quiet machine
 python tools/test.py png --threads 2  # fewer tests at a time, to keep a shared machine responsive
 python tools/test.py --list           # the areas
 ```
@@ -48,6 +49,11 @@ filtered `dotnet test Egami.slnx`. Pass `--dry-run` to see the `dotnet test` com
 Tests that take more than a few seconds on their own (fuzz-style sweeps, whole-suite runs, exhaustive SIMD checks, long video
 clips) carry `[Trait("Category", "Slow")]`. `tools/test.py` leaves them out unless you pass `--slow`; `dotnet test` without a
 filter and CI run them. Mark a new test `Slow` when it takes more than about 5 seconds in a Release build.
+
+Tests that assert how fast something runs by the wall clock (a median under a time limit) carry
+`[Trait("Category", "Timing")]`, because a busy machine makes them fail. `tools/test.py` and `tools/run-tests.py` leave them
+out unless you pass `--timing`, so CI and the release workflow skip them; run them on a quiet machine, as with the benchmarks.
+A guard that only catches a hang (seconds of budget for work that takes milliseconds) is not a timing test and stays in CI.
 
 To test the SIMD fallback paths locally, run the tests with `DOTNET_EnableHWIntrinsic=0`.
 

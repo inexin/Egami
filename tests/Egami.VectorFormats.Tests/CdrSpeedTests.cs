@@ -14,7 +14,7 @@ namespace Egami.VectorFormats.Tests;
 public class CdrSpeedTests(ITestOutputHelper output)
 {
     [Fact]
-    [Trait("Category", "Slow")]
+    [Trait("Category", "Timing")]
     public void AnA4PageLoadsAndRastersQuickly()
     {
         byte[] data = A4(new CdrFiles(1300));
