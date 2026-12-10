@@ -135,6 +135,56 @@ public class InpaintPatchTests
     }
 
     [Fact]
+    public void AFarObjectIsNotCopiedIntoAPlainHole()
+    {
+        // A plain wall with a red disc in its far corner and a 30 × 30 hole in the wall: every patch of the wall matches the hole's
+        // edge equally well, and some of them hold a piece of the disc in the part that would be copied.
+        Rgba8 wall = new(120, 140, 160, 255), red = new(220, 40, 40, 255);
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(200, 150);
+        for (int y = 0; y < 150; y++)
+        {
+            for (int x = 0; x < 200; x++)
+            {
+                image.Row(y)[x] = ((x - 14) * (x - 14)) + ((y - 14) * (y - 14)) <= 12 * 12 ? red : wall;
+            }
+        }
+
+        using Raster<Gray8> mask = Raster.Create<Gray8>(200, 150);
+        for (int y = 100; y < 130; y++)
+        {
+            mask.Row(y)[150..180].Fill(new Gray8(255));
+        }
+
+        using Raster<Rgba8> result = image.Derive(o => o.Inpaint(new Mask(mask), Patch), Ct);
+        for (int y = 100; y < 130; y++)
+        {
+            for (int x = 150; x < 180; x++)
+            {
+                Rgba8 p = result.Row(y)[x];
+                Assert.True(Math.Abs(p.R - wall.R) + Math.Abs(p.G - wall.G) + Math.Abs(p.B - wall.B) <= 6, $"({x}, {y}) is {p}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ATextureFoundOnlyFarAwayStillFillsTheHole()
+    {
+        // Diagonal stripes on the left and in a 6-pixel frame around a 24 × 24 hole on the right, plain grey between: no wholly
+        // known patch near the hole is striped, so the match is a hundred pixels or more away.
+        using Raster<Gray8> image = Raster.Create<Gray8>(260, 120);
+        for (int y = 0; y < 120; y++)
+        {
+            for (int x = 0; x < 260; x++)
+            {
+                bool striped = x < 80 || (x is >= 184 and < 220 && y is >= 42 and < 78);
+                image.Row(y)[x] = new Gray8(!striped ? (byte)128 : (x + y) % 7 < 3 ? (byte)40 : (byte)200);
+            }
+        }
+
+        AssertFilledWithTexture(image, new Rect(190, 48, 24, 24), Patch);
+    }
+
+    [Fact]
     public void AHoleAtTheBorderFillsFromInside()
     {
         using Raster<Rgba8> image = Ramp(64, 48);
@@ -333,7 +383,7 @@ public class InpaintPatchTests
     public void TheSameOnOneThreadAsOnAllThroughThePyramid()
     {
         using Raster<Rgba8> egret = Load("egret");
-        Assert.True(Math.Max(egret.Width, egret.Height) > 256);
+        Assert.True(Math.Max(egret.Width, egret.Height) > 384);
         using Raster<Gray8> mask = Blobs(egret.Width, egret.Height, 12, 0.03);
         SameOnOneThread("egret", o => o.Inpaint(new Mask(mask), Patch));
     }

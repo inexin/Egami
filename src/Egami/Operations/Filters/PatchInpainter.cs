@@ -12,16 +12,20 @@ namespace Egami.Operations.Filters;
 /// Criminisi, Pérez and Toyama's exemplar-based inpainting (IEEE Transactions on Image Processing 13(9), 2004), searched coarse
 /// to fine. The picture is halved into a pyramid until its longer side is at most <see cref="CoarsestSide"/> pixels; a coarse
 /// pixel is part of the hole when any of its four is. Each level fills its whole hole in the paper's order: the edge pixel of
-/// highest priority, confidence times data term, takes the unknown pixels of its patch from the wholly known patch whose
-/// pixels differ least from its known ones, and they take its confidence. On the smallest level the search covers every wholly
-/// known patch (or those within the search radius); on each larger level it covers a small window around the match its pixel's
-/// parent found one level up, twice as far away, so the search grows with the hole rather than the picture. Ties go to the
-/// lower position, and a parallel search keeps each part's best, so the result is the same on any number of threads.
+/// highest priority, confidence times data term, takes the unknown pixels of its patch from the wholly known patch of least cost,
+/// and they take its confidence. The cost is how much the candidate's pixels differ from the target's known ones, plus, weighted
+/// lower, how much those it would copy differ from a prior (a smooth pull-push fill of the hole on the smallest level, the fill one
+/// level up on the others), plus, on the smallest level, a little for its distance from the target: without the last two a patch
+/// from far away whose edge happens to fit copies a fragment that does not belong (a balloon into the sky). On the smallest level
+/// the search covers every wholly known patch (or those within the search radius); on each larger level it covers a small window
+/// around the match its pixel's parent found one level up, twice as far away, so the search grows with the hole rather than the
+/// picture. Ties go to the lower position, and a parallel search keeps each part's best, so the result is the same on any number
+/// of threads.
 /// </summary>
 internal sealed class PatchInpainter : IDisposable
 {
     /// <summary>The longest side of the smallest level of the pyramid.</summary>
-    internal const int CoarsestSide = 256;
+    internal const int CoarsestSide = 384;
 
     // A pixel's state: known from the start (a source pixel), in the hole and not yet filled, or filled.
     private const byte Known = 0;
@@ -34,12 +38,31 @@ internal sealed class PatchInpainter : IDisposable
     /// <summary>Below this much work (candidates times compared pixels) a search runs on one thread.</summary>
     private const long ParallelWork = 1 << 17;
 
+    /// <summary>
+    /// How much a candidate's distance from the target counts on the smallest level, per pixel of the level and per pixel of the
+    /// patch: enough to choose the nearer of two near-equal matches and to keep a far one that is only a little better out,
+    /// tuned on the egami-compare inpainting gates (Kodak's photos, blob and logo holes).
+    /// </summary>
+    private const float DistanceWeight = 1e-5f;
+
+    /// <summary>
+    /// How much the squared difference between a candidate's pixels and the prior counts at the target's unfilled pixels, against
+    /// one for its known ones; more smooths the fill. Tuned with <see cref="DistanceWeight"/>.
+    /// </summary>
+    private const float PriorWeight = 0.15f;
+
+
     private readonly int _patch;
     private readonly int _half;
     private readonly int _searchRadius;
     private readonly int _threads;
     private readonly CancellationToken _cancellationToken;
     private readonly Front _front = new();
+
+    // The last target filled on the level and the source it took: the whole search starts from that source moved as far as the
+    // target moved, which is often as good a match, so that most candidates stop early.
+    private int _lastTarget = -1;
+    private int _lastSource = -1;
 
     private PatchInpainter(int patch, int searchRadius, int threads, CancellationToken cancellationToken)
     {
@@ -136,8 +159,23 @@ internal sealed class PatchInpainter : IDisposable
 
         int[] relative = ArrayPool<int>.Shared.Rent(_patch * _patch);
         Vector128<float>[] target = ArrayPool<Vector128<float>>.Shared.Rent(_patch * _patch);
+        float[]? smooth = null;
+        _lastTarget = _lastSource = -1;
         try
         {
+            // What a hole pixel likely holds, to keep a far fragment out: on the smallest level a smooth fill of the hole, on each
+            // larger one the fill one level up.
+            ReadOnlySpan<Vector128<float>> prior = default;
+            if (coarser is null)
+            {
+                smooth = level.SmoothFill();
+                prior = MemoryMarshal.Cast<float, Vector128<float>>(smooth.AsSpan(0, width * height * 4));
+            }
+            else
+            {
+                prior = MemoryMarshal.Cast<float, Vector128<float>>(coarser.Values.AsSpan(0, coarser.Width * coarser.Height * 4));
+            }
+
             while (front.Count > 0)
             {
                 (float priority, int p) = front.Pop();
@@ -149,9 +187,10 @@ internal sealed class PatchInpainter : IDisposable
                 _cancellationToken.ThrowIfCancellationRequested();
                 int px = p % width, py = p / width;
 
-                // The known and filled pixels of the target patch, as offsets from its center and their values.
+                // The known and filled pixels of the target patch, as offsets from its center and their values; after them its
+                // unfilled pixels and the prior's values there.
                 ReadOnlySpan<Vector128<float>> pixels = MemoryMarshal.Cast<float, Vector128<float>>(level.Values.AsSpan(0, width * height * 4));
-                int count = 0;
+                int count = 0, end = _patch * _patch;
                 for (int dy = -half; dy <= half; dy++)
                 {
                     int ty = py + dy;
@@ -163,16 +202,35 @@ internal sealed class PatchInpainter : IDisposable
                     for (int dx = -half; dx <= half; dx++)
                     {
                         int tx = px + dx;
-                        if ((uint)tx < (uint)width && state[(ty * width) + tx] != Unfilled)
+                        if ((uint)tx >= (uint)width)
+                        {
+                            continue;
+                        }
+
+                        int t = (ty * width) + tx;
+                        if (state[t] != Unfilled)
                         {
                             relative[count] = (dy * width) + dx;
-                            target[count++] = pixels[(ty * width) + tx];
+                            target[count++] = pixels[t];
+                        }
+                        else
+                        {
+                            end--;
+                            relative[end] = (dy * width) + dx;
+                            target[end] = coarser is null ? prior[t] : prior[((ty >> 1) * coarser.Width) + (tx >> 1)];
                         }
                     }
                 }
 
-                int source = Search(level, coarser, px, py, depth, relative.AsSpan(0, count), target.AsSpan(0, count));
+                // The prior's pixels sit at the end, in reverse; move them up behind the known ones.
+                int priors = (_patch * _patch) - end;
+                relative.AsSpan(end, priors).CopyTo(relative.AsSpan(count));
+                target.AsSpan(end, priors).CopyTo(target.AsSpan(count));
+                Costs costs = new(count, coarser is null ? (count + priors) * DistanceWeight : 0);
+                int source = Search(level, coarser, px, py, depth, relative.AsSpan(0, count + priors), target.AsSpan(0, count + priors), costs);
                 Copy(level, p, source);
+                _lastTarget = p;
+                _lastSource = source;
 
                 // Every unfilled pixel whose patch overlaps the one just filled may have a new priority, or be newly on the edge.
                 int reach = (2 * half) + 1;
@@ -193,6 +251,10 @@ internal sealed class PatchInpainter : IDisposable
         {
             ArrayPool<int>.Shared.Return(relative);
             ArrayPool<Vector128<float>>.Shared.Return(target);
+            if (smooth is not null)
+            {
+                Level.Return(smooth);
+            }
         }
     }
 
@@ -312,8 +374,12 @@ internal sealed class PatchInpainter : IDisposable
         }
     }
 
-    /// <summary>Finds the center of the wholly known patch nearest the target: guided by the coarser level, or searched whole.</summary>
-    private int Search(Level level, Level? coarser, int px, int py, int depth, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target)
+    /// <summary>
+    /// Finds the center of the wholly known patch of least cost: guided by the coarser level, or searched whole. The cost is the
+    /// sum of squared differences over the target's known pixels, plus, weighted, over its unfilled ones against the prior, plus
+    /// a weight times the distance from the search's center, so that of two near-equal matches the nearer wins.
+    /// </summary>
+    private int Search(Level level, Level? coarser, int px, int py, int depth, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target, Costs costs)
     {
         int width = level.Width, height = level.Height;
         int cx = px, cy = py, window;
@@ -328,7 +394,7 @@ internal sealed class PatchInpainter : IDisposable
         {
             if (_searchRadius == 0)
             {
-                return SearchAll(level, relative, target);
+                return SearchAll(level, px, py, relative, target, costs);
             }
 
             window = Math.Max(1, (_searchRadius + (1 << depth) - 1) >> depth);
@@ -337,7 +403,7 @@ internal sealed class PatchInpainter : IDisposable
         // Widen the window until it holds a wholly known patch; once it covers the picture, search the whole of it.
         while (window < Math.Max(width, height))
         {
-            int found = SearchWindow(level, cx, cy, window, relative, target);
+            int found = SearchWindow(level, cx, cy, window, relative, target, costs);
             if (found >= 0)
             {
                 return found;
@@ -346,14 +412,15 @@ internal sealed class PatchInpainter : IDisposable
             window *= 2;
         }
 
-        return SearchAll(level, relative, target);
+        return SearchAll(level, cx, cy, relative, target, costs);
     }
 
-    private int SearchWindow(Level level, int cx, int cy, int window, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target)
+    private int SearchWindow(Level level, int cx, int cy, int window, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target, Costs costs)
     {
         int width = level.Width, height = level.Height, half = _half;
         ReadOnlySpan<byte> valid = level.Valid.AsSpan(0, width * height);
         ReadOnlySpan<Vector128<float>> pixels = MemoryMarshal.Cast<float, Vector128<float>>(level.Values.AsSpan(0, width * height * 4));
+        ReadOnlySpan<int> known = relative[..costs.Known];
         float best = float.PositiveInfinity;
         int found = -1;
         for (int y = Math.Max(cy - window, half); y <= Math.Min(cy + window, height - 1 - half); y++)
@@ -366,10 +433,15 @@ internal sealed class PatchInpainter : IDisposable
                     continue;
                 }
 
-                float ssd = Ssd(pixels, q, relative, target, best);
-                if (ssd < best || found < 0)
+                float cost = Ssd(pixels, q, known, target, best);
+                if (cost <= best)
                 {
-                    best = ssd;
+                    cost = Rest(pixels, q, relative, target, costs, width, cx, cy, cost, best);
+                }
+
+                if (cost < best || found < 0)
+                {
+                    best = cost;
                     found = q;
                 }
             }
@@ -378,50 +450,82 @@ internal sealed class PatchInpainter : IDisposable
         return found;
     }
 
-    /// <summary>Searches every wholly known patch, in parallel parts when that is worth it; the lowest difference, then position, wins.</summary>
-    private int SearchAll(Level level, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target)
+    /// <summary>Searches every wholly known patch, in parallel parts when that is worth it; the lowest cost, then position, wins.</summary>
+    private int SearchAll(Level level, int cx, int cy, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target, Costs costs)
     {
         level.ListSources();
         int count = level.SourceCount;
         int parts = (long)count * relative.Length < ParallelWork ? 1 : Math.Min(_threads, count);
-        if (parts <= 1)
+        // The seed: the last source moved as the target moved, when that is a wholly known patch, and its cost.
+        (float Cost, int Index) seed = (float.PositiveInfinity, -1);
+        if (_lastTarget >= 0)
         {
-            return SearchSources(level, 0, count, relative, target).Index;
-        }
-
-        int[] rel = relative.ToArray();
-        Vector128<float>[] values = target.ToArray();
-        (float Ssd, int Index)[] results = new (float, int)[parts];
-        ParallelOptions options = new() { MaxDegreeOfParallelism = parts, CancellationToken = _cancellationToken };
-        Parallel.For(0, parts, options, part =>
-        {
-            int start = (int)((long)count * part / parts), end = (int)((long)count * (part + 1) / parts);
-            results[part] = SearchSources(level, start, end, rel, values);
-        });
-        (float Ssd, int Index) best = results[0];
-        for (int part = 1; part < parts; part++)
-        {
-            if (results[part].Index >= 0 && (best.Index < 0 || results[part].Ssd < best.Ssd || (results[part].Ssd == best.Ssd && results[part].Index < best.Index)))
+            int width = level.Width, px = _lastTarget % width, py = _lastTarget / width;
+            int sx = (_lastSource % width) + cx - px, sy = (_lastSource / width) + cy - py;
+            if ((uint)sx < (uint)width && (uint)sy < (uint)level.Height && level.Valid[(sy * width) + sx] != 0)
             {
-                best = results[part];
+                int q = (sy * width) + sx;
+                ReadOnlySpan<Vector128<float>> pixels = MemoryMarshal.Cast<float, Vector128<float>>(level.Values.AsSpan(0, width * level.Height * 4));
+                float ssd = Ssd(pixels, q, relative[..costs.Known], target, float.PositiveInfinity);
+                seed = (Rest(pixels, q, relative, target, costs, width, cx, cy, ssd, float.PositiveInfinity), q);
             }
         }
 
-        return best.Index;
+        if (parts <= 1)
+        {
+            return SearchSources(level, 0, count, cx, cy, relative, target, costs, seed).Index;
+        }
+
+        // In a block of its own, with its own copies, so that a search on one thread does not allocate the parts' closure.
+        {
+            Level from = level;
+            int x = cx, y = cy, total = count, n = parts;
+            Costs weights = costs;
+            (float Cost, int Index) start0 = seed;
+            int[] rel = relative.ToArray();
+            Vector128<float>[] values = target.ToArray();
+            (float Cost, int Index)[] results = new (float, int)[n];
+            ParallelOptions options = new() { MaxDegreeOfParallelism = n, CancellationToken = _cancellationToken };
+            Parallel.For(0, n, options, part =>
+            {
+                int start = (int)((long)total * part / n), end = (int)((long)total * (part + 1) / n);
+                results[part] = SearchSources(from, start, end, x, y, rel, values, weights, start0);
+            });
+            (float Cost, int Index) best = results[0];
+            for (int part = 1; part < n; part++)
+            {
+                if (results[part].Index >= 0 && (best.Index < 0 || results[part].Cost < best.Cost || (results[part].Cost == best.Cost && results[part].Index < best.Index)))
+                {
+                    best = results[part];
+                }
+            }
+
+            return best.Index;
+        }
     }
 
-    private static (float Ssd, int Index) SearchSources(Level level, int start, int end, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target)
+    /// <summary>
+    /// The least cost, then lowest position, among the sources from <paramref name="start"/> to <paramref name="end"/> and
+    /// <paramref name="seed"/>, which only bounds the search: the result is the same with any seed.
+    /// </summary>
+    private static (float Cost, int Index) SearchSources(Level level, int start, int end, int cx, int cy, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target, Costs costs, (float Cost, int Index) seed)
     {
         ReadOnlySpan<int> sources = level.Sources.AsSpan(start, end - start);
         ReadOnlySpan<Vector128<float>> pixels = MemoryMarshal.Cast<float, Vector128<float>>(level.Values.AsSpan(0, level.Width * level.Height * 4));
-        float best = float.PositiveInfinity;
-        int found = -1;
+        int width = level.Width;
+        ReadOnlySpan<int> known = relative[..costs.Known];
+        (float best, int found) = seed;
         foreach (int q in sources)
         {
-            float ssd = Ssd(pixels, q, relative, target, best);
-            if (ssd < best || found < 0)
+            float cost = Ssd(pixels, q, known, target, best);
+            if (cost <= best)
             {
-                best = ssd;
+                cost = Rest(pixels, q, relative, target, costs, width, cx, cy, cost, best);
+            }
+
+            if (cost < best || found < 0 || (cost == best && q < found))
+            {
+                best = cost;
                 found = q;
             }
         }
@@ -430,6 +534,7 @@ internal sealed class PatchInpainter : IDisposable
     }
 
     /// <summary>The sum of squared differences of the target's known pixels and the patch at <paramref name="q"/>; stops early past <paramref name="bound"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Ssd(ReadOnlySpan<Vector128<float>> pixels, int q, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target, float bound)
     {
         ref Vector128<float> origin = ref Unsafe.Add(ref MemoryMarshal.GetReference(pixels), q);
@@ -439,7 +544,8 @@ internal sealed class PatchInpainter : IDisposable
         int i = 0, n = relative.Length;
         while (i < n)
         {
-            int stop = Math.Min(i + 8, n);
+            // The first check comes after two pixels: most candidates of a whole search are out by then.
+            int stop = Math.Min(i + (i == 0 ? 2 : 8), n);
             for (; i < stop; i++)
             {
                 Vector128<float> d = Unsafe.Add(ref origin, Unsafe.Add(ref offsets, i)) - Unsafe.Add(ref values, i);
@@ -453,6 +559,58 @@ internal sealed class PatchInpainter : IDisposable
         }
 
         return Vector128.Sum(sum);
+    }
+
+    /// <summary>
+    /// Adds to <paramref name="ssd"/>, the squared differences over the target's known pixels, the patch's distance from
+    /// (<paramref name="cx"/>, <paramref name="cy"/>) and the weighted squared differences over the prior's pixels; infinity once
+    /// past <paramref name="bound"/>. Only a patch whose known pixels alone stay within the bound comes here.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static float Rest(ReadOnlySpan<Vector128<float>> pixels, int q, ReadOnlySpan<int> relative, ReadOnlySpan<Vector128<float>> target, Costs costs, int width, int cx, int cy, float ssd, float bound)
+    {
+        float cost = ssd;
+        if (costs.PerPixel != 0)
+        {
+            int y = q / width;
+            cost += costs.Distance(q - (y * width) - cx, y - cy);
+        }
+
+        int i = costs.Known, n = relative.Length;
+        if (i == n || cost > bound)
+        {
+            return i == n ? cost : float.PositiveInfinity;
+        }
+
+        ref Vector128<float> origin = ref Unsafe.Add(ref MemoryMarshal.GetReference(pixels), q);
+        ref int offsets = ref MemoryMarshal.GetReference(relative);
+        ref Vector128<float> values = ref MemoryMarshal.GetReference(target);
+        Vector128<float> prior = Vector128<float>.Zero;
+        while (i < n)
+        {
+            int stop = Math.Min(i + 8, n);
+            for (; i < stop; i++)
+            {
+                Vector128<float> d = Unsafe.Add(ref origin, Unsafe.Add(ref offsets, i)) - Unsafe.Add(ref values, i);
+                prior += d * d;
+            }
+
+            if (cost + (PriorWeight * Vector128.Sum(prior)) > bound)
+            {
+                return float.PositiveInfinity;
+            }
+        }
+
+        return cost + (PriorWeight * Vector128.Sum(prior));
+    }
+
+    /// <summary>
+    /// One target's costs: how many of its pixels are known (the rest, to the end, are the prior's) and the distance's weight per
+    /// pixel of the level, already times the patch's pixels so that it means the same at any patch size (0 on the larger levels).
+    /// </summary>
+    private readonly record struct Costs(int Known, float PerPixel)
+    {
+        internal float Distance(int dx, int dy) => PerPixel * MathF.Sqrt((dx * dx) + (dy * dy));
     }
 
     /// <summary>One level of the pyramid: premultiplied values, states, confidences, and the offsets its fill copied from.</summary>
@@ -643,6 +801,117 @@ internal sealed class PatchInpainter : IDisposable
             }
         }
 
+        /// <summary>
+        /// A smooth fill of the hole by pull-push: halve the picture, each pixel the mean of its children weighted by how much of
+        /// each is known, until no pixel is wholly unknown; then carry the means back down, each pixel short of known taking the
+        /// rest from its parent. Returns rented premultiplied values for the whole level, the known pixels as they are; give them
+        /// back with <see cref="Return{T}"/>.
+        /// </summary>
+        internal float[] SmoothFill()
+        {
+            int width = Width, height = Height, area = width * height;
+
+            // The pull's sizes, and where each level starts in one buffer of means (four floats a pixel) and one of weights.
+            const int MaxLevels = 32;
+            Span<int> widths = stackalloc int[MaxLevels], heights = stackalloc int[MaxLevels], starts = stackalloc int[MaxLevels];
+            int levels = 1, total = area;
+            widths[0] = width;
+            heights[0] = height;
+            while ((widths[levels - 1] > 1 || heights[levels - 1] > 1) && levels < MaxLevels)
+            {
+                starts[levels] = total;
+                widths[levels] = (widths[levels - 1] + 1) / 2;
+                heights[levels] = (heights[levels - 1] + 1) / 2;
+                total += widths[levels] * heights[levels];
+                levels++;
+            }
+
+            float[] result = Rent<float>(area * 4);
+            float[] colors = Rent<float>((total - area) * 4), weights = Rent<float>(total);
+            try
+            {
+                Values.AsSpan(0, area * 4).CopyTo(result);
+                ReadOnlySpan<byte> state = State.AsSpan(0, area);
+                bool holes = false;
+                for (int i = 0; i < area; i++)
+                {
+                    bool known = state[i] == Known;
+                    weights[i] = known ? 1 : 0;
+                    holes |= !known;
+                }
+
+                int used = 1;
+                while (holes && used < levels)
+                {
+                    int fw = widths[used - 1], fh = heights[used - 1], w = widths[used], h = heights[used];
+                    ReadOnlySpan<Vector128<float>> fine = Means(result, colors, area, starts[used - 1], fw * fh);
+                    ReadOnlySpan<float> fineWeight = weights.AsSpan(starts[used - 1], fw * fh);
+                    Span<Vector128<float>> coarse = Means(result, colors, area, starts[used], w * h);
+                    Span<float> weight = weights.AsSpan(starts[used], w * h);
+                    holes = false;
+                    for (int y = 0; y < h; y++)
+                    {
+                        for (int x = 0; x < w; x++)
+                        {
+                            Vector128<float> sum = Vector128<float>.Zero;
+                            float known = 0;
+                            for (int fy = 2 * y; fy < Math.Min((2 * y) + 2, fh); fy++)
+                            {
+                                for (int fx = 2 * x; fx < Math.Min((2 * x) + 2, fw); fx++)
+                                {
+                                    int f = (fy * fw) + fx;
+                                    sum += fine[f] * fineWeight[f];
+                                    known += fineWeight[f];
+                                }
+                            }
+
+                            int c = (y * w) + x;
+                            coarse[c] = known > 0 ? sum / known : Vector128<float>.Zero;
+                            weight[c] = Math.Min(known, 1);
+                            holes |= known == 0;
+                        }
+                    }
+
+                    used++;
+                }
+
+                for (int k = used - 2; k >= 0; k--)
+                {
+                    int fw = widths[k], fh = heights[k], w = widths[k + 1];
+                    Span<Vector128<float>> fine = Means(result, colors, area, starts[k], fw * fh);
+                    ReadOnlySpan<float> fineWeight = weights.AsSpan(starts[k], fw * fh);
+                    ReadOnlySpan<Vector128<float>> coarse = Means(result, colors, area, starts[k + 1], w * heights[k + 1]);
+                    for (int y = 0; y < fh; y++)
+                    {
+                        for (int x = 0; x < fw; x++)
+                        {
+                            int f = (y * fw) + x;
+                            float known = fineWeight[f];
+                            if (known < 1)
+                            {
+                                fine[f] = (fine[f] * known) + (coarse[((y >> 1) * w) + (x >> 1)] * (1 - known));
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Return(colors);
+                Return(weights);
+            }
+
+            return result;
+
+            // Level 0's means are the result itself; the others follow one another in the buffer of means.
+            static Span<Vector128<float>> Means(float[] result, float[] colors, int area, int start, int count)
+            {
+                return start == 0
+                    ? MemoryMarshal.Cast<float, Vector128<float>>(result.AsSpan(0, count * 4))
+                    : MemoryMarshal.Cast<float, Vector128<float>>(colors.AsSpan((start - area) * 4, count * 4));
+            }
+        }
+
         /// <summary>Lists the centers of the wholly known patches, in raster order, the first time a whole search needs them.</summary>
         internal void ListSources()
         {
@@ -685,7 +954,7 @@ internal sealed class PatchInpainter : IDisposable
             return length > PooledLength ? GC.AllocateUninitializedArray<T>(length) : ArrayPool<T>.Shared.Rent(length);
         }
 
-        private static void Return<T>(T[] array)
+        internal static void Return<T>(T[] array)
         {
             if (array.Length is > 0 and <= PooledLength)
             {
