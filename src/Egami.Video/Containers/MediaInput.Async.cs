@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 namespace Egami.Video.Containers;
 
@@ -248,6 +249,7 @@ internal sealed partial class MediaInput
     /// A read of the stream while gated: from a seek's ranges when they hold the bytes, else a blocking read, counted (or in strict
     /// mode a <see cref="MissingBytesException"/>). Returns 0 at the end.
     /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private int GatedRead(Span<byte> destination)
     {
         long at = _bufferFilePosition + _bufferEnd;
@@ -283,12 +285,14 @@ internal sealed partial class MediaInput
     }
 
     /// <summary>Fills the buffer from the stream, synchronously.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int StreamFill()
     {
         SyncStream();
         return _stream.Read(_buffer, 0, BufferSize);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int StreamRead(Span<byte> destination)
     {
         SyncStream();
@@ -296,6 +300,7 @@ internal sealed partial class MediaInput
     }
 
     /// <summary>Puts the stream back where the buffer ends after reads from a seek's ranges moved it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void SyncStream()
     {
         if (_stale)
