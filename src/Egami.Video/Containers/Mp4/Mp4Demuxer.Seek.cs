@@ -33,6 +33,7 @@ internal sealed partial class Mp4Demuxer
             ? _tracks.FirstOrDefault(t => t.Info.Number == n) ?? throw new ArgumentException($"There is no track {n}.", nameof(trackNumber))
             : _tracks.FirstOrDefault(t => t.Info.Kind == TrackKind.Video) ?? _tracks[0];
 
+        _chosen = null;
         _fragment.Clear();
         _fragmentAt = 0;
         _seekSync = null;

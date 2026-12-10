@@ -1,1 +1,5 @@
 #nullable enable
+Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Egami.Video.EncodedPacket?>
+Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime time, int? trackNumber = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Egami.Video.MediaContext.ReadAheadBytes.get -> int
+Egami.Video.MediaContext.ReadAheadBytes.init -> void

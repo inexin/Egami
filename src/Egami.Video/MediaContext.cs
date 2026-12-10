@@ -24,6 +24,8 @@ public sealed record MediaContext
 {
     private static MediaContext? s_default;
 
+    private readonly int _readAheadBytes = 1 << 20;
+
     /// <summary>Gets the containers, tried in order when detecting a file's format.</summary>
     public IReadOnlyList<ContainerFormat> Containers { get; init; } = [AviFormat.Instance, MatroskaFormat.Instance, MatroskaFormat.WebM, Y4mFormat.Instance, IvfFormat.Instance, MovFormat.Instance, Mp4Format.Instance, WavFormat.Instance, WavFormat.Wave64, AiffFormat.Instance, CafFormat.Instance, FlacFormat.Instance, OggFormat.Instance, Av1ObuFormat.Instance, Av1AnnexBFormat.Instance, MpegTsFormat.Instance, HlsFormat.Instance, AdtsFormat.Instance, Mp3Format.Instance, Ac3Format.Instance];
 
@@ -41,6 +43,26 @@ public sealed record MediaContext
 
     /// <summary>Gets the limits that reject hostile container structures.</summary>
     public MediaLimits Limits { get; init; } = MediaLimits.Default;
+
+    /// <summary>
+    /// Gets how many bytes <see cref="IDemuxer.ReadPacketAsync"/> fetches ahead of the parser in containers read in file order
+    /// (all but MP4 and QuickTime, whose packets are fetched by their exact ranges): 1 MiB by default. The window grows to three
+    /// times the largest packet seen, up to <see cref="MediaLimits.MaxPacketBytes"/>; a packet larger than what was fetched
+    /// reads the rest with a blocking read, counted as an <c>egami.blocking_read</c> event on the current activity.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-read-ahead"/>
+    /// </example>
+    public int ReadAheadBytes
+    {
+        get => _readAheadBytes;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            _readAheadBytes = value;
+        }
+    }
 
     /// <summary>
     /// Gets where readers and writers report things they handled but the caller may want to know, such as an AVI writer

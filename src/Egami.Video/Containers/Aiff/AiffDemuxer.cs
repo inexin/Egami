@@ -30,7 +30,7 @@ internal sealed class AiffDemuxer : IDemuxer
 
     public AiffDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, AiffFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, AiffFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -275,6 +275,17 @@ internal sealed class AiffDemuxer : IDemuxer
             : frame * _blockAlign;
         long position = Math.Min(_dataStart + bytes, _dataStart + ((_dataEnd - _dataStart) / _blockAlign * _blockAlign));
         _input.Seek(Math.Min(position, _input.Length));
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();

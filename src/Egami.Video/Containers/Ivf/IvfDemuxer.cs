@@ -24,7 +24,7 @@ internal sealed class IvfDemuxer : IDemuxer
 
     public IvfDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, IvfFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, IvfFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -177,6 +177,17 @@ internal sealed class IvfDemuxer : IDemuxer
         }
 
         _input.Seek(target);
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();

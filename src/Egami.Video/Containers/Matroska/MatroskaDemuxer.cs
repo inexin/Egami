@@ -38,9 +38,12 @@ internal sealed class MatroskaDemuxer : IDemuxer
     private long _clusterTimestamp;
     private bool _indexBuilt;
 
+    /// <summary>Where a cluster scan stopped by an asynchronous seek resumes, with its state.</summary>
+    private (long At, long Cluster, long ClusterTime, long Entries)? _scan;
+
     public MatroskaDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, MatroskaFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, MatroskaFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -178,6 +181,17 @@ internal sealed class MatroskaDemuxer : IDemuxer
         {
             _pending.Enqueue(packet);
         }
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()
@@ -1027,18 +1041,18 @@ internal sealed class MatroskaDemuxer : IDemuxer
 
     private void EnsureIndex(TrackState target)
     {
-        if (target.Keyframes.Count > 0 || _indexBuilt)
+        if ((target.Keyframes.Count > 0 && _scan is null) || _indexBuilt)
         {
             return;
         }
 
         long resume = _input.Position;
-        if (_cuesPosition >= 0)
+        if (_cuesPosition >= 0 && _scan is null)
         {
             ReadElementAt(_cuesPosition, MatroskaIds.Cues, ReadCues);
         }
 
-        if (target.Keyframes.Count == 0)
+        if (target.Keyframes.Count == 0 || _scan is not null)
         {
             ScanClusters();
         }
@@ -1107,17 +1121,24 @@ internal sealed class MatroskaDemuxer : IDemuxer
             return;
         }
 
-        foreach (TrackState track in _trackOrder)
+        if (_scan is null)
         {
-            track.Keyframes.Clear();
+            foreach (TrackState track in _trackOrder)
+            {
+                track.Keyframes.Clear();
+            }
+
+            _scan = (_firstClusterPosition, -1, 0, 0);
         }
 
-        _input.Seek(_firstClusterPosition);
-        long cluster = -1, clusterTime = 0, entries = 0;
+        // Resumes where an asynchronous seek stopped it to fetch bytes.
+        (long at, long cluster, long clusterTime, long entries) = _scan.Value;
+        _input.Seek(at);
         Span<byte> head = stackalloc byte[12];
         while (_input.Position < _segmentEnd)
         {
             long elementStart = _input.Position;
+            _scan = (elementStart, cluster, clusterTime, entries);
             if (!TryReadHeader(out uint id, out long size, out bool valid))
             {
                 if (!valid && Resync())
@@ -1210,6 +1231,8 @@ internal sealed class MatroskaDemuxer : IDemuxer
                 break;
             }
         }
+
+        _scan = null;
     }
 
     /// <summary>

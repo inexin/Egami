@@ -39,9 +39,12 @@ internal sealed partial class Mp4Demuxer : IDemuxer
     private bool _endOfBoxes;
     private string? _timecode;
 
+    /// <summary>The sample chosen when a gated read stopped to fetch its bytes; the next read emits it first.</summary>
+    private (TrackState Track, Mp4Sample Sample, bool Fragment)? _chosen;
+
     public Mp4Demuxer(Stream stream, MediaContext context, bool leaveOpen, bool ignoreEdits)
     {
-        _input = new MediaInput(stream, leaveOpen, Mp4Format.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, Mp4Format.Instance.Name, context) { Indexed = true };
         _context = context;
         _ignoreEdits = ignoreEdits;
         try
@@ -77,6 +80,15 @@ internal sealed partial class Mp4Demuxer : IDemuxer
 
     public EncodedPacket? ReadPacket()
     {
+        if (_chosen is { } chosen)
+        {
+            _chosen = null;
+            if (Emit(chosen.Track, chosen.Sample, chosen.Fragment) is { } packet)
+            {
+                return packet;
+            }
+        }
+
         while (true)
         {
             if (_fragmentAt < _fragment.Count)
@@ -85,6 +97,11 @@ internal sealed partial class Mp4Demuxer : IDemuxer
                 if (fragmentTrack.Ended || fragmentTrack.Skip(sample, fragment: true))
                 {
                     continue;
+                }
+
+                if (Fetching(fragmentTrack, sample, fragment: true))
+                {
+                    return null;
                 }
 
                 if (Emit(fragmentTrack, sample, fragment: true) is { } fromFragment)
@@ -119,6 +136,11 @@ internal sealed partial class Mp4Demuxer : IDemuxer
                     continue;
                 }
 
+                if (Fetching(next, sample, fragment: false))
+                {
+                    return null;
+                }
+
                 if (Emit(next, sample) is { } packet)
                 {
                     return packet;
@@ -134,9 +156,36 @@ internal sealed partial class Mp4Demuxer : IDemuxer
         }
     }
 
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     public void Dispose() => _input.Dispose();
 
     /// <summary>Reads a sample's bytes into a packet; returns <see langword="null"/>, with an mp4-truncated warning, when the file ends first.</summary>
+    /// <summary>
+    /// In a gated asynchronous read, stops before a sample whose bytes are not held: keeps it for the next read and asks for its
+    /// range.
+    /// </summary>
+    private bool Fetching(TrackState track, Mp4Sample sample, bool fragment)
+    {
+        if (!_input.Gated || _input.Has(sample.Offset, sample.Size))
+        {
+            return false;
+        }
+
+        _chosen = (track, sample, fragment);
+        _input.Need(sample.Offset, sample.Size);
+        return true;
+    }
+
     private EncodedPacket? Emit(TrackState track, Mp4Sample sample, bool fragment = false)
     {
         if (sample.Size > _context.Limits.MaxPacketBytes)

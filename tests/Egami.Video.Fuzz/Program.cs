@@ -86,6 +86,7 @@ Fuzzer.OutOfProcess.Run(run);
 static Action<Stream> Target(string name) => name switch
 {
     "avi" or "mkv" or "y4m" or "ivf" or "webm" or "mp4" or "obu" or "ac3" or "adts" or "ts" => Demux,
+    "demuxasync" => DemuxAsync,
     "hls" => Hls,
     "mp4mux" => RemuxMp4,
     "tsmux" => RemuxTs,
@@ -625,6 +626,80 @@ static void Demux(Stream stream)
     }
     catch (EgamiException)
     {
+    }
+}
+
+// V11 stage A: ReadPacketAsync and SeekAsync against ReadPacket and Seek. The asynchronous calls fetch into a small read-ahead
+// window from a stream that returns short reads, on a seekable and a forward-only stream, and must give the same packets, the
+// same seek, and the same exception type as the synchronous ones.
+static void DemuxAsync(Stream stream)
+{
+    MediaContext context = Context();
+    MediaContext small = context with { ReadAheadBytes = 1 << 12 };
+    byte[] data = ReadAll(stream);
+    foreach (bool seekable in (bool[])[true, false])
+    {
+        (List<string> expected, Type? expectedError) = Packets(() => MediaFile.OpenDemuxer(seekable ? new MemoryStream(data) : new ForwardOnlyStream(data), context), demuxer =>
+        {
+            List<string> packets = Take(demuxer, null, 300);
+            if (seekable)
+            {
+                demuxer.Seek(MediaTime.FromSeconds(0.5));
+                packets.Add("seek");
+                packets.AddRange(Take(demuxer, null, 20));
+            }
+
+            return packets;
+        });
+        (List<string> actual, Type? actualError) = Packets(() => MediaFile.OpenDemuxer(new ShortReadStream(data, seekable), small), demuxer =>
+        {
+            List<string> packets = Take(demuxer, demuxer, 300);
+            if (seekable)
+            {
+                demuxer.SeekAsync(MediaTime.FromSeconds(0.5)).AsTask().GetAwaiter().GetResult();
+                packets.Add("seek");
+                packets.AddRange(Take(demuxer, demuxer, 20));
+            }
+
+            return packets;
+        });
+        if (expectedError != actualError || !expected.SequenceEqual(actual))
+        {
+            throw new InvalidOperationException($"Async packets differ ({(seekable ? "seekable" : "forward only")}): {expected.Count} sync, {actual.Count} async, errors {expectedError?.Name} and {actualError?.Name}.");
+        }
+    }
+
+    static (List<string> Packets, Type? Error) Packets(Func<IDemuxer> open, Func<IDemuxer, List<string>> read)
+    {
+        List<string> packets = [];
+        try
+        {
+            using IDemuxer demuxer = open();
+            packets = read(demuxer);
+            return (packets, null);
+        }
+        catch (EgamiException e)
+        {
+            // What was read before the error may differ only in where it stopped; the type must not.
+            return ([], e.GetType());
+        }
+    }
+
+    static List<string> Take(IDemuxer demuxer, IDemuxer? async, int count)
+    {
+        List<string> packets = [];
+        for (int i = 0; i < count; i++)
+        {
+            using EncodedPacket? packet = async is null ? demuxer.ReadPacket() : async.ReadPacketAsync().AsTask().GetAwaiter().GetResult();
+            if (packet is null)
+            {
+                break;
+            }
+
+            packets.Add($"{packet.TrackNumber} {packet.Timestamp} {packet.DecodeTimestamp} {packet.Duration} {packet.IsKeyframe} {packet.IsDiscardable} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(packet.Data.Span))}");
+        }
+
+        return packets;
     }
 }
 
@@ -2615,6 +2690,59 @@ internal static class MediaTimeExtensions
             return TimeSpan.Zero;
         }
     }
+}
+
+/// <summary>A stream that returns at most 777 bytes a read, synchronous or not, seekable or not.</summary>
+internal sealed class ShortReadStream(byte[] data, bool seekable) : Stream
+{
+    private long _position;
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => seekable;
+
+    public override bool CanWrite => false;
+
+    public override long Length => seekable ? data.Length : throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => seekable ? _position : throw new NotSupportedException();
+        set => _position = seekable ? value : throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+    public override int Read(Span<byte> buffer)
+    {
+        int n = (int)Math.Clamp(data.Length - _position, 0, Math.Min(buffer.Length, 777));
+        data.AsSpan((int)_position, n).CopyTo(buffer);
+        _position += n;
+        return n;
+    }
+
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromResult(Read(buffer.Span));
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => Task.FromResult(Read(buffer.AsSpan(offset, count)));
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        if (!seekable)
+        {
+            throw new NotSupportedException();
+        }
+
+        _position = origin switch { SeekOrigin.Begin => offset, SeekOrigin.Current => _position + offset, _ => data.Length + offset };
+        return _position;
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
 internal sealed class ForwardOnlyStream(byte[] data) : Stream

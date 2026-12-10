@@ -162,6 +162,50 @@ public class Video
     }
 
     [Fact]
+    public async Task ReadPacketsAsync()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        long bytes = 0;
+
+        #region video-read-packets-async
+        // Each call awaits the bytes its packet needs, so a server can demux many files without a thread blocked on each.
+        await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync("movie.webm", cancellationToken: cancellationToken);
+        await demuxer.SeekAsync(MediaTime.FromSeconds(0.5), cancellationToken: cancellationToken);
+        while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+        {
+            using (packet)
+            {
+                bytes += packet.Data.Length;
+            }
+        }
+        #endregion
+
+        Assert.True(bytes > 0);
+    }
+
+    [Fact]
+    public async Task ReadAhead()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        int packets = 0;
+
+        #region video-read-ahead
+        // Fetch 4 MiB ahead of the parser for a source with high latency, so each read covers more packets.
+        MediaContext context = MediaContext.Default with { ReadAheadBytes = 4 << 20 };
+        await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync("movie.webm", context, cancellationToken);
+        while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+        {
+            packet.Dispose();
+            packets++;
+        }
+        #endregion
+
+        Assert.True(packets > 0);
+    }
+
+    [Fact]
     public void Write()
     {
         using SampleFiles files = new();

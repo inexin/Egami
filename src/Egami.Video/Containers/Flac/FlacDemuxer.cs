@@ -22,9 +22,14 @@ internal sealed class FlacDemuxer : IDemuxer
     private long _bufferPosition;
     private List<(long Sample, long Position)>? _index;
 
+    // An index pass stopped by an asynchronous seek to fetch bytes resumes from here.
+    private List<(long Sample, long Position)>? _indexing;
+    private long _indexNext;
+    private long _indexResume;
+
     public FlacDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, FlacFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, FlacFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -225,6 +230,17 @@ internal sealed class FlacDemuxer : IDemuxer
         MoveTo(position);
     }
 
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     public void Dispose() => _input.Dispose();
 
     private bool Matches(FlacFrameHeader h) =>
@@ -341,9 +357,15 @@ internal sealed class FlacDemuxer : IDemuxer
             return;
         }
 
-        long resume = _bufferPosition + _start;
-        MoveTo(_firstFrame);
-        List<(long, long)> index = [];
+        if (_indexing is null)
+        {
+            _indexResume = _bufferPosition + _start;
+            _indexNext = _firstFrame;
+            _indexing = [];
+        }
+
+        MoveTo(_indexNext);
+        List<(long Sample, long Position)> index = _indexing;
         while (true)
         {
             long position = _bufferPosition + _start;
@@ -353,13 +375,16 @@ internal sealed class FlacDemuxer : IDemuxer
                 break;
             }
 
-            if (index.Count == 0 || position - index[^1].Item2 >= 1 << 16)
+            if (index.Count == 0 || position - index[^1].Position >= 1 << 16)
             {
                 index.Add((packet.Timestamp.Ticks, position));
             }
+
+            _indexNext = _bufferPosition + _start;
         }
 
         _index = index;
-        MoveTo(resume);
+        _indexing = null;
+        MoveTo(_indexResume);
     }
 }

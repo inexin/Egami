@@ -24,7 +24,7 @@ internal sealed class Y4mDemuxer : IDemuxer
 
     public Y4mDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, Y4mFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, Y4mFormat.Instance.Name, context);
         try
         {
             byte[] header = ReadLine("header");
@@ -132,6 +132,17 @@ internal sealed class Y4mDemuxer : IDemuxer
         frame = Math.Min(frame, Math.Max(0, _framePositions.Count - 1));
         _nextFrame = frame;
         _input.Seek(_framePositions.Count == 0 ? _firstFrame : _framePositions[(int)frame]);
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();

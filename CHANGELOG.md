@@ -18,6 +18,18 @@ changes that break code come only in a new major version.
   and hyperlinks (`DjVuLink`, `DjVuLinkShape`); and the document's bookmarks (`DjVuBookmark`). Painting the parts gives the
   page `Raster.Load` gives, bit for bit, on every corpus page; links, bookmarks and titles match `djvused`.
 
+## Egami.Video 1.5.0 (unreleased)
+
+- Asynchronous packet reading. `IDemuxer.ReadPacketAsync` and `IDemuxer.SeekAsync` read the same packets as `ReadPacket` and
+  `Seek`, awaiting the stream instead of blocking a thread on it, and `IDemuxer` is now `IAsyncDisposable`. MP4 and QuickTime
+  fetch each packet's exact range from their sample tables; every other container reads ahead by a window of
+  `MediaContext.ReadAheadBytes` (1 MiB by default, growing to three times the largest packet seen). A packet larger than what
+  was fetched reads the rest with a blocking read, recorded as an `egami.blocking_read` event on the current activity. A seek
+  that indexes the file (an AVI without idx1, Matroska without cues, ADTS, MP3, AC-3, FLAC without a seek table, MPEG
+  transport streams) awaits that pass too, resuming it where each fetch stopped. A cancelled `ReadPacketAsync` keeps what it
+  fetched and returns the same packet when called again; synchronous and asynchronous calls may alternate. The new members are
+  default interface members that call the synchronous ones, so a demuxer written outside Egami keeps compiling.
+
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 
 Egami.Video, Egami.Video.H264, Egami.Video.Hevc and Egami.Video.Cli move to 1.4.0, and two packages are new: Egami.Video.Drawing

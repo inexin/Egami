@@ -72,7 +72,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
     public MpegTsDemuxer(Stream stream, MediaContext context, bool leaveOpen, int? programNumber)
     {
-        _input = new MediaInput(stream, leaveOpen, MpegTsFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, MpegTsFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -496,6 +496,17 @@ internal sealed class MpegTsDemuxer : IDemuxer
         {
             _input.Seek(saved);
         }
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

@@ -39,6 +39,22 @@ public class DemuxBenchmarks
         return bytes;
     }
 
+    [Benchmark(Description = "Demux every packet, async")]
+    public async Task<long> DemuxAsync()
+    {
+        long bytes = 0;
+        await using IDemuxer demuxer = MediaFile.OpenDemuxer(_path);
+        while (await demuxer.ReadPacketAsync() is { } packet)
+        {
+            using (packet)
+            {
+                bytes += packet.Data.Length;
+            }
+        }
+
+        return bytes;
+    }
+
     private long ReadOnce()
     {
         long total = 0;

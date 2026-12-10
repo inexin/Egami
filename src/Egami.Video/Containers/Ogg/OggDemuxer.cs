@@ -26,7 +26,7 @@ internal sealed class OggDemuxer : IDemuxer
 
     public OggDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, OggFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, OggFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -165,6 +165,17 @@ internal sealed class OggDemuxer : IDemuxer
 
         _ended = false;
         _input.Seek(position);
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

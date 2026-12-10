@@ -29,11 +29,12 @@ internal sealed class AviDemuxer : IDemuxer
     private int _idx1Size;
     private long _totalFramesOpenDml;
     private bool _indexLoaded;
+    private AviScan? _scan;
     private bool _hasIndex;
 
     public AviDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, AviFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, AviFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -183,7 +184,32 @@ internal sealed class AviDemuxer : IDemuxer
         _input.Seek(position);
     }
 
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     public void Dispose() => _input.Dispose();
+
+    /// <summary>The state of an index walk, kept so that a walk an asynchronous seek stopped resumes where it was.</summary>
+    private sealed class AviScan(AviIndex[] indexes, long[] ticks, long resume, long at)
+    {
+        public AviIndex[] Indexes { get; } = indexes;
+
+        public long[] Ticks { get; } = ticks;
+
+        public long Resume { get; } = resume;
+
+        public long At { get; set; } = at;
+
+        public long Entries { get; set; }
+    }
 
     private static long Padded(long size) => size + (size & 1);
 
@@ -452,15 +478,24 @@ internal sealed class AviDemuxer : IDemuxer
             return;
         }
 
-        // No usable index: walk every chunk header once, skipping the payloads.
-        AviIndex[] indexes = [.. _streams.Select(_ => new AviIndex())];
-        long[] ticks = [.. _streams.Select(s => (long)s.Start)];
-        long resume = _input.Position;
-        _input.Seek(_moviDataStart);
+        // No usable index: walk every chunk header once, skipping the payloads. An asynchronous seek that stops the walk to fetch
+        // bytes resumes it at the chunk it stopped in.
+        _scan ??= new([.. _streams.Select(_ => new AviIndex())], [.. _streams.Select(s => (long)s.Start)], _input.Position, _moviDataStart);
+        AviScan scan = _scan;
+        AviIndex[] indexes = scan.Indexes;
+        long[] ticks = scan.Ticks;
+        _input.Seek(scan.At);
         Span<byte> header = stackalloc byte[8];
-        long entries = 0;
-        while (_input.Remaining >= 8 && _input.TryReadExactly(header))
+        long entries = scan.Entries;
+        while (true)
         {
+            scan.At = _input.Position;
+            scan.Entries = entries;
+            if (_input.Remaining < 8 || !_input.TryReadExactly(header))
+            {
+                break;
+            }
+
             long chunkStart = _input.Position - 8;
             uint id = FourCC.Read(header);
             long size = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
@@ -514,7 +549,8 @@ internal sealed class AviDemuxer : IDemuxer
         }
 
         _indexLoaded = true;
-        _input.Seek(resume);
+        _scan = null;
+        _input.Seek(scan.Resume);
     }
 
     private bool ReadIdx1()
