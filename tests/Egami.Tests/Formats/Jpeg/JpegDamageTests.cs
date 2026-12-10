@@ -23,6 +23,7 @@ public class JpegDamageTests
 
     public static TheoryData<string> Files() => [.. Directory.GetFiles(Images, "*.jpg").Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
 
+    [Trait("Category", "Timing")]
     [Theory]
     [MemberData(nameof(Files))]
     public void DamagedCopiesFailOnlyWithEgamiExceptions(string file)

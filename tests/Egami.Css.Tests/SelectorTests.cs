@@ -204,6 +204,7 @@ public sealed class SelectorTests
         Assert.False(CssSelectorList.Parse("SVG").Matches(svg));
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public void DeepDescendantChainsStayFast()
     {

@@ -286,6 +286,7 @@ public class AnimationTimingTests
         Assert.Equal(TimeSpan.FromSeconds(1), SvgAnimationInfo.From(Timeline("<rect><animate attributeName='x' from='0' to='1' begin='0.5s' dur='1s' repeatCount='indefinite'/></rect>")).LoopPeriod);
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public void HostileTimingStopsAtTheBudget()
     {

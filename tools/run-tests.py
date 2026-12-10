@@ -10,6 +10,10 @@ Build first (or pass --build). Usage, from the repo root:
   python tools/run-tests.py --build -j 1             # build the solution first, one project at a time
   python tools/run-tests.py -p Egami.Tests -- -class Egami.Tests.Formats.Png.LibpngTests
   python tools/run-tests.py -- -trait- Category=Slow   # everything after -- goes to each runner (filters, -maxThreads ...)
+  python tools/run-tests.py --timing                 # also the wall-clock timing tests, on a quiet machine
+
+Tests marked [Trait("Category", "Timing")] assert a wall-clock time limit (speed gates, hang guards), so they fail on a busy
+machine. They are left out unless you pass --timing; CI and the release workflow leave them out.
 
 Results go to TestResults/run-tests/<project>.xml (xUnit v3 XML). Projects whose name contains AotSmoke or Fuzz are not
 test projects and are left out.
@@ -132,6 +136,7 @@ def main():
     parser.add_argument("--solution", help="the .slnx (default: the one in the repo root)")
     parser.add_argument("--build", action="store_true", help="dotnet build the solution first")
     parser.add_argument("--results", default=os.path.join(ROOT, "TestResults", "run-tests"), help="folder for the XML results")
+    parser.add_argument("--timing", action="store_true", help="also run the tests marked Category=Timing")
     parser.add_argument("--allow-empty", action="store_true", help="a project that runs no tests is not a failure")
     argv = sys.argv[1:]
     runner_args = []
@@ -139,6 +144,8 @@ def main():
         split = argv.index("--")
         argv, runner_args = argv[:split], argv[split + 1:]
     args = parser.parse_args(argv)
+    if not args.timing:
+        runner_args = ["-trait-", "Category=Timing", *runner_args]
 
     solution = os.path.abspath(args.solution) if args.solution else find_solution()
     if args.build:
