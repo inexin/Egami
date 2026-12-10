@@ -50,10 +50,12 @@ playlists `Mp4SegmentOptions.Playlists` names. A segment starts at the first vid
 
 - `SegmentPlaylists.Hls` writes master.m3u8, an HLS multivariant playlist (RFC 8216, version 7) with each video track as a
   variant and the audio tracks as its renditions, and a media playlist a track (video1.m3u8) with EXT-X-MAP for its init
-  segment. Bandwidths are measured from the segments; CODECS come from the tracks (avc1, hvc1, av01, vp09, mp4a, opus, fLaC).
+  segment. Bandwidths are measured from the segments; CODECS come from the tracks (avc1, hvc1, av01, vp09, mp4a, opus, fLaC; avc3 and hev1 for Annex B video whose parameter sets changed before the first segment was written).
 - `SegmentPlaylists.Dash` writes manifest.mpd, a static MPD in the ISO live profile with an adaptation set a track and a
   SegmentTemplate with a SegmentTimeline.
 
 The writer takes a folder, or a `Func<string, Stream>` that opens each file by name, for blob storage: it writes the whole
-file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder, run a
-transcode a rung. Live playlists, low-latency chunks and encryption are not written.
+file and disposes the stream. Segments hold audio and video tracks only. One rendition is written; for a bitrate ladder,
+`HlsPackager` writes several renditions under one multivariant playlist and `HlsLadder` encodes them in one pass
+([Bitrate ladders](hls.md#bitrate-ladders)). `Mp4SegmentOptions.Hls` adds live and event playlists, AES-128 encryption, byte ranges, I-frame playlists and
+WebVTT subtitles to the HLS output ([Writing HLS](hls.md#writing-hls)); low-latency chunks are not written.

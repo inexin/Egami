@@ -14,7 +14,7 @@ namespace Egami.Fuzz;
 /// stream reader, and the ICC profile decoder, its first byte picking which. jxl-write runs the lossless encoder: the input picks a
 /// pixel type, size, effort and pixels, and the file must load back to exactly those pixels; jxl-jpeg recompresses its input as
 /// a JPEG, and a file it makes must load and rebuild the input byte for byte. jxl-lossy (Phase 2.9.7) runs the lossy encoder
-/// with options the input picks (effort, distance, progressive, photon noise, alpha distance, transparent colors) on pixels it
+/// with options the input picks (effort, distance, progressive, photon noise, alpha distance, transparent colors, lossy mode, gain map) on pixels it
 /// gives, as small images or, now and then, one of several groups: the file must load at the raster's size with finite
 /// samples, and exact alpha (below distance 10) must come back exactly. Only EgamiExceptions may escape the readers.
 /// </summary>
@@ -288,6 +288,15 @@ internal static class JxlFuzzTarget
         bool large = data[1] >= 248;
         int width = large ? 200 + (data[1] * 7 % 200) : 1 + (data[1] % 48);
         float distance = data[3] < 128 ? 0.1f + (data[3] / 128f * 4) : 0.1f + ((data[3] - 128) / 127f * 24.9f);
+
+        // Bits 4 and 5 of byte 4 pick the lossy mode (mostly Perceptual). Rgb files are not progressive and Modular codes
+        // integer samples only, so those combinations, which throw by design, are steered away from.
+        JxlLossyMode mode = ((data[4] >> 4) & 3) switch { 1 => JxlLossyMode.Rgb, 2 => JxlLossyMode.Modular, _ => JxlLossyMode.Perceptual };
+        if (mode == JxlLossyMode.Modular && data[0] % 6 == 4)
+        {
+            mode = JxlLossyMode.Rgb;
+        }
+
         JxlWriterOptions options = new()
         {
             Lossless = false,
@@ -295,10 +304,13 @@ internal static class JxlFuzzTarget
             // so large frames stop at 8.
             Effort = 1 + (data[2] % (large ? 8 : 10)),
             Distance = distance,
-            Progressive = (data[4] & 1) != 0,
+            Progressive = (data[4] & 1) != 0 && mode != JxlLossyMode.Rgb,
+            LossyMode = mode,
             PhotonNoiseIso = (data[4] & 2) != 0 ? 100 + (data[5] * 100) : null,
             AlphaDistance = (data[4] & 4) != 0 ? data[6] / 255f * 25 : 0,
             KeepTransparentColors = (data[4] & 8) == 0,
+            // Bit 6 asks for a gain map to the raster's BT.2390 SDR rendition, the raster staying the base.
+            GainMap = (data[4] & 64) != 0 ? new Egami.Colors.GainMapOptions() : null,
         };
         switch (data[0] % 6)
         {

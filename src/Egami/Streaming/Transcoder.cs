@@ -26,7 +26,7 @@ internal sealed class PathTarget(string path, WriterOptions? options) : ITransco
     public RasterEncoder<TPixel> Create<TPixel>(int width, int height, RasterMetadata metadata, EgamiContext context)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        return RasterEncoder.Create<TPixel>(path, width, height, options, metadata, context);
+        return RasterEncoder.Create<TPixel>(path, width, height, options, metadata, context, traced: false);
     }
 
     public Task Save(Raster raster, bool async, CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ internal sealed class StreamTarget(Stream stream, FormatInfo format, WriterOptio
     public RasterEncoder<TPixel> Create<TPixel>(int width, int height, RasterMetadata metadata, EgamiContext context)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        return RasterEncoder.Create<TPixel>(stream, format, width, height, options, metadata, context);
+        return RasterEncoder.Create<TPixel>(stream, format, width, height, options, metadata, context, traced: false);
     }
 
     public Task Save(Raster raster, bool async, CancellationToken cancellationToken)
@@ -95,6 +95,9 @@ internal sealed class StreamTarget(Stream stream, FormatInfo format, WriterOptio
 /// </summary>
 internal sealed record TranscodePlan(ReaderOptions Options, IReadOnlyList<IRasterOperation> Steps)
 {
+    /// <summary>Gets the whole chain as planned, before the decoder takes a leading crop or resize: the chain a trace shows.</summary>
+    public IReadOnlyList<IRasterOperation> Planned { get; init; } = [];
+
     /// <summary>
     /// Gets the chain to run on the fully decoded image instead of on rows, when it holds a measured step (Trim, EntropyCrop,
     /// Deskew), which needs the whole frame before anything after it can be sized.
@@ -115,7 +118,7 @@ internal sealed record TranscodePlan(ReaderOptions Options, IReadOnlyList<IRaste
         // Measured steps need every frame first, and so, for now, do the animation steps.
         if (plan.HasMeasuredSteps || plan.HasFrameSteps)
         {
-            return new TranscodePlan(options, []) { WholeImage = build };
+            return new TranscodePlan(options, []) { WholeImage = build, Planned = plan.Steps };
         }
 
         List<IRasterOperation> steps = [.. plan.Steps];
@@ -145,7 +148,7 @@ internal sealed record TranscodePlan(ReaderOptions Options, IReadOnlyList<IRaste
             }
         }
 
-        return new TranscodePlan(options, steps);
+        return new TranscodePlan(options, steps) { Planned = plan.Steps };
     }
 
     /// <summary>Throws for an operation that cannot run on rows as they come, naming it.</summary>
@@ -220,13 +223,15 @@ internal static class Transcoder
         long start = input.CanSeek ? input.Position : 0;
         TranscodePlan plan;
         FormatInfo inputFormat;
-        using (RasterDecoder probe = RasterDecoder.Open(source, context, options))
+        using (RasterDecoder probe = RasterDecoder.Open(source, context, options, owned: null))
         {
             probe.Quiet = true;
             span.Tag(probe.Info);
             inputFormat = probe.Info.Format;
             plan = TranscodePlan.Create(build, probe.Info, options, options.ConvertColorTo ?? probe.Metadata.GetColorProfile(), options.ConvertColorTo is null ? probe.Metadata.Hdr : null);
         }
+
+        span.Tag(plan.Planned);
 
         Restart(input, replay, start, context);
         if (Convertible(build, options) && target.TryConvert(source, inputFormat, context))
@@ -241,7 +246,7 @@ internal static class Transcoder
             return;
         }
 
-        using RasterDecoder decoder = RasterDecoder.Open(source, context, plan.Options);
+        using RasterDecoder decoder = RasterDecoder.Open(source, context, plan.Options, owned: null);
         decoder.WithNaturalType(new Work(decoder, plan, target, context, cancellationToken));
     }
 
@@ -265,13 +270,15 @@ internal static class Transcoder
         long start = input.CanSeek ? input.Position : 0;
         TranscodePlan plan;
         FormatInfo inputFormat;
-        using (RasterDecoder probe = await RasterDecoder.OpenAsync(source, context, options, cancellationToken).ConfigureAwait(false))
+        using (RasterDecoder probe = await RasterDecoder.OpenAsyncCore(source, context, options, trace: null, cancellationToken).ConfigureAwait(false))
         {
             probe.Quiet = true;
             span.Tag(probe.Info);
             inputFormat = probe.Info.Format;
             plan = TranscodePlan.Create(build, probe.Info, options, options.ConvertColorTo ?? probe.Metadata.GetColorProfile(), options.ConvertColorTo is null ? probe.Metadata.Hdr : null);
         }
+
+        span.Tag(plan.Planned);
 
         Restart(input, replay, start, context);
         if (Convertible(build, options) && target.TryConvert(source, inputFormat, context))
@@ -286,7 +293,7 @@ internal static class Transcoder
             return;
         }
 
-        using RasterDecoder decoder = await RasterDecoder.OpenAsync(source, context, plan.Options, cancellationToken).ConfigureAwait(false);
+        using RasterDecoder decoder = await RasterDecoder.OpenAsyncCore(source, context, plan.Options, trace: null, cancellationToken).ConfigureAwait(false);
         await decoder.WithNaturalType(new AsyncWork(decoder, plan, target, context, cancellationToken)).ConfigureAwait(false);
     }
 

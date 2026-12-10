@@ -136,6 +136,13 @@ internal sealed partial class Vp9Decoder<T>
             x016 += mvCol;
             y016 += mvRow;
 
+            if (refFrame.Progress is { } progress)
+            {
+                // A reference still decoding on a frame worker: wait for the rows the block reads, its 8-tap filter's included.
+                int bottom = ((y016 + ((h - 1) * ys)) >> 4) + 1 + InterpExtend;
+                progress.Wait(0, (Math.Max(bottom, 0) + 2) << ssY);
+            }
+
             int bufOffset = (y0 * refStride) + x0;
             Span<T> dstPlane = current.Plane(plane);
             int dst = dstOrigin + (y * dstStride) + x;

@@ -78,9 +78,9 @@ are found on the finalizer thread after the call has ended; see [Memory and thre
 
 ## Tracing
 
-Egami times its loads, probes, saves and transcodes as `System.Diagnostics.Activity` spans on the activity source named by
-`EgamiTracing.SourceName` ("Egami"), so they show up in OpenTelemetry traces and in any `ActivityListener`. While nobody listens,
-nothing is started or allocated.
+Egami times its loads, probes, saves, transcodes, decoder and encoder sessions and operation chains as
+`System.Diagnostics.Activity` spans on the activity source named by `EgamiTracing.SourceName` ("Egami"), so they show up in
+OpenTelemetry traces and in any `ActivityListener`. While nobody listens, nothing is started or allocated.
 
 [!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing)]
 
@@ -89,18 +89,193 @@ nothing is started or allocated.
 | `Load`, `LoadAsync`, `LoadInto`, `LoadAll` and `LoadAllAsync` | `Egami.Load` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `LoadAll` |
 | `Probe` and `ProbeAsync` | `Egami.Probe` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
 | `Save`, `SaveAsync`, `SaveAll` and `SaveAllAsync` | `Egami.Save` | `egami.format`, `egami.width`, `egami.height`, `egami.frames`; `egami.images` for `SaveAll` |
-| `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says |
+| `Transcode` and `TranscodeAsync` | `Egami.Transcode` | The input's `egami.format`, `egami.width`, `egami.height`, `egami.frames` when the header says; `egami.steps` and `egami.chain` |
+| `Apply` | `Egami.Apply` | `egami.steps`, `egami.chain`, `egami.width` and `egami.height` before, `egami.output.width` and `egami.output.height` after, `egami.frames`, `egami.pixel_type` |
+| `Derive` | `Egami.Derive` | As `Egami.Apply` |
+| `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental`, until `Dispose` | `Egami.Decode` | `egami.format`, `egami.width`, `egami.height` (as decoded), `egami.frames` started, `egami.rows` read or skipped, `egami.incremental` |
+| `RasterEncoder.Create`, until `Dispose` | `Egami.Encode` | `egami.format`, `egami.width`, `egami.height`, `egami.frames` and `egami.rows` written |
 
-- **Bytes.** `egami.bytes` is the bytes read (loads, probes, transcodes) or written (saves), when the stream can seek.
+- **Bytes.** `egami.bytes` is the bytes read (loads, probes, transcodes, decoders) or written (saves, encoders), when the stream
+  can seek; for an incremental decoder, the bytes appended.
 - **Errors.** A call that throws sets the activity's status to `Error`, its `error.type` tag to the exception's type and adds the
-  exception as an event, as OpenTelemetry's conventions ask.
+  exception as an event, as OpenTelemetry's conventions ask. In a session, any call that throws (a `ReadRows`, an `Append`, a
+  `WriteFrame`) marks the session's activity.
 - **One span per call.** A call that runs another of the same kind (a `Load` of a path loading its stream, a `LoadAll` loading
   each page, a `ConvertColorTo` load) is one activity. A transcode that has to load the whole image (for `Trim`, say) holds an
-  `Egami.Load` and an `Egami.Save` inside its `Egami.Transcode`.
-- **Not traced.** `RasterDecoder` and `RasterEncoder` sessions, which the caller drives row by row, and operations (`Apply`,
-  `Derive`) start no activity; time them in your own span.
+  `Egami.Load` and an `Egami.Save` inside its `Egami.Transcode`. The decoders and encoders that `Load`, `Save` and `Transcode`
+  use inside start no `Egami.Decode` or `Egami.Encode` of their own.
+- **Sessions.** A decoder's or encoder's activity starts at `Open` or `Create`, under the activity current then, and stops at
+  `Dispose`. It never becomes `Activity.Current`, so what the app starts while the session is open is not nested in it. Each
+  frame finished adds an `egami.frame` event with its `egami.frame.index` and `egami.frame.seconds` (the time since the session
+  opened or the last frame ended), up to 100 events per session; `egami.frames` still counts them all. A session that is never
+  disposed is ended when the garbage collector finds it, with status `Error` and `error.type` `egami.not_disposed`.
+- **Chains.** `egami.chain` names the steps as planned, space-separated, such as `AutoOrient Resize Sharpen`: after the planner
+  has merged, dropped or moved steps, so a crop and the resize after it show as one `Resize`. Each planned step adds an
+  `egami.step` event with its `egami.step.index`, `egami.step.name` and `egami.step.seconds`, the time it took over every frame
+  (up to 100 events). A chain that Egami runs inside another call (an operation's own chain, a `ConvertColorTo` load's
+  conversion, a transcode that needs the whole image) is part of that call's activity. A transcode tags the chain on its
+  `Egami.Transcode`, including the crop or resize the decoder takes over; its rows run inside it, so it records no step events.
+- **Not traced.** The methods that run no chain start no activity: `Raster.Append`, `Grid`, `Stack`, `CombineChannels`,
+  `ExtractChannel`, `ColorMask`, `FloodMask`, `ToIndexed`, `DominantColors`, `As` and `ConvertColor<TTo>` on a raster, the
+  measures and analyses (`Histogram`, `Statistics`, `Compare`, `TrimBounds` and the like) and `Compositor.Blend`, which works on
+  spans. Time them in your own span.
 
-The activity and tag names are never renamed once shipped, like the diagnostic ids.
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-sessions)]
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-chains)]
+
+These are all the names, never renamed once shipped, like the diagnostic ids:
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Load` | A load |
+| Activity | `Egami.Probe` | A probe |
+| Activity | `Egami.Save` | A save |
+| Activity | `Egami.Transcode` | A transcode |
+| Activity | `Egami.Decode` | A `RasterDecoder` session |
+| Activity | `Egami.Encode` | A `RasterEncoder` session |
+| Activity | `Egami.Apply` | An `Apply` chain |
+| Activity | `Egami.Derive` | A `Derive` chain |
+| Tag | `egami.format` | The format's name, such as `PNG` |
+| Tag | `egami.width` | The width in pixels (before a chain) |
+| Tag | `egami.height` | The height in pixels (before a chain) |
+| Tag | `egami.frames` | The frames loaded, saved, started, written or after a chain |
+| Tag | `egami.images` | The images of a `LoadAll` or `SaveAll` |
+| Tag | `egami.bytes` | The bytes read or written |
+| Tag | `egami.rows` | The rows a session read, skipped or wrote |
+| Tag | `egami.incremental` | Whether a decoder takes its bytes by `Append` |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Tag | `egami.steps` | The steps of a chain, as planned |
+| Tag | `egami.chain` | The steps' names, space-separated |
+| Tag | `egami.output.width` | The width after a chain |
+| Tag | `egami.output.height` | The height after a chain |
+| Tag | `egami.pixel_type` | The pixel type a chain ran on, such as `Rgba8` |
+| Event | `egami.frame` | A session's frame ended |
+| Event | `egami.step` | A step of a chain ran |
+| Event tag | `egami.frame.index` | The frame's index, from 0 |
+| Event tag | `egami.frame.seconds` | The seconds since the session opened or the last frame ended |
+| Event tag | `egami.step.index` | The step's index, from 0 |
+| Event tag | `egami.step.name` | The step's name |
+| Event tag | `egami.step.seconds` | The seconds the step took over every frame |
+| Value | `egami.not_disposed` | The `error.type` of a session never disposed |
+| Instrument | `egami.operation.duration` | Histogram of the seconds an outermost call took |
+| Instrument | `egami.io.bytes` | Counter of the bytes calls read and wrote |
+| Instrument | `egami.io.images` | Counter of the images calls read and wrote |
+| Instrument | `egami.memory.pixels` | Gauge of the pixel bytes `PooledPixelMemorySource.Shared` has out |
+| Metric tag | `egami.operation` | `load`, `probe`, `save`, `transcode`, `decode`, `encode`, `apply` or `derive` |
+| Metric tag | `egami.direction` | `read` or `written` |
+
+The metrics also carry `egami.format`, and a failed call's duration `error.type`, as the activities do.
+
+## Metrics
+
+Egami records what its calls cost on the meter named by `EgamiTracing.MeterName` ("Egami"), for OpenTelemetry's metrics or any
+`MeterListener`. While nobody listens to an instrument, nothing is measured or allocated.
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#metrics)]
+
+| Instrument | Kind | Unit | Tags | Recorded |
+| --- | --- | --- | --- | --- |
+| `egami.operation.duration` | Histogram | s | `egami.operation`, `egami.format`, `error.type` on failure | When a call or session ends |
+| `egami.io.bytes` | Counter | By | `egami.operation`, `egami.format`, `egami.direction` | When a call or session ends, if the bytes are known |
+| `egami.io.images` | Counter | {image} | `egami.operation`, `egami.format` | When a call or session ends without failing |
+| `egami.memory.pixels` | Gauge | By | none | Whenever the listener collects |
+
+- **Operations.** Loads, probes, saves, transcodes and `Apply` and `Derive` chains are measured as they return; `RasterDecoder`
+  and `RasterEncoder` sessions at `Dispose`, as `decode` and `encode`. A probe or a chain reads no image; a session counts the
+  frames it decoded or wrote.
+- **Outermost call only.** A call made inside another Egami call (a `Load` of a path loading its stream, the decoder inside a
+  `Transcode`) is part of that call's measurements, so the bytes and images are counted once.
+- **Bytes.** As for `egami.bytes`: when the stream can seek, or the bytes appended to an incremental decoder.
+- **Pixel memory.** `egami.memory.pixels` is `PooledPixelMemorySource.Shared.Usage.LiveBytes`, the pixel memory of the rasters
+  alive now; rasters from another `MemorySource` are not in it.
+
+## Tracing in other packages
+
+Egami.Video, Egami.Svg, Egami.Drawing and Egami.Fonts each trace on a source of their own, so a service turns each on alone:
+add `VideoTracing.SourceName`, `SvgTracing.SourceName`, `DrawingTracing.SourceName` or `FontsTracing.SourceName` beside
+`EgamiTracing.SourceName`. They follow the same rules: nothing is started or allocated while nobody listens, a call made inside
+another call of the same source is part of it, sessions never become `Activity.Current`, a failure sets status `Error`,
+`error.type` and an exception event, and a session never disposed ends as `egami.not_disposed`. An Egami activity started
+inside one of theirs (the `Egami.Apply` of a frame, say) is its child.
+
+[!code-csharp[](../../tests/Egami.DocSamples/Diagnostics.cs#tracing-packages)]
+
+### Egami.Video
+
+`VideoReader`, `VideoWriter`, `AudioReader` and `AudioWriter` are sessions from `Open` or `Create` to `Dispose`. `MediaFile.Remux`
+and `Transcode` (the audio filters' jobs included) and `VideoEdit.Render` are one activity each, with an `egami.track` event per
+track; the readers and writers they use inside start none. Packet events are recorded only when the listener asks for all data,
+up to 100 per writer.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Video.Read` | A `VideoReader` session |
+| Activity | `Egami.Video.Write` | A `VideoWriter` session |
+| Activity | `Egami.Video.AudioRead` | An `AudioReader` session |
+| Activity | `Egami.Video.AudioWrite` | An `AudioWriter` session |
+| Activity | `Egami.Video.Remux` | A `MediaFile.Remux` |
+| Activity | `Egami.Video.Transcode` | A `MediaFile.Transcode` or audio filter job |
+| Activity | `Egami.Video.Render` | A `VideoEdit.Render` |
+| Tag | `egami.format` | The container's name, such as `Matroska` (the input's, for a remux or transcode) |
+| Tag | `egami.codec` | The codec id of the track read or written |
+| Tag | `egami.width` | The picture's width in pixels |
+| Tag | `egami.height` | The picture's height in pixels |
+| Tag | `egami.sample_rate` | The audio's samples per second |
+| Tag | `egami.channels` | The audio's channels |
+| Tag | `egami.frames` | The frames read or written |
+| Tag | `egami.packets` | The packets a remux or transcode wrote; on an `egami.track` event, the packets of that track |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Event | `egami.frame` | A `VideoReader` handed out a frame |
+| Event tag | `egami.frame.index` | The frame's index, from 0 |
+| Event tag | `egami.frame.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.packet` | A `VideoWriter`'s encoder made a video packet |
+| Event tag | `egami.packet.index` | The packet's index, from 0 |
+| Event tag | `egami.packet.bytes` | The packet's size |
+| Event tag | `egami.packet.keyframe` | Whether the packet starts a keyframe |
+| Event tag | `egami.packet.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.track` | One track of a remux, transcode or render |
+| Event tag | `egami.track.number` | The track's number |
+| Event tag | `egami.track.kind` | `video`, `audio`, `subtitle` or `other` |
+| Value | `egami.not_disposed` | The `error.type` of a session never disposed |
+
+### Egami.Svg
+
+`SvgDocument.Draw` (both overloads) and `Rasterize` are one activity each.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Svg.Render` | A document or element drawn or rasterized |
+| Tag | `egami.width` | The canvas's or raster's width in pixels |
+| Tag | `egami.height` | The canvas's or raster's height in pixels |
+| Tag | `error.type` | The exception's type |
+
+### Egami.Drawing
+
+A `RasterCanvas` is a session from its creation to `Dispose`; draws that throw do not mark it. `Raster.Trace` and `TraceAsync`
+are one activity each.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Drawing.Canvas` | A `RasterCanvas` session |
+| Activity | `Egami.Drawing.Trace` | A bitmap trace |
+| Tag | `egami.width` | The canvas's or raster's width in pixels |
+| Tag | `egami.height` | The canvas's or raster's height in pixels |
+| Tag | `egami.trace.mode` | The `TraceMode`, such as `Color` |
+| Tag | `egami.shapes` | The shapes a trace made |
+| Tag | `error.type` | The exception's type, or `egami.not_disposed` |
+| Value | `egami.not_disposed` | The `error.type` of a canvas never disposed |
+
+### Egami.Fonts
+
+Each `Paragraph.Layout` is one activity; shaping and single glyphs are not traced.
+
+| Kind | Name | Meaning |
+| --- | --- | --- |
+| Activity | `Egami.Fonts.Layout` | A paragraph laid out |
+| Tag | `egami.characters` | The paragraph's length in UTF-16 characters |
+| Tag | `egami.lines` | The lines laid out |
+| Tag | `error.type` | The exception's type |
 
 ## Catalog
 
@@ -141,6 +316,29 @@ The activity and tag names are never renamed once shipped, like the diagnostic i
 | `Ccitt.Damaged` | Warning | A row of CCITT data is damaged and could not be skipped; the rows before it were kept and the rest are white |
 | `Ccitt.RowsSkipped` | Warning | Damaged CCITT rows were skipped to the next EOL, as DamagedRowsBeforeError allows; each repeats the row before it |
 | `Ccitt.Truncated` | Warning | The CCITT data ends before the rows its parameters give; the rest are white |
+| `Cdr.ClipSkipped` | Warning | A CMX drawing has clipping regions; they are not applied, so what they clip is drawn whole (Egami.VectorFormats) |
+| `Cdr.ColorModel` | Warning | A CorelDRAW colour uses a colour model the reader does not know; it is drawn black (Egami.VectorFormats) |
+| `Cdr.ColorProfile` | Warning | A CorelDRAW drawing's CMYK profile cannot be read or cannot convert; FOGRA39, or the plain formula, converts CMYK instead (Egami.VectorFormats) |
+| `Cdr.CompressedSkipped` | Warning | A CorelDRAW compressed list (`cmpr`) is too short or does not inflate; what it held was left out (Egami.VectorFormats) |
+| `Cdr.Envelope` | Warning | A CorelDRAW object has an envelope, perspective or distortion transform; a shape is drawn undistorted and an enveloped paragraph frame is laid out as its rectangle (Egami.VectorFormats) |
+| `Cdr.FillSkipped` | Warning | A CorelDRAW fill is a PostScript fill or of an unknown kind; the object is left unfilled (Egami.VectorFormats) |
+| `Cdr.ImageMissing` | Warning | A CorelDRAW bitmap object's image is not in the file; the object was left out (Egami.VectorFormats) |
+| `Cdr.LensSkipped` | Warning | A CMX object has a lens other than a uniform transparency (magnify, fish-eye, wireframe or a non-uniform tint); it is drawn without it (Egami.VectorFormats) |
+| `Cdr.ObjectSkipped` | Warning | A CorelDRAW object is of an unknown kind and was left out, or a CMX object's canvas or container part (presumably PowerClip) is not drawn (Egami.VectorFormats) |
+| `Cdr.OleSkipped` | Warning | A CorelDRAW drawing embeds an OLE object; it is not drawn (Egami.VectorFormats) |
+| `Cdr.PageSkipped` | Warning | A CorelDRAW or CMX page other than the master page is marked as special; it was left out (Egami.VectorFormats) |
+| `Cdr.PaletteColor` | Warning | A CorelDRAW colour comes from a palette (such as Pantone) and the file stores no value for it; it is drawn black, as Corel's palette tables are not shipped (Egami.VectorFormats) |
+| `Cdr.PatternSkipped` | Warning | A CorelDRAW pattern or texture fill has no image or drawing in the file, or is a vector pattern; the object is left unfilled (Egami.VectorFormats) |
+| `Cdr.RecordSkipped` | Warning | A CorelDRAW record ends early or holds values out of range; the record, or the object it belongs to, was left out (Egami.VectorFormats) |
+| `Cdr.StreamMissing` | Warning | A record of a CorelDRAW X6 or later file points into a data stream that is missing or too short; what is there was read (Egami.VectorFormats) |
+| `Cdr.SymbolSkipped` | Warning | A CorelDRAW drawing holds symbols; their definitions and instances are not drawn (Egami.VectorFormats) |
+| `Cdr.TextFill` | Warning | CorelDRAW text is filled with a fountain or pattern; it is drawn in one colour, the fountain's first (Egami.VectorFormats) |
+| `Cdr.TextOutline` | Warning | The runs of one CorelDRAW paragraph have different character outlines; all are drawn with the first run's (Egami.VectorFormats) |
+| `Cdr.TextSkipped` | Warning | A CMX drawing holds text; CMX text is not drawn and was left out (Egami.VectorFormats) |
+| `Cdr.ThumbnailSkipped` | Warning | A CorelDRAW drawing's thumbnail (`DISP`) cannot be read; the drawing has no thumbnail (Egami.VectorFormats) |
+| `Cdr.TileOffset` | Warning | A CorelDRAW pattern fill's offset rows or columns are tiled in a plain grid (Egami.VectorFormats) |
+| `Cdr.TooDeep` | Warning | A CorelDRAW drawing nests lists or groups deeper than 96 (64 in CMX); what is below was left out (Egami.VectorFormats) |
+| `Cdr.Truncated` | Warning | A CorelDRAW file ends inside a chunk; the chunk was read as far as it goes (Egami.VectorFormats) |
 | `Color.ConvertedOnLoad` | Info | `ReaderOptions.ConvertColorTo` converted the pixels; from which encoding to which |
 | `Decode.FramesSelected` | Info | `ReaderOptions.Frames` chose some frames; how many were read |
 | `Decode.ScaleChosen` | Info | For `ReaderOptions.MinimumSize`, the 1/N scale the reader decodes at and the box factor after it |
@@ -231,6 +429,7 @@ The activity and tag names are never renamed once shipped, like the diagnostic i
 | `Jpeg.MpfDamaged` | Warning | The Multi-Picture Format index is damaged; only the primary image is listed and loaded |
 | `Jpeg.PhotoshopOverLimit` | Warning | The Photoshop resource block is over the metadata limit; it was dropped |
 | `Jpeg.RestartResync` | Warning | A restart marker is missing or out of order; decoding picked up at the next one |
+| `Jpeg.ScanRepeated` | Warning | A lossless scan codes only components earlier scans coded; it was skipped |
 | `Jpeg.SegmentTruncated` | Warning | A segment between scans is cut off |
 | `Jpeg.StrayBytes` | Warning | Stray bytes between segments after a scan were skipped |
 | `Jpeg.ThumbnailDropped` | Warning | A lossless transform could not turn the EXIF thumbnail with the image (it is not a JPEG, or is damaged); it was left out |
@@ -262,8 +461,42 @@ The activity and tag names are never renamed once shipped, like the diagnostic i
 | `Metafile.TextApproximated` | Warning | An EMF+ DrawString has no layout width; its text is aligned from its origin instead (Egami.Metafiles) |
 | `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels; it is not drawn (design question 12) (Egami.Metafiles) |
 | `Metafile.TruncatedRecord` | Warning | A record claims more bytes than the file or its EMF+ comment holds; reading stops there and the records before it are played (Egami.Metafiles) |
+| `Odg.ConnectorRoute` | Warning | A connector stores no route (`svg:d`); it is drawn as a straight line between its ends (Egami.VectorFormats) |
+| `Odg.ControlSkipped` | Warning | A form control is not drawn; it was left out (Egami.VectorFormats) |
+| `Odg.CustomShapeFallback` | Warning | A custom shape's enhanced geometry has no path that can be evaluated; it is drawn as its box (Egami.VectorFormats) |
+| `Odg.EmptyShape` | Warning | A polyline, polygon or path has too few points or no path data that reads; it was left out (Egami.VectorFormats) |
+| `Odg.ExternalPicture` | Warning | A picture is linked from outside the drawing; linked files are never read, so it was left out (Egami.VectorFormats) |
+| `Odg.ExtrusionSkipped` | Warning | A custom shape's 3D extrusion is not drawn; the shape is drawn flat (Egami.VectorFormats) |
+| `Odg.FillFallback` | Warning | A gradient, hatch or bitmap fill names a definition that is missing or broken; the shape is filled with its fill colour (Egami.VectorFormats) |
+| `Odg.FillUnknown` | Warning | A fill kind (`draw:fill`) is not one ODF defines; the shape is not filled (Egami.VectorFormats) |
+| `Odg.FloatingFrameSkipped` | Warning | A floating frame (a linked document) is not drawn; it was left out (Egami.VectorFormats) |
+| `Odg.FontSubstituted` | Warning | A font face is not installed; a metric-compatible or generic face was used, or, with no font at all, its text was not drawn (Egami.VectorFormats) |
+| `Odg.FontworkSkipped` | Warning | Fontwork (text set on a custom shape's path) is laid out as ordinary text (Egami.VectorFormats) |
+| `Odg.FormsSkipped` | Warning | A page's form definitions are not drawn; their controls were left out (Egami.VectorFormats) |
+| `Odg.ImageBullet` | Warning | A list uses picture bullets; they are drawn as round bullets (Egami.VectorFormats) |
+| `Odg.MarkerMissing` | Warning | A line end (`draw:marker`) is not in the styles or cannot be read; the line has no end there (Egami.VectorFormats) |
+| `Odg.MediaSkipped` | Warning | Media (`draw:plugin`) without a picture of it was left out (Egami.VectorFormats) |
+| `Odg.MonoPicture` | Warning | A black and white picture (`draw:color-mode` mono) is drawn in greys (Egami.VectorFormats) |
+| `Odg.ObjectSkipped` | Warning | An embedded object (a chart, a formula) has no replacement picture in the file; it was left out (Egami.VectorFormats) |
+| `Odg.PageSize` | Warning | A page layout gives no usable page size; the page is A4 (Egami.VectorFormats) |
+| `Odg.PictureAdjustment` | Warning | A picture's luminance, contrast, colour or gamma adjustment is not applied; the picture is drawn as stored (Egami.VectorFormats) |
+| `Odg.PictureMissing` | Warning | A picture the drawing names is not in the package; it was left out (Egami.VectorFormats) |
+| `Odg.PictureSkipped` | Warning | A picture could not be read (broken data, an unknown format); it was left out (Egami.VectorFormats) |
+| `Odg.Scene3dSkipped` | Warning | A 3D scene is not drawn, as the file stores no picture of it; it was left out (Egami.VectorFormats) |
+| `Odg.ShapeSkipped` | Warning | A shape of a kind this package does not draw was left out (Egami.VectorFormats) |
+| `Odg.SoftEdgeSkipped` | Warning | A soft edge (`loext:softedge-radius`) is not drawn; the shape keeps its hard edge (Egami.VectorFormats) |
+| `Odg.StyleMissing` | Warning | A dash or transparency gradient a style names is not in the styles; the line is drawn solid, or the fill without it (Egami.VectorFormats) |
+| `Odg.TableSkipped` | Warning | A table in a drawing is not drawn; it was left out (Egami.VectorFormats) |
+| `Odg.TextOutline` | Warning | Outlined text (`style:text-outline`) is drawn filled (Egami.VectorFormats) |
+| `Odg.TextScale` | Warning | Runs of one paragraph with different character widths (`style:text-scale`) are drawn at the first run's width (Egami.VectorFormats) |
+| `Odg.ThumbnailShapeSkipped` | Warning | A page thumbnail shape (handout and notes views) was left out (Egami.VectorFormats) |
+| `Odg.ThumbnailSkipped` | Warning | The package's thumbnail could not be read; `VectorDrawing.Thumbnail` is null (Egami.VectorFormats) |
+| `Odg.TileOffset` | Warning | A bitmap fill's offset rows or columns (`draw:tile-repeat-offset`) are tiled in a plain grid (Egami.VectorFormats) |
+| `Odg.TooDeep` | Warning | Groups nest deeper than 64; the shapes below were left out (Egami.VectorFormats) |
+| `Odg.VerticalText` | Warning | Vertical text (`style:writing-mode` tb-rl) is laid out horizontally (Egami.VectorFormats) |
 | `Operation.ChainPlanned` | Info | The planner changed a chain: a crop fused into a resize, color steps fused, a no-op draw dropped |
 | `Operation.GainMapDropped` | Warning | A step changed pixel values, or moved them in a way the gain map cannot follow; the gain map was dropped and the image saves as SDR only |
+| `Operation.GeoReferenceDropped` | Warning | A step moved pixels in a way the geo-reference cannot follow (a free-angle rotation, skew, perspective transform, warp or custom step that changes the size); the `GeoReference` was dropped |
 | `Parallel.Bands` | Debug | How many bands and threads a parallel decode or encode uses |
 | `Png.ActlAfterData` | Warning | The acTL chunk comes after the image data; the file is read as a still PNG |
 | `Png.ActlFrameCount` | Warning | The acTL chunk gives an impossible frame count; the file is read as a still PNG |
@@ -360,8 +593,20 @@ The activity and tag names are never renamed once shipped, like the diagnostic i
 | `Tga.RowsMissing` | Warning | The pixel data ends or is damaged; the rows not decoded are black |
 | `Tga.RunPastImage` | Warning | An RLE packet goes past the end of the image; the rest of it was ignored |
 | `Tiff.ByteCountsMissing` | Warning | A page has no usable byte counts; they were worked out |
-| `Tiff.ExtraSamplesDropped` | Warning | Extra samples that are not alpha were dropped |
+| `Tiff.ExtraSamplesDropped` | Warning | Extra samples that are not alpha were dropped; `TiffImage.ReadBand` reads them |
 | `Tiff.Float64Narrowed` | Warning | 64-bit floating-point samples were read as 32-bit |
+| `Tiff.GdalMetadataDamaged` | Warning | GDAL_METADATA is not well-formed XML; it was skipped |
+| `Tiff.GdalNoDataDamaged` | Warning | GDAL_NODATA is not a number; it was skipped |
+| `Tiff.GeoKeyDamaged` | Warning | A GeoKey's value lies outside its pool; the key was skipped |
+| `Tiff.GeoKeyRepeated` | Warning | A GeoKey appears twice; the first was kept |
+| `Tiff.GeoKeysDamaged` | Warning | The GeoKey directory is damaged; the keys it holds were read, or none |
+| `Tiff.GeoScaleDamaged` | Warning | ModelPixelScale does not have 3 values; it was skipped |
+| `Tiff.GeoTagDamaged` | Warning | A GeoTIFF or GDAL tag has the wrong type or count, or lies outside the file; it was skipped |
+| `Tiff.GeoTagsConflict` | Warning | A page has both ModelTransformation and ModelPixelScale; the transformation was used |
+| `Tiff.GeoTiepointDamaged` | Warning | ModelTiepoint's values are not whole tie points; the whole ones were kept |
+| `Tiff.GeoTiepointMissing` | Warning | ModelPixelScale has no tie point to anchor it; it was skipped |
+| `Tiff.GeoTransformationDamaged` | Warning | ModelTransformation does not have 16 values; it was skipped |
+| `Tiff.GeoTransformInvalid` | Warning | The geo tags give a transform that is not finite; it was skipped |
 | `Tiff.IfdDamaged` | Warning | An IFD in the chain is damaged; the pages before it were read |
 | `Tiff.IfdLoop` | Warning | The IFD chain loops; it was read up to there |
 | `Tiff.IfdOutside` | Warning | The next IFD lies outside the file; the pages before it were read |
@@ -398,4 +643,5 @@ The activity and tag names are never renamed once shipped, like the diagnostic i
 | `Webp.SecondImage` | Warning | A second image chunk follows the image; it was ignored |
 | `Webp.TrailingBytes` | Warning | Bytes after the last chunk are too few for another; they were ignored |
 | `Webp.XmpRepeated` | Warning | A second XMP chunk was ignored |
+| `WorldFile.Damaged` | Warning | With `ReaderOptions.ReadWorldFile`, the world file beside the image is not six finite numbers; it was skipped |
 | `Xmp.Damaged` | Warning | The XMP packet is not well-formed XML; it is kept as bytes |

@@ -2,7 +2,7 @@
 # Egami.Formats.Extended: guide for coding agents
 
 Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster, XBM,
-XPM, WBMP, Farbfeld, JPEG-LS, FITS and DDS textures (BC1 to BC7, mips, cube maps, arrays and volumes), reads KTX and KTX 2 textures and writes KTX 2 (BC1 to BC7, ETC1, ETC2, EAC, 2D ASTC LDR and HDR, Basis Universal ETC1S and UASTC, and uncompressed; Zstandard and zlib supercompressed), reads and writes DPX and Cineon film frames, and reads camera RAW (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF; CR3 previews and metadata), developed on
+XPM, WBMP, Farbfeld, JPEG-LS, FITS and DDS textures (BC1 to BC7, mips, cube maps, arrays and volumes), reads KTX and KTX 2 textures and writes KTX 2 (BC1 to BC7, ETC1, ETC2, EAC, 2D ASTC LDR and HDR, Basis Universal ETC1S and UASTC, and uncompressed; Zstandard and zlib supercompressed), reads and writes DPX and Cineon film frames, reads DjVu documents (masks and colour layers), and reads camera RAW (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF; CR3 previews and metadata), developed on
 load. Each is a plugin on core Egami's public format API.
 
 Namespaces: `Egami.Formats.Extended` (the `With...` methods), `Egami.Formats.Extended.<Format>` (`PcxFormat` and the other
@@ -28,7 +28,7 @@ and no `Configuration`.
 ## Entry points
 
 - `WithExtendedFormats()`: every format in a context; `WithPcx()`, `WithSgi()`, `WithSunRaster()`, `WithXbm()`, `WithXpm()`,
-  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()` and `WithRaw()` one at a time.
+  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()` and `WithRaw()` one at a time.
 - DDS: Load gives mip 0 of the first surface; `DdsReaderOptions` (`Surface`, `MipLevel`, `IncludeMipLevels`,
   `ReconstructNormalZ`) and LoadAll reach every face, array slice, depth slice and mip; `DdsDetails` keeps the DXGI format.
   Save writes a full mip chain; `DdsWriterOptions` (`Format`, `MipLevels`, `Effort`, `Srgb`, `Cube`) and SaveAll write
@@ -65,6 +65,15 @@ and no `Configuration`.
   three-plane cube as `RgbF32`); `FitsDetails.Header` keeps every card. `FitsFile.Load` lists every HDU and reads values.
   Tile-compressed images (RICE_1, GZIP_1, GZIP_2, PLIO_1) read; HCOMPRESS throws. Save writes BITPIX 8, 16 or -32
   (`FitsWriterOptions.Bitpix`, `Cards`).
+- DjVu (`Egami.Formats.Extended.DjVu`): Load paints a page as ddjvu does (background, foreground through the JB2 or MMR
+  mask, gamma) as `Rgb8`, or `Gray8` when every layer is gray or bilevel (black 0, white 255). IW44, FGbz palette, JPEG and
+  JPEG 2000 layers and FORM:PM44/BM44 photos read. `RasterInfo.ImageCount` is the page count, LoadAll reads every page and
+  `DjVuReaderOptions.Page` picks one; `DjVuDetails` says which page, its directory id, and the mask, background and foreground
+  coding. `MinimumSize` paints the page reduced, or reads its thumbnail (`DjVuDetails.Thumbnail`) when that is big enough.
+  Bundled documents read from anywhere; indirect ones only from a path, with their page files in the same folder.
+  `DjVuFormat.ReadText` gives each page's hidden OCR text as an `OcrResult` (boxes in page pixels, top left origin), for
+  `Hocr.Write` or `Alto.Write`; annotation metadata is in `RasterMetadata.Text`, XMP in `Xmp` (hyperlinks and view settings
+  skipped). `DjVuReaderOptions.Layer` loads the mask, foreground or background alone, at the page's size.
 - RAW: Load develops a DNG into `Rgb16` sRGB (or straight into the RGB space `ConvertColorTo` names); `RawReaderOptions`
   (`Output` = `Developed`, `HalfSize`, `Preview` or `Mosaic`; `WhiteBalance`, `Temperature`, `Tint`, `Exposure`, `Demosaic`,
   `Highlights`, `LuminanceNoiseReduction`, `ColorNoiseReduction`, `LensCorrections`, `ApplyProfile`) sets it; `RawDetails`
@@ -187,6 +196,53 @@ using Raster photo = Raster.Load("photo.dng", context, develop);
 photo.Save("photo-p3.png");
 ```
 
+DjVu pages:
+
+```csharp
+// DjVuReaderOptions.Page picks a page, from 0; LoadAll reads them all. DjVuDetails says which page each is and how its
+// mask was coded.
+using Raster second = Raster.Load("book.djvu", context, new DjVuReaderOptions { Page = 1 });
+using RasterList pages = Raster.LoadAll("book.djvu", context);
+foreach (Raster page in pages)
+{
+    DjVuDetails details = (DjVuDetails)page.Metadata.FormatDetails!;
+    Console.WriteLine($"page {details.Page + 1}: {details.PageId}, {details.Mask}, {page.Metadata.Resolution?.X} dpi");
+}
+```
+
+DjVu colour pages and previews:
+
+```csharp
+// A colour page loads as Rgb8 (a page whose layers are all gray or bilevel as Gray8): the background, the foreground
+// painted through the mask, and the page's gamma correction. DjVuDetails says how each layer was coded.
+using Raster cover = Raster.Load("magazine.djvu", context);
+DjVuDetails details = (DjVuDetails)cover.Metadata.FormatDetails!;
+Console.WriteLine($"{cover.Layout.ChannelOrder}: background {details.Background}, foreground {details.Foreground ?? "black"}");
+
+// With a minimum size the page is painted smaller, or the document's own thumbnail is read when it is big enough.
+using Raster preview = Raster.Load("magazine.djvu", context, new ReaderOptions { MinimumSize = new Size(48, 32) });
+Console.WriteLine($"{preview.Width}×{preview.Height}, thumbnail: {((DjVuDetails)preview.Metadata.FormatDetails!).Thumbnail}");
+```
+
+DjVu hidden text and metadata:
+
+```csharp
+// ReadText gives each page's hidden text as an OcrResult: lines of words, each boxed in the page's pixels from its top
+// left. A page without text gives an empty result.
+IReadOnlyList<OcrResult> text = DjVuFormat.ReadText("scanned.djvu", context);
+foreach (OcrWord word in text[0].Words.Take(3))
+{
+    Console.WriteLine($"{word.Text} at {word.Box.Bounds}");
+}
+
+// The document's metadata (title, author and the rest) is in RasterMetadata.Text; a page's own replaces the shared.
+using Raster page = Raster.Load("scanned.djvu", context);
+foreach (TextEntry entry in page.Metadata.Text)
+{
+    Console.WriteLine($"{entry.Key}: {entry.Value}");
+}
+```
+
 JPEG-LS, near-lossless:
 
 ```csharp
@@ -225,6 +281,8 @@ using (FileStream twelve = File.Create("scan-12.jls"))
 - Expecting BC5 normal maps to have blue: it loads as 0 unless `DdsReaderOptions.ReconstructNormalZ` is set.
 - Expecting a RAW load to turn the image upright: like every Egami load it returns the pixels as stored; `AutoOrient` turns
   them by `RasterInfo.Orientation`.
+- Loading an indirect DjVu document from a stream: its pages are other files, which a stream cannot reach. Load the index
+  from its path. Expecting a rotated DjVu page turned: like RAW, `AutoOrient` does that.
 - Registering RAW with `WithFormat(RawFormat.Info)`: that puts it after TIFF, which then claims every DNG. Use `WithRaw()`.
 - Expecting a DPX or Cineon scan to load as linear light: Load gives the log code values; set `DpxReaderOptions.Linearize`.
 - Ignoring `Warnings` after a lenient read of a damaged file: it keeps what decoded and says what it recovered from.

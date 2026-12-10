@@ -301,6 +301,7 @@ public class Ffv1EncoderTests
             decoder.Send(packet);
         }
 
+        decoder.Flush(); // frame threads: the frame may come out at the end of the stream
         Assert.True(decoder.TryReceive(out YuvVideoFrame? back));
         using (back)
         {

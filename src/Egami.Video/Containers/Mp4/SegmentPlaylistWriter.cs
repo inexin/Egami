@@ -32,6 +32,15 @@ internal static class SegmentPlaylistWriter
             Write(open, $"{Mp4SegmentWriter.NameOf(track)}.m3u8", media.ToString());
         }
 
+        Master(open, tracks, [], null);
+    }
+
+    /// <summary>
+    /// Writes master.m3u8: each audio track an alternative rendition of each video variant, <paramref name="subtitles"/> as a
+    /// SUBTITLES group, and an EXT-X-I-FRAME-STREAM-INF for each video track in <paramref name="iframes"/>.
+    /// </summary>
+    public static void Master(Func<string, Stream> open, IReadOnlyList<FragmentTrack> tracks, IReadOnlyList<(TrackInfo Track, string Name)> subtitles, IReadOnlyDictionary<FragmentTrack, (string Uri, long Bandwidth)>? iframes)
+    {
         List<FragmentTrack> video = [.. tracks.Where(t => t.Input.Kind == TrackKind.Video)];
         List<FragmentTrack> audio = [.. tracks.Where(t => t.Input.Kind == TrackKind.Audio)];
         StringBuilder master = new("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n");
@@ -45,25 +54,45 @@ internal static class SegmentPlaylistWriter
                 master.Append(Invariant($"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"{Quoted(a.Input.Name ?? a.Input.Language ?? Mp4SegmentWriter.NameOf(a))}\"{language},DEFAULT={(i == 0 ? "YES" : "NO")},AUTOSELECT=YES{channels},URI=\"{Mp4SegmentWriter.NameOf(a)}.m3u8\"\n"));
             }
 
+            Subtitles(master, subtitles);
             long audioPeak = audio.Count == 0 ? 0 : audio.Max(Peak), audioAverage = audio.Count == 0 ? 0 : audio.Max(Average);
             foreach (FragmentTrack v in video)
             {
                 VideoTrackInfo info = (VideoTrackInfo)v.Input;
-                string codecs = string.Join(',', new[] { Mp4CodecStrings.Of(v.Input) }.Concat(audio.Select(a => Mp4CodecStrings.Of(a.Input))).Distinct());
+                string codecs = string.Join(',', new[] { Mp4CodecStrings.Of(v.EntryInput, v.InBand) }.Concat(audio.Select(a => Mp4CodecStrings.Of(a.EntryInput, a.InBand))).Distinct());
                 string rate = info.FrameRate is { Numerator: > 0, Denominator: > 0 } r ? Invariant($",FRAME-RATE={(double)r.Numerator / r.Denominator:0.000}") : "";
-                master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(v) + audioPeak},AVERAGE-BANDWIDTH={Average(v) + audioAverage},CODECS=\"{codecs}\",RESOLUTION={info.Width}x{info.Height}{rate}{(audio.Count > 0 ? ",AUDIO=\"audio\"" : "")}\n"));
+                master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(v) + audioPeak},AVERAGE-BANDWIDTH={Average(v) + audioAverage},CODECS=\"{codecs}\",RESOLUTION={info.Width}x{info.Height}{rate}{(audio.Count > 0 ? ",AUDIO=\"audio\"" : "")}{(subtitles.Count > 0 ? ",SUBTITLES=\"subtitles\"" : "")}\n"));
                 master.Append(Invariant($"{Mp4SegmentWriter.NameOf(v)}.m3u8\n"));
+            }
+
+            foreach (FragmentTrack v in video)
+            {
+                if (iframes is not null && iframes.TryGetValue(v, out (string Uri, long Bandwidth) iframe))
+                {
+                    VideoTrackInfo info = (VideoTrackInfo)v.Input;
+                    master.Append(Invariant($"#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH={iframe.Bandwidth},CODECS=\"{Mp4CodecStrings.Of(v.EntryInput, v.InBand)}\",RESOLUTION={info.Width}x{info.Height},URI=\"{iframe.Uri}\"\n"));
+                }
             }
         }
         else
         {
+            Subtitles(master, subtitles);
             foreach (FragmentTrack a in audio)
             {
-                master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(a)},AVERAGE-BANDWIDTH={Average(a)},CODECS=\"{Mp4CodecStrings.Of(a.Input)}\"\n{Mp4SegmentWriter.NameOf(a)}.m3u8\n"));
+                master.Append(Invariant($"#EXT-X-STREAM-INF:BANDWIDTH={Peak(a)},AVERAGE-BANDWIDTH={Average(a)},CODECS=\"{Mp4CodecStrings.Of(a.EntryInput, a.InBand)}\"{(subtitles.Count > 0 ? ",SUBTITLES=\"subtitles\"" : "")}\n{Mp4SegmentWriter.NameOf(a)}.m3u8\n"));
             }
         }
 
         Write(open, "master.m3u8", master.ToString());
+    }
+
+    private static void Subtitles(StringBuilder master, IReadOnlyList<(TrackInfo Track, string Name)> subtitles)
+    {
+        foreach ((TrackInfo track, string name) in subtitles)
+        {
+            string language = track.Language is { } l ? Invariant($",LANGUAGE=\"{l}\"") : "";
+            master.Append(Invariant($"#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subtitles\",NAME=\"{Quoted(track.Name ?? track.Language ?? name)}\"{language},DEFAULT={(track.IsDefault ? "YES" : "NO")},AUTOSELECT=YES,URI=\"{name}.m3u8\"\n"));
+        }
     }
 
     public static void Dash(Func<string, Stream> open, IReadOnlyList<FragmentTrack> tracks)
@@ -100,7 +129,7 @@ internal static class SegmentPlaylistWriter
 
             x.WriteStartElement("Representation");
             x.WriteAttributeString("id", Mp4SegmentWriter.NameOf(track));
-            x.WriteAttributeString("codecs", Mp4CodecStrings.Of(track.Input));
+            x.WriteAttributeString("codecs", Mp4CodecStrings.Of(track.EntryInput, track.InBand));
             x.WriteAttributeString("bandwidth", Invariant($"{Peak(track)}"));
             if (track.Input is VideoTrackInfo v)
             {
@@ -161,24 +190,24 @@ internal static class SegmentPlaylistWriter
         x.WriteEndDocument();
     }
 
-    private static double Seconds(FragmentTrack track, long ticks) => (double)ticks / track.Timescale;
+    internal static double Seconds(FragmentTrack track, long ticks) => (double)ticks / track.Timescale;
 
     /// <summary>Gets the highest bitrate of any segment, in bits per second.</summary>
-    private static long Peak(FragmentTrack track) => track.Fragments.Count == 0 ? 0
+    internal static long Peak(FragmentTrack track) => track.Fragments.Count == 0 ? 0
         : (long)Math.Ceiling(track.Fragments.Max(f => f.Bytes * 8 / Math.Max(Seconds(track, f.Duration), 0.001)));
 
     /// <summary>Gets the bitrate over the whole track, in bits per second.</summary>
-    private static long Average(FragmentTrack track)
+    internal static long Average(FragmentTrack track)
     {
         double seconds = Seconds(track, track.Fragments.Sum(f => f.Duration));
         return (long)Math.Ceiling(track.Fragments.Sum(f => f.Bytes) * 8 / Math.Max(seconds, 0.001));
     }
 
-    private static string Quoted(string text) => text.Replace("\"", "'", StringComparison.Ordinal);
+    internal static string Quoted(string text) => text.Replace("\"", "'", StringComparison.Ordinal);
 
-    private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+    internal static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
-    private static void Write(Func<string, Stream> open, string name, string text)
+    internal static void Write(Func<string, Stream> open, string name, string text)
     {
         using Stream stream = open(name);
         stream.Write(Utf8.GetBytes(text));

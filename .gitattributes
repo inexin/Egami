@@ -2,6 +2,7 @@
 *.png binary
 *.ehyp binary
 *.edict binary
+*.eabbr binary
 *.rgba8 binary
 *.tgz binary
 *.icc binary

@@ -34,6 +34,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         JxlWriterOptions jxl = start.Options as JxlWriterOptions ?? JxlWriterOptions.Default;
+        if (jxl.GainMap is GainMapOptions gainMapOptions)
+        {
+            start = WithGainMap(start, jxl, gainMapOptions);
+        }
+
         if (!jxl.FirstFrameOnly && start.Whole is { FrameCount: > 1 })
         {
             if (jxl.ExtraChannels is { Count: > 0 })
@@ -43,6 +48,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
 
             // An animation: each frame is coded whole, so only Save writes one.
             bool lossless = jxl.WritesLossless(start.Metadata);
+            if (!lossless && jxl.LossyMode != JxlLossyMode.Perceptual)
+            {
+                throw new NotSupportedException($"JPEG XL: JxlLossyMode.{jxl.LossyMode} writes still images only. Write the animation with JxlLossyMode.Perceptual, or set FirstFrameOnly.");
+            }
+
             SaveKeeps animationKeeps = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | SaveKeeps.Frames;
             SaveLosses.Report(start, "JPEG XL", animationKeeps | (lossless ? SaveKeeps.None : SaveKeeps.Cmyk));
             return new AnimationEncoder<TPixel>(output, start, jxl, lossless);
@@ -50,6 +60,29 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
 
         SaveKeeps frames = jxl.FirstFrameOnly ? SaveKeeps.Frames : SaveKeeps.None;
         List<JxlExtraPlane> extras = ExtraPlanes(jxl, start.Width, start.Height);
+        if (!jxl.WritesLossless(start.Metadata) && jxl.LossyMode != JxlLossyMode.Perceptual)
+        {
+            // Without XYB the image is coded whole, from rows gathered first.
+            if (jxl.LossyMode == JxlLossyMode.Rgb && jxl.Progressive)
+            {
+                throw new NotSupportedException("JPEG XL: JxlLossyMode.Rgb files are not written progressive. Use JxlLossyMode.Modular, whose files always are, or JxlLossyMode.Perceptual.");
+            }
+
+            bool modular = jxl.LossyMode == JxlLossyMode.Modular;
+            if (modular && TPixel.Layout.ChannelType is PixelChannelType.Float16 or PixelChannelType.Float32)
+            {
+                throw new NotSupportedException("JPEG XL: JxlLossyMode.Modular codes integer samples; write a floating-point raster with JxlLossyMode.Rgb or Perceptual, or convert it to 16 bits first.");
+            }
+
+            start.Refuse("JPEG XL", $"Lossy encoding with JxlLossyMode.{jxl.LossyMode}", "Save from a whole raster.");
+            bool cmykInk = (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout) && start.Metadata.GetColorProfile().Model == ColorModel.Cmyk
+                && !jxl.StripMetadata && !jxl.ProfileToWrite(start.Metadata).IsEmpty;
+            SaveKeeps kept = SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames;
+            SaveLosses.Report(start, "JPEG XL", kept | (modular ? (cmykInk ? SaveKeeps.Cmyk : SaveKeeps.None) : SaveKeeps.Cmyk));
+            SaveReporter.Current?.Claim();
+            return modular ? new Encoder<TPixel>(output, start, jxl, extras, cmykInk, jxl.EffectiveDistance) : new LossyEncoder<TPixel>(output, start, jxl, extras);
+        }
+
         if (!jxl.WritesLossless(start.Metadata))
         {
             // Large images go in chunks as libjxl's streaming mode codes them, so they can also come as rows.
@@ -77,6 +110,25 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         SaveLosses.Report(start, "JPEG XL", keeps | (cmyk ? SaveKeeps.Cmyk : SaveKeeps.None));
         SaveReporter.Current?.Claim();
         return new Encoder<TPixel>(output, start, jxl, extras, cmyk);
+    }
+
+    /// <summary>
+    /// Gives the encode the gain map <see cref="JxlWriterOptions.GainMap"/> asks for: the raster stays the base image, and
+    /// <see cref="GainMap.CreateForHdrBase"/> makes the map that turns it into its BT.2390 SDR rendition, in place of any map the
+    /// metadata carries (as the JPEG writer replaces it). <see cref="WriterOptions.StripMetadata"/> leaves the map out.
+    /// </summary>
+    private static EncodeStart<TPixel> WithGainMap<TPixel>(EncodeStart<TPixel> start, JxlWriterOptions jxl, GainMapOptions options)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> hdr = start.Whole ?? throw new NotSupportedException("JxlWriterOptions.GainMap needs the whole raster to make the gain map; save the raster rather than streaming its rows.");
+        if (!jxl.FirstFrameOnly && hdr.FrameCount > 1)
+        {
+            throw new NotSupportedException("JxlWriterOptions.GainMap makes the gain map of a still image; set FirstFrameOnly to write the first frame with one.");
+        }
+
+        RasterMetadata metadata = start.Metadata.Copy();
+        metadata.GainMap = jxl.StripMetadata ? null : GainMap.CreateForHdrBase(hdr, options);
+        return new EncodeStart<TPixel>(start.Width, start.Height, metadata, start.Options, start.Context, hdr, start.Seekable);
     }
 
     /// <summary>
@@ -304,12 +356,17 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>
-    /// Makes the jhgm box's bundle (libjxl's JxlGainMapBundle): version 0, the ISO 21496-1 metadata, no color encoding or ICC
-    /// profile of the alternate image, and the map as a lossless codestream, so it loads back as it was.
+    /// Makes the jhgm box's bundle (libjxl's JxlGainMapBundle): version 0, the ISO 21496-1 metadata, the alternate image's color
+    /// encoding when JPEG XL names its space (no ICC profile), and the map as a lossless codestream, so it loads back as it was.
+    /// A map from an HDR base is written as libavif writes one, by its headrooms alone: the base's above the alternate's.
     /// </summary>
     internal static byte[] GainMapBundle(GainMap map, int effort, int parallelism)
     {
-        byte[] iso = Jpeg.JpegGainMapWriter.Iso(map.Info);
+        GainMapInfo info = map.Info;
+        byte[] iso = Jpeg.JpegGainMapWriter.Iso(info.BaseRenditionIsHdr
+            ? info with { BaseRenditionIsHdr = false, HdrCapacityMin = info.HdrCapacityMax, HdrCapacityMax = info.HdrCapacityMin }
+            : info);
+        byte[] alternate = AlternateColorEncoding(info.AlternateProfile);
         byte[] pixels = map.Pixels;
         int n = map.Width * map.Height;
         int[][] planes = [.. Enumerable.Range(0, map.Channels).Select(c =>
@@ -329,11 +386,39 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         BinaryPrimitives.WriteUInt16BigEndian(size, (ushort)iso.Length);
         bundle.Write(size[..2]);
         bundle.Write(iso);
-        bundle.WriteByte(0);
+        bundle.WriteByte((byte)alternate.Length);
+        bundle.Write(alternate);
         BinaryPrimitives.WriteUInt32BigEndian(size, 0);
         bundle.Write(size);
         bundle.Write(codestream);
         return bundle.ToArray();
+    }
+
+    /// <summary>
+    /// The alternate image's ColorEncoding bundle, zero padded to a byte, as libjxl writes it into the jhgm box; empty when there
+    /// is no alternate profile or JPEG XL has no enum for it.
+    /// </summary>
+    private static byte[] AlternateColorEncoding(ColorProfile? profile)
+    {
+        JxlColorEncoding? encoding = profile switch
+        {
+            null => null,
+            _ when profile.IsEquivalentTo(ColorProfile.Srgb) => new JxlColorEncoding(),
+            _ when profile.IsEquivalentTo(ColorProfile.DisplayP3) => new JxlColorEncoding { Primaries = 11 },
+            _ when profile.IsEquivalentTo(ColorProfile.LinearSrgb) => new JxlColorEncoding { TransferFunction = 8 },
+            _ when profile.IsEquivalentTo(ColorProfile.Rec2100Pq) => new JxlColorEncoding { Primaries = 9, TransferFunction = 16 },
+            _ when profile.IsEquivalentTo(ColorProfile.Rec2100Hlg) => new JxlColorEncoding { Primaries = 9, TransferFunction = 18 },
+            _ => null,
+        };
+        if (encoding is null)
+        {
+            return [];
+        }
+
+        JxlBitWriter w = new();
+        JxlLosslessEncoder.WriteColorEncoding(w, encoding, gray: false, icc: false);
+        w.ZeroPadToByte();
+        return w.ToArray();
     }
 
     /// <summary>Writes a metadata box as a brob box holding it Brotli compressed at quality 9 with a 4 MiB window, as cjxl does.</summary>
@@ -359,7 +444,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>Gathers rows into planes and encodes them at the end.</summary>
-    private sealed class Encoder<TPixel>(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, List<JxlExtraPlane> extras, bool cmyk) : RowEncoder<TPixel>
+    private sealed class Encoder<TPixel>(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, List<JxlExtraPlane> extras, bool cmyk, float lossyDistance = 0) : RowEncoder<TPixel>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         private readonly Planes _planes = new(TPixel.Layout, start.Width, start.Height);
@@ -504,7 +589,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             RasterMetadata metadata = start.Metadata;
             bool strip = options.StripMetadata;
             // The planes are this encoder's own and not used after: the encode may transform them in place.
-            JxlEncodeInput input = _planes.ToInput(options.Effort, options.KeepOpaqueAlpha ? true : null) with { Parallelism = start.Context.MaxParallelism, Extras = extras, OwnsPlanes = true };
+            JxlEncodeInput input = _planes.ToInput(options.Effort, options.KeepOpaqueAlpha ? true : null) with { Parallelism = start.Context.MaxParallelism, Extras = extras, OwnsPlanes = true, LossyDistance = lossyDistance, AlphaDistance = lossyDistance > 0 ? options.AlphaDistance : 0 };
             (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, input.Color.Count == 1);
             int orientation = metadata.Exif?.Orientation is ImageOrientation o && (int)o is >= 1 and <= 8 ? (int)o : 1;
             input = input with { ColorEncoding = color, Icc = icc, Orientation = orientation };
@@ -530,7 +615,9 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     private sealed class LossyEncoder<TPixel>(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, List<JxlExtraPlane> extras) : RowEncoder<TPixel>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        private readonly JxlLinearRows _rows = new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout);
+        // In XYB through linear light, or with JxlLossyMode.Rgb the samples as they are.
+        private readonly JxlLinearRows? _rows = options.LossyMode == JxlLossyMode.Perceptual ? new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout) : null;
+        private readonly JxlOriginalRows? _original = options.LossyMode == JxlLossyMode.Perceptual ? null : new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout);
         private readonly int _alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
         private readonly int[]? _alpha = TPixel.Layout.Alpha != AlphaKind.None ? new int[start.Width * start.Height] : null;
         private Cmyk16[]? _inks;
@@ -545,7 +632,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 throw new InvalidOperationException($"The image has {start.Height} rows; no more can be written.");
             }
 
-            if (_rows.HasBlack)
+            if (_original is not null)
+            {
+                _original.Add(row, _written);
+            }
+            else if (_rows!.HasBlack)
             {
                 _inks ??= new Cmyk16[start.Width];
                 PixelConvert.Convert(row, _inks.AsSpan());
@@ -592,8 +683,10 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
 
             RasterMetadata metadata = start.Metadata;
             bool strip = options.StripMetadata;
-            JxlLinearImage image = _rows.Image;
-            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: true);
+            JxlLinearImage image = _original?.Image ?? _rows!.Image;
+            float intensityTarget = _original?.IntensityTarget ?? _rows!.IntensityTarget;
+            // Without XYB the decoder gives the samples in the color space the header names: the profile as it is.
+            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: _original is null);
             int orientation = metadata.Exif?.Orientation is ImageOrientation o && (int)o is >= 1 and <= 8 ? (int)o : 1;
             int opaque = (1 << _alphaBits) - 1;
             int[]? alpha = _alpha is not null && (options.KeepOpaqueAlpha || !Array.TrueForAll(_alpha, v => v == opaque)) ? _alpha : null;
@@ -615,12 +708,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 Alpha = alpha,
                 AlphaBitDepth = new JxlBitDepth(_alphaBits, 0),
                 HasBlack = image.Black is not null,
-                IntensityTarget = _rows.IntensityTarget,
+                IntensityTarget = intensityTarget,
                 Extras = extras,
             };
             JxlLossySettings settings = LossySettings(options, start.Context.MaxParallelism) with { Report = SaveReporter.Current };
-            byte[] codestream = JxlVarDctEncoder.Encode(image, header, settings, _rows.IntensityTarget);
-            _rows.Release();
+            byte[] codestream = JxlVarDctEncoder.Encode(image, header, settings, intensityTarget);
+            _rows?.Release();
             byte[]? exif = strip || metadata.Exif is null ? null : metadata.Exif.ToBytes().ToArray();
             byte[]? xmp = strip || metadata.Xmp.IsEmpty ? null : metadata.Xmp.ToArray();
             byte[]? gainMap = strip || metadata.GainMap is null ? null : GainMapBundle(metadata.GainMap, options.Effort, start.Context.MaxParallelism);
@@ -635,9 +728,10 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         Effort = options.Effort,
         Parallelism = parallelism,
         PhotonNoiseIso = options.PhotonNoiseIso ?? 0,
-        SimplifyInvisible = !options.KeepTransparentColors,
+        SimplifyInvisible = !options.KeepTransparentColors && options.LossyMode == JxlLossyMode.Perceptual,
         AlphaDistance = options.AlphaDistance,
         Progressive = options.Progressive,
+        Original = options.LossyMode == JxlLossyMode.Rgb,
     };
 
     /// <summary>
@@ -1096,6 +1190,16 @@ public sealed class JxlWriterOptions : WriterOptions
     public bool Progressive { get; init; }
 
     /// <summary>
+    /// Gets how lossy files code their color: <see cref="JxlLossyMode.Perceptual"/> (the default) in XYB, tuned to the eye;
+    /// <see cref="JxlLossyMode.Rgb"/> VarDCT on the raster's own samples in its own color space, tuned for the squared error;
+    /// <see cref="JxlLossyMode.Modular"/> lossy Modular on them. Both of the latter keep the ICC profile as it is and take
+    /// gray and CMYK rasters (black as an extra channel), and are coded whole (no rows) and not as animations; with them
+    /// <see cref="Progressive"/> is refused for Rgb (Modular files are always progressive) and <see cref="KeepTransparentColors"/>
+    /// is always on. Lossless files ignore it.
+    /// </summary>
+    public JxlLossyMode LossyMode { get; init; }
+
+    /// <summary>
     /// Gets the distance alpha is written at in lossy files, on <see cref="Distance"/>'s scale: 0 (the default) keeps alpha
     /// exact, larger values (up to 25) code it lossy through Modular's squeeze, smaller but with softer edges. From a distance
     /// of 10 the whole image, alpha included, is coded at half size as cjxl codes it, so alpha is exact only below that.
@@ -1130,6 +1234,22 @@ public sealed class JxlWriterOptions : WriterOptions
     /// <see cref="JxlImage.ReadExtraChannel(string, int, ReaderOptions?, EgamiContext?)"/> and pass them here to keep them.
     /// </summary>
     public IReadOnlyList<JxlExtraChannelImage>? ExtraChannels { get; init; }
+
+    /// <summary>
+    /// Gets how to write an HDR raster with a gain map to its SDR rendition (a jhgm box, as libjxl's JxlGainMapBundle), or
+    /// <see langword="null"/> (the default) to write none. Set, the raster stays the base image, written as without the option;
+    /// it is tone mapped with <see cref="Colors.ToneMapping.Bt2390"/> to the SDR rendition, and <see cref="Colors.GainMap.Create"/>'s
+    /// math makes the map that turns the base into it, with <see cref="Colors.GainMapInfo.BaseRenditionIsHdr"/> set and the SDR
+    /// rendition's color encoding in the box. HDR displays show the base; SDR displays and <see cref="HdrDecode"/> with a headroom
+    /// of 1 show the SDR rendition. It replaces a gain map the metadata carries; <see cref="WriterOptions.StripMetadata"/> leaves
+    /// the map out. The map is stored lossless, so <see cref="Colors.GainMapOptions.Quality"/> is ignored. Needs the whole raster
+    /// of a still image, so a streamed encode or an animation without <see cref="FirstFrameOnly"/> throws
+    /// <see cref="NotSupportedException"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Hdr.cs" region="gain-map-write-jxl"/>
+    /// </example>
+    public GainMapOptions? GainMap { get; init; }
 
     /// <summary>
     /// Gets whether alpha that is opaque everywhere is still written, as TIFF's JPEG XL strips and tiles need: their channel count

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 using Egami.Operations.Geometry;
 using Egami.Operations.Resampling;
@@ -193,6 +194,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         private readonly int _ringRows;
         private readonly int _ringLength;
         private readonly int _block;
+        private readonly bool _three;
 
         // CMYK rows carry black where other types carry alpha, so "keep alpha" must not freeze the black channel.
         private readonly bool _preserveAlpha;
@@ -208,13 +210,29 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
 
             // Separable and box rings hold filtered rows; the full-kernel ring holds padded source rows. Box keeps one extra row,
             // the one its running sum subtracts; separable keeps the rows for a block of outputs.
-            _block = op._column is not null ? ConvolutionKernels.Block : 1;
+            // Tall kernels on several threads make runs of blocks that share the ring through the cache, as the threads would
+            // otherwise wait on memory; short ones, whose ring stays in the cache anyway, and one thread, which has the memory to
+            // itself, go a block at a time. The arithmetic is the same either way.
+            _block = op._column is null ? 1 : op._ry >= ConvolutionKernels.TallKernel && input.Context.MaxParallelism != 1 ? ConvolutionKernels.Run : ConvolutionKernels.Block;
             _ringRows = (2 * op._ry) + _block + (op._box ? 1 : 0);
+            _three = op._column is not null && op._row is not null && op._full is null && !op._box && op._edge != EdgeMode.Transparent
+                && !_preserveAlpha && op._sharpen == 0 && op._offset == 0 && RowConverter<TPixel>.FourByte && Vector128.IsHardwareAccelerated;
             _ringLength = (op._full is null ? _width : _width + (2 * op._rx)) * 4;
         }
 
         internal void Run(int start, int end)
         {
+            // Opaque four-byte images blur only their colors, which gives the same bytes for a quarter less work; from the first
+            // row with any transparency on, the band runs all four channels.
+            if (_three)
+            {
+                start = RunThree(start, end);
+                if (start >= end)
+                {
+                    return;
+                }
+            }
+
             int padded = (_width + (2 * _op._rx)) * 4;
             int rowFloats = _width * 4;
             float[] ringBuffer = ArrayPool<float>.Shared.Rent(_ringRows * _ringLength);
@@ -256,7 +274,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
 
                     if (_op._column is not null)
                     {
-                        ConvolutionKernels.VerticalBlock(ring, rowFloats, _ringRows, Slot(y0 - ry), _op._column, outputs, count);
+                        Vertical(ring, rowFloats, y0, count, outputs);
                     }
 
                     for (int j = 0; j < count; j++)
@@ -291,6 +309,82 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                 ArrayPool<float>.Shared.Return(centerBuffer);
                 ArrayPool<float>.Shared.Return(sumBuffer);
                 ArrayPool<bool>.Shared.Return(opaque);
+            }
+        }
+
+        /// <summary>
+        /// The vertical pass of the rows from <paramref name="y0"/>: in a run, strip by strip over every block of it, so a strip of
+        /// the ring's rows stays in the cache while the blocks read it, where whole rows would be read from memory once a block.
+        /// </summary>
+        private void Vertical(Span<float> ring, int rowFloats, int y0, int count, Span<float> outputs)
+        {
+            int ry = _op._ry;
+            if (_block == ConvolutionKernels.Block)
+            {
+                ConvolutionKernels.VerticalBlock(ring, rowFloats, _ringRows, Slot(y0 - ry), _op._column, outputs, count);
+                return;
+            }
+
+            for (int from = 0; from < rowFloats; from += ConvolutionKernels.Strip)
+            {
+                int to = Math.Min(rowFloats, from + ConvolutionKernels.Strip);
+                for (int b = 0; b < count; b += ConvolutionKernels.Block)
+                {
+                    ConvolutionKernels.VerticalStrip(ring, rowFloats, _ringRows, Slot(y0 + b - ry), _op._column, outputs[(b * rowFloats)..], Math.Min(ConvolutionKernels.Block, count - b), from, to);
+                }
+            }
+        }
+
+        /// <summary>
+        /// <see cref="Run"/> on the color channels alone, three floats a pixel, while every row it loads is opaque: each channel's
+        /// sums are the four-channel path's, and an opaque row's alpha is stored as 255 whatever it sums to. Returns the first row
+        /// it did not make, <paramref name="end"/> when it made them all.
+        /// </summary>
+        private int RunThree(int start, int end)
+        {
+            int rx = _op._rx, ry = _op._ry, pixels = _width + (2 * rx), rowFloats = _width * 3;
+            float[] ringBuffer = ArrayPool<float>.Shared.Rent(_ringRows * rowFloats);
+            float[] lineBuffer = ArrayPool<float>.Shared.Rent((pixels * 4) + (pixels * 3) + 1);
+            float[] outBuffer = ArrayPool<float>.Shared.Rent(rowFloats * _block);
+            float[] rowBuffer = ArrayPool<float>.Shared.Rent(_width * 4);
+            try
+            {
+                Span<float> ring = ringBuffer.AsSpan(0, _ringRows * rowFloats);
+                Span<float> line = lineBuffer.AsSpan(0, pixels * 4);
+                Span<float> colors = lineBuffer.AsSpan(pixels * 4, (pixels * 3) + 1);
+                Span<float> outputs = outBuffer.AsSpan(0, rowFloats * _block);
+                Span<float> row = rowBuffer.AsSpan(0, _width * 4);
+                int next = start - ry;
+                for (int y0 = start; y0 < end; y0 += _block)
+                {
+                    int count = Math.Min(_block, end - y0);
+                    for (; next <= y0 + count - 1 + ry; next++)
+                    {
+                        if (!LoadPadded(next, line))
+                        {
+                            return y0;
+                        }
+
+                        ConvolutionKernels.DropAlpha(line, colors);
+                        ConvolutionKernels.CorrelateThree(colors[..(pixels * 3)], _op._row!, ring.Slice(Slot(next) * rowFloats, rowFloats));
+                    }
+
+                    Vertical(ring, rowFloats, y0, count, outputs);
+                    for (int j = 0; j < count; j++)
+                    {
+                        ConvolutionKernels.AddAlpha(outputs.Slice(j * rowFloats, rowFloats), row);
+                        _converter.Store(row, _input.Destination.Row(y0 + j), opaque: true);
+                    }
+                }
+
+                return end;
+            }
+            finally
+            {
+                ArrayPool<float>.Shared.Return(ringBuffer);
+                ArrayPool<float>.Shared.Return(lineBuffer);
+                ArrayPool<float>.Shared.Return(outBuffer);
+                ArrayPool<float>.Shared.Return(rowBuffer);
             }
         }
 
@@ -448,6 +542,15 @@ internal static class ConvolutionKernels
     /// <summary>The output rows the vertical pass makes per read of the ring: eight accumulators fit in the vector registers.</summary>
     internal const int Block = 8;
 
+    /// <summary>The output rows a separable band makes per filling of its ring: blocks that share their rows through the cache.</summary>
+    internal const int Run = 64;
+
+    /// <summary>The vertical radius from which a separable band works in runs of <see cref="Run"/> rows.</summary>
+    internal const int TallKernel = 21;
+
+    /// <summary>The floats of a row the vertical pass works through at a time, 256 pixels: a strip of a run's ring rows fits the L2 cache.</summary>
+    internal const int Strip = 1024;
+
     /// <summary>
     /// The vertical pass for <paramref name="count"/> (at most <see cref="Block"/>) consecutive output rows. Output j sums ring rows
     /// <c>first + j + k</c> (mod <paramref name="ringRows"/>) times <c>weights[k]</c>, from k = 0 up, as
@@ -541,6 +644,250 @@ internal static class ConvolutionKernels
         for (int j = 0; j < count; j++)
         {
             ResizeKernels.VerticalScalar(ring, rowLength, ringRows, (first + j) % ringRows, weights, outputs.Slice(j * rowLength, rowLength), i);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="VerticalBlock(ReadOnlySpan{float}, int, int, int, ReadOnlySpan{float}, Span{float}, int)"/> for the floats from
+    /// <paramref name="from"/> (a multiple of eight) to <paramref name="to"/> of each row, with the same arithmetic.
+    /// </summary>
+    internal static void VerticalStrip(ReadOnlySpan<float> ring, int rowLength, int ringRows, int first, ReadOnlySpan<float> weights, Span<float> outputs, int count, int from, int to)
+    {
+        int taps = weights.Length;
+        if (ring.Length < rowLength * ringRows || outputs.Length < rowLength * count || count < 1 || count > Block || taps + count - 1 > ringRows
+            || from < 0 || from % 8 != 0 || to > rowLength || from > to)
+        {
+            throw new ArgumentException("The ring or outputs are too short.");
+        }
+
+        int i = from;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            ref float r = ref MemoryMarshal.GetReference(ring);
+            ref float o = ref MemoryMarshal.GetReference(outputs);
+            Span<nuint> rows = stackalloc nuint[taps + count - 1];
+            for (int k = 0; k < rows.Length; k++)
+            {
+                rows[k] = (nuint)((first + k) % ringRows * rowLength);
+            }
+
+            for (; i <= to - Vector256<float>.Count; i += Vector256<float>.Count)
+            {
+                // One accumulator per output row, all in registers; output j takes ring row k with weight k − j.
+                Vector256<float> a0 = Vector256<float>.Zero, a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+                for (int k = 0; k < rows.Length; k++)
+                {
+                    Vector256<float> v = Vector256.LoadUnsafe(ref r, rows[k] + (nuint)i);
+                    AddTap(ref a0, v, weights, k, count, 0);
+                    AddTap(ref a1, v, weights, k, count, 1);
+                    AddTap(ref a2, v, weights, k, count, 2);
+                    AddTap(ref a3, v, weights, k, count, 3);
+                    AddTap(ref a4, v, weights, k, count, 4);
+                    AddTap(ref a5, v, weights, k, count, 5);
+                    AddTap(ref a6, v, weights, k, count, 6);
+                    AddTap(ref a7, v, weights, k, count, 7);
+                }
+
+                Store(a0, ref o, rowLength, i, count, 0);
+                Store(a1, ref o, rowLength, i, count, 1);
+                Store(a2, ref o, rowLength, i, count, 2);
+                Store(a3, ref o, rowLength, i, count, 3);
+                Store(a4, ref o, rowLength, i, count, 4);
+                Store(a5, ref o, rowLength, i, count, 5);
+                Store(a6, ref o, rowLength, i, count, 6);
+                Store(a7, ref o, rowLength, i, count, 7);
+            }
+        }
+        else if (Vector128.IsHardwareAccelerated)
+        {
+            ref float r = ref MemoryMarshal.GetReference(ring);
+            ref float o = ref MemoryMarshal.GetReference(outputs);
+            Span<nuint> rows = stackalloc nuint[taps + count - 1];
+            for (int k = 0; k < rows.Length; k++)
+            {
+                rows[k] = (nuint)((first + k) % ringRows * rowLength);
+            }
+
+            for (; i <= to - Vector128<float>.Count; i += Vector128<float>.Count)
+            {
+                // One accumulator per output row, all in registers; output j takes ring row k with weight k − j.
+                Vector128<float> a0 = Vector128<float>.Zero, a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+                for (int k = 0; k < rows.Length; k++)
+                {
+                    Vector128<float> v = Vector128.LoadUnsafe(ref r, rows[k] + (nuint)i);
+                    AddTap(ref a0, v, weights, k, count, 0);
+                    AddTap(ref a1, v, weights, k, count, 1);
+                    AddTap(ref a2, v, weights, k, count, 2);
+                    AddTap(ref a3, v, weights, k, count, 3);
+                    AddTap(ref a4, v, weights, k, count, 4);
+                    AddTap(ref a5, v, weights, k, count, 5);
+                    AddTap(ref a6, v, weights, k, count, 6);
+                    AddTap(ref a7, v, weights, k, count, 7);
+                }
+
+                Store(a0, ref o, rowLength, i, count, 0);
+                Store(a1, ref o, rowLength, i, count, 1);
+                Store(a2, ref o, rowLength, i, count, 2);
+                Store(a3, ref o, rowLength, i, count, 3);
+                Store(a4, ref o, rowLength, i, count, 4);
+                Store(a5, ref o, rowLength, i, count, 5);
+                Store(a6, ref o, rowLength, i, count, 6);
+                Store(a7, ref o, rowLength, i, count, 7);
+            }
+        }
+
+        // The scalar rest, as ResizeKernels.VerticalScalar sums it, up to the end of the stretch.
+        for (int j = 0; j < count; j++)
+        {
+            Span<float> output = outputs.Slice(j * rowLength, to);
+            for (int x = i; x < to; x++)
+            {
+                float sum = ring[((first + j) % ringRows * rowLength) + x] * weights[0];
+                for (int k = 1; k < taps; k++)
+                {
+                    sum += ring[((first + j + k) % ringRows * rowLength) + x] * weights[k];
+                }
+
+                output[x] = sum;
+            }
+        }
+    }
+
+    /// <summary>Copies the colors of four-float pixels to three-float ones; <paramref name="colors"/> holds a float more, written past the last pixel.</summary>
+    internal static void DropAlpha(ReadOnlySpan<float> pixels, Span<float> colors)
+    {
+        int count = pixels.Length / 4;
+        if (colors.Length < (count * 3) + 1)
+        {
+            throw new ArgumentException("The colors are too short.", nameof(colors));
+        }
+
+        ref float from = ref MemoryMarshal.GetReference(pixels);
+        ref float to = ref MemoryMarshal.GetReference(colors);
+        int p = 0;
+        if (Avx2.IsSupported)
+        {
+            // Two pixels a vector, their six colors moved together; the next store overwrites the two floats after them.
+            Vector256<int> close = Vector256.Create(0, 1, 2, 4, 5, 6, 7, 7);
+            for (; p <= count - 2 && (p * 3) + 8 <= colors.Length; p += 2)
+            {
+                Avx2.PermuteVar8x32(Vector256.LoadUnsafe(ref from, (nuint)(p * 4)), close).StoreUnsafe(ref to, (nuint)(p * 3));
+            }
+        }
+
+        for (; p < count; p++)
+        {
+            Vector128.LoadUnsafe(ref from, (nuint)(p * 4)).StoreUnsafe(ref to, (nuint)(p * 3));
+        }
+    }
+
+    /// <summary>Spreads three-float colors to four-float pixels, alpha 1.</summary>
+    internal static void AddAlpha(ReadOnlySpan<float> colors, Span<float> pixels)
+    {
+        int count = colors.Length / 3;
+        if (pixels.Length < count * 4)
+        {
+            throw new ArgumentException("The pixels are too short.", nameof(pixels));
+        }
+
+        ref float from = ref MemoryMarshal.GetReference(colors);
+        ref float to = ref MemoryMarshal.GetReference(pixels);
+        int p = 0;
+        if (Avx2.IsSupported)
+        {
+            // Two pixels a vector: six colors spread to eight lanes, the alphas blended in.
+            Vector256<int> open = Vector256.Create(0, 1, 2, 2, 3, 4, 5, 5);
+            Vector256<float> one = Vector256<float>.One;
+            for (; p + 2 < count; p += 2)
+            {
+                Vector256<float> spread = Avx2.PermuteVar8x32(Vector256.LoadUnsafe(ref from, (nuint)(p * 3)), open);
+                Avx.Blend(spread, one, 0b1000_1000).StoreUnsafe(ref to, (nuint)(p * 4));
+            }
+        }
+
+        for (; p < count - 1; p++)
+        {
+            Vector128.LoadUnsafe(ref from, (nuint)(p * 3)).WithElement(3, 1f).StoreUnsafe(ref to, (nuint)(p * 4));
+        }
+
+        for (; p < count; p++)
+        {
+            Vector128.Create(colors[p * 3], colors[(p * 3) + 1], colors[(p * 3) + 2], 1f).StoreUnsafe(ref to, (nuint)(p * 4));
+        }
+    }
+
+    /// <summary><see cref="Correlate"/> on three-float pixels: <c>destination[i] = Σ weights[k] × source[i + 3k]</c>, summed from k = 0 up.</summary>
+    internal static void CorrelateThree(ReadOnlySpan<float> source, ReadOnlySpan<float> weights, Span<float> destination)
+    {
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated && source.Length >= destination.Length + ((weights.Length - 1) * 3))
+        {
+            ref float s = ref MemoryMarshal.GetReference(source);
+            ref float d = ref MemoryMarshal.GetReference(destination);
+            for (; i <= destination.Length - 64; i += 64)
+            {
+                Vector256<float> a0 = Vector256<float>.Zero, a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+                for (int k = 0; k < weights.Length; k++)
+                {
+                    nuint at = (nuint)(i + (k * 3));
+                    float w = weights[k];
+                    a0 += Vector256.LoadUnsafe(ref s, at) * w;
+                    a1 += Vector256.LoadUnsafe(ref s, at + 8) * w;
+                    a2 += Vector256.LoadUnsafe(ref s, at + 16) * w;
+                    a3 += Vector256.LoadUnsafe(ref s, at + 24) * w;
+                    a4 += Vector256.LoadUnsafe(ref s, at + 32) * w;
+                    a5 += Vector256.LoadUnsafe(ref s, at + 40) * w;
+                    a6 += Vector256.LoadUnsafe(ref s, at + 48) * w;
+                    a7 += Vector256.LoadUnsafe(ref s, at + 56) * w;
+                }
+
+                a0.StoreUnsafe(ref d, (nuint)i);
+                a1.StoreUnsafe(ref d, (nuint)(i + 8));
+                a2.StoreUnsafe(ref d, (nuint)(i + 16));
+                a3.StoreUnsafe(ref d, (nuint)(i + 24));
+                a4.StoreUnsafe(ref d, (nuint)(i + 32));
+                a5.StoreUnsafe(ref d, (nuint)(i + 40));
+                a6.StoreUnsafe(ref d, (nuint)(i + 48));
+                a7.StoreUnsafe(ref d, (nuint)(i + 56));
+            }
+        }
+        else if (Vector128.IsHardwareAccelerated && source.Length >= destination.Length + ((weights.Length - 1) * 3))
+        {
+            ref float s = ref MemoryMarshal.GetReference(source);
+            ref float d = ref MemoryMarshal.GetReference(destination);
+            for (; i <= destination.Length - 32; i += 32)
+            {
+                Vector128<float> a0 = Vector128<float>.Zero, a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+                for (int k = 0; k < weights.Length; k++)
+                {
+                    nuint at = (nuint)(i + (k * 3));
+                    float w = weights[k];
+                    a0 += Vector128.LoadUnsafe(ref s, at) * w;
+                    a1 += Vector128.LoadUnsafe(ref s, at + 4) * w;
+                    a2 += Vector128.LoadUnsafe(ref s, at + 8) * w;
+                    a3 += Vector128.LoadUnsafe(ref s, at + 12) * w;
+                    a4 += Vector128.LoadUnsafe(ref s, at + 16) * w;
+                    a5 += Vector128.LoadUnsafe(ref s, at + 20) * w;
+                    a6 += Vector128.LoadUnsafe(ref s, at + 24) * w;
+                    a7 += Vector128.LoadUnsafe(ref s, at + 28) * w;
+                }
+
+                a0.StoreUnsafe(ref d, (nuint)i);
+                a1.StoreUnsafe(ref d, (nuint)(i + 4));
+                a2.StoreUnsafe(ref d, (nuint)(i + 8));
+                a3.StoreUnsafe(ref d, (nuint)(i + 12));
+                a4.StoreUnsafe(ref d, (nuint)(i + 16));
+                a5.StoreUnsafe(ref d, (nuint)(i + 20));
+                a6.StoreUnsafe(ref d, (nuint)(i + 24));
+                a7.StoreUnsafe(ref d, (nuint)(i + 28));
+            }
+        }
+
+        // The rest, tap by tap, in the same order per element.
+        Span<float> tail = destination[i..];
+        for (int k = 0; k < weights.Length; k++)
+        {
+            Accumulate(source.Slice(i + (k * 3), tail.Length), weights[k], tail, k == 0);
         }
     }
 

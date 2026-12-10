@@ -5,7 +5,7 @@ namespace Egami.Formats.Tiff;
 /// <summary>Maps a page's tags onto <see cref="RasterMetadata"/>: format details, resolution, ICC, XMP, IPTC and EXIF.</summary>
 internal static class TiffMetadata
 {
-    public static void Read(TiffImage image, TiffPage page, RasterMetadata metadata, ReaderOptions options)
+    public static void Read(TiffContainer image, TiffPage page, RasterMetadata metadata, ReaderOptions options)
     {
         TiffFile file = image.File;
         TiffIfd ifd = page.Ifd;
@@ -71,10 +71,64 @@ internal static class TiffMetadata
             metadata.SetIptcSource(iim, file.Input.Limits.MaxMetadataBytes);
         }
 
+        metadata.GeoReference = TiffGeo.Read(file, ifd, metadata.WarningList, image.Strict, ref kept) ?? FromMainPage(image, page);
         TiffExif.Read(image, page, metadata, ref kept);
     }
 
-    private static TiffDetails Details(TiffImage image, TiffPage page)
+    /// <summary>
+    /// Returns the reference of a reduced-resolution page (a SubIFD or a COG overview) that has no geo tags of its own: its full
+    /// page's, scaled to its size. Damage in the full page's tags was reported when that page was read, so it is ignored here.
+    /// </summary>
+    private static GeoReference? FromMainPage(TiffContainer image, TiffPage page)
+    {
+        if (!page.IsReduced || page.Width <= 0 || page.Height <= 0)
+        {
+            return null;
+        }
+
+        int main = page.Sub >= 0 ? page.Index : -1;
+        for (int i = page.Index - 1; main < 0 && i >= 0; i--)
+        {
+            if (image.IsFullPage(i))
+            {
+                main = i;
+            }
+        }
+
+        if (main < 0)
+        {
+            return null;
+        }
+
+        TiffFile file = image.File;
+        TiffIfd ifd = image.Chain[main];
+        if (!TiffGeo.Has(ifd))
+        {
+            return null;
+        }
+
+        double width = file.Integer(ifd, TiffTags.ImageWidth, 0);
+        double height = file.Integer(ifd, TiffTags.ImageLength, 0);
+        if (width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        long kept = 0;
+        GeoReference? geo;
+        try
+        {
+            geo = TiffGeo.Read(file, ifd, new WarningList(), strict: false, ref kept);
+        }
+        catch (CorruptDataException)
+        {
+            return null;
+        }
+
+        return geo?.Scaled(width / page.Width, height / page.Height);
+    }
+
+    private static TiffDetails Details(TiffContainer image, TiffPage page)
     {
         TiffDetails details = new()
         {
@@ -92,6 +146,7 @@ internal static class TiffMetadata
                 && format is TiffSampleFormat.UnsignedInteger or TiffSampleFormat.SignedInteger or TiffSampleFormat.Float
                 ? format
                 : TiffSampleFormat.UnsignedInteger,
+            BandCount = page.Samples,
             Planar = page.Planar,
             TileWidth = page.Tiled ? page.UnitWidth : null,
             TileHeight = page.Tiled ? page.UnitHeight : null,

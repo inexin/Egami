@@ -106,7 +106,9 @@ internal sealed class Av1FrameContext
     internal ushort[] Cdf { get; }
 
     /// <summary>Creates the default CDFs for a frame of a base_q_idx (setup_past_independence).</summary>
-    internal static Av1FrameContext CreateDefault(int baseQIdx)
+    internal static Av1FrameContext CreateDefault(int baseQIdx) => new((ushort[])CreateDefaultArray(baseQIdx).Clone());
+
+    private static ushort[] CreateDefaultArray(int baseQIdx)
     {
         int q = baseQIdx <= 20 ? 0 : baseQIdx <= 60 ? 1 : baseQIdx <= 120 ? 2 : 3;
         ushort[]? defaults = Volatile.Read(ref Defaults[q]);
@@ -121,8 +123,14 @@ internal sealed class Av1FrameContext
             Volatile.Write(ref Defaults[q], defaults);
         }
 
-        return new Av1FrameContext((ushort[])defaults.Clone());
+        return defaults;
     }
+
+    /// <summary>Sets the CDFs to the defaults for a base_q_idx, as <see cref="CreateDefault"/> makes them.</summary>
+    internal void SetDefault(int baseQIdx) => CreateDefaultArray(baseQIdx).CopyTo(Cdf, 0);
+
+    /// <summary>Sets the CDFs to <paramref name="other"/>'s.</summary>
+    internal void CopyFrom(Av1FrameContext other) => other.Cdf.CopyTo(Cdf, 0);
 
     /// <summary>Copies the CDFs, as a tile starts from the frame's.</summary>
     internal Av1FrameContext Clone() => new((ushort[])Cdf.Clone());

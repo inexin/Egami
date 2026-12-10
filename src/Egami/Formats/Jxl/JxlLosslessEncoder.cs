@@ -50,6 +50,12 @@ internal sealed record JxlEncodeInput
     /// <summary>Gets whether the image is XYB encoded (a lossy VarDCT image) rather than kept in its own color space.</summary>
     internal bool Xyb { get; init; }
 
+    /// <summary>Gets the distance the color is coded at in lossy Modular (<see cref="JxlLossyMode.Modular"/>), or 0 for lossless.</summary>
+    internal float LossyDistance { get; init; }
+
+    /// <summary>Gets the distance the extra channels are coded at in lossy Modular, or 0 to keep them exact.</summary>
+    internal float AlphaDistance { get; init; }
+
     /// <summary>Gets how many threads the encoder may use.</summary>
     internal int Parallelism { get; init; } = Environment.ProcessorCount;
 
@@ -103,7 +109,8 @@ internal static class JxlLosslessEncoder
         bits = Math.Max(bits, input.Black is null ? 0 : input.BlackBitDepth.BitsPerSample);
         bits = input.Extras.Aggregate(bits, (b, e) => Math.Max(b, e.Info.BitDepth.BitsPerSample));
         int effort = Math.Clamp(input.Effort, 1, 10);
-        bool fast = effort == 1 && bits <= 16 && input.Black is null && input.Extras.Count == 0;
+        bool lossy = input.LossyDistance > 0;
+        bool fast = effort == 1 && bits <= 16 && input.Black is null && input.Extras.Count == 0 && !lossy;
         if (effort == 1 && (input.Black is not null || input.Extras.Count > 0))
         {
             // libjxl's fast lossless path takes color and alpha only; cjxl -e 1 codes other extra channels at effort 2.
@@ -125,7 +132,7 @@ internal static class JxlLosslessEncoder
 
         // Patches go in a reference frame before this one, which then codes the image less them.
         (byte[] Frame, JxlBitWriter Dictionary)? patches = null;
-        if (!fast && JxlLosslessPatches.Apply(input, effort, input.Width, input.Height))
+        if (!fast && !lossy && JxlLosslessPatches.Apply(input, effort, input.Width, input.Height))
         {
             int[] extraShifts = [.. Enumerable.Repeat(0, planes.Length - input.Color.Count), .. input.Extras.Select(e => e.Info.DimShift)];
             patches = JxlLosslessPatches.Find(channels, input, effort, input.Width, input.Height, extraShifts);
@@ -133,8 +140,11 @@ internal static class JxlLosslessEncoder
 
         JxlStageTimes.Lap(JxlStage.Patches);
 
+        int[] channelBits = [.. input.Color.Select(_ => input.BitDepth.BitsPerSample), .. input.Alpha is null ? [] : new[] { input.AlphaBitDepth.BitsPerSample },
+            .. input.Black is null ? [] : new[] { input.BlackBitDepth.BitsPerSample }, .. input.Extras.Select(e => e.Info.BitDepth.BitsPerSample)];
         List<byte[]> sections = fast
             ? JxlFastLossless.Encode(planes, input.Width, input.Height, bits, input.Parallelism)
+            : lossy ? JxlModularEncoder.EncodeLossy(channels, input.Color.Count, channelBits, input.LossyDistance, input.AlphaDistance, effort, input.Width, input.Height, groupShift, input.Parallelism)
             : JxlModularEncoder.Encode(channels, input.Color.Count, input.BitDepth.BitsPerSample, effort, input.Width, input.Height, groupShift, input.Parallelism, lfGlobalStart: patches?.Dictionary, inPlace: true);
         JxlStageTimes.Lap(fast ? JxlStage.FastLossless : JxlStage.Write);
 
@@ -360,11 +370,12 @@ internal static class JxlLosslessEncoder
     private static ulong Ratio(int ratio, int height) => Ratio(ratio, (ulong)height);
 
     /// <summary>Writes the ColorEncoding (D.3.5): all default for sRGB, else the enumerated fields, or the want-ICC flag.</summary>
-    private static void WriteColorEncoding(JxlBitWriter w, JxlEncodeInput input)
+    private static void WriteColorEncoding(JxlBitWriter w, JxlEncodeInput input) => WriteColorEncoding(w, input.ColorEncoding, input.Color.Count == 1, input.Icc is not null);
+
+    /// <summary>Writes the ColorEncoding (D.3.5) of <paramref name="c"/>, or the want-ICC flag when <paramref name="icc"/>.</summary>
+    internal static void WriteColorEncoding(JxlBitWriter w, JxlColorEncoding c, bool gray, bool icc)
     {
-        bool gray = input.Color.Count == 1;
-        JxlColorEncoding c = input.ColorEncoding;
-        if (input.Icc is not null)
+        if (icc)
         {
             w.WriteBool(false);
             w.WriteBool(true);

@@ -42,8 +42,13 @@ public abstract partial class Raster
     /// </example>
     public static Raster Load(string path, EgamiContext? context = null, ReaderOptions? options = null)
     {
-        using FileStream stream = OpenRead(path);
-        return Load(stream, context, options);
+        Raster raster;
+        using (FileStream stream = OpenRead(path))
+        {
+            raster = Load(stream, context, options);
+        }
+
+        return WorldFileSidecar.Attach(path, raster, context, options);
     }
 
     /// <summary>Loads an image from bytes in memory. See <see cref="Load(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -103,8 +108,13 @@ public abstract partial class Raster
     public static Raster<TPixel> Load<TPixel>(string path, EgamiContext? context = null, ReaderOptions? options = null)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        using FileStream stream = OpenRead(path);
-        return Load<TPixel>(stream, context, options);
+        Raster<TPixel> raster;
+        using (FileStream stream = OpenRead(path))
+        {
+            raster = Load<TPixel>(stream, context, options);
+        }
+
+        return WorldFileSidecar.Attach(path, raster, context, options);
     }
 
     /// <summary>Loads an image from bytes in memory as <typeparamref name="TPixel"/>.</summary>
@@ -164,7 +174,7 @@ public abstract partial class Raster
     private static void LoadIntoCore<TPixel>(Stream stream, Raster<TPixel> target, EgamiContext? context, ReaderOptions? options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        using RasterDecoder decoder = RasterDecoder.Open(stream, context, options);
+        using RasterDecoder decoder = RasterDecoder.Open(stream, context, options, owned: null);
         decoder.CheckSize(target, nameof(target));
         Metadata.FrameMetadata frame = decoder.ReadFrame(target) ?? throw new ArgumentException("The options select no frame.", nameof(options));
         target.Metadata.ReplaceWith(decoder.Metadata.Copy());
@@ -268,7 +278,7 @@ public abstract partial class Raster
         FileStream stream = OpenRead(path, async: true);
         await using (stream.ConfigureAwait(false))
         {
-            return await LoadAsync(stream, context, options, cancellationToken).ConfigureAwait(false);
+            return WorldFileSidecar.Attach(path, await LoadAsync(stream, context, options, cancellationToken).ConfigureAwait(false), context, options);
         }
     }
 
@@ -317,7 +327,7 @@ public abstract partial class Raster
         FileStream stream = OpenRead(path, async: true);
         await using (stream.ConfigureAwait(false))
         {
-            return await LoadAsync<TPixel>(stream, context, options, cancellationToken).ConfigureAwait(false);
+            return WorldFileSidecar.Attach(path, await LoadAsync<TPixel>(stream, context, options, cancellationToken).ConfigureAwait(false), context, options);
         }
     }
 
@@ -363,8 +373,13 @@ public abstract partial class Raster
     /// </example>
     public static RasterInfo Probe(string path, EgamiContext? context = null, ReaderOptions? options = null)
     {
-        using FileStream stream = OpenRead(path);
-        return Probe(stream, context, options);
+        RasterInfo info;
+        using (FileStream stream = OpenRead(path))
+        {
+            info = Probe(stream, context, options);
+        }
+
+        return WorldFileSidecar.Attach(path, info, context, options);
     }
 
     /// <summary>Reads only the header of an image in memory. See <see cref="Probe(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -438,7 +453,7 @@ public abstract partial class Raster
         FileStream stream = OpenRead(path, async: true);
         await using (stream.ConfigureAwait(false))
         {
-            return await ProbeAsync(stream, context, options, cancellationToken).ConfigureAwait(false);
+            return WorldFileSidecar.Attach(path, await ProbeAsync(stream, context, options, cancellationToken).ConfigureAwait(false), context, options);
         }
     }
 
@@ -558,8 +573,10 @@ public abstract partial class Raster
     public void Save(string path, WriterOptions? options = null)
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
+        WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
         WriteFile(path, stream => Save(stream, format, options));
+        WorldFileSidecar.Write(path, Metadata, asked);
     }
 
     /// <summary>
@@ -581,8 +598,10 @@ public abstract partial class Raster
     public void Save(string path, WriterOptions? options, IProgress<SaveProgress>? progress, CancellationToken cancellationToken = default)
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
+        WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
         WriteFile(path, stream => Save(stream, format, options, progress, cancellationToken));
+        WorldFileSidecar.Write(path, Metadata, asked);
     }
 
     /// <summary>
@@ -676,6 +695,7 @@ public abstract partial class Raster
     public async Task SaveAsync(string path, WriterOptions? options, IProgress<SaveProgress>? progress, CancellationToken cancellationToken = default)
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
+        WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
         FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
         try
@@ -690,6 +710,8 @@ public abstract partial class Raster
             File.Delete(path);
             throw;
         }
+
+        WorldFileSidecar.Write(path, Metadata, asked);
     }
 
     /// <summary>Encodes the raster in the named format and writes it asynchronously.</summary>
@@ -727,6 +749,7 @@ public abstract partial class Raster
     public async Task SaveAsync(string path, WriterOptions? options = null, CancellationToken cancellationToken = default)
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
+        WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
         FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
         try
@@ -741,6 +764,8 @@ public abstract partial class Raster
             File.Delete(path);
             throw;
         }
+
+        WorldFileSidecar.Write(path, Metadata, asked);
     }
 
     internal static FileStream OpenRead(string path, bool async = false)

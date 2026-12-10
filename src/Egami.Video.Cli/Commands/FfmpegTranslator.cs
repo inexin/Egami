@@ -107,7 +107,7 @@ internal static class FfmpegTranslator
         }
         string? format = OutputFormat(line.Format, output);
         List<string> outputWords = ["-o", output];
-        if (format is not null && format is not ("image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng"))
+        if (format is not null && format is not ("image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" or "hls"))
         {
             outputWords.AddRange(["--format", format]);
         }
@@ -189,6 +189,16 @@ internal static class FfmpegTranslator
         {
             RequireCopy(line, "concat");
             return [["concat", .. ConcatList(session, first.Path), .. outputWords, .. common]];
+        }
+
+        if (line.Format == "hls" || (line.Format is null && output.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)))
+        {
+            return [Hls(line, session, input, output, common)];
+        }
+
+        if (line.Hls.Count > 0)
+        {
+            throw new UsageException($"ffmpeg option {line.Hls.Keys.First()} goes with -f hls.");
         }
 
         if (line.Format == "segment")
@@ -1353,6 +1363,177 @@ internal static class FfmpegTranslator
         }
     }
 
+    /// <summary>
+    /// <c>-f hls</c>: <c>segment --hls</c> into the output's folder, with the multivariant playlist under the output's name (or
+    /// -master_pl_name). ffmpeg's default is a live playlist of 5 segments of 2 seconds; the segments are always fMP4 (CMAF).
+    /// </summary>
+    private static string[] Hls(FfmpegLine line, VideoSession session, string input, string output, List<string> common)
+    {
+        if (output == "-")
+        {
+            throw new UsageException("ffmpeg -f hls writes a folder of files, not pipe:.");
+        }
+
+        Dictionary<string, string> hls = line.Hls;
+        string folder = System.IO.Path.GetDirectoryName(output) is { Length: > 0 } d ? d : ".";
+        string master = hls.TryGetValue("-master_pl_name", out string? named) ? named : System.IO.Path.GetFileName(output);
+        List<string> words;
+        if (hls.TryGetValue("-var_stream_map", out string? map))
+        {
+            words = ["hls", input, "-o", folder + "/", "--master", master, .. Ladder(line, session, map), .. common];
+        }
+        else
+        {
+            RequireCopy(line, "the hls muxer");
+            if (line.Variants.Count > 0)
+            {
+                throw FfmpegMode.Unsupported($"-{line.Variants.Keys.First().Replace(":", ":v:", StringComparison.Ordinal)} without -var_stream_map", why: "it sets one variant of a ladder; give -var_stream_map too");
+            }
+
+            words = ["segment", input, "--hls", "-o", folder + "/", "--master", master, .. Streams(line), .. common];
+        }
+
+        words.AddRange(["--every", hls.TryGetValue("-hls_time", out string? time) ? time : "2"]);
+        if (hls.TryGetValue("-hls_segment_type", out string? type) && type != "fmp4")
+        {
+            throw FfmpegMode.Unsupported($"-hls_segment_type {type}", why: "egami-video writes HLS segments as fMP4 (CMAF) only; give -hls_segment_type fmp4");
+        }
+
+        if (!hls.ContainsKey("-hls_segment_type"))
+        {
+            session.Info("ffmpeg -f hls: the segments are fMP4 (CMAF), as -hls_segment_type fmp4 writes them; egami-video does not write MPEG-TS segments.");
+        }
+
+        string? playlistType = hls.GetValueOrDefault("-hls_playlist_type");
+        int size = hls.TryGetValue("-hls_list_size", out string? listSize) ? int.TryParse(listSize, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : throw new UsageException($"-hls_list_size takes a whole number, not '{listSize}'.") : 5;
+        switch (playlistType)
+        {
+            case "event": words.Add("--event"); break;
+            case "vod": break;
+            case null when size > 0: words.AddRange(["--live", size.ToString(CultureInfo.InvariantCulture)]); break;
+            case null: break;
+            default: throw new UsageException($"-hls_playlist_type takes event or vod, not '{playlistType}'.");
+        }
+
+        if (hls.TryGetValue("-hls_flags", out string? flags))
+        {
+            foreach (string flag in flags.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                switch (flag)
+                {
+                    case "delete_segments": words.Add("--delete-old"); break;
+                    case "single_file": words.Add("--byte-range"); break;
+                    case "iframes_only": words.Add("--iframes"); break;
+                    case "program_date_time": words.Add("--program-date-time"); break;
+                    case "independent_segments": break; // every segment starts with a keyframe already
+                    default: throw FfmpegMode.Unsupported($"-hls_flags {flag}", why: "egami-video takes delete_segments, single_file, iframes_only, program_date_time and independent_segments");
+                }
+            }
+        }
+
+        if (hls.TryGetValue("-hls_key_info_file", out string? info))
+        {
+            // The key info file: the key's URI, the key file's path and, optionally, an IV.
+            string[] lines = File.ReadAllLines(session.ResolvePath(info)).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+            if (lines.Length < 2)
+            {
+                throw new UsageException($"-hls_key_info_file {info} needs the key URI on its first line and the key file on its second.");
+            }
+
+            if (lines.Length > 2)
+            {
+                throw FfmpegMode.Unsupported("-hls_key_info_file with an IV line", why: "egami-video picks a random IV for each segment");
+            }
+
+            words.AddRange(["--encrypt", lines[1], "--key-uri", lines[0]]);
+        }
+        else if (hls.TryGetValue("-hls_enc", out string? enc) && enc is "1" or "true")
+        {
+            words.AddRange(["--encrypt", "auto"]);
+        }
+
+        return [.. words];
+    }
+
+    /// <summary>
+    /// The variants of <c>-f hls -var_stream_map</c>, as <c>hls --ladder</c>: each video stream's size from -s:v:N and bitrate
+    /// from -b:v:N, encoded in one pass. The audio is encoded once in AAC and shared, where ffmpeg encodes it for each variant.
+    /// </summary>
+    private static List<string> Ladder(FfmpegLine line, VideoSession session, string map)
+    {
+        if (line.VideoFilter is not null || line.ComplexFilter is not null)
+        {
+            throw FfmpegMode.Unsupported("-var_stream_map with -vf or -filter_complex", why: "egami-video scales each variant itself: give its size with -s:v:N");
+        }
+
+        HashSet<int> videos = [];
+        foreach (string variant in map.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (string stream in variant.Split(','))
+            {
+                string[] parts = stream.Split(':', 2);
+                switch (parts[0])
+                {
+                    case "v" when parts.Length == 2 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int index):
+                        videos.Add(index);
+                        break;
+                    case "a" or "s" or "name" or "agroup" or "sgroup" or "default" or "language": break;
+                    default: throw FfmpegMode.Unsupported($"-var_stream_map entry {stream}", why: "egami-video takes v:N, a:N, s:N, name, agroup, sgroup, default and language");
+                }
+            }
+        }
+
+        if (videos.Count == 0)
+        {
+            throw new UsageException("-var_stream_map names no video stream (v:N); egami-video's ladders are of video variants.");
+        }
+
+        string codec = (line.Codecs.TryGetValue("v", out string? v) ? v : line.Codecs.GetValueOrDefault(string.Empty)) ?? "";
+        List<string> words = [];
+        switch (codec)
+        {
+            case "": break;
+            case "libvpx-vp9" or "vp9": words.AddRange(["--codec", "vp9"]); break;
+            case "libaom-av1" or "libsvtav1" or "librav1e" or "av1": words.AddRange(["--codec", "av1"]); break;
+            case "copy": throw new UsageException("-var_stream_map with -c:v copy has one picture to offer: drop -var_stream_map to copy it into HLS, or give each variant a size with -s:v:N to encode a ladder.");
+            default: throw FfmpegMode.Unsupported($"-c:v {codec} for a ladder", why: "egami-video encodes HLS ladders in VP9 or AV1 (give -c:v libvpx-vp9 or libaom-av1); it does not encode H.264 or HEVC");
+        }
+
+        string audio = (line.Codecs.TryGetValue("a", out string? a) ? a : line.Codecs.GetValueOrDefault(string.Empty)) ?? "aac";
+        if (audio is not ("aac" or "copy" or "libfdk_aac"))
+        {
+            throw FfmpegMode.Unsupported($"-c:a {audio} for a ladder", why: "egami-video encodes a ladder's audio in AAC (copying audio that is AAC already)");
+        }
+
+        List<string> rungs = [];
+        foreach (int index in videos.Order())
+        {
+            string size = line.Variants.GetValueOrDefault($"s:{index}")
+                ?? throw FfmpegMode.Unsupported($"-var_stream_map v:{index} without -s:v:{index}", why: $"egami-video scales each variant to the size -s:v:N gives, such as -s:v:{index} 1280x720");
+            string[] sides = size.Split('x');
+            if (sides.Length != 2 || !int.TryParse(sides[1], NumberStyles.None, CultureInfo.InvariantCulture, out int height) || height < 2)
+            {
+                throw new UsageException($"-s:v:{index} takes WxH, such as 1280x720, not '{size}'.");
+            }
+
+            rungs.Add(line.Variants.TryGetValue($"b:{index}", out string? rate) ? $"{height}:{rate}" : $"{height}");
+        }
+
+        foreach (string key in line.Variants.Keys.Where(k => k.StartsWith("maxrate:", StringComparison.Ordinal)))
+        {
+            session.Info($"-{key.Replace(":", ":v:", StringComparison.Ordinal)}: egami-video lets each variant's bitrate reach twice its -b:v over a second.");
+        }
+
+        words.AddRange(["--ladder", string.Join(',', rungs)]);
+        if (line.AudioBitrate is { } audioRate)
+        {
+            words.AddRange(["--audio-bitrate", audioRate]);
+        }
+
+        session.Info("ffmpeg -var_stream_map: each variant goes in a folder of its own (720p/), and the audio is encoded once and shared by every variant; the %v in the output name is not used.");
+        return words;
+    }
+
     private static void CheckOverwrite(FfmpegLine line, VideoSession session, string output)
     {
         if (output != "-" && !output.Contains('%', StringComparison.Ordinal) && !line.Overwrite && File.Exists(System.IO.Path.GetFullPath(output, session.WorkingDirectory)))
@@ -1375,7 +1556,7 @@ internal static class FfmpegTranslator
             "mov" => "mov",
             "mp4" => "mp4",
             "webm" or "ivf" or "avi" or "wav" or "flac" or "ogg" or "w64" => format,
-            "image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" => format,
+            "image2" or "framemd5" or "framehash" or "null" or "segment" or "gif" or "apng" or "hls" => format,
             _ => throw FfmpegMode.Unsupported($"-f {format}"),
         };
     }

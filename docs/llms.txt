@@ -23,6 +23,7 @@ settings, safety limits and registered formats a call uses.
 - [Benchmarks](https://inexin.github.io/Egami/v1/articles/benchmarks.html): How fast Egami is next to ImageSharp, SkiaSharp and Magick.NET on the same tasks and inputs.
 - [Comparison with other libraries](https://inexin.github.io/Egami/v1/articles/compare.html): This page compares Egami with the five imaging libraries .NET developers most often weigh.
 - [Diagnostics](https://inexin.github.io/Egami/v1/articles/diagnostics.html): Egami can tell an app what it recovered from, what it lost on purpose and what it decided on the caller's behalf, through one optional handler on `EgamiContext`.
+- [Map images (GeoTIFF)](https://inexin.github.io/Egami/v1/articles/guides/map-images.html): A map image knows where it lies on the Earth.
 - [Memory and threading](https://inexin.github.io/Egami/v1/articles/guides/memory-and-threading.html): A raster remembers the context it was loaded or created with, and its operations use it.
 - [Metadata](https://inexin.github.io/Egami/v1/articles/guides/metadata.html): `raster.Metadata` holds what a file says beside its pixels.
 - [Performance](https://inexin.github.io/Egami/v1/articles/performance.html): Tips that keep loading, editing and saving fast, how to run the benchmarks, and Egami's numbers.
@@ -43,6 +44,7 @@ settings, safety limits and registered formats a call uses.
 - [DPX and Cineon](https://inexin.github.io/Egami/v1/articles/formats/dpx.html): DPX (SMPTE ST 268, Digital Moving-Picture Exchange, .dpx) is the frame format of film scanning, grading and visual effects.
 - [EPS (previews)](https://inexin.github.io/Egami/v1/articles/formats/eps.html): Egami reads Encapsulated PostScript by the images the file carries.
 - [Extended formats](https://inexin.github.io/Egami/v1/articles/formats/extended.html): Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need.
+- [DjVu](https://inexin.github.io/Egami/v1/articles/formats/djvu.html): DjVu is the format of scanned books and documents.
 - [Farbfeld](https://inexin.github.io/Egami/v1/articles/formats/farbfeld.html): Farbfeld is suckless.org's lossless format.
 - [FITS](https://inexin.github.io/Egami/v1/articles/formats/fits.html): FITS (Flexible Image Transport System) is astronomy's image format.
 - [GIF](https://inexin.github.io/Egami/v1/articles/formats/gif.html): Egami reads GIF 87a and 89a files, with every disposal method, interlaced images, transparency, the loop count, comments, XMP and ICC profiles, and writes GIF 89a.
@@ -126,6 +128,10 @@ settings, safety limits and registered formats a call uses.
 
 - [Windows metafiles](https://inexin.github.io/Egami/v1/articles/guides/metafiles.html): Egami.Metafiles plays Windows metafiles, the vector pictures Office and Windows programs exchange.
 
+## Egami.VectorFormats
+
+- [Vector drawings (ODG, CDR)](https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html): Egami.VectorFormats reads vector drawings from other programs and draws them through Egami.Drawing's canvas, so a page stays vector on a PDF page or in SVG output and rasterizes the same on any OS.
+
 ## Egami.Formats.Extended
 
 - [Developing camera RAW](https://inexin.github.io/Egami/v1/articles/guides/camera-raw.html): A camera RAW file holds what the sensor recorded.
@@ -142,6 +148,8 @@ settings, safety limits and registered formats a call uses.
 - [Streaming MP4](https://inexin.github.io/Egami/v1/articles/guides/streaming-mp4.html): Flat MP4 needs its index (moov) before or after all of the media, so a writer must either seek back or hold the media somewhere until the end.
 - [Transcoding pipelines](https://inexin.github.io/Egami/v1/articles/guides/transcoding-pipelines.html): A service that turns uploaded videos into web renditions reads each upload once and writes several things from it.
 - [QuickTime movies](https://inexin.github.io/Egami/v1/articles/guides/quicktime.html): `MovFormat` writes QuickTime movies (Apple's QuickTime File Format), the .mov files that cameras, phones and editing applications make and read.
+- [MPEG transport streams](https://inexin.github.io/Egami/v1/articles/guides/mpeg-ts.html): `MpegTsFormat` reads MPEG transport streams (ITU-T H.222.0 | ISO/IEC 13818-1).
+- [HTTP Live Streaming](https://inexin.github.io/Egami/v1/articles/guides/hls.html): `HlsFormat` reads HTTP Live Streaming (HLS) presentations.
 - [Encoding video](https://inexin.github.io/Egami/v1/articles/guides/video-encoding.html): Egami.Video encodes VP8 and VP9 into WebM, Matroska and IVF (VP9 into MP4 too), with alpha in WebM and Matroska, and AV1 into WebM, Matroska, MP4, IVF, raw OBU and Annex B files.
 - [Video editing](https://inexin.github.io/Egami/v1/articles/guides/video-editing.html): Egami.Video's editing library, in `Egami.Video.Editing`, joins clips with transitions, draws clips over clips, keys out green screens, lays clips side by side and runs Egami operations on the result …
 - [Lossless archiving with FFV1](https://inexin.github.io/Egami/v1/articles/guides/lossless-archiving.html): FFV1 (RFC 9043) is the lossless video codec memory institutions archive with.
@@ -189,6 +197,7 @@ settings, safety limits and registered formats a call uses.
 - [Egami.Metafiles agent guide](https://inexin.github.io/Egami/v1/agents/Egami.Metafiles.md): the names, entry points, samples and common mistakes of Egami.Metafiles, as packed in its NuGet package as AGENTS.md.
 - [Egami.Svg agent guide](https://inexin.github.io/Egami/v1/agents/Egami.Svg.md): the names, entry points, samples and common mistakes of Egami.Svg, as packed in its NuGet package as AGENTS.md.
 - [Egami.SystemDrawing agent guide](https://inexin.github.io/Egami/v1/agents/Egami.SystemDrawing.md): the names, entry points, samples and common mistakes of Egami.SystemDrawing, as packed in its NuGet package as AGENTS.md.
+- [Egami.VectorFormats agent guide](https://inexin.github.io/Egami/v1/agents/Egami.VectorFormats.md): the names, entry points, samples and common mistakes of Egami.VectorFormats, as packed in its NuGet package as AGENTS.md.
 - [Egami.Video agent guide](https://inexin.github.io/Egami/v1/agents/Egami.Video.md): the names, entry points, samples and common mistakes of Egami.Video, as packed in its NuGet package as AGENTS.md.
 - [Egami.Video.Cli agent guide](https://inexin.github.io/Egami/v1/agents/Egami.Video.Cli.md): the names, entry points, samples and common mistakes of Egami.Video.Cli, as packed in its NuGet package as AGENTS.md.
 - [Egami.Video.Drawing agent guide](https://inexin.github.io/Egami/v1/agents/Egami.Video.Drawing.md): the names, entry points, samples and common mistakes of Egami.Video.Drawing, as packed in its NuGet package as AGENTS.md.

@@ -45,12 +45,14 @@ public sealed class RasterDecoder : IDisposable
     private long _appendedSinceWait;
     private long _neededSinceWait;
     private bool _disposed;
+    private TraceSession? _trace;
 
-    private RasterDecoder(RowSource source, FormatInfo format, EgamiContext context, ReaderOptions options, IDisposable? owned)
+    private RasterDecoder(RowSource source, FormatInfo format, EgamiContext context, ReaderOptions options, IDisposable? owned, TraceSession? trace)
     {
         _context = context;
         _options = options;
         _owned = owned;
+        _trace = trace;
         Initialize(source, format);
     }
 
@@ -108,6 +110,7 @@ public sealed class RasterDecoder : IDisposable
             Access = source.Access,
             WorkingBytes = source.WorkingBytes + _stage.WorkingBytes,
         };
+        _trace?.Header(format.Name, output.Width, output.Height);
     }
 
     /// <summary>
@@ -144,7 +147,7 @@ public sealed class RasterDecoder : IDisposable
 
     /// <summary>
     /// Gets the metadata read so far; see <see cref="IsMetadataComplete"/>. When the region or reduction changes the size, the
-    /// EXIF dimensions follow it and the EXIF thumbnail is dropped, as a crop or resize would.
+    /// EXIF dimensions and the geo-reference follow it and the EXIF thumbnail is dropped, as a crop or resize would.
     /// </summary>
     /// <exception cref="InvalidOperationException">An incremental decode has not received the header yet; see <see cref="HeaderRead"/>.</exception>
     public RasterMetadata Metadata
@@ -166,6 +169,7 @@ public sealed class RasterDecoder : IDisposable
                 {
                     ExifUpkeep.Dimensions(_upkept, _plan.Output);
                     ExifUpkeep.DropThumbnail(_upkept);
+                    GeoUpkeep.Apply(_upkept, StoredToOutput(source), new Size(source.StoredWidth, source.StoredHeight));
                 }
 
                 if (target is not null)
@@ -177,6 +181,24 @@ public sealed class RasterDecoder : IDisposable
 
             return _upkept;
         }
+    }
+
+    /// <summary>
+    /// Where the decode moves a stored pixel: the reader's scale picks every NativeScale-th pixel's block, the region keeps a
+    /// rectangle of those, and the box reduction averages Factor × Factor blocks of it.
+    /// </summary>
+    private SubjectMap StoredToOutput(RowSource source)
+    {
+        ReadPlan plan = _plan!;
+        long block = (long)plan.NativeScale * plan.Factor;
+        Size output = plan.Output;
+        return SubjectMap.Resize(
+            new Size(source.StoredWidth, source.StoredHeight),
+            (double)plan.Region.X * plan.NativeScale,
+            (double)plan.Region.Y * plan.NativeScale,
+            (double)output.Width * block,
+            (double)output.Height * block,
+            output);
     }
 
     /// <summary>
@@ -212,7 +234,7 @@ public sealed class RasterDecoder : IDisposable
     /// </example>
     public static RasterDecoder Open(Stream stream, EgamiContext? context = null, ReaderOptions? options = null)
     {
-        return Open(stream, context, options, owned: null);
+        return OpenTraced(stream, context, options, owned: null);
     }
 
     /// <summary>Opens an image file. See <see cref="Open(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -232,8 +254,21 @@ public sealed class RasterDecoder : IDisposable
     /// </example>
     public static RasterDecoder Open(string path, EgamiContext? context = null, ReaderOptions? options = null)
     {
-        FileStream stream = Raster.OpenRead(path);
-        return Open(stream, context, options, owned: stream);
+        TraceSession? trace = TraceSession.Start(Tracer.Decode, null, incremental: false);
+        FileStream stream;
+        try
+        {
+            stream = Raster.OpenRead(path);
+        }
+        catch (Exception e)
+        {
+            trace?.Fail(e);
+            trace?.End();
+            throw;
+        }
+
+        trace?.Watch(stream);
+        return OpenTraced(stream, context, options, owned: stream, trace);
     }
 
     /// <summary>Opens an image from bytes in memory. See <see cref="Open(Stream, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -251,7 +286,7 @@ public sealed class RasterDecoder : IDisposable
     public static RasterDecoder Open(ReadOnlyMemory<byte> data, EgamiContext? context = null, ReaderOptions? options = null)
     {
         MemoryStream stream = Raster.AsStream(data);
-        return Open(stream, context, options, owned: stream);
+        return OpenTraced(stream, context, options, owned: stream);
     }
 
     /// <summary>
@@ -273,7 +308,7 @@ public sealed class RasterDecoder : IDisposable
     /// </example>
     public static RasterDecoder Open(Stream stream, FormatInfo format, EgamiContext? context = null, ReaderOptions? options = null)
     {
-        return Open(stream, context, Raster.WithFormat(format, options), owned: null);
+        return OpenTraced(stream, context, Raster.WithFormat(format, options), owned: null);
     }
 
     /// <summary>Opens an image of a known format from bytes in memory. See <see cref="Open(Stream, FormatInfo, EgamiContext?, ReaderOptions?)"/>.</summary>
@@ -294,7 +329,7 @@ public sealed class RasterDecoder : IDisposable
     {
         ReaderOptions named = Raster.WithFormat(format, options);
         MemoryStream stream = Raster.AsStream(data);
-        return Open(stream, context, named, owned: stream);
+        return OpenTraced(stream, context, named, owned: stream);
     }
 
     /// <summary>
@@ -316,7 +351,9 @@ public sealed class RasterDecoder : IDisposable
     /// </example>
     public static RasterDecoder OpenIncremental(EgamiContext? context = null, ReaderOptions? options = null)
     {
-        return OpenIncrementalCore(context ?? EgamiContext.Default, options ?? ReaderOptions.Default, CancellationToken.None);
+        RasterDecoder decoder = OpenIncrementalCore(context ?? EgamiContext.Default, options ?? ReaderOptions.Default, CancellationToken.None);
+        decoder._trace = TraceSession.Start(Tracer.Decode, null, incremental: true);
+        return decoder;
     }
 
     /// <summary>
@@ -338,10 +375,21 @@ public sealed class RasterDecoder : IDisposable
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Streaming.cs" region="async"/>
     /// </example>
-    public static async Task<RasterDecoder> OpenAsync(Stream stream, EgamiContext? context = null, ReaderOptions? options = null, CancellationToken cancellationToken = default)
+    public static Task<RasterDecoder> OpenAsync(Stream stream, EgamiContext? context = null, ReaderOptions? options = null, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(stream);
+        if (stream is null)
+        {
+            return Task.FromException<RasterDecoder>(new ArgumentNullException(nameof(stream)));
+        }
+
+        return OpenAsyncCore(stream, context, options, TraceSession.Start(Tracer.Decode, null, incremental: false), cancellationToken);
+    }
+
+    /// <summary>Opens an image from a stream read asynchronously, in the session <paramref name="trace"/> or in none.</summary>
+    internal static async Task<RasterDecoder> OpenAsyncCore(Stream stream, EgamiContext? context, ReaderOptions? options, TraceSession? trace, CancellationToken cancellationToken)
+    {
         RasterDecoder decoder = OpenIncrementalCore(context ?? EgamiContext.Default, options ?? ReaderOptions.Default, cancellationToken);
+        decoder._trace = trace;
         try
         {
             decoder.Attach(stream);
@@ -351,8 +399,9 @@ public sealed class RasterDecoder : IDisposable
 
             return decoder;
         }
-        catch
+        catch (Exception e)
         {
+            trace?.Fail(e);
             decoder.Dispose();
             throw;
         }
@@ -487,7 +536,16 @@ public sealed class RasterDecoder : IDisposable
             return false;
         }
 
-        int read = await stream.ReadAsync(buffer.AsMemory(0, FeedBytes), cancellationToken).ConfigureAwait(false);
+        int read;
+        try
+        {
+            read = await stream.ReadAsync(buffer.AsMemory(0, FeedBytes), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+
         if (read == 0)
         {
             _feed = null;
@@ -629,6 +687,19 @@ public sealed class RasterDecoder : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         AppendBuffer append = _append ?? throw new InvalidOperationException("Only a decoder from OpenIncremental takes appended bytes.");
+        _trace?.AddBytes(data.Length);
+        try
+        {
+            AppendCore(append, data);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private void AppendCore(AppendBuffer append, ReadOnlySpan<byte> data)
+    {
         int capacity = append.Capacity;
         append.Append(data);
         if (append.Capacity > capacity)
@@ -660,7 +731,14 @@ public sealed class RasterDecoder : IDisposable
         _waiting = false;
         _appendedSinceWait = 0;
         _neededSinceWait = 0;
-        TryOpen();
+        try
+        {
+            TryOpen();
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
 
     /// <summary>
@@ -672,6 +750,19 @@ public sealed class RasterDecoder : IDisposable
     /// <exception cref="ArgumentException"><paramref name="band"/> is not <see cref="Info"/>'s width.</exception>
     /// <exception cref="ObjectDisposedException">The decoder has been disposed.</exception>
     public int ReadRows<TPixel>(Raster<TPixel> band)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        try
+        {
+            return ReadRowsCore(band);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private int ReadRowsCore<TPixel>(Raster<TPixel> band)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         ArgumentNullException.ThrowIfNull(band);
@@ -713,6 +804,18 @@ public sealed class RasterDecoder : IDisposable
     /// <exception cref="ObjectDisposedException">The decoder has been disposed.</exception>
     public int SkipRows(int count)
     {
+        try
+        {
+            return SkipRowsCore(count);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private int SkipRowsCore(int count)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         int skipped = 0;
         Run(() =>
@@ -734,6 +837,18 @@ public sealed class RasterDecoder : IDisposable
     /// <returns><see langword="true"/> if there is another frame; <see langword="false"/> after the last.</returns>
     /// <exception cref="ObjectDisposedException">The decoder has been disposed.</exception>
     public bool NextFrame()
+    {
+        try
+        {
+            return NextFrameCore();
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private bool NextFrameCore()
     {
         // A move that ReadFrame started and had to wait on is finished first, and is the move asked for.
         bool pending = _advancing;
@@ -761,6 +876,19 @@ public sealed class RasterDecoder : IDisposable
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Streaming.cs" region="frames"/>
     /// </example>
     public FrameMetadata? ReadFrame<TPixel>(Raster<TPixel> target)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        try
+        {
+            return ReadFrameCore(target);
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private FrameMetadata? ReadFrameCore<TPixel>(Raster<TPixel> target)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -799,6 +927,19 @@ public sealed class RasterDecoder : IDisposable
     /// <exception cref="LimitExceededException">The raster would break <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <exception cref="ObjectDisposedException">The decoder has been disposed.</exception>
     public Raster<TPixel>? ReadFrame<TPixel>()
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        try
+        {
+            return ReadNewFrameCore<TPixel>();
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private Raster<TPixel>? ReadNewFrameCore<TPixel>()
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         if (_source is null)
@@ -868,9 +1009,16 @@ public sealed class RasterDecoder : IDisposable
 
         CheckSize(target, nameof(target));
         RowStage stage = new(new PreviewSource(source), _plan!);
-        for (int y = 0; y < target.Height; y++)
+        try
         {
-            stage.Read(target.Row(y));
+            for (int y = 0; y < target.Height; y++)
+            {
+                stage.Read(target.Row(y));
+            }
+        }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
         }
 
         return true;
@@ -882,6 +1030,14 @@ public sealed class RasterDecoder : IDisposable
         if (!_disposed)
         {
             _disposed = true;
+            if (_trace is TraceSession trace)
+            {
+                // Before the file closes: its position counts the bytes read.
+                _trace = null;
+                trace.AddRows(_stage?.Row ?? 0);
+                trace.End();
+            }
+
             RasterMetadata? warnings = Quiet ? null : _warnings;
             _source?.Dispose();
             _input?.Dispose();
@@ -904,8 +1060,29 @@ public sealed class RasterDecoder : IDisposable
         }
     }
 
-    // Opens a decoder over the stream, disposing `owned` with it.
-    internal static RasterDecoder Open(Stream stream, EgamiContext? context, ReaderOptions? options, IDisposable? owned)
+    // Opens a decoder for the caller, in a session of its own when somebody listens.
+    private static RasterDecoder OpenTraced(Stream stream, EgamiContext? context, ReaderOptions? options, IDisposable? owned, TraceSession? trace = null)
+    {
+        trace ??= TraceSession.Start(Tracer.Decode, stream, incremental: false);
+        if (trace is null)
+        {
+            return Open(stream, context, options, owned);
+        }
+
+        try
+        {
+            return Open(stream, context, options, owned, trace);
+        }
+        catch (Exception e)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
+    }
+
+    // Opens a decoder over the stream, disposing `owned` with it. Calls inside Egami use this one, which starts no session.
+    internal static RasterDecoder Open(Stream stream, EgamiContext? context, ReaderOptions? options, IDisposable? owned, TraceSession? trace = null)
     {
         try
         {
@@ -914,7 +1091,7 @@ public sealed class RasterDecoder : IDisposable
             (RowSource source, FormatInfo format) = FormatPipeline.OpenSource(stream, context, options, CancellationToken.None);
             try
             {
-                return new RasterDecoder(source, format, context, options, owned);
+                return new RasterDecoder(source, format, context, options, owned, trace);
             }
             catch
             {
@@ -1032,14 +1209,31 @@ public sealed class RasterDecoder : IDisposable
             _neededSinceWait = Math.Max(1, ((_incremental?.Position ?? 0) - before) / 2);
             return false;
         }
+        catch (Exception e) when (Fail(e))
+        {
+            throw;
+        }
     }
+
+    /// <summary>Marks the session's activity failed; returns <see langword="false"/>, for an exception filter.</summary>
+    private bool Fail(Exception exception) => _trace is TraceSession trace && trace.Fail(exception);
 
     /// <summary>Finishes the current frame and moves to the next; an incremental decode may resume it after more bytes.</summary>
     private void Advance()
     {
         _advancing = true;
+        _trace?.FrameEnded();
         _source!.EndFrame();
         _frame = _source.NextFrame();
+        if (_trace is TraceSession trace)
+        {
+            trace.AddRows(_stage!.Row);
+            if (_frame is not null)
+            {
+                trace.FrameStarted();
+            }
+        }
+
         _stage!.Reset();
         _advancing = false;
     }
@@ -1102,6 +1296,7 @@ public sealed class RasterDecoder : IDisposable
     {
         if (_stage!.Remaining == 0)
         {
+            _trace?.FrameEnded();
             _source!.EndFrame();
         }
     }
@@ -1113,6 +1308,10 @@ public sealed class RasterDecoder : IDisposable
         {
             _frame = _source!.NextFrame();
             _started = true;
+            if (_frame is not null)
+            {
+                _trace?.FrameStarted();
+            }
         }
     }
 

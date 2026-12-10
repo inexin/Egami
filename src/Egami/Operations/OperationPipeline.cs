@@ -94,9 +94,15 @@ internal static class OperationPipeline
                 bool sameSize = size.Width == current.Width && size.Height == current.Height;
                 bool mayWriteCurrent = inPlace || ownsCurrent;
                 PixelPlane<TPixel> destination = sameSize && mayWriteCurrent && !NeedsNewPlane(plan.Steps[i], size) ? current : Allocate<TPixel>(size, memory);
+                long[]? ticks = TicksOf(plan);
+                long started = ticks is null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
                     plan.Steps[i].Run(new OperationInput<TPixel>(current, destination, context, frameIndex, cancellationToken) { Memory = memory });
+                    if (ticks is not null)
+                    {
+                        ticks[i] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+                    }
                 }
                 catch
                 {
@@ -131,6 +137,46 @@ internal static class OperationPipeline
             }
 
             throw;
+        }
+    }
+
+    // The chain whose steps are being timed on this thread, and their ticks. Thread-static rather than a field of Plan, so a
+    // chain nobody listens to allocates nothing more; a chain runs its steps on the thread that called it.
+    [ThreadStatic]
+    private static Plan? t_timedPlan;
+
+    [ThreadStatic]
+    private static long[]? t_timedTicks;
+
+    /// <summary>
+    /// Times each step of <paramref name="plan"/> into <paramref name="ticks"/> (<see cref="System.Diagnostics.Stopwatch"/> ticks,
+    /// summed over every frame) until disposed; with <paramref name="ticks"/> <see langword="null"/>, does nothing.
+    /// </summary>
+    internal static StepTiming TimeSteps(Plan plan, long[]? ticks)
+    {
+        if (ticks is null)
+        {
+            return default;
+        }
+
+        StepTiming previous = new(t_timedPlan, t_timedTicks, restore: true);
+        t_timedPlan = plan;
+        t_timedTicks = ticks;
+        return previous;
+    }
+
+    private static long[]? TicksOf(Plan plan) => t_timedTicks is not null && ReferenceEquals(t_timedPlan, plan) ? t_timedTicks : null;
+
+    /// <summary>Puts back the chain timed before, when disposed.</summary>
+    internal readonly struct StepTiming(Plan? plan, long[]? ticks, bool restore) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (restore)
+            {
+                t_timedPlan = plan;
+                t_timedTicks = ticks;
+            }
         }
     }
 
@@ -239,7 +285,13 @@ internal static class OperationPipeline
                 continue;
             }
 
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             frames = ((Animation.IFrameStep)plan.Steps[to]).Apply(frames, metadata, context, memory, cancellationToken);
+            if (TicksOf(plan) is long[] ticks)
+            {
+                ticks[to] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            }
+
             from = to + 1;
         }
     }
@@ -296,7 +348,13 @@ internal static class OperationPipeline
         {
             int index = Pending;
             IMeasuredStep measured = (IMeasuredStep)Steps[index];
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             ((List<IRasterOperation>)Steps)[index] = measured.Measure(frames, context, cancellationToken);
+            if (TicksOf(this) is long[] ticks)
+            {
+                ticks[index] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            }
+
             ComputeSizes(index);
             long largest = 0;
             for (int i = index; i < Pending; i++)
@@ -317,8 +375,10 @@ internal static class OperationPipeline
         }
 
         /// <summary>
-        /// Applies each step's metadata changes (EXIF orientation, dimensions, thumbnail, density, gain map) in order. A gain map
-        /// follows geometry steps and is dropped by any step that changes pixel values, reported as Operation.GainMapDropped.
+        /// Applies each step's metadata changes (EXIF orientation, dimensions, thumbnail, density, gain map, geo-reference) in
+        /// order. A gain map follows geometry steps and is dropped by any step that changes pixel values, reported as
+        /// Operation.GainMapDropped. A geo-reference follows steps that keep the pixel grid's axes and is dropped by any other
+        /// geometry step, reported as Operation.GeoReferenceDropped.
         /// </summary>
         internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null)
         {
@@ -328,6 +388,7 @@ internal static class OperationPipeline
             }
 
             Colors.GainMap? gainMap = metadata.GainMap;
+            GeoReference? geo = metadata.GeoReference;
             for (int i = 0; i < Steps.Count; i++)
             {
                 if (Steps[i] is Color.IUpdatesColor color)
@@ -358,6 +419,13 @@ internal static class OperationPipeline
             {
                 DiagnosticReporter? diagnostics = null;
                 context.Emit(ref diagnostics, DiagnosticLevel.Warning, "Operation.GainMapDropped", $"A step changed pixel values or moved them in a way the gain map cannot follow; the gain map was dropped, so the image saves as SDR only.");
+                diagnostics?.Complete();
+            }
+
+            if (geo is not null && metadata.GeoReference is null && context is not null)
+            {
+                DiagnosticReporter? diagnostics = null;
+                context.Emit(ref diagnostics, DiagnosticLevel.Warning, "Operation.GeoReferenceDropped", $"A step moved pixels in a way the geo-reference cannot follow (a turn by other than a quarter, a skew, a perspective transform, a warp or a custom step that changes the size); the geo-reference was dropped, so the image no longer says where it lies on the Earth.");
                 diagnostics?.Complete();
             }
         }

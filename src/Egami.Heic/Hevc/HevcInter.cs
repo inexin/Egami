@@ -77,6 +77,18 @@ internal sealed class HevcInter
     internal void Predict(HevcPicture picture, HevcSliceRefs refs, HevcSliceHeader slice, int xPb, int yPb, int nPbW, int nPbH,
         int predFlags, int refIdx0, int refIdx1, int mv0, int mv1)
     {
+        // With frame threads the references may still be decoding: wait for the rows the vectors reach, with the 8-tap
+        // filter's four rows below (chroma's filters reach less far) and a margin.
+        if ((predFlags & 1) != 0)
+        {
+            refs.Lists[0][refIdx0].Picture.WaitRows(yPb + nPbH + ((mv0 >> 16) >> 2) + 8);
+        }
+
+        if ((predFlags & 2) != 0)
+        {
+            refs.Lists[1][refIdx1].Picture.WaitRows(yPb + nPbH + ((mv1 >> 16) >> 2) + 8);
+        }
+
         HevcSps sps = picture.Sps;
         bool weighted = slice.Weights is not null
             && (slice.SliceType == HevcSliceHeader.P ? picture.Pps.WeightedPred : picture.Pps.WeightedBipred);

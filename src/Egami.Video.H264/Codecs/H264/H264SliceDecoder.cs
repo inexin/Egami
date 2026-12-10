@@ -72,6 +72,7 @@ internal sealed partial class H264SliceDecoder
 
     // The macroblock being decoded.
     private int _mbAddr;
+    private int _partialMb;
     private int _mbX;
     private int _mbY;
 
@@ -161,11 +162,50 @@ internal sealed partial class H264SliceDecoder
         if (h.Mbaff)
         {
             StartMbaff(pic, mb, list0, list1, implicitWeights);
-            DecodeMbaffSlice(h, padded, length);
-            return;
         }
 
-        int mbAddr = h.FirstMb;
+        _partialMb = -1;
+        try
+        {
+            if (h.Mbaff)
+            {
+                DecodeMbaffSlice(h, padded, length);
+            }
+            else
+            {
+                DecodeSliceData(h, padded, length, h.FirstMb);
+            }
+        }
+        catch (CorruptDataException) when (_partialMb >= 0)
+        {
+            // The macroblock that broke was marked as decoded before its samples were written: it counts as missing, so it is
+            // filled from the frame before like the rest, not left with whatever the buffer held. In an MBAFF slice its pair
+            // does, as a field macroblock writes rows of both.
+            if (h.Mbaff)
+            {
+                int top = RasterOf(_partialMb & ~1);
+                UnmarkPartial(_real, top);
+                UnmarkPartial(_real, top + _sps.WidthInMbs);
+            }
+            else
+            {
+                UnmarkPartial(_mb, _partialMb);
+            }
+
+            throw;
+        }
+    }
+
+    private void UnmarkPartial(H264MbState state, int mb)
+    {
+        if (state.Slice[mb] == _slice)
+        {
+            state.Slice[mb] = -1;
+        }
+    }
+
+    private void DecodeSliceData(H264SliceHeader h, byte[] padded, int length, int mbAddr)
+    {
         if (_cabac)
         {
             InitContexts();
@@ -173,6 +213,7 @@ internal sealed partial class H264SliceDecoder
             while (true)
             {
                 CheckAddress(mbAddr);
+                _partialMb = mbAddr;
                 bool skip = !h.IsI && DecodeSkipFlag(mbAddr);
                 if (skip)
                 {
@@ -182,6 +223,8 @@ internal sealed partial class H264SliceDecoder
                 {
                     DecodeMacroblock(mbAddr);
                 }
+
+                _partialMb = -1;
 
                 if (_engine.Overrun)
                 {
@@ -208,7 +251,9 @@ internal sealed partial class H264SliceDecoder
                     for (int i = 0; i < run; i++)
                     {
                         CheckAddress(mbAddr);
+                        _partialMb = mbAddr;
                         DecodeSkip(mbAddr);
+                        _partialMb = -1;
                         mbAddr++;
                     }
 
@@ -219,7 +264,9 @@ internal sealed partial class H264SliceDecoder
                 }
 
                 CheckAddress(mbAddr);
+                _partialMb = mbAddr;
                 DecodeMacroblock(mbAddr);
+                _partialMb = -1;
                 if (_bits.Overrun)
                 {
                     throw H264Errors.Corrupt("A CAVLC slice runs past its data.");
@@ -839,7 +886,8 @@ internal sealed partial class H264SliceDecoder
         int luma = _pic.Origin + (_mbY * 16 * _pic.Stride) + (_mbX * 16);
         if (_cabac)
         {
-            CabacEngine.RawReader raw = new(_engine.Data, _engine.Position);
+            // A broken slice can end inside the samples: past its data they are zeros, not what the reused buffer held.
+            CabacEngine.RawReader raw = new(_engine.Data, _engine.Position, _engine.End);
             ReadPcmSamples(raw.Read, luma);
             _engine.Start(_engine.Data, raw.BytePosition, _engine.End);
         }

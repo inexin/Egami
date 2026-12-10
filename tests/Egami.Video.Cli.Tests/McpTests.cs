@@ -20,6 +20,8 @@ public sealed class McpTests : IAsyncDisposable
 
     private static readonly string[] CutClip = ["cut.webm"];
 
+    private static readonly string[] MasterPlaylist = ["master/master.m3u8"];
+
     private readonly Tool _tool = new();
 
     private readonly List<IAsyncDisposable> _servers = [];
@@ -43,7 +45,7 @@ public sealed class McpTests : IAsyncDisposable
         IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: Token);
         string[] expected =
         [
-            "info", "remux", "trim", "concat", "segment", "timestamps", "extract", "embed", "metadata",
+            "info", "remux", "trim", "concat", "segment", "hls", "timestamps", "extract", "embed", "metadata",
             "subs_convert", "subs_shift", "subs_sync", "subs_extract", "subs_embed", "subs_burn", "frames", "encode", "run",
             "thumbnail", "scenes", "analyze", "waveform", "spectrum", "generate", "sheet", "animate", "hash", "compare", "verify", "audio",
             "join", "fade", "overlay", "pip", "stack", "speed", "reverse", "loop", "freeze", "slideshow", "stabilize", "edit", "formats", "hwprobe",
@@ -73,6 +75,22 @@ public sealed class McpTests : IAsyncDisposable
         ToolRun run = _tool.Run("info", clip, "--json");
         using JsonDocument cli = JsonDocument.Parse(run.Text);
         Assert.True(JsonElement.DeepEquals(cli.RootElement, output));
+    }
+
+    [Fact]
+    public async Task InfoTakesTheHlsVariant()
+    {
+        foreach (string file in Directory.GetFiles(Path.Combine(Tool.Corpus, "hls", "master"), "*", SearchOption.AllDirectories))
+        {
+            _tool.Copy(Path.GetRelativePath(Tool.Corpus, file), Path.GetRelativePath(Path.Combine(Tool.Corpus, "hls"), file));
+        }
+
+        McpClient client = await Connect();
+        CallToolResult result = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = MasterPlaylist, ["variant"] = "1" }, cancellationToken: Token);
+        Assert.False(result.IsError, Text(result));
+        JsonElement file0 = result.StructuredContent!.Value.GetProperty("output").GetProperty("files")[0];
+        Assert.Equal("HLS", file0.GetProperty("format").GetString());
+        Assert.Equal(135359, file0.GetProperty("bitRate").GetInt64());
     }
 
     [Fact]

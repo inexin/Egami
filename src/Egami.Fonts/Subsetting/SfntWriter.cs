@@ -212,25 +212,44 @@ internal static class SfntWriter
             }
         }
 
+        // A string several records hold is stored once, at the first one's offset.
         var w = new ByteWriter();
         w.U16(0);
         w.U16(records.Count);
         w.U16(6 + (records.Count * 12));
+        var at = new int[records.Count];
         int offset = 0;
-        foreach ((int id, byte[] text) in records)
+        for (int r = 0; r < records.Count; r++)
         {
+            (int id, byte[] text) = records[r];
+            at[r] = offset;
+            for (int earlier = 0; earlier < r; earlier++)
+            {
+                if (at[earlier] >= 0 && records[earlier].Text.AsSpan().SequenceEqual(text))
+                {
+                    at[r] = -1 - at[earlier];
+                    break;
+                }
+            }
+
             w.U16(3);
             w.U16(1);
             w.U16(0x409);
             w.U16(id);
             w.U16(text.Length);
-            w.U16(offset);
-            offset += text.Length;
+            w.U16(at[r] >= 0 ? at[r] : -1 - at[r]);
+            if (at[r] >= 0)
+            {
+                offset += text.Length;
+            }
         }
 
-        foreach ((_, byte[] text) in records)
+        for (int r = 0; r < records.Count; r++)
         {
-            w.Bytes(text);
+            if (at[r] >= 0)
+            {
+                w.Bytes(records[r].Text);
+            }
         }
 
         return w.ToArray();

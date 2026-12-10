@@ -251,7 +251,13 @@ without alpha, at 8 to 16 bits. Every frame equals FFmpeg's sample for sample.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-ffv1)]
 
-Slices decode in parallel up to `EgamiContext.MaxParallelism`, with the same frame at any thread count.
+Slices decode in parallel up to `EgamiContext.MaxParallelism`, with the same frame at any thread count. Where a version 3 file's
+frames have fewer slices than there are threads, its keyframes also decode several at once, each with its slices in parallel
+on the threads left: an all-keyframe 1080p file with four slices decodes about 16 times as fast on 24 threads as on one. A
+frame then comes out a few packets after it was sent, or at `Flush`, and damaged slices and broken frames are reported,
+skipped or concealed in stream order, as on one thread. A non-keyframe waits for the frames before it, as it needs their
+states. `VideoDecoderOptions.LowDelay` or a `MaxFramesInFlight` of 1 decodes each frame in `Send`; up to 16 frames, about
+200 MB of them, are in flight otherwise.
 
 `Ffv1Codec.Verify` checks a file's fixity without decoding pictures: the configuration record's CRC and every slice's, far faster
 than a decode. The `Ffv1VerifyResult` says how many frames and slices it checked and lists each `Ffv1VerifyError`; a version 0 or 1
@@ -359,11 +365,32 @@ way (in `MediaContext.TempDirectory` when it is set), deleted after. The caller 
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoAnalysis.cs#analysis-stream)]
 
+## Decoding on several threads
+
+Where `EgamiContext.MaxParallelism` is above 1 (the processor count unless you set it), the H.264, HEVC, VP8, VP9, AV1 and FFV1
+decoders use frame threads: they decode several frames at once on worker threads, each frame waiting only for the rows of its
+reference frames it reads, and still split each frame's slices, tiles or rows over the threads left. The frames are the same,
+bit for bit, at any number of threads. On a 24-thread PC 1080p decodes about 4 to 7 times faster than on one thread (FFV1 12 to 15 times)
+([Benchmarks](../benchmarks.md#video-decoding-on-several-threads) has the numbers); single-tile VP9 and AV1 gain less, as each
+frame's parse runs on the calling thread.
+
+- **Memory.** Up to 16 frames are in flight, fewer at large sizes, so the extra frame buffers stay near 200 MB; with each
+  decoder's own working memory, 1080p takes about 100 MB to 1 GB more at peak than on one thread, the most for HEVC and tiled
+  AV1. `VideoDecoderOptions.MaxFramesInFlight` caps the frames in flight, and with them the memory.
+- **Latency.** A frame comes out a few packets after it was sent. `VideoReader` handles this; with an `IVideoDecoder`, call
+  `Flush` after the last packet to get the frames still decoding. `VideoDecoderOptions.LowDelay` decodes each frame before
+  `Send` returns, for real-time playback and streaming, with threads used only inside a frame.
+- **Errors.** Damage a worker finds is reported, raised, skipped or concealed in stream order, as on one thread: the frames
+  before it come out first, and the same frames come out in `Skip` and `Conceal` mode at any thread count.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-threads)]
+
 ## Limits and warnings
 
 A `MediaContext` holds the containers and codecs, the Egami context (memory, threads, safety limits), the `MediaLimits` for
 files from outside (packet, header and index sizes, tracks, nesting) and a handler for `MediaWarning`s: what a reader
-recovered from. VP9 decodes tile columns and loop filter rows on up to `MaxParallelism` threads.
+recovered from. VP9 decodes several frames at once on up to `MaxParallelism` threads, and tile columns and loop filter rows within each;
+`VideoDecoderOptions.LowDelay` or a `MaxFramesInFlight` of 1 keeps it to one frame at a time.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-limits)]
 
@@ -371,7 +398,9 @@ recovered from. VP9 decodes tile columns and loop filter rows on up to `MaxParal
 
 `Mp4Format` reads .mp4, .m4v, .m4a and .mov files, flat or fragmented (CMAF and DASH segments, phone recordings), and writes
 ISO MP4; a .mov output is written as QuickTime by `MovFormat` (see [QuickTime movies](quicktime.md)). Every track is read: AV1, VP9, VP8, Motion JPEG, Opus, FLAC, PCM and mov_text with their settings, and H.264, HEVC,
-AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index.
+AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index. Writing
+also takes MPEG-1 and MPEG-2 video (mp4v), AC-3 and E-AC-3, and H.264 and HEVC in Annex B form, which it makes length-prefixed
+with an avcC or hvcC record (see [MPEG transport streams](mpeg-ts.md#copying-into-mp4-quicktime-and-matroska)).
 
 - Edit lists are applied, as FFmpeg shows them: a delayed track starts later, and packets before the start are marked
   `EncodedPacket.IsDiscardable` (the reader decodes them and drops their frames). `new Mp4Format { IgnoreEditLists = true }`
@@ -398,7 +427,9 @@ before the one before it), `metadata-dropped`, and for fragmented files `mp4-fra
 ## Containers
 
 Each container is a `ContainerFormat`: `MatroskaFormat` (WebM and Matroska), `Mp4Format` (MP4, and reading QuickTime), `MovFormat` (writing QuickTime), `AviFormat`,
-`IvfFormat`, `Y4mFormat`, `Av1ObuFormat` and `Av1AnnexBFormat` for raw AV1, and for audio `WavFormat` and `FlacFormat`.
+`IvfFormat`, `Y4mFormat`, `Av1ObuFormat` and `Av1AnnexBFormat` for raw AV1, `MpegTsFormat` (reading MPEG transport streams; see
+[MPEG transport streams](mpeg-ts.md)), `HlsFormat` (reading HLS playlists and their segments; see
+[HTTP Live Streaming](hls.md)), and for audio `WavFormat` and `FlacFormat`.
 `RawVideo` reads and writes headerless frames in a layout you give.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-containers)]

@@ -213,6 +213,12 @@ internal static class Vp9ConvolveSimd
             return;
         }
 
+        if (w >= 32 && Avx512)
+        {
+            HorizontalPairs512(ref s0, srcStride, ref d0, dstStride, taps, w, h);
+            return;
+        }
+
         for (int y = 0; y < h; y++)
         {
             ref byte s = ref Unsafe.Add(ref s0, y * srcStride);
@@ -225,6 +231,63 @@ internal static class Vp9ConvolveSimd
             }
         }
     }
+
+    /// <summary>
+    /// <see cref="HorizontalPairs"/> 32 outputs at a time for blocks 32 or more wide (a multiple of 16): each 128-bit lane holds
+    /// the 16 pixels for eight outputs, and a qword permute joins the four lanes' packed results.
+    /// </summary>
+    private static void HorizontalPairs512(ref byte s0, int srcStride, ref byte d0, int dstStride, ReadOnlySpan<short> taps, int w, int h)
+    {
+        Vector512<sbyte> k01 = Vector512.Create((ushort)((byte)taps[0] | ((byte)taps[1] << 8))).AsSByte();
+        Vector512<sbyte> k23 = Vector512.Create((ushort)((byte)taps[2] | ((byte)taps[3] << 8))).AsSByte();
+        Vector512<sbyte> k45 = Vector512.Create((ushort)((byte)taps[4] | ((byte)taps[5] << 8))).AsSByte();
+        Vector512<sbyte> k67 = Vector512.Create((ushort)((byte)taps[6] | ((byte)taps[7] << 8))).AsSByte();
+        Vector512<byte> m01 = Vector512.Create(Vector128.Create((byte)0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8));
+        Vector512<byte> m23 = m01 + Vector512.Create((byte)2), m45 = m01 + Vector512.Create((byte)4), m67 = m01 + Vector512.Create((byte)6);
+        Vector512<ulong> order = Vector512.Create(0ul, 2, 4, 6, 1, 3, 5, 7);
+        Vector256<sbyte> n01 = k01.GetLower(), n23 = k23.GetLower(), n45 = k45.GetLower(), n67 = k67.GetLower();
+        Vector256<byte> l01 = m01.GetLower(), l23 = m23.GetLower(), l45 = m45.GetLower(), l67 = m67.GetLower();
+        for (int y = 0; y < h; y++)
+        {
+            ref byte s = ref Unsafe.Add(ref s0, y * srcStride);
+            ref byte d = ref Unsafe.Add(ref d0, y * dstStride);
+            int x = 0;
+            for (; x + 32 <= w; x += 32)
+            {
+                ref byte p = ref Unsafe.Add(ref s, x);
+                Vector512<byte> source = Vector512.Create(
+                    Vector256.Create(Vector128.LoadUnsafe(ref p), Vector128.LoadUnsafe(ref Unsafe.Add(ref p, 8))),
+                    Vector256.Create(Vector128.LoadUnsafe(ref Unsafe.Add(ref p, 16)), Vector128.LoadUnsafe(ref Unsafe.Add(ref p, 24))));
+                Vector512<short> sum = Vector512.Create((short)Bias)
+                    + Avx512BW.MultiplyAddAdjacent(Avx512BW.Shuffle(source, m01), k01)
+                    + Avx512BW.MultiplyAddAdjacent(Avx512BW.Shuffle(source, m23), k23)
+                    + Avx512BW.MultiplyAddAdjacent(Avx512BW.Shuffle(source, m45), k45)
+                    + Avx512BW.MultiplyAddAdjacent(Avx512BW.Shuffle(source, m67), k67);
+                Pack512(sum, order).StoreUnsafe(ref Unsafe.Add(ref d, x));
+            }
+
+            if (x < w)
+            {
+                ref byte p = ref Unsafe.Add(ref s, x);
+                Vector256<byte> source = Vector256.Create(Vector128.LoadUnsafe(ref p), Vector128.LoadUnsafe(ref Unsafe.Add(ref p, 8)));
+                Pairs(source, l01, l23, l45, l67, n01, n23, n45, n67).StoreUnsafe(ref Unsafe.Add(ref d, x));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The biased sums of four 128-bit lanes to 32 bytes, as <see cref="PackHalves"/> does for two: the pack works within each
+    /// lane, so <paramref name="order"/> picks each lane's packed qword in output order.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<byte> Pack512(Vector512<short> sum, Vector512<ulong> order)
+    {
+        Vector512<short> value = Vector512.ShiftRightLogical(sum.AsUInt16(), 7).AsInt16() - Vector512.Create((short)128);
+        Vector512<byte> bytes = Avx512BW.PackUnsignedSaturate(value, value);
+        return Avx512F.PermuteVar8x64(bytes.AsUInt64(), order).GetLower().AsByte();
+    }
+
+    private static bool Avx512 => Avx512BW.IsSupported && Vector512.IsHardwareAccelerated;
 
     /// <summary>Filters the 8 outputs of each 128-bit half of <paramref name="source"/> (16 pixels from 3 left of the first).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -379,7 +442,41 @@ internal static class Vp9ConvolveSimd
             return;
         }
 
-        for (int x = 0; x < w; x += 16)
+        int x0 = 0;
+        if (w >= 32 && Avx512)
+        {
+            // Thirty-two columns: the in-lane unpacks put columns 0-7, 16-23, 8-15 and 24-31 in the four 128-bit lanes.
+            Vector512<sbyte> j01 = Vector512.Create(k01, k01), j23 = Vector512.Create(k23, k23), j45 = Vector512.Create(k45, k45),
+                j67 = Vector512.Create(k67, k67);
+            Vector512<ulong> order = Vector512.Create(0ul, 4, 2, 6, 1, 3, 5, 7);
+            for (; x0 + 32 <= w; x0 += 32)
+            {
+                ref byte s = ref Unsafe.Add(ref s0, x0);
+                ref byte d = ref Unsafe.Add(ref d0, x0);
+                Vector256<byte> previous = Vector256.LoadUnsafe(ref s);
+                Vector512<byte> q0 = default, q1 = default, q2 = default, q3 = default, q4 = default, q5 = default;
+                for (int k = 1; k < 7; k++)
+                {
+                    Vector256<byte> row = Vector256.LoadUnsafe(ref Unsafe.Add(ref s, k * srcStride));
+                    Vector512<byte> pair = Vector512.Create(Avx2.UnpackLow(previous, row), Avx2.UnpackHigh(previous, row));
+                    (q0, q1, q2, q3, q4, q5) = (q1, q2, q3, q4, q5, pair);
+                    previous = row;
+                }
+
+                for (int y = 0; y < h; y++)
+                {
+                    Vector256<byte> row = Vector256.LoadUnsafe(ref Unsafe.Add(ref s, (y + 7) * srcStride));
+                    Vector512<byte> q6 = Vector512.Create(Avx2.UnpackLow(previous, row), Avx2.UnpackHigh(previous, row));
+                    Vector512<short> sum = Vector512.Create((short)Bias) + Avx512BW.MultiplyAddAdjacent(q0, j01)
+                        + Avx512BW.MultiplyAddAdjacent(q2, j23) + Avx512BW.MultiplyAddAdjacent(q4, j45) + Avx512BW.MultiplyAddAdjacent(q6, j67);
+                    Pack512(sum, order).StoreUnsafe(ref Unsafe.Add(ref d, y * dstStride));
+                    (q0, q1, q2, q3, q4, q5) = (q1, q2, q3, q4, q5, q6);
+                    previous = row;
+                }
+            }
+        }
+
+        for (int x = x0; x < w; x += 16)
         {
             // Sixteen columns: the low eight pairs in one 128-bit half, the high eight in the other.
             ref byte s = ref Unsafe.Add(ref s0, x);

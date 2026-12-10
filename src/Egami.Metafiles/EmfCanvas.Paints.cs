@@ -16,6 +16,9 @@ public sealed partial class EmfCanvas
 
     private readonly Dictionary<(Raster Image, float Opacity), byte[]> _textures = [];
 
+    /// <summary>The GDI+ hatch each 8 by 8 picture tile matched, or null when it is no hatch, found once per picture.</summary>
+    private readonly Dictionary<Picture, (int Style, Rgba8 Fore, Rgba8 Back)?> _hatches = [];
+
     /// <summary>
     /// A paint EMF+ draws with a brush object: the brush, the GDI+ interpolation mode it needs (textures), and the Gouraud
     /// triangles of GDI's EMR_GRADIENTFILL when GDI can draw it exactly too.
@@ -347,6 +350,12 @@ public sealed partial class EmfCanvas
     private bool TryPicture(PicturePaint paint, float opacity, out BrushPlan? plan, out string? reason)
     {
         Matrix3x2 m = paint.LocalMatrix * Matrix;
+        if (TryHatch(paint, m, opacity, out plan))
+        {
+            reason = null;
+            return true;
+        }
+
         RectF tile = paint.Tile;
         float sx = new Vector2(m.M11, m.M12).Length(), sy = new Vector2(m.M21, m.M22).Length();
         int w = (int)Math.Clamp(Math.Ceiling(tile.Width * (double)sx), 1, 4096), h = (int)Math.Clamp(Math.Ceiling(tile.Height * (double)sy), 1, 4096);
@@ -360,6 +369,143 @@ public sealed partial class EmfCanvas
 
         Matrix3x2 transform = Matrix3x2.CreateScale(tile.Width / w, tile.Height / h) * Matrix3x2.CreateTranslation(tile.X, tile.Y) * paint.LocalMatrix;
         return TryTexture(image, paint.TileX, paint.TileY, transform, 3, opacity, out plan, out reason);
+    }
+
+    /// <summary>
+    /// A picture paint that is one of GDI+'s hatches, as a HatchBrush: an 8 by 8 tile repeated both ways at one device pixel per
+    /// tile pixel, within 1 %, from the device origin, whose pixels are those of a hatch style in two colors. GDI+ draws a hatch at 8 pixels
+    /// of whatever device plays the file, so it stays sharp when the picture is scaled, as a texture does not.
+    /// </summary>
+    private bool TryHatch(PicturePaint paint, Matrix3x2 m, float opacity, out BrushPlan? plan)
+    {
+        plan = null;
+        if (paint.Tile != new RectF(0, 0, 8, 8) || paint.TileX != TileMode.Repeat || paint.TileY != TileMode.Repeat
+            || MathF.Abs(m.M11 - 1) > 0.01f || MathF.Abs(m.M22 - 1) > 0.01f || MathF.Abs(m.M12) > 1e-3f || MathF.Abs(m.M21) > 1e-3f
+            || !Whole8(m.M31) || !Whole8(m.M32))
+        {
+            return false;
+        }
+
+        if (!_hatches.TryGetValue(paint.Picture, out (int Style, Rgba8 Fore, Rgba8 Back)? hatch))
+        {
+            hatch = MatchHatch(paint.Picture);
+            _hatches[paint.Picture] = hatch;
+        }
+
+        if (hatch is not (int style, Rgba8 fore, Rgba8 back))
+        {
+            return false;
+        }
+
+        RecordBuffer b = new(20);
+        b.U32(GdiPlusData.Version).I32(1).I32(style).U32(Argb(Faded(fore, opacity))).U32(Argb(Faded(back, opacity))); // HatchBrush
+        plan = new BrushPlan(b.ToArray(), 0, null);
+        return true;
+
+        static bool Whole8(float v) => MathF.Abs((v / 8) - MathF.Round(v / 8)) < 0.01f;
+        static Rgba8 Faded(Rgba8 c, float opacity) => opacity >= 1 ? c : new Rgba8(c.R, c.G, c.B, (byte)MathF.Round(c.A * opacity));
+    }
+
+    /// <summary>
+    /// The hatch style and colors an 8 by 8 tile draws, or null: its pixels must be exactly those of
+    /// <see cref="GdiPlusBrushes.HatchTile"/> for one style in two of the tile's colors, plain or with smoothed diagonals.
+    /// </summary>
+    private static (int Style, Rgba8 Fore, Rgba8 Back)? MatchHatch(Picture picture)
+    {
+        using Raster<Rgba8> tile = Raster.Create<Rgba8>(8, 8);
+        using (RasterCanvas<Rgba8> canvas = tile.CreateCanvas())
+        {
+            picture.Playback(canvas);
+        }
+
+        List<Rgba8> colors = [];
+        for (int y = 0; y < 8; y++)
+        {
+            foreach (Rgba8 p in tile.Row(y))
+            {
+                if (!colors.Contains(p))
+                {
+                    colors.Add(p);
+                    if (colors.Count > 4)
+                    {
+                        return null;
+                    }
+                }
+            }
+        }
+
+        // Plain tiles: the set bits in one color and the rest in another.
+        for (int style = 0; style < GdiPlusHatches.Tiles.Length; style++)
+        {
+            byte[] rows = GdiPlusHatches.Tiles[style];
+            Rgba8? fore = null, back = null;
+            bool same = true;
+            for (int y = 0; y < 8 && same; y++)
+            {
+                ReadOnlySpan<Rgba8> row = tile.Row(y);
+                for (int x = 0; x < 8 && same; x++)
+                {
+                    ref Rgba8? want = ref (rows[y] & (0x80 >> x)) != 0 ? ref fore : ref back;
+                    want ??= row[x];
+                    same = want.Value == row[x];
+                }
+            }
+
+            if (same && fore is Rgba8 f && back is Rgba8 k && f != k)
+            {
+                return (style, f, k);
+            }
+        }
+
+        // Smoothed diagonals draw the line at 234/255 of the fore color over the back one, never the fore color itself: it is
+        // worked back from each mix of the tile's colors, within a step of rounding per channel.
+        foreach (int style in (ReadOnlySpan<int>)[2, 3, 5])
+        {
+            foreach (Rgba8 k in colors)
+            {
+                foreach (Rgba8 c in colors)
+                {
+                    if (c == k)
+                    {
+                        continue;
+                    }
+
+                    for (int step = 0; step < 81; step++)
+                    {
+                        Rgba8 f = new(Back(c.R, k.R, (step % 3) - 1), Back(c.G, k.G, (step / 3 % 3) - 1), Back(c.B, k.B, (step / 9 % 3) - 1), Back(c.A, k.A, (step / 27) - 1));
+                        if (f != k && Same(tile, GdiPlusBrushes.HatchTile(style, f, k, smoothDiagonals: true)))
+                        {
+                            return (style, f, k);
+                        }
+                    }
+                }
+            }
+        }
+
+        return null;
+
+        static byte Back(byte mixed, byte back, int nudge) => mixed == back
+            ? back
+            : (byte)Math.Clamp((int)MathF.Round(back + ((mixed - back) * 255f / 234)) + nudge, 0, 255);
+
+        static bool Same(Raster<Rgba8> tile, Picture candidate)
+        {
+            using Raster<Rgba8> other = Raster.Create<Rgba8>(8, 8);
+            using (RasterCanvas<Rgba8> canvas = other.CreateCanvas())
+            {
+                candidate.Playback(canvas);
+            }
+
+            for (int y = 0; y < 8; y++)
+            {
+                if (!tile.Row(y).SequenceEqual(other.Row(y)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     /// <summary>

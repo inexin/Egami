@@ -134,6 +134,17 @@ internal abstract class ExtendedRows<TNatural, TWork> : RowReader<TNatural>, IWh
             metadata.ColorSpace = Metadata.ColorSpace;
             metadata.CodePoints = Metadata.CodePoints;
             metadata.Primaries = Metadata.Primaries;
+            metadata.Exif ??= Metadata.Exif?.Copy();
+            for (int i = 0; i < Metadata.Text.Count; i++)
+            {
+                metadata.Text.Add(Metadata.Text[i]);
+            }
+
+            if (!Metadata.Xmp.IsEmpty)
+            {
+                metadata.Xmp = Metadata.Xmp;
+            }
+
             foreach (EgamiDiagnostic warning in Metadata.Warnings)
             {
                 input.Warn(raster, warning.Id, warning.Message, warning.Offset);

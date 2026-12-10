@@ -218,6 +218,12 @@ internal sealed partial class H264SliceDecoder
                 _top[x] = topRight ? H264Samples.Get(plane, at - stride + x) : _top[n - 1];
             }
         }
+        else
+        {
+            // A broken stream may choose a mode that reads a neighbour it does not have: it reads zeros, as the 16x16 and
+            // chroma modes do, not what the block before left.
+            Array.Clear(_top, 0, 2 * n);
+        }
 
         if (left)
         {
@@ -225,6 +231,10 @@ internal sealed partial class H264SliceDecoder
             {
                 _left[y] = H264Samples.Get(plane, at + (y * stride) - 1);
             }
+        }
+        else
+        {
+            Array.Clear(_left, 0, n);
         }
 
         _topLeft = topLeft ? H264Samples.Get(plane, at - stride - 1) : 0;

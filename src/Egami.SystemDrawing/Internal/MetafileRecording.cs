@@ -12,7 +12,7 @@ namespace Egami.SystemDrawing.Internal;
 /// Disposing the Graphics finishes the file: its header's bounds and frame are set as GDI+ sets them (measured with System.Drawing
 /// on Windows), and it is written to the file or stream.
 /// </summary>
-internal sealed class MetafileRecording : IDisposable
+internal sealed class MetafileRecording : VectorTarget, IDisposable
 {
     /// <summary>The reference device's resolution.</summary>
     public const float Dpi = 96;
@@ -40,10 +40,16 @@ internal sealed class MetafileRecording : IDisposable
     public bool Started => _canvas is not null;
 
     /// <summary>Gets the canvas a Graphics records on.</summary>
-    public EmfCanvas Canvas => _canvas ?? throw new InvalidOperationException("The recording has not started.");
+    public override Canvas Canvas => _canvas ?? throw new InvalidOperationException("The recording has not started.");
 
     /// <summary>Gets the size of the canvas, in device pixels.</summary>
-    public SizeF Size => _canvas is null ? SizeF.Empty : new SizeF(_canvas.Width, _canvas.Height);
+    public override SizeF Size => _canvas is null ? SizeF.Empty : new SizeF(_canvas.Width, _canvas.Height);
+
+    /// <inheritdoc/>
+    public override float DpiX => Dpi;
+
+    /// <inheritdoc/>
+    public override float DpiY => Dpi;
 
     /// <summary>The bytes of a metafile with nothing in it, which a recording metafile holds until it is recorded.</summary>
     public static byte[] Empty { get; } = MakeEmpty();
@@ -108,39 +114,18 @@ internal sealed class MetafileRecording : IDisposable
         return _canvas;
     }
 
-    /// <summary>Runs one drawing call on the canvas, clipped, and adds the area it can touch to the bounds of what was drawn.</summary>
-    /// <param name="area">The device area the call can touch, or null when it has none of its own (a Clear).</param>
-    /// <param name="clip">The clip in device pixels, or null.</param>
-    /// <param name="draw">The call.</param>
-    public void Draw(RectF? area, Path? clip, Action<Canvas> draw)
+    /// <summary>Adds the area a call can touch to the bounds of what was drawn.</summary>
+    /// <param name="area">The device area.</param>
+    protected override void Drawn(RectF area)
     {
-        EmfCanvas canvas = Canvas;
-        int count = canvas.Save();
-        try
-        {
-            if (clip is not null)
-            {
-                canvas.ClipPath(clip, ClipOp.Intersect, antialias: false);
-            }
-
-            draw(canvas);
-        }
-        finally
-        {
-            canvas.RestoreToCount(count);
-        }
-
-        if (area is RectF a && a.Width > 0 && a.Height > 0 && a.IsFinite)
-        {
-            _drawn = _drawn.IsEmpty ? a : RectF.FromEdges(MathF.Min(_drawn.Left, a.Left), MathF.Min(_drawn.Top, a.Top), MathF.Max(_drawn.Right, a.Right), MathF.Max(_drawn.Bottom, a.Bottom));
-        }
+        _drawn = _drawn.IsEmpty ? area : RectF.FromEdges(MathF.Min(_drawn.Left, area.Left), MathF.Min(_drawn.Top, area.Top), MathF.Max(_drawn.Right, area.Right), MathF.Max(_drawn.Bottom, area.Bottom));
     }
 
     /// <summary>Finishes the file, writes it to the file or stream the metafile was made with, and returns its bytes.</summary>
     /// <returns>The file.</returns>
     public byte[] Finish()
     {
-        Canvas.Dispose();
+        _canvas!.Dispose();
         byte[] data = _buffer!.ToArray();
         Dispose();
 

@@ -137,6 +137,40 @@ internal sealed class Av1BlockInfo
     /// <summary>The block's loop filter deltas (delta_lf, or delta_lf_from_base at 0 when not multi).</summary>
     internal Four DeltaLf;
 
+    /// <summary>Makes the block a new one at a position, every other field as a new block has it, so a frame can reuse it.</summary>
+    internal void Reset(int size, int partition, int miRow, int miCol)
+    {
+        Size = size;
+        Partition = partition;
+        MiRow = miRow;
+        MiCol = miCol;
+        SegmentId = 0;
+        Skip = false;
+        YMode = UvMode = AngleDeltaY = AngleDeltaUv = CflAlphaIdx = CflAlphaSigns = 0;
+        UseIntrabc = false;
+        MvRow = MvCol = Mv1Row = Mv1Col = 0;
+        RefFrame0 = 0;
+        RefFrame1 = Ref.None;
+        RefMvIdx = 0;
+        SkipMode = false;
+        FilterY = FilterX = MotionMode = InterintraMode = 0;
+        UseWedgeInterintra = false;
+        InterintraWedgeIndex = CompoundType = WedgeIndex = WedgeSign = MaskType = CompGroupIdx = 0;
+        CompoundIdx = 1;
+        SegIdPredicted = false;
+        WarpParams = null;
+        WarpValid = false;
+        PaletteSize = default;
+        if (_paletteColors is not null)
+        {
+            Array.Clear(_paletteColors);
+        }
+
+        UseFilterIntra = false;
+        FilterIntraMode = TxSize = QIndex = 0;
+        DeltaLf = default;
+    }
+
     /// <summary>Gets whether the block is predicted from a reference: true for inter blocks and intra block copies.</summary>
     internal bool IsInter => UseIntrabc || RefFrame0 > Ref.Intra;
 

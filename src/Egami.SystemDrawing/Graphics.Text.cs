@@ -64,7 +64,10 @@ public sealed partial class Graphics
 
         format ??= StringFormat.GenericDefault;
         bool clearType = ClearTypes(brush, format);
-        GdiTextLayout layout = GdiTextLayout.Create(s, font, font.EmIn(this), layoutRectangle.Size, format, clearType ? TextTransform.M11 : 0);
+        // GDI+ places ClearType glyphs, and every glyph on a printer, by their hinted advances at the device size; a printer that
+        // antialiases (an image printer) places them as GDI+ places antialiased text on a bitmap, by their design advances.
+        bool printerGrid = _printer && Unskewed && _recording is not PageTarget { Antialias: true };
+        GdiTextLayout layout = GdiTextLayout.Create(s, font, font.EmIn(this), layoutRectangle.Size, format, clearType || printerGrid ? TextTransform.M11 : 0);
         Vector2 corner = new(layoutRectangle.X, layoutRectangle.Y);
         Path? clip = null;
         if ((format.FormatFlags & StringFormatFlags.NoClip) == 0 && layoutRectangle.Width > 0 && layoutRectangle.Height > 0)
@@ -108,7 +111,7 @@ public sealed partial class Graphics
         float scale = TextTransform.M11;
         Matrix3x2 place = m;
         EgamiFonts.Font device = new(layout.Font.Typeface, layout.Font.Size * scale) { Synthesis = layout.Font.Synthesis, Kerning = false };
-        bool aliased = State.TextHint is TextRenderingHint.SingleBitPerPixel or TextRenderingHint.SingleBitPerPixelGridFit;
+        bool aliased = AliasedText;
         device = clearType ? device.WithGdiPlusLook() : device with { Edging = aliased ? EgamiFonts.FontEdging.Alias : EgamiFonts.FontEdging.Antialias };
         if (layout.Vertical)
         {
@@ -284,6 +287,14 @@ public sealed partial class Graphics
     /// <summary>World coordinates to device pixels for text: GDI+ gives glyphs none of the shape pixel offset.</summary>
     internal Matrix3x2 TextTransform => ImageTransform;
 
+    /// <summary>
+    /// Gets a value indicating whether text is aliased: the hint asks for one bit per pixel, or on a printer, where GDI+ draws text
+    /// aliased unless the hint asks for antialiasing, the hint is the system default (unless the printer antialiases, as
+    /// <see cref="Printing.PrinterCapabilities.Antialias"/> says).
+    /// </summary>
+    private bool AliasedText => State.TextHint is TextRenderingHint.SingleBitPerPixel or TextRenderingHint.SingleBitPerPixelGridFit
+        || (_printer && State.TextHint == TextRenderingHint.SystemDefault && _recording is not PageTarget { Antialias: true });
+
     /// <summary>Fills text outlines, smoothed as the text rendering hint says rather than the smoothing mode.</summary>
     private void FillText(Brush brush, Path world, Path? clip)
     {
@@ -298,7 +309,7 @@ public sealed partial class Graphics
             return;
         }
 
-        bool smooth = State.TextHint is not (TextRenderingHint.SingleBitPerPixel or TextRenderingHint.SingleBitPerPixelGridFit);
+        bool smooth = !AliasedText;
         BrushFill fill = brush.Fill(this);
         RectF bounds = clip is null ? device.Bounds : Intersect(device.Bounds, clip.Bounds);
         Draw(bounds, canvas =>

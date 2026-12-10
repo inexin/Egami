@@ -3,7 +3,10 @@ using Egami.Video.Codecs.Vp9;
 
 namespace Egami.Video.Tests.Codecs;
 
-/// <summary>The VP9 decoder's vector kernels against its scalar ones: the 128-bit forms that run on Arm64 and on x86 without AVX2.</summary>
+/// <summary>
+/// The VP9 codec's vector kernels against its scalar ones: the 128-bit forms that run on Arm64 and on x86 without AVX2, and the
+/// AVX-512 forms where the CPU has it (Intel SDE runs them on machines without).
+/// </summary>
 public class Vp9SimdTests
 {
     public static TheoryData<int, int> Transforms => new()
@@ -13,6 +16,22 @@ public class Vp9SimdTests
         { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 },
         { 3, 0 },
     };
+
+    /// <summary>The vector forms here: 128-bit, 256-bit and, with AVX-512, 512-bit for the 16x16 and 32x32 sizes.</summary>
+    private static (bool UseWide, bool Use512)[] Modes()
+    {
+        List<(bool, bool)> modes = [(false, false)];
+        if (Vp9TransformSimd.IsSupported)
+        {
+            modes.Add((true, false));
+            if (System.Runtime.Intrinsics.X86.Avx512BW.IsSupported && System.Runtime.Intrinsics.Vector512.IsHardwareAccelerated)
+            {
+                modes.Add((true, true));
+            }
+        }
+
+        return [.. modes];
+    }
 
     [Theory]
     [MemberData(nameof(Transforms))]
@@ -24,6 +43,7 @@ public class Vp9SimdTests
         byte[] prediction = new byte[n * n];
         uint seed = (uint)((txSize * 4) + txType + 1);
         bool wide = Vp9TransformSimd.UseWide;
+        bool wide512 = Vp9TransformSimd.Use512;
         try
         {
             for (int round = 0; round < 60; round++)
@@ -46,9 +66,10 @@ public class Vp9SimdTests
                 int eob = round % 3 == 2 ? 1 : n * n;
                 ushort[] expected = [.. prediction.Select(p => (ushort)p)];
                 Vp9Transform.InverseAdd<ushort>(coefficients, expected, n, txSize, txType, eob, 8);
-                foreach (bool useWide in Vp9TransformSimd.IsSupported ? new[] { false, true } : [false])
+                foreach ((bool useWide, bool use512) in Modes())
                 {
                     Vp9TransformSimd.UseWide = useWide;
+                    Vp9TransformSimd.Use512 = use512;
                     byte[] actual = [.. prediction];
                     Vp9Transform.InverseAdd<byte>(coefficients, actual, n, txSize, txType, eob, 8);
                     Assert.Equal(expected.Select(v => (byte)v), actual);
@@ -58,6 +79,7 @@ public class Vp9SimdTests
         finally
         {
             Vp9TransformSimd.UseWide = wide;
+            Vp9TransformSimd.Use512 = wide512;
         }
     }
 
@@ -71,6 +93,7 @@ public class Vp9SimdTests
         int[] expected = new int[n * n], actual = new int[n * n];
         Random random = new((txSize * 4) + txType);
         bool wide = Vp9TransformSimd.UseWide;
+        bool wide512 = Vp9TransformSimd.Use512;
         try
         {
             for (int round = 0; round < 60; round++)
@@ -86,9 +109,10 @@ public class Vp9SimdTests
                 }
 
                 Vp9Transform.Forward(residual, n, expected, txSize, txType, txSize == Vp9Tables.Tx32x32);
-                foreach (bool useWide in Vp9TransformSimd.IsSupported ? new[] { false, true } : [false])
+                foreach ((bool useWide, bool use512) in Modes())
                 {
                     Vp9TransformSimd.UseWide = useWide;
+                    Vp9TransformSimd.Use512 = use512;
                     Vp9TransformSimd.Forward(residual, n, actual, txSize, txType);
                     Assert.Equal(expected, actual);
                 }
@@ -97,6 +121,7 @@ public class Vp9SimdTests
         finally
         {
             Vp9TransformSimd.UseWide = wide;
+            Vp9TransformSimd.Use512 = wide512;
         }
     }
 
@@ -106,6 +131,8 @@ public class Vp9SimdTests
     [InlineData(8, 16)]
     [InlineData(16, 16)]
     [InlineData(32, 8)]
+    [InlineData(32, 32)]
+    [InlineData(64, 32)]
     [InlineData(64, 64)]
     public void EncoderKernelsMatchTheScalarOnes(int w, int h)
     {
@@ -140,6 +167,75 @@ public class Vp9SimdTests
             }
 
             Assert.Equal(squares, Vp9EncoderSimd.SumSquares(residual));
+        }
+    }
+
+    [Theory]
+    [InlineData(4, 8)]
+    [InlineData(8, 8)]
+    [InlineData(16, 16)]
+    [InlineData(32, 16)]
+    [InlineData(32, 32)]
+    [InlineData(64, 32)]
+    [InlineData(64, 64)]
+    public void ConvolutionMatchesTheFilterDefinition(int w, int h)
+    {
+        Assert.SkipUnless(Vp9ConvolveSimd.IsSupported, "No 128-bit SIMD here.");
+        const int Stride = 96;
+        Random random = new((w * 100) + h);
+        byte[] src = new byte[Stride * 80];
+        byte[] mid = new byte[64 * 80 * 4], temp = new byte[64 * 64];
+        short[][] tables = [Vp9Tables.SubPelFilters8, Vp9Tables.SubPelFilters8S, Vp9Tables.SubPelFilters8Lp, Vp9Tables.BilinearFilters];
+        for (int round = 0; round < 24; round++)
+        {
+            random.NextBytes(src);
+            short[] kernel = tables[round % tables.Length];
+            int x0Q4 = random.Next(16), y0Q4 = round % 5 == 0 ? 0 : random.Next(16);
+            bool average = (round & 1) == 1;
+            int at = (4 * Stride) + 4 + random.Next(8);
+            byte[] start = new byte[64 * 64];
+            random.NextBytes(start);
+            byte[] expected = [.. start], actual = [.. start];
+            Reference(src, at, Stride, expected, 64, x0Q4, y0Q4, w, h, average, kernel);
+            Vp9ConvolveSimd.Predict(src, at, Stride, actual, 0, 64, x0Q4, y0Q4, w, h, average, kernel, mid, temp);
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    /// <summary>The 8-tap filter as the VP9 spec states it: horizontal then vertical, each rounded by 7 bits and clamped.</summary>
+    private static void Reference(byte[] src, int at, int stride, byte[] dst, int dstStride, int x0Q4, int y0Q4, int w, int h, bool average,
+        short[] kernel)
+    {
+        int[] mid = new int[(h + 7) * w];
+        for (int y = 0; y < h + 7; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int p = at + ((y - 3) * stride) + x;
+                int sum = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    sum += kernel[(x0Q4 * 8) + k] * src[p - 3 + k];
+                }
+
+                mid[(y * w) + x] = x0Q4 == 0 ? src[p] : Math.Clamp((sum + 64) >> 7, 0, 255);
+            }
+        }
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int sum = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    sum += kernel[(y0Q4 * 8) + k] * mid[((y + k) * w) + x];
+                }
+
+                int value = y0Q4 == 0 ? mid[((y + 3) * w) + x] : Math.Clamp((sum + 64) >> 7, 0, 255);
+                ref byte d = ref dst[(y * dstStride) + x];
+                d = average ? (byte)((d + value + 1) >> 1) : (byte)value;
+            }
         }
     }
 }

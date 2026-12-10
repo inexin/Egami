@@ -1,4 +1,7 @@
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 using Egami;
 using Egami.Pixels;
@@ -82,13 +85,20 @@ Fuzzer.OutOfProcess.Run(run);
 
 static Action<Stream> Target(string name) => name switch
 {
-    "avi" or "mkv" or "y4m" or "ivf" or "webm" or "mp4" or "obu" or "ac3" or "adts" => Demux,
+    "avi" or "mkv" or "y4m" or "ivf" or "webm" or "mp4" or "obu" or "ac3" or "adts" or "ts" => Demux,
+    "hls" => Hls,
     "mp4mux" => RemuxMp4,
+    "tsmux" => RemuxTs,
     "mjpeg" => DecodeMotionJpeg,
     "vp8" => ReadVp8,
     "vp9" => ReadVp9,
     "vp9raw" => DecodeVp9Packets,
     "h264" => ReadH264,
+    "h264threads" => CompareH264Threads,
+    "hevcthreads" => CompareHevcThreads,
+    "vp8threads" => CompareVp8Threads,
+    "vp9threads" => CompareVp9Threads,
+    "av1threads" => CompareAv1Threads,
     "hevc" => ReadHevc,
     "wav" or "flac" or "ogg" or "aiff" or "caf" => ReadAudio,
     "opusraw" => DecodeOpusPackets,
@@ -109,13 +119,14 @@ static Action<Stream> Target(string name) => name switch
     "trim" => Trim,
     "ffv1" => ReadFfv1,
     "ffv1raw" => DecodeFfv1Packets,
+    "ffv1threads" => CompareFfv1Threads,
     "ffv1enc" => EncodeFfv1,
     "h264enc" => EncodeH264,
     "hevcenc" => EncodeHevc,
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, mp4mux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -617,6 +628,75 @@ static void Demux(Stream stream)
     }
 }
 
+// HLS: a playlist, a zero byte, the media playlist a multivariant playlist's variants and renditions all get, a zero byte, and
+// the bytes every segment, initialization section and key request gets (a key its first 16). The playlist is parsed, then
+// read through HlsFormat with a resolver, as if from the network, so no URI reaches the file system: a reader may also throw
+// NotSupportedException for what it refuses (SAMPLE-AES, DRM, a local file named by a remote playlist).
+static void Hls(Stream stream)
+{
+    MediaContext context = Context();
+    byte[] data = ReadAll(stream);
+    int first = Array.IndexOf(data, (byte)0);
+    byte[] playlist = first < 0 ? data : data[..first];
+    byte[] rest = first < 0 ? [] : data[(first + 1)..];
+    int second = Array.IndexOf(rest, (byte)0);
+    byte[] media = second < 0 ? rest : rest[..second];
+    byte[] blob = second < 0 ? [] : rest[(second + 1)..];
+    if (playlist.Length > 65536 || media.Length > 65536)
+    {
+        return;
+    }
+
+    try
+    {
+        HlsPlaylist parsed = HlsPlaylist.Parse(System.Text.Encoding.UTF8.GetString(playlist), new Uri("https://fuzz.invalid/p/index.m3u8"));
+        _ = parsed.Duration;
+    }
+    catch (EgamiException)
+    {
+    }
+
+    // A live playlist is reloaded (the same media playlist each time) without waiting, and ends after two reloads bring nothing.
+    HlsFormat format = new()
+    {
+        BaseUri = new Uri("https://fuzz.invalid/p/index.m3u8"),
+        Clock = NoWait.Instance,
+        MaxStalledReloads = 2,
+        Open = (request, _) =>
+        {
+            byte[] bytes = request.Kind switch
+            {
+                HlsResourceKind.Playlist => media,
+                HlsResourceKind.Key => blob[..Math.Min(16, blob.Length)],
+                _ => blob,
+            };
+            MemoryStream s = new(bytes, writable: false);
+            if (request.Range is { } range)
+            {
+                s.Position = Math.Min(range.Offset, bytes.Length);
+            }
+
+            return Task.FromResult<Stream>(s);
+        },
+    };
+    try
+    {
+        using IDemuxer demuxer = format.OpenDemuxer(new MemoryStream(playlist), context, leaveOpen: false);
+        ReadAndDecode(demuxer, context, maxPackets: 200);
+        if (demuxer.CanSeek)
+        {
+            demuxer.Seek(MediaTime.FromSeconds(0.5));
+            ReadAndDecode(demuxer, context, maxPackets: 20);
+        }
+    }
+    catch (EgamiException)
+    {
+    }
+    catch (NotSupportedException)
+    {
+    }
+}
+
 // Smart cut (V5.6): the first four bytes pick the mode, the start and end (in 1/64 s) and the output container, the rest is a
 // media file. A trim may fail only as the API says: broken data, a start past the end, a stream with no keyframe, or a track
 // the container cannot hold.
@@ -1046,6 +1126,69 @@ static void DecodeVorbisPackets(Stream stream)
 
 // An MP4 file (V4.1): read up to 200 packets, write them to MP4 three ways (moov first in place and from a temporary file,
 // moov at the end), and read each back: it must open and give the same number of packets, each with the same bytes.
+// A transport stream's first packets copied into MP4, QuickTime and Matroska, which convert Annex B video, and read back.
+static void RemuxTs(Stream stream)
+{
+    MediaContext context = Context();
+    byte[] data = ReadAll(stream);
+    List<EncodedPacket> packets = [];
+    IReadOnlyList<TrackInfo> tracks;
+    try
+    {
+        using IDemuxer demuxer = MpegTsFormat.Instance.OpenDemuxer(new MemoryStream(data), context, leaveOpen: false);
+        tracks = demuxer.Tracks;
+        for (int i = 0; i < 200 && demuxer.ReadPacket() is { } packet; i++)
+        {
+            packets.Add(packet);
+        }
+    }
+    catch (EgamiException)
+    {
+        packets.ForEach(p => p.Dispose());
+        return;
+    }
+
+    try
+    {
+        foreach (ContainerFormat format in new ContainerFormat[] { Mp4Format.Instance, MovFormat.Instance, MatroskaFormat.Instance })
+        {
+            MemoryStream output = new();
+            try
+            {
+                using IMuxer muxer = format.CreateMuxer(output, tracks, context, leaveOpen: true);
+                foreach (EncodedPacket packet in packets)
+                {
+                    muxer.WritePacket(packet);
+                }
+
+                muxer.Finish();
+            }
+            catch (NotSupportedException)
+            {
+                // A codec the container cannot hold.
+                continue;
+            }
+
+            using IDemuxer again = (format is MatroskaFormat ? MatroskaFormat.Instance : (ContainerFormat)Mp4Format.Instance).OpenDemuxer(new MemoryStream(output.ToArray()), context, leaveOpen: false);
+            int count = 0;
+            while (again.ReadPacket() is { } read)
+            {
+                read.Dispose();
+                count++;
+            }
+
+            if (count > packets.Count)
+            {
+                throw new InvalidOperationException($"{packets.Count} packets were written, {count} read back.");
+            }
+        }
+    }
+    finally
+    {
+        packets.ForEach(p => p.Dispose());
+    }
+}
+
 static void RemuxMp4(Stream stream)
 {
     MediaContext context = Context();
@@ -1105,7 +1248,9 @@ static void RemuxMp4(Stream stream)
                     {
                         count++;
                         EncodedPacket written = byTrack[numbers[read.TrackNumber]].Dequeue();
-                        if (!read.Data.Span.SequenceEqual(written.Data.Span))
+
+                        // H.264 and HEVC without a configuration record are taken as Annex B and converted on the way in.
+                        if (!read.Data.Span.SequenceEqual(written.Data.Span) && !Egami.Video.Codecs.AnnexBSamples.Applies(tracks[read.TrackNumber - 1]))
                         {
                             throw new InvalidOperationException($"Packet {count} came back with other bytes.");
                         }
@@ -1240,6 +1385,121 @@ static void ReadH264(Stream stream)
     ReadVideo(new MemoryStream(data), "H.264", Context().WithH264());
     MediaContext threaded = Context().WithH264() with { Egami = Context().Egami with { MaxParallelism = 2 } };
     ReadVideo(new MemoryStream(data), "H.264", threaded);
+}
+
+// A raw H.264 stream, MP4 or Matroska file decoded in Conceal mode on one thread and with frame threads on 2 and 8 (V10): every
+// frame must be the same, the frame workers waiting for the rows they read whatever the stream does. Then 8 threads in Throw
+// and Skip mode, which may fail only with H.264's own errors.
+static void CompareH264Threads(Stream stream) => CompareThreads(stream, "H.264");
+
+// The same for a raw HEVC stream, MP4 or Matroska file (V10 stage B): one thread, then frame threads on 2 and 8, in Conceal mode,
+// where damaged slice data is concealed the same way however many threads decode; then 8 threads in Throw and Skip mode.
+static void CompareHevcThreads(Stream stream) => CompareThreads(stream, "HEIC");
+
+// The same for a VP8 IVF or WebM file (alpha included; V10 stage C): frames in flight wait for the reference rows their vectors
+// reach and for the segment map of the frame before, and damage is concealed the same way however many threads decode.
+static void CompareVp8Threads(Stream stream) => CompareThreads(stream, "VP8");
+
+// The same for a VP9 IVF, WebM or Matroska file (V10 stage D): frames are parsed in order on the calling thread and rebuilt on frame
+// workers, each waiting for the reference rows its vectors reach, so broken frames are found where one thread finds them.
+static void CompareVp9Threads(Stream stream) => CompareThreads(stream, "VP9");
+
+// AV1 IVF, WebM, MP4 and OBU files on one thread and with frame threads (V10 stage E): the same frames, errors in their turn.
+static void CompareAv1Threads(Stream stream) => CompareThreads(stream, "AV1");
+
+// FFV1 Matroska and AVI files on one thread and with frame threads for keyframes (V10 stage F): the same frames, damage in turn.
+static void CompareFfv1Threads(Stream stream) => CompareThreads(stream, "FFV1");
+
+static void CompareThreads(Stream stream, string format)
+{
+    byte[] data = ReadAll(stream);
+    List<string>? one = VideoFrames(data, 1, DecodeErrorMode.Conceal, format);
+    if (one is null)
+    {
+        return;
+    }
+
+    foreach (int threads in (ReadOnlySpan<int>)[2, 8])
+    {
+        List<string>? many = VideoFrames(data, threads, DecodeErrorMode.Conceal, format);
+        if (many is null || !one.SequenceEqual(many))
+        {
+            throw new InvalidOperationException($"{threads} threads gave {many?.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} frames, one thread {one.Count}, or other samples.");
+        }
+    }
+
+    VideoFrames(data, 8, DecodeErrorMode.Throw, format);
+    VideoFrames(data, 8, DecodeErrorMode.Skip, format);
+}
+
+// The MD5 of each frame's planes, up to 40 frames, or null when the file cannot be opened or a frame throws in Throw mode.
+// The format is the name of the codec's own CorruptDataException: H.264, HEIC for HEVC, or VP8 (built in).
+static List<string>? VideoFrames(byte[] data, int threads, DecodeErrorMode mode, string format)
+{
+    MediaContext codecs = format switch { "H.264" => Context().WithH264(), "HEIC" => Context().WithHevc(), _ => Context() };
+    MediaContext context = codecs with { Egami = Context().Egami with { MaxParallelism = threads, Diagnostics = _ => { } } };
+    List<string> hashes = [];
+    VideoReader reader;
+    try
+    {
+        reader = VideoReader.Open(new MemoryStream(data), new VideoReaderOptions { Errors = mode }, context);
+    }
+    catch (EgamiException)
+    {
+        // A file that cannot be opened in any mode, an FFV1 track whose configuration record cannot be read among them.
+        return null;
+    }
+
+    try
+    {
+        using (reader)
+        {
+            if (reader.Track.Width > 2048 || reader.Track.Height > 2048)
+            {
+                return null;
+            }
+
+            while (hashes.Count < 40 && reader.ReadFrame() is { } frame)
+            {
+                using (frame)
+                {
+                    using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+                    switch (frame.Raster)
+                    {
+                        case YuvRaster<byte> r8:
+                            foreach (YuvPlane<byte>? plane in new[] { r8.Y, r8.U, r8.V })
+                            {
+                                for (int y = 0; plane is not null && y < plane.Height; y++)
+                                {
+                                    md5.AppendData(plane.Row(y));
+                                }
+                            }
+
+                            break;
+                        case YuvRaster<ushort> r16:
+                            foreach (YuvPlane<ushort>? plane in new[] { r16.Y, r16.U, r16.V })
+                            {
+                                for (int y = 0; plane is not null && y < plane.Height; y++)
+                                {
+                                    md5.AppendData(MemoryMarshal.AsBytes(plane.Row(y)));
+                                }
+                            }
+
+                            break;
+                    }
+
+                    hashes.Add(Convert.ToHexString(md5.GetHashAndReset()));
+                }
+            }
+        }
+    }
+    catch (EgamiException e) when (mode == DecodeErrorMode.Throw || !(e is CorruptDataException corrupt && corrupt.FormatName == format))
+    {
+        // Broken containers, unsupported streams and safety limits in any mode; broken frames only in Throw mode.
+        return null;
+    }
+
+    return hashes;
 }
 
 // A raw HEVC stream, MP4 or Matroska file with Egami.Video.Hevc registered, as for H.264; then decoded again on two threads.
@@ -2406,4 +2666,12 @@ internal static class BurnInFonts
 
         return fonts;
     }
+}
+
+/// <summary>An HLS clock that never waits, so a live playlist's reloads run at once.</summary>
+internal sealed class NoWait : Egami.Video.Containers.Hls.HlsClock
+{
+    public static NoWait Instance { get; } = new();
+
+    public override void Wait(TimeSpan time, CancellationToken cancellation) => cancellation.ThrowIfCancellationRequested();
 }

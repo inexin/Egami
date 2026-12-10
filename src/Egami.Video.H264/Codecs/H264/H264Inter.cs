@@ -61,6 +61,9 @@ internal sealed class H264Inter
     private bool _explicit;
     private bool _implicitMode;
 
+    // Whether frame workers decode the pictures, so a reference's rows are waited for before they are read.
+    private bool _waitRefs;
+
     // The parity of the field being predicted (0 top, 1 bottom), or -1 for a frame macroblock.
     private int _parity = -1;
 
@@ -108,6 +111,7 @@ internal sealed class H264Inter
         _parity = pic.Parity;
         _fieldChroma = _parity >= 0 && _chroma == 1;
         _weightShift = 0;
+        _waitRefs = pic.Progress is not null;
     }
 
     /// <summary>
@@ -188,6 +192,10 @@ internal sealed class H264Inter
         H264Picture? p0 = r0 >= 0 ? _list0[r0] : null;
         H264Picture? p1 = r1 >= 0 ? _list1[r1] : null;
         int w = w4 * 4, h = h4 * 4, x = x4 * 4, y = y4 * 4;
+        if (_waitRefs)
+        {
+            WaitReferences(p0, p1, y, h, mv0, mv1);
+        }
         if ((x4 & 3) == 0 && (y4 & 3) == 0)
         {
             // The first partition of a macroblock: the macroblocks after it likely move the same way, so the reference
@@ -346,6 +354,18 @@ internal sealed class H264Inter
             T[] plane = c == 0 ? _pic.Cb<T>() : _pic.Cr<T>();
             Combine(plane, _pic.ChromaOrigin + (cy * _pic.ChromaStride) + cx, _pic.ChromaStride, cw, ch, r0, r1, 1 + c, _maxC, _shiftC, 0);
         }
+    }
+
+    /// <summary>
+    /// Waits until the reference rows a block's prediction reads are final, when frame workers decode the references: the block's
+    /// last row moved by the vector, three rows more for the 6-tap filter, and a few more for chroma's filter and the quarter row
+    /// a field's chroma vector moves.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void WaitReferences(H264Picture? p0, H264Picture? p1, int y, int h, int mv0, int mv1)
+    {
+        p0?.WaitRows(y + h + (H264SliceDecoder.MvY(mv0) >> 2) + 6);
+        p1?.WaitRows(y + h + (H264SliceDecoder.MvY(mv1) >> 2) + 6);
     }
 
     /// <summary>

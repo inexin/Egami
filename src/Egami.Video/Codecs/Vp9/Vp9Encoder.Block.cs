@@ -291,7 +291,34 @@ internal sealed partial class Vp9Encoder<T>
             long total = 0;
             int last = -1;
             int start = 0;
-            if (count >= 16 && Vector256.IsHardwareAccelerated)
+            if (count >= 16 && Vector512.IsHardwareAccelerated)
+            {
+                Vector512<int> zbinV = Vector512.Create((zbinAc + (1 << shift) - 1) >> shift);
+                Vector512<long> squares = Vector512<long>.Zero;
+                ref int c0 = ref MemoryMarshal.GetReference(coeff);
+                for (int i = 0; i < count; i += 16)
+                {
+                    Vector512<int> v = Vector512.LoadUnsafe(ref c0, (nuint)i);
+                    (Vector512<long> lo, Vector512<long> hi) = Vector512.Widen(v);
+                    squares += (lo * lo) + (hi * hi);
+                    ulong mask = Vector512.GreaterThanOrEqual(Vector512.Abs(v), zbinV).ExtractMostSignificantBits();
+                    if (i == 0)
+                    {
+                        mask &= ~1ul;
+                    }
+
+                    while (mask != 0)
+                    {
+                        int lane = System.Numerics.BitOperations.TrailingZeroCount(mask);
+                        last = Math.Max(last, iscan[i + lane]);
+                        mask &= mask - 1;
+                    }
+                }
+
+                total = Vector512.Sum(squares);
+                start = count;
+            }
+            else if (count >= 16 && Vector256.IsHardwareAccelerated)
             {
                 Vector256<int> zbinV = Vector256.Create((zbinAc + (1 << shift) - 1) >> shift);
                 Vector256<long> squares = Vector256<long>.Zero;

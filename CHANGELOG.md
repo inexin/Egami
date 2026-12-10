@@ -3,8 +3,79 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
-## Egami.Fonts 1.6.0 (unreleased)
+## Egami train 1.6.0, Egami.Barcodes and Egami.Metafiles 1.1.0, Egami.SystemDrawing 1.0.0-preview.5, Egami.VectorFormats 0.1.0-preview.1 (2026-12-09)
 
+The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and
+Egami.Cli) moves to 1.6.0 together. It adds API and removes none, so code built against 1.5.0 keeps working; Egami.Css
+changes how `CssColor` compares and parses `@keyframes` into a new rule type (see its 1.6.0-preview.1 section). The sections
+below list the changes since 1.6.0-preview.1 package by package; the 1.6.0-preview.1 sections after them list the rest.
+
+- Since 1.6.0-preview.1: DjVu reading, GeoTIFF and world files, single TIFF bands, JPEG XL inside TIFF and DNG, deblurring
+  and inpainting, turning, tone mapping and fitting `YuvRaster` planes, lossy JPEG XL without XYB, JPEG XL gain maps and
+  splines, sentence boundaries, start, middle and path ellipses, smaller font subsets and variable subsets, `PageWriter`,
+  tracing and metrics for decoder sessions and operation chains, frame threads in the AV1, VP8 and HEVC stream decoders,
+  faster blur, drop shadow and lighting, and the `egami` steps and commands for these.
+- Egami.Barcodes 1.1.0 adds Code 93, Codabar, GS1 DataBar, Micro QR and postal barcodes (from its preview), and rMQR,
+  MaxiCode, MicroPDF417 and structured append. `BarcodeFormat.Linear`, `Matrix` and `All` now include the new symbologies.
+  It needs Egami, Egami.Drawing and Egami.Fonts 1.0.0 or later.
+- Egami.Metafiles 1.1.0 adds EMF writing and metafile recording (from its preview) and writes EMF+ hatch brushes. It needs the
+  1.6.0 train.
+- Egami.SystemDrawing 1.0.0-preview.5 adds System.Drawing.Printing, with page writers as printers. It stays a preview.
+- Egami.VectorFormats 0.1.0-preview.1 is a new package, in preview: it reads OpenDocument and CorelDRAW drawings and draws
+  them as vectors. It needs the 1.6.0 train and Egami.Metafiles 1.1.0. NuGet installs a preview only when asked
+  (`dotnet add package Egami.VectorFormats --prerelease`).
+- DICOM stays `[Experimental]` (EGAMIX001), anonymization with it. Egami.Heic and Egami.Formats.Extended depend on exactly
+  Egami 1.6.0.
+- Egami.Video, its codec packages, Egami.Video.Hardware and Egami.Fonts.Substitutes are not part of this release. Egami.Css
+  and Egami.Cli.Host (1.6.0) stay unlisted on NuGet.
+
+## Egami.VectorFormats 0.1.0-preview.1 (2026-12-09)
+
+A new package for vector drawings from other programs (roadmap step 2.6.7). The first preview reads OpenDocument and
+CorelDRAW drawings.
+
+- `VectorDrawing.Load` reads LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files (ODF 1.3 Part 3):
+  pages with their names and sizes, master pages, layers and the package's thumbnail. Anything left out or drawn differently
+  is a warning with an `Odg.*` id; broken files throw Egami's usual exceptions.
+- `VectorPage.Draw` and `Rasterize` draw a page: every ODF shape with its transform, styles with inheritance, solid,
+  gradient (with steps and multi-colour stops), hatch and bitmap fills, opacity and transparency gradients, dashed lines with
+  line ends, blurred shadows and glow, text in shapes and text boxes through Egami.Fonts (lists, spans, fields as stored), and
+  raster, SVG, EMF and WMF pictures, in the package or inline. `LayerVisibility` shows and hides layers.
+- Encrypted drawings open with `VectorLoadOptions.Password`: AES-256-CBC with PBKDF2 (SHA-1 and SHA-256 start keys),
+  Blowfish CFB, and AES-256-GCM with Argon2id over the whole package; a missing or wrong password is a
+  `VectorPasswordException`.
+- `VectorFormat.Odg` registers drawings as an image format: `Raster.Load` draws the page `Frames` picks at
+  `VectorDecodeOptions.Dpi`.
+- CorelDRAW drawings (`.cdr`, `.cdt`) of CorelDRAW 3 to 2024 load with the same `VectorDrawing.Load`: RIFF files, the X4 and
+  X5 ZIPs and the X6 and later ZIPs with their data streams, compressed lists inflated (`VectorDrawingKind.Cdr`). Pages draw
+  their layers, groups and transforms; rectangles with corners, ellipses, arcs, pies, curves, polygons, stars and B-splines;
+  uniform, fountain (linear, radial, conical, square), two-colour and bitmap pattern fills and uniform transparency;
+  outlines with dashes, caps, joins and arrowheads; bitmaps clipped to their outline; artistic and paragraph text with fonts, code pages, styles, sizes, alignment,
+  spacing, character outlines, linked frames and text fitted to a path; and the thumbnail. Colours convert from
+  RGB, CMYK (through colour management, the file's profile or FOGRA39), grey, HSB, HLS, YIQ and Lab; a palette colour without
+  a stored value is drawn black with a warning. Anything left out is a `Cdr.*` warning. CorelDRAW 3 to 6 files are read
+  from their older records (16-bit coordinates, looks and text kept in the object, BMP bitmaps), and master page layers draw on
+  every page that lists them; CorelDRAW 1 and 2 files throw an `UnsupportedFormatException`. `VectorFormat.Cdr` registers them as an image format, and `egami` reads `.cdr` inputs.
+- CMX files (`.cmx`, Corel Presentation Exchange) load with `VectorDrawing.Load` too (`VectorDrawingKind.Cmx`): 16-bit and
+  32-bit, little- and big-endian, and CorelDRAW 7's packed clip art (`CDRX`). Pages draw their layers and groups,
+  rectangles, ellipses, arcs and curves, uniform, fountain, two-colour and bitmap fills, a uniform transparency lens,
+  outlines, bitmaps and the thumbnail; text, clipping and other lenses are warnings. `VectorFormat.Cmx` registers them as an
+  image format, and `egami` reads `.cmx` inputs.
+- Not in this preview: Fontwork (laid out as plain text), 3D scenes, tables, form controls and writing drawings.
+
+## Egami.Fonts 1.6.0 (2026-12-09)
+
+- Sentence boundaries (UAX #29): `TextSegmenter.Sentences` enumerates sentences through a `SentenceEnumerator` that allocates
+  nothing, and `TextSegmenter.IsSentenceBoundary` checks one index. Unicode's SentenceBreakTest.txt passes in full.
+- Sentence abbreviations: `SentenceAbbreviations` lists abbreviations after which a full stop does not end a sentence
+  ("Mr. Smith", "z. B."). `ForLanguage` gives CLDR 49's sentence break suppressions for de, en, es, fr, it, pt and ru (a
+  region falls back to its language), `Create` and `With` make lists of your own. `TextSegmenter.Sentences` and
+  `IsSentenceBoundary` take one; null or `None` keep Unicode's default rules.
+- `TextLayout.GetSentenceBoundary` and `CaretMove.NextSentence` and `PreviousSentence` move by sentence, keeping the
+  abbreviations of the new `ParagraphStyle.SentenceAbbreviations` (null by default) together.
+- Tracing on an activity source of its own, "Egami.Fonts" (`FontsTracing.SourceName`): each `Paragraph.Layout` is one
+  `Egami.Fonts.Layout` activity, tagged with `egami.characters` and `egami.lines`. Nothing is started or allocated while nobody
+  listens.
 - `ParagraphStyle.EllipsisPosition` says where the ellipsis cuts the last line kept by `MaxLines` or `MaxHeight`: at its
   `End` (the default, unchanged), at its `Start`, in its `Middle`, or before a path's file name (`Path`, as Windows
   `DT_PATH_ELLIPSIS` cuts). The last three show the end of the text, back to the last hard break at most, and fill the width
@@ -89,9 +160,117 @@ Variable subsets.
   VarStore optimize), the device tables renumbered to them. Source Serif 4 for a short kerning text is 30,812 bytes as WOFF2
   (was 31,860; pyftsubset 31,676), with GDEF 3,077 bytes (was 4,947) and GPOS 6,292 (was 7,490). The variable subsets of
   the four variable test fonts, for that text and for Latin-1, are now all at or below pyftsubset's, as sfnt and as WOFF2.
+- Smaller subsets: glyphs in a TrueType subset's glyf are padded to 2 bytes where its loca is short, as the short format
+  needs, rather than 4 (a long loca keeps 4-byte alignment), and in every subset name records with the same string share
+  it. TrueType subsets, static, variable or pinned, are a byte per glyph or so smaller as TTF (Noto Serif's variable subset for Latin-1:
+  89,888 bytes, was 90,156; pyftsubset with `--notdef-outline` 90,020); WOFF2 transforms glyf and is unchanged by the
+  padding.
 
-## Egami 1.6.0 (unreleased)
+## Egami.Drawing and Egami.Svg 1.6.0 (2026-12-09)
 
+- `PageWriter`: a document that takes pages one at a time, each a canvas from `BeginPage` (a size in points, at a resolution
+  the canvas's units follow) to `EndPage`, finished by `Close` or dropped by `Abort`. A PDF writer is one; Egami.SystemDrawing
+  prints through them.
+
+- Tracing on activity sources of their own, "Egami.Drawing" (`DrawingTracing.SourceName`) and "Egami.Svg"
+  (`SvgTracing.SourceName`). A `RasterCanvas` is an `Egami.Drawing.Canvas` session from its creation to `Dispose`, tagged with
+  its size, which never becomes `Activity.Current`; `Raster.Trace` and `TraceAsync` are one `Egami.Drawing.Trace` activity
+  each, tagged with the size, `egami.trace.mode` and `egami.shapes`; `SvgDocument.Draw` and `Rasterize` are one
+  `Egami.Svg.Render` activity each, tagged with the size. Nothing is started or allocated while nobody listens.
+
+## Egami 1.6.0 (2026-12-09)
+
+- `Av1StreamDecoder` decodes several AV1 frames at once with frame threads: made with
+  `new Av1StreamDecoder(new Av1DecoderOptions { FrameThreads = true }, context)`, `Send` parses each frame on the caller's
+  thread (tiles in parallel), which is where the next frame's probabilities come from, and a frame worker reconstructs it and
+  runs deblocking, CDEF and loop restoration a superblock row at a time while the next frames parse. A frame waits only for
+  the rows of its references its predictions reach, scaled references, OBMC and warps included, so the frames are the same as
+  without frame threads, bit for bit, at any thread count. Frames come out of `TryReceiveFrame` in stream order once done;
+  `Flush` waits for the rest, and `PendingFrames` counts the frames waiting. `Av1DecoderOptions.LowDelay` and
+  `MaxFramesInFlight` (up to 16 frames, near 200 MB in flight) bound it. A broken unit still throws from `Send`, once the frames
+  before it are done; an error rebuilding a frame, hidden or shown, comes in its turn: `NextFrame` gives its information and
+  `TryReceiveFrame` throws it. The caller's
+  parse bounds the speed: a 1080p stream decodes 1.6 times as fast on 24 threads as on one with one tile (31 to 19.7 ms a
+  temporal unit), 3.4 times with four tiles (31 to 9 ms). Without the option nothing changes. The idea follows dav1d's and
+  FFmpeg's documented frame threads; no code of theirs was read.
+- `Av1StreamDecoder` reuses its frames' buffers: a frame that no reference slot or waiting output holds any longer lends its
+  planes, block info, maps, motion field and CDFs to the next frame, and tiles keep their reconstructors and CDFs, loop
+  restoration its scratch rows. A 1080p stream allocates about 30 KB a temporal unit once the decoder has warmed up, down
+  from about 9 MB, so the garbage collector no longer pauses decoding (2.4 ms a unit before); one thread decodes as fast as
+  before or faster. The frames are the same. `Av1StreamDecoder.TryReceiveFrame` gives each frame once, as before.
+- `Vp8StreamDecoder` decodes several VP8 frames at once with frame threads: made with
+  `new Vp8StreamDecoder(context, new Vp8DecoderOptions { FrameThreads = true })`, `Send` reads a frame's header and starts it
+  on a frame worker, and `TryReceiveFrame` gives the pictures in stream order once they are done (`NextFrame`, `Flush`). A
+  frame waits only for the rows of its references that its motion vectors reach and for the segment map of the frame before,
+  so the pictures are the same as `Decode`'s, bit for bit, at any thread count. `Vp8DecoderOptions.LowDelay` and
+  `MaxFramesInFlight` (up to 16 frames by default, buffers near 200 MB) bound it; broken modes and token data are concealed or
+  thrown when the frame comes out, a hidden frame's in its turn too (`NextFrame` then says it is not shown). A 1080p clip decodes about 6 times faster on 24 threads than on one (6.3 to 1.1 ms a frame),
+  for about 80 MB more peak memory. Without the options nothing changes: `Decode` is as before, and as fast. The idea follows
+  FFmpeg's and libvpx's documented frame threads; no code of theirs was read. The shared frame-threading engine now compiles
+  into core Egami, and Egami.Heic uses that copy.
+- Lossy JPEG XL from effort 8 codes thin curves as splines: dark or light lines in the image (found as ridges of the
+  brightness, after Steger) are traced, laid through control points as the centripetal Catmull-Rom splines the format draws,
+  their color and width fitted along them, and taken out of the image before VarDCT when the blocks they cross save more than
+  the splines cost. Line art, sketches and wires over sky come out 7 to 32 % smaller at the same Butteraugli distance;
+  photos, where splines rarely pay, are unchanged. Efforts 1 to 7 write the same files as before.
+- `JxlWriterOptions.GainMap` writes an HDR raster to JPEG XL with a gain map to its SDR rendition: the raster stays the base
+  image, written as without the option, and `GainMap.Create`'s math, the other way round (`GainMapInfo.BaseRenditionIsHdr`),
+  makes a map down to its BT.2390 tone map, stored in a jhgm box with the SDR rendition's color encoding. `GainMapOptions`
+  apply as for JPEG, but for `Quality`, since the map is stored lossless. A streamed encode throws `NotSupportedException`,
+  and files without the option are unchanged byte for byte. libjxl 0.12.0's `JxlGainMapReadBundle` reads every bundle and
+  djxl decodes every file (egami-compare's gate).
+- Reading a JPEG XL gain map whose base is the HDR rendition, told by its headrooms as libavif writes it, applies it toward SDR
+  as `HdrDecode.Headroom` drops, and keeps the alternate color encoding as `GainMapInfo.AlternateProfile`. A gain map from an
+  HDR base saved again as JPEG XL is written the same way (before, its ISO 21496-1 metadata carried Egami's own order).
+- `GainMap.Apply` on an HDR base gives the HDR metadata's peak from the base's boost, not 203 cd/m², at full headroom.
+- GeoTIFF: TIFF reads and writes the GeoTIFF tags (OGC GeoTIFF 1.1 and 1.0) into the new `RasterMetadata.GeoReference`, and
+  `RasterInfo.GeoReference` gives it from `Raster.Probe` without decoding pixels. `GeoReference` holds the `GeoTransform` (from
+  a tie point and pixel scale, or ModelTransformation), the `GeoTiePoint`s, the `GeoCrs` (model type, EPSG codes, citations,
+  units), the `GeoRasterSpace`, every `GeoKey` (private ones too, named by `GeoKeyIds`), the GeoKey version, GDAL_NODATA as
+  `NoData` and GDAL_METADATA as `GdalMetadataItem`s. A load then save keeps the geo tags' values byte for byte; a new file gets
+  a tie point and scale when north is up, ModelTransformation otherwise. Reduced-resolution pages and COG overviews without their
+  own tags get the full page's reference scaled. Damaged tags are warnings (errors with `RecoveryMode.Strict`). The geo tags no
+  longer appear in `TiffDetails.OtherTags`. Saving a geo-referenced raster to another format reports the loss, and
+  `SaveKeeps.GeoReference` lets a writer say it keeps it. New `geotiff` fuzz target.
+- GeoTIFF coordinates: `GeoReference.PixelToModel`, `ModelToPixel` and `ModelBounds` (pixel coordinates from the image's
+  corner, as GDAL counts them, PixelIsPoint handled; ground control points fitted by least squares), `GeoTransform.Apply` and
+  `Invert`, and the new `GeoPoint`, `GeoLatLong` and `GeoBounds`. `ToLatLong`, `FromLatLong` and `SupportsLatLong` convert for
+  the built-in systems only: WGS 84 (EPSG:4326), Web Mercator (3857), WGS 84 UTM (32601–32660, 32701–32760) and ETRS89 UTM
+  (25828–25838), with Krüger's sixth-order series (Karney 2011) for UTM and no datum shifts.
+- World files: `WorldFile` reads, parses and writes Esri's six-line sidecars (.tfw, .jgw, .pgw, .gfw, .bpw, the long forms and
+  .wld) and converts to and from `GeoTransform`; `GeoReference.FromWorldFile`. Opt-in `ReaderOptions.ReadWorldFile` places an
+  image loaded by path from its sidecar (new `WorldFile.Damaged` warning), and `WriterOptions.WriteWorldFile` writes one beside a
+  saved image.
+- GeoTIFF placement through operations: crops, pads, resizes (`Fit` and `Cover` too), flips, quarter turns, transposes and
+  `AutoOrient` move `RasterMetadata.GeoReference` with the pixels, as do `ReaderOptions.Region` and `MinimumSize` (reduced and
+  pyramid decodes): the transform is composed with the step, PixelIsArea keeping the image's outer edges on the same ground and
+  PixelIsPoint shifting by the half pixel, and ground control points move to their pixels' new positions. Free-angle rotations,
+  skews, perspective transforms, warps, `Offset`, `Tile` and custom steps that change the size drop it with a new
+  `Operation.GeoReferenceDropped` warning. A turned or mirrored transform is written as ModelTransformation.
+- Docs: a [Map images](docs/articles/guides/map-images.md) guide, with recipes for the value under a GPS position, an image's
+  corners, cutting out an area by map coordinates, a web preview with a world file and a scanned map made into a GeoTIFF.
+- TIFF bands: `TiffImage.ReadBand` reads one sample of every pixel of a page, such as band 3 of a multispectral GeoTIFF or the
+  heights of a signed 16-bit elevation model, into a `Raster<GrayF32>` of the values as stored (not scaled, signed values
+  negative), with the page's metadata. `TiffImage.WriteBands` writes gray rasters as the bands of one page, as GDAL writes them,
+  stored as the new `TiffBandType` says, with the compression, tiles and layout of `TiffWriterOptions` and the first band's
+  geo-reference. `TiffDetails.BandCount` gives the samples a pixel has. `Load` still reads such a page's first band as gray; its
+  `Tiff.ExtraSamplesDropped` warning now names `ReadBand`.
+- TIFF: saving a raster loaded from signed 8 or 16-bit samples (`TiffSampleFormat.SignedInteger`) at that depth with a lossless
+  compression writes them signed again (SampleFormat 2), offset back, so a load and save keeps the file's values; before, they
+  were written unsigned, shifted by half the range. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` keeps the old output.
+- `RasterOps.Deblur(PointSpread, DeblurOptions)` undoes a blur of known shape. `PointSpread.Gaussian`, `Disc` and `Motion` describe
+  soft focus, an out-of-focus lens and camera shake along a line; `FromMotionBlur` and `FromKernel` describe exactly what
+  `MotionBlur` and `Convolve` did, so Egami can undo its own blurs. `DeblurMethod.Wiener` is Wiener's filter with a 1 / f² model
+  of the picture and white noise, its level given in `DeblurOptions.Noise` or measured by Immerkær's method. It runs by FFT on
+  tiles whose cost does not grow with the blur, with the same result at any thread count; past the image it reads the image
+  mirrored and tapers the edges of a slanted blur, so they don't ring. Two opaque tiles share one transform for their blues,
+  and a spread that is its own mirror image keeps a narrower margin, so a 31-pixel streak runs about 1.5 times faster than at
+  first. Linear light by default, on premultiplied values. A 12 MP photo takes 0.1 to 0.45 s on 24 threads. The 2D FFT that `LensBlur` shares runs its column pass on strips of 64
+  columns from 1024 values up, so large tiles stay in cache; results are unchanged.
+- `DeblurMethod.RichardsonLucy` and `DeblurOptions.Iterations` (30 by default): Richardson and Lucy's iterative method, damped
+  after White where the picture and the blurred estimate agree within the noise. The blurs run directly, a row times a column in
+  two passes, row by row through each tile so a step reads each plane once, and a tile's planes fit the shared array pool's
+  8 MB arrays, 24 MB a thread; 30 steps on a 12 MP photo take 1.6 to 3.7 s on 24 threads.
 - `YuvRaster.Rotate(int)` (multiples of 90°), `FlipHorizontal()`, `FlipVertical()` and `AutoOrient(ImageOrientation)` turn and
   mirror planar pictures without converting them, as a video pipeline turns a phone's sideways frames before encoding. Luma,
   alpha and 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma move exactly; quarter turns resample 4:2:2 and 4:1:1 chroma, since no format
@@ -126,9 +305,68 @@ Variable subsets.
   before.
 - The AV1 decoder throws `CorruptDataException` for a tile group that does not start at the frame's next tile, rather than
   a `NullReferenceException` from the loop filter when tile groups skipped or repeated tiles (found by fuzzing).
+- Lossless JPEG skips a scan that codes only components an earlier scan coded, with a `Jpeg.ScanRepeated` warning (strict
+  mode throws `CorruptDataException`), rather than decoding the whole image again for each such scan: a 332-byte file of
+  repeated scans took seconds (found by fuzzing, issue 523). T.81 codes each component of a lossless frame in one scan.
+- Tracing covers decoder and encoder sessions: `RasterDecoder.Open`, `OpenAsync` and `OpenIncremental` start an
+  `Egami.Decode` activity and `RasterEncoder.Create` an `Egami.Encode` activity on the "Egami" source, each running to
+  `Dispose` with the format, size, frames, rows and bytes as tags and one `egami.frame` event per frame (up to 100). A session's
+  activity never becomes `Activity.Current`; a call that throws marks it failed, and a session never disposed ends as
+  `egami.not_disposed`. The decoders and encoders inside `Load`, `Save` and `Transcode` start none, and nothing is started or
+  allocated while nobody listens.
+- Tracing covers operation chains: `Apply` and `Derive` start one `Egami.Apply` or `Egami.Derive` activity on the "Egami"
+  source per chain, tagged with the planned steps (`egami.steps`, and `egami.chain` such as `Resize Flip`), the size before and
+  after, the frames and the pixel type, with an `egami.step` event giving each step's time over every frame. A transcode tags
+  its chain on its `Egami.Transcode`. Nothing is timed or allocated while nobody listens.
+- Metrics on the "Egami" meter (`EgamiTracing.MeterName`), for OpenTelemetry or any `MeterListener`: the histogram
+  `egami.operation.duration` and the counters `egami.io.bytes` and `egami.io.images` for loads, probes, saves, transcodes,
+  `Apply` and `Derive` chains and decoder and encoder sessions, tagged with `egami.operation` and `egami.format` (and `error.type` when a call fails), and the
+  gauge `egami.memory.pixels` of the pixel memory `PooledPixelMemorySource.Shared` has handed out. Only the outermost call is
+  measured, and nothing is measured or allocated while nobody listens.
+- Fixed: on Arm64, lossy WebP pictures and VP8 video frames decoded with wrong colours in places, since 1.6.0-preview.1. The
+  chroma DC prediction summed eight bytes of the row above with eight bytes of whatever the register held; x86 was not
+  affected.
+- `JxlWriterOptions.LossyMode` (`JxlLossyMode`) writes lossy JPEG XL without XYB, in the image's own colors: `Rgb` is VarDCT
+  tuned for the mean squared error (cjxl's `--disable_perceptual_optimizations`), `Modular` is lossy Modular with the squeeze
+  transform (cjxl `-m 1`). Both keep the ICC profile as it is, gray as gray and CMYK with its black; for scientific, medical
+  and print data, or wherever PSNR is the measure. `Perceptual`, the default, writes the same files as before. CLI:
+  `--set jxl.lossy-mode=rgb`.
+- `Lighting` on 8-bit rasters runs 2.5 to 3.9 times faster on one thread: one loop for each kind of light and model, cone and
+  shine exponents raised without tables, the half vector from one inverse root, blocks outside a spot light's cone skipped,
+  and the normals in one pass. A 2000 × 2000 spot light with a specular shine takes 9.2 ms instead of 36, a distant diffuse
+  light 5.9 ms instead of 14.6. Results stay within one level of before and are the same at any thread count.
+- `Blur` with `BlurMethod.Fast` on opaque four-byte 8-bit rasters (RGBA, BGRA and the like) runs 1.5 to 1.9 times faster: both
+  sweeps keep their window sums in registers, run the three boxes one position apart and scale once at the end, and the vertical
+  sweep reads and writes whole rows with no extra plane. A 4000 × 3000 blur at σ 20 takes 55 ms instead of 101 on one thread, 12
+  ms instead of 20 on 24; at σ 60, 68 ms instead of 104. `Blur` above σ 100 takes the same path. Results stay within one level
+  of before and are the same at any thread count.
+- `DropShadow` with the fast blur (the default) on 8-bit rasters runs about twice as fast on one thread: the shadow's alpha is
+  blurred by the same register sweeps, read as it is moved instead of from a separate pass, with bands and rows that stay clear
+  skipped. A 1000 × 1000 logo's shadow at σ 10 takes 2.8 ms instead of 5.4 on one thread, 0.9 ms instead of 1.5 on 24; at σ 30,
+  3.9 ms instead of 7.7. Results stay within one level of before and are the same at any thread count.
+- The exact `Blur` gives the same bytes faster. Opaque 8-bit RGBA and BGRA images blur their three colors alone, a quarter less
+  arithmetic, and on several threads kernels from about σ 7 work through their rows in runs, strip by strip, so the threads no
+  longer wait on memory. A 4000 × 3000 photo at σ 20 takes 406 ms instead of 510 on one thread and 70 ms instead of 197 on 24;
+  at σ 5, 138 ms instead of 155 and 22 ms instead of 34.
 
-## Egami.Formats.Extended 1.6.0 (unreleased)
+## Egami.Formats.Extended 1.6.0 (2026-12-09)
 
+- DjVu reading (`WithDjVu()`, also in `WithExtendedFormats()`): single-page files, bundled documents, indirect ones loaded
+  from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44). Masks coded by JB2 (with refinement and shared shape
+  dictionaries through INCL) or MMR; IW44 backgrounds and foregrounds (gray or colour, progressive, any chroma delay, half
+  chroma), FGbz palettes, and JPEG and JPEG 2000 layers through Egami's own decoders, composited and gamma-corrected as ddjvu
+  paints them. A page with a colour layer loads as `Rgb8`, one whose layers are all gray or bilevel as `Gray8`.
+  `ReaderOptions.MinimumSize` paints the page reduced (up to 1/16, the wavelet stopped short), or reads the document's
+  thumbnail when it is big enough. `Raster.Probe` gives the page count, resolution, orientation and pixel type;
+  `DjVuReaderOptions.Page` picks a page and `DjVuDetails` describes it and how its layers are coded. Every page of the test
+  corpus matches DjVuLibre's ddjvu bit for bit, colour pages, backgrounds on their own and thumbnails included.
+- DjVu hidden text, metadata and layers: `DjVuFormat.ReadText` reads each page's text (TXTa, TXTz) as an `OcrResult`, its
+  lines and words boxed in page pixels, ready for `Hocr.Write` or `Alto.Write`; every word matches `djvutxt -detail=word`.
+  The annotations' metadata (title, author and the rest, shared and per page) loads into `RasterMetadata.Text` and their
+  XMP packet into `RasterMetadata.Xmp`, as `djvused print-meta` and `print-xmp` give them; hyperlinks, highlights and view
+  settings are skipped. `DjVuReaderOptions.Layer` loads the mask, foreground or background alone at the page's size,
+  bit for bit as `ddjvu -mode` paints it.
+- Fixed: `Raster.LoadAll` of a multi-image extended format now keeps each image's text metadata and XMP packet.
 - DICOM anonymization (preview, `EGAMIX001`): `DicomAnonymizer.Anonymize` returns a de-identified copy of a `DicomFile` by
   the Basic Application Level Confidentiality Profile of PS3.15 annex E. Every row of table E.1-1 (2026e, read from the
   standard's XML by `tools/make-dicom-deidentification.py`) gets its action, inside sequences at any depth and in the 50xx and
@@ -162,8 +400,19 @@ Variable subsets.
   colour each. X-Trans and other patterns stay lossless, as Adobe keeps them. New `DngWriterOptions.JxlEffort`, 1 to 9 as
   DNG's tag allows, defaults to 7, as Adobe writes.
 
-## Egami.Cli 1.6.0 (unreleased)
+## Egami.Cli 1.6.0 (2026-12-09)
 
+- `egami ocr` without `--engine-command` reads a DjVu file's hidden text, every page, as plain text, hOCR or ALTO, with no
+  OCR program run.
+- `--trace <file.json>` writes a timing trace of the command, from an in-process listener on Egami's activity sources, as
+  Chrome Trace Event JSON for Perfetto or `chrome://tracing`, whatever the exit code. Every command takes it, `run` included;
+  `egami mcp --trace` traces every call until the server stops, and a tool call cannot ask for a trace of its own.
+- `egami` reads OpenDocument drawings (`.odg`, `.otg`, `.fodg`) through Egami.VectorFormats. `--page N` picks the page (from
+  1) and `--dpi` the resolution, for every command and in `egami mcp`'s tools.
+- `egami run` has a `deblur` step: `deblur --gaussian 2`, `--disc 4`, `--motion 15,30` or `--kernel spread.png` (a picture
+  of the spread, or a text file of kernel weights) undoes that blur with `RasterOps.Deblur`, with `--noise` in levels of 255
+  and `--color-space`, and `--method richardson-lucy` with `--iterations`; `egami mcp`'s run tool lists and runs it with the
+  other steps.
 - `egami run` has an `inpaint` step: `inpaint mask.png [--radius 5] [--grow 0] [--invert]` fills what the mask image covers
   with `RasterOps.Inpaint`; `egami mcp`'s run tool lists and runs it with the other steps. `--method patch` copies patches
   from the rest of the picture instead, with `--patch-size` and `--search-radius`.
@@ -171,8 +420,13 @@ Variable subsets.
   `--recursive`, every `.dcm`, `.dicom` or `.dic` file and every file that starts as DICOM does), `--key` or `--save-key` for
   the key that links a study across runs, `--retain`, `--dates`, `--region` for burned-in text, `--set` and `--keep`. Two
   inputs that would write one file stop the command before it writes. `egami mcp` serves it as the `dicom_anonymize` tool.
+- `egami info` shows where a map image lies, from the header: the CRS's model type and EPSG codes, the raster space, the
+  transform or ground control points, the model bounds, the corners' latitude and longitude when Egami converts the CRS
+  itself, the no-data value, the GDAL item count and the GeoKey version. `info --json` has a new `geo` object per file (`null`
+  without one; schema 1 is unchanged), with `geoTransform` in GDAL's order; `metadata show` also lists every GeoKey, ground
+  control point and GDAL item, and `geo` joins the block names. `egami mcp`'s `info` and `metadata_show` tools return the same.
 
-## Egami.Heic 1.6.0 (unreleased)
+## Egami.Heic 1.6.0 (2026-12-09)
 
 - The HEVC decoder's inverse transforms, inter prediction (luma and chroma filters, default and weighted averaging),
   deblocking and SAO gained 128-bit vector forms, so they no longer fall back to scalar code on Arm64 or on x86 without
@@ -180,8 +434,18 @@ Variable subsets.
   (through Egami.Video.Hevc) 3.5 to 4.5 times faster; with AVX2 the speed is as before.
 - The HEVC encoder's SATD and forward transforms gained 128-bit vector forms too, so HEIC encoding no longer runs them on
   scalar code on Arm64 or on x86 without AVX2. The output is unchanged.
+- `HevcDecoderOptions.FrameThreads` (off by default) gives `HevcStreamDecoder` frame threads where
+  `EgamiContext.MaxParallelism` is above 1: up to 16 pictures decode at once on threads of the decoder's own (fewer for large
+  pictures), each waiting only for the rows of its references that its motion vectors reach, with the deblocking filter and
+  SAO following each picture's decoding row by row. The pictures are the same, bit for bit, on any number of threads. A picture
+  then comes out of `TryReceiveFrame` a few `Send` calls later, and damage that is not concealed, or a picture hash that does
+  not match, throws there. When only a few pictures fit, as at 4K, pictures with wavefront rows or tiles decode one at a time
+  with their rows and tiles on all threads, as before. `HevcDecoderOptions.MaxFramesInFlight` bounds the pictures in flight, as
+  in Egami.Video. `HevcDecoderOptions.LowDelay` keeps frame threads off even so. Without the option nothing changes.
+- With `ConcealErrors`, the coding tree blocks a damaged picture does not decode are now mid-grey, rather than whatever the
+  picture's buffer held before, so a broken stream conceals the same way on any number of threads.
 
-## Egami.Barcodes 1.1.0 (unreleased)
+## Egami.Barcodes 1.1.0 (2026-12-09)
 
 - `Barcode.Rmqr`, `RmqrOptions` and `RmqrSize` write Rectangular Micro QR Code (rMQR, ISO/IEC 23941) from text, bytes or
   GS1 element strings: all 32 sizes from R7x43 to R17x139, levels M and H, numeric, alphanumeric, byte and Kanji segments and
@@ -213,6 +477,44 @@ Variable subsets.
 - MicroPDF417 is read, in photos too (turned, in slight perspective, light on dark), with `BarcodeFormat.MicroPdf417`, which
   `Matrix` and `All` do not include: reads look for it only when asked. `Version` gives its size (1 to 34), `ErrorLevel` the
   share of check codewords and `SymbolSize` its columns and rows.
+
+## Egami.SystemDrawing 1.0.0-preview.5 (2026-12-09)
+
+Printing. System.Drawing.Printing was left out of the drop-in at first, as it needs Windows' printers; it is in now, with page
+writers as printers.
+
+- `Egami.SystemDrawing.Printing` has all 34 public types of System.Drawing.Printing, with System.Drawing's names, members,
+  defaults, events and exceptions, and comes in as an implicit using. Measured against System.Drawing with Windows' PDF
+  printer, all 2,210 recorded values of events, page geometry and settings match; one more, a `MeasureString` on the printer,
+  is 0.014 % wider.
+- Printers are page writers the app names at startup in `SystemDrawingOptions.Printers`: `AddPdf` as "Microsoft Print to
+  PDF" with that printer's paper sizes, `Add` for others with their `PrinterCapabilities` and file extensions, `Default` for
+  code that names no printer. `PrintToFile` picks the writer by the file's extension. With no default set, or a printer name
+  not added, printing throws `InvalidPrinterException` with a hint; no file is written unasked.
+- Each page's `Graphics` is a printer's (600 DPI, hundredths of an inch, `OriginAtMargins`); a print cancelled mid-way aborts
+  the writer, as Windows drops the job.
+- `PreviewPrintController` gives each page as an EMF+ `Metafile`, or with `PreviewResolution` (or
+  `SystemDrawingOptions.PreviewResolution`) as a `Bitmap`; `UseAntiAlias` is honoured. Played back, the preview pages of six
+  test scenes look like System.Drawing's with a median SSIM of 0.988 (text 0.80 to 0.91).
+- A page printed to a page writer that draws it on a 96 DPI raster takes 0.4 to 0.9 times as long as drawing it straight on
+  a 96 DPI bitmap (the 10-page invoice scene, medians of 7 runs, over several runs).
+- `PrintingPermission` and `PrintingPermissionAttribute` are obsolete (SYSLIB0003) and do nothing; the DEVMODE and DEVNAMES
+  members throw `PlatformNotSupportedException` (EGSD0001).
+- A `HatchBrush` recorded into a metafile is an EMF+ hatch brush, which GDI+ draws at 8 pixels of whatever device plays it,
+  where it was a pattern image before.
+- An image printer, which System.Drawing has not: `Printers.AddImagePrinter` adds "Egami Image Printer" (or a name of the
+  app's), and for .png, .jpg, .bmp, .tif and .emf files. `ImagePageWriter` writes a PNG, JPEG, BMP or EMF per page (numbered
+  past one page) or one multi-page TIFF, Group 4 in black and white, at a chosen resolution (300 DPI unless set) and in color,
+  gray or black and white (`ImagePrinterOptions`, `ImagePrintFormat`, `ImageColorMode`). Pages are drawn as System.Drawing
+  draws them on a bitmap of that resolution, antialiased (`PrinterCapabilities.Antialias`): against System.Drawing on 150 DPI
+  bitmaps their median SSIM is 0.985 (lowest 0.959), against the PDF printer's pages 0.825 (it places glyphs by GDI's own
+  widths), and a page takes 0.35 times as long as drawing it on a 150 DPI bitmap and saving a PNG.
+- `PrintJob.PageSettings` gives a writer the document's default page settings.
+
+## Egami.Metafiles 1.1.0 (2026-12-09)
+
+- `EmfCanvas` writes a `PicturePaint` that repeats one of GDI+'s 53 hatch tiles at a pixel per tile pixel as an EMF+
+  HatchBrush, so a player draws it sharp at its own resolution, instead of as a texture.
 
 ## Egami train 1.6.0-preview.1, Egami.Metafiles and Egami.Barcodes 1.1.0-preview.1, Egami.SystemDrawing 1.0.0-preview.4 (2026-11-27)
 
@@ -772,6 +1074,141 @@ of five). This first preview finds the hardware, decodes and encodes H.264 and H
   in the transcoding-pipelines guide.
 An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
 
+- **MPEG transport streams** (`MpegTsFormat`, in `MediaContext.Default`): .ts, .m2ts, .mts, .m2t and .tp files are read, in
+  188-byte, 192-byte (M2TS) and 204-byte packets, finding their place again after damage. One program is read: the first with
+  video, or the one `ProgramNumber` names. H.264 and HEVC become tracks with one Annex B access unit a packet, the size,
+  colour and frame rate from the first sequence parameter set and keyframes from the pictures themselves; AAC (ADTS), MPEG
+  audio and AC-3 with one frame a packet, AAC without its ADTS header; languages from the ISO 639 descriptor. Timestamps are
+  in 90 kHz ticks and start at zero, with the file's start in a `start_time` tag; wraps are unwrapped and jumps stitched. A
+  skipped continuity counter gives a `ts-continuity` warning: video keeps the access unit gathered so far, as FFmpeg does
+  (whole at a splice, where the counters start over), audio its whole frames. See [MPEG transport streams](docs/articles/guides/mpeg-ts.md).
+- **MPEG-TS seeking and duration.** `Seek` bisects the file by the track's timestamps and reads on to the last keyframe at or
+  before the time (about 13 ms on a 1 GB file), falling back to reading forward where the timestamps fall at a splice;
+  `MediaInfo.Duration` comes from the last timestamps near the end of the file.
+- **MPEG-TS pass-through streams.** MPEG-1 and MPEG-2 video, E-AC-3, DTS, Dolby TrueHD, AAC in LATM, DVB subtitles, DVB teletext
+  and Blu-ray PGS are listed as tracks and copied byte for byte, with new `CodecIds` (`Mpeg1Video`, `Mpeg2Video`, `Dts`,
+  `TrueHd`, `AacLatm`, `DvbSubtitle`, `Teletext`, `Pgs`; LATM and teletext are Egami.Video's own ids, which Matroska writers
+  refuse). Blu-ray LPCM becomes big-endian PCM in WAVE channel order that the PCM decoder plays. A program map table that
+  changes mid-stream keeps the tracks as they are, with a `ts-pmt-changed` warning when streams come, go or change codec.
+- **Annex B H.264 and HEVC into MP4, QuickTime and Matroska.** Copies of a transport stream's video, or of a raw .h264 or
+  .h265 file, used to keep the start codes and leave the avcC or hvcC record empty, which only lenient players read. The MP4,
+  QuickTime, fragmented MP4 and Matroska writers now store each access unit length-prefixed without its access unit
+  delimiters, and move the parameter sets into the record; sets that change mid-stream stay in the samples, with the avc3 or
+  hev1 sample entry in MP4 and QuickTime. FFmpeg decodes the copies to the same frames as the sources. `MediaFile.Remux`,
+  `MediaFile.Trim` and `egami-video remux` all go through these writers.
+- **MP4 and QuickTime hold more of what transport streams carry**: MP4 writes MPEG-1 and MPEG-2 video (mp4v with the sequence
+  header, and reads it back), and QuickTime writes AC-3 and E-AC-3 (ac-3 with dac3, ec-3 with dec3).
+- **HTTP Live Streaming** (`HlsFormat`, in `MediaContext.Default`): .m3u8 playlists are read with their segments as one
+  presentation. From a multivariant playlist one variant is read, picked by `HlsFormat.Variant` (`HlsVariantSelector`: highest
+  bandwidth by default, or by index, height, bandwidth or your own function), with its default audio and subtitle renditions
+  as more tracks; every variant is listed in tags. Segments are MPEG-TS, fragmented MP4 with EXT-X-MAP, packed AAC, MP3 and
+  AC-3 (ID3 timestamps) and WebVTT (X-TIMESTAMP-MAP), found by content, with byte ranges. Times start at zero and run across
+  discontinuities; AES-128 segments are decrypted, with keys from their URI or `HlsFormat.Keys`. Missing segments and gaps are
+  skipped with warnings, VOD and EVENT playlists seek, and live playlists start three segments from their end. Files are read
+  from disk, relative to the playlist; `HlsFormat.Open` opens them from anywhere else. `HlsPlaylist.Parse` gives the playlist
+  model. Writing comes later. See [HTTP Live Streaming](docs/articles/guides/hls.md).
+- **Media over HTTP(S), and live HLS.** `MediaFile.OpenDemuxer`, `MediaFile.OpenDemuxerAsync`, `MediaFile.Probe`,
+  `MediaFile.ProbeAsync`, `VideoReader.Open`, `VideoReader.OpenAsync` and `AudioReader.Open` take a `Uri`: a file, or over http
+  and https an HLS playlist or another media file, read forward; `MediaFile.OpenRead` gives the stream, which remembers its URL
+  after redirects. HLS fetches through `HlsFormat.HttpClient` (or a shared client with timeouts), asks for byte ranges with
+  Range headers, retries 5xx, 408, 429, timeouts and cut bodies with back-off (`MaxRetries`, `RetryDelay`) and fetches keys the
+  same way; a network playlist still never reaches local files. A live or growing EVENT playlist is reloaded a target duration
+  after the last load (half of it after one that brought nothing), from EXT-X-START or three segments from its end, by media
+  sequence number, until EXT-X-ENDLIST, a cancel or `MaxStalledReloads` (15) empty reloads, with `hls-live-behind`,
+  `hls-live-stalled` and `hls-reload-failed` warnings. The token of an async overload cancels every later request and wait.
+- **Live, encrypted and byte-range HLS writing.** `Mp4SegmentOptions.Hls` takes an `HlsWriteOptions`: event playlists and live
+  sliding windows (`PlaylistType`, `WindowSegments`, `DeleteOldSegments` with a `Delete` callback for stream functions,
+  `EndListOnFinish`) rewritten after each segment, through a temporary file that replaces the old one in a folder;
+  EXT-X-PROGRAM-DATE-TIME from `ProgramDateTime`; AES-128 encryption of whole segments (`HlsEncryption`: a random key written as
+  a key file, or the caller's key and `KeyUri`, `KeyRotation`, and `HlsIvMode` random IVs or the media sequence number), with the
+  init segments left clear; one fMP4 file a track addressed with EXT-X-BYTERANGE (`ByteRanges`); I-frame playlists of each
+  segment's keyframe (`IFramePlaylists`); and text subtitle tracks as WebVTT segments with X-TIMESTAMP-MAP in a SUBTITLES group.
+  DASH is refused with byte ranges, encryption and deleted segments, and leaves subtitles out. Without `Hls` the output is the
+  same, byte for byte.
+- **HLS bitrate ladders.** `HlsPackager` writes several renditions under one multivariant playlist: each video track a variant,
+  each audio track an alternative audio rendition (grouped by codec), text subtitles as WebVTT, each in a folder of its own
+  (`720p/`, `audio-en/`, `subtitles/`), with BANDWIDTH, AVERAGE-BANDWIDTH, CODECS, RESOLUTION, FRAME-RATE, AUDIO and SUBTITLES
+  groups and I-frame playlists; every `HlsWriteOptions` setting applies, and variants whose segments start at different times
+  raise an `hls-variants-misaligned` warning. `HlsLadder` encodes a ladder of `HlsRung`s in one pass: decoded once, scaled to
+  each rung (never enlarged, even sizes, the source's shape) and encoded side by side on threads with keyframes forced at the
+  same frames, in H.264 when the context has it (else VP9, AV1 or HEVC); the audio is encoded once in AAC and shared.
+  `HlsLadder.FromSource` picks rungs up to the source height, with progress and cancelling. Three rungs in one pass take about
+  0.4 of the time of three separate encodes. See [Bitrate ladders](docs/articles/guides/hls.md#bitrate-ladders).
+- **Frame threads (H.264).** With `EgamiContext.MaxParallelism` above 1 the H.264 decoder decodes up to 16 pictures at once,
+  fewer at large sizes (frame buffers near 200 MB), for about 420 MB more peak memory at 1080p and 390 MB at 2160p: each
+  picture's slices decode on a frame worker while the next pictures are parsed, and a worker waits only for the rows of its
+  reference pictures that its motion vectors reach. The frames are the same, byte for byte, at any thread count, and come out
+  in the same order; an error in Throw mode is raised when its frame comes out. A single-slice 1080p stream decodes about 7
+  times faster on 24 threads than on one (16.2 to 2.3 ms a frame). `VideoDecoderOptions.LowDelay` turns frame threads off, so
+  each frame comes out as soon as its packet is sent, as before. Frame threading follows the idea FFmpeg and dav1d document;
+  no code of theirs was read.
+- **Frame threads (HEVC).** With `EgamiContext.MaxParallelism` above 1 the HEVC decoder decodes up to 16 pictures at once,
+  fewer at large sizes (picture buffers near 200 MB; at 4K, where three fit, pictures with wavefront rows or tiles decode one
+  at a time with those on all threads, as before, which is faster there): a picture's slices decode on a frame worker while
+  the next pictures' headers are read, the deblocking filter and SAO follow its decoding row by row, and a worker waits only
+  for the rows of its reference pictures that its motion vectors reach. The frames are the same, bit for bit, at any thread count, and come out in the same order;
+  damaged slice data in Throw mode is raised when its frame comes out, and Skip drops that frame. On 24 threads a
+  single-slice 1080p stream decodes about 4 times faster than on one (20.5 to 5.0 ms a frame) and a wavefront 1080p stream
+  4 times (20.0 to 5.0 ms, against 5.6 ms with wavefront rows alone), for about 0.6 to 1 GB more peak memory at 1080p.
+  `VideoDecoderOptions.LowDelay` turns frame threads off, as for H.264. Egami.Video.Hevc is packed against the released
+  Egami.Heic, so its HEVC frame threads arrive once it is packed on an Egami release that has them; until then it decodes
+  each frame before `Send` returns, as before. Frame threading follows the idea FFmpeg and dav1d document; no code of theirs
+  was read.
+- `VideoDecoderOptions.MaxFramesInFlight` bounds how many frames the H.264, HEVC, VP9, AV1 and FFV1 decoders decode at once with frame threads,
+  and so their peak memory: `null`, the default, keeps the decoder's own choice (up to 16, buffers near 200 MB), 1 turns
+  frame threads off like `LowDelay`, and a number above the decoder's choice changes nothing. The frames are the same.
+- **VP8 frame threads**: the VP8 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, through
+  Egami's new `Vp8StreamDecoder.Send` (WebM alpha included), unless `VideoDecoderOptions.LowDelay` is set or
+  `MaxFramesInFlight` is 1. The frames are the same, bit for bit, and come out in the same order; damaged modes or token data
+  in Throw mode are raised when the frame comes out (a hidden frame's, such as an alternate reference, in its turn), and Skip
+  drops the frames up to the next keyframe. 1080p decodes about 6
+  times faster on 24 threads than on one. Egami.Video built against the released Egami (`UseReleasedDependencies`) has no
+  VP8 frame threads until it is packed on an Egami release that has `Vp8DecoderOptions`; until then it decodes each frame
+  before `Send` returns, as before.
+- **VP9 frame threads**: the VP9 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
+  `VideoDecoderOptions.LowDelay` is set, `MaxFramesInFlight` is 1 or the stream has WebM alpha. Each frame's header, modes and
+  coefficients are read on the caller's thread, where the probability adaptation the next frame needs happens (tile columns
+  still in parallel), and its prediction, reconstruction and loop filter run on a frame worker, which waits only for the rows
+  of its reference frames, scaled ones included, that its motion vectors reach. Up to 16 frames are in flight, fewer at large
+  sizes so their buffers stay near 200 MB. The frames are the same, bit for bit, at any thread count, and come out in the same
+  order; damaged data in a hidden frame is raised, skipped or concealed in its turn, as on one thread. A 1080p stream with four
+  tile columns decodes about 4.7 times faster on 24 threads than on one (25.9 to 5.5 ms a frame), where tile columns alone gave 8.4 ms,
+  and a single-tile one about 1.7 times (26.2 to 15.7 ms), for about 540 and 180 MB more peak memory; single-tile streams are
+  bounded by reading on one thread.
+  The parse and reconstruct split follows the idea FFmpeg and libvpx document; no code of theirs was read.
+- Docs: the Video guide has a section on decoding on several threads (frame threads, `LowDelay`, `MaxFramesInFlight` and
+  memory, `Flush`, errors in stream order), and the Benchmarks page a table of one-thread and 24-thread decode times at 1080p
+  for each codec against FFmpeg and dav1d.
+- **FFV1 frame threads**: version 3 keyframes decode several at once where `EgamiContext.MaxParallelism` is above the slices a
+  frame has, unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1: each keyframe, whose slice states start
+  afresh, decodes on a frame worker with a decoder of its own and its slices in parallel on the threads left, and what follows
+  (damaged slices reported, skipped or concealed, the last good frame kept) happens in stream order on the caller's thread, so
+  the frames, warnings and errors are the same, bit for bit and in order, at any thread count. A non-keyframe waits for the
+  frames before it and decodes as before. Up to 16 frames, about 200 MB, are in flight. An all-keyframe 1080p file with four
+  slices decodes in 4.8 ms a frame on 24 threads, from 77 ms on one (FFmpeg: 7.3 ms); files with more slices than threads
+  decode as before. A frame comes out once it is done, so callers that stop sending must call `Flush`, as the decoder
+  contract says. The idea follows FFmpeg's documented frame threads; no code of theirs was read.
+- **AV1 frame threads**: the AV1 decoder decodes several frames at once where `EgamiContext.MaxParallelism` is above 1, unless
+  `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1, through Egami's new `Av1DecoderOptions.FrameThreads`. Each
+  frame parses on the caller's thread and is rebuilt and filtered on a frame worker that waits only for the reference rows its
+  predictions reach. The frames are the same, bit for bit, and come out in the same order; a broken unit is raised, skipped or
+  concealed once the frames before it are out, and an error rebuilding a frame, hidden or shown, in its turn, with the
+  frames already sent after it dropped or stood in for up to the next shown key frame, as one thread drops their packets. A frame comes out once it is
+  done, so callers that stop sending must call `Flush`, as the decoder contract says. 1080p decodes 1.6 times faster on 24
+  threads than on one with one tile, 3.4 times with four (the caller's parse bounds it). Egami.Video built against the
+  released Egami (`UseReleasedDependencies`) decodes each frame before `Send` returns, as before.
+- **Broken H.264 streams** decode the same whatever the thread count and whatever the decoder decoded before: a macroblock
+  that breaks part way, or in MBAFF its pair, is filled from the frame before like the missing ones, an I_PCM macroblock that
+  runs past a CABAC slice's data reads zeros, intra prediction from a neighbour a broken stream does not have reads zeros, and
+  the picture decoded last is not reused while it may stand in for a missing one. A seek between the two fields of a field
+  pair no longer keeps a frame buffer with frame threads. Valid streams decode as before.
+- Tracing on an activity source of its own, "Egami.Video" (`VideoTracing.SourceName`). `VideoReader`, `VideoWriter`,
+  `AudioReader` and `AudioWriter` are sessions from open or create to `Dispose` (`Egami.Video.Read`, `Write`, `AudioRead`,
+  `AudioWrite`), tagged with the container, codec, size or rate and channels and the frames; a reader adds an `egami.frame`
+  event per frame and a writer an `egami.packet` event per video packet, up to 100, when the listener asks for all data.
+  `MediaFile.Remux` and `Transcode` and `VideoEdit.Render` are one activity each (`Egami.Video.Remux`, `Transcode`, `Render`)
+  with an `egami.track` event per track giving its packets. Sessions never become `Activity.Current`; a failure marks the
+  activity, and a session never disposed ends as `egami.not_disposed`. Nothing is started or allocated while nobody listens.
 - **Decoding speed.** The HEVC decoder takes the 128-bit vector forms of Egami.Heic 1.6.0 for its transforms, inter
   prediction, deblocking and SAO, so Arm64 and x86 without AVX2 no longer decode on scalar code: 3.5 to 4.5 times faster
   there, with the same pictures.
@@ -782,6 +1219,11 @@ An HEVC encoder in Egami.Video.Hevc. Additive to 1.3.
   changes. With AVX2 turned off, 720p H.264 decodes in about 1.2 times fewer instructions, VP9 in 1.2 times fewer, and the
   H.264, VP9 and HEVC encoders take 1.3, 1.5 and 2.5 times fewer (the HEVC encoder then runs within about 25 % of its AVX2
   speed).
+- **AVX-512.** Where the CPU has AVX-512 (Intel since Ice Lake, AMD since Zen 4), the VP9 encoder and decoder and the HEVC
+  encoder take 512-bit forms of the kernels that work on wide blocks: VP9 convolution, 16x16 and 32x32 transforms, SAD, SSE,
+  residuals and the quantizer's pre-pass; the HEVC encoder's 32x32 forward transform, trial quantization, residuals, SSE and
+  SADs. The output is the same, byte for byte. VP9 encoding takes about 5 % fewer instructions and the rest about 1 %:
+  most of their time is in entropy coding, which vectors do not help.
 - **Encoding.** `HevcCodec.CanEncode` is true: `VideoWriter` (or `HevcCodec.CreateEncoder` for packets) encodes 4:2:0
   progressive video in the Main and Main 10 profiles, Main 10 by default for 16-bit planes. Quality 0 to 100 is on the H.264
   encoder's scale (default 60), Quantizer 0 to 51, Effort 0 to 10 (default 4). `HevcEncoderOptions` (`VideoEncoderOptions.Hevc`,
@@ -934,6 +1376,23 @@ A new package: subtitle burn-in for Egami.Video, in preview at Egami.Video's ver
 
 ## Egami.Video.Cli 1.4.0 (unreleased)
 
+- Inputs may be http and https URLs: `egami-video info https://host/master.m3u8`, `remux https://host/master.m3u8 -o out.mp4`
+  and `ffmpeg -i https://host/live.m3u8 ...` read HLS playlists, live ones too, and other media files over the network.
+  `--variant <index|720p|max-bandwidth>` picks an HLS variant, for every command and as the MCP tools' `variant`. Commands that
+  read an input twice (`analyze`, `segment --scenes`, `--crop auto`) say they need a file. `info` on an HLS playlist shows the
+  variant's BANDWIDTH as its bit rate instead of one from the playlist's own size.
+- `segment --hls` takes `--live N` (with `--delete-old`), `--event`, `--encrypt auto|keyfile` (with `--key-uri` and
+  `--key-rotation`), `--byte-range`, `--iframes`, `--subs file`, `--program-date-time [time]` and `--master name`, and keeps the
+  input's text subtitle tracks as WebVTT renditions; the MCP `segment` tool takes the same. ffmpeg's `-f hls` (or an .m3u8
+  output) maps to it with `-hls_time`, `-hls_list_size`, `-hls_playlist_type`, `-hls_flags` (`delete_segments`, `single_file`,
+  `iframes_only`, `program_date_time`, `independent_segments`), `-hls_key_info_file`, `-hls_enc` and `-master_pl_name`;
+  `-hls_segment_type mpegts` is refused, since the segments are fMP4.
+- `hls` encodes a bitrate ladder in one pass and writes it as HLS: `--ladder auto|720:3M,480,...` (`--max-height` caps auto),
+  `--codec vp9|av1`, `--every`, `--effort`, `--audio-bitrate`, and `segment --hls`'s `--live`, `--event`, `--delete-old`,
+  `--encrypt`, `--key-uri`, `--key-rotation`, `--byte-range`, `--iframes`, `--program-date-time` and `--master`; an `hls` MCP
+  tool takes the same. ffmpeg's `-f hls -var_stream_map` with `-s:v:N` and `-b:v:N` (VP9 or AV1, AAC audio) maps to it.
+- `--trace <file.json>` writes a timing trace of the command as Chrome Trace Event JSON, as `egami --trace` does; every
+  command takes it, `run`, `ffmpeg` and `ffprobe` included, and `egami-video mcp --trace` traces the server's calls.
 - Fixed: `egami-video encode` from a video dropped the decoded frames' color code points and HDR metadata, writing only the
   planes; a full-range source encoded to FFV1 came out untagged. They now reach the encoder.
 - `egami-video subs burn in.mkv subs.srt out.mkv` draws subtitles into the picture with Egami.Video.Drawing and encodes the

@@ -22,6 +22,9 @@ internal static class HevcForward
     /// <summary>The n x n DCT matrices by log2(n), 2 to 5, rows of <see cref="HevcTransform.Matrix"/>.</summary>
     private static readonly short[][] Matrices = MakeMatrices();
 
+    /// <summary>The DCT matrix of a size, rows of basis functions (for tests).</summary>
+    internal static short[] Matrix(int log2) => Matrices[log2];
+
     /// <summary>The 4x4 DST matrix (8-317).</summary>
     private static readonly short[] Dst = [29, 55, 74, 84, 74, 74, 0, -74, 84, -29, -74, 55, 55, -84, 74, -29];
 
@@ -91,6 +94,12 @@ internal static class HevcForward
             return;
         }
 
+        if (n == 32 && Avx512BW.IsSupported && Vector512.IsHardwareAccelerated)
+        {
+            TransformSplit512(residual, coefficients, shift1, shift2);
+            return;
+        }
+
         if (n >= 16 && Avx2.IsSupported)
         {
             TransformSplit(residual, coefficients, log2, shift1, shift2);
@@ -133,6 +142,81 @@ internal static class HevcForward
 
                 Vector256.ShiftRightArithmetic(acc, shift2).StoreUnsafe(ref c0, (nuint)((k * n) + x));
             }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="TransformSplit"/> of a 32x32 block in 512-bit vectors: sixteen outputs a step in both stages, and the even and
+    /// odd columns joined back in order by a two-source permute.
+    /// </summary>
+    [SkipLocalsInit]
+    internal static void TransformSplit512(ReadOnlySpan<int> residual, Span<int> coefficients, int shift1, int shift2)
+    {
+        const int N = 32, H = 16, Log2 = 5;
+        if (residual.Length < N * N || coefficients.Length < N * N)
+        {
+            throw new ArgumentOutOfRangeException(nameof(residual));
+        }
+
+        Span<int> temp = stackalloc int[N * N];
+        Span<int> sums = stackalloc int[H * N];
+        Span<int> differences = stackalloc int[H * N];
+        ref int even0 = ref MemoryMarshal.GetArrayDataReference(EvenRows[Log2]);
+        ref int odd0 = ref MemoryMarshal.GetArrayDataReference(OddRows[Log2]);
+        ref int m0 = ref MemoryMarshal.GetArrayDataReference(Wide[Log2]);
+        ref int r0 = ref MemoryMarshal.GetReference(residual);
+        ref int temp0 = ref MemoryMarshal.GetReference(temp);
+        ref int s0 = ref MemoryMarshal.GetReference(sums);
+        ref int d0 = ref MemoryMarshal.GetReference(differences);
+        ref int c0 = ref MemoryMarshal.GetReference(coefficients);
+        Vector512<int> add1 = Vector512.Create(1 << (shift1 - 1)), add2 = Vector512.Create(1 << (shift2 - 1));
+        Vector512<int> reverse = Vector512.Create(15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
+        for (int y = 0; y < N; y++)
+        {
+            ref int row = ref Unsafe.Add(ref r0, y * N);
+            Vector512<int> a = Vector512.LoadUnsafe(ref row), b = Avx512F.PermuteVar16x32(Vector512.LoadUnsafe(ref row, H), reverse);
+            (a + b).StoreUnsafe(ref s0);
+            (a - b).StoreUnsafe(ref d0);
+            Vector512<int> accEven = add1, accOdd = add1;
+            for (int x = 0; x < H; x++)
+            {
+                accEven += Vector512.LoadUnsafe(ref even0, (nuint)(x * H)) * Unsafe.Add(ref s0, x);
+                accOdd += Vector512.LoadUnsafe(ref odd0, (nuint)(x * H)) * Unsafe.Add(ref d0, x);
+            }
+
+            Vector512.ShiftRightArithmetic(accEven, shift1).StoreUnsafe(ref temp0, (nuint)(y * N));
+            Vector512.ShiftRightArithmetic(accOdd, shift1).StoreUnsafe(ref temp0, (nuint)((y * N) + H));
+        }
+
+        for (int y = 0; y < H; y++)
+        {
+            for (int x = 0; x < N; x += 16)
+            {
+                Vector512<int> a = Vector512.LoadUnsafe(ref temp0, (nuint)((y * N) + x)), b = Vector512.LoadUnsafe(ref temp0, (nuint)(((N - 1 - y) * N) + x));
+                (a + b).StoreUnsafe(ref s0, (nuint)((y * N) + x));
+                (a - b).StoreUnsafe(ref d0, (nuint)((y * N) + x));
+            }
+        }
+
+        Vector512<int> low = Vector512.Create(0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23);
+        Vector512<int> high = Vector512.Create(8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31);
+        for (int k = 0; k < N; k++)
+        {
+            ref int halves = ref (k & 1) == 0 ? ref s0 : ref d0;
+            Vector512<int> evens = add2, odds = add2;
+            for (int y = 0; y < H; y++)
+            {
+                int m = Unsafe.Add(ref m0, (k * N) + y);
+                evens += Vector512.LoadUnsafe(ref halves, (nuint)(y * N)) * m;
+                odds += Vector512.LoadUnsafe(ref halves, (nuint)((y * N) + H)) * m;
+            }
+
+            // Columns back in order: the even ones are the line's first half, the odd ones its second.
+            evens = Vector512.ShiftRightArithmetic(evens, shift2);
+            odds = Vector512.ShiftRightArithmetic(odds, shift2);
+            ref int output = ref Unsafe.Add(ref c0, k * N);
+            Avx512F.PermuteVar16x32x2(evens, low, odds).StoreUnsafe(ref output);
+            Avx512F.PermuteVar16x32x2(evens, high, odds).StoreUnsafe(ref output, 16);
         }
     }
 

@@ -58,6 +58,33 @@ boundaries with Unicode's default rules. All return a `TextSegment` per segment 
 - Line breaking (UAX #14) arrives with paragraph layout in 2.8.2.
 - Unicode's GraphemeBreakTest.txt and WordBreakTest.txt pass in full.
 
+### Sentences
+
+`TextSegmenter.Sentences` walks sentences with Unicode's default sentence rules (UAX #29) through a `SentenceEnumerator` that
+allocates nothing, and `IsSentenceBoundary` checks one index. A sentence runs to the start of the next one, so it keeps its
+closing punctuation and quotes, the spaces after it and the line or paragraph break that ends it.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Unicode.cs#sentences)]
+
+- A full stop ends a sentence unless a lowercase letter, a digit or more punctuation follows, or it sits between capitals as in
+  "U.S.A.": "e.g. this" stays one sentence, "Mr. Smith" is two. The default rules know no abbreviations.
+- `?`, `!` and the full stops of other scripts (such as `。` and `।`) always end a sentence, and so does every line break.
+- Unicode's SentenceBreakTest.txt passes in full.
+
+`TextSegmenter.Sentences(text, abbreviations)` and `IsSentenceBoundary(text, index, abbreviations)` keep abbreviations
+together: a boundary after a sentence terminator (and any closing punctuation and spaces) is dropped when the text before it
+ends with a listed entry that starts at a word start, or when a listed entry such as "z. B." runs on past it.
+`SentenceAbbreviations.ForLanguage` gives CLDR's sentence break suppressions for German, English, Spanish, French, Italian,
+Portuguese and Russian (a region or script falls back to the language; other languages get `None`), `Create` makes a list of
+your own and `With` adds entries to one.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Unicode.cs#sentence-abbreviations)]
+
+- Entries match case for case, as ICU's suppressions do: CLDR's English list has "Etc." and "Mr." but not "etc." or "Dr.",
+  so "etc." at the end of a sentence still ends it.
+- A line or paragraph break always ends a sentence, abbreviation or not.
+- Null or `SentenceAbbreviations.None` gives Unicode's default rules, the same as the overloads without a list.
+
 ## Shaping a run
 
 `TextShaper.ShapeRun` shapes one run of text in one font, as HarfBuzz's hb_shape: the font's GSUB substitutions (ligatures,

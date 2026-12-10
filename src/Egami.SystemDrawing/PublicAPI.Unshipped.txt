@@ -1,6 +1,8 @@
 #nullable enable
 abstract Egami.SystemDrawing.Brush.Clone() -> object!
 abstract Egami.SystemDrawing.Image.Clone() -> object!
+const Egami.SystemDrawing.Printing.PrinterRegistry.ImagePrinterName = "Egami Image Printer" -> string!
+const Egami.SystemDrawing.Printing.PrinterRegistry.PdfPrinterName = "Microsoft Print to PDF" -> string!
 Egami.SystemDrawing.ArgbDrawing
 Egami.SystemDrawing.ArgbDrawing.Exact = 1 -> Egami.SystemDrawing.ArgbDrawing
 Egami.SystemDrawing.ArgbDrawing.InPlace = 0 -> Egami.SystemDrawing.ArgbDrawing
@@ -1895,6 +1897,450 @@ Egami.SystemDrawing.Pen.TranslateTransform(float dx, float dy, Egami.SystemDrawi
 Egami.SystemDrawing.Pen.Width.get -> float
 Egami.SystemDrawing.Pen.Width.set -> void
 Egami.SystemDrawing.Pens
+Egami.SystemDrawing.Printing.Duplex
+Egami.SystemDrawing.Printing.Duplex.Default = -1 -> Egami.SystemDrawing.Printing.Duplex
+Egami.SystemDrawing.Printing.Duplex.Horizontal = 3 -> Egami.SystemDrawing.Printing.Duplex
+Egami.SystemDrawing.Printing.Duplex.Simplex = 1 -> Egami.SystemDrawing.Printing.Duplex
+Egami.SystemDrawing.Printing.Duplex.Vertical = 2 -> Egami.SystemDrawing.Printing.Duplex
+Egami.SystemDrawing.Printing.ImageColorMode
+Egami.SystemDrawing.Printing.ImageColorMode.BlackAndWhite = 2 -> Egami.SystemDrawing.Printing.ImageColorMode
+Egami.SystemDrawing.Printing.ImageColorMode.Color = 0 -> Egami.SystemDrawing.Printing.ImageColorMode
+Egami.SystemDrawing.Printing.ImageColorMode.Grayscale = 1 -> Egami.SystemDrawing.Printing.ImageColorMode
+Egami.SystemDrawing.Printing.ImagePageWriter
+Egami.SystemDrawing.Printing.ImagePageWriter.Files.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.SystemDrawing.Printing.ImagePageWriter.Format.get -> Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.ImagePageWriter.ImagePageWriter(string! path, Egami.SystemDrawing.Printing.ImagePrinterOptions? options = null) -> void
+Egami.SystemDrawing.Printing.ImagePageWriter.ImagePageWriter(System.Func<int, System.IO.Stream!>! open, Egami.SystemDrawing.Printing.ImagePrintFormat format, Egami.SystemDrawing.Printing.ImagePrinterOptions? options = null) -> void
+Egami.SystemDrawing.Printing.ImagePrinterOptions
+Egami.SystemDrawing.Printing.ImagePrinterOptions.<Clone>$() -> Egami.SystemDrawing.Printing.ImagePrinterOptions!
+Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode.get -> Egami.SystemDrawing.Printing.ImageColorMode
+Egami.SystemDrawing.Printing.ImagePrinterOptions.ColorMode.init -> void
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory.get -> string?
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Directory.init -> void
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Equals(Egami.SystemDrawing.Printing.ImagePrinterOptions? other) -> bool
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Format.get -> Egami.SystemDrawing.Printing.ImagePrintFormat?
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Format.init -> void
+Egami.SystemDrawing.Printing.ImagePrinterOptions.ImagePrinterOptions() -> void
+Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality.get -> int
+Egami.SystemDrawing.Printing.ImagePrinterOptions.JpegQuality.init -> void
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution.get -> int?
+Egami.SystemDrawing.Printing.ImagePrinterOptions.Resolution.init -> void
+Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.ImagePrintFormat.Bmp = 2 -> Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.ImagePrintFormat.Emf = 4 -> Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.ImagePrintFormat.Jpeg = 1 -> Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.ImagePrintFormat.Png = 0 -> Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.ImagePrintFormat.Tiff = 3 -> Egami.SystemDrawing.Printing.ImagePrintFormat
+Egami.SystemDrawing.Printing.InvalidPrinterException
+Egami.SystemDrawing.Printing.InvalidPrinterException.InvalidPrinterException(Egami.SystemDrawing.Printing.PrinterSettings! settings) -> void
+Egami.SystemDrawing.Printing.InvalidPrinterException.InvalidPrinterException(System.Runtime.Serialization.SerializationInfo! info, System.Runtime.Serialization.StreamingContext context) -> void
+Egami.SystemDrawing.Printing.Margins
+Egami.SystemDrawing.Printing.Margins.Bottom.get -> int
+Egami.SystemDrawing.Printing.Margins.Bottom.set -> void
+Egami.SystemDrawing.Printing.Margins.Clone() -> object!
+Egami.SystemDrawing.Printing.Margins.Left.get -> int
+Egami.SystemDrawing.Printing.Margins.Left.set -> void
+Egami.SystemDrawing.Printing.Margins.Margins() -> void
+Egami.SystemDrawing.Printing.Margins.Margins(int left, int right, int top, int bottom) -> void
+Egami.SystemDrawing.Printing.Margins.Right.get -> int
+Egami.SystemDrawing.Printing.Margins.Right.set -> void
+Egami.SystemDrawing.Printing.Margins.Top.get -> int
+Egami.SystemDrawing.Printing.Margins.Top.set -> void
+Egami.SystemDrawing.Printing.MarginsConverter
+Egami.SystemDrawing.Printing.MarginsConverter.MarginsConverter() -> void
+Egami.SystemDrawing.Printing.PageSettings
+Egami.SystemDrawing.Printing.PageSettings.Bounds.get -> System.Drawing.Rectangle
+Egami.SystemDrawing.Printing.PageSettings.Clone() -> object!
+Egami.SystemDrawing.Printing.PageSettings.Color.get -> bool
+Egami.SystemDrawing.Printing.PageSettings.Color.set -> void
+Egami.SystemDrawing.Printing.PageSettings.CopyToHdevmode(nint hdevmode) -> void
+Egami.SystemDrawing.Printing.PageSettings.HardMarginX.get -> float
+Egami.SystemDrawing.Printing.PageSettings.HardMarginY.get -> float
+Egami.SystemDrawing.Printing.PageSettings.Landscape.get -> bool
+Egami.SystemDrawing.Printing.PageSettings.Landscape.set -> void
+Egami.SystemDrawing.Printing.PageSettings.Margins.get -> Egami.SystemDrawing.Printing.Margins!
+Egami.SystemDrawing.Printing.PageSettings.Margins.set -> void
+Egami.SystemDrawing.Printing.PageSettings.PageSettings() -> void
+Egami.SystemDrawing.Printing.PageSettings.PageSettings(Egami.SystemDrawing.Printing.PrinterSettings! printerSettings) -> void
+Egami.SystemDrawing.Printing.PageSettings.PaperSize.get -> Egami.SystemDrawing.Printing.PaperSize!
+Egami.SystemDrawing.Printing.PageSettings.PaperSize.set -> void
+Egami.SystemDrawing.Printing.PageSettings.PaperSource.get -> Egami.SystemDrawing.Printing.PaperSource!
+Egami.SystemDrawing.Printing.PageSettings.PaperSource.set -> void
+Egami.SystemDrawing.Printing.PageSettings.PrintableArea.get -> System.Drawing.RectangleF
+Egami.SystemDrawing.Printing.PageSettings.PrinterResolution.get -> Egami.SystemDrawing.Printing.PrinterResolution!
+Egami.SystemDrawing.Printing.PageSettings.PrinterResolution.set -> void
+Egami.SystemDrawing.Printing.PageSettings.PrinterSettings.get -> Egami.SystemDrawing.Printing.PrinterSettings!
+Egami.SystemDrawing.Printing.PageSettings.PrinterSettings.set -> void
+Egami.SystemDrawing.Printing.PageSettings.SetHdevmode(nint hdevmode) -> void
+Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A2 = 66 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A3 = 8 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A3Extra = 63 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A3ExtraTransverse = 68 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A3Rotated = 76 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A3Transverse = 67 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A4 = 9 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A4Extra = 53 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A4Plus = 60 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A4Rotated = 77 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A4Small = 10 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A4Transverse = 55 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A5 = 11 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A5Extra = 64 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A5Rotated = 78 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A5Transverse = 61 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A6 = 70 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.A6Rotated = 83 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.APlus = 57 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B4 = 12 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B4Envelope = 33 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B4JisRotated = 79 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B5 = 13 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B5Envelope = 34 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B5Extra = 65 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B5JisRotated = 80 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B5Transverse = 62 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B6Envelope = 35 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B6Jis = 88 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.B6JisRotated = 89 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.BPlus = 58 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.C3Envelope = 29 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.C4Envelope = 30 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.C5Envelope = 28 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.C65Envelope = 32 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.C6Envelope = 31 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.CSheet = 24 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Custom = 0 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.DLEnvelope = 27 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.DSheet = 25 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.ESheet = 26 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Executive = 7 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Folio = 14 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.GermanLegalFanfold = 41 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.GermanStandardFanfold = 40 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.InviteEnvelope = 47 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.IsoB4 = 42 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.ItalyEnvelope = 36 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseDoublePostcard = 69 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseDoublePostcardRotated = 82 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeChouNumber3 = 73 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeChouNumber3Rotated = 86 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeChouNumber4 = 74 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeChouNumber4Rotated = 87 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeKakuNumber2 = 71 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeKakuNumber2Rotated = 84 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeKakuNumber3 = 72 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeKakuNumber3Rotated = 85 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeYouNumber4 = 91 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapaneseEnvelopeYouNumber4Rotated = 92 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapanesePostcard = 43 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.JapanesePostcardRotated = 81 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Ledger = 4 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Legal = 5 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LegalExtra = 51 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Letter = 1 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LetterExtra = 50 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LetterExtraTransverse = 56 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LetterPlus = 59 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LetterRotated = 75 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LetterSmall = 2 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.LetterTransverse = 54 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.MonarchEnvelope = 37 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Note = 18 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Number10Envelope = 20 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Number11Envelope = 21 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Number12Envelope = 22 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Number14Envelope = 23 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Number9Envelope = 19 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PersonalEnvelope = 38 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Prc16K = 93 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Prc16KRotated = 106 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Prc32K = 94 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Prc32KBig = 95 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Prc32KBigRotated = 108 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Prc32KRotated = 107 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber1 = 96 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber10 = 105 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber10Rotated = 118 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber1Rotated = 109 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber2 = 97 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber2Rotated = 110 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber3 = 98 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber3Rotated = 111 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber4 = 99 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber4Rotated = 112 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber5 = 100 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber5Rotated = 113 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber6 = 101 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber6Rotated = 114 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber7 = 102 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber7Rotated = 115 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber8 = 103 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber8Rotated = 116 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber9 = 104 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.PrcEnvelopeNumber9Rotated = 117 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Quarto = 15 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Standard10x11 = 45 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Standard10x14 = 16 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Standard11x17 = 17 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Standard12x11 = 90 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Standard15x11 = 46 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Standard9x11 = 44 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Statement = 6 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.Tabloid = 3 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.TabloidExtra = 52 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperKind.USStandardFanfold = 39 -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperSize
+Egami.SystemDrawing.Printing.PaperSize.Height.get -> int
+Egami.SystemDrawing.Printing.PaperSize.Height.set -> void
+Egami.SystemDrawing.Printing.PaperSize.Kind.get -> Egami.SystemDrawing.Printing.PaperKind
+Egami.SystemDrawing.Printing.PaperSize.PaperName.get -> string!
+Egami.SystemDrawing.Printing.PaperSize.PaperName.set -> void
+Egami.SystemDrawing.Printing.PaperSize.PaperSize() -> void
+Egami.SystemDrawing.Printing.PaperSize.PaperSize(string! name, int width, int height) -> void
+Egami.SystemDrawing.Printing.PaperSize.RawKind.get -> int
+Egami.SystemDrawing.Printing.PaperSize.RawKind.set -> void
+Egami.SystemDrawing.Printing.PaperSize.Width.get -> int
+Egami.SystemDrawing.Printing.PaperSize.Width.set -> void
+Egami.SystemDrawing.Printing.PaperSource
+Egami.SystemDrawing.Printing.PaperSource.Kind.get -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSource.PaperSource() -> void
+Egami.SystemDrawing.Printing.PaperSource.RawKind.get -> int
+Egami.SystemDrawing.Printing.PaperSource.RawKind.set -> void
+Egami.SystemDrawing.Printing.PaperSource.SourceName.get -> string!
+Egami.SystemDrawing.Printing.PaperSource.SourceName.set -> void
+Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.AutomaticFeed = 7 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Cassette = 14 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Custom = 257 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Envelope = 5 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.FormSource = 15 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.LargeCapacity = 11 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.LargeFormat = 10 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Lower = 2 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Manual = 4 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.ManualFeed = 6 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Middle = 3 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.SmallFormat = 9 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.TractorFeed = 8 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PaperSourceKind.Upper = 1 -> Egami.SystemDrawing.Printing.PaperSourceKind
+Egami.SystemDrawing.Printing.PreviewPageInfo
+Egami.SystemDrawing.Printing.PreviewPageInfo.Image.get -> Egami.SystemDrawing.Image!
+Egami.SystemDrawing.Printing.PreviewPageInfo.PhysicalSize.get -> System.Drawing.Size
+Egami.SystemDrawing.Printing.PreviewPageInfo.PreviewPageInfo(Egami.SystemDrawing.Image! image, System.Drawing.Size physicalSize) -> void
+Egami.SystemDrawing.Printing.PreviewPrintController
+Egami.SystemDrawing.Printing.PreviewPrintController.GetPreviewPageInfo() -> Egami.SystemDrawing.Printing.PreviewPageInfo![]!
+Egami.SystemDrawing.Printing.PreviewPrintController.PreviewPrintController() -> void
+Egami.SystemDrawing.Printing.PreviewPrintController.PreviewResolution.get -> int?
+Egami.SystemDrawing.Printing.PreviewPrintController.PreviewResolution.set -> void
+Egami.SystemDrawing.Printing.PrintAction
+Egami.SystemDrawing.Printing.PrintAction.PrintToFile = 0 -> Egami.SystemDrawing.Printing.PrintAction
+Egami.SystemDrawing.Printing.PrintAction.PrintToPreview = 1 -> Egami.SystemDrawing.Printing.PrintAction
+Egami.SystemDrawing.Printing.PrintAction.PrintToPrinter = 2 -> Egami.SystemDrawing.Printing.PrintAction
+Egami.SystemDrawing.Printing.PrintController
+Egami.SystemDrawing.Printing.PrintController.PrintController() -> void
+Egami.SystemDrawing.Printing.PrintDocument
+Egami.SystemDrawing.Printing.PrintDocument.BeginPrint -> Egami.SystemDrawing.Printing.PrintEventHandler?
+Egami.SystemDrawing.Printing.PrintDocument.DefaultPageSettings.get -> Egami.SystemDrawing.Printing.PageSettings!
+Egami.SystemDrawing.Printing.PrintDocument.DefaultPageSettings.set -> void
+Egami.SystemDrawing.Printing.PrintDocument.DocumentName.get -> string!
+Egami.SystemDrawing.Printing.PrintDocument.DocumentName.set -> void
+Egami.SystemDrawing.Printing.PrintDocument.EndPrint -> Egami.SystemDrawing.Printing.PrintEventHandler?
+Egami.SystemDrawing.Printing.PrintDocument.OriginAtMargins.get -> bool
+Egami.SystemDrawing.Printing.PrintDocument.OriginAtMargins.set -> void
+Egami.SystemDrawing.Printing.PrintDocument.Print() -> void
+Egami.SystemDrawing.Printing.PrintDocument.PrintController.get -> Egami.SystemDrawing.Printing.PrintController!
+Egami.SystemDrawing.Printing.PrintDocument.PrintController.set -> void
+Egami.SystemDrawing.Printing.PrintDocument.PrintDocument() -> void
+Egami.SystemDrawing.Printing.PrintDocument.PrinterSettings.get -> Egami.SystemDrawing.Printing.PrinterSettings!
+Egami.SystemDrawing.Printing.PrintDocument.PrinterSettings.set -> void
+Egami.SystemDrawing.Printing.PrintDocument.PrintPage -> Egami.SystemDrawing.Printing.PrintPageEventHandler?
+Egami.SystemDrawing.Printing.PrintDocument.QueryPageSettings -> Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler?
+Egami.SystemDrawing.Printing.PrinterCapabilities
+Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias.get -> bool
+Egami.SystemDrawing.Printing.PrinterCapabilities.Antialias.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.CanDuplex.get -> bool
+Egami.SystemDrawing.Printing.PrinterCapabilities.CanDuplex.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.Collate.get -> bool
+Egami.SystemDrawing.Printing.PrinterCapabilities.Collate.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.DefaultPaperSize.get -> Egami.SystemDrawing.Printing.PaperSize?
+Egami.SystemDrawing.Printing.PrinterCapabilities.DefaultPaperSize.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.DefaultPaperSource.get -> Egami.SystemDrawing.Printing.PaperSource?
+Egami.SystemDrawing.Printing.PrinterCapabilities.DefaultPaperSource.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.HardMarginX.get -> float
+Egami.SystemDrawing.Printing.PrinterCapabilities.HardMarginX.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.HardMarginY.get -> float
+Egami.SystemDrawing.Printing.PrinterCapabilities.HardMarginY.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.IsPlotter.get -> bool
+Egami.SystemDrawing.Printing.PrinterCapabilities.IsPlotter.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.LandscapeAngle.get -> int
+Egami.SystemDrawing.Printing.PrinterCapabilities.LandscapeAngle.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.MaximumCopies.get -> int
+Egami.SystemDrawing.Printing.PrinterCapabilities.MaximumCopies.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.PaperSizes.get -> System.Collections.Generic.IReadOnlyList<Egami.SystemDrawing.Printing.PaperSize!>!
+Egami.SystemDrawing.Printing.PrinterCapabilities.PaperSizes.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.PaperSources.get -> System.Collections.Generic.IReadOnlyList<Egami.SystemDrawing.Printing.PaperSource!>!
+Egami.SystemDrawing.Printing.PrinterCapabilities.PaperSources.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.PrinterCapabilities() -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.Resolution.get -> int
+Egami.SystemDrawing.Printing.PrinterCapabilities.Resolution.init -> void
+Egami.SystemDrawing.Printing.PrinterCapabilities.SupportsColor.get -> bool
+Egami.SystemDrawing.Printing.PrinterCapabilities.SupportsColor.init -> void
+Egami.SystemDrawing.Printing.PrinterRegistry
+Egami.SystemDrawing.Printing.PrinterRegistry.Add(string! name, System.Func<Egami.SystemDrawing.Printing.PrintJob!, Egami.Drawing.PageWriter!>! open, Egami.SystemDrawing.Printing.PrinterCapabilities? capabilities = null, params System.Collections.Generic.IEnumerable<string!>! extensions) -> void
+Egami.SystemDrawing.Printing.PrinterRegistry.AddImagePrinter(string! name = "Egami Image Printer", Egami.SystemDrawing.Printing.ImagePrinterOptions? options = null) -> void
+Egami.SystemDrawing.Printing.PrinterRegistry.AddPdf(System.Func<Egami.SystemDrawing.Printing.PrintJob!, Egami.Drawing.PageWriter!>! open) -> void
+Egami.SystemDrawing.Printing.PrinterRegistry.Clear() -> void
+Egami.SystemDrawing.Printing.PrinterRegistry.Default.get -> string?
+Egami.SystemDrawing.Printing.PrinterRegistry.Default.set -> void
+Egami.SystemDrawing.Printing.PrinterRegistry.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.SystemDrawing.Printing.PrinterRegistry.Remove(string! name) -> bool
+Egami.SystemDrawing.Printing.PrinterResolution
+Egami.SystemDrawing.Printing.PrinterResolution.Kind.get -> Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterResolution.Kind.set -> void
+Egami.SystemDrawing.Printing.PrinterResolution.PrinterResolution() -> void
+Egami.SystemDrawing.Printing.PrinterResolution.X.get -> int
+Egami.SystemDrawing.Printing.PrinterResolution.X.set -> void
+Egami.SystemDrawing.Printing.PrinterResolution.Y.get -> int
+Egami.SystemDrawing.Printing.PrinterResolution.Y.set -> void
+Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterResolutionKind.Custom = 0 -> Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterResolutionKind.Draft = -1 -> Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterResolutionKind.High = -4 -> Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterResolutionKind.Low = -2 -> Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterResolutionKind.Medium = -3 -> Egami.SystemDrawing.Printing.PrinterResolutionKind
+Egami.SystemDrawing.Printing.PrinterSettings
+Egami.SystemDrawing.Printing.PrinterSettings.CanDuplex.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.Clone() -> object!
+Egami.SystemDrawing.Printing.PrinterSettings.Collate.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.Collate.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.Copies.get -> short
+Egami.SystemDrawing.Printing.PrinterSettings.Copies.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.CreateMeasurementGraphics() -> Egami.SystemDrawing.Graphics!
+Egami.SystemDrawing.Printing.PrinterSettings.CreateMeasurementGraphics(bool honorOriginAtMargins) -> Egami.SystemDrawing.Graphics!
+Egami.SystemDrawing.Printing.PrinterSettings.CreateMeasurementGraphics(Egami.SystemDrawing.Printing.PageSettings! pageSettings) -> Egami.SystemDrawing.Graphics!
+Egami.SystemDrawing.Printing.PrinterSettings.CreateMeasurementGraphics(Egami.SystemDrawing.Printing.PageSettings! pageSettings, bool honorOriginAtMargins) -> Egami.SystemDrawing.Graphics!
+Egami.SystemDrawing.Printing.PrinterSettings.DefaultPageSettings.get -> Egami.SystemDrawing.Printing.PageSettings!
+Egami.SystemDrawing.Printing.PrinterSettings.Duplex.get -> Egami.SystemDrawing.Printing.Duplex
+Egami.SystemDrawing.Printing.PrinterSettings.Duplex.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.FromPage.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.FromPage.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.GetHdevmode() -> nint
+Egami.SystemDrawing.Printing.PrinterSettings.GetHdevmode(Egami.SystemDrawing.Printing.PageSettings! pageSettings) -> nint
+Egami.SystemDrawing.Printing.PrinterSettings.GetHdevnames() -> nint
+Egami.SystemDrawing.Printing.PrinterSettings.IsDefaultPrinter.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.IsDirectPrintingSupported(Egami.SystemDrawing.Image! image) -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.IsDirectPrintingSupported(Egami.SystemDrawing.Imaging.ImageFormat! imageFormat) -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.IsPlotter.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.IsValid.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.LandscapeAngle.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.MaximumCopies.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.MaximumPage.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.MaximumPage.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.MinimumPage.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.MinimumPage.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.Add(Egami.SystemDrawing.Printing.PaperSize! paperSize) -> int
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.CopyTo(Egami.SystemDrawing.Printing.PaperSize![]! paperSizes, int index) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.Count.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.GetEnumerator() -> System.Collections.IEnumerator!
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.PaperSizeCollection(Egami.SystemDrawing.Printing.PaperSize![]! array) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSizes.get -> Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection!
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.Add(Egami.SystemDrawing.Printing.PaperSource! paperSource) -> int
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.CopyTo(Egami.SystemDrawing.Printing.PaperSource![]! paperSources, int index) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.Count.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.GetEnumerator() -> System.Collections.IEnumerator!
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.PaperSourceCollection(Egami.SystemDrawing.Printing.PaperSource![]! array) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PaperSources.get -> Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection!
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterName.get -> string!
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterName.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.Add(Egami.SystemDrawing.Printing.PrinterResolution! printerResolution) -> int
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.CopyTo(Egami.SystemDrawing.Printing.PrinterResolution![]! printerResolutions, int index) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.Count.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.GetEnumerator() -> System.Collections.IEnumerator!
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.PrinterResolutionCollection(Egami.SystemDrawing.Printing.PrinterResolution![]! array) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutions.get -> Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection!
+Egami.SystemDrawing.Printing.PrinterSettings.PrinterSettings() -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PrintFileName.get -> string!
+Egami.SystemDrawing.Printing.PrinterSettings.PrintFileName.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PrintRange.get -> Egami.SystemDrawing.Printing.PrintRange
+Egami.SystemDrawing.Printing.PrinterSettings.PrintRange.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.PrintToFile.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.PrintToFile.set -> void
+Egami.SystemDrawing.Printing.PrinterSettings.SetHdevmode(nint hdevmode) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.SetHdevnames(nint hdevnames) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.StringCollection
+Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.Add(string! value) -> int
+Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.CopyTo(string![]! strings, int index) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.Count.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.GetEnumerator() -> System.Collections.IEnumerator!
+Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.StringCollection(string![]! array) -> void
+Egami.SystemDrawing.Printing.PrinterSettings.SupportsColor.get -> bool
+Egami.SystemDrawing.Printing.PrinterSettings.ToPage.get -> int
+Egami.SystemDrawing.Printing.PrinterSettings.ToPage.set -> void
+Egami.SystemDrawing.Printing.PrinterUnit
+Egami.SystemDrawing.Printing.PrinterUnit.Display = 0 -> Egami.SystemDrawing.Printing.PrinterUnit
+Egami.SystemDrawing.Printing.PrinterUnit.HundredthsOfAMillimeter = 2 -> Egami.SystemDrawing.Printing.PrinterUnit
+Egami.SystemDrawing.Printing.PrinterUnit.TenthsOfAMillimeter = 3 -> Egami.SystemDrawing.Printing.PrinterUnit
+Egami.SystemDrawing.Printing.PrinterUnit.ThousandthsOfAnInch = 1 -> Egami.SystemDrawing.Printing.PrinterUnit
+Egami.SystemDrawing.Printing.PrinterUnitConvert
+Egami.SystemDrawing.Printing.PrintEventArgs
+Egami.SystemDrawing.Printing.PrintEventArgs.PrintAction.get -> Egami.SystemDrawing.Printing.PrintAction
+Egami.SystemDrawing.Printing.PrintEventArgs.PrintEventArgs() -> void
+Egami.SystemDrawing.Printing.PrintEventHandler
+Egami.SystemDrawing.Printing.PrintingPermission
+Egami.SystemDrawing.Printing.PrintingPermission.Copy() -> System.Security.IPermission!
+Egami.SystemDrawing.Printing.PrintingPermission.Demand() -> void
+Egami.SystemDrawing.Printing.PrintingPermission.FromXml(System.Security.SecurityElement! elem) -> void
+Egami.SystemDrawing.Printing.PrintingPermission.Intersect(System.Security.IPermission? target) -> System.Security.IPermission?
+Egami.SystemDrawing.Printing.PrintingPermission.IsSubsetOf(System.Security.IPermission? target) -> bool
+Egami.SystemDrawing.Printing.PrintingPermission.IsUnrestricted() -> bool
+Egami.SystemDrawing.Printing.PrintingPermission.Level.get -> Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintingPermission.Level.set -> void
+Egami.SystemDrawing.Printing.PrintingPermission.PrintingPermission(Egami.SystemDrawing.Printing.PrintingPermissionLevel printingLevel) -> void
+Egami.SystemDrawing.Printing.PrintingPermission.PrintingPermission(System.Security.Permissions.PermissionState state) -> void
+Egami.SystemDrawing.Printing.PrintingPermission.ToXml() -> System.Security.SecurityElement?
+Egami.SystemDrawing.Printing.PrintingPermission.Union(System.Security.IPermission? target) -> System.Security.IPermission?
+Egami.SystemDrawing.Printing.PrintingPermissionAttribute
+Egami.SystemDrawing.Printing.PrintingPermissionAttribute.Level.get -> Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintingPermissionAttribute.Level.set -> void
+Egami.SystemDrawing.Printing.PrintingPermissionAttribute.PrintingPermissionAttribute(System.Security.Permissions.SecurityAction action) -> void
+Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintingPermissionLevel.AllPrinting = 3 -> Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintingPermissionLevel.DefaultPrinting = 2 -> Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintingPermissionLevel.NoPrinting = 0 -> Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintingPermissionLevel.SafePrinting = 1 -> Egami.SystemDrawing.Printing.PrintingPermissionLevel
+Egami.SystemDrawing.Printing.PrintJob
+Egami.SystemDrawing.Printing.PrintJob.DocumentName.get -> string!
+Egami.SystemDrawing.Printing.PrintJob.FileName.get -> string?
+Egami.SystemDrawing.Printing.PrintJob.PageSettings.get -> Egami.SystemDrawing.Printing.PageSettings!
+Egami.SystemDrawing.Printing.PrintJob.PrinterName.get -> string!
+Egami.SystemDrawing.Printing.PrintJob.Settings.get -> Egami.SystemDrawing.Printing.PrinterSettings!
+Egami.SystemDrawing.Printing.PrintPageEventArgs
+Egami.SystemDrawing.Printing.PrintPageEventArgs.Cancel.get -> bool
+Egami.SystemDrawing.Printing.PrintPageEventArgs.Cancel.set -> void
+Egami.SystemDrawing.Printing.PrintPageEventArgs.Graphics.get -> Egami.SystemDrawing.Graphics?
+Egami.SystemDrawing.Printing.PrintPageEventArgs.HasMorePages.get -> bool
+Egami.SystemDrawing.Printing.PrintPageEventArgs.HasMorePages.set -> void
+Egami.SystemDrawing.Printing.PrintPageEventArgs.MarginBounds.get -> System.Drawing.Rectangle
+Egami.SystemDrawing.Printing.PrintPageEventArgs.PageBounds.get -> System.Drawing.Rectangle
+Egami.SystemDrawing.Printing.PrintPageEventArgs.PageSettings.get -> Egami.SystemDrawing.Printing.PageSettings!
+Egami.SystemDrawing.Printing.PrintPageEventArgs.PrintPageEventArgs(Egami.SystemDrawing.Graphics? graphics, System.Drawing.Rectangle marginBounds, System.Drawing.Rectangle pageBounds, Egami.SystemDrawing.Printing.PageSettings! pageSettings) -> void
+Egami.SystemDrawing.Printing.PrintPageEventHandler
+Egami.SystemDrawing.Printing.PrintRange
+Egami.SystemDrawing.Printing.PrintRange.AllPages = 0 -> Egami.SystemDrawing.Printing.PrintRange
+Egami.SystemDrawing.Printing.PrintRange.CurrentPage = 4194304 -> Egami.SystemDrawing.Printing.PrintRange
+Egami.SystemDrawing.Printing.PrintRange.Selection = 1 -> Egami.SystemDrawing.Printing.PrintRange
+Egami.SystemDrawing.Printing.PrintRange.SomePages = 2 -> Egami.SystemDrawing.Printing.PrintRange
+Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs
+Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.PageSettings.get -> Egami.SystemDrawing.Printing.PageSettings!
+Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.PageSettings.set -> void
+Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs.QueryPageSettingsEventArgs(Egami.SystemDrawing.Printing.PageSettings! pageSettings) -> void
+Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler
+Egami.SystemDrawing.Printing.StandardPrintController
+Egami.SystemDrawing.Printing.StandardPrintController.StandardPrintController() -> void
 Egami.SystemDrawing.Region
 Egami.SystemDrawing.Region.Clone() -> Egami.SystemDrawing.Region!
 Egami.SystemDrawing.Region.Complement(Egami.SystemDrawing.Drawing2D.GraphicsPath! path) -> void
@@ -2243,6 +2689,35 @@ override Egami.SystemDrawing.Imaging.ImageFormat.Equals(object? o) -> bool
 override Egami.SystemDrawing.Imaging.ImageFormat.GetHashCode() -> int
 override Egami.SystemDrawing.Imaging.ImageFormat.ToString() -> string!
 override Egami.SystemDrawing.Imaging.Metafile.Clone() -> object!
+override Egami.SystemDrawing.Printing.ImagePrinterOptions.Equals(object? obj) -> bool
+override Egami.SystemDrawing.Printing.ImagePrinterOptions.GetHashCode() -> int
+override Egami.SystemDrawing.Printing.ImagePrinterOptions.ToString() -> string!
+override Egami.SystemDrawing.Printing.InvalidPrinterException.GetObjectData(System.Runtime.Serialization.SerializationInfo! info, System.Runtime.Serialization.StreamingContext context) -> void
+override Egami.SystemDrawing.Printing.Margins.Equals(object? obj) -> bool
+override Egami.SystemDrawing.Printing.Margins.GetHashCode() -> int
+override Egami.SystemDrawing.Printing.Margins.ToString() -> string!
+override Egami.SystemDrawing.Printing.MarginsConverter.CanConvertFrom(System.ComponentModel.ITypeDescriptorContext? context, System.Type! sourceType) -> bool
+override Egami.SystemDrawing.Printing.MarginsConverter.CanConvertTo(System.ComponentModel.ITypeDescriptorContext? context, System.Type? destinationType) -> bool
+override Egami.SystemDrawing.Printing.MarginsConverter.ConvertFrom(System.ComponentModel.ITypeDescriptorContext? context, System.Globalization.CultureInfo? culture, object! value) -> object?
+override Egami.SystemDrawing.Printing.MarginsConverter.ConvertTo(System.ComponentModel.ITypeDescriptorContext? context, System.Globalization.CultureInfo? culture, object? value, System.Type! destinationType) -> object?
+override Egami.SystemDrawing.Printing.MarginsConverter.CreateInstance(System.ComponentModel.ITypeDescriptorContext? context, System.Collections.IDictionary! propertyValues) -> object!
+override Egami.SystemDrawing.Printing.MarginsConverter.GetCreateInstanceSupported(System.ComponentModel.ITypeDescriptorContext? context) -> bool
+override Egami.SystemDrawing.Printing.PageSettings.ToString() -> string!
+override Egami.SystemDrawing.Printing.PaperSize.ToString() -> string!
+override Egami.SystemDrawing.Printing.PaperSource.ToString() -> string!
+override Egami.SystemDrawing.Printing.PreviewPrintController.IsPreview.get -> bool
+override Egami.SystemDrawing.Printing.PreviewPrintController.OnEndPage(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> void
+override Egami.SystemDrawing.Printing.PreviewPrintController.OnEndPrint(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+override Egami.SystemDrawing.Printing.PreviewPrintController.OnStartPage(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> Egami.SystemDrawing.Graphics!
+override Egami.SystemDrawing.Printing.PreviewPrintController.OnStartPrint(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+override Egami.SystemDrawing.Printing.PrintDocument.ToString() -> string!
+override Egami.SystemDrawing.Printing.PrinterResolution.ToString() -> string!
+override Egami.SystemDrawing.Printing.PrinterSettings.ToString() -> string!
+override Egami.SystemDrawing.Printing.PrintingPermissionAttribute.CreatePermission() -> System.Security.IPermission?
+override Egami.SystemDrawing.Printing.StandardPrintController.OnEndPage(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> void
+override Egami.SystemDrawing.Printing.StandardPrintController.OnEndPrint(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+override Egami.SystemDrawing.Printing.StandardPrintController.OnStartPage(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> Egami.SystemDrawing.Graphics!
+override Egami.SystemDrawing.Printing.StandardPrintController.OnStartPrint(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
 override Egami.SystemDrawing.SolidBrush.Clone() -> object!
 override Egami.SystemDrawing.StringFormat.ToString() -> string!
 override Egami.SystemDrawing.TextureBrush.Clone() -> object!
@@ -2596,6 +3071,18 @@ static Egami.SystemDrawing.Pens.White.get -> Egami.SystemDrawing.Pen!
 static Egami.SystemDrawing.Pens.WhiteSmoke.get -> Egami.SystemDrawing.Pen!
 static Egami.SystemDrawing.Pens.Yellow.get -> Egami.SystemDrawing.Pen!
 static Egami.SystemDrawing.Pens.YellowGreen.get -> Egami.SystemDrawing.Pen!
+static Egami.SystemDrawing.Printing.ImagePrinterOptions.operator !=(Egami.SystemDrawing.Printing.ImagePrinterOptions? left, Egami.SystemDrawing.Printing.ImagePrinterOptions? right) -> bool
+static Egami.SystemDrawing.Printing.ImagePrinterOptions.operator ==(Egami.SystemDrawing.Printing.ImagePrinterOptions? left, Egami.SystemDrawing.Printing.ImagePrinterOptions? right) -> bool
+static Egami.SystemDrawing.Printing.Margins.operator !=(Egami.SystemDrawing.Printing.Margins? m1, Egami.SystemDrawing.Printing.Margins? m2) -> bool
+static Egami.SystemDrawing.Printing.Margins.operator ==(Egami.SystemDrawing.Printing.Margins? m1, Egami.SystemDrawing.Printing.Margins? m2) -> bool
+static Egami.SystemDrawing.Printing.PrinterCapabilities.PdfPrinter.get -> Egami.SystemDrawing.Printing.PrinterCapabilities!
+static Egami.SystemDrawing.Printing.PrinterSettings.InstalledPrinters.get -> Egami.SystemDrawing.Printing.PrinterSettings.StringCollection!
+static Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(double value, Egami.SystemDrawing.Printing.PrinterUnit fromUnit, Egami.SystemDrawing.Printing.PrinterUnit toUnit) -> double
+static Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(Egami.SystemDrawing.Printing.Margins! value, Egami.SystemDrawing.Printing.PrinterUnit fromUnit, Egami.SystemDrawing.Printing.PrinterUnit toUnit) -> Egami.SystemDrawing.Printing.Margins!
+static Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(int value, Egami.SystemDrawing.Printing.PrinterUnit fromUnit, Egami.SystemDrawing.Printing.PrinterUnit toUnit) -> int
+static Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Drawing.Point value, Egami.SystemDrawing.Printing.PrinterUnit fromUnit, Egami.SystemDrawing.Printing.PrinterUnit toUnit) -> System.Drawing.Point
+static Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Drawing.Rectangle value, Egami.SystemDrawing.Printing.PrinterUnit fromUnit, Egami.SystemDrawing.Printing.PrinterUnit toUnit) -> System.Drawing.Rectangle
+static Egami.SystemDrawing.Printing.PrinterUnitConvert.Convert(System.Drawing.Size value, Egami.SystemDrawing.Printing.PrinterUnit fromUnit, Egami.SystemDrawing.Printing.PrinterUnit toUnit) -> System.Drawing.Size
 static Egami.SystemDrawing.Region.FromHrgn(nint hrgn) -> Egami.SystemDrawing.Region!
 static Egami.SystemDrawing.StringFormat.GenericDefault.get -> Egami.SystemDrawing.StringFormat!
 static Egami.SystemDrawing.StringFormat.GenericTypographic.get -> Egami.SystemDrawing.StringFormat!
@@ -2637,6 +3124,9 @@ static Egami.SystemDrawing.SystemDrawingOptions.ArgbDrawing.get -> Egami.SystemD
 static Egami.SystemDrawing.SystemDrawingOptions.ArgbDrawing.set -> void
 static Egami.SystemDrawing.SystemDrawingOptions.FontSubstitutes.get -> System.Func<string!, Egami.Fonts.FontStyle, Egami.Fonts.Typeface?>?
 static Egami.SystemDrawing.SystemDrawingOptions.FontSubstitutes.set -> void
+static Egami.SystemDrawing.SystemDrawingOptions.PreviewResolution.get -> int?
+static Egami.SystemDrawing.SystemDrawingOptions.PreviewResolution.set -> void
+static Egami.SystemDrawing.SystemDrawingOptions.Printers.get -> Egami.SystemDrawing.Printing.PrinterRegistry!
 static Egami.SystemDrawing.SystemFonts.CaptionFont.get -> Egami.SystemDrawing.Font!
 static Egami.SystemDrawing.SystemFonts.DefaultFont.get -> Egami.SystemDrawing.Font!
 static Egami.SystemDrawing.SystemFonts.DialogFont.get -> Egami.SystemDrawing.Font!
@@ -2713,3 +3203,21 @@ virtual Egami.SystemDrawing.Graphics.DrawImageAbort.Invoke(nint callbackdata) ->
 virtual Egami.SystemDrawing.Graphics.EnumerateMetafileProc.Invoke(Egami.SystemDrawing.Imaging.EmfPlusRecordType recordType, int flags, int dataSize, nint data, Egami.SystemDrawing.Imaging.PlayRecordCallback? callbackData) -> bool
 virtual Egami.SystemDrawing.Image.GetThumbnailImageAbort.Invoke() -> bool
 virtual Egami.SystemDrawing.Imaging.PlayRecordCallback.Invoke(Egami.SystemDrawing.Imaging.EmfPlusRecordType recordType, int flags, int dataSize, nint recordData) -> void
+virtual Egami.SystemDrawing.Printing.PreviewPrintController.UseAntiAlias.get -> bool
+virtual Egami.SystemDrawing.Printing.PreviewPrintController.UseAntiAlias.set -> void
+virtual Egami.SystemDrawing.Printing.PrintController.IsPreview.get -> bool
+virtual Egami.SystemDrawing.Printing.PrintController.OnEndPage(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintController.OnEndPrint(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintController.OnStartPage(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> Egami.SystemDrawing.Graphics?
+virtual Egami.SystemDrawing.Printing.PrintController.OnStartPrint(Egami.SystemDrawing.Printing.PrintDocument! document, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintDocument.OnBeginPrint(Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintDocument.OnEndPrint(Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintDocument.OnPrintPage(Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintDocument.OnQueryPageSettings(Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrinterSettings.PaperSizeCollection.this[int index].get -> Egami.SystemDrawing.Printing.PaperSize!
+virtual Egami.SystemDrawing.Printing.PrinterSettings.PaperSourceCollection.this[int index].get -> Egami.SystemDrawing.Printing.PaperSource!
+virtual Egami.SystemDrawing.Printing.PrinterSettings.PrinterResolutionCollection.this[int index].get -> Egami.SystemDrawing.Printing.PrinterResolution!
+virtual Egami.SystemDrawing.Printing.PrinterSettings.StringCollection.this[int index].get -> string!
+virtual Egami.SystemDrawing.Printing.PrintEventHandler.Invoke(object! sender, Egami.SystemDrawing.Printing.PrintEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.PrintPageEventHandler.Invoke(object! sender, Egami.SystemDrawing.Printing.PrintPageEventArgs! e) -> void
+virtual Egami.SystemDrawing.Printing.QueryPageSettingsEventHandler.Invoke(object! sender, Egami.SystemDrawing.Printing.QueryPageSettingsEventArgs! e) -> void

@@ -60,6 +60,7 @@ Licenses were checked on 2026-10-07 (the HEVC libraries on 2026-10-15, the barco
 | [VTracer](https://github.com/visioncortex/vtracer) | Rust | MIT | Colour tracing options and behaviour (speckle filter, corner threshold, presets); its CLI is a speed gate | 2.6.6 |
 | [ICU4C](https://github.com/unicode-org/icu) (dictionary break engines, `dictbe.cpp`) | C++ | Unicode License v3 | How Thai, Lao, Khmer and Myanmar runs are split into words by maximal matching with look-ahead, as browsers break them; read for behaviour (2.8.5 Q3). A close translation gets a THIRD-PARTY-NOTICES entry. Its word lists (`icu4c/source/data/brkitr/dictionaries`) ship as data under their own licences | 2.8.5 |
 | [ICU4X segmenter](https://github.com/unicode-org/icu4x/tree/main/components/segmenter) | Rust | Unicode License v3 | Dictionary word and line segmentation for the same scripts; read for behaviour (2.8.5 Q3) | 2.8.5 |
+| [Unicode CLDR](https://github.com/unicode-org/cldr) (`common/segments`) | XML data | Unicode License v3 | The sentence break suppressions (abbreviations such as "Mr." and "z. B.") of seven languages, shipped as data by `tools/make-sentence-abbreviations.py` (notice in THIRD-PARTY-NOTICES.md) | Sentence boundaries |
 | [Apache Batik](https://xmlgraphics.apache.org/batik/) | Java | Apache 2.0 | Read for behaviour only, never translated: how a complete SVG 1.1 implementation runs SMIL timing (interval lists, syncbase and repeat dependencies, `min` and `max`) and animation values. The only SVG renderer whose source may be read for SVG animation; browser engines (Blink, WebKit, Gecko) and librsvg are never read, and Chromium only runs as a black box for the animation gate | 2.10.1 |
 
 Specifications, textbooks and papers are always fine.
@@ -90,6 +91,13 @@ patent on the method (US 7,551,181) expired in 2023. Its patch search is Egami's
 known area on the smallest level, then a small window around the match one level up. PatchMatch (Barnes et al., 2009), with its
 propagation of neighbours' matches and random search, is deliberately not used, as its patents are still in force.
 
+For deblurring (hub item 2.5.10), N. Wiener, "Extrapolation, Interpolation, and Smoothing of Stationary Time Series" (1949),
+in its textbook form, is the reference for the Wiener filter, and J. Immerkær, "Fast Noise Variance Estimation" (Computer Vision
+and Image Understanding 64(2), 1996) for the noise estimate; W. H. Richardson, "Bayesian-Based Iterative Method of Image
+Restoration" (JOSA 62(1), 1972), L. B. Lucy, "An iterative technique for the rectification of observed distributions" (AJ 79(6),
+1974) and R. L. White, "Image restoration using the damped Richardson-Lucy method" (SPIE 2198, 1994) for Richardson-Lucy. The code is written from these alone; scikit-image and OpenCV run
+only as black boxes in egami-compare's gates, and ImageSharp and GPL or LGPL deconvolution code are never read.
+
 For DDS textures, Microsoft's DDS programming guide, the Direct3D 11 BC6H and BC7 format pages and the Khronos Data Format
 Specification (its S3TC, RGTC and BPTC chapters) are the references, with DirectXTex, Pfim, bcdec, stb_dxt and bc7enc_rdo as
 the listed libraries. ImageSharp.Textures and GIMP's DDS plug-in (GPL) are never read. Code under GPL, LGPL or AGPL, and code with no license, is never used.
@@ -115,6 +123,19 @@ black-box comparisons only; the sources of GDCM, dicognito, deid, fo-dicom, pydi
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in
 Docker to make the corpus (`tools/make-zstd-references.py`).
+
+For GeoTIFF (TIFF GeoTIFF stage A), the OGC GeoTIFF Standard 1.1 (OGC 19-008r4,
+https://docs.ogc.org/is/19-008r4/19-008r4.html), which also gives the 1.0 key names, and TIFF 6.0 are the references; GDAL's
+GTiff driver documentation (https://gdal.org/drivers/raster/gtiff.html) describes its GDAL_METADATA and GDAL_NODATA tags. GDAL
+(MIT) and libgeotiff's listgeo (MIT-style) may serve as black-box oracles for checking output; their sources are not read, nor
+PROJ's.
+
+For GeoTIFF coordinates (stage C), the transverse Mercator projection follows C. F. F. Karney, "Transverse Mercator with an
+accuracy of a few nanometers", Journal of Geodesy 85 (2011) 475–485 (Krüger's series to sixth order in the third flattening,
+the conformal latitude and Newton's method for its inverse), and Web Mercator follows J. P. Snyder, Map Projections: A Working
+Manual, USGS Professional Paper 1395 (1987, public domain), chapter 7 (Mercator on the sphere); Snyder's transverse Mercator
+example (chapter 8) is a test value. The world file layout is Esri's documented six-line format. GeographicLib, PROJ and GDAL
+source is not read; pyproj may serve as a black-box oracle.
 
 For camera RAW, the Adobe DNG Specification 1.7.1 (with its opcode and camera profile chapters), TIFF 6.0, TIFF/EP (ISO
 12234-2), EXIF 3.0, ITU-T T.81 (lossless JPEG, process 14), ISO/IEC 14496-12 (ISO BMFF, for CR3) and published papers are the
@@ -165,6 +186,13 @@ ICU4C's dictionary break engines and ICU4X's segmenter (both Unicode License v3)
 as data (`tools/make-word-dictionaries.py`; notices in THIRD-PARTY-NOTICES.md). libthai and its dictionary (LGPL-2.1) are
 never read.
 
+For sentence boundaries, UAX #29's sentence rules (SB1 to SB998) are the reference, with the UCD's SentenceBreakProperty.txt as
+data and SentenceBreakTest.txt as the conformance test (`tools/make-unicode-tables.py`). ICU4C and ICU4X (Unicode License v3)
+may be read for behaviour only. The abbreviation lists are CLDR's sentence break suppressions (`common/segments/*.xml`, the
+"standard" lists of the SentenceBreak segmentation, CLDR 49; Unicode License v3), shipped as data by
+`tools/make-sentence-abbreviations.py`; the notice is in THIRD-PARTY-NOTICES.md. How they apply follows UTS #35 part 4
+(Segmentation exceptions) and the behaviour of ICU's FilteredBreakIterator, written without reading its code.
+
 For OCR (2.12), Egami ships no engine. The hOCR 1.2 specification (kba/hocr-spec) and the Library of Congress ALTO schemas
 (versions 2 to 4) are the references for the readers and writers. Tesseract (Apache-2.0) runs only as an outside program, through
 `CommandOcrEngine` or the samples; Windows.Media.Ocr and Azure AI Document Intelligence are used through their public APIs in the
@@ -189,6 +217,24 @@ convention 2.3, with its Rice, PLIO and subtractive dither descriptions) and IRA
 references. CFITSIO and astropy (BSD-3) are not read; ImageMagick runs only as a black-box tool to compare values, orientation
 and speed.
 
+For DjVu, the DjVu v3 specification (LizardTech, 2005; https://www.epapyrus.jp/docs/techinfo/DjVu3Spec.pdf, sha256
+de2c8e745ac6bff3b04293133d95350de5784011c2df805dab2e95bbae580f6b) and three papers are the references: Bottou, Howard and
+Bengio, "The Z-Coder Adaptive Binary Coder" (DCC 1998); Haffner, Bottou, Howard and others, "DjVu: Analyzing and Compressing
+Scanned Documents for Internet Distribution" (ICDAR 1999); and Howard, "Text image compression using soft pattern matching"
+(The Computer Journal, 1997). Three details of the specification differ from what DjVuLibre's encoders write, found by
+decoding their output: the ZP-coder's MPS branch takes a code value equal to Z and adapts only when it renormalizes, the JB2
+number coder's range decision is 0 for "in this range", and the first shape's column offset counts from 0. The IW44 wavelet
+decoder departs from the specification's text in more places (the activation and refinement values, the contexts of the
+second and third passes, when the block-level bit is coded, the edge taps of the lifting, chroma reconstruction and the colour
+transform): each was found the same way, by matching ddjvu's rendering of c44's output bit for bit, and docs/articles/formats/
+djvu.md lists them. The hidden text's zone placement (which corner of the parent or previous sibling each box is measured
+from) and the annotations' string escapes were checked the same way, against djvutxt and djvused on djvused's own output.
+AT&T's DjVu
+patents, among them the Z-Coder family (US 6,188,334, 6,225,925, 6,281,817 and 6,476,740, from applications filed in 1997
+and 1998), were filed between 1996 and 2000 and have passed their 20-year terms (checked 2026-12-02). DjVuLibre (GPL) and its
+ports (djvu.js and others) are never read; its tools and minidjvu run only as black boxes, in Docker, to make the corpus and
+its references.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its
@@ -209,6 +255,13 @@ ExifTool's EPS code, are never read.
 For HEIC, libheif and libde265 (LGPL-3), FFmpeg's HEVC decoder and openHEVC (LGPL-2.1) and x265 (GPL-2) are never read; they
 only run as black-box tools in Docker to make test files and references. Nokia's HEIF code (non-commercial licence) is never
 read.
+
+For CorelDRAW and CMX (2.6.7), the clean-room notes in docs/research/coreldraw are the references, with real files and
+LibreOffice (run only as a black-box renderer) to settle what they leave open. Their source:
+
+libcdr (MPL 2.0): read for behaviour by a separate research session that wrote docs/research/coreldraw; never translated, never read by implementers
+
+sK1, UniConvertor, Inkscape, Lazarus fpvectorial, coralcraft and other CorelDRAW readers are never read.
 
 ## Approved packages
 
@@ -307,3 +360,5 @@ LGPL code is never read.
 | web-platform-tests webvtt suite | BSD-3 | WebVTT parsing tests, fetched as data by `tools/video/fetch-webvtt-tests.py` |
 | libopus opus_demo and opus_compare, opus-tools | BSD-3 | Decode the Opus test vectors and make Ogg Opus clips, in Docker (`tools/video/opusref`) |
 | flac, SoX | GPL-2.0 | Make FLAC clips, check our FLAC files with flac -t, time resampling, in Docker (`tools/video/audioref`) |
+| DjVuLibre 3.5.28 (cjb2, c44, cpaldjvu, djvumake, djvm, djvmcvt, djvused, djvudump, bzz, djvutxt, ddjvu) | GPL-2.0 | Make the DjVu test corpus and give ddjvu's pages, djvutxt's text and djvused's metadata as references, in Docker (`tools/djvuref`); timed against Egami |
+| minidjvu 0.8 | GPL-2.0 | Make DjVu documents with shared shape dictionaries for the corpus, in Docker (`tools/djvuref`) |

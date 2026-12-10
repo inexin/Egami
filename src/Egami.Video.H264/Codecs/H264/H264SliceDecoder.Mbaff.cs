@@ -206,9 +206,11 @@ internal sealed partial class H264SliceDecoder
                         }
                     }
 
+                    _partialMb = mbAddr;
                     PrepareMbaff(mbAddr, field);
                     DecodeSkip(_mbAddr);
                     StoreMbaff();
+                    _partialMb = (mbAddr & 1) == 0 ? mbAddr : -1;
                 }
                 else
                 {
@@ -217,9 +219,11 @@ internal sealed partial class H264SliceDecoder
                         field = ReadFieldFlag(mbAddr);
                     }
 
+                    _partialMb = mbAddr;
                     PrepareMbaff(mbAddr, field);
                     DecodeMacroblock(_mbAddr);
                     StoreMbaff();
+                    _partialMb = (mbAddr & 1) == 0 ? mbAddr : -1;
                 }
 
                 if (_engine.Overrun)
@@ -258,9 +262,11 @@ internal sealed partial class H264SliceDecoder
                         }
                     }
 
+                    _partialMb = mbAddr;
                     PrepareMbaff(mbAddr, field);
                     DecodeSkip(_mbAddr);
                     StoreMbaff();
+                    _partialMb = (mbAddr & 1) == 0 ? mbAddr : -1;
                     mbAddr++;
                 }
 
@@ -277,9 +283,11 @@ internal sealed partial class H264SliceDecoder
                 field = _bits.Flag();
             }
 
+            _partialMb = mbAddr;
             PrepareMbaff(mbAddr, field);
             DecodeMacroblock(_mbAddr);
             StoreMbaff();
+            _partialMb = (mbAddr & 1) == 0 ? mbAddr : -1;
             if (_bits.Overrun)
             {
                 throw H264Errors.Corrupt("A CAVLC slice runs past its data.");
@@ -287,6 +295,12 @@ internal sealed partial class H264SliceDecoder
 
             more = _bits.MoreRbspData();
             mbAddr++;
+        }
+
+        if (_partialMb >= 0)
+        {
+            // A pair's top macroblock without its bottom: a field macroblock left half its rows unwritten.
+            throw H264Errors.Corrupt("An MBAFF slice ends inside a macroblock pair.");
         }
     }
 

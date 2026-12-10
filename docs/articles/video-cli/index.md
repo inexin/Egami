@@ -34,6 +34,7 @@ With the `egami` tool installed too, `egami video info clip.mkv` runs `egami-vid
 | `trim` | Cut from the keyframe at or before `--from` to `--to` | `ffmpeg -ss -to -c copy` |
 | `concat` | Join clips with the same tracks and codecs | the concat demuxer |
 | `segment` | Split every `--every`, at `--at` times or at `--scenes`, at keyframes; `--hls` and `--dash` for streaming | `-f segment`, `-f hls`, `-f dash` |
+| `hls` | Encode a bitrate ladder in one pass and write it as HLS | `-f hls -var_stream_map` |
 | `timestamps` | Shift, set a frame rate, repair timestamps | `-itsoffset`, `-r`, `setts` |
 | `extract` | One track, attachments or cover art to their own files | `-map 0:a:0 -c copy`, `-dump_attachment` |
 | `embed` | Add tracks, attachments and cover art; set languages and names | `-i a -i b -map 0 -map 1` |
@@ -136,11 +137,36 @@ every keyframe). Such a file is written as it goes, so it suits uploads, cloud s
 
 `segment --hls --dash` writes the audio and video tracks as CMAF segments into the folder `-o` names, cut at the first video
 keyframe after `--every` (6 seconds by default), with `master.m3u8` and a playlist a track for HLS and `manifest.mpd` for DASH;
-give one of the two for its playlists only. Subtitle and data tracks are left out.
+give one of the two for its playlists only. Data tracks are left out, and subtitle tracks too unless `--hls` is given.
+
+With `--hls`, text subtitle tracks become WebVTT subtitle renditions (`--subs file.srt` adds a file), and more options shape the
+HLS output: `--live N` writes a live playlist of the last N segments, rewritten after each one (`--delete-old` deletes the
+segments that left it), `--event` an event playlist; `--encrypt auto` encrypts the segments with AES-128 under a random key
+written as `key1.key` (`--key-rotation N` starts a new key every N segments), `--encrypt key.bin` with a key of your own, which
+is copied next to the playlists unless `--key-uri` says where players fetch it; `--byte-range` puts each track in one file;
+`--iframes` adds I-frame playlists; `--program-date-time` writes EXT-X-PROGRAM-DATE-TIME from now or a given time; `--master`
+names the multivariant playlist. ffmpeg's `-f hls` maps to it (segments are fMP4 only).
 
 ```sh
 egami-video remux in.mp4 --fragment -o fragmented.mp4
 egami-video segment in.mp4 --hls --dash --every 2 -o stream/
+egami-video segment in.mkv --hls --live 6 --delete-old --encrypt auto --every 2 -o live/
+```
+
+`hls` encodes a video to a bitrate ladder in one pass and writes it as HLS: the input is decoded once, scaled to each variant
+(never enlarged) and encoded with keyframes at the same frames, so players can switch at any segment. `--ladder auto` (the
+default) takes 2160, 1440, 1080, 720, 480 and 360 lines as far as the source goes (`--max-height` caps it); `--ladder
+1080,720,480` names the heights, each with its bitrate if wanted (`720:2500k`). `--every` sets the segment length (6 seconds),
+`--codec` the codec (VP9 by default, or AV1: egami-video does not encode H.264 or HEVC), `--effort` how hard it works and
+`--audio-bitrate` the AAC bitrate: each audio track is encoded once in AAC (copied when it is AAC already) and shared by every
+variant, and text subtitle tracks become WebVTT. Each variant goes in a folder of its own (`720p/`), the audio in `audio/` or
+`audio-en/`, with `master.m3u8` at the top. `--live`, `--event`, `--delete-old`, `--encrypt`, `--byte-range`, `--iframes`,
+`--program-date-time` and `--master` work as with `segment --hls`; a key file is copied next to `master.m3u8`. ffmpeg's `-f hls`
+with `-var_stream_map` and a size for each variant (`-s:v:N`, `-b:v:N`) maps to it.
+
+```sh
+egami-video hls in.mp4 -o stream/
+egami-video hls in.mkv --ladder 720:3M,480:1200k,360:700k --every 4 --encrypt auto -o stream/
 ```
 
 ## QuickTime
@@ -367,8 +393,11 @@ egami-video verify archive.mkv
 
 ## Files, batches and pipes
 
-Inputs are files, globs (`*`, `?`, `[abc]`, `**`, expanded the same way in every shell), folders with `--recursive`, or `-` for
-standard input. Outputs are a file, a folder, a template with `{name}`, `{ext}`, `{dir}`, `{index}`, `{format}` and the
+Inputs are files, globs (`*`, `?`, `[abc]`, `**`, expanded the same way in every shell), folders with `--recursive`, `-` for
+standard input, or http and https URLs, read forward: an HLS playlist (.m3u8) with its segments, a live one until it ends or Ctrl+C,
+or another media file. `--variant` picks the variant of a multivariant playlist: its index as `info` lists it, a height such as
+`720p` (the best variant no taller) or `max-bandwidth`, the default. Commands that read an input twice, such as `analyze` and
+`segment --scenes`, need a file. Outputs are a file, a folder, a template with `{name}`, `{ext}`, `{dir}`, `{index}`, `{format}` and the
 command's part (`{frame}`, `{part}`, `{scene}`, `{track}`), or `-` for standard output with `--format`. Several inputs run at
 once (`--jobs`), a failed file is reported and the rest go on unless `--fail-fast`, and an output never replaces its input
 without `--in-place`.

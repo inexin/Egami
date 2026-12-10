@@ -50,6 +50,35 @@ public sealed class DecodeTests
 
     [Theory]
     [MemberData(nameof(Clips))]
+    public void FrameThreadsGiveTheSameFrames(string clip)
+    {
+        // Frame threads at 2, 8 and 24 threads, and 24 threads with low delay (slice threads only), each frame as FFmpeg's.
+        foreach ((int threads, bool lowDelay) in new[] { (2, false), (8, false), (24, false), (24, true) })
+        {
+            using FileStream stream = File.OpenRead(PathOf(clip + ".h264"));
+            using IDemuxer demuxer = H264Format.Instance.OpenDemuxer(stream, MediaContext.Default, leaveOpen: true);
+            Check(clip, demuxer, threads, lowDelay);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void MaxFramesInFlightCapsTheFramesAndKeepsThem(string clip)
+    {
+        // On 24 threads with at most 1, 2 and 3 frames in flight: never more at once (1 is no frame threads), each frame as FFmpeg's.
+        foreach (int max in new[] { 1, 2, 3 })
+        {
+            using FileStream stream = File.OpenRead(PathOf(clip + ".h264"));
+            using IDemuxer demuxer = H264Format.Instance.OpenDemuxer(stream, MediaContext.Default, leaveOpen: true);
+            int peak = Check(clip, demuxer, 24, maxFramesInFlight: max);
+            Assert.True(peak <= (max == 1 ? 0 : max), $"{clip}: {peak} frames in flight with at most {max}.");
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new VideoDecoderOptions { MaxFramesInFlight = 0 });
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
     public void ScalarFormsMatchFfmpeg(string clip)
     {
         // The tests of this class run one at a time, so turning the vector forms off here does not reach the others.
@@ -82,6 +111,20 @@ public sealed class DecodeTests
             Codecs.H264.H264Inter.UseWideVectors = System.Runtime.Intrinsics.X86.Avx2.IsSupported;
             Codecs.H264.H264Deblock.UseWideVectors = System.Runtime.Intrinsics.X86.Avx2.IsSupported;
         }
+    }
+
+    [Fact]
+    public void FieldStandInIsNeverTheFieldDecoded()
+    {
+        // A second field whose list is all missing, at the start of a stream: its own frame is the only reference, and its own
+        // parity there is the field being decoded, which a frame worker would wait for forever. The other parity may stand in.
+        Codecs.H264.H264Picture frame = new(1, 1, 1, true);
+        Codecs.H264.H264Picture current = frame.Field(1);
+        Assert.Null(Codecs.H264.H264Decoder.FieldStandIn([null!, null!], null, [frame], [], 1, current));
+        Assert.Same(frame.Field(0), Codecs.H264.H264Decoder.FieldStandIn([null!, null!], null, [frame], [], 0, current));
+        Codecs.H264.H264Picture other = new(1, 1, 1, true);
+        Assert.Same(other.Field(1), Codecs.H264.H264Decoder.FieldStandIn([null!], frame, [frame], [other], 1, current));
+        Assert.Same(frame.Field(0), Codecs.H264.H264Decoder.FieldStandIn([current, frame.Field(0)], null, [], [], 1, current));
     }
 
     [Theory]
@@ -165,7 +208,7 @@ public sealed class DecodeTests
         Check(clip, demuxer, 1);
     }
 
-    private static void Check(string clip, IDemuxer demuxer, int threads)
+    private static int Check(string clip, IDemuxer demuxer, int threads, bool lowDelay = false, int? maxFramesInFlight = null)
     {
         using JsonDocument json = JsonDocument.Parse(File.ReadAllText(PathOf(clip + ".frames.json")));
         string[] expected = [.. json.RootElement.GetProperty("md5").EnumerateArray().Select(e => e.GetString()!)];
@@ -173,7 +216,7 @@ public sealed class DecodeTests
         VideoTrackInfo track = demuxer.Info.VideoTrack!;
         Assert.Equal((width, height), (track.Width, track.Height));
         MediaContext context = MediaContext.Default.WithH264() with { Egami = EgamiContext.Default with { MaxParallelism = threads } };
-        using IVideoDecoder decoder = H264Codec.Instance.CreateDecoder(track, null, context);
+        using IVideoDecoder decoder = H264Codec.Instance.CreateDecoder(track, new VideoDecoderOptions { LowDelay = lowDelay, MaxFramesInFlight = maxFramesInFlight }, context);
         List<string> actual = [];
         List<MediaTime> times = [];
         while (demuxer.ReadPacket() is { } packet)
@@ -191,13 +234,15 @@ public sealed class DecodeTests
         Assert.Equal(expected.Length, actual.Count);
         for (int i = 0; i < expected.Length; i++)
         {
-            Assert.True(expected[i] == actual[i], $"{clip}: frame {i} of {expected.Length} differs from FFmpeg's.");
+            Assert.True(expected[i] == actual[i], $"{clip}: frame {i} of {expected.Length} differs from FFmpeg's on {threads} threads{(lowDelay ? " with low delay" : "")}.");
         }
 
         for (int i = 1; i < times.Count; i++)
         {
             Assert.True(times[i] > times[i - 1], $"{clip}: frame {i} is not later than frame {i - 1}.");
         }
+
+        return ((H264VideoDecoder)decoder).PeakInFlight;
     }
 
     private static void Receive(IVideoDecoder decoder, List<string> hashes, List<MediaTime> times)

@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 
+using Egami.FrameThreads;
+
 namespace Egami.Heic.Hevc;
 
 /// <summary>
@@ -173,6 +175,19 @@ internal sealed class HevcPicture
     internal HevcColMotion? ColMotion { get; set; }
 
     /// <summary>
+    /// Gets or sets how far the picture is decoded when a frame worker decodes it (lane 0: luma rows of final samples; lane 1:
+    /// luma rows of <see cref="ColMotion"/>), or null when it is whole: decoded on the caller's thread, or generated.
+    /// </summary>
+    internal FrameProgress? Progress { get; set; }
+
+    /// <summary>Gets or sets how many pictures in flight read this one; it is not used again while any does. The caller's thread only.</summary>
+    internal int UseCount { get; set; }
+
+    /// <summary>Waits until the first <paramref name="rows"/> luma rows are final, when a frame worker decodes the picture.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void WaitRows(int rows) => Progress?.Wait(0, rows);
+
+    /// <summary>
     /// Gets whether an intra block at (xC, yC) may predict from the samples at (xN, yN) (8.4.4.2.2): available, and with
     /// constrained_intra_pred_flag not in an inter block.
     /// </summary>
@@ -250,23 +265,32 @@ internal sealed class HevcColMotion
 {
     /// <summary>Keeps the motion of each 16x16 block's top-left 4x4 block, with its slice's reference order counts.</summary>
     internal HevcColMotion(HevcPicture picture)
+        : this(picture.Sps)
     {
-        HevcSps sps = picture.Sps;
+        Update(picture);
+    }
+
+    /// <summary>Makes room for the motion of a picture of the SPS's size, to fill row by row with <see cref="Update(HevcPicture, int, int)"/>.</summary>
+    internal HevcColMotion(HevcSps sps)
+    {
         Width16 = (sps.Width + 15) >> 4;
-        int count = Width16 * ((sps.Height + 15) >> 4);
+        Height16 = (sps.Height + 15) >> 4;
+        int count = Width16 * Height16;
         PredFlags = new byte[count];
         Mv = [new int[count], new int[count]];
         RefPoc = [new int[count], new int[count]];
         LongTerm = [new bool[count], new bool[count]];
-        Update(picture);
     }
 
     /// <summary>Takes the motion of a picture of the same size again, for a recycled picture.</summary>
-    internal void Update(HevcPicture picture)
+    internal void Update(HevcPicture picture) => Update(picture, 0, Height16);
+
+    /// <summary>Takes the motion of rows <paramref name="y16Start"/> to <paramref name="y16End"/> of 16x16 blocks.</summary>
+    internal void Update(HevcPicture picture, int y16Start, int y16End)
     {
         HevcSps sps = picture.Sps;
-        int height16 = (sps.Height + 15) >> 4;
-        for (int y = 0; y < height16; y++)
+        y16End = Math.Min(y16End, Height16);
+        for (int y = y16Start; y < y16End; y++)
         {
             for (int x = 0; x < Width16; x++)
             {
@@ -291,6 +315,9 @@ internal sealed class HevcColMotion
 
     /// <summary>Gets the width in 16x16 blocks.</summary>
     internal int Width16 { get; }
+
+    /// <summary>Gets the height in 16x16 blocks.</summary>
+    internal int Height16 { get; }
 
     /// <summary>Gets predFlagL0 and predFlagL1 per 16x16 block, as <see cref="HevcPicture.PredFlags"/>.</summary>
     internal byte[] PredFlags { get; }

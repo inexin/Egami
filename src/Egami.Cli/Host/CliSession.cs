@@ -3,18 +3,19 @@ using Egami.Formats;
 using Egami.Formats.Extended;
 using Egami.Metafiles;
 using Egami.Svg;
+using Egami.VectorFormats;
 
 namespace Egami.Cli.Host;
 
 /// <summary>
 /// One run of the tool: its console, working folder, verbosity, safety limits and the Egami context every command reads and
-/// writes through, with SVG, metafiles (CLI design Q2) and Egami.Formats.Extended's stable formats registered (its design, Q10)
+/// writes through, with SVG, metafiles (CLI design Q2), OpenDocument drawings and Egami.Formats.Extended's stable formats registered (its design, Q10)
 /// and diagnostics going to standard error.
 /// </summary>
 internal sealed class CliSession : CliHostSession
 {
     /// <summary>Gets the formats every command reads and writes.</summary>
-    internal static EgamiContext Base { get; } = EgamiContext.Default.WithFormat(SvgFormat.Info).WithFormat(MetafileFormat.Info).WithExtendedFormats();
+    internal static EgamiContext Base { get; } = EgamiContext.Default.WithFormat(SvgFormat.Info).WithFormat(MetafileFormat.Info).WithFormat(VectorFormat.Odg).WithFormat(VectorFormat.Cdr).WithFormat(VectorFormat.Cmx).WithExtendedFormats();
 
     public CliSession(CliConsole console, string workingDirectory, Func<string, string?> environment)
         : base("egami", console, workingDirectory, environment)
@@ -40,12 +41,25 @@ internal sealed class CliSession : CliHostSession
     /// <summary>Gets or sets how SVG inputs are drawn (<c>--animate</c> and <c>--at</c>), or <see langword="null"/> for one static frame.</summary>
     public SvgDecodeOptions? Svg { get; set; }
 
+    /// <summary>Gets or sets how drawing inputs are drawn (<c>--page</c> and <c>--dpi</c>), or <see langword="null"/> for the defaults.</summary>
+    public VectorDecodeOptions? Vector { get; set; }
+
+    /// <summary>Gets or sets the resolution <c>--dpi</c> gives, or <see langword="null"/>: what drawings are drawn at, and ocr's image resolution.</summary>
+    public float? Dpi { get; set; }
+
     /// <summary>
     /// Gets the reader options of an input: <paramref name="read"/> with the <c>--raw-*</c> options, or with <c>--animate</c>
-    /// and <c>--at</c>. One read takes one kind; given both, an input named .svg or .svgz takes the SVG ones.
+    /// and <c>--at</c>, or with <c>--page</c> and <c>--dpi</c>. One read takes one kind: an input named .odg, .otg or .fodg takes
+    /// the drawing ones; given both of the others, an input named .svg or .svgz takes the SVG ones. With no path the input could be
+    /// anything, so <c>--page</c> does not narrow the frames read.
     /// </summary>
     public ReaderOptions? Reading(ReaderOptions? read, string? path = null)
     {
+        if (Vector is not null && (path is null ? Svg is null && Raw is null : VectorOptions.IsDrawing(path)))
+        {
+            return VectorOptions.Merge(Vector, read, page: path is not null);
+        }
+
         if (Svg is null)
         {
             return RawOptions.Merge(Raw, read);

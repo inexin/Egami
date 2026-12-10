@@ -12,6 +12,8 @@ public sealed class SearchKernelTests
     [InlineData(8, 16)]
     [InlineData(16, 16)]
     [InlineData(32, 16)]
+    [InlineData(32, 32)]
+    [InlineData(64, 16)]
     [InlineData(64, 64)]
     [InlineData(8, 4)]
     [InlineData(4, 8)]
@@ -68,6 +70,34 @@ public sealed class SearchKernelTests
             Assert.Equal(last, HevcCtuSearch.QuantizeNarrow(coefficients, actual, count, log2, scale, (int)offset, shift, out double narrowSaved));
             Assert.Equal(expected, actual);
             Assert.Equal(saved, narrowSaved);
+        }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void Avx512TrialQuantizationMatchesTheAvx2One(int log2)
+    {
+        Assert.SkipUnless(HevcCtuSearch.Avx512, "No AVX-512 here (Intel SDE runs it on machines without).");
+        int count = 1 << (2 * log2);
+        Random random = new(log2 + 10);
+        int[] coefficients = new int[count], expected = new int[count], actual = new int[count];
+        for (int round = 0; round < 300; round++)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                coefficients[i] = round == 0 ? 32767 : random.Next(-32767, 32768) >> random.Next(4, 16);
+            }
+
+            int bitDepth = (round & 1) == 0 ? 8 : 10, qp = random.Next(52);
+            int scale = HevcForward.QuantScale[qp % 6], shift = HevcForward.QuantShift(qp, log2, bitDepth);
+            int offset = (int)(85L << (shift - 9));
+            int last = HevcCtuSearch.QuantizeAvx2(coefficients, expected, count, log2, scale, offset, shift, out double saved);
+            Assert.Equal(last, HevcCtuSearch.QuantizeAvx512(coefficients, actual, count, log2, scale, offset, shift, out double wideSaved));
+            Assert.Equal(expected, actual);
+            Assert.Equal(BitConverter.DoubleToInt64Bits(saved), BitConverter.DoubleToInt64Bits(wideSaved));
         }
     }
 }

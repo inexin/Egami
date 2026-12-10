@@ -271,6 +271,15 @@ internal static class JxlFeatures
     /// <summary>Checks the splines' estimated drawing area against the level 10 limit (K.4).</summary>
     internal static void CheckSplineArea(JxlSplines splines, float correlationX, float correlationB, long pixels)
     {
+        if (!SplineAreaFits(splines, correlationX, correlationB, pixels))
+        {
+            throw new CorruptDataException(JxlFormat.Info.Name, -1, "The frame's splines cover more area than level 10 allows.");
+        }
+    }
+
+    /// <summary>Gets whether the splines' estimated drawing area is within the level 10 limit (K.4).</summary>
+    internal static bool SplineAreaFits(JxlSplines splines, float correlationX, float correlationB, long pixels)
+    {
         ulong corrX = (ulong)MathF.Ceiling(MathF.Abs(correlationX));
         ulong corrB = (ulong)MathF.Ceiling(MathF.Abs(correlationB));
         ulong total = 0;
@@ -298,9 +307,11 @@ internal static class JxlFeatures
             total += width * (ulong)s.Manhattan;
             if (total > Math.Min(1UL << 42, (1024UL * (ulong)pixels) + (1UL << 32)))
             {
-                throw new CorruptDataException(JxlFormat.Info.Name, -1, "The frame's splines cover more area than level 10 allows.");
+                return false;
             }
         }
+
+        return true;
     }
 
     private static ulong DivCeil(uint dividend, int quantAdjust)
@@ -390,7 +401,7 @@ internal static class JxlFeatures
     }
 
     /// <summary>Gets the points of the centripetal Catmull-Rom spline through the control points, 16 per segment.</summary>
-    private static List<(float X, float Y)> Upsampled((long X, long Y)[] control)
+    internal static List<(float X, float Y)> Upsampled((long X, long Y)[] control)
     {
         (float X, float Y)[] s = [.. control.Select(p => ((float)p.X, (float)p.Y))];
         if (s.Length == 1)
@@ -441,7 +452,7 @@ internal static class JxlFeatures
     private static (float X, float Y) Lerp((float X, float Y) p, (float X, float Y) q, float f) => (p.X + ((q.X - p.X) * f), p.Y + ((q.Y - p.Y) * f));
 
     /// <summary>Gets points along the curve one pixel of arc length apart, each with the arc length it stands for.</summary>
-    private static List<(float X, float Y, float Length)> Samples(List<(float X, float Y)> points)
+    internal static List<(float X, float Y, float Length)> Samples(List<(float X, float Y)> points)
     {
         (float X, float Y) current = points[0];
         int next = 0;
@@ -491,7 +502,7 @@ internal static class JxlFeatures
     }
 
     /// <summary>The error function, to within 7e-4.</summary>
-    private static float Erf(float x)
+    internal static float Erf(float x)
     {
         float ax = MathF.Abs(x);
         float d1 = (ax * 7.77394369e-02f) + 2.05260015e-04f;

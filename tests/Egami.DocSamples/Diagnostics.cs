@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 using Egami.Formats;
 using Egami.Formats.Png;
+using Egami.Pixels;
 
 namespace Egami.DocSamples;
 
@@ -177,6 +179,125 @@ public class Diagnostics
 
         using Raster image = Raster.Load(SampleFiles.Damaged());
         Assert.Contains(spans, span => span.StartsWith("Egami.Load PNG", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TracingSessions()
+    {
+        using SampleFiles files = new();
+        ConcurrentQueue<string> lines = new();
+
+        #region tracing-sessions
+        // A decoder's activity runs from Open to Dispose; each frame read adds an egami.frame event with its time.
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name == EgamiTracing.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                foreach (ActivityEvent frame in activity.Events.Where(e => e.Name == "egami.frame"))
+                {
+                    lines.Enqueue($"{activity.OperationName} frame {frame.Tags.First(t => t.Key == "egami.frame.index").Value}");
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using (RasterDecoder decoder = RasterDecoder.Open("pan.gif"))
+        {
+            while (decoder.ReadFrame<Rgba8>() is Raster<Rgba8> frame)
+            {
+                frame.Dispose();
+            }
+        }
+        #endregion
+
+        Assert.Contains("Egami.Decode frame 0", lines);
+        Assert.Contains("Egami.Decode frame 1", lines);
+    }
+
+    [Fact]
+    public void Metrics()
+    {
+        ConcurrentQueue<string> lines = new();
+
+        #region metrics
+        // With OpenTelemetry: builder.Services.AddOpenTelemetry().WithMetrics(m => m.AddMeter(EgamiTracing.MeterName)).
+        // Without it, a MeterListener hears the same measurements.
+        using MeterListener listener = new()
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == EgamiTracing.MeterName)
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<double>((instrument, seconds, tags, _) =>
+        {
+            Dictionary<string, object?> tag = new(tags.ToArray());
+            lines.Enqueue($"{instrument.Name} {tag["egami.operation"]} {tag["egami.format"]} {seconds * 1000:F1} ms");
+        });
+        listener.Start();
+        #endregion
+
+        using Raster image = Raster.Load(SampleFiles.Damaged());
+        Assert.Contains(lines, line => line.StartsWith("egami.operation.duration load PNG", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TracingChains()
+    {
+        using SampleFiles files = new();
+        ConcurrentQueue<string> lines = new();
+
+        #region tracing-chains
+        // An Apply or Derive is one activity; each planned step adds an egami.step event with the seconds it took.
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => source.Name == EgamiTracing.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                foreach (ActivityEvent step in activity.Events.Where(e => e.Name == "egami.step"))
+                {
+                    lines.Enqueue($"{activity.OperationName} {step.Tags.First(t => t.Key == "egami.step.name").Value}");
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using Raster photo = Raster.Load("duck.jpg");
+        using Raster thumbnail = photo.Derive(ops => ops.Resize(200, 0).FlipHorizontal());
+        #endregion
+
+        Assert.Contains("Egami.Derive Resize", lines);
+        Assert.Contains("Egami.Derive Flip", lines);
+    }
+
+    [Fact]
+    public void TracingPackages()
+    {
+        ConcurrentQueue<string> spans = new();
+
+        #region tracing-packages
+        // Each package has a source of its own: turn on the ones you want, with OpenTelemetry's AddSource or a listener.
+        string[] sources = [EgamiTracing.SourceName, Egami.Video.VideoTracing.SourceName, Egami.Svg.SvgTracing.SourceName, Egami.Drawing.DrawingTracing.SourceName, Egami.Fonts.FontsTracing.SourceName];
+        using ActivityListener listener = new()
+        {
+            ShouldListenTo = source => sources.Contains(source.Name),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity => spans.Enqueue($"{activity.OperationName} {activity.GetTagItem("egami.width")}x{activity.GetTagItem("egami.height")}"),
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        Egami.Svg.SvgDocument logo = Egami.Svg.SvgDocument.Parse("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='32'><circle cx='16' cy='16' r='12'/></svg>");
+        using Raster<Rgba8> image = logo.Rasterize<Rgba8>();
+        #endregion
+
+        Assert.Contains("Egami.Svg.Render 64x32", spans);
+        Assert.Contains("Egami.Drawing.Canvas 64x32", spans);
     }
 
     // Stand-ins with the shape of Microsoft.Extensions.Logging and Serilog, which the samples do not reference.

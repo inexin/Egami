@@ -23,6 +23,7 @@ public enum ArgbDrawing
 public static class SystemDrawingOptions
 {
     private static ArgbDrawing s_argbDrawing = ArgbDrawing.InPlace;
+    private static int? s_previewResolution;
 
     /// <summary>
     /// Gets or sets how Graphics objects created from now on draw on 32-bit ARGB bitmaps; <see cref="ArgbDrawing.InPlace"/> by
@@ -46,4 +47,27 @@ public static class SystemDrawingOptions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/SystemDrawingPackage.cs" region="fonts"/>
     /// </example>
     public static Func<string, Egami.Fonts.FontStyle, Egami.Fonts.Typeface?>? FontSubstitutes { get; set; }
+
+    /// <summary>
+    /// Gets the printers <see cref="Printing.PrintDocument"/> prints to: page writers registered under a printer's name. None are
+    /// registered at first, so printing throws <see cref="Printing.InvalidPrinterException"/> until the app registers one.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/SystemDrawingPackage.cs" region="printing-printers"/>
+    /// </example>
+    public static Printing.PrinterRegistry Printers { get; } = new();
+
+    /// <summary>
+    /// Gets or sets the resolution, in dots per inch, of the bitmap a <see cref="Printing.PreviewPrintController"/> makes per page;
+    /// null (the default) makes each page a metafile at the printer's resolution, as System.Drawing does.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/SystemDrawingPackage.cs" region="printing-preview"/>
+    /// </example>
+    public static int? PreviewResolution
+    {
+        get => s_previewResolution;
+        set => s_previewResolution = value is null or > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The resolution must be positive.");
+    }
 }

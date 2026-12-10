@@ -182,6 +182,41 @@ tests read Unicode's conformance files (`tests/reference/unicode`). They are dis
     the sale, use or other dealings in these Data Files or Software without prior written authorization of the copyright
     holder.
 
+## CLDR sentence break suppressions
+
+Egami.Fonts' built-in sentence abbreviations (`src/Egami.Fonts/Unicode/SentenceAbbreviations.eabbr`) are the "standard"
+sentence break suppressions of the Unicode Common Locale Data Repository (CLDR) 49, `common/segments/*.xml`, packed by
+`tools/make-sentence-abbreviations.py`. They are distributed under the Unicode License v3:
+
+    UNICODE LICENSE V3
+
+    COPYRIGHT AND PERMISSION NOTICE
+
+    Copyright (c) 1991-2025 Unicode, Inc.
+
+    NOTICE TO USER: Carefully read the following legal agreement. BY DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA
+    FILES, AND/OR SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE TERMS AND CONDITIONS OF THIS
+    AGREEMENT. IF YOU DO NOT AGREE, DO NOT DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of data files and any associated documentation
+    (the "Data Files") or software and any associated documentation (the "Software") to deal in the Data Files or Software
+    without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, and/or sell
+    copies of the Data Files or Software, and to permit persons to whom the Data Files or Software are furnished to do so,
+    provided that either (a) this copyright and permission notice appear with all copies of the Data Files or Software, or (b)
+    this copyright and permission notice appear in associated Documentation.
+
+    THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+    LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF THIRD PARTY RIGHTS.
+
+    IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT
+    OR CONSEQUENTIAL DAMAGES, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
+    CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA FILES
+    OR SOFTWARE.
+
+    Except as contained in this notice, the name of a copyright holder shall not be used in advertising or otherwise to promote
+    the sale, use or other dealings in these Data Files or Software without prior written authorization of the copyright
+    holder.
+
 ## HarfBuzz
 
 Egami.Fonts' shaping engine (`src/Egami.Fonts/Shaping`) is translated in large part from HarfBuzz 14.5.1: the buffer and
@@ -447,7 +482,7 @@ packing and the reference frame's quantization (enc_patch_dictionary, enc_detect
 XYB factors; `JxlPatchSearch.cs`), the photon noise model (enc_photon_noise), the 2× downsampling at low bitrates with its sharper
 kernel (DownsampleImage2_Sharper in enc_heuristics, enc_frame's resampling point) and the pixel-based chroma matrix scales
 (enc_frame's PixelStatsForChromacityAdjustment), SimplifyInvisible (enc_frame) and lossy Modular extra channels: the forward squeeze
-with its default steps and their cut, and the quantization tables (modular/transform/enc_squeeze, enc_modular), and the progressive
+with its default steps and their cut, and the quantization tables (modular/transform/enc_squeeze, enc_modular), lossy Modular color (`JxlLossyMode.Modular`): the YCoCg transform, the color and chroma quantizers and the context tree learned per quantizer region with the squeeze property order (enc_modular), the settings `--disable_perceptual_optimizations` gives VarDCT (`JxlLossyMode.Rgb`): the custom flat dequantization matrices and LF weights, the flat quantization field and the tools it turns off (enc_frame, enc_heuristics, enc_quant_weights; `JxlVarDctEncoder.cs`, `JxlDequantMatrices.cs`), and the progressive
 mode: the HF split into passes and the LF frame's settings (enc_progressive_split, enc_frame's SetProgressiveMode, enc_cache), and the
 streaming mode: when a frame goes in chunks (CanDoStreamingEncoding), the chunk border, the first chunk's global state, the coefficient
 orders kept across chunks, the HF histogram budget with its fixed flat histogram, unused histograms removed, and every symbol counted

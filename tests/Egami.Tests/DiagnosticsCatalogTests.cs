@@ -5,7 +5,7 @@ namespace Egami.Tests;
 /// <summary>Every diagnostic id in the source is in docs/articles/diagnostics.md, and every id there is in the source.</summary>
 public partial class DiagnosticsCatalogTests
 {
-    private const string Sources = "Ani|Avif|Bmp|Ccitt|Gif|Heic|Heif|Icns|Ico|Jbig2|Jpeg|Jpeg2000|Png|Psd|Pnm|Qoi|Radiance|Exr|Jxl|Tga|Tiff|Webp|Eps|Exif|Xmp|Iptc|Icc|Detect|Decode|Limits|Parallel|Streaming|Color|Resize|Operation|Save";
+    private const string Sources = "Ani|Avif|Bmp|Ccitt|Gif|Heic|Heif|Icns|Ico|Jbig2|Jpeg|Jpeg2000|Png|Psd|Pnm|Qoi|Radiance|Exr|Jxl|Tga|Tiff|Webp|Eps|Exif|Xmp|Iptc|Icc|Detect|Decode|Limits|Parallel|Streaming|Color|Resize|Operation|Save|WorldFile";
 
     [Fact]
     public void TheCatalogListsEveryIdOnce()
@@ -32,9 +32,9 @@ public partial class DiagnosticsCatalogTests
         foreach (string line in File.ReadLines(Path.Combine(root, "docs", "articles", "diagnostics.md")))
         {
             Match match = DocsId().Match(line);
-            // Egami.Fonts', Egami.Svg's and Egami.Metafiles' ids are checked by their own tests; Egami.Drawing's are raised outside the core.
+            // Egami.Fonts', Egami.Svg's, Egami.Metafiles' and Egami.VectorFormats' ids are checked by their own tests; Egami.Drawing's are raised outside the core.
             if (match.Success && !match.Groups[1].Value.StartsWith("Font.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Svg.", StringComparison.Ordinal)
-                && !match.Groups[1].Value.StartsWith("Metafile.", StringComparison.Ordinal) && !line.Contains("(Egami.Drawing) |", StringComparison.Ordinal))
+                && !match.Groups[1].Value.StartsWith("Metafile.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Odg.", StringComparison.Ordinal) && !match.Groups[1].Value.StartsWith("Cdr.", StringComparison.Ordinal) && !line.Contains("(Egami.Drawing) |", StringComparison.Ordinal))
             {
                 inDocs.Add(match.Groups[1].Value);
             }

@@ -1,5 +1,6 @@
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Tracing;
 using Egami.Video.Audio;
 using Egami.Video.Codecs;
 using Egami.Video.Containers;
@@ -48,8 +49,10 @@ public sealed class VideoWriter : IDisposable
     private FieldOrder _fieldOrder;
     private long _frames;
     private bool _finished;
+    private readonly PackageSession? _trace;
+    private long _packets;
 
-    private VideoWriter(Func<VideoWriter, IReadOnlyList<TrackInfo>, IMuxer> createMuxer, VideoWriterOptions options, MediaContext context)
+    private VideoWriter(Func<VideoWriter, IReadOnlyList<TrackInfo>, IMuxer> createMuxer, VideoWriterOptions options, MediaContext context, string? format)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!options.Codec.CanEncode)
@@ -70,6 +73,9 @@ public sealed class VideoWriter : IDisposable
 
             _audio = audio.CreateEncoder(new AudioEncoderOptions { SampleRate = options.AudioSampleRate, Layout = layout, BitsPerSample = options.AudioBitsPerSample }, context);
         }
+
+        _trace = VideoTracer.Session(VideoTracer.Write);
+        _trace?.Tag("egami.format", format);
     }
 
     /// <summary>Gets the audio track that <see cref="WriteAudio"/> encodes, numbered after the video, or <see langword="null"/> without <see cref="VideoWriterOptions.AudioCodec"/>.</summary>
@@ -77,6 +83,9 @@ public sealed class VideoWriter : IDisposable
 
     /// <summary>Gets the video track, once the first frame has been written.</summary>
     public VideoTrackInfo? Track => (_encoder?.Track ?? _track) is { } track ? Stated(track) : null;
+
+    /// <summary>Gets or sets the packets written to each track, counted when set, for an edit render's trace.</summary>
+    internal Dictionary<int, long>? PacketsByTrack { get; set; }
 
     /// <summary>Gets the video codec the writer encodes with.</summary>
     internal VideoCodec Codec => _options.Codec;
@@ -97,11 +106,11 @@ public sealed class VideoWriter : IDisposable
     {
         ArgumentNullException.ThrowIfNull(path);
         context ??= MediaContext.Default;
-        _ = MediaFile.FormatForPath(path, context);
+        string format = MediaFile.FormatForPath(path, context).Name;
         options ??= new VideoWriterOptions();
         if (options.Progress is null)
         {
-            return new VideoWriter((_, tracks) => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), options, context);
+            return new VideoWriter((_, tracks) => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), options, context, format);
         }
 
         return new VideoWriter(
@@ -120,7 +129,8 @@ public sealed class VideoWriter : IDisposable
                 }
             },
             options,
-            context);
+            context,
+            format);
     }
 
     /// <summary>Creates a writer to a stream in the named container.</summary>
@@ -139,12 +149,14 @@ public sealed class VideoWriter : IDisposable
         ArgumentNullException.ThrowIfNull(formatNameOrExtension);
         context ??= MediaContext.Default;
         options ??= new VideoWriterOptions();
+        string? format = context.FindContainer(formatNameOrExtension)?.Name;
         return options.Progress is null
-            ? new VideoWriter((_, tracks) => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), options, context)
+            ? new VideoWriter((_, tracks) => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), options, context, format)
             : new VideoWriter(
                 (writer, tracks) => writer.OpenCounted(stream, closeAfter: !leaveOpen, counted => MediaFile.CreateMuxer(counted, formatNameOrExtension, tracks, context, leaveOpen: true, options.Metadata)),
                 options,
-                context);
+                context,
+                format);
     }
 
     /// <summary>
@@ -327,8 +339,22 @@ public sealed class VideoWriter : IDisposable
                 Finish();
             }
         }
+        catch (Exception e) when (_trace?.Fail(e) ?? false)
+        {
+            throw;
+        }
         finally
         {
+            if (_trace is not null)
+            {
+                if (Track is { } track)
+                {
+                    VideoTracer.Tag(_trace.Recorded, track);
+                }
+
+                _trace.Tag("egami.frames", _frames);
+            }
+
             _encoder?.Dispose();
             _audio?.Dispose();
             while (_audioWaiting.TryDequeue(out EncodedPacket? packet))
@@ -343,6 +369,7 @@ public sealed class VideoWriter : IDisposable
 
             _muxer?.Dispose();
             _closeAfterMuxer?.Dispose();
+            _trace?.End();
         }
     }
 
@@ -439,6 +466,11 @@ public sealed class VideoWriter : IDisposable
     private void Mux(EncodedPacket packet)
     {
         _muxer!.WritePacket(packet);
+        if (PacketsByTrack is { } counts)
+        {
+            counts[packet.TrackNumber] = counts.GetValueOrDefault(packet.TrackNumber) + 1;
+        }
+
         _progress?.Written(packet);
     }
 
@@ -479,6 +511,24 @@ public sealed class VideoWriter : IDisposable
     private bool Turned => _options.Orientation is not (ImageOrientation.Normal or ImageOrientation.Unknown);
 
     private void Encode(VideoFrame frame)
+    {
+        if (_trace is null)
+        {
+            EncodeCore(frame);
+            return;
+        }
+
+        try
+        {
+            EncodeCore(frame);
+        }
+        catch (Exception e) when (_trace.Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private void EncodeCore(VideoFrame frame)
     {
         ObjectDisposedException.ThrowIf(_finished, this);
         if (_encoder is null)
@@ -532,6 +582,10 @@ public sealed class VideoWriter : IDisposable
             {
                 packet.TrackNumber = _videoNumber;
                 Mux(packet);
+                if (_trace is not null)
+                {
+                    Traced(packet);
+                }
             }
         }
 
@@ -539,6 +593,23 @@ public sealed class VideoWriter : IDisposable
         {
             DrainAudio();
         }
+    }
+
+    /// <summary>Adds an <c>egami.packet</c> event for a video packet the encoder made, up to the session's cap, when the listener asked for events.</summary>
+    private void Traced(EncodedPacket packet)
+    {
+        if (_trace!.NextEvent(out System.Diagnostics.Activity? activity, out double seconds))
+        {
+            activity.AddEvent(new System.Diagnostics.ActivityEvent("egami.packet", tags: new System.Diagnostics.ActivityTagsCollection
+            {
+                ["egami.packet.index"] = _packets,
+                ["egami.packet.bytes"] = packet.Data.Length,
+                ["egami.packet.keyframe"] = packet.IsKeyframe,
+                ["egami.packet.seconds"] = seconds,
+            }));
+        }
+
+        _packets++;
     }
 
     /// <summary>Wraps a caller's raster or planes as a frame without taking ownership.</summary>

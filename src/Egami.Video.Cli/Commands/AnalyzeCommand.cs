@@ -192,7 +192,7 @@ internal static class AnalyzeCommand
     private static Findings Analyze(VideoSession session, InputFile input, TrackSelection selection, HashSet<string> asked, bool every,
         Plan plan, MediaTime? start, MediaTime? duration, bool series, int count)
     {
-        string path = input.Path ?? throw new UsageException("analyze reads files, not standard input: save the stream to a file first.");
+        string path = MediaIO.LocalPath(input, "analyze");
         MediaInfo info = MediaIO.Probe(session, input);
         bool wantsVideo = asked.Any(d => !AudioDetectors.Contains(d));
         bool wantsAudio = asked.Any(AudioDetectors.Contains);

@@ -50,7 +50,7 @@ public sealed partial class Graphics
         .Transform(Matrix3x2.Invert(ShapeTransform, out Matrix3x2 back) ? back : Matrix3x2.Identity);
 
     /// <summary>The bitmap's area in device pixels, or null for a metafile, which GDI+ does not bound.</summary>
-    private Path? Device => _image is null ? null : Path.Rect(new RectF(0, 0, _image.Width, _image.Height));
+    private Path? Device => _image is not null ? Path.Rect(new RectF(0, 0, _image.Width, _image.Height)) : _printer ? Path.Rect(new RectF(0, 0, DeviceSize.Width, DeviceSize.Height)) : null;
 
     /// <summary>The size of the bitmap, or of the canvas a metafile records on.</summary>
     private SizeF DeviceSize => _image is null ? _recording!.Size : new SizeF(_image.Width, _image.Height);

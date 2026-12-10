@@ -44,10 +44,37 @@ to 16, scaled so the maximum stays the maximum; 24 and 32-bit integers and 16 to
 | CIE Lab, ICC Lab, ITU Lab | `Rgb8` | `Rgb16` | `RgbF32` |
 
 Associated (premultiplied) alpha loads as straight alpha, and `TiffDetails.ExtraSamples` says which kind the file had; extra
-samples that are not alpha are dropped with a warning. Signed samples are offset so 0 becomes the middle value. Lab is relative
+samples that are not alpha are dropped with a warning that names `TiffImage.ReadBand`. Signed samples are offset so 0 becomes the
+middle value. Lab is relative
 to the page's white point, D50 when the file gives none (as Adobe's note and libtiff have it), and converted to sRGB with
 Bradford adaptation, as ICC does. Float pages are linear light. CMYK pages keep their ICC profile, so `ConvertColorTo` converts
 them through it.
+
+### Bands and signed samples
+
+A page can hold samples that are data rather than color: the bands of a multispectral GeoTIFF, which GDAL writes as a gray page
+whose samples past the first are extra samples of unspecified meaning, or an elevation model of signed 16-bit heights. `Load`
+reads such a page by its photometric tag, as libtiff's RGBA reader does: the first band as gray, the rest dropped with
+`Tiff.ExtraSamplesDropped`. `TiffDetails.BandCount` says how many samples each pixel has, and `TiffImage.ReadBand` reads any one
+of them, 0 for the first (GDAL's band 1), into a `Raster<GrayF32>` of the values as stored: not scaled, signed values negative,
+floats as they are. 8, 16 and 24-bit integers are exact; 32-bit integers above 2²⁴ in magnitude round to the nearest float.
+Chunky and planar pages, strips and tiles and every compression whose samples are stored as values are read; JPEG, WebP and JPEG
+XL units, subsampled YCbCr and SGILog are not. The raster carries the page's metadata, so it saves back placed.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-bands)]
+
+`TiffImage.WriteBands` writes gray rasters as the bands of one page, the way GDAL writes them, stored as `TiffBandType` says:
+`UInt8`, `Int8`, `UInt16`, `Int16`, `UInt32`, `Int32` or `Float32`. Integer types round to the nearest (halves away from zero) and
+clamp to their range, NaN as 0; with no type, the first band's `TiffDetails` decides, so bands read with `ReadBand` go back as
+they came. The compression, predictor, tiles and layout come from `TiffWriterOptions`, among the compressions that keep values
+exactly; the geo-reference, no-data value and GDAL metadata come from the first band.
+
+`Load` offsets signed samples so 0 is the middle value, which keeps every operation working. When a raster loaded from signed 8
+or 16-bit gray, RGB or CMYK samples is saved at that depth with a lossless compression, the writer offsets them back and writes
+SampleFormat 2, so a load and save keeps the file's meaning. JPEG, WebP and JPEG XL pages, palettes and other depths are written
+unsigned. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` writes the offset values unsigned instead.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-signed)]
 
 ## Writing
 
@@ -128,10 +155,96 @@ The tags EXIF defines (ImageDescription, Make, Model, Orientation, Software, Dat
 EXIF, GPS and Interoperability sub-IFDs become `RasterMetadata.Exif`, so converting a TIFF to JPEG keeps them. ICC profiles, XMP,
 IPTC (or the IPTC in Photoshop's resources) and the resolution are read too. `TiffDetails` describes each page: its
 `TiffCompression`, `TiffPredictor`, `TiffPhotometric`, `TiffSampleFormat`, `TiffByteOrder` and `TiffLayout`, strips or tiles, and
-`TiffExtraSample` kinds. Tags Egami does not map, such as GeoTIFF's and private ones, are kept as `TiffTag` values in `OtherTags`
-and written back by the TIFF writer, except tags that hold offsets to structures Egami cannot move.
+`TiffExtraSample` kinds. GeoTIFF's tags become `RasterMetadata.GeoReference` (below). Tags Egami does not map, such as DNG's and
+private ones, are kept as `TiffTag` values in `OtherTags` and written back by the TIFF writer, except tags that hold offsets to
+structures Egami cannot move.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-details)]
+
+## GeoTIFF
+
+A GeoTIFF says where the raster lies on the Earth. Egami reads it as OGC GeoTIFF 1.1 (OGC 19-008r4) defines it, 1.0 files
+included, into `RasterMetadata.GeoReference`, and `Raster.Probe` gives the same `GeoReference` in `RasterInfo` without decoding
+pixels. `GeoReference.Transform` is a `GeoTransform`, the six numbers that map a pixel's column and row to model X and Y: from a
+tie point and ModelPixelScale, or from ModelTransformation when the raster is rotated. `TiePoints` keeps every `GeoTiePoint` as
+read; several with no scale are ground control points and leave `Transform` empty. `GeoReference.Crs` is a `GeoCrs`: the
+`GeoModelType` and the EPSG codes of the projected, geodetic and vertical CRS, their citations and units. `RasterSpace` says
+whether a pixel is an area or a point (`GeoRasterSpace`). `Keys` holds every `GeoKey` (codes, numbers or text, by
+`GeoKeyType`), user-defined and private keys included, so nothing is lost; `GeoKeyIds` names the keys the standard defines, and
+`Crs` and `RasterSpace` read and write those keys. GDAL's `GDAL_NODATA` becomes `NoData` (NaN and infinities included), and
+`GDAL_METADATA` becomes `GdalMetadataItem` values in `GdalMetadata`. [Map images](../guides/map-images.md) is a guide to using them, from code and from
+`egami info`.
+
+Egami has no EPSG database: codes are kept and written as they are, and `GeoCrs.FromEpsg` tells geographic codes (4001 to 4999)
+from projected ones by range; `GeoCrs.Geographic` and `GeoCrs.Projected` say it outright. A reduced-resolution page or COG
+overview without tags of its own gets its full page's reference, scaled to its size.
+
+The TIFF writer writes the reference back: a tie point and pixel scale when north is up, ModelTransformation otherwise, the
+keys sorted by id with their double and ASCII pools, and GDAL's tags. A loaded file keeps its GeoKey version, and its tags'
+values come back byte for byte; a new one is written as 1.0, or 1.1 when it has a vertical CRS. Saving to a format without geo
+support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warning that skips the damaged part
+(`RecoveryMode.Strict` throws), and they count against `SafetyLimits.MaxMetadataBytes`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-write)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-read)]
+
+### What operations do to the placement
+
+Operations keep every pixel where it lies on the Earth. A step that keeps rows and columns along the axes changes the transform
+to match: a crop or `ReaderOptions.Region` moves the origin to the new first pixel, a pad moves it out by the anchor's offset,
+a resize, `Fit`, `Cover` or `ReaderOptions.MinimumSize` (a reduced or pyramid decode) scales the pixel size while the image's
+outer edges stay on the same ground, and flips, quarter turns, transposes and `AutoOrient` turn or mirror the transform. A
+PixelIsPoint raster's first pixel centre moves by the half pixel a resize brings. Ground control points move to their pixels'
+new raster positions. A turned or mirrored image is no longer north up, so the TIFF writer stores it as ModelTransformation.
+
+A free-angle `Rotate`, `Skew`, `Transform` other than a scale, `QuadDistort`, `Warp`, `Offset`, `Tile` and your own operations
+that change the size cannot be followed: the reference is dropped and the chain reports `Operation.GeoReferenceDropped`. Color,
+tone and filter operations leave it as it is. Each page of `LoadAll` has its own reference and moves it with its own pixels.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-operations)]
+
+### Coordinates, latitude and longitude
+
+`GeoReference.PixelToModel` and `ModelToPixel` convert between pixel and model coordinates. Pixel coordinates count from the
+image's top-left corner, so pixel (i, j) covers (i, j) to (i + 1, j + 1) and its centre is (i + 0.5, j + 0.5), as GDAL counts
+them; a PixelIsPoint raster's half pixel is applied for you. `ModelBounds` gives the model rectangle of the four corners, and
+`GeoTransform.Apply` and `Invert` work on raster space as the file defines it. A file with ground control points and no
+transform is fitted by least squares to an affine map (exact for three points, approximate between more); fewer than three, or
+points on one line, give `null`. A transform that cannot be inverted gives `null` from `ModelToPixel`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-coordinates)]
+
+`ToLatLong` and `FromLatLong` convert to and from latitude and longitude for the coordinate systems Egami knows without an EPSG
+database (`SupportsLatLong` says whether the reference uses one); for any other CRS they return `null`:
+
+| EPSG | System | How |
+|---|---|---|
+| 4326 | WGS 84 geographic (model X is longitude, Y latitude, in degrees) | as is |
+| 3857 | Web Mercator | spherical Mercator on WGS 84's semi-major axis (Snyder 1987); latitudes clamped to ±85.0511° |
+| 32601–32660, 32701–32760 | WGS 84 / UTM zones 1–60 north and south | transverse Mercator, Krüger's series to sixth order (Karney 2011) |
+| 25828–25838 | ETRS89 / UTM zones 28–38 north | the same on the GRS 80 ellipsoid |
+
+Units must be metres (projected) or degrees (geographic). No datum shift is made: ETRS89 is taken as WGS 84, which it is to
+under a metre in Europe. Krüger's series is accurate to a few nanometres within 3,900 km of the central meridian, and a round
+trip from latitude and longitude to UTM and back is within 5 nm.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#geotiff-latlong)]
+
+`NoData` and the `GdalMetadataItem`s keep everything GDAL writes: dataset and per-band items (`Band`), their `Role` (GDAL's
+`offset`, `scale`, `unittype`, `description` and others) and `Domain`.
+
+### World files
+
+A world file is an Esri sidecar of six numbers that places an image without geo tags: scan.tfw beside scan.tif, photo.jgw beside
+photo.jpg, map.pgw beside map.png, or a .wld. `WorldFile` reads, parses and writes one (`ToGeoTransform`, `FromGeoTransform`,
+`FromGeoReference`, `SidecarPaths`, `FindSidecar`); numbers use the invariant culture, blank lines and spaces are ignored, and
+anything but six finite numbers is a `CorruptDataException`. A world file names no CRS, so `GeoReference.FromWorldFile` gives a
+reference without one. Both directions are opt-in: `ReaderOptions.ReadWorldFile` makes `Load`, `LoadAll` and `Probe` with a path
+use the sidecar when the image has no reference of its own (a GeoTIFF's tags win; a damaged sidecar is a `WorldFile.Damaged`
+warning, an error with `RecoveryMode.Strict`), and `WriterOptions.WriteWorldFile` makes `Save` to a path write one.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#world-files)]
 
 ## Memory and damaged files
 
@@ -150,6 +263,12 @@ Short answers to common tasks in this area. Each one compiles and runs in Egami'
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-split)]
 
 Each page keeps its own size and pixel type; see [Reading](#reading).
+
+### Read and write the bands of a multi-band GeoTIFF
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-bands)]
+
+Each band is a `Raster<GrayF32>` of the values as stored; see [Bands and signed samples](#bands-and-signed-samples).
 
 ### Combine pages into one TIFF
 

@@ -34,6 +34,26 @@ A frame's macroblock rows decode in a wavefront on up to `EgamiContext.MaxParall
 partitions allow (one partition decodes on one thread, as in libvpx); the result does not depend on the thread count. Decoding
 takes at most 1.5 times libvpx's time at 720p and 1080p, on one thread and on all cores.
 
+### Frame threads
+
+A stream made with `Vp8DecoderOptions { FrameThreads = true }` decodes several frames at once, as libvpx and FFmpeg do with
+frame threads: `Send` reads a frame's header and starts it, and its picture comes out of `TryReceiveFrame` in stream order a few
+frames later, once it is done. `NextFrame` says the size of the next picture that is ready, and `Flush` waits for the frames still
+decoding. Each frame waits for the rows of its references that its motion vectors reach, and for the segment map of the frame
+before, so the pictures are the same as `Decode`'s on any number of threads. At 1080p on a 24-thread machine it decodes about
+six times as fast as one thread.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Vp8.cs#vp8-frame-threads)]
+
+Up to 16 frames decode at once, fewer at large sizes so their extra buffers stay near 200 MB; `MaxFramesInFlight` lowers that,
+and `LowDelay` (or a `MaxFramesInFlight` of 1) decodes each frame in `Send` with its rows in a wavefront, as `Decode` does. A
+frame with several token partitions also decodes in a wavefront when that is faster than frame threads, at small thread counts.
+Broken modes and token data are concealed, or thrown, when the frame comes out of `TryReceiveFrame`; the frames before it are
+whole. A broken hidden frame comes out in its turn too, with no picture: `NextFrame` says it is not shown, and
+`TryReceiveFrame` throws its error or says it was concealed. Until the next key frame, the frames after a broken one predict
+from it, where `Decode` keeps the references it had. Egami.Video's VP8 decoder uses frame threads unless `VideoDecoderOptions.LowDelay` is set or `MaxFramesInFlight` is 1.
+`Decode` and `CopyFrameTo` cannot be mixed with `Send` and `TryReceiveFrame` on one decoder.
+
 ## Encoding
 
 `Vp8StreamEncoder` encodes 4:2:0 8-bit `YuvRaster` pictures of one size into VP8 frames. Key frames use the lossy WebP encoder;

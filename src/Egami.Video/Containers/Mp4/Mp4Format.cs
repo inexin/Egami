@@ -121,8 +121,10 @@ public sealed class Mp4Format : ContainerFormat
     /// Creates a muxer that writes ISO MP4: tracks numbered from 1 in the order given, chunks of about half a second interleaved
     /// by time, edit lists for start offsets and codec delays, the display matrix from <see cref="VideoTrackInfo.Orientation"/>,
     /// tags as iTunes items, cover art, and chapters both as Nero chpl and as a QuickTime chapter track. Holds AV1, VP9, VP8,
-    /// Motion JPEG, H.264, HEVC, MPEG-4 Part 2, Opus, FLAC, AAC, MP3, PCM, mov_text, and tracks read from MP4 or QuickTime with
-    /// any other codec. A file read as QuickTime is written as MP4 (Q11); <see cref="MovFormat"/>, which a .mov output picks, writes
+    /// Motion JPEG, H.264, HEVC, MPEG-1, MPEG-2 and MPEG-4 Part 2 video, Opus, FLAC, AAC, MP3, AC-3, E-AC-3, PCM, mov_text, and
+    /// tracks read from MP4 or QuickTime with any other codec. H.264 and HEVC packets in Annex B form, as transport streams and
+    /// raw files give them, are made length-prefixed, and their parameter sets go into the avcC or hvcC record (avc3 or hev1
+    /// when they change mid-stream). A file read as QuickTime is written as MP4 (Q11); <see cref="MovFormat"/>, which a .mov output picks, writes
     /// QuickTime. With <see cref="Fragments"/> set, or on an output that
     /// cannot seek and read back (see <see cref="NonSeekable"/>), the file is fragmented MP4 instead, with Nero chapters only.
     /// </summary>

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Egami.VectorFormats</RootNamespace>
+    <PackageId>Egami.VectorFormats</PackageId>
+    <!-- Its own version line, as Egami.Metafiles has (step 2.6.7). Stage A reads OpenDocument drawings, stage B CorelDRAW 7 and later, stage D CorelDRAW 3 to 6. -->
+    <Version>0.1.0-preview.1</Version>
+    <Description>Vector drawing files for Egami: reads OpenDocument drawings (ODG, OTG and flat FODG, password-protected ones too) and CorelDRAW drawings (CDR, CorelDRAW 3 to 2024) and plays their pages onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG output and rasterize on any OS, in managed code.</Description>
+    <PackageTags>$(EgamiPackageTags);odg;fodg;otg;opendocument;libreoffice;cdr;coreldraw;vector;drawing</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <!-- Build-time analyzer only; ships nothing. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Public API of the packages below only: SVG and metafile pictures inside a drawing draw through their packages. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Egami\Egami.csproj" />
+    <ProjectReference Include="..\Egami.Drawing\Egami.Drawing.csproj" />
+    <ProjectReference Include="..\Egami.Fonts\Egami.Fonts.csproj" />
+    <ProjectReference Include="..\Egami.Svg\Egami.Svg.csproj" />
+    <ProjectReference Include="..\Egami.Metafiles\Egami.Metafiles.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Egami.VectorFormats.Tests" />
+    <InternalsVisibleTo Include="Egami.Fuzz" />
+  </ItemGroup>
+
+</Project>

@@ -5,7 +5,7 @@ namespace Egami.Formats.Tiff;
 /// <summary>
 /// TIFF is the structure EXIF is built on: a page's IFD0 tags that EXIF defines (ImageDescription, Make, Model, Orientation,
 /// Software, DateTime, Artist, Copyright and the rest) and its EXIF, GPS and Interoperability sub-IFDs become
-/// <see cref="RasterMetadata.Exif"/>, so TIFF to JPEG keeps them. Tags Egami does not map stay raw in
+/// <see cref="RasterMetadata.Exif"/>, so TIFF to JPEG keeps them. GeoTIFF's tags become <see cref="RasterMetadata.GeoReference"/>. Tags Egami does not map stay raw in
 /// <see cref="TiffDetails.OtherTags"/> (question 8).
 /// </summary>
 internal static class TiffExif
@@ -17,7 +17,7 @@ internal static class TiffExif
         or TiffTags.Copyright or TiffTags.DocumentName or TiffTags.PageName
         or 0x4746 or 0x4749 or (>= 0x9C9B and <= 0x9C9F);
 
-    public static void Read(TiffImage image, TiffPage page, RasterMetadata metadata, ref long kept)
+    public static void Read(TiffContainer image, TiffPage page, RasterMetadata metadata, ref long kept)
     {
         TiffFile file = image.File;
         TiffIfd ifd = page.Ifd;
@@ -40,7 +40,7 @@ internal static class TiffExif
                 continue;
             }
 
-            if (TiffTags.IsLayout(entry.Tag) && entry.Tag != TiffTags.Photoshop)
+            if (TiffTags.IsLayout(entry.Tag) && entry.Tag != TiffTags.Photoshop || TiffGeo.IsGeoTag(entry.Tag))
             {
                 continue;
             }

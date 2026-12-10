@@ -23,15 +23,15 @@ internal static partial class Av1LoopFilter
     /// <see cref="FilterPlane"/> four units at a time: vertical edges a unit column of four unit rows at once, horizontal edges a
     /// unit row of four unit columns. A run that would read past the plane's rows falls back to <see cref="FilterEdge"/>.
     /// </summary>
-    private static void FilterPlaneRuns(byte[] buf, int stride, int[] units, int planeMiRows, int planeMiCols, int plane, int width, int height, int sharpness,
+    private static void FilterPlaneRuns(byte[] buf, int stride, int[] units, int yStart, int planeMiRows, int planeMiCols, int plane, int width, int height, int sharpness,
         bool vertical, Av1Frame frame)
     {
         if (vertical)
         {
-            frame.For((planeMiRows + 15) >> 4, band =>
+            frame.For((planeMiRows - yStart + 15) >> 4, band =>
             {
                 Span<int> next = stackalloc int[4], lengths = stackalloc int[4], levels = stackalloc int[4];
-                for (int y0 = band * 16; y0 < Math.Min(planeMiRows, (band + 1) * 16); y0 += 4)
+                for (int y0 = yStart + (band * 16); y0 < Math.Min(planeMiRows, yStart + ((band + 1) * 16)); y0 += 4)
                 {
                     for (int r = 0; r < 4; r++)
                     {
@@ -87,8 +87,8 @@ internal static partial class Av1LoopFilter
         {
             int first = band * 16, count = Math.Min(planeMiCols - first, 16);
             Span<int> next = stackalloc int[16], lengths = stackalloc int[4], levels = stackalloc int[4];
-            next.Clear();
-            for (int y = 0; y < planeMiRows; y++)
+            next.Fill(yStart);
+            for (int y = yStart; y < planeMiRows; y++)
             {
                 for (int g = 0; g < count; g += 4)
                 {

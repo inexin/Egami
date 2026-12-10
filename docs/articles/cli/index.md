@@ -201,6 +201,24 @@ EGAMI_LIMITS=pixels=20M,frames=100 egami thumbnail uploads/* -o thumbs/
 
 Names: `pixels` (a count such as `50M`, or `WxH`), `width`, `height`, `frames`, `memory` and `metadata` (bytes, such as `512MB`).
 
+## Timing traces
+
+`--trace <file.json>` records where a command spends its time: the activities Egami and its packages start (loads, saves,
+transcodes, operation chains, decoder and encoder sessions and, where the packages trace, video readers and writers, SVG
+renders, canvases and paragraph layouts) are written to the file as Chrome Trace Event JSON when the command ends, whatever its
+exit code. Open the file in [Perfetto](https://ui.perfetto.dev) or `chrome://tracing`. Each activity is a slice on the
+thread that started it, with its tags (format, size, frames, chain) as arguments; its events, such as each frame or step, are
+instant marks. Exception events keep the type and message but not the stack trace.
+
+```sh
+egami run in.jpg auto-orient + resize 1600x + sharpen 0.6 + save out.webp --trace out.trace.json
+egami-video encode clip.mkv -o clip.mp4 --trace encode.json
+```
+
+`egami-video` takes the same switch, and so does the MCP server (`egami mcp --trace server.json`), which then traces every
+call until it stops. A tool call cannot ask for a trace of its own. The trace holds formats, sizes, counts and step names, never
+file names or metadata, though an exception's message may name a file. See [Diagnostics](../diagnostics.md#tracing) for every name.
+
 ## JSON output
 
 `info --json`, `stats --json`, `compare --json`, `metadata show --json` and `formats --json` write JSON for scripts. `info`'s
@@ -224,6 +242,12 @@ With `--all`, each file also has `metadata`: the blocks it holds (`icc`, `exif`,
 profile's name and size, resolution, gamma, EXIF's camera, date, orientation and location, the XMP size, IPTC datasets and
 text entries. `info` never decodes pixels; `--all` reads the metadata, which may decode a pixel.
 
+Each file also has `geo`, where a map image lies, or `null`: the CRS's model type, EPSG codes, citations and units, the raster
+space, the stored transform and `geoTransform` (GDAL's six numbers, as `gdalinfo -json` gives them), ground control points, the
+model bounds, the latitude and longitude of the corners when Egami converts the CRS itself, the no-data value and the GeoKey and
+GDAL item counts. `metadata show --json` adds every GeoKey and GDAL item. [Map images](../guides/map-images.md#from-the-command-line)
+has an example.
+
 ## Text in images
 
 `ocr` reads the text of images through an OCR program you install, such as Tesseract, run once per image as
@@ -234,6 +258,13 @@ the call names.
 ```sh
 egami ocr scan.png --engine-command "tesseract {image} {output} -l {langs} --dpi {dpi} hocr" --lang eng
 egami ocr "scans/*.png" --engine-command "tesseract {image} {output} -l {langs} hocr" --lang eng+nor -o "text/{name}.hocr"
+```
+
+Without `--engine-command`, a DjVu file gives the text its scanner's OCR hid under its pages, every page, with no program
+run ([DjVu](../formats/djvu.md#hidden-text-and-metadata)):
+
+```sh
+egami ocr book.djvu -o book.hocr
 ```
 
 ## Tracing to SVG

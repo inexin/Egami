@@ -6,7 +6,7 @@ namespace Egami.Formats.Webp;
 /// Slots that hold the same frame share a buffer, and buffers are picked and counted as libvpx picks and counts them, so even
 /// libvpx's quirk of leaving a macroblock's chroma unpredicted (vectors far outside a version 3 frame) reads the same old pixels.
 /// </summary>
-internal sealed class Vp8VideoDecoder : IDisposable
+internal sealed partial class Vp8VideoDecoder : IDisposable
 {
     /// <summary>The format name diagnostics and exceptions carry.</summary>
     internal const string FormatName = "VP8";
@@ -142,18 +142,19 @@ internal sealed class Vp8VideoDecoder : IDisposable
         {
             if (_decoder is not null)
             {
-                _decoder.Restart(data, offset, length, header);
+                _decoder.Restart(data, offset, length, header, Target!, Modes);
                 decoder = _decoder;
             }
             else
             {
-                decoder = Vp8Decoder.CreateVideo(data, offset, length, header, this);
+                decoder = Vp8Decoder.CreateVideo(data, offset, length, header, this, Target!, Modes);
 
                 // Kept on one thread only: reused under the wavefront it measured 1-3% slower on the grain clips, so several
                 // threads take a fresh decoder (its arrays) each frame, as before.
                 _decoder = Threads == 1 ? decoder : null;
             }
 
+            decoder.UseReferences(Reference(Last), Reference(Golden), Reference(Alternate));
             decoder.DecodeFrame(reconstruction, zero);
         }
         catch (CorruptDataException) when (Conceal)
@@ -181,7 +182,7 @@ internal sealed class Vp8VideoDecoder : IDisposable
                 throw new CorruptDataException(FormatName, 0, $"The VP8 frame's data runs out before {damaged} of its {decoder.Damaged!.Length} macroblocks are read.");
             }
 
-            ConcealMacroblocks(decoder);
+            ConcealMacroblocks(decoder, _buffers[_new]!, _haveKeyFrame ? Reference(Last) : null);
             Concealed = true;
         }
 
@@ -213,10 +214,8 @@ internal sealed class Vp8VideoDecoder : IDisposable
     }
 
     /// <summary>Replaces the damaged macroblocks of the frame just decoded with the previous frame's, or mid-gray when there is none.</summary>
-    private void ConcealMacroblocks(Vp8Decoder frame)
+    private static void ConcealMacroblocks(Vp8Decoder frame, Vp8FrameBuffer target, Vp8FrameBuffer? previous)
     {
-        Vp8FrameBuffer target = _buffers[_new]!;
-        Vp8FrameBuffer? previous = _haveKeyFrame ? Reference(Last) : null;
         bool[] damaged = frame.Damaged!;
         for (int i = 0; i < damaged.Length; i++)
         {
@@ -307,6 +306,7 @@ internal sealed class Vp8VideoDecoder : IDisposable
 
     public void Dispose()
     {
+        CloseFrames();
         _stopping = true;
         foreach ((Thread _, SemaphoreSlim start) in _workers)
         {
@@ -365,6 +365,7 @@ internal sealed class Vp8VideoDecoder : IDisposable
     /// <summary>Drops the references; the next frame must be a key frame.</summary>
     internal void Reset()
     {
+        ResetFrames();
         _haveKeyFrame = false;
         Shown = null;
         LastFrame = null;
@@ -379,13 +380,23 @@ internal sealed class Vp8VideoDecoder : IDisposable
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _limits.MaxTotalBytes, bytes);
         }
 
-        FreeBuffers();
+        if (_queued)
+        {
+            // Frames in flight or waiting to be shown keep their buffers until they are done with them.
+            WaitForJobs();
+            DropBuffers();
+        }
+        else
+        {
+            FreeBuffers();
+        }
+
         _decoder = null;
         Width = width;
         Height = height;
         for (int i = 0; i < 4; i++)
         {
-            _buffers[i] = new Vp8FrameBuffer(width, height, _memory);
+            _buffers[i] = new Vp8FrameBuffer(width, height, _memory) { Holds = _queued ? 1 : 0 };
         }
 
         // As libvpx sets them up: the new frame takes buffer 0, the references the other three.

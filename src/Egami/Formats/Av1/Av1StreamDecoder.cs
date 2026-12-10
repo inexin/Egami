@@ -1,4 +1,7 @@
+using System.Runtime.ExceptionServices;
+
 using Egami.Colors;
+using Egami.FrameThreads;
 using Egami.Pixels;
 
 namespace Egami.Formats.Av1;
@@ -22,6 +25,13 @@ namespace Egami.Formats.Av1;
 /// rows on up to <see cref="EgamiContext.MaxParallelism"/> threads, and checks each frame's size against the context's
 /// <see cref="EgamiContext.Limits"/>. An instance is not thread-safe.
 /// </para>
+/// <para>
+/// With <see cref="Av1DecoderOptions.FrameThreads"/>, where <see cref="EgamiContext.MaxParallelism"/> is above 1,
+/// <see cref="Send"/> parses each frame and then reconstructs and filters it on threads of its own while the next frames parse,
+/// up to 16 frames at once (fewer for large frames): a frame waits only for the rows of its references that its predictions
+/// reach. A shown frame then comes out of <see cref="TryReceiveFrame"/> once it is done, or after <see cref="Flush"/>, and frames
+/// not yet received stay queued when the next unit is sent. The frames are the same either way, bit for bit.
+/// </para>
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Av1.cs" region="av1-stream"/>
@@ -30,7 +40,8 @@ public sealed class Av1StreamDecoder : IDisposable
 {
     private readonly Av1Stream _stream;
     private readonly bool _filmGrain;
-    private readonly Queue<(Av1Frame Frame, bool Existing)> _frames = new();
+    private readonly Queue<Output> _frames = new();
+    private readonly FrameWorkers? _workers;
     private byte[] _data = [];
     private bool _disposed;
 
@@ -48,17 +59,85 @@ public sealed class Av1StreamDecoder : IDisposable
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.OperatingPoint, 31, nameof(options));
         EgamiContext c = context ?? EgamiContext.Default;
         _filmGrain = options.ApplyFilmGrain;
+        if (options.FrameThreads && !options.LowDelay && options.MaxFramesInFlight != 1 && c.MaxParallelism > 1)
+        {
+            _workers = new FrameWorkers(Math.Min(16, c.MaxParallelism), "Egami AV1 frame worker");
+        }
+
         _stream = new Av1Stream("AV1")
         {
             OperatingPoint = options.OperatingPoint,
             OutputAllLayers = options.OutputAllLayers,
             Parallelism = c.MaxParallelism,
             Limits = c.Limits,
+            Recycle = true,
+            Workers = _workers,
+            MaxFramesInFlight = Math.Min(16, options.MaxFramesInFlight ?? 16),
         };
     }
 
-    /// <summary>Gets the information of the next frame <see cref="TryReceiveFrame"/> gives, to size its raster, or null when there is none.</summary>
-    public Av1FrameInfo? NextFrame => _frames.TryPeek(out (Av1Frame Frame, bool Existing) next) ? Info(next.Frame, next.Existing) : null;
+    /// <summary>
+    /// Gets the information of the next frame <see cref="TryReceiveFrame"/> gives, to size its raster, or null when there is none
+    /// yet.
+    /// </summary>
+    /// <remarks>
+    /// With frame threads it is null while the next frame still decodes, or a hidden frame before it does; <see cref="Flush"/>
+    /// waits for them. A frame that could not be reconstructed, shown or hidden, still comes in its turn: <see cref="NextFrame"/>
+    /// gives its information, and <see cref="TryReceiveFrame"/> throws its error.
+    /// </remarks>
+    public Av1FrameInfo? NextFrame
+    {
+        get
+        {
+            foreach (Output next in _frames)
+            {
+                if (next.Job is { IsDone: false })
+                {
+                    return null;
+                }
+
+                if (next.Frame is { } frame)
+                {
+                    return Info(frame, next.Existing);
+                }
+
+                if (next.Job?.Error is not null)
+                {
+                    return next.Hidden;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Gets how many shown frames wait for <see cref="TryReceiveFrame"/>, decoded or, with frame threads, still decoding: what
+    /// <see cref="Send"/> added tells which unit a frame came from.
+    /// </summary>
+    public int PendingFrames
+    {
+        get
+        {
+            int count = 0;
+            foreach (Output output in _frames)
+            {
+                count += output.Frame is null ? 0 : 1;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>Gets or sets, for tests, which frames fail as if their reconstruction met broken data, by decode order from 0.</summary>
+    internal Func<int, bool>? FailReconstruction
+    {
+        get => _stream.FailReconstruction;
+        set => _stream.FailReconstruction = value;
+    }
+
+    /// <summary>Gets the most frames that decoded on frame threads at once, for tests.</summary>
+    internal int PeakInFlight => _stream.PeakInFlight;
 
     /// <summary>
     /// Gets the fields of the sequence and frame headers of the last temporal unit <see cref="Send"/> took, in order, under the
@@ -68,7 +147,7 @@ public sealed class Av1StreamDecoder : IDisposable
 
     /// <summary>
     /// Decodes one temporal unit and updates the references. Its shown frames wait for <see cref="TryReceiveFrame"/>; frames not yet
-    /// received when the next unit is sent are dropped.
+    /// received when the next unit is sent are dropped, unless frame threads decode them.
     /// </summary>
     /// <param name="temporalUnit">The temporal unit's OBUs; a temporal delimiter at its start is allowed but not needed.</param>
     /// <exception cref="CorruptDataException">The data is broken, or refers to a frame the decoder does not have (the stream did not start at a key frame).</exception>
@@ -82,11 +161,53 @@ public sealed class Av1StreamDecoder : IDisposable
         }
 
         temporalUnit.CopyTo(_data);
-        _frames.Clear();
-        foreach ((Av1Frame Frame, bool Existing) shown in _stream.DecodeUnit(_data, 0, temporalUnit.Length))
+        if (_workers is null)
         {
-            _frames.Enqueue(shown);
+            DropFrames();
+            foreach ((Av1Frame frame, bool existing) in _stream.DecodeUnit(_data, 0, temporalUnit.Length))
+            {
+                _frames.Enqueue(new Output(frame, existing, null));
+            }
+
+            return;
         }
+
+        List<(Av1Frame Frame, bool Existing)> shown;
+        try
+        {
+            shown = _stream.DecodeUnit(_data, 0, temporalUnit.Length);
+        }
+        catch
+        {
+            // The frames before the broken one are whole when the error is seen, as without frame threads, so a caller that
+            // takes them and starts again gets the same frames.
+            _stream.WaitForJobs();
+            throw;
+        }
+
+        // Every frame comes out in its turn: a hidden one (or a lower layer's) with no picture, only to throw an error its
+        // reconstruction met. The unit gives the last of its shown frames.
+        int skip = _stream.Decoded.Count(d => d.Shown) - shown.Count, at = 0;
+        foreach ((Av1Frame decoded, bool isShown, FrameWork? job) in _stream.Decoded)
+        {
+            if (isShown && skip-- <= 0)
+            {
+                _frames.Enqueue(new Output(shown[at].Frame, shown[at].Existing, job));
+                at++;
+            }
+            else if (job is not null)
+            {
+                _frames.Enqueue(new Output(null, false, job, Info(decoded, false)));
+            }
+        }
+    }
+
+    /// <summary>Waits until every unit sent is decoded, so each shown frame can be received.</summary>
+    /// <remarks>Without frame threads, frames are decoded when <see cref="Send"/> returns and this does nothing.</remarks>
+    public void Flush()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _stream.WaitForJobs();
     }
 
     /// <summary>
@@ -98,20 +219,46 @@ public sealed class Av1StreamDecoder : IDisposable
     /// stream's bit depth. A monochrome frame needs a 4:0:0 raster. Its color is left as it is.
     /// </param>
     /// <param name="info">What the frame was.</param>
-    /// <returns>True when a frame was copied; false when the unit has no frame left.</returns>
+    /// <returns>
+    /// True when a frame was copied; false when the unit has no frame left, or with frame threads when the next one still decodes.
+    /// </returns>
     /// <exception cref="ArgumentException"><paramref name="destination"/> does not match the frame.</exception>
+    /// <exception cref="CorruptDataException">With frame threads: the frame, or a hidden frame before it, could not be reconstructed.</exception>
     public bool TryReceiveFrame(YuvRaster destination, out Av1FrameInfo info)
     {
         ArgumentNullException.ThrowIfNull(destination);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_frames.TryPeek(out (Av1Frame Frame, bool Existing) next))
+        info = default;
+        Output next;
+        while (true)
         {
-            info = default;
-            return false;
+            if (!_frames.TryPeek(out next) || next.Job is { IsDone: false })
+            {
+                return false;
+            }
+
+            if (next.Frame is not null)
+            {
+                break;
+            }
+
+            _frames.Dequeue();
+            if (next.Job!.Error is { } hiddenError)
+            {
+                ExceptionDispatchInfo.Throw(hiddenError);
+            }
         }
 
         Av1Frame frame = next.Frame;
         info = Info(frame, next.Existing);
+        if (next.Job?.Error is { } failed)
+        {
+            // The frame's turn: its error, whatever the destination.
+            _frames.Dequeue();
+            Av1Stream.Release(frame);
+            ExceptionDispatchInfo.Throw(failed);
+        }
+
         if (destination.Width != info.Width || destination.Height != info.Height || destination.ChromaFormat != info.Chroma || destination.BitDepth != info.BitDepth)
         {
             throw new ArgumentException($"The destination must be {info.BitDepth}-bit {info.Chroma} at {info.Width}×{info.Height}; it is "
@@ -119,6 +266,52 @@ public sealed class Av1StreamDecoder : IDisposable
         }
 
         _frames.Dequeue();
+        try
+        {
+            Copy(frame, info, destination);
+        }
+        finally
+        {
+            Av1Stream.Release(frame);
+        }
+
+        return true;
+    }
+
+    /// <summary>Drops the references, the frames not yet received and the sequence header; the next unit must start a sequence with a key frame.</summary>
+    public void Reset()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _stream.WaitForJobs();
+        DropFrames();
+        _stream.Reset();
+    }
+
+    /// <summary>Drops the references.</summary>
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            DropFrames();
+            _stream.Reset();
+            _workers?.Dispose();
+        }
+    }
+
+    private void DropFrames()
+    {
+        while (_frames.TryDequeue(out Output dropped))
+        {
+            if (dropped.Frame is not null)
+            {
+                Av1Stream.Release(dropped.Frame);
+            }
+        }
+    }
+
+    private void Copy(Av1Frame frame, Av1FrameInfo info, YuvRaster destination)
+    {
         Array[] planes = _filmGrain ? Av1FilmGrainSynthesis.Apply(frame) : frame.Planes!;
         int ssx = frame.Sequence.SubsamplingX, ssy = frame.Sequence.SubsamplingY;
         int cw = (info.Width + ssx) >> ssx, ch = (info.Height + ssy) >> ssy;
@@ -144,28 +337,10 @@ public sealed class Av1StreamDecoder : IDisposable
         {
             throw new ArgumentException("The destination must have byte or ushort samples.", nameof(destination));
         }
-
-        return true;
     }
 
-    /// <summary>Drops the references, the frames not yet received and the sequence header; the next unit must start a sequence with a key frame.</summary>
-    public void Reset()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        _frames.Clear();
-        _stream.Reset();
-    }
-
-    /// <summary>Drops the references.</summary>
-    public void Dispose()
-    {
-        if (!_disposed)
-        {
-            _disposed = true;
-            _frames.Clear();
-            _stream.Reset();
-        }
-    }
+    /// <summary>A frame waiting to come out: a shown frame, or with frame threads a hidden one (no frame) with its work.</summary>
+    private readonly record struct Output(Av1Frame? Frame, bool Existing, FrameWork? Job, Av1FrameInfo? Hidden = null);
 
     private static Av1FrameInfo Info(Av1Frame frame, bool existing)
     {
@@ -227,6 +402,35 @@ public sealed record Av1DecoderOptions
     /// Defaults to false, as players show.
     /// </summary>
     public bool OutputAllLayers { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="Av1StreamDecoder.Send"/> uses frame threads where
+    /// <see cref="EgamiContext.MaxParallelism"/> is above 1: frames parse in <see cref="Av1StreamDecoder.Send"/> and reconstruct on
+    /// threads of their own, several at once, so a frame comes out of <see cref="Av1StreamDecoder.TryReceiveFrame"/> a few frames
+    /// later, and an error met reconstructing it is thrown there. The frames are the same either way. Defaults to false;
+    /// Egami.Video's AV1 decoder turns it on.
+    /// </summary>
+    public bool FrameThreads { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether each frame decodes in <see cref="Av1StreamDecoder.Send"/> and is ready at once, even with
+    /// <see cref="FrameThreads"/>: frame threads are then off, and a frame's tiles and filter rows still run in parallel. The
+    /// frames are the same either way. Defaults to false.
+    /// </summary>
+    public bool LowDelay { get; init; }
+
+    /// <summary>
+    /// Gets how many frames may decode at once with <see cref="FrameThreads"/>, at most, which bounds the memory they take;
+    /// <see langword="null"/>, the default, lets the decoder choose (up to 16, fewer at large sizes, so the frames in flight stay
+    /// near 200 MB). 1 turns frame threads off, as <see cref="LowDelay"/> does; a number above 16 changes nothing. The frames
+    /// are the same either way.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
+    public int? MaxFramesInFlight
+    {
+        get;
+        init => field = value is < 1 ? throw new ArgumentOutOfRangeException(nameof(value), value, "At least one frame must be in flight.") : value;
+    }
 }
 
 /// <summary>The type of an AV1 frame (frame_type).</summary>

@@ -1,15 +1,25 @@
+using Egami.FrameThreads;
+
 namespace Egami.Heic.Hevc;
 
 /// <summary>
 /// Decodes a sequence of HEVC pictures from their NAL units, in decoding order, and gives them back in output order: picture
 /// boundaries (7.4.2.4.4), the decoded picture buffer with its reference picture sets (<see cref="HevcDpb"/>), and each picture's
-/// slice segments, then its in-loop filters.
+/// slice segments, then its in-loop filters. With <see cref="FrameThreads"/> above 1 the caller's thread does the headers, the
+/// buffer and the reference lists, and each picture's samples decode on frame workers (<see cref="HevcFrameJob"/>), several
+/// pictures at once: a picture that comes out may still be decoding until its <see cref="HevcPicture.Progress"/> is complete.
+/// The idea is the one FFmpeg and dav1d document (pictures in flight that wait for the rows of their references); the code is
+/// Egami's own.
 /// </summary>
 internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism = 1)
 {
     private readonly HevcParameterSetStore _store = new();
     private readonly HevcDpb _dpb = new();
-    private readonly List<HevcSegment> _segments = [];
+    private List<HevcSegment> _segments = [];
+    private readonly List<HevcFrameJob> _inFlight = [];
+    private readonly Stack<HevcFrameJob> _spareJobs = new();
+    private FrameWorkers? _workers;
+    private int _frameLimit = 2;
     private HevcPicture? _picture;
     private HevcDpbPicture? _current;
     private HevcSliceHeader? _slice;
@@ -36,6 +46,26 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
 
     /// <summary>Gets the decoded picture buffer.</summary>
     internal HevcDpb Dpb => _dpb;
+
+    /// <summary>
+    /// Gets or sets how many pictures may decode at once on frame workers: 0 or 1 decodes each on the caller's thread, with
+    /// its tiles and wavefront rows on up to the parallelism's threads, as before frame threads.
+    /// </summary>
+    internal int FrameThreads { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many pictures may be in flight at most, below the number the picture size allows (about 200 MB of
+    /// buffers); 0 leaves that number.
+    /// </summary>
+    internal int MaxFramesInFlight { get; set; }
+
+    /// <summary>Gets the most pictures that were in flight at once, for tests.</summary>
+    internal int PeakInFlight { get; private set; }
+
+    private bool Threaded => FrameThreads > 1 && DecodeSamples;
+
+    /// <summary>The frame threads to use by default: none for low delay or one thread, else up to 16.</summary>
+    internal static int DefaultFrameThreads(int maxParallelism, bool lowDelay) => lowDelay || maxParallelism <= 1 ? 0 : Math.Min(16, maxParallelism);
 
     /// <summary>Takes the next NAL unit; pictures that leave the decoded picture buffer go to <paramref name="output"/>.</summary>
     internal void Send(HevcNal nal, List<(HevcDpbPicture Picture, int Poc)> output, CancellationToken cancellationToken = default)
@@ -147,7 +177,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         for (int i = _live.Count - 1; i >= 0; i--)
         {
             HevcDpbPicture p = _live[i];
-            if (!p.InBuffer && (p.Released || !p.PicOutput))
+            if (!p.InBuffer && (p.Released || !p.PicOutput) && p.Picture.UseCount == 0 && p.Picture.Progress is not { IsComplete: false })
             {
                 _pool.Add(p.Picture);
                 _live.RemoveAt(i);
@@ -167,8 +197,9 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
 
         if (_pool.Count > 16)
         {
-            // Pictures of parameter sets no longer used.
-            _pool.Clear();
+            // Pictures of parameter sets no longer used. With frame threads many pictures of the same ones may be free at
+            // once, and stay for the next ones.
+            _pool.RemoveAll(p => !p.Fits(sps, pps));
         }
 
         return new HevcPicture(sps, pps);
@@ -179,11 +210,32 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     {
         FinishPicture(output, cancellationToken);
         _dpb.Flush(output);
+        WaitForJobs();
+    }
+
+    /// <summary>Waits until every picture on the frame workers is decoded.</summary>
+    internal void WaitForJobs()
+    {
+        foreach (HevcFrameJob job in _inFlight)
+        {
+            job.WaitDone();
+        }
+
+        RetireFinished();
+    }
+
+    /// <summary>Waits for the frame workers and lets their threads end (idle ones end on their own after a second).</summary>
+    internal void Close()
+    {
+        WaitForJobs();
+        _workers?.Dispose();
+        _workers = null;
     }
 
     /// <summary>Drops the picture being decoded and empties the buffer, for a seek; decoding starts again at an IRAP picture.</summary>
     internal void Reset()
     {
+        WaitForJobs();
         _segments.Clear();
         _picture = null;
         _current = null;
@@ -202,18 +254,43 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         HevcDpbPicture current = _current;
         _picture = null;
         _current = null;
+        if (Threaded && !InFrameFaster(picture))
+        {
+            StartJob(current);
+            _dpb.Finish(current, _picOutput, output);
+            return;
+        }
+
+        // Decoded here, the picture is whole when it leaves: readers need not wait for it.
+        picture.Progress = null;
         try
         {
             if (DecodeSamples)
             {
                 _segments[^1].EndTs = picture.Layout.TsToRs.Length;
+                HevcChainSet set = new(HevcDecoder.Chains(picture, _segments), parallelism, cancellationToken);
                 try
                 {
-                    new HevcChainSet(HevcDecoder.Chains(picture, _segments), parallelism, cancellationToken).Decode(picture);
+                    set.Decode(picture);
                 }
                 catch (CorruptDataException) when (ConcealErrors)
                 {
-                    // The coding tree blocks before the damage stay; the rest keep the samples the picture was made with.
+                    if (set.Shared)
+                    {
+                        // Chains on several threads stop wherever they were: decoded again one after another, the picture
+                        // keeps what a single thread decodes, the same on any number of threads.
+                        set = new HevcChainSet(HevcDecoder.Chains(picture, _segments), 1, cancellationToken);
+                        try
+                        {
+                            set.Decode(picture);
+                        }
+                        catch (CorruptDataException)
+                        {
+                        }
+                    }
+
+                    // The coding tree blocks before the damage stay; the rest are concealed.
+                    HevcDecoder.Conceal(picture, set.Decoded);
                 }
 
                 HevcLoopFilter.Apply(picture, parallelism, cancellationToken);
@@ -233,5 +310,69 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         }
 
         _dpb.Finish(current, _picOutput, output);
+    }
+
+    /// <summary>Hands the picture to a frame worker, once fewer than the limit are in flight.</summary>
+    private void StartJob(HevcDpbPicture current)
+    {
+        HevcPicture picture = current.Picture;
+        HevcSps sps = picture.Sps;
+        RetireFinished();
+        _frameLimit = FrameLimit(sps);
+        while (_inFlight.Count >= _frameLimit)
+        {
+            _inFlight[0].WaitDone();
+            RetireFinished();
+        }
+
+        picture.Progress ??= new FrameProgress();
+        picture.Progress.Reset(sps.Height, sps.Height);
+        if (picture.ColMotion is null || picture.ColMotion.Width16 != (sps.Width + 15) >> 4 || picture.ColMotion.Height16 != (sps.Height + 15) >> 4)
+        {
+            picture.ColMotion = new HevcColMotion(sps);
+        }
+
+        current.Error = null;
+        HevcFrameJob job = _spareJobs.TryPop(out HevcFrameJob? spare) ? spare : new HevcFrameJob();
+        _segments = job.Prepare(current, _segments);
+        _inFlight.Add(job);
+        PeakInFlight = Math.Max(PeakInFlight, _inFlight.Count);
+        _workers ??= new FrameWorkers(FrameThreads, "Egami HEVC frame worker");
+        _workers.Start(job);
+    }
+
+    /// <summary>
+    /// Whether a picture with wavefront rows or tiles decodes faster on the calling thread with its rows and tiles on the
+    /// parallelism's threads than on a frame worker: when only a few pictures fit in flight, as at 4K. Pictures on frame workers
+    /// that it predicts from are waited for row by row as on a worker.
+    /// </summary>
+    private bool InFrameFaster(HevcPicture picture) =>
+        parallelism > 1 && (picture.Pps.EntropyCodingSync || picture.Pps.TilesEnabled) && FrameLimit(picture.Sps) <= 4;
+
+    /// <summary>Retires the jobs at the front of the flight that have finished, in decode order.</summary>
+    private void RetireFinished()
+    {
+        int done = 0;
+        while (done < _inFlight.Count && _inFlight[done].IsDone)
+        {
+            _inFlight[done].Retire();
+            _spareJobs.Push(_inFlight[done]);
+            done++;
+        }
+
+        _inFlight.RemoveRange(0, done);
+    }
+
+    /// <summary>
+    /// How many pictures may be in flight at the SPS's size: up to <see cref="FrameThreads"/>, and as many as fit about 200 MB of
+    /// samples, SAO copies and block maps, at least 2; no more than <see cref="MaxFramesInFlight"/> when it is set.
+    /// </summary>
+    private int FrameLimit(HevcSps sps)
+    {
+        long samples = (long)sps.Width * sps.Height;
+        long chroma = sps.ChromaFormatIdc switch { 0 => 0, 1 => samples / 2, 2 => samples, _ => 2 * samples };
+        long bytes = ((samples + chroma) * 2 * 2) + (samples / 16 * 30);
+        int limit = (int)Math.Clamp(200_000_000 / Math.Max(1, bytes), 2, Math.Max(2, FrameThreads));
+        return MaxFramesInFlight > 0 ? Math.Min(limit, MaxFramesInFlight) : limit;
     }
 }

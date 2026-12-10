@@ -1,5 +1,6 @@
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Tracing;
 using Egami.Video.Codecs;
 using Egami.Video.Containers;
 
@@ -35,8 +36,10 @@ public sealed class VideoReader : IDisposable
     private MediaTime? _seekTarget;
     private YuvVideoFrame? _ahead;
     private readonly HashSet<MediaTime> _discard = [];
+    private readonly PackageSession? _trace;
+    private long _framesRead;
 
-    private VideoReader(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context)
+    private VideoReader(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context, PackageSession? trace)
     {
         _demuxer = demuxer;
         _context = context;
@@ -47,6 +50,12 @@ public sealed class VideoReader : IDisposable
                 : demuxer.Info.VideoTrack)
             ?? throw new UnsupportedFormatException("The file has no video track.");
         _decoder = VideoCodecs.CreateDecoder(Track, (_options.Decoder ?? VideoDecoderOptions.Default) with { Errors = _options.Errors }, context);
+        _trace = trace;
+        if (trace?.Recorded is { } activity)
+        {
+            activity.SetTag("egami.format", demuxer.Info.FormatName);
+            VideoTracer.Tag(activity, Track);
+        }
     }
 
     /// <summary>Gets what the file holds.</summary>
@@ -71,9 +80,34 @@ public sealed class VideoReader : IDisposable
     public static VideoReader Open(string path, VideoReaderOptions? options = null, MediaContext? context = null)
     {
         context ??= MediaContext.Default;
-        IDemuxer demuxer = MediaFile.OpenDemuxer(path, context);
-        return Create(demuxer, options, context);
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenDemuxer(path, context);
+            return Create(demuxer, options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
+
+    /// <summary>
+    /// Opens video at a URI: a file, or over http or https a media file (read forward) or an HLS playlist, a live one reloaded as
+    /// it grows. See <see cref="MediaFile.OpenRead(Uri, MediaContext?, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="options">Which track and how to read it, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <returns>The reader. The caller must dispose it.</returns>
+    /// <exception cref="UnsupportedFormatException">No registered container matches, or no track or codec fits.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static VideoReader Open(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null) => OpenUri(uri, options, context, CancellationToken.None);
 
     /// <summary>Opens a video from a stream, seekable or not.</summary>
     /// <param name="stream">The file, read from its current position.</param>
@@ -89,8 +123,18 @@ public sealed class VideoReader : IDisposable
     public static VideoReader Open(Stream stream, VideoReaderOptions? options = null, MediaContext? context = null, bool leaveOpen = false)
     {
         context ??= MediaContext.Default;
-        IDemuxer demuxer = MediaFile.OpenDemuxer(stream, context, leaveOpen);
-        return Create(demuxer, options, context);
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenDemuxer(stream, context, leaveOpen);
+            return Create(demuxer, options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Opens a video file on the thread pool. See <see cref="Open(string, VideoReaderOptions?, MediaContext?)"/>.</summary>
@@ -106,6 +150,21 @@ public sealed class VideoReader : IDisposable
     {
         ArgumentNullException.ThrowIfNull(path);
         return Task.Run(() => Open(path, options, context), cancellationToken);
+    }
+
+    /// <summary>Opens video at a URI on the thread pool. See <see cref="Open(Uri, VideoReaderOptions?, MediaContext?)"/>.</summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="options">Which track and how to decode.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the open, and the reader's later requests and live reloads.</param>
+    /// <returns>The reader. The caller must dispose it.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
+    public static Task<VideoReader> OpenAsync(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        return Task.Run(() => OpenUri(uri, options, context, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -136,10 +195,69 @@ public sealed class VideoReader : IDisposable
         return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen, context ?? MediaContext.Default, s => Open(s, options, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
     }
 
+    private static VideoReader OpenUri(Uri uri, VideoReaderOptions? options, MediaContext? context, CancellationToken cancellationToken)
+    {
+        context ??= MediaContext.Default;
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            IDemuxer demuxer = MediaFile.OpenUri(uri, context, cancellationToken);
+            try
+            {
+                return Create(demuxer, options, context, trace);
+            }
+            catch
+            {
+                demuxer.Dispose();
+                throw;
+            }
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
+    }
+
     /// <summary>Reads the next frame in the codec's own planes, or returns <see langword="null"/> at the end.</summary>
     /// <returns>The frame, which the caller must dispose, or <see langword="null"/>.</returns>
     /// <exception cref="CorruptDataException">A frame cannot be decoded and <see cref="VideoReaderOptions.Errors"/> is <see cref="DecodeErrorMode.Throw"/>.</exception>
     public YuvVideoFrame? ReadFrame()
+    {
+        if (_trace is null)
+        {
+            return ReadFrameCore();
+        }
+
+        YuvVideoFrame? frame;
+        try
+        {
+            frame = ReadFrameCore();
+        }
+        catch (Exception e) when (_trace.Fail(e))
+        {
+            throw;
+        }
+
+        if (frame is not null)
+        {
+            if (_trace.NextEvent(out System.Diagnostics.Activity? activity, out double seconds))
+            {
+                activity.AddEvent(new System.Diagnostics.ActivityEvent("egami.frame", tags: new System.Diagnostics.ActivityTagsCollection
+                {
+                    ["egami.frame.index"] = _framesRead,
+                    ["egami.frame.seconds"] = seconds,
+                }));
+            }
+
+            _framesRead++;
+        }
+
+        return frame;
+    }
+
+    private YuvVideoFrame? ReadFrameCore()
     {
         if (_ahead is { } ahead)
         {
@@ -307,13 +425,18 @@ public sealed class VideoReader : IDisposable
         _decoder.Dispose();
         _demuxer.Dispose();
         _diagnostics?.Dispose();
+        if (_trace is not null)
+        {
+            _trace.Tag("egami.frames", _framesRead);
+            _trace.End();
+        }
     }
 
-    internal static VideoReader Create(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context)
+    internal static VideoReader Create(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context, PackageSession? trace = null)
     {
         try
         {
-            return new VideoReader(demuxer, options, context);
+            return new VideoReader(demuxer, options, context, trace);
         }
         catch
         {

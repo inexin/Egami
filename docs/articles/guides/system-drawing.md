@@ -5,14 +5,17 @@ Egami.SystemDrawing gives code written for System.Drawing.Common its API on ever
 runs only on Windows since .NET 6; with this package the same code runs on Linux, macOS and in containers, drawn by Egami.
 
 The package is a preview (1.0.0-preview.3). This release has bitmaps, pixel access, codecs, icons, and `Graphics` with pens,
-brushes, paths, transforms, clipping, regions and images, fonts and text, metafiles, effects, off-screen buffers and the image
-animator.
+brushes, paths, transforms, clipping, regions and images, fonts and text, metafiles, effects, off-screen buffers, the image
+animator and printing.
+
+System.Drawing.Printing was first left out of the drop-in, as printing needs Windows' printers. It is in now: printers are page
+writers your app names at startup ([Printing](#printing)), so printing code runs on every OS.
 
 ## Moving code over
 
 Replace the System.Drawing.Common package reference with Egami.SystemDrawing. With implicit usings on, the package adds
-`System.Drawing` and `Egami.SystemDrawing` as implicit usings, so most files compile unchanged; files that name
-`System.Drawing.Imaging` types change that line to `using Egami.SystemDrawing.Imaging;`. Set `EgamiSystemDrawingImplicitUsings`
+`System.Drawing`, `Egami.SystemDrawing` and `Egami.SystemDrawing.Printing` as implicit usings, so most files compile unchanged;
+files that name `System.Drawing.Imaging` types change that line to `using Egami.SystemDrawing.Imaging;`. Set `EgamiSystemDrawingImplicitUsings`
 to `false` in the project file to leave the implicit usings out.
 
 `Color`, `Point`, `Size`, `Rectangle`, their float forms, `KnownColor`, `SystemColors` and `ColorTranslator` are .NET's own
@@ -318,6 +321,77 @@ nothing.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#recording)]
 
+## Printing
+
+`Egami.SystemDrawing.Printing` has all of System.Drawing.Printing: `PrintDocument` with its `BeginPrint`, `QueryPageSettings`,
+`PrintPage` and `EndPrint` events, `PrinterSettings` and `PageSettings`, paper sizes, sources and resolutions, `Margins`,
+`PrinterUnitConvert`, and the standard and preview print controllers, with System.Drawing's names, defaults, events in their
+order and exceptions, measured against System.Drawing with Windows' PDF printer.
+
+There are no real printers. A printer is a name your app gives a page writer (an Egami.Drawing `PageWriter`, such as a PDF
+writer) at startup, in `SystemDrawingOptions.Printers`. `AddPdf` names one "Microsoft Print to PDF", with that printer's paper
+sizes, so code that prints to it works unchanged, and so does printing to a file whose name ends in `.pdf` (`PrintToFile` picks
+the writer by the file's extension). `Add` names any other, with its `PrinterCapabilities` and file extensions, and `Default`
+names the printer code gets when it names none. Until the app sets one, printing to the default printer throws
+`InvalidPrinterException`, and so does naming a printer that is not there; the message says how to add one. No file is written
+that the app did not ask for.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#printing-printers)]
+
+A writer is opened once per print with a `PrintJob`: the document's name, the printer's, the file name when printing to a
+file, and the `PrinterSettings`. The settings read the printer's capabilities as Windows reports them: `PaperSizes`
+(`PaperSizeCollection` of `PaperSize`, each with its `PaperKind`), `PaperSources` (`PaperSourceCollection` of `PaperSource` and
+`PaperSourceKind`), `PrinterResolutions` (`PrinterResolutionCollection` of `PrinterResolution` and `PrinterResolutionKind`),
+`Duplex`, and `InstalledPrinters`, a `StringCollection` of the names added. `PrintRange` and the page numbers are kept for the
+app to honour, as in System.Drawing. Sizes and margins are in hundredths of an inch; `PrinterUnitConvert` converts them to
+other `PrinterUnit` values, and `MarginsConverter` converts `Margins` to and from text.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#printing-settings)]
+
+The printing code itself is the code written for System.Drawing. Each page's `Graphics` is a printer's: 600 DPI, page units of
+a hundredth of an inch, the page's bounds and margins as System.Drawing gives them, and `OriginAtMargins` moving the origin to
+the margins. A page goes to the writer once the next page starts or the print ends, so a print cancelled in `PrintPage` aborts
+the writer, which can drop the file, as Windows' spooler drops the job.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#printing)]
+
+The events take System.Drawing's delegates and arguments: `PrintEventHandler` with `PrintEventArgs` (whose `PrintAction` says
+whether the print goes to a printer, a file or a preview), `QueryPageSettingsEventHandler` with `QueryPageSettingsEventArgs`,
+whose page settings the next page prints with, and `PrintPageEventHandler` with `PrintPageEventArgs`. `PrintDocument` prints
+with a `StandardPrintController` unless given another; a `PrintController` of the app's own gets the same calls in the same
+order as in System.Drawing.
+
+`PreviewPrintController` gives each page as an EMF+ `Metafile` at the printer's resolution, as System.Drawing does, for a
+preview window to draw at any size. With `PreviewResolution` (or `SystemDrawingOptions.PreviewResolution` for every preview) it
+gives a `Bitmap` at that resolution instead, which skips the metafile. `UseAntiAlias` draws shapes and text antialiased.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#printing-preview)]
+
+### Printing to images
+
+System.Drawing has no printer that writes images; Egami has one. `AddImagePrinter` adds it under `PrinterRegistry.ImagePrinterName`
+("Egami Image Printer") or a name of the app's, and for files ending in .png, .jpg, .jpeg, .bmp, .tif, .tiff and .emf, so
+printing to such a file (`PrintToFile` with `PrintFileName`) writes that format, whatever printer the code names. Each page is
+an `ImagePageWriter` page: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF (Deflate, or CCITT Group 4 in black and
+white). A one-page print is the file itself; with more pages each per-page file is numbered (`invoice-1.png`,
+`invoice-2.png`). Printed to the printer rather than to a file, the pages go to a file named after the document, in
+`ImagePrinterOptions.Directory`.
+
+`ImagePrinterOptions` sets the `ImagePrintFormat` (else the extension's), the resolution (300 DPI unless set), the
+`ImageColorMode` (color, gray, or black and white below half gray) and the JPEG quality. A document whose
+`DefaultPageSettings.Color` is off prints in gray, and the writer reads it from the `PrintJob`'s `PageSettings`. The
+printer has Windows' PDF printer's paper sizes and the chosen resolution, and draws a page as System.Drawing draws it on a
+bitmap of that resolution with antialiased shapes and text: its `PrinterCapabilities.Antialias` draws shapes antialiased and
+system-default text antialiased and placed by its design advances, where GDI+ draws on a printer aliased with text placed by
+its hinted advances. Against System.Drawing drawing the same pages on 150 DPI bitmaps, the image printer's pages have a median
+SSIM of 0.985 (lowest 0.959, the text page). Aborting a print deletes what was
+written. An `ImagePageWriter` also works on its own, through `Add` or as any `PageWriter`, to files or to streams.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#image-printer)]
+
+`PrintingPermission`, `PrintingPermissionAttribute` and `PrintingPermissionLevel` exist so code compiles; they are obsolete
+(SYSLIB0003, as in .NET) and do nothing. The members that take Windows' DEVMODE and DEVNAMES handles throw ([EGSD0001](#egsd0001)).
+
 ## Effects
 
 The GDI+ 1.1 effects of `Egami.SystemDrawing.Imaging.Effects` apply to a bitmap with `Bitmap.ApplyEffect`, to an area or the
@@ -365,8 +439,10 @@ error in `.editorconfig`.
   `Icon.Handle` and `Icon.FromHandle`, `Graphics.FromHdc`, `FromHwnd`, `GetHdc`, `ReleaseHdc` and `GetHalftonePalette`, and
   `Region.FromHrgn` and `GetHrgn`, `Font.FromHdc`, `FromHfont`, `ToHfont` and the device-context overloads of `FromLogFont`,
   the `Metafile` handle constructors and `GetHenhmetafile`, and the device-context overloads of
-  `BufferedGraphicsContext.Allocate` and `BufferedGraphics.Render`. Use `LockBits` for the pixels, `new Icon(path)` for icons and
-  `Graphics.FromImage` to draw.
+  `BufferedGraphicsContext.Allocate` and `BufferedGraphics.Render`, and the DEVMODE and DEVNAMES members of printing:
+  `PrinterSettings.GetHdevmode`, `SetHdevmode`, `GetHdevnames` and `SetHdevnames` and `PageSettings.CopyToHdevmode` and
+  `SetHdevmode`. Use `LockBits` for the pixels, `new Icon(path)` for icons, `Graphics.FromImage` to draw and the settings'
+  properties for printing.
 
 <a id="egsd0002"></a>
 
@@ -404,8 +480,8 @@ The package is measured against System.Drawing on Windows with the same probe pr
 - Compound pens draw their strips on both sides of the line, and `PathGradientBrush.FocusScales` is kept but not drawn.
 - A WMF without a placeable header is read as WMF, sized by its first window extent; GDI+ converts it to EMF first, so its
   size, header and records differ. Metafiles are drawn by Egami.Metafiles, which is close to GDI+ but not equal to it.
-- A recorded metafile holds Egami's records, not GDI+'s: shapes in device pixels with their pen outlines, a hatch as a pattern
-  image, translucent colors opaque in the GDI copy. Played by Egami, the EMF+ part of the same calls looks like GDI+'s within a
+- A recorded metafile holds Egami's records, not GDI+'s: shapes in device pixels with their pen outlines, a hatch as a hatch
+  brush in the EMF+ part and as a pattern image in the GDI copy, translucent colors opaque in the GDI copy. Played by Egami, the EMF+ part of the same calls looks like GDI+'s within a
   mean of 0.005 to 5 levels. The header's bounds are the pixels drawn, where GDI+ adds a margin for pens and antialiasing, so
   a metafile without a frame can be a pixel or more smaller. The description is written; GDI+ leaves it out.
 - `BlurEffect`, `SharpenEffect`, `TintEffect`, `VividEffect` and the highlight, shadow and contrast curves are Egami's own
@@ -417,3 +493,13 @@ The package is measured against System.Drawing on Windows with the same probe pr
   Characters a font lacks are not taken from fallback fonts, and digits are not substituted.
 - `Flatten` takes as many steps as GDI+ but evaluates the curve exactly, so its points differ from GDI+'s, which are rounded to
   sixteenths of a pixel. Rounded rectangles have no zero-length segments, which GDI+'s float arithmetic adds.
+- Printing: there are no real printers, only the page writers an app names (see [Printing](#printing)), and no printer is the
+  default until the app names one, where Windows always has one. `PrintingPermission` implements `IPermission` directly, as
+  .NET's code-access security classes are not part of .NET 10's own libraries. A preview page's metafile is the paper's size in
+  printer pixels at exactly 600 DPI, where GDI+ reports the printer's size in whole millimeters (5099 × 6610 pixels at
+  599.7 × 600.9 DPI for US Letter); played back, it is drawn at the same size and scale. Played back, preview pages look like
+  System.Drawing's with a median SSIM of 0.988; text differs most (0.80 to 0.91), as glyphs are Egami's. `MeasureString` on a
+  printer's graphics is 0.014 percent wider than GDI+'s. Printer text does not match GDI's printer glyph placement: Windows' PDF printer
+  sets a font at a whole pixel size and moves each glyph by GDI's black-and-white hinted width, not by GDI+'s layout, which
+  Egami follows, so text on its pages sits up to a few pixels from Egami's. Against those pages drawn at 150 DPI, the image
+  printer's pages have a median SSIM of 0.825 (shapes, clips and images 0.95 to 0.99).

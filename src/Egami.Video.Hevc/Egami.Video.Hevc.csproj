@@ -39,15 +39,21 @@
     <PackageReference Include="Egami.Heic" VersionOverride="1.4.0" />
   </ItemGroup>
 
+  <!-- The released Egami.Heic has no frame threads in HevcStreamDecoder: the package built against it decodes without them. -->
+  <PropertyGroup Condition="'$(UseReleasedDependencies)' == 'true'">
+    <DefineConstants>$(DefineConstants);EGAMI_RELEASED_DEPENDENCIES</DefineConstants>
+  </PropertyGroup>
+
   <!-- The shared NAL code and Egami.Heic's HEVC coding layer, compiled in as internal source (H.264 and HEVC design, Q1; HEVC
        encoder design, Q1). The raw .h265 reader takes the track's size, colour and frame rate from the stream's SPS before any
        decoding, and the encoder builds on the HEIC encoder's intra search, syntax and parameter set writers, transforms, loop
        filters and inter prediction. Linked rather than referenced, so a Video release never waits for an Egami.Heic release.
-       Egami.Heic's decoders and its HEIF glue (HevcCodec) are left out: decoding goes through the public HevcStreamDecoder.
+       Egami.Heic's decoders, its frame worker job and its HEIF glue (HevcCodec) are left out: decoding goes through the public
+       HevcStreamDecoder. The linked picture type carries a decoding progress from the frame-threading engine, which is Egami.Video's copy.
        The 128-bit SIMD helper those files use is Egami.Video's copy (roadmap 2.4.13). -->
   <ItemGroup>
     <Compile Include="..\Shared\Nal\**\*.cs" Link="Shared\Nal\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\Egami.Heic\Hevc\*.cs" Exclude="..\Egami.Heic\Hevc\HevcCodec.cs;..\Egami.Heic\Hevc\HevcDecoder.cs;..\Egami.Heic\Hevc\HevcSequenceDecoder.cs" Link="Heic\%(Filename)%(Extension)" />
+    <Compile Include="..\Egami.Heic\Hevc\*.cs" Exclude="..\Egami.Heic\Hevc\HevcCodec.cs;..\Egami.Heic\Hevc\HevcDecoder.cs;..\Egami.Heic\Hevc\HevcSequenceDecoder.cs;..\Egami.Heic\Hevc\HevcFrameJob.cs" Link="Heic\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

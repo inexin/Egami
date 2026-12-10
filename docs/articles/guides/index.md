@@ -10,12 +10,14 @@ page in [Formats](../formats/index.md). If you are new, read [Getting started](.
 
 ## Egami: basics
 
-What every user meets: pixel types, metadata, and how Egami uses memory and handles untrusted files.
+What every user meets: pixel types, metadata, and how Egami uses memory and handles untrusted files; and map images.
 
 - [Benchmarks](../benchmarks.md): Egami's speed next to ImageSharp, SkiaSharp and Magick.NET.
 - [Comparison with other libraries](../compare.md): licences, platforms, formats and features next to ImageSharp, SkiaSharp,
   Magick.NET, NetVips and System.Drawing.
 - [Diagnostics](../diagnostics.md): warnings about damaged or unusual files, and how to log or reject them.
+- [Map images (GeoTIFF)](map-images.md): where a GeoTIFF or world-file image lies, pixels to map coordinates and latitude
+  and longitude, and what edits do to it.
 - [Memory and threading](memory-and-threading.md): pooled memory, streaming decode and parallel work.
 - [Metadata](metadata.md): EXIF, IPTC and XMP, kept, edited or stripped.
 - [Performance](../performance.md): what keeps loading, editing and saving fast.
@@ -119,6 +121,8 @@ Operations that run on a raster through `Apply` and `Derive`.
 - [Transcoding pipelines](transcoding-pipelines.md): one upload in, renditions at several sizes, the sound and a poster out,
   stream to stream.
 - [QuickTime movies](quicktime.md): .mov files written as QuickTime, with its sound, video and uncompressed layouts.
+- [MPEG transport streams](mpeg-ts.md): .ts and .m2ts recordings read, one program at a time.
+- [HTTP Live Streaming](hls.md): .m3u8 playlists and their segments read as one presentation, with variants, renditions and AES-128.
 - [Audio](audio.md): decode, encode, resample and mix audio.
 - [Encoding Opus](opus-encoding.md): Opus files, settings and WebM audio.
 - [Encoding AAC](aac-encoding.md): .m4a and .aac files, bitrate, quality and bandwidth, and transcoding to M4A.

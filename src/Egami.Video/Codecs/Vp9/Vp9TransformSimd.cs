@@ -58,6 +58,12 @@ internal static partial class Vp9TransformSimd
     internal static bool UseWide { get; set; } = IsSupported;
 
     /// <summary>
+    /// Gets or sets whether the 16x16 and 32x32 transforms take 512-bit vectors where <see cref="UseWide"/> is on (AVX-512BW
+    /// here); tests turn it off to check the 256-bit form.
+    /// </summary>
+    internal static bool Use512 { get; set; } = IsSupported && Vector512.IsHardwareAccelerated && Avx512BW.IsSupported;
+
+    /// <summary>
     /// Gets whether <see cref="InverseAdd"/> runs here, in 256-bit vectors or in 128-bit ones with the shared helper (SSE4.1 or
     /// AdvSimd); otherwise the scalar form does.
     /// </summary>
@@ -93,6 +99,12 @@ internal static partial class Vp9TransformSimd
         if (!UseWide)
         {
             InverseAddNarrow(coefficients, dst, stride, txSize, shift, rowAdst, colAdst);
+            return;
+        }
+
+        if (n >= 16 && Use512)
+        {
+            InverseAdd512(coefficients, dst, stride, txSize, shift, rowAdst, colAdst);
             return;
         }
 
@@ -141,6 +153,75 @@ internal static partial class Vp9TransformSimd
                 sum = Vector256.Min(Vector256.Max(sum, Vector256<int>.Zero), Vector256.Create(255));
                 Vector128<short> narrow = Vector128.Narrow(sum.GetLower(), sum.GetUpper());
                 Unsafe.WriteUnaligned(ref pixel, Vector128.Narrow(narrow, narrow).AsUInt64().ToScalar());
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="InverseAdd"/> of a 16 by 16 or 32 by 32 block in 512-bit vectors: the rows sixteen at a time (two sets of 8 by 8
+    /// transposes joined into 512-bit lanes), then the columns sixteen at a time.
+    /// </summary>
+    private static void InverseAdd512(ReadOnlySpan<int> coefficients, Span<byte> dst, int stride, int txSize, int shift, bool rowAdst, bool colAdst)
+    {
+        int n = 4 << txSize;
+        Span<int> rows = stackalloc int[32 * 32];
+        Span<Vector512<int>> lanes = stackalloc Vector512<int>[32];
+        Span<Vector512<int>> transformed = stackalloc Vector512<int>[32];
+        Span<Vector256<int>> top = stackalloc Vector256<int>[32];
+        Span<Vector256<int>> bottom = stackalloc Vector256<int>[32];
+        for (int r = 0; r < n; r += 16)
+        {
+            ReadOnlySpan<int> group = coefficients.Slice(r * n, 16 * n);
+            Span<int> outGroup = rows.Slice(r * n, 16 * n);
+            if (!group.ContainsAnyExcept(0))
+            {
+                outGroup.Clear();
+                continue;
+            }
+
+            for (int c = 0; c < n; c += 8)
+            {
+                Transpose8x8(group[c..], n, top.Slice(c, 8));
+                Transpose8x8(group[((8 * n) + c)..], n, bottom.Slice(c, 8));
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                lanes[k] = Vector512.Create(top[k], bottom[k]);
+            }
+
+            Transform(lanes[..n], transformed[..n], txSize, rowAdst);
+            for (int k = 0; k < n; k++)
+            {
+                top[k] = transformed[k].GetLower();
+                bottom[k] = transformed[k].GetUpper();
+            }
+
+            for (int c = 0; c < n; c += 8)
+            {
+                TransposeBack8x8(top.Slice(c, 8), outGroup[c..], n);
+                TransposeBack8x8(bottom.Slice(c, 8), outGroup[((8 * n) + c)..], n);
+            }
+        }
+
+        Span<Vector512<int>> columns = stackalloc Vector512<int>[32];
+        Span<Vector512<int>> result = stackalloc Vector512<int>[32];
+        Vector512<int> half = Vector512.Create(1 << (shift - 1));
+        for (int c = 0; c < n; c += 16)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                columns[j] = Vector512.Create(rows.Slice((j * n) + c, 16));
+            }
+
+            Transform(columns[..n], result[..n], txSize, colAdst);
+            for (int k = 0; k < n; k++)
+            {
+                ref byte pixel = ref MemoryMarshal.GetReference(dst.Slice((k * stride) + c));
+                Vector512<int> value = Vector512.ShiftRightArithmetic(result[k] + half, shift);
+                Vector512<int> sum = value + Avx512F.ConvertToVector512Int32(Vector128.LoadUnsafe(ref pixel));
+                sum = Vector512.Min(Vector512.Max(sum, Vector512<int>.Zero), Vector512.Create(255));
+                Avx512F.ConvertToVector128Byte(sum).StoreUnsafe(ref pixel);
             }
         }
     }
@@ -240,6 +321,25 @@ internal static partial class Vp9TransformSimd
             default:
                 Idct32(input, output);
                 break;
+        }
+    }
+
+    private static void Transform(ReadOnlySpan<Vector512<int>> input, Span<Vector512<int>> output, int txSize, bool adst)
+    {
+        if (txSize == Vp9Tables.Tx16x16)
+        {
+            if (adst)
+            {
+                Iadst16(input, output);
+            }
+            else
+            {
+                Idct16(input, output);
+            }
+        }
+        else
+        {
+            Idct32(input, output);
         }
     }
 
@@ -413,4 +513,7 @@ internal static partial class Vp9TransformSimd
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<int> Rs(Vector256<int> value) => Vector256.ShiftRightArithmetic(value + Vector256.Create(1 << 13), 14);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector512<int> Rs(Vector512<int> value) => Vector512.ShiftRightArithmetic(value + Vector512.Create(1 << 13), 14);
 }

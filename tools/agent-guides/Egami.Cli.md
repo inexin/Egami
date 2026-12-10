@@ -7,7 +7,8 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 
 ## Commands
 
-- `info`: format, size, frames, color and (with `--all`) metadata. `--json` for scripts.
+- `info`: format, size, frames, color, where a map image (GeoTIFF) lies and (with `--all`) metadata. `--json` for scripts:
+  each file's `geo` has the CRS codes, `geoTransform` in GDAL's order, bounds and corner latitudes and longitudes.
 - `convert`, `resize`, `thumbnail`, `crop`, `rotate`, `flip`, `auto-orient`: one operation per command, on any number of files.
 - `run`: a chain of steps (`resize 800x + sharpen 0.5 + save out.webp`), or a JSON workflow file with `--workflow`.
 - `compare`, `stats`: differences and channel statistics; `compare` exits 1 when the images differ.

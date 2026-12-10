@@ -37,6 +37,9 @@ its own, capped by `SafetyLimits.MaxMetadataBytes`.
   scaled by resizes, mirrored and turned with flips and rotations, clipped to a crop and dropped when the subject leaves it.
   Their XMP copies, and the XMP `tiff:Orientation`, `exif:PixelXDimension` and `exif:PixelYDimension`, follow the same rules.
   A tag the file does not have is never added.
+- Crops, pads, resizes, flips, quarter turns, transposes and `AutoOrient`, and region and reduced loads, move the
+  `GeoReference` so every pixel keeps its place on the Earth; a free-angle rotation, skew, perspective transform or warp drops
+  it with `Operation.GeoReferenceDropped` (see [GeoTIFF](../formats/tiff.md#what-operations-do-to-the-placement)).
 - Color operations change nothing in the metadata.
 
 ## Removing metadata

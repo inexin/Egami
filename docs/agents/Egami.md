@@ -154,6 +154,21 @@ Parallel.ForEach(Directory.GetFiles("in"), new ParallelOptions { MaxDegreeOfPara
 });
 ```
 
+Map images (GeoTIFF): the value under a GPS position:
+
+```csharp
+// The elevation under a GPS position: latitude and longitude to model coordinates, then to the pixel that holds them.
+using Raster<Gray16> dem = Raster.Load<Gray16>("dem.tif");
+GeoReference geo = dem.Metadata.GeoReference!;
+GeoPoint model = geo.FromLatLong(59.5, 15.05)!.Value;
+GeoPoint pixel = geo.ModelToPixel(model.X, model.Y)!.Value;
+int x = (int)Math.Floor(pixel.X), y = (int)Math.Floor(pixel.Y);
+if (x >= 0 && y >= 0 && x < dem.Width && y < dem.Height)
+{
+    Console.WriteLine($"pixel ({x}, {y}) holds {dem.GetPixel(x, y).L} m");
+}
+```
+
 ## Common mistakes
 
 - Not disposing rasters. Pixel memory is pooled, so a raster left to the garbage collector holds its memory until then. Put
@@ -169,6 +184,8 @@ Parallel.ForEach(Directory.GetFiles("in"), new ParallelOptions { MaxDegreeOfPara
   side by side, give each a context with `MaxParallelism = 1`.
 - Loading untrusted files without limits. Probe first and pass an `EgamiContext` with `SafetyLimits`; catch
   `UnsupportedFormatException`, `LimitExceededException` and `CorruptDataException` (all are `EgamiException`).
+- Saving a GeoTIFF to PNG or JPEG and expecting it to stay placed. Only TIFF keeps `RasterMetadata.GeoReference`; set
+  `WriterOptions.WriteWorldFile` for a world file beside other formats. A free-angle `Rotate`, `Skew` or `Warp` drops it.
 - Expecting HEIC, SVG, PCX and similar formats to load out of the box. HEIC needs Egami.Heic (`WithHeic()`), SVG needs Egami.Svg
   (`WithFormat(SvgFormat.Info)`), PCX, SGI and the other rare formats need Egami.Formats.Extended (`WithExtendedFormats()`).
 

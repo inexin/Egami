@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 
 using Egami.Cli.Host;
 using Egami.Cli.Mcp;
+using Egami.Metadata;
+using Egami.Pixels;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -113,6 +115,26 @@ public sealed class McpTests : IAsyncDisposable
         ToolRun run = _tool.Run("info", jpeg, "--json");
         using JsonDocument cli = JsonDocument.Parse(run.Text);
         Assert.True(JsonElement.DeepEquals(cli.RootElement, structured.GetProperty("output")));
+    }
+
+    [Fact]
+    public async Task InfoSaysWhereAMapImageLies()
+    {
+        using (Raster<Gray16> dem = Raster.Create<Gray16>(64, 32))
+        {
+            dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6650000, 30, -30), GeoCrs.Projected(32633));
+            dem.Save(_tool.PathOf("dem.tif"));
+        }
+
+        string name = "dem.tif";
+
+        McpClient client = await Connect();
+        CallToolResult result = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = new[] { name } }, cancellationToken: Token);
+        Assert.False(result.IsError, Text(result));
+        JsonElement geo = result.StructuredContent!.Value.GetProperty("output").GetProperty("files")[0].GetProperty("geo");
+        Assert.Equal(32633, geo.GetProperty("crs").GetProperty("projected").GetInt32());
+        Assert.Equal([500000, 30, 0, 6650000, 0, -30], geo.GetProperty("geoTransform").EnumerateArray().Select(e => e.GetDouble()));
+        Assert.Equal(JsonValueKind.Object, geo.GetProperty("corners").GetProperty("center").ValueKind);
     }
 
     [Fact]
@@ -288,6 +310,14 @@ public sealed class McpTests : IAsyncDisposable
 
         CallToolResult steps = await client.CallToolAsync("run", new Dictionary<string, object?> { ["list_steps"] = true }, cancellationToken: Token);
         Assert.Contains("adaptive-threshold", Text(steps), StringComparison.Ordinal);
+        Assert.Contains("deblur", Text(steps), StringComparison.Ordinal);
+
+        // The tool's own steps run from a workflow too, with their options by name.
+        using JsonDocument deblur = JsonDocument.Parse("""{ "egami": 1, "steps": [ { "op": "deblur", "motion": "9,30", "noise": 2 }, { "op": "save", "path": "run/deblurred.png" } ] }""");
+        CallToolResult deblurred = await client.CallToolAsync("run", new Dictionary<string, object?> { ["inputs"] = new[] { jpeg }, ["workflow"] = deblur.RootElement }, cancellationToken: Token);
+        Assert.False(deblurred.IsError, Text(deblurred));
+        Assert.Equal(0, _tool.Run("run", jpeg, "deblur", "--motion", "9,30", "--noise", "2", "+", "save", "cli-deblurred.png").Code);
+        Assert.Equal(File.ReadAllBytes(_tool.PathOf("cli-deblurred.png")), File.ReadAllBytes(_tool.PathOf("run/deblurred.png")));
     }
 
     [Fact]

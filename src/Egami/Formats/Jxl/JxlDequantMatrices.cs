@@ -23,6 +23,52 @@ internal sealed class JxlDequantMatrices
 
     private static JxlDequantMatrices? DefaultMatrices;
 
+    // The MSE set's weight at 8×8: libjxl's kMSEWeights of 0.001, inverted.
+    private const float MseWeight = 1000;
+
+    private static readonly Lazy<JxlDequantMatrices> MseSet = new(() =>
+    {
+        JxlBitReader none = new([], 0, 0);
+        return new([.. Enumerable.Range(0, 17).Select(i =>
+        {
+            float w = MseBand(i);
+            return Weights(none, i, new Encoding(Kind.Dct) { DctParams = [[w], [w], [w]] });
+        })]);
+    });
+
+    /// <summary>
+    /// Gets the matrices for the squared error (<see cref="JxlLossyMode.Rgb"/>), from libjxl's FindBestDequantMatrices with
+    /// disable_perceptual_optimizations: each matrix flat, one DCT band in every channel. libjxl gives every transform the same
+    /// weight; here it grows with the square root of the transform's area, as its coefficients (the LF the mean of the
+    /// block) are that much smaller than orthonormal ones, so each step costs the same squared error in pixels whatever the
+    /// block size and the block-size search trades bits against error alike for all of them.
+    /// </summary>
+    internal static JxlDequantMatrices Mse => MseSet.Value;
+
+    /// <summary>Gets matrix <paramref name="index"/>'s weight in <see cref="Mse"/>, as a decoder reads it back (binary16, times 64).</summary>
+    private static float MseBand(int index)
+    {
+        (int w, int h) = JxlTransforms8.MatrixSize(index);
+        float weight = MseWeight * MathF.Sqrt(w * h / 64f);
+        return (float)BitConverter.UInt16BitsToHalf(JxlBitWriter.F16Bits(weight / 64)) * 64;
+    }
+
+    /// <summary>Writes <see cref="Mse"/> as the HF global section's matrices: not all default, then each a one-band DCT encoding.</summary>
+    internal static void WriteMse(JxlBitWriter w)
+    {
+        w.WriteBool(false);
+        for (int i = 0; i < 17; i++)
+        {
+            w.Write(6, 3); // DCT
+            w.Write(0, 4); // one band
+            for (int c = 0; c < 3; c++)
+            {
+                // The first band is stored over 64.
+                w.WriteF16(MseBand(i) / 64);
+            }
+        }
+    }
+
     // Index i holds matrix set entry i: per channel, weights row by row in the wide layout, and the same transposed.
     private readonly float[][][] _matrices;
     private readonly float[][][] _transposed;

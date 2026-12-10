@@ -27,7 +27,8 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
 {
     private readonly Bitmap? _image;
     private readonly Metafile? _recorded;
-    private readonly MetafileRecording? _recording;
+    private readonly VectorTarget? _recording;
+    private readonly bool _printer;
     private readonly List<(int Id, Settings State, bool Container)> _stack = [];
     private Settings _state = new();
     private int _nextId = 1;
@@ -46,6 +47,21 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
         _recorded = metafile;
         _recording = recording;
         _argbDrawing = SystemDrawingOptions.ArgbDrawing;
+    }
+
+    /// <summary>A printer page's graphics: drawn as vectors on the page's canvas, with display units of 1/100 inch.</summary>
+    private Graphics(PageTarget page)
+    {
+        _recording = page;
+        _printer = true;
+        _argbDrawing = SystemDrawingOptions.ArgbDrawing;
+    }
+
+    /// <summary>A printer page's graphics on a bitmap, for previews: display units are 1/100 inch at the bitmap's resolution.</summary>
+    private Graphics(Bitmap image, bool printer)
+        : this(image)
+    {
+        _printer = printer;
     }
 
     /// <summary>
@@ -121,11 +137,11 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
         }
     }
 
-    /// <summary>Gets the horizontal resolution of the bitmap drawn on, or 96 for a metafile.</summary>
-    public float DpiX => Alive()._image?.HorizontalResolution ?? MetafileRecording.Dpi;
+    /// <summary>Gets the horizontal resolution of the bitmap drawn on, the printer's for a printed page, or 96 for a metafile.</summary>
+    public float DpiX => Alive()._image?.HorizontalResolution ?? _recording?.DpiX ?? MetafileRecording.Dpi;
 
-    /// <summary>Gets the vertical resolution of the bitmap drawn on, or 96 for a metafile.</summary>
-    public float DpiY => Alive()._image?.VerticalResolution ?? MetafileRecording.Dpi;
+    /// <summary>Gets the vertical resolution of the bitmap drawn on, the printer's for a printed page, or 96 for a metafile.</summary>
+    public float DpiY => Alive()._image?.VerticalResolution ?? _recording?.DpiY ?? MetafileRecording.Dpi;
 
     /// <summary>Gets or sets whether shapes are antialiased; <see cref="SmoothingMode.None"/> by default. As in GDI+, Default and HighSpeed read back as None, HighQuality as AntiAlias.</summary>
     public SmoothingMode SmoothingMode
@@ -535,8 +551,8 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     /// <summary>The clip drawing is kept in, in device pixels: the clip together with the clip of every container around it.</summary>
     internal Path? EffectiveClip => State.OuterClip is not Path outer ? State.Clip : State.Clip is not Path clip ? outer : PixelScans.Snap(GdiPlusRegions.Combine(outer, clip, GdiPlusRegions.Intersect)!);
 
-    /// <summary>Gets a value indicating whether shapes are antialiased.</summary>
-    internal bool Smooth => State.Smoothing is SmoothingMode.HighQuality or SmoothingMode.AntiAlias;
+    /// <summary>Gets a value indicating whether shapes are antialiased: the smoothing mode asks for it, or the printer antialiases.</summary>
+    internal bool Smooth => State.Smoothing is SmoothingMode.HighQuality or SmoothingMode.AntiAlias || _recording is PageTarget { Antialias: true };
 
     /// <summary>Gets the blend mode for the compositing mode.</summary>
     internal BlendMode Blend => State.Compositing == CompositingMode.SourceCopy ? BlendMode.Source : BlendMode.SourceOver;
@@ -545,17 +561,39 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     private Matrix3x2 Page => Matrix3x2.CreateScale(PageFactor);
 
     /// <summary>Device pixels per page unit; GDI+ ignores the page scale for Display units on a bitmap.</summary>
-    internal float PageFactor => State.PageUnit == GraphicsUnit.Display ? 1 : UnitScale(State.PageUnit) * State.PageScale;
+    internal float PageFactor => State.PageUnit == GraphicsUnit.Display ? (_printer ? DpiX / 100 : 1) : UnitScale(State.PageUnit) * State.PageScale;
 
-    /// <summary>Device pixels for one unit, at the bitmap's resolution; display units are pixels on a bitmap.</summary>
+    /// <summary>Device pixels for one unit, at the bitmap's resolution; display units are pixels on a bitmap, 1/100 inch on a printer.</summary>
     internal float UnitScale(GraphicsUnit unit) => unit switch
     {
+        GraphicsUnit.Display when _printer => DpiX / 100,
         GraphicsUnit.Point => DpiX / 72,
         GraphicsUnit.Inch => DpiX,
         GraphicsUnit.Document => DpiX / 300,
         GraphicsUnit.Millimeter => DpiX / 25.4f,
         _ => 1,
     };
+
+    /// <summary>A printer page's graphics, drawing as vectors on a page target.</summary>
+    /// <param name="page">The page.</param>
+    /// <returns>The graphics.</returns>
+    internal static Graphics ForPage(PageTarget page) => new(page);
+
+    /// <summary>A printer page's graphics on a bitmap, for previews.</summary>
+    /// <param name="bitmap">The bitmap, its resolution the printer's.</param>
+    /// <returns>The graphics.</returns>
+    internal static Graphics ForPage(Bitmap bitmap) => new(bitmap, printer: true);
+
+    /// <summary>Moves the origin to the page's margins, as System.Drawing does for <see cref="Printing.PrintDocument.OriginAtMargins"/>.</summary>
+    /// <param name="margins">The margins, in hundredths of an inch.</param>
+    /// <param name="page">The page.</param>
+    internal void OriginAtMargins(Printing.Margins? margins, PageGeometry page)
+    {
+        if (margins is not null)
+        {
+            TranslateTransform(margins.Left - page.HardX, margins.Top - page.HardY);
+        }
+    }
 
     /// <summary>Runs a drawing call on the bitmap, clipped, with device coordinates.</summary>
     internal void Draw(RectF? bounds, Action<Canvas> draw)

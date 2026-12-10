@@ -29,6 +29,9 @@
     <None Include="../images/fuzz/dicom-seeds/explicit.dcm" Link="images/scan.dcm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/dicom-seeds/encapsulated.dcm" Link="images/compressed.dcm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/metafiles/synthetic/plus-shapes.dual.emf" Link="images/shapes-plus.emf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/odg/sample.fodg" Link="images/drawing.fodg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/fuzz/odg-seeds/seed2.odg" Link="images/locked.odg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/cdr/sample.cdr" Link="images/drawing.cdr" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/audio/opus/opus-hybrid.opus" Link="images/talk.opus" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/audio/vorbis/q6-stereo-48k.ogg" Link="images/song.ogg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/audio/opus/webm-opus.webm" Link="images/music.webm" CopyToOutputDirectory="PreserveNewest" />
@@ -70,6 +73,9 @@
     <None Include="../images/jpeg2000/rgb-layers.jp2" Link="images/photo.jp2" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/jpeg2000/rgb-lossy.j2k" Link="images/photo.j2k" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/ico/set.ico" Link="images/app.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/djvu/bundled.djvu" Link="images/book.djvu" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/djvu/colour-bundled.djvu" Link="images/magazine.djvu" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/djvu/text-bundled.djvu" Link="images/scanned.djvu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/psd/layers.psd" Link="images/layered.psd" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/psd/metadata.psd" Link="images/photo.psd" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/vp8/v0-altref.ivf" Link="images/clip.ivf" CopyToOutputDirectory="PreserveNewest" />
@@ -81,6 +87,8 @@
     <None Include="../images/icc/compact/DisplayP3-v4.icc" Link="images/DisplayP3.icc" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/avi-mjpeg-420-pcm.avi" Link="images/camera.avi" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mkv-metadata.mkv" Link="images/metadata.mkv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/mpegts/two-programs.ts" Link="images/recording.ts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/hls/master/**/*" Link="images/stream/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mp4/mov-rotate90.mov" Link="images/phone.mov" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mp4/mp4-movtext.mp4" Link="images/subtitled.mp4" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mp4/mov-tmcd.mov" Link="images/camera.mov" CopyToOutputDirectory="PreserveNewest" />
@@ -121,6 +129,7 @@
     <ProjectReference Include="..\..\src\Egami.Svg\Egami.Svg.csproj" />
     <ProjectReference Include="..\..\src\Egami.SystemDrawing\Egami.SystemDrawing.csproj" />
     <ProjectReference Include="..\..\src\Egami.Metafiles\Egami.Metafiles.csproj" />
+    <ProjectReference Include="..\..\src\Egami.VectorFormats\Egami.VectorFormats.csproj" />
     <ProjectReference Include="..\..\src\Egami.Formats.Extended\Egami.Formats.Extended.csproj" />
     <ProjectReference Include="..\..\src\Egami.Heic\Egami.Heic.csproj" />
     <ProjectReference Include="..\..\src\Egami.Video\Egami.Video.csproj" />

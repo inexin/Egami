@@ -26,6 +26,15 @@ internal static class VideoCli
     {
         VideoSession session = new(console, workingDirectory, environment);
         setup?.Invoke(session);
+
+        // --trace belongs to the command line: a tool call of the MCP server, which runs inside its folders, cannot ask for a file.
+        return session.Paths is null
+            ? TraceFile.Run(args, "egami-video", console, workingDirectory, rest => Run(session, rest, console, environment))
+            : Run(session, args, console, environment);
+    }
+
+    private static int Run(VideoSession session, string[] args, CliConsole console, Func<string, string?> environment)
+    {
         Egami.Cli.Steps.ValueParsers.Session = session.Images;
 
         // Numbers on a command line are written the same way everywhere: 0.8, never 0,8.
@@ -112,6 +121,7 @@ internal static class VideoCli
         root.Subcommands.Add(CutCommands.Trim(session));
         root.Subcommands.Add(CutCommands.Concat(session));
         root.Subcommands.Add(CutCommands.Segment(session));
+        root.Subcommands.Add(HlsCommand.Create(session));
         root.Subcommands.Add(TimestampsCommand.Create(session));
         root.Subcommands.Add(TrackCommands.Extract(session));
         root.Subcommands.Add(TrackCommands.Embed(session));

@@ -77,10 +77,17 @@ internal sealed partial class Vp9Decoder<T>
         bool counts = !h.ErrorResilientMode && !h.FrameParallelDecodingMode;
         Tile? lastTile = null;
         int workers = Math.Min(MaxParallelism, tileCols);
+        if (_parseOnly)
+        {
+            for (int c = 0; c < tileCols; c++)
+            {
+                _tiles[c].BeginFrame((_miRows + 7) >> 3);
+            }
+        }
 
         // On one thread the loop filter follows the decode a superblock row behind, while the rows are still in the cache: a row
         // is filtered once the row below it is decoded, since the row below predicts from its unfiltered pixels.
-        bool lagFilter = h.LoopFilterLevel != 0 && MaxParallelism <= 1;
+        bool lagFilter = h.LoopFilterLevel != 0 && MaxParallelism <= 1 && !_parseOnly;
         int nextFilterRow = 0;
         for (int r = 0; r < tileRows; r++)
         {
@@ -160,7 +167,7 @@ internal sealed partial class Vp9Decoder<T>
             }
         }
 
-        if (h.LoopFilterLevel != 0)
+        if (h.LoopFilterLevel != 0 && !_parseOnly)
         {
             if (lagFilter)
             {

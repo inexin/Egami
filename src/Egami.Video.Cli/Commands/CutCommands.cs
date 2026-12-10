@@ -4,6 +4,7 @@ using System.Globalization;
 using Egami.Video.Analysis;
 using Egami.Video.Cli.Host;
 using Egami.Video.Containers;
+using Egami.Video.Subtitles;
 
 namespace Egami.Video.Cli.Commands;
 
@@ -120,6 +121,7 @@ internal static class CutCommands
         Option<bool> exact = new("--exact") { Description = "With --scenes: start every part on its scene's first frame, by smart cut (trim --smart): only the frames from there up to the next keyframe are encoded again." };
         Option<bool> hls = new("--hls") { Description = "Write HLS: CMAF segments of the audio and video tracks into the folder -o names, with master.m3u8 and a playlist a track. --every sets the segment length (6s by default)." };
         Option<bool> dash = new("--dash") { Description = "Write DASH: the same CMAF segments with manifest.mpd; give it with --hls for both from one set of segments." };
+        HlsCliOptions hlsOptions = new();
         Command command = new("segment", "Split files into parts without decoding, at video keyframes: -o names the parts with {part} (from 1), such as out-{part:000}.mkv; a folder takes {name}-{part:000}.{ext}. --hls and --dash write streaming segments and playlists into a folder.");
         options.AddTo(command);
         command.Options.Add(every);
@@ -131,12 +133,14 @@ internal static class CutCommands
         command.Options.Add(exact);
         command.Options.Add(hls);
         command.Options.Add(dash);
+        hlsOptions.AddTo(command);
         command.SetAction(result =>
         {
             string? everyText = result.GetValue(every);
             string? atText = result.GetValue(at);
             bool byScene = result.GetValue(scenes);
             SegmentPlaylists playlists = (result.GetValue(hls) ? SegmentPlaylists.Hls : SegmentPlaylists.None) | (result.GetValue(dash) ? SegmentPlaylists.Dash : SegmentPlaylists.None);
+            HlsCliOptions.Parsed hlsParsed = hlsOptions.Parse(session, result, playlists);
             if (playlists != SegmentPlaylists.None)
             {
                 if (atText is not null || byScene || result.GetValue(keepTimestamps))
@@ -145,7 +149,7 @@ internal static class CutCommands
                 }
 
                 double length = everyText is null ? 6 : TimeValue.ParseDuration(everyText, "--every", allowFrames: false).Seconds;
-                return Streaming(session, options, result, playlists, TimeSpan.FromSeconds(length));
+                return Streaming(session, options, result, playlists, TimeSpan.FromSeconds(length), hlsParsed);
             }
 
             if ((everyText is null ? 0 : 1) + (atText is null ? 0 : 1) + (byScene ? 1 : 0) != 1)
@@ -221,7 +225,7 @@ internal static class CutCommands
     /// <c>segment --hls --dash</c>: each input's audio and video tracks as CMAF segments with playlists, through
     /// <see cref="Mp4SegmentWriter"/>, into the folder -o names (a template such as stream/{name} gives each input its own).
     /// </summary>
-    private static int Streaming(VideoSession session, MediaOptions options, ParseResult result, SegmentPlaylists playlists, TimeSpan length)
+    private static int Streaming(VideoSession session, MediaOptions options, ParseResult result, SegmentPlaylists playlists, TimeSpan length, HlsCliOptions.Parsed hls)
     {
         BatchOptions batch = options.Batch(session, result);
         List<InputFile> inputs = options.ExpandInputs(session, result);
@@ -239,7 +243,7 @@ internal static class CutCommands
 
         OutputTemplate output = MediaOptions.CheckTemplate(session, text, inputs, "stream/{name}", part: "part");
         TrackSelection selection = options.Tracks(result);
-        Mp4SegmentOptions segmentOptions = new() { SegmentDuration = length, Playlists = playlists };
+        bool withHls = (playlists & SegmentPlaylists.Hls) != 0;
         return Batch.Run(session, inputs, batch, input =>
         {
             string folder = session.ResolvePath(output.Resolve(input, string.Empty).TrimEnd('/', '\\'));
@@ -250,10 +254,12 @@ internal static class CutCommands
 
             using IDemuxer demuxer = MediaIO.OpenDemuxer(session, input);
             IReadOnlyList<TrackInfo> picked = selection.Select(demuxer.Tracks, input.Display);
-            TrackInfo[] tracks = [.. picked.Where(t => t.Kind is TrackKind.Video or TrackKind.Audio)];
+            TrackInfo[] tracks = [.. picked.Where(t => t.Kind is TrackKind.Video or TrackKind.Audio || (withHls && t.Kind == TrackKind.Subtitle && SubtitleDocument.IsTextCodec(t.CodecId)))];
             foreach (TrackInfo left in picked.Where(t => !tracks.Contains(t)))
             {
-                session.Info($"{input.Display}: track {left.Number} ({Kinds.Name(left.Kind)}) is left out; HLS and DASH segments hold audio and video.");
+                session.Info(withHls
+                    ? $"{input.Display}: track {left.Number} ({Kinds.Name(left.Kind)}, {left.CodecId}) is left out; HLS segments hold audio, video and text subtitles."
+                    : $"{input.Display}: track {left.Number} ({Kinds.Name(left.Kind)}) is left out; DASH segments hold audio and video.");
             }
 
             if (tracks.Length == 0)
@@ -261,26 +267,71 @@ internal static class CutCommands
                 throw new UsageException($"{input.Display}: no audio or video track to segment; it has {TrackSelection.Describe(demuxer.Tracks)}.");
             }
 
+            // Subtitle files from --subs join as tracks of their own, numbered after the input's.
+            List<(TrackInfo Track, IReadOnlyList<EncodedPacket> Packets)> extra = [];
+            int next = demuxer.Tracks.Count == 0 ? 1 : demuxer.Tracks.Max(t => t.Number) + 1;
+            foreach (SubtitleDocument document in hls.Subtitles)
+            {
+                SubtitleTrackWriter subtitle = new(document, next++, CodecIds.WebVtt, session.Context);
+                extra.Add((subtitle.Track, subtitle.Packets));
+            }
+
             HashSet<int> keep = [.. tracks.Select(t => t.Number)];
             List<string> written = [];
-            Stream Open(string name)
+            string PathOf(string name)
             {
-                string path = Path.Combine(folder, name);
+                string path = Path.Combine(folder, name == "master.m3u8" && hls.Master is { } master ? master : name);
                 session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
                 if (!session.InPlace && input.Path is { } source && Batch.SamePath(path, source))
                 {
                     throw new UsageException($"{input.Display}: the segment {name} would replace the input; give another -o.");
                 }
 
-                Directory.CreateDirectory(folder);
-                written.Add(path);
-                session.Written.Enqueue(path);
-                return new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
+                return path;
             }
 
-            JobProgress progress = new(session.ProgressSink?.For(input, input.Index, inputs.Count), demuxer.Info.Duration, tracks, session.Cancellation, null);
-            using (Mp4SegmentWriter writer = new(Open, [.. tracks.Select(t => t with { Duration = null })], demuxer.Info.Metadata, segmentOptions, session.Context))
+            Stream Open(string name)
             {
+                string path = PathOf(name);
+                Directory.CreateDirectory(folder);
+                if (!written.Contains(path))
+                {
+                    written.Add(path);
+                    session.Written.Enqueue(path);
+                }
+
+                // A playlist that is rewritten replaces the old one whole, so a server never sends half of it.
+                return name.EndsWith(".m3u8", StringComparison.Ordinal)
+                    ? new ReplacingStream(path)
+                    : new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
+            }
+
+            void Delete(string name)
+            {
+                string path = PathOf(name);
+                File.Delete(path);
+                written.Remove(path);
+            }
+
+            if (hls.Key is { } copy)
+            {
+                using Stream key = Open(copy.Name);
+                key.Write(copy.Bytes);
+            }
+
+            Mp4SegmentOptions segmentOptions = new() { SegmentDuration = length, Playlists = playlists, Hls = hls.Options(tracks.Any(t => t.Kind == TrackKind.Subtitle) || extra.Count > 0, Delete) };
+
+            JobProgress progress = new(session.ProgressSink?.For(input, input.Index, inputs.Count), demuxer.Info.Duration, tracks, session.Cancellation, null);
+            using (Mp4SegmentWriter writer = new(Open, [.. tracks.Select(t => t with { Duration = null }), .. extra.Select(e => e.Track)], demuxer.Info.Metadata, segmentOptions, session.Context))
+            {
+                foreach ((_, IReadOnlyList<EncodedPacket> packets) in extra)
+                {
+                    foreach (EncodedPacket packet in packets)
+                    {
+                        writer.WritePacket(packet);
+                    }
+                }
+
                 while (demuxer.ReadPacket() is { } packet)
                 {
                     using (packet)
@@ -300,6 +351,22 @@ internal static class CutCommands
             session.Info($"wrote {written.Count} files to {folder}");
             return written;
         });
+    }
+
+    /// <summary>Writes a file under a temporary name and moves it over the real one when disposed.</summary>
+    internal sealed class ReplacingStream(string path) : FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None, 4096)
+    {
+        private bool _moved;
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing && !_moved)
+            {
+                _moved = true;
+                File.Move(path + ".tmp", path, overwrite: true);
+            }
+        }
     }
 
     /// <summary>The extension an output takes when -o does not say: the input's when egami-video writes it, otherwise mkv.</summary>
@@ -908,7 +975,7 @@ internal static class CutCommands
     /// </summary>
     private static List<MediaTime> SceneSplits(VideoSession session, InputFile input, TrackSelection selection, SceneOptions options, int count)
     {
-        string path = input.Path ?? throw new UsageException("segment --scenes reads the file twice, so it needs a file, not standard input.");
+        string path = MediaIO.LocalPath(input, "segment --scenes");
         TrackInfo video = selection.SelectOne(MediaIO.Probe(session, input).Tracks, TrackKind.Video, input.Display);
         MediaAnalysisResult found = MediaAnalysis.Run(path, new MediaAnalysisOptions { Scenes = options, VideoTrack = video.Number },
             session.Context, session.ProgressSink?.For(input, input.Index, count), session.Cancellation);
@@ -969,7 +1036,7 @@ internal static class CutCommands
     /// </summary>
     private static List<string> RunExactScenes(VideoSession session, InputFile input, OutputTemplate output, string? format, TrackSelection selection, SceneOptions options, int count)
     {
-        string path = input.Path ?? throw new UsageException("segment --scenes reads the file twice, so it needs a file, not standard input.");
+        string path = MediaIO.LocalPath(input, "segment --scenes");
         MediaInfo info = MediaIO.Probe(session, input);
         TrackInfo video = selection.SelectOne(info.Tracks, TrackKind.Video, input.Display);
         HashSet<int> kept = [.. selection.Select(info.Tracks, input.Display).Select(t => t.Number)];

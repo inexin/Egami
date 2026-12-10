@@ -563,6 +563,30 @@ public class Video
     }
 
     [Fact]
+    public void Threads()
+    {
+        using SampleFiles files = new();
+
+        #region video-threads
+        // Frame threads are on where MaxParallelism is above 1 (the processor count unless you set it): several frames decode
+        // at once. MaxFramesInFlight caps how many, and with them the memory; LowDelay = true decodes one frame at a time.
+        MediaContext context = MediaContext.Default with { Egami = EgamiContext.Default with { MaxParallelism = 8 } };
+        VideoReaderOptions options = new() { Decoder = new VideoDecoderOptions { MaxFramesInFlight = 4 } };
+        using VideoReader reader = VideoReader.Open("movie.webm", options, context);
+        int frames = 0;
+        foreach (YuvVideoFrame frame in reader.ReadFrames())
+        {
+            using (frame)
+            {
+                frames++;
+            }
+        }
+        #endregion
+
+        Assert.True(frames > 0);
+    }
+
+    [Fact]
     public void Containers()
     {
         using SampleFiles files = new();
@@ -682,6 +706,203 @@ public class Video
     }
 
     [Fact]
+    public void MpegTransportStreams()
+    {
+        using SampleFiles files = new();
+
+        #region video-mpegts
+        // A recording with two programs: the first with video is read, its streams as tracks with their languages.
+        MediaInfo info = MediaFile.Probe("recording.ts");
+        foreach (TrackInfo track in info.Tracks)
+        {
+            Console.WriteLine($"{track.Number}: {track.CodecId} {track.Language}");
+        }
+
+        // Times start at zero; the file's own start, in seconds, is in a tag.
+        Console.WriteLine(info.Tags["start_time"]); // 1.400000
+
+        // Another program by its program_number, copied to Matroska without decoding.
+        MediaContext second = MediaContext.Default.WithContainer(new MpegTsFormat { ProgramNumber = 2 });
+        MediaFile.Remux("recording.ts", "second.mkv", context: second);
+        #endregion
+
+        Assert.Equal("MPEG-TS", info.FormatName);
+        Assert.Equal([CodecIds.Avc, CodecIds.Aac], info.Tracks.Select(t => t.CodecId));
+        Assert.Equal([CodecIds.Hevc, CodecIds.Mp2], MediaFile.Probe("second.mkv").Tracks.Select(t => t.CodecId));
+    }
+
+    [Fact]
+    public void TransportStreamToMp4()
+    {
+        using SampleFiles files = new();
+
+        #region video-mpegts-to-mp4
+        // The packets are copied, not decoded: H.264 and HEVC get the avcC or hvcC record MP4 needs from their parameter sets.
+        MediaFile.Remux("recording.ts", "recording.mp4");
+
+        // MP4 cannot hold every broadcast stream (MPEG audio layer II, DTS, TrueHD, DVB subtitles); Matroska holds them all.
+        MediaFile.Remux("recording.ts", "recording.mkv");
+        #endregion
+
+        using IDemuxer copy = MediaFile.OpenDemuxer("recording.mp4");
+        Assert.Equal([CodecIds.Avc, CodecIds.Aac], copy.Tracks.Select(t => t.CodecId));
+        Assert.Equal(1, copy.Info.VideoTrack!.CodecPrivate.Span[0]);
+        Assert.Equal(2, MediaFile.Probe("recording.mkv").Tracks.Count);
+    }
+
+    [Fact]
+    public void HttpLiveStreaming()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls
+        // A multivariant playlist: the highest-bandwidth variant is read, with its audio and subtitle renditions as tracks.
+        MediaInfo info = MediaFile.Probe("stream/master.m3u8");
+        foreach (TrackInfo track in info.Tracks)
+        {
+            Console.WriteLine($"{track.Number}: {track.CodecId} {track.Language}");
+        }
+
+        // The variants on offer, and the one read, are in tags.
+        Console.WriteLine(info.Tags["hls_variant_1"]); // bandwidth=135359 resolution=160x120 ...
+
+        // Segments are copied into one Matroska file without decoding.
+        MediaFile.Remux("stream/master.m3u8", "stream.mkv");
+        #endregion
+
+        Assert.Equal("HLS", info.FormatName);
+        Assert.Equal([CodecIds.Avc, CodecIds.Aac, CodecIds.WebVtt], info.Tracks.Select(t => t.CodecId));
+        Assert.Equal("0", info.Tags["hls_variant"]);
+        Assert.Equal(3, MediaFile.Probe("stream.mkv").Tracks.Count);
+    }
+
+    [Fact]
+    public void HlsVariants()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-variant
+        // Read the best variant no taller than 120 lines instead of the highest bandwidth.
+        MediaContext small = MediaContext.Default.WithContainer(new HlsFormat { Variant = HlsVariantSelector.MaxHeight(120) });
+        MediaInfo info = MediaFile.Probe("stream/master.m3u8", small);
+        Console.WriteLine(info.Tags["hls_variant"]); // 1
+        #endregion
+
+        Assert.Equal(120, info.Tracks.OfType<VideoTrackInfo>().Single().Height);
+    }
+
+    [Fact]
+    public void HlsPlaylists()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-playlist
+        // The playlist itself, without reading any media: variants, renditions and segments.
+        string path = Path.GetFullPath("stream/master.m3u8");
+        HlsPlaylist master = HlsPlaylist.Parse(File.ReadAllText(path), new Uri(path));
+        foreach (HlsVariant variant in master.Variants)
+        {
+            Console.WriteLine($"{variant.Width}x{variant.Height} {variant.Bandwidth} b/s {variant.Uri}");
+        }
+
+        foreach (HlsRendition rendition in master.Renditions.Where(r => r.Type == HlsRenditionType.Audio))
+        {
+            Console.WriteLine($"audio {rendition.Name} ({rendition.Language}) in group {rendition.GroupId}");
+        }
+
+        HlsPlaylist media = HlsPlaylist.Parse(File.ReadAllText(master.Variants[0].Uri.LocalPath), master.Variants[0].Uri);
+        Console.WriteLine($"{media.PlaylistType}: {media.Segments.Count} segments, {media.Duration.Seconds:0.0} s");
+        foreach (HlsSegment segment in media.Segments)
+        {
+            // Byte ranges, the initialization section (fragmented MP4) and keys, where the playlist gives them.
+            bool encrypted = segment.Keys.Any(key => key.Method != "NONE");
+            Console.WriteLine($"{segment.Uri} {segment.Duration.Seconds:0.000} s {segment.Range} {segment.Map?.Uri} {encrypted}");
+        }
+        #endregion
+
+        Assert.True(master.IsMultivariant);
+        Assert.Equal(2, master.Variants.Count);
+        Assert.Equal(2, master.Renditions.Count);
+        Assert.Equal(3, media.Segments.Count);
+        Assert.Equal(HlsPlaylistType.Vod, media.PlaylistType);
+    }
+
+    [Fact]
+    public async Task HlsOverHttp()
+    {
+        using SampleFiles files = new();
+        HttpMessageHandler handler = new FolderServer(Path.GetFullPath("stream"));
+
+        #region video-hls-http
+        // A client of your own, for headers, a proxy or timeouts; here its handler answers from a folder instead of a server.
+        HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.Add("Authorization", "Bearer sample-token");
+        MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { HttpClient = client, MaxRetries = 5 });
+
+        // The token cancels the open, every segment request and the reloads of a live playlist.
+        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(10));
+        using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri("https://media.example/show/master.m3u8"), context, stop.Token);
+        Console.WriteLine(demuxer.Info.Tags["hls_playlist_type"]); // VOD, EVENT or LIVE
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            packet.Dispose();
+        }
+        #endregion
+
+        Assert.Equal(3, demuxer.Tracks.Count);
+        Assert.Equal("VOD", demuxer.Info.Tags["hls_playlist_type"]);
+    }
+
+    /// <summary>Answers GET requests for https://media.example/show/... from a folder.</summary>
+    private sealed class FolderServer(string folder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("Bearer sample-token", request.Headers.Authorization?.ToString());
+            string path = Path.Combine(folder, request.RequestUri!.AbsolutePath["/show/".Length..]);
+            return Task.FromResult(File.Exists(path)
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(path)), RequestMessage = request }
+                : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { RequestMessage = request });
+        }
+    }
+
+    [Fact]
+    public void HlsResolver()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-open
+        // A playlist that names its files on a server, kept here in a local folder: Open gives each playlist, segment, key and
+        // initialization section as a stream, starting at its byte range when it has one.
+        string folder = Path.GetFullPath("stream");
+        HlsFormat hls = new()
+        {
+            BaseUri = new Uri("https://media.example/show/master.m3u8"),
+            Open = (HlsRequest request, CancellationToken cancel) =>
+            {
+                Console.WriteLine($"{request.Kind}: {request.Uri}");
+                Stream file = File.OpenRead(Path.Combine(folder, request.Uri.AbsolutePath["/show/".Length..]));
+                if (request.Range is HlsByteRange range)
+                {
+                    file.Position = range.Offset;
+                }
+
+                return Task.FromResult(file);
+            },
+        };
+
+        using Stream playlist = File.OpenRead("stream/master.m3u8");
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(playlist, MediaContext.Default.WithContainer(hls));
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            packet.Dispose();
+        }
+        #endregion
+
+        Assert.Equal(3, demuxer.Tracks.Count);
+    }
+
+    [Fact]
     public void QuickTimeTimecodeAndKeys()
     {
         using SampleFiles files = new();
@@ -781,6 +1002,86 @@ public class Video
         Assert.True(File.Exists(Path.Combine("stream", "master.m3u8")));
         Assert.True(File.Exists(Path.Combine("stream", "manifest.mpd")));
         Assert.True(File.Exists(Path.Combine("stream", "video1-init.mp4")));
+    }
+
+    [Fact]
+    public void HlsLive()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-live
+        // Live HLS: each playlist is rewritten after every segment and lists the last six; segments that left the window are
+        // deleted a window later. The segments are encrypted with AES-128 under a random key, written as key1.key.
+        HlsWriteOptions hls = new()
+        {
+            PlaylistType = HlsPlaylistType.None,
+            WindowSegments = 6,
+            DeleteOldSegments = true,
+            ProgramDateTime = DateTimeOffset.UtcNow,
+            Encryption = new HlsEncryption(),
+        };
+        Mp4SegmentOptions options = new() { SegmentDuration = TimeSpan.FromSeconds(2), Playlists = SegmentPlaylists.Hls, Hls = hls };
+        using IDemuxer demuxer = MediaFile.OpenDemuxer("movie.webm");
+        using (Mp4SegmentWriter writer = new("live", demuxer.Tracks, options: options))
+        {
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    writer.WritePacket(packet);
+                }
+            }
+        }
+        #endregion
+
+        Assert.True(File.Exists(Path.Combine("live", "key1.key")));
+        Assert.Contains("#EXT-X-KEY:METHOD=AES-128", File.ReadAllText(Path.Combine("live", "video1.m3u8")), StringComparison.Ordinal);
+        Assert.EndsWith("#EXT-X-ENDLIST\n", File.ReadAllText(Path.Combine("live", "video1.m3u8")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HlsPackage()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-packager
+        // Each video track a variant, each audio track an alternative audio rendition: every rendition gets a folder of its own
+        // (120p/, audio/), and master.m3u8 lists them with their measured bandwidths. Packets of other encodes of the same video,
+        // given as more video tracks, become more variants.
+        using IDemuxer demuxer = MediaFile.OpenDemuxer("movie.webm");
+        HlsPackagerOptions options = new() { SegmentDuration = TimeSpan.FromSeconds(2) };
+        using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
+        {
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    packager.WritePacket(packet);
+                }
+            }
+        }
+        #endregion
+
+        Assert.Contains("#EXT-X-STREAM-INF:", File.ReadAllText(Path.Combine("packaged", "master.m3u8")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HlsLadderSample()
+    {
+        using SampleFiles files = new();
+
+        #region video-hls-ladder
+        // Encode a ladder in one pass: decoded once, scaled to each rung, encoded with keyframes at the same frames so players can
+        // switch at any segment. With Egami.Video.H264 the rungs are H.264; the audio is encoded once in AAC.
+        MediaContext context = MediaContext.Default.WithH264();
+        VideoTrackInfo source = MediaFile.Probe("movie.webm").VideoTrack!;
+        HlsLadder ladder = HlsLadder.FromSource(source.Height); // 1080p, 720p, 480p and 360p as far as the source goes
+        ladder = new HlsLadder([new HlsRung(120, 400_000), new HlsRung(60, 150_000)]); // or your own rungs
+        HlsLadderOptions options = new() { Packager = new HlsPackagerOptions { SegmentDuration = TimeSpan.FromSeconds(1) } };
+        ladder.Write("movie.webm", "ladder", options, context);
+        #endregion
+
+        Assert.Equal(2, HlsPlaylist.Parse(File.ReadAllText(Path.Combine("ladder", "master.m3u8"))).Variants.Count);
     }
 
     [Fact]

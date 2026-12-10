@@ -51,7 +51,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "jxl": "tests/images/fuzz/jxl-seeds/*", "jxlbox": "tests/images/fuzz/jxlbox-seeds/*", "jxlentropy": "tests/images/fuzz/jxlentropy-seeds/*",
          "jxl-write": "tests/images/fuzz/jpeg-write-seeds/*", "jxl-lossy": "tests/images/fuzz/jpeg-write-seeds/*", "jxl-frames": "tests/images/fuzz/jpeg-write-seeds/*", "jxl-partial": "tests/images/fuzz/jxl-seeds/*", "jxl-jpeg": "tests/images/jpeg/duck-q50.jpg tests/images/jpeg/odd-*.jpg tests/images/jpeg/transform/t4*.jpg tests/images/jpeg/transform/tprog.jpg tests/images/jpeg/testorig.jpg",
          "css": "tests/images/fuzz/css-seeds/*", "hocr": "tests/images/ocr/*.hocr", "alto": "tests/images/ocr/*.xml", "paragraph": "tests/images/fuzz/paragraph-seeds/*",
-         "svg": "tests/images/fuzz/svg-seeds/*", "svg-timeline": "tests/images/fuzz/svg-timeline-seeds/*", "trace": "tests/images/fuzz/trace-seeds/*", "dds": "tests/images/fuzz/dds-seeds/*", "ktx": "tests/images/fuzz/ktx-seeds/*", "ktx2": "tests/images/fuzz/ktx2-seeds/*", "jpegls": "tests/images/fuzz/jpegls-seeds/*", "dpx": "tests/images/fuzz/dpx-seeds/*", "cineon": "tests/images/fuzz/cineon-seeds/*", "dicom": "tests/images/fuzz/dicom-seeds/*", "fits": "tests/images/fuzz/fits-seeds/*", "raw": "tests/images/fuzz/raw-seeds/*",
+         "svg": "tests/images/fuzz/svg-seeds/*", "svg-timeline": "tests/images/fuzz/svg-timeline-seeds/*", "trace": "tests/images/fuzz/trace-seeds/*", "geotiff": "tests/images/fuzz/geotiff-seeds/*", "dds": "tests/images/fuzz/dds-seeds/*", "ktx": "tests/images/fuzz/ktx-seeds/*", "ktx2": "tests/images/fuzz/ktx2-seeds/*", "jpegls": "tests/images/fuzz/jpegls-seeds/*", "dpx": "tests/images/fuzz/dpx-seeds/*", "cineon": "tests/images/fuzz/cineon-seeds/*", "dicom": "tests/images/fuzz/dicom-seeds/*", "fits": "tests/images/fuzz/fits-seeds/*", "raw": "tests/images/fuzz/raw-seeds/*", "djvu": "tests/images/fuzz/djvu-seeds/*",
          # One RAW format family at a time: the raw target with that family's seeds.
          "raw-dng": "tests/images/fuzz/raw-seeds/*.dng", "raw-canon": "tests/images/fuzz/raw-seeds/*.cr2 tests/images/fuzz/raw-seeds/*.cr3",
          "raw-nikon": "tests/images/fuzz/raw-seeds/*.nef", "raw-fuji": "tests/images/fuzz/raw-seeds/*.raf", "raw-samsung": "tests/images/fuzz/raw-seeds/*.srw",
@@ -59,6 +59,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "raw-written": "tests/images/fuzz/raw-written-seeds/*",
          "raw-tiff": "tests/images/fuzz/raw-seeds/*.pef tests/images/fuzz/raw-seeds/*.arw tests/images/fuzz/raw-seeds/*.orf tests/images/fuzz/raw-seeds/*.rw2",
          "eps": "tests/images/fuzz/eps-seeds/*",
+         "odg": "tests/images/fuzz/odg-seeds/*", "cdr": "tests/images/fuzz/cdr-seeds/*",
          "wmf": "tests/images/metafiles/synthetic/*.wmf", "emf": "tests/images/metafiles/synthetic/gdi-*.emf",
          "emfplus": "tests/images/fuzz/emfplus-seeds/*",
          # EMF writing, stage E: what loads is written again with EmfCanvas, which must load and draw.
@@ -93,6 +94,7 @@ sharpfuzz /out/Egami.dll
 if [ -f /out/Egami.Drawing.dll ]; then sharpfuzz /out/Egami.Drawing.dll; fi
 if [ -f /out/Egami.Css.dll ]; then sharpfuzz /out/Egami.Css.dll; fi
 if [ -f /out/Egami.Metafiles.dll ]; then sharpfuzz /out/Egami.Metafiles.dll; fi
+if [ -f /out/Egami.VectorFormats.dll ]; then sharpfuzz /out/Egami.VectorFormats.dll; fi
 if [ -f /out/Egami.SystemDrawing.dll ]; then sharpfuzz /out/Egami.SystemDrawing.dll; fi
 if [ -f /out/Egami.Barcodes.dll ]; then sharpfuzz /out/Egami.Barcodes.dll; fi
 if [ -f /out/Egami.Cli.dll ]; then sharpfuzz /out/Egami.Cli.dll; fi

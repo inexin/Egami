@@ -72,8 +72,10 @@ internal sealed partial class HevcCtuSearch
         int shift = HevcForward.QuantShift(qpc, log2, bitDepth);
         long offset = 85L << (shift - 9);
         double errScale = Math.ScaleB(1.0 / ((double)scale * scale), -2 * (15 - bitDepth - log2));
-        int last = Avx2.IsSupported
-            ? QuantizeAvx2(_coefficients, _trialRaster, count, log2, scale, (int)offset, shift, out double saved)
+        int last = Avx512 && count >= 16
+            ? QuantizeAvx512(_coefficients, _trialRaster, count, log2, scale, (int)offset, shift, out double saved)
+            : Avx2.IsSupported
+            ? QuantizeAvx2(_coefficients, _trialRaster, count, log2, scale, (int)offset, shift, out saved)
             : Simd128.IsSupported ? QuantizeNarrow(_coefficients, _trialRaster, count, log2, scale, (int)offset, shift, out saved)
             : QuantizeScalar(_coefficients, _trialRaster, count, log2, scale, offset, shift, out saved);
         if (last < 0)
@@ -159,7 +161,7 @@ internal sealed partial class HevcCtuSearch
     /// <remarks>
     /// Eight coefficients a step: a coefficient's magnitude fits 16 bits and the scale 15, so |c| scale plus the offset fits an int.
     /// </remarks>
-    private static int QuantizeAvx2(int[] coefficients, int[] levels, int count, int log2, int scale, int offset, int shift, out double saved)
+    internal static int QuantizeAvx2(int[] coefficients, int[] levels, int count, int log2, int scale, int offset, int shift, out double saved)
     {
         ushort[] positions = ScanPositions.Of(log2);
         ref int c0 = ref MemoryMarshal.GetArrayDataReference(coefficients);
@@ -194,6 +196,60 @@ internal sealed partial class HevcCtuSearch
         return last;
     }
 
+    /// <summary>Gets whether the 512-bit kernels run here (AVX-512BW).</summary>
+    internal static bool Avx512 => Avx512BW.IsSupported && Vector512.IsHardwareAccelerated;
+
+    /// <inheritdoc cref="QuantizeScalar"/>
+    /// <remarks>
+    /// <see cref="QuantizeAvx2"/> sixteen coefficients a step: the levels in 512-bit vectors, and the errors of each eight in the
+    /// same 256-bit sums and order as there, so <paramref name="saved"/> matches it to the bit.
+    /// </remarks>
+    internal static int QuantizeAvx512(int[] coefficients, int[] levels, int count, int log2, int scale, int offset, int shift, out double saved)
+    {
+        ushort[] positions = ScanPositions.Of(log2);
+        ref int c0 = ref MemoryMarshal.GetArrayDataReference(coefficients);
+        ref int l0 = ref MemoryMarshal.GetArrayDataReference(levels);
+        Vector512<int> scales = Vector512.Create(scale), offsets = Vector512.Create(offset), max = Vector512.Create((int)short.MaxValue);
+        Vector256<double> sum = Vector256<double>.Zero;
+        int last = -1;
+        for (int i = 0; i < count; i += 16)
+        {
+            Vector512<int> exact = Vector512.Abs(Vector512.LoadUnsafe(ref c0, (nuint)i)) * scales;
+            Vector512<int> level = Vector512.Min(Vector512.ShiftRightLogical(exact + offsets, shift), max);
+            level.StoreUnsafe(ref l0, (nuint)i);
+            ulong mask = (~Vector512.Equals(level, Vector512<int>.Zero)).ExtractMostSignificantBits();
+            if (mask == 0)
+            {
+                continue;
+            }
+
+            Vector512<int> recon = Vector512.ShiftLeft(level, shift);
+            if ((mask & 0xFF) != 0)
+            {
+                Vector512<double> r = Avx512F.ConvertToVector512Double(recon.GetLower()), e = Avx512F.ConvertToVector512Double(exact.GetLower());
+                Vector512<double> term = r * ((e + e) - r);
+                sum += term.GetLower() + term.GetUpper();
+            }
+
+            if ((mask >> 8) != 0)
+            {
+                Vector512<double> r = Avx512F.ConvertToVector512Double(recon.GetUpper()), e = Avx512F.ConvertToVector512Double(exact.GetUpper());
+                Vector512<double> term = r * ((e + e) - r);
+                sum += term.GetLower() + term.GetUpper();
+            }
+
+            do
+            {
+                last = Math.Max(last, positions[i + BitOperations.TrailingZeroCount(mask)]);
+                mask &= mask - 1;
+            }
+            while (mask != 0);
+        }
+
+        saved = Vector256.Sum(sum);
+        return last;
+    }
+
     /// <summary>
     /// The residual (source less prediction) of an n by n block into <paramref name="residual"/>, and its sum of squares: the
     /// distortion of leaving it uncoded.
@@ -210,7 +266,20 @@ internal sealed partial class HevcCtuSearch
             ref ushort pp = ref Unsafe.Add(ref pp0, at + (r * stride));
             ref int pr = ref Unsafe.Add(ref pr0, r * n);
             int k = 0;
-            if (n >= 8 && Vector256.IsHardwareAccelerated)
+            if (n >= 16 && Avx512)
+            {
+                Vector512<int> acc = Vector512<int>.Zero;
+                for (; k + 16 <= n; k += 16)
+                {
+                    Vector512<int> d = Avx512F.ConvertToVector512Int32(Vector256.LoadUnsafe(ref ps, (nuint)k))
+                        - Avx512F.ConvertToVector512Int32(Vector256.LoadUnsafe(ref pp, (nuint)k));
+                    d.StoreUnsafe(ref pr, (nuint)k);
+                    acc += d * d;
+                }
+
+                sum += Vector512.Sum(acc);
+            }
+            else if (n >= 8 && Vector256.IsHardwareAccelerated)
             {
                 Vector256<int> acc = Vector256<int>.Zero;
                 for (; k + 8 <= n; k += 8)

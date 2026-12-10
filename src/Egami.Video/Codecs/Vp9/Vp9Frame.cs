@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 
+using Egami.FrameThreads;
+
 namespace Egami.Video.Codecs.Vp9;
 
 /// <summary>
@@ -66,6 +68,12 @@ internal sealed class Vp9Frame<T> : IDisposable
 
     /// <summary>Gets or sets how many reference slots and in-flight decodes hold the frame.</summary>
     public int RefCount { get; set; }
+
+    /// <summary>
+    /// Gets or sets how far the frame is reconstructed when a frame worker decodes it (luma rows that are final, after the loop
+    /// filter; a chroma row is final once the luma rows it covers are), or null when it was decoded on the calling thread.
+    /// </summary>
+    public FrameProgress? Progress { get; set; }
 
     /// <summary>Gets the width a plane's prediction sees (the coded width).</summary>
     public int CropWidth(int plane) => plane == 0 ? Width : (Width + SubsamplingX) >> SubsamplingX;

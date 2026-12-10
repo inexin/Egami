@@ -14,7 +14,7 @@ internal static class FfmpegMode
 {
     /// <summary>The option words ffmpeg mode takes, for help and the documentation.</summary>
     public const string FfmpegOptions =
-        "-i, -f, -y, -n, -ss, -to, -t, -itsoffset, -framerate, -map, -c, -codec, -c:v, -c:a, -c:s, -vcodec, -acodec, -scodec, -an, -vn, -sn, -dn, -r, -s, -frames:v, -vframes, -q:v, -qscale:v, -ar, -ac, -sample_fmt, -metadata, -map_metadata, -map_chapters, -vf, -filter:v, -af, -filter:a, -lavfi, -filter_complex (psnr, ssim, showwavespic, showspectrumpic, and the editing filters), -loop 1 on an image, -segment_time, -segment_times, -update, -progress, -stats, -nostats, -stats_period, -hide_banner, -loglevel, -v, -nostdin, %d patterns and pipe:; filters scale, crop, pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile; subtitles and ass (burn-in, with filename, original_size, fontsdir, charenc, stream_index and force_style); to -f null the detection filters blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats and ebur128; the audio filters " + AudioFilterPlan.NameList + " in -af; the editing filters " + FfmpegEdit.FilterList + ", with enable='between(t,a,b)', rendered as one edit; -f lavfi sources testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc";
+        "-i, -f, -y, -n, -ss, -to, -t, -itsoffset, -framerate, -map, -c, -codec, -c:v, -c:a, -c:s, -vcodec, -acodec, -scodec, -an, -vn, -sn, -dn, -r, -s, -frames:v, -vframes, -q:v, -qscale:v, -ar, -ac, -sample_fmt, -metadata, -map_metadata, -map_chapters, -vf, -filter:v, -af, -filter:a, -lavfi, -filter_complex (psnr, ssim, showwavespic, showspectrumpic, and the editing filters), -loop 1 on an image, -segment_time, -segment_times, -f hls with -hls_time, -hls_list_size, -hls_playlist_type, -hls_flags (delete_segments, single_file, iframes_only, program_date_time, independent_segments), -hls_key_info_file, -hls_enc, -hls_segment_type fmp4 and -master_pl_name, and a ladder with -var_stream_map, -s:v:N and -b:v:N (VP9 or AV1), -update, -progress, -stats, -nostats, -stats_period, -hide_banner, -loglevel, -v, -nostdin, %d patterns and pipe:; filters scale, crop, pad, transpose, hflip, vflip, fps, thumbnail, select (scene), tile; subtitles and ass (burn-in, with filename, original_size, fontsdir, charenc, stream_index and force_style); to -f null the detection filters blackdetect, freezedetect, cropdetect, idet, signalstats, blurdetect, blockdetect, silencedetect, volumedetect, astats and ebur128; the audio filters " + AudioFilterPlan.NameList + " in -af; the editing filters " + FfmpegEdit.FilterList + ", with enable='between(t,a,b)', rendered as one edit; -f lavfi sources testsrc, testsrc2, smptebars, smptehdbars, color, sine, anullsrc and anoisesrc";
 
     /// <summary>The option words ffprobe mode takes.</summary>
     public const string FfprobeOptions =
@@ -133,6 +133,7 @@ internal static class FfmpegMode
             inner.MaxInputs = session.MaxInputs;
             inner.ProgressNote = session.ProgressNote;
             inner.Progress = session.Progress;
+            inner.InheritHls(session);
         });
     }
 

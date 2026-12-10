@@ -18,7 +18,7 @@ namespace Egami.Operations.Filters;
 /// would magnify an 8-bit rounding of a premultiplied color many times; the one rounding keeps the result within a level of the
 /// float path. Every line runs whole from the image's edge, so the result is the same at any thread count.
 /// </summary>
-internal static class ByteBlur
+internal static partial class ByteBlur
 {
     /// <summary>The rows in a band of the horizontal sweep: one per vector lane, two vectors per channel.</summary>
     internal const int Band = 32;
@@ -60,6 +60,13 @@ internal static class ByteBlur
         for (int v = 0; v < height && alpha >= 0 && !deep; v++)
         {
             deep = !Opaque(MemoryMarshal.AsBytes(source.Row(v)), channels, alpha);
+        }
+
+        if (!deep && OpaqueSweeps(source, destination, channels))
+        {
+            ArrayPool<int>.Shared.Return(translucent);
+            RunOpaque(source, destination, x, y, alpha, maxParallelism, cancellationToken);
+            return;
         }
 
         PixelPlane<Gray16>? plane = deep ? PixelPlane.Allocate<Gray16>(width * channels, height, memory) : null;
@@ -115,6 +122,12 @@ internal static class ByteBlur
     /// </summary>
     internal static void Run(PixelPlane<GrayF32> plane, BoxCascade x, BoxCascade y, int maxParallelism, CancellationToken cancellationToken)
     {
+        if (PlaneBlocks(plane))
+        {
+            RunPlaneBlocks(plane, null, x, y, maxParallelism, cancellationToken);
+            return;
+        }
+
         int width = plane.Width, height = plane.Height;
         int bands = (height + PlaneBand - 1) / PlaneBand;
         Chunks.Run(bands, (long)width * height * 4, maxParallelism, (start, end) =>

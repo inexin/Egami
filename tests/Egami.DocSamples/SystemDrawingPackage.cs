@@ -6,6 +6,7 @@ using Egami.SystemDrawing.Drawing2D;
 using Egami.SystemDrawing.Imaging;
 using Egami.SystemDrawing.Imaging.Effects;
 using Egami.SystemDrawing.Interop;
+using Egami.SystemDrawing.Printing;
 using Egami.SystemDrawing.Text;
 
 namespace Egami.DocSamples;
@@ -580,5 +581,118 @@ public class SystemDrawingPackage
 
         Assert.IsType<Raster<Egami.Pixels.Bgra8>>(view);
         Assert.Equal(255, back.GetPixel(15, 15).R);
+    }
+
+    [Fact]
+    public void Printing()
+    {
+        SystemDrawingOptions.Printers.Clear();
+        try
+        {
+            #region printing-printers
+            // At startup: a page writer stands in for Windows' PDF printer. Code that names "Microsoft Print to PDF" prints through
+            // it unchanged, and so does printing to a .pdf file. RasterPages keeps each page as a raster; a PDF writer works the same.
+            Drawing.RasterPages pages = new();
+            SystemDrawingOptions.Printers.AddPdf(job => pages);
+            SystemDrawingOptions.Printers.Default = PrinterRegistry.PdfPrinterName;  // for code that prints to the default printer
+            #endregion
+
+            #region printing-settings
+            // Settings read as on Windows: the PDF printer's paper sizes, sources and resolutions, in hundredths of an inch.
+            PrinterSettings printer = new() { PrinterName = PrinterRegistry.PdfPrinterName };
+            PaperSize a4 = printer.PaperSizes.Cast<PaperSize>().First(p => p.Kind == PaperKind.A4);  // 827 × 1169
+            PageSettings settings = new(printer) { PaperSize = a4, Landscape = true, Margins = new Margins(50, 50, 50, 50) };
+            Rectangle bounds = settings.Bounds;  // 0, 0, 1169, 827
+            PrinterResolution resolution = settings.PrinterResolution;  // 600 × 600
+            int mm = PrinterUnitConvert.Convert(827, PrinterUnit.Display, PrinterUnit.TenthsOfAMillimeter);  // 2101
+            #endregion
+
+            Assert.Equal(new Rectangle(0, 0, 1169, 827), bounds);
+            Assert.Equal((600, 600), (resolution.X, resolution.Y));
+            Assert.Equal(2101, mm);
+            Assert.Equal(PrinterResolutionKind.Custom, resolution.Kind);
+
+            #region printing
+            // The same code as with System.Drawing.Common.
+            using PrintDocument document = new() { DocumentName = "Invoice" };
+            document.PrinterSettings.PrinterName = "Microsoft Print to PDF";
+            int page = 0;
+            document.PrintPage += (sender, e) =>
+            {
+                using Font font = new("Arial", 24);
+                e.Graphics!.DrawString($"Page {page + 1}", font, Brushes.Black, e.MarginBounds.Location);  // in 1/100 inch
+                e.Graphics.DrawRectangle(Egami.SystemDrawing.Pens.Black, e.MarginBounds);
+                e.HasMorePages = ++page < 2;
+            };
+            document.Print();
+            #endregion
+
+            Assert.Equal(2, pages.Pages.Count);
+            Assert.Equal((612, 792), (pages.Pages[0].Width, pages.Pages[0].Height));  // Letter, a pixel per point
+            Assert.True(pages.IsClosed);
+            pages.Dispose();
+
+            #region printing-preview
+            // A preview gives each page as a metafile at the printer's resolution, or as a bitmap at a resolution of your choice.
+            PreviewPrintController preview = new() { UseAntiAlias = true, PreviewResolution = 96 };
+            document.PrintController = preview;
+            page = 0;
+            document.Print();
+            PreviewPageInfo[] previews = preview.GetPreviewPageInfo();
+            Image first = previews[0].Image;  // a Bitmap of 816 × 1056 pixels; PhysicalSize is 850 × 1100 hundredths of an inch
+            #endregion
+
+            Assert.Equal(2, previews.Length);
+            Assert.Equal(new System.Drawing.Size(816, 1056), first.Size);
+            Assert.Equal(new System.Drawing.Size(850, 1100), previews[0].PhysicalSize);
+        }
+        finally
+        {
+            SystemDrawingOptions.Printers.Clear();
+        }
+    }
+
+    [Fact]
+    public void ImagePrinter()
+    {
+        SystemDrawingOptions.Printers.Clear();
+        string folder = Directory.CreateTempSubdirectory("egami-image-printer-").FullName;
+        try
+        {
+            #region image-printer
+            // At startup: Egami's image printer, under its own name and for .png, .jpg, .bmp, .tif and .emf files. Pages are drawn
+            // at 150 DPI here (300 unless set) as System.Drawing draws them on a bitmap, antialiased, on the PDF printer's papers.
+            SystemDrawingOptions.Printers.AddImagePrinter(options: new ImagePrinterOptions { Resolution = 150 });
+
+            using PrintDocument document = new();
+            document.PrinterSettings.PrinterName = PrinterRegistry.ImagePrinterName;
+            document.PrinterSettings.PrintToFile = true;
+            document.PrinterSettings.PrintFileName = Path.Combine(folder, "invoice.png");  // the extension picks the format
+            int page = 0;
+            document.PrintPage += (sender, e) =>
+            {
+                e.Graphics!.FillRectangle(Brushes.SteelBlue, e.MarginBounds.X, e.MarginBounds.Y, e.MarginBounds.Width, 50);
+                e.HasMorePages = ++page < 2;
+            };
+            document.Print();  // invoice-1.png and invoice-2.png, 1275 × 1650 pixels each
+
+            // Black and white in one TIFF (CCITT Group 4), as a fax.
+            SystemDrawingOptions.Printers.AddImagePrinter("Fax", new ImagePrinterOptions { ColorMode = ImageColorMode.BlackAndWhite, Format = ImagePrintFormat.Tiff });
+
+            // The writer on its own: to a file, or to a stream per page, under a printer with capabilities of the app's own.
+            List<MemoryStream> scans = [];
+            SystemDrawingOptions.Printers.Add("Scans", job => new ImagePageWriter(_ => { MemoryStream s = new(); scans.Add(s); return s; }, ImagePrintFormat.Jpeg));
+            SystemDrawingOptions.Printers.Add("Archive", job => new ImagePageWriter(Path.Combine(folder, "archive.tif")));
+            #endregion
+
+            Assert.Equal(["invoice-1.png", "invoice-2.png"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            using Raster first = Raster.Load(Path.Combine(folder, "invoice-1.png"));
+            Assert.Equal((1275, 1650), (first.Width, first.Height));
+        }
+        finally
+        {
+            SystemDrawingOptions.Printers.Clear();
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

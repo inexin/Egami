@@ -28,7 +28,8 @@ intensity_target as `HdrMetadata.MaxContentLightLevel`; converting to sRGB as th
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#cookbook-sdr)]
 
 A jhgm gain map loads into `RasterMetadata.GainMap`, and `ReaderOptions.Hdr` renders HDR from it as for Ultra HDR JPEGs (see the
-[HDR guide](../guides/hdr.md)). Groups decode on several threads (`EgamiContext.MaxParallelism`), and `ReaderOptions.Region` on a still
+[HDR guide](../guides/hdr.md)); a map whose base is the HDR rendition (its base headroom above the alternate's, as libavif and
+Egami write it) applies toward SDR as the headroom drops. Groups decode on several threads (`EgamiContext.MaxParallelism`), and `ReaderOptions.Region` on a still
 decodes only the groups it touches.
 
 `JxlReaderOptions` adds three choices on top of the general reader options:
@@ -97,9 +98,11 @@ orientation. `JxlWriterOptions` follows cjxl's own knobs, so the same numbers gi
 | `AlphaDistance` | 0 | Lossy files: 0 keeps alpha exact, larger values code it lossy |
 | `KeepTransparentColors` | `true` | Lossy files keep the color under fully transparent pixels; `false` gives smaller files |
 | `Progressive` | `false` | Lossy files as cjxl `-p` makes them: a coarse image first that sharpens |
+| `LossyMode` | `Perceptual` | Lossy files: `Perceptual` (VarDCT in XYB), `Rgb` (VarDCT in the image's own colors) or `Modular` (lossy Modular in the image's own colors); see [lossy without XYB](#lossy-without-xyb) |
 | `PhotonNoiseIso` | `null` | Film-like noise the decoder adds, as cjxl's `--photon_noise_iso` |
 | `FirstFrameOnly` | `false` | Writes only the first frame of a multi-frame raster, as a still |
 | `ExtraChannels` | `null` | Extra channels to write beside the pixels: depth, masks, thermal data, spot colors |
+| `GainMap` | `null` | An HDR raster with a gain map to its BT.2390 SDR rendition, in a jhgm box (see [HDR images](../guides/hdr.md)) |
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save)]
 
@@ -124,6 +127,12 @@ entropy coding; effort 10 also tries every 32 × 32 block position and, from dis
 efforts cost several times effort 7, as cjxl's do. Large images are coded in 2048-pixel chunks, as cjxl does, so memory stays
 bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which code the whole image at once.
 
+From effort 8 the encoder also looks for thin curves, such as the strokes of line art, sketches and wires against the sky, and
+codes them as JPEG XL splines: a curve through a few control points with its color and width along it, which the decoder
+draws over the image. The curves are taken out of the image before the rest is coded, and kept only when the blocks they
+cross save more than the splines cost, so photos, where they rarely pay, come out as before. Line art and sketches come out
+7 to 32 % smaller at the same Butteraugli distance. libjxl's encoder writes no splines; every JPEG XL decoder draws them.
+
 A JPEG source is better recompressed than re-encoded: [recompressing](#recompressed-jpegs) keeps its pixels exactly and the
 original file recoverable, where lossy encoding its decoded pixels loses detail a second time.
 
@@ -137,6 +146,37 @@ encoder replace it, as libjxl does by default, for a smaller file.
 A frame of more than eight groups (256-pixel squares) is coded group by group at lossless efforts 2, 8 and 9, each group with
 its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way), and
 then without patches, as with libjxl; effort 10 always codes the whole frame at once.
+
+### Lossy without XYB
+
+`Perceptual`, the default, codes in XYB and tunes everything for the eye: errors go where Butteraugli says they show least.
+That suits photos, but not data whose values matter as numbers, such as scientific, medical or print images, or images
+compared by PSNR. `LossyMode` picks one of two other ways, both coding the samples in the image's own color space, with its
+ICC profile kept as it is, gray as gray and CMYK with its black as an extra channel:
+
+- `Rgb` writes VarDCT without XYB and without a color transform, tuned for the mean squared error as cjxl's
+  `--disable_perceptual_optimizations` is: flat quantization, no Gaborish or edge-preserving filter, and quantization weights
+  that grow with the block size. It reads floating-point rasters too. It is not written progressive.
+- `Modular` writes lossy Modular, as cjxl `-m 1` does: a YCoCg color transform, the squeeze transform and quantized residuals,
+  with the context tree learned from effort 4. Its files are always progressive: a partial file shows the image at lower
+  resolution. It codes integer samples, 8 or 16 bits, so floating-point rasters are refused.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save-lossy-rgb)]
+
+`Distance` and `Quality` mean what they do for `Perceptual`, but the files of the three modes differ in size at one distance;
+compare them by the measure you care about. Both modes write still images only (an animation throws
+`NotSupportedException`; set `FirstFrameOnly` for its first frame) and read the whole raster at once rather than row by row.
+
+### Gain maps
+
+A raster loaded from a file with a gain map keeps it, and saving as JPEG XL writes it back in a jhgm box, as libjxl's
+`JxlGainMapBundle` holds it (the map as a lossless codestream). `GainMap` makes one for an HDR raster: the raster stays the
+base image, written as it would be without the option, and the map takes it down to its BT.2390 tone map for SDR displays, the
+SDR rendition's color encoding written beside it. It needs the whole raster, so a streamed encode throws
+`NotSupportedException`; `StripMetadata` leaves the map out. libjxl 0.12.0's `JxlGainMapReadBundle` reads every bundle Egami
+writes, and djxl decodes the files (egami-compare's JPEG XL gain map gate).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write-jxl)]
 
 ### Animations
 

@@ -21,6 +21,7 @@
       "hasMetadata": true,
       "estimatedBytes": 3072,
       "streams": true,
+      "geo": null,
       "metadata": {
         "blocks": [
           "exif"

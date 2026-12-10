@@ -53,6 +53,89 @@ public class VideoH264
     }
 
     [Fact]
+    public void LowDelay()
+    {
+        using SampleFiles files = new();
+        MediaContext context = MediaContext.Default.WithH264();
+        using FileStream input = File.OpenRead("h264.mp4");
+        using IDemuxer demuxer = Mp4Format.Instance.OpenDemuxer(input, context, leaveOpen: true);
+        int sent = 0, received = 0;
+
+        #region low-delay
+        // Frame threads decode several frames at once, so a frame comes out a few packets after it was sent. LowDelay decodes
+        // each frame before Send returns (B-frames still wait for the frames shown before them), for real-time playback.
+        VideoDecoderOptions options = new() { LowDelay = true };
+        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, options, context);
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                decoder.Send(packet);
+            }
+
+            sent++;
+            while (decoder.TryReceive(out YuvVideoFrame? frame))
+            {
+                using (frame)
+                {
+                    received++;
+                }
+            }
+        }
+
+        decoder.Flush();
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            frame.Dispose();
+            received++;
+        }
+        #endregion
+
+        Assert.True(sent > 0 && received > 0);
+    }
+
+    [Fact]
+    public void MaxFramesInFlight()
+    {
+        using SampleFiles files = new();
+        MediaContext context = MediaContext.Default.WithH264();
+        using FileStream input = File.OpenRead("h264.mp4");
+        using IDemuxer demuxer = Mp4Format.Instance.OpenDemuxer(input, context, leaveOpen: true);
+        int received = 0;
+
+        #region max-frames-in-flight
+        // Frame threads decode up to 16 frames at once by default, which can take about 1 GB at 1080p. Four at most bound the
+        // memory; the frames are the same.
+        VideoDecoderOptions options = new() { MaxFramesInFlight = 4 };
+        using IVideoDecoder decoder = VideoCodecs.CreateDecoder(demuxer.Info.VideoTrack!, options, context);
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            using (packet)
+            {
+                decoder.Send(packet);
+            }
+
+            while (decoder.TryReceive(out YuvVideoFrame? frame))
+            {
+                using (frame)
+                {
+                    received++;
+                }
+            }
+        }
+
+        decoder.Flush();
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            frame.Dispose();
+            received++;
+        }
+        #endregion
+
+        Assert.True(received > 0);
+    }
+
+    [Fact]
     public void Fields()
     {
         using SampleFiles files = new();

@@ -80,6 +80,49 @@ public class Unicode
     }
 
     [Fact]
+    public void Sentences()
+    {
+        #region sentences
+        // Each sentence keeps its closing punctuation and the spaces after it. "e.g." does not end one, because a lowercase letter
+        // follows; the default rules know no abbreviations otherwise.
+        string text = "It works. Really? Yes, e.g. here. \"Done.\" The end";
+        var sentences = new List<string>();
+        foreach (TextSegment sentence in TextSegmenter.Sentences(text))
+        {
+            sentences.Add(text.Substring(sentence.Start, sentence.Length));
+        }
+
+        bool between = TextSegmenter.IsSentenceBoundary(text, 10); // true: "Really?" starts there
+        #endregion
+
+        Assert.Equal(["It works. ", "Really? ", "Yes, e.g. here. ", "\"Done.\" ", "The end"], sentences);
+        Assert.True(between);
+    }
+
+    [Fact]
+    public void SentenceAbbreviationLists()
+    {
+        #region sentence-abbreviations
+        // CLDR's list for a language keeps "Mr." and "z. B." from ending a sentence; a region falls back to its language.
+        SentenceAbbreviations english = SentenceAbbreviations.ForLanguage("en-GB");
+        string text = "Mr. Smith arrived. He left.";
+        var sentences = new List<string>();
+        foreach (TextSegment sentence in TextSegmenter.Sentences(text, english))
+        {
+            sentences.Add(text.Substring(sentence.Start, sentence.Length)); // "Mr. Smith arrived. ", "He left."
+        }
+
+        // A list of your own, or a language's list with more entries.
+        SentenceAbbreviations legal = SentenceAbbreviations.ForLanguage("en").With(["Art.", "Para."]);
+        bool kept = TextSegmenter.IsSentenceBoundary("See Art. Five.", 9, legal); // false: "Art." is listed
+        #endregion
+
+        Assert.Equal(["Mr. Smith arrived. ", "He left."], sentences);
+        Assert.False(kept);
+        Assert.True(TextSegmenter.IsSentenceBoundary("See Art. Five.", 9));
+    }
+
+    [Fact]
     public void DictionaryWords()
     {
         #region dictionary-words

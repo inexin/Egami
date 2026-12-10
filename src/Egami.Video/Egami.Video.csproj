@@ -4,7 +4,7 @@
     <RootNamespace>Egami.Video</RootNamespace>
     <PackageId>Egami.Video</PackageId>
     <Version>$(EgamiVideoVersion)</Version>
-    <Description>A fully managed, MIT-licensed video and audio library for .NET built on Egami: frames, packets and samples; MP4, Matroska/WebM, AVI, Ogg, IVF, WAV, FLAC, MP3, AIFF and CAF files; AV1, VP9 and VP8 decode and encode, Motion JPEG, Opus, Vorbis, FLAC, MP3, AC-3, AAC LC and ALAC; subtitles, smart cut and scene detection.</Description>
+    <Description>A fully managed, MIT-licensed video and audio library for .NET built on Egami: frames, packets and samples; MP4, Matroska/WebM, AVI, Ogg, IVF, WAV, FLAC, MP3, AIFF and CAF files, and reading MPEG-TS; AV1, VP9 and VP8 decode and encode, Motion JPEG, Opus, Vorbis, FLAC, MP3, AC-3, AAC LC and ALAC; subtitles, smart cut and scene detection.</Description>
     <PackageTags>$(EgamiPackageTags);video;audio;mp4;webm;matroska;vp8;vp9;av1;opus;mp3;flac;aac</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
@@ -31,10 +31,21 @@
     <PackageReference Include="Egami" VersionOverride="1.4.0" />
   </ItemGroup>
 
+  <!-- Code that needs Egami newer than the release (VP8 frame threads) is left out of that build. -->
+  <PropertyGroup Condition="'$(UseReleasedDependencies)' == 'true'">
+    <DefineConstants>$(DefineConstants);EGAMI_RELEASED_DEPENDENCIES</DefineConstants>
+  </PropertyGroup>
+
   <!-- The 128-bit SIMD helper the codec kernels share with Egami (roadmap 2.4.13), compiled in as internal source; Egami.Video.H264
        and Egami.Video.Hevc use this copy through InternalsVisibleTo. -->
   <ItemGroup>
     <Compile Include="..\Shared\Simd\*.cs" Link="Shared\Simd\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The frame threads the video decoders share (V10): VP9's, and Egami.Video.H264's and Egami.Video.Hevc's through
+       InternalsVisibleTo, so the three use one copy. Compiled in as internal source. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\FrameThreads\*.cs" Link="Shared\FrameThreads\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -45,6 +56,11 @@
     <InternalsVisibleTo Include="Egami.Video.H264" />
     <!-- So does the HEVC encoder (HEVC encoder design, Q1). -->
     <InternalsVisibleTo Include="Egami.Video.Hevc" />
+  </ItemGroup>
+
+  <!-- The span helpers every traced package shares (docs/articles/diagnostics.md#tracing), compiled in as internal source. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Tracing\*.cs" Link="Shared\Tracing\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

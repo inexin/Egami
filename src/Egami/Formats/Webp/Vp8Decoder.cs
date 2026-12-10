@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
+using Egami.FrameThreads;
+
 namespace Egami.Formats.Webp;
 
 /// <summary>
@@ -102,11 +104,42 @@ internal sealed partial class Vp8Decoder : IDisposable
     private Snapshot? _snapshot;
     private bool _disposed;
 
-    private Vp8Decoder(byte[] data, int offset, int length, Vp8StreamState state, Vp8FrameHeader header, Vp8VideoDecoder? video)
+    // A video frame's target buffer, its macroblock modes, its references (by reference number, 1 last to 3 alternate) and the
+    // coefficient probabilities its tokens read: the stream state's, or with frame threads a copy taken once the header is read.
+    private Vp8FrameBuffer _target = null!;
+    private Vp8ModeInfo _modeInfo = null!;
+    private readonly Vp8FrameBuffer?[] _references = new Vp8FrameBuffer?[4];
+    private byte[] _coefficients;
+    private byte[]? _coefficientCopy;
+
+    // What the modes read: the stream state's, or with frame threads copies taken once the header is read; the segment map they
+    // read or write, and with frame threads the progress of the earlier frame whose modes write the map this one reads.
+    private byte[] _segmentProbabilities;
+    private byte[] _yModeProbabilities;
+    private byte[] _uvModeProbabilities;
+    private byte[] _mvProbabilities;
+    private bool[] _signBias;
+    private byte[]? _segmentMap;
+    private Vp8ModeProbabilities? _modeCopy;
+    private FrameProgress? _segmentWait;
+    private FrameProgress? _modeProgress;
+
+    // With frame threads, the buffer libvpx would decode this frame into (what it held is kept where libvpx predicts nothing).
+    private Vp8FrameBuffer? _prior;
+
+    private Vp8Decoder(byte[] data, int offset, int length, Vp8StreamState state, Vp8FrameHeader header, Vp8VideoDecoder? video, Vp8FrameBuffer? target = null, Vp8ModeInfo? modes = null)
     {
         _data = data;
         _state = state;
         _video = video;
+        _coefficients = state.CoefficientProbabilities;
+        _segmentProbabilities = state.SegmentProbabilities;
+        _yModeProbabilities = state.YModeProbabilities;
+        _uvModeProbabilities = state.UvModeProbabilities;
+        _mvProbabilities = state.MvProbabilities;
+        _signBias = state.SignBias;
+        _target = target!;
+        _modeInfo = modes!;
         Width = header.Width;
         Height = header.Height;
         MbWidth = (Width + 15) >> 4;
@@ -148,8 +181,10 @@ internal sealed partial class Vp8Decoder : IDisposable
     /// Starts the next video frame of the same size in this decoder, which keeps its arrays from frame to frame: a video decodes
     /// with no allocation after its first key frame.
     /// </summary>
-    internal void Restart(byte[] data, int offset, int length, Vp8FrameHeader header)
+    internal void Restart(byte[] data, int offset, int length, Vp8FrameHeader header, Vp8FrameBuffer target, Vp8ModeInfo modes)
     {
+        _target = target;
+        _modeInfo = modes;
         Array.Clear(_modesAbove);
         Array.Clear(_nzAbove);
         Begin(data, offset, length, header);
@@ -160,6 +195,15 @@ internal sealed partial class Vp8Decoder : IDisposable
     {
         Vp8StreamState state = _state;
         Vp8VideoDecoder? video = _video;
+        _coefficients = state.CoefficientProbabilities;
+        _segmentProbabilities = state.SegmentProbabilities;
+        _yModeProbabilities = state.YModeProbabilities;
+        _uvModeProbabilities = state.UvModeProbabilities;
+        _mvProbabilities = state.MvProbabilities;
+        _signBias = state.SignBias;
+        _segmentMap = state.SegmentMap;
+        _segmentWait = null;
+        _modeProgress = null;
         _data = data;
         Header = header;
         _updateMap = false;
@@ -301,7 +345,7 @@ internal sealed partial class Vp8Decoder : IDisposable
 
         if (video is not null)
         {
-            Vp8FrameBuffer target = video.Target!;
+            Vp8FrameBuffer target = _target;
             _strideY = target.StrideY;
             _strideC = target.StrideC;
             unsafe
@@ -486,9 +530,90 @@ internal sealed partial class Vp8Decoder : IDisposable
         return new Vp8Decoder(data, offset, length, state ?? new Vp8StreamState(), header, null);
     }
 
-    /// <summary>Starts decoding a video frame into <paramref name="video"/>'s target buffer, predicting from its references.</summary>
-    internal static Vp8Decoder CreateVideo(byte[] data, int offset, int length, Vp8FrameHeader header, Vp8VideoDecoder video) =>
-        new(data, offset, length, video.State, header, video);
+    /// <summary>
+    /// Starts decoding a video frame of <paramref name="video"/>'s stream into <paramref name="target"/>, its modes into
+    /// <paramref name="modes"/>; <see cref="UseReferences"/> then says what it predicts from.
+    /// </summary>
+    internal static Vp8Decoder CreateVideo(byte[] data, int offset, int length, Vp8FrameHeader header, Vp8VideoDecoder video, Vp8FrameBuffer target, Vp8ModeInfo modes) =>
+        new(data, offset, length, video.State, header, video, target, modes);
+
+    /// <summary>
+    /// Sets the frames a video frame predicts from: the last, golden and alternate references, and with frame threads
+    /// <paramref name="prior"/>, what libvpx's buffer for the frame held (its chroma stays where libvpx predicts none).
+    /// </summary>
+    internal void UseReferences(Vp8FrameBuffer last, Vp8FrameBuffer golden, Vp8FrameBuffer alternate, Vp8FrameBuffer? prior = null)
+    {
+        _references[1] = last;
+        _references[2] = golden;
+        _references[3] = alternate;
+        _prior = prior;
+    }
+
+    /// <summary>
+    /// Copies the coefficient probabilities the frame's tokens read out of the stream state, which the next frame's header changes
+    /// while this frame decodes on a frame worker.
+    /// </summary>
+    internal void KeepCoefficientProbabilities()
+    {
+        _coefficientCopy ??= new byte[_state.CoefficientProbabilities.Length];
+        _state.CoefficientProbabilities.CopyTo(_coefficientCopy, 0);
+        _coefficients = _coefficientCopy;
+    }
+
+    /// <summary>
+    /// Copies what the frame's modes read out of the stream state (the mode, vector and segment probabilities and the sign
+    /// biases), which the next frame's header changes while this frame's modes are read on a frame worker.
+    /// </summary>
+    internal void KeepModeProbabilities()
+    {
+        Vp8StreamState state = _state;
+        _modeCopy ??= new Vp8ModeProbabilities(state);
+        Vp8ModeProbabilities copy = _modeCopy;
+        state.SegmentProbabilities.CopyTo(copy.Segment, 0);
+        state.YModeProbabilities.CopyTo(copy.YMode, 0);
+        state.UvModeProbabilities.CopyTo(copy.UvMode, 0);
+        state.MvProbabilities.CopyTo(copy.Mv, 0);
+        state.SignBias.CopyTo(copy.SignBias, 0);
+        _segmentProbabilities = copy.Segment;
+        _yModeProbabilities = copy.YMode;
+        _uvModeProbabilities = copy.UvMode;
+        _mvProbabilities = copy.Mv;
+        _signBias = copy.SignBias;
+    }
+
+    /// <summary>A frame's own copy of the stream state's mode probabilities and sign biases.</summary>
+    private sealed class Vp8ModeProbabilities(Vp8StreamState state)
+    {
+        internal byte[] Segment { get; } = new byte[state.SegmentProbabilities.Length];
+
+        internal byte[] YMode { get; } = new byte[state.YModeProbabilities.Length];
+
+        internal byte[] UvMode { get; } = new byte[state.UvModeProbabilities.Length];
+
+        internal byte[] Mv { get; } = new byte[state.MvProbabilities.Length];
+
+        internal bool[] SignBias { get; } = new bool[state.SignBias.Length];
+    }
+
+    /// <summary>Gets whether the frame's modes write the segment map (a key frame, or a frame that updates it) rather than read it.</summary>
+    internal bool WritesSegmentMap => _updateMap || Header.KeyFrame;
+
+    /// <summary>
+    /// Sets, with frame threads, the segment map the frame's modes read or write and the progress of the earlier frame whose modes
+    /// write the map this one reads (null when that frame's modes are read), and the progress this frame's modes publish.
+    /// </summary>
+    internal void UseSegmentMap(byte[] map, FrameProgress? wait, FrameProgress? modes)
+    {
+        _segmentMap = map;
+        _segmentWait = wait;
+        _modeProgress = modes;
+    }
+
+    /// <summary>Gets the buffer the frame decodes into.</summary>
+    internal Vp8FrameBuffer Target => _target;
+
+    /// <summary>Gets the frame's macroblock modes.</summary>
+    internal Vp8ModeInfo ModeInfo => _modeInfo;
 
     /// <summary>
     /// Decodes a video frame into the target buffer: every macroblock's modes first (they share one partition), then the rows,
@@ -498,26 +623,70 @@ internal sealed partial class Vp8Decoder : IDisposable
     /// </summary>
     internal void DecodeFrame(Vp8Planes? reconstruction = null, bool[]? zero = null)
     {
-        Vp8VideoDecoder video = _video!;
-        _macroblocks ??= new Macroblock[MbWidth * MbHeight];
-        Damaged ??= new bool[MbWidth * MbHeight];
-        DamagedCount = 0;
+        ParseFrameModes();
+        DecodeRows(reconstruction, zero);
+    }
+
+    /// <summary>Reads every macroblock's modes from the first partition, noting those that run past its end in <see cref="Damaged"/>.</summary>
+    internal void ParseFrameModes()
+    {
+        StartModes();
         Vp8StageTimes.Lap(Vp8Stage.Setup);
         for (int mby = 0; mby < MbHeight; mby++)
         {
-            Array.Clear(_modesLeft);
-            for (int mbx = 0; mbx < MbWidth; mbx++)
-            {
-                _macroblocks[(mby * MbWidth) + mbx] = ParseModes(mbx, mby);
-
-                // Modes read past the end of the frame: this macroblock's and every later one's are made up.
-                bool past = _modes.PastEnd;
-                Damaged[(mby * MbWidth) + mbx] = past;
-                DamagedCount += past ? 1 : 0;
-            }
+            ParseModeRow(mby);
         }
 
         Vp8StageTimes.Lap(Vp8Stage.Modes);
+    }
+
+    private void StartModes()
+    {
+        _macroblocks ??= new Macroblock[MbWidth * MbHeight];
+        Damaged ??= new bool[MbWidth * MbHeight];
+        DamagedCount = 0;
+    }
+
+    /// <summary>Reads a macroblock row's modes, with frame threads once the frame that writes the segment map has read that row.</summary>
+    private void ParseModeRow(int mby)
+    {
+        _segmentWait?.Wait(0, mby + 1);
+        Array.Clear(_modesLeft);
+        for (int mbx = 0; mbx < MbWidth; mbx++)
+        {
+            _macroblocks![(mby * MbWidth) + mbx] = ParseModes(mbx, mby);
+
+            // Modes read past the end of the frame: this macroblock's and every later one's are made up.
+            bool past = _modes.PastEnd;
+            Damaged![(mby * MbWidth) + mbx] = past;
+            DamagedCount += past ? 1 : 0;
+        }
+
+        _modeProgress?.Publish(0, mby + 1);
+    }
+
+    /// <summary>
+    /// Gets how many threads the frame's rows decode on in a wavefront: a power of two no more than the token partitions (rows
+    /// that share a partition go in order, so each thread takes every n-th row), the macroblock rows and the stream's threads.
+    /// </summary>
+    internal int WavefrontWorkers
+    {
+        get
+        {
+            int workers = 1;
+            while (workers * 2 <= Math.Min(Math.Min(_video!.Threads, Partitions), MbHeight))
+            {
+                workers *= 2;
+            }
+
+            return workers;
+        }
+    }
+
+    /// <summary>Decodes the rows of a video frame whose modes <see cref="ParseFrameModes"/> read, as <see cref="DecodeFrame"/> says.</summary>
+    internal void DecodeRows(Vp8Planes? reconstruction = null, bool[]? zero = null)
+    {
+        Vp8VideoDecoder video = _video!;
         if (reconstruction is not null)
         {
             FilterReconstruction(reconstruction, zero!);
@@ -530,11 +699,7 @@ internal sealed partial class Vp8Decoder : IDisposable
         // partitions.
         // Set every frame: the decoder lives from frame to frame, and the token partitions, so the workers, may change.
         _main.DeferFilter = false;
-        int workers = 1;
-        while (workers * 2 <= Math.Min(Math.Min(video.Threads, Partitions), MbHeight))
-        {
-            workers *= 2;
-        }
+        int workers = WavefrontWorkers;
 
         if (workers == 1)
         {
@@ -576,6 +741,31 @@ internal sealed partial class Vp8Decoder : IDisposable
 
         NextMbRow = MbHeight;
         RowsDone = Height;
+    }
+
+    /// <summary>
+    /// Decodes the rows of a video frame on a frame worker, one after another as on one thread, and after each makes the row
+    /// above it final in <paramref name="progress"/>, its borders filled, for the frames that predict from it. Returns how many
+    /// rows are final: none more once a macroblock is damaged, as concealment changes damaged macroblocks when the frame is whole.
+    /// </summary>
+    internal int DecodeRowsInOrder(FrameProgress progress)
+    {
+        _main.DeferFilter = true;
+        StartModes();
+        int final = 0;
+        for (int mby = 0; mby < MbHeight; mby++)
+        {
+            ParseModeRow(mby);
+            DecodeVideoRow(mby, _main, null);
+            if (mby > 0 && final == mby - 1 && DamagedCount == 0)
+            {
+                _target.ExtendRows(mby - 1, mby);
+                final = mby;
+                progress.Publish(0, final);
+            }
+        }
+
+        return final;
     }
 
     private string FormatName => _video is null ? WebpFormat.Info.Name : Vp8VideoDecoder.FormatName;
@@ -799,15 +989,15 @@ internal sealed partial class Vp8Decoder : IDisposable
     private void DecodeVideoRow(int mby, Row c, int[]? progress)
     {
         ref Vp8BoolDecoder tokens = ref _partitions[mby & _partitionMask];
-        c.RowY = _video!.Target!.OriginY + (mby * 16 * _strideY);
-        c.RowC = _video.Target.OriginC + (mby * 8 * _strideC);
+        c.RowY = _target.OriginY + (mby * 16 * _strideY);
+        c.RowC = _target.OriginC + (mby * 8 * _strideC);
         StartRow(mby, c);
         int first = mby * MbWidth;
         for (int mbx = 0; mbx < MbWidth; mbx++)
         {
             if (progress is not null && mby > 0)
             {
-                _video.WaitFor(progress, mby - 1, Math.Min(mbx + 2, MbWidth));
+                _video!.WaitFor(progress, mby - 1, Math.Min(mbx + 2, MbWidth));
             }
 
             DecodeMacroblock(mbx, mby, _macroblocks![first + mbx], c, ref tokens);
@@ -844,7 +1034,7 @@ internal sealed partial class Vp8Decoder : IDisposable
     private void FilterReconstruction(Vp8Planes recon, bool[] zero)
     {
         Vp8VideoDecoder video = _video!;
-        Vp8FrameBuffer target = video.Target!;
+        Vp8FrameBuffer target = _target;
         int width = MbWidth * 16, rows = MbHeight * 16;
         for (int y = 0; y < rows; y++)
         {
@@ -857,7 +1047,7 @@ internal sealed partial class Vp8Decoder : IDisposable
             recon.V.AsSpan(y * recon.ChromaStride, width / 2).CopyTo(target.V.Slice(target.OriginC + (y * target.StrideC), width / 2));
         }
 
-        Vp8ModeInfo modes = video.Modes;
+        Vp8ModeInfo modes = _modeInfo;
         for (int mby = 0; mby < MbHeight; mby++)
         {
             for (int mbx = 0; mbx < MbWidth; mbx++)
@@ -912,14 +1102,14 @@ internal sealed partial class Vp8Decoder : IDisposable
     /// <summary>Filters one macroblock row of the target buffer, as <see cref="DecodeMacroblock"/> notes each macroblock's filter.</summary>
     private void FilterRow(int mby, Row c, int[]? progress)
     {
-        Vp8ModeInfo modes = _video!.Modes;
-        c.RowY = _video.Target!.OriginY + (mby * 16 * _strideY);
-        c.RowC = _video.Target.OriginC + (mby * 8 * _strideC);
+        Vp8ModeInfo modes = _modeInfo;
+        c.RowY = _target.OriginY + (mby * 16 * _strideY);
+        c.RowC = _target.OriginC + (mby * 8 * _strideC);
         for (int mbx = 0; mbx < MbWidth; mbx++)
         {
             if (progress is not null && mby > 0)
             {
-                _video.WaitFor(progress, mby - 1, Math.Min(mbx + 2, MbWidth));
+                _video!.WaitFor(progress, mby - 1, Math.Min(mbx + 2, MbWidth));
             }
 
             Macroblock mb = _macroblocks![(mby * MbWidth) + mbx];
@@ -1001,7 +1191,7 @@ internal sealed partial class Vp8Decoder : IDisposable
             // libvpx marks a macroblock whose blocks are all empty as skipped; its loop filter then leaves the inner edges of
             // 16 × 16 macroblocks alone.
             bool skipped = mb.Skip || !anyTokens;
-            _video.Modes.Skip[_video.Modes.Index(mbx, mby)] = (byte)(skipped ? 1 : 0);
+            _modeInfo.Skip[_modeInfo.Index(mbx, mby)] = (byte)(skipped ? 1 : 0);
             if (_filterType > 0)
             {
                 int modeIndex = mb.Reference == 0 ? (mb.Intra4x4 ? 0 : 1) : mb.Mode == Vp8ModeInfo.Zero ? 1 : mb.Mode == Vp8ModeInfo.Split ? 3 : 2;
@@ -1024,11 +1214,11 @@ internal sealed partial class Vp8Decoder : IDisposable
         int segment = 0;
         if (_updateMap)
         {
-            ReadOnlySpan<byte> p = _state.SegmentProbabilities;
+            ReadOnlySpan<byte> p = _segmentProbabilities;
             segment = br.GetBit(p[0]) == 0 ? br.GetBit(p[1]) : 2 + br.GetBit(p[2]);
         }
 
-        if (_state.SegmentMap is byte[] map)
+        if (_segmentMap is byte[] map)
         {
             // The map lasts from frame to frame while frames do not update it; a key frame without an update resets it.
             int at = (mby * MbWidth) + mbx;
@@ -1196,7 +1386,7 @@ internal sealed partial class Vp8Decoder : IDisposable
     {
         // The bit state lives in locals for the whole block: this loop is where most of a lossy decode's time goes.
         br.Take(out ulong value, out int bits, out uint range);
-        ref byte probs = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_state.CoefficientProbabilities), type * 8 * 3 * 11);
+        ref byte probs = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_coefficients), type * 8 * 3 * 11);
         ref byte bands = ref MemoryMarshal.GetReference(BandOffsets);
         ref byte zigzag = ref MemoryMarshal.GetReference(Zigzag);
         _ = output[15];
@@ -1373,7 +1563,7 @@ internal sealed partial class Vp8Decoder : IDisposable
                 topRight.CopyTo(wy.Slice(Y0 + (((k * 4) - 1) * S) + 16, 4));
             }
 
-            ReadOnlySpan<byte> subModes = _video is null ? _subModes : _video.Modes.SubModes.AsSpan(_video.Modes.Index(mbx, mby) * 16, 16);
+            ReadOnlySpan<byte> subModes = _video is null ? _subModes : _modeInfo.SubModes.AsSpan(_modeInfo.Index(mbx, mby) * 16, 16);
             for (int n = 0; n < 16; n++)
             {
                 int at = Y0 + ((n >> 2) * 4 * S) + ((n & 3) * 4);

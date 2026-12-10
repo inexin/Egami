@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 using Egami.Pixels;
 
@@ -47,42 +48,7 @@ internal static class ShadowBytes
                         cancellationToken.ThrowIfCancellationRequested();
                     }
 
-                    // Plane row j takes image row j − iy with weight 1 − fy and row j − iy − 1 with weight fy; a moved row is
-                    // reused as the next plane row's upper one.
-                    Span<float> row = MemoryMarshal.Cast<GrayF32, float>(plane.Row(j));
-                    int y0 = j - iy;
-                    bool hasUpper = y0 - 1 >= 0 && y0 - 1 < height, hasLower = y0 >= 0 && y0 < height;
-                    if (!hasUpper && !hasLower)
-                    {
-                        row.Clear();
-                        continue;
-                    }
-
-                    if (hasUpper && upperRow != y0 - 1)
-                    {
-                        if (lowerRow == y0 - 1)
-                        {
-                            Span<float> swap = upper;
-                            upper = lower;
-                            lower = swap;
-                            (upperRow, lowerRow) = (lowerRow, upperRow);
-                        }
-                        else
-                        {
-                            Moved(source, y0 - 1, fx, at, upper);
-                            upperRow = y0 - 1;
-                        }
-                    }
-
-                    if (hasLower && lowerRow != y0)
-                    {
-                        Moved(source, y0, fx, at, lower);
-                        lowerRow = y0;
-                    }
-
-                    row[..ix].Clear();
-                    row[(ix + width + 1)..].Clear();
-                    Mix(hasLower ? lower : default, hasUpper ? upper : default, 1 - fy, fy, row.Slice(ix, width + 1));
+                    FillRow(source, j, ix, iy, fx, fy, at, MemoryMarshal.Cast<GrayF32, float>(plane.Row(j)), ref upper, ref lower, ref upperRow, ref lowerRow);
                 }
             }
             finally
@@ -90,6 +56,53 @@ internal static class ShadowBytes
                 ArrayPool<float>.Shared.Return(buffer);
             }
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Writes plane row <paramref name="j"/> of <see cref="Fill"/>: image row j − iy with weight 1 − fy and row j − iy − 1 with
+    /// weight fy, each moved by the fraction fx; a moved row is kept in <paramref name="upper"/> or <paramref name="lower"/> for
+    /// the next plane row.
+    /// </summary>
+    private static void FillRow<TPixel>(PixelPlane<TPixel> source, int j, int ix, int iy, float fx, float fy, int at, Span<float> row, ref Span<float> upper, ref Span<float> lower, ref int upperRow, ref int lowerRow)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        int width = source.Width, height = source.Height;
+
+        // Plane row j takes image row j − iy with weight 1 − fy and row j − iy − 1 with weight fy; a moved row is
+        // reused as the next plane row's upper one.
+        int y0 = j - iy;
+        bool hasUpper = y0 - 1 >= 0 && y0 - 1 < height, hasLower = y0 >= 0 && y0 < height;
+        if (!hasUpper && !hasLower)
+        {
+            row.Clear();
+            return;
+        }
+
+        if (hasUpper && upperRow != y0 - 1)
+        {
+            if (lowerRow == y0 - 1)
+            {
+                Span<float> swap = upper;
+                upper = lower;
+                lower = swap;
+                (upperRow, lowerRow) = (lowerRow, upperRow);
+            }
+            else
+            {
+                Moved(source, y0 - 1, fx, at, upper);
+                upperRow = y0 - 1;
+            }
+        }
+
+        if (hasLower && lowerRow != y0)
+        {
+            Moved(source, y0, fx, at, lower);
+            lowerRow = y0;
+        }
+
+        row[..ix].Clear();
+        row[(ix + width + 1)..].Clear();
+        Mix(hasLower ? lower : default, hasUpper ? upper : default, 1 - fy, fy, row.Slice(ix, width + 1));
     }
 
     /// <summary>Writes <paramref name="a"/> × <paramref name="lower"/> + <paramref name="b"/> × <paramref name="upper"/>, either row empty for zeros.</summary>
@@ -157,7 +170,24 @@ internal static class ShadowBytes
         ReadOnlySpan<uint> pixels = MemoryMarshal.Cast<TPixel, uint>(source.Row(y));
         int width = pixels.Length, i = 0;
         float keep = 1 - fx;
-        if (Vector256.IsHardwareAccelerated)
+        if (Avx2.IsSupported)
+        {
+            Vector256<uint> low = Vector256.Create(0xFFu);
+            Vector256<float> unit = Vector256.Create(1f / 255), vk = Vector256.Create(keep), vf = Vector256.Create(fx);
+            Vector256<int> up = Vector256.Create(7, 0, 1, 2, 3, 4, 5, 6);
+            Vector256<float> previous = Vector256<float>.Zero;
+            for (; i <= width - Vector256<uint>.Count; i += Vector256<uint>.Count)
+            {
+                Vector256<float> a = Vector256.ConvertToSingle(((Vector256.Create(pixels[i..]) >>> at) & low).AsInt32()) * unit;
+
+                // Each value's left neighbour: the vector turned up a lane, the last one of the vector before coming into lane 0.
+                Vector256<float> turned = Avx2.PermuteVar8x32(a, up);
+                Vector256<float> before = Avx.Blend(turned, previous, 1);
+                ((vk * a) + (vf * before)).CopyTo(moved[i..]);
+                previous = turned;
+            }
+        }
+        else if (Vector256.IsHardwareAccelerated)
         {
             Vector256<uint> low = Vector256.Create(0xFFu);
             Vector256<float> unit = Vector256.Create(1f / 255), vk = Vector256.Create(keep), vf = Vector256.Create(fx);
@@ -197,6 +227,32 @@ internal static class ShadowBytes
         }
 
         moved[width] = fx * last;
+    }
+
+    /// <summary>The alpha plane of <see cref="Fill"/>, sixteen rows at a time, for the blur's first sweep to read instead of the plane.</summary>
+    internal sealed class AlphaBands<TPixel>(PixelPlane<TPixel> source, float shiftX, float shiftY) : BandFiller
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        internal override void Fill(int y0, int rows, Span<float> band, int width, int height)
+        {
+            int ix = (int)MathF.Floor(shiftX), iy = (int)MathF.Floor(shiftY);
+            float fx = shiftX - ix, fy = shiftY - iy;
+            int sourceWidth = source.Width;
+            float[] buffer = ArrayPool<float>.Shared.Rent(2 * (sourceWidth + 1));
+            try
+            {
+                Span<float> upper = buffer.AsSpan(0, sourceWidth + 1), lower = buffer.AsSpan(sourceWidth + 1, sourceWidth + 1);
+                int upperRow = int.MinValue, lowerRow = int.MinValue;
+                for (int j = 0; j < rows; j++)
+                {
+                    FillRow(source, Math.Min(y0 + j, height - 1), ix, iy, fx, fy, StoredRows<TPixel>.AlphaByte * 8, band.Slice(j * width, width), ref upper, ref lower, ref upperRow, ref lowerRow);
+                }
+            }
+            finally
+            {
+                ArrayPool<float>.Shared.Return(buffer);
+            }
+        }
     }
 
     /// <summary>
@@ -254,8 +310,8 @@ internal static class ShadowBytes
             Vector256<uint> color = Vector256.Create(rgb);
             for (; i <= row.Length - Vector256<uint>.Count; i += Vector256<uint>.Count)
             {
-                Vector256<float> a = Vector256.Min(Vector256.Max(Vector256.Create(shadow[i..]), zero), one) * vca;
-                Vector256<uint> bytes = Vector256.ConvertToInt32((Vector256.Min(a, one) * scale) + half).AsUInt32() << shift;
+                Vector256<float> a = Vector256.MinNative(Vector256.MaxNative(Vector256.Create(shadow[i..]), zero), one) * vca;
+                Vector256<uint> bytes = Vector256.ConvertToInt32Native((Vector256.MinNative(a, one) * scale) + half).AsUInt32() << shift;
                 Vector256<uint> has = Vector256.GreaterThan(a, zero).AsUInt32();
                 ((color & has) | bytes).CopyTo(row[i..]);
             }
@@ -267,8 +323,8 @@ internal static class ShadowBytes
             Vector128<uint> color = Vector128.Create(rgb);
             for (; i <= row.Length - Vector128<uint>.Count; i += Vector128<uint>.Count)
             {
-                Vector128<float> a = Vector128.Min(Vector128.Max(Vector128.Create(shadow[i..]), zero), one) * vca;
-                Vector128<uint> bytes = Vector128.ConvertToInt32((Vector128.Min(a, one) * scale) + half).AsUInt32() << shift;
+                Vector128<float> a = Vector128.MinNative(Vector128.MaxNative(Vector128.Create(shadow[i..]), zero), one) * vca;
+                Vector128<uint> bytes = Vector128.ConvertToInt32Native((Vector128.MinNative(a, one) * scale) + half).AsUInt32() << shift;
                 Vector128<uint> has = Vector128.GreaterThan(a, zero).AsUInt32();
                 ((color & has) | bytes).CopyTo(row[i..]);
             }
@@ -342,7 +398,7 @@ internal static class ShadowBytes
         Vector256<float> unit = Vector256.Create(1f / 255), zero = Vector256<float>.Zero, one = Vector256<float>.One;
         Vector256<float> scale = Vector256.Create(255f), half = Vector256.Create(0.5f), vca = Vector256.Create(ca);
         Vector256<float> sa = Vector256.ConvertToSingle(((pixels >>> shift) & low).AsInt32()) * unit;
-        Vector256<float> s = Vector256.Min(Vector256.Max(shadow, zero), one), rest = one - sa;
+        Vector256<float> s = Vector256.MinNative(Vector256.MaxNative(shadow, zero), one), rest = one - sa;
         Vector256<float> a = sa + ((s * vca) * rest);
         Vector256<float> positive = Vector256.GreaterThan(a, zero);
         Vector256<uint> result = Vector256<uint>.Zero;
@@ -361,7 +417,7 @@ internal static class ShadowBytes
                 value = Vector256.ConditionalSelect(positive, premultiplied / a, zero);
             }
 
-            result |= Vector256.ConvertToInt32((Vector256.Min(Vector256.Max(value, zero), one) * scale) + half).AsUInt32() << bits;
+            result |= Vector256.ConvertToInt32Native((Vector256.MinNative(Vector256.MaxNative(value, zero), one) * scale) + half).AsUInt32() << bits;
         }
 
         return result;
@@ -375,7 +431,7 @@ internal static class ShadowBytes
         Vector128<float> unit = Vector128.Create(1f / 255), zero = Vector128<float>.Zero, one = Vector128<float>.One;
         Vector128<float> scale = Vector128.Create(255f), half = Vector128.Create(0.5f), vca = Vector128.Create(ca);
         Vector128<float> sa = Vector128.ConvertToSingle(((pixels >>> shift) & low).AsInt32()) * unit;
-        Vector128<float> s = Vector128.Min(Vector128.Max(shadow, zero), one), rest = one - sa;
+        Vector128<float> s = Vector128.MinNative(Vector128.MaxNative(shadow, zero), one), rest = one - sa;
         Vector128<float> a = sa + ((s * vca) * rest);
         Vector128<float> positive = Vector128.GreaterThan(a, zero);
         Vector128<uint> result = Vector128<uint>.Zero;
@@ -394,7 +450,7 @@ internal static class ShadowBytes
                 value = Vector128.ConditionalSelect(positive, premultiplied / a, zero);
             }
 
-            result |= Vector128.ConvertToInt32((Vector128.Min(Vector128.Max(value, zero), one) * scale) + half).AsUInt32() << bits;
+            result |= Vector128.ConvertToInt32Native((Vector128.MinNative(Vector128.MaxNative(value, zero), one) * scale) + half).AsUInt32() << bits;
         }
 
         return result;

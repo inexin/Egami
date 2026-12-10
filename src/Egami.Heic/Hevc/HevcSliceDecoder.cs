@@ -167,6 +167,7 @@ internal sealed partial class HevcSliceDecoder
                 }
 
                 chain.Advance(set.Shared);
+                set.CtbDecoded?.Invoke(ctbAddrRs);
                 bool end = _cabac.Terminate() == 1;
                 if (ctbAddrTs + 1 < endTs)
                 {

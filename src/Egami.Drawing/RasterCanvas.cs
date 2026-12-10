@@ -5,6 +5,7 @@ using Egami.Drawing.Geometry;
 using Egami.Drawing.Rasterization;
 using Egami.Operations;
 using Egami.Pixels;
+using Egami.Tracing;
 
 namespace Egami.Drawing;
 
@@ -35,6 +36,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     private readonly bool _pixelOffset;
     private RasterTarget _target;
     private ClipState _clip;
+    private PackageSession? _trace;
 
     /// <summary>The widest pen, in device pixels, that GDI+ draws as a thin line under <see cref="Antialiasing.GdiPlus"/>.</summary>
     private const float GdiPlusThinPen = 1.5f;
@@ -69,6 +71,12 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         _tools = new DrawTools(_rasterizer, _edges, Options, context);
         _target = target;
         _clip = new ClipState(target.Area, null);
+        _trace = PackageSession.Start(DrawingTracer.Source, DrawingTracer.Canvas);
+        if (_trace?.Recorded is { } activity)
+        {
+            activity.SetTag("egami.width", target.Area.Width);
+            activity.SetTag("egami.height", target.Area.Height);
+        }
     }
 
     /// <summary>Gets the canvas's settings.</summary>
@@ -111,6 +119,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         _clip = new ClipState(default, null);
         _rasterizer.Dispose();
         _glyphStrip?.Dispose();
+        _trace?.End();
+        _trace = null;
         base.Dispose(disposing);
     }
 

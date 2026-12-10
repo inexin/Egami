@@ -14,8 +14,10 @@ using DrawingPath = Egami.Drawing.Path;
 // that touches Egami, including EgamiContext, is created inside the fuzzed delegate.
 //
 // Fuzz targets, one per reader. Each must load any input or fail with an EgamiException: any other exception is a crash,
-// and AFL++ reports hangs. Limits are lowered so a valid but huge image cannot exhaust the fuzzer's memory. The exif target
-// parses raw TIFF blocks, which must never throw at all; the icc target parses ICC profiles the same way, and building a color
+// and AFL++ reports hangs. Targets that load through Raster.Load or RasterDecoder, which reach every format, also accept the
+// documented NotSupportedException for a compression or layout a reader does not read (an unknown TIFF compression code).
+// Limits are lowered so a valid but huge image cannot exhaust the fuzzer's memory. The exif target parses raw TIFF blocks,
+// which must never throw at all; the icc target parses ICC profiles the same way, and building a color
 // profile from one may fail only with an EgamiException. The iptc, psd, xmp and rawprofile targets (Phase 2.1.3) parse IPTC
 // datasets, Photoshop resource blocks, XMP packets and PNG "Raw profile type" text, which must never throw, and check that
 // what Egami writes after an edit reads back undamaged. The tiff and tiffcodec targets (Phase 2.3.2) load TIFF files every way
@@ -69,13 +71,16 @@ using DrawingPath = Egami.Drawing.Path;
 // The heic, heicbox and hevc targets (Phase 2.9.4, HeicFuzzTarget.cs) load HEIC files with Egami.Heic every way (stills, grids,
 // gain maps, sequences, YUV planes, items), reach the HEIF box reader directly, and feed raw HEVC streams to the decoder on one
 // thread and four, which must agree.
-// The pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits and raw targets (Egami.Formats.Extended, ExtendedFuzzTarget.cs) load each format
+// The geotiff target (GeoTIFF stage A, GeoTiffFuzzTarget.cs) wraps its input as a TIFF page's GeoKey directory, double and
+// ASCII pools and GDAL tags; a reference that loads must save and load again unchanged.
+// The pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw and djvu targets (Egami.Formats.Extended, ExtendedFuzzTarget.cs) load each format
 // every way, Probe, Load, Load from a stream that cannot seek and RasterDecoder, which must agree, and save what loads back; dds,
 // ktx and ktx2 also load every surface and mip level with LoadAll, and the smallest mip with MinimumSize (ktx and ktx2 also
 // with the stored layout); jpegls also saves what loads near-lossless, sample-interleaved, with HP3 and restarts, which
 // must load strictly; dpx and cineon also load every element linearized and write DPX at every depth, which must load
 // strictly; fits loads every stretch, image and plane, a colour cube, and its HDUs through FitsFile; raw loads every output (mosaic,
-// half size, preview) and develops with every demosaic, highlight, white balance and noise path.
+// half size, preview) and develops with every demosaic, highlight, white balance and noise path; djvu loads every page alone and
+// with LoadAll.
 // The dicom target (DICOM Build Plan tasks 15 and 19, DicomFuzzTarget.cs) reads DICOM datasets leniently and strictly, asks
 // every element of every item for its value every way, probes the file through the registered format, and decodes the first
 // three frames as shown, as modality values, as stored values and with an odd window.
@@ -92,6 +97,9 @@ using DrawingPath = Egami.Drawing.Path;
 // (SVG animation stage A) builds an animated document's SMIL timeline and draws it at a few times.
 // The trace target (Bitmap Tracing PR F, TraceFuzzTarget.cs) reads options from its first eight bytes and an image of at most
 // 256 by 256 pixels from the rest, and traces it in every mode; every point must be finite and on the image.
+// The odg target (Phase 2.6.7, VectorFormatsFuzzTarget.cs) loads an OpenDocument drawing (.odg, .otg or .fodg, encrypted ones
+// with the password "fuzz"), draws its first pages small and records them, then probes and loads it through VectorFormat.Odg.
+// The cdr target runs the same code on CorelDRAW drawings (RIFF, X4 and X6 ZIPs, compressed lists) through VectorFormat.Cdr.
 // The hocr and alto targets (Egami 2.12, OcrFuzzTarget.cs) read OCR results, which must write back in both formats and read
 // again to the same words.
 // The cli-size, cli-template, cli-workflow, cli-run and cli-mcp targets (Roadmap 2.0 and 2.0.1, CliFuzzTarget.cs) read the egami
@@ -236,7 +244,7 @@ static Action<Stream> Target(string name) => name switch
     "avifbox" => stream => Egami.Fuzz.AvifFuzzTarget.LoadBoxes(ReadAll(stream), Context()),
     "av1" => stream => Egami.Fuzz.AvifFuzzTarget.DecodeAv1(ReadAll(stream), Context()),
     "av1stream" => stream => Egami.Fuzz.AvifFuzzTarget.DecodeStream(ReadAll(stream), Context()),
-    "pcx" or "sgi" or "sun" or "xbm" or "xpm" or "wbmp" or "farbfeld" or "dds" or "ktx" or "ktx2" or "jpegls" or "dpx" or "cineon" or "fits" or "raw" => stream => Egami.Fuzz.ExtendedFuzzTarget.Load(ReadAll(stream), Context(), name),
+    "pcx" or "sgi" or "sun" or "xbm" or "xpm" or "wbmp" or "farbfeld" or "dds" or "ktx" or "ktx2" or "jpegls" or "dpx" or "cineon" or "fits" or "raw" or "djvu" => stream => Egami.Fuzz.ExtendedFuzzTarget.Load(ReadAll(stream), Context(), name),
     "dicom" => stream => Egami.Fuzz.DicomFuzzTarget.Load(ReadAll(stream), Context()),
     "heic" => stream => Egami.Fuzz.HeicFuzzTarget.Load(ReadAll(stream), Context()),
     "isobox" => stream => Egami.Fuzz.IsoBoxFuzzTarget.Walk(ReadAll(stream)),
@@ -255,7 +263,10 @@ static Action<Stream> Target(string name) => name switch
     "svg" => stream => Egami.Fuzz.SvgFuzzTarget.Run(ReadAll(stream)),
     "svg-timeline" => stream => Egami.Fuzz.SvgFuzzTarget.Timeline(ReadAll(stream)),
     "trace" => stream => Egami.Fuzz.TraceFuzzTarget.Run(ReadAll(stream)),
+    "geotiff" => stream => Egami.Fuzz.GeoTiffFuzzTarget.Run(ReadAll(stream)),
     "eps" => stream => Egami.Fuzz.EpsFuzzTarget.Run(stream, Context()),
+    "odg" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
+    "cdr" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
     "wmf" or "emf" => stream => Egami.Fuzz.MetafileFuzzTarget.Run(ReadAll(stream)),
     "emfplus" => stream => Egami.Fuzz.MetafileFuzzTarget.RunPlus(ReadAll(stream)),
     "emf-resave" => stream => Egami.Fuzz.MetafileFuzzTarget.RunResave(ReadAll(stream)),
@@ -268,7 +279,7 @@ static Action<Stream> Target(string name) => name switch
     "barcode-micropdf417-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MicroPdf417Read(ReadAll(stream)),
     "barcode-maxicode-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MaxiCodeRead(ReadAll(stream)),
     "paragraph" => stream => Egami.Fuzz.ParagraphFuzzTarget.Run(ReadAll(stream), ParagraphFaces(), DrawParagraph),
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
 };
 
 static EgamiContext Context()
@@ -310,8 +321,9 @@ static void LoadPng(Stream stream)
             using Raster<Rgba8> converted = raster.As<Rgba8>();
             Raster.Probe(data, context);
         }
-        catch (EgamiException)
+        catch (Exception e) when (e is EgamiException or NotSupportedException)
         {
+            // Raster.Load takes any format, and a compression or layout a reader does not read throws NotSupportedException.
         }
     }
 }
@@ -527,8 +539,9 @@ static void Detect(Stream stream)
         Raster.Probe(data, context);
         using Raster raster = Raster.Load(data, context);
     }
-    catch (EgamiException)
+    catch (Exception e) when (e is EgamiException or NotSupportedException)
     {
+        // A compression or layout a reader does not read throws NotSupportedException.
     }
 }
 
@@ -586,7 +599,7 @@ static void DecodeStreaming(Stream stream)
 
         whole = hash;
     }
-    catch (EgamiException e)
+    catch (Exception e) when (e is EgamiException or NotSupportedException)
     {
         wholeError = e.Message;
     }
@@ -656,7 +669,7 @@ static void DecodeStreaming(Stream stream)
             preview?.Dispose();
         }
     }
-    catch (EgamiException e)
+    catch (Exception e) when (e is EgamiException or NotSupportedException)
     {
         incrementalError = e.Message;
     }
@@ -717,6 +730,7 @@ static void LoadTiff(Stream stream)
 
             using Raster<Rgba16> reduced = Raster.Load<Rgba16>(data, context, options with { MinimumSize = new Size(Math.Max(1, info.Width / 3), Math.Max(1, info.Height / 3)) });
             using Raster<Gray8> cropped = Raster.Load<Gray8>(data, context, options with { Region = new Rect(info.Width / 4, info.Height / 4, Math.Max(1, info.Width / 2), Math.Max(1, info.Height / 2)) });
+            ReadTiffBands(data, context, options, raster);
         }
         catch (EgamiException)
         {
@@ -724,6 +738,34 @@ static void LoadTiff(Stream stream)
         catch (NotSupportedException)
         {
             // Compressions and layouts Egami does not read say so.
+        }
+    }
+}
+
+// TIFF bands: the first and last band read with ReadBand, each written alone with WriteBands as stored floats and read back
+// unchanged, bit for bit.
+static void ReadTiffBands(byte[] data, EgamiContext context, ReaderOptions options, Raster loaded)
+{
+    int count = (loaded.Metadata.FormatDetails as Egami.Formats.Tiff.TiffDetails)?.BandCount ?? 1;
+    foreach (int b in count > 1 ? new[] { 0, count - 1 } : [0])
+    {
+        try
+        {
+            using Raster<GrayF32> band = Egami.Formats.Tiff.TiffImage.ReadBand(new MemoryStream(data), b, options, context);
+            using MemoryStream written = new();
+            Egami.Formats.Tiff.TiffImage.WriteBands(written, [band], Egami.Formats.Tiff.TiffBandType.Float32, context: context);
+            using Raster<GrayF32> back = Egami.Formats.Tiff.TiffImage.ReadBand(new MemoryStream(written.ToArray()), 0, null, context);
+            for (int y = 0; y < band.Height; y++)
+            {
+                if (!System.Runtime.InteropServices.MemoryMarshal.AsBytes(band.Row(y)).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(back.Row(y))))
+                {
+                    throw new InvalidOperationException($"Band {b} written with WriteBands reads back differently in row {y}.");
+                }
+            }
+        }
+        catch (NotSupportedException)
+        {
+            // JPEG, WebP, JPEG XL, subsampled and SGILog pages have no stored values to read.
         }
     }
 }

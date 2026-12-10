@@ -11,10 +11,10 @@ namespace Egami.Video.Containers.Mp4;
 /// </summary>
 internal static class Mp4CodecStrings
 {
-    public static string Of(TrackInfo track)
+    public static string Of(TrackInfo track, bool inBand = false)
     {
         using BoxWriter w = new();
-        Mp4SampleEntries.Write(w, track);
+        Mp4SampleEntries.Write(w, track, inBand);
         byte[] entry = w.ToArray();
         string type = entry.Length >= 8 ? Encoding.Latin1.GetString(entry, 4, 4) : track.CodecId;
         if (track is AudioTrackInfo audio)
@@ -34,11 +34,11 @@ internal static class Mp4CodecStrings
         }
 
         // A visual sample entry's boxes start after its 8-byte header and 78 bytes of fields.
-        ReadOnlySpan<byte> config = Child(entry, 86, type switch { "avc1" => "avcC", "hvc1" => "hvcC", "av01" => "av1C", "vp09" or "vp08" => "vpcC", _ => "esds" });
+        ReadOnlySpan<byte> config = Child(entry, 86, type switch { "avc1" or "avc3" => "avcC", "hvc1" or "hev1" => "hvcC", "av01" => "av1C", "vp09" or "vp08" => "vpcC", _ => "esds" });
         return type switch
         {
-            "avc1" when config.Length >= 4 => $"avc1.{config[1]:x2}{config[2]:x2}{config[3]:x2}",
-            "hvc1" when config.Length >= 13 => Hevc(config),
+            "avc1" or "avc3" when config.Length >= 4 => $"{type}.{config[1]:x2}{config[2]:x2}{config[3]:x2}",
+            "hvc1" or "hev1" when config.Length >= 13 => Hevc(config, type),
             "av01" when config.Length >= 3 => Av1(config),
             "vp09" or "vp08" when config.Length >= 7 => string.Create(CultureInfo.InvariantCulture, $"{type}.{config[4]:D2}.{config[5]:D2}.{config[6] >> 4:D2}"),
             "mp4v" when track.CodecId == CodecIds.MotionJpeg => "mp4v.6c",
@@ -47,7 +47,7 @@ internal static class Mp4CodecStrings
         };
     }
 
-    private static string Hevc(ReadOnlySpan<byte> c)
+    private static string Hevc(ReadOnlySpan<byte> c, string type)
     {
         int space = c[1] >> 6, tier = (c[1] >> 5) & 1, profile = c[1] & 0x1F;
         uint compatible = BinaryPrimitives.ReadUInt32BigEndian(c[2..]);
@@ -57,7 +57,7 @@ internal static class Mp4CodecStrings
             reversed |= ((compatible >> i) & 1) << (31 - i);
         }
 
-        StringBuilder s = new("hvc1.");
+        StringBuilder s = new(type + ".");
         if (space > 0)
         {
             s.Append((char)('A' + space - 1));
