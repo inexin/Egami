@@ -4,8 +4,9 @@ name: Release
 # packages: Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and Egami.Cli, all at
 # that version. A tag <package>-v<version>, for example Egami.Barcodes-v1.0.1, publishes that one package, which must be at
 # that version; that is how the packages with their own version release: Egami.Barcodes, Egami.Metafiles,
-# Egami.Fonts.Substitutes, Egami.Video and its packages (Egami.Video.H264, Egami.Video.Hevc, Egami.Video.Drawing), as
-# Egami.Barcodes-v1.0.0 did. The push uses nuget.org trusted publishing:
+# Egami.Fonts.Substitutes, Egami.SystemDrawing, Egami.VectorFormats, Egami.Cli.Host, Egami.Video and its packages
+# (Egami.Video.H264, Egami.Video.Hevc, Egami.Video.Drawing, Egami.Video.Hardware, Egami.Video.Cli), as
+# Egami.Barcodes-v1.0.0 did. Before packing, a tag builds and runs only the tests of the packages it publishes. The push uses nuget.org trusted publishing:
 # NuGet/login trades the job's OIDC token for a short-lived API key, so the repository keeps no NuGet key. The trusted
 # publishing policy on nuget.org names this repository, this workflow file and the nuget environment, and the nuget
 # environment requires Lars's approval before the job starts.
@@ -56,8 +57,39 @@ jobs:
             exit 1
           fi
           echo "PACKAGES=$packages" >> "$GITHUB_ENV"
-      - name: Build and test
-        run: dotnet test Egami.slnx -c Release
+      # A release runs only the tests of the packages it publishes: tests/<package>.Tests for each, plus the projects below
+      # that test them too. A package that releases with no tests stops the release. CI has already run everything on main.
+      - name: Pick the tests for the packages
+        run: |
+          tests=
+          for package in $PACKAGES; do
+            case "$package" in
+              Egami) also="Egami.Tests Egami.OutsideTests Egami.DocSamples" ;;
+              Egami.Heic | Egami.Video.H264 | Egami.Video.Hevc | Egami.Video.Hardware) also=Egami.Nal.Tests ;;
+              Egami.Metafiles | Egami.SystemDrawing) also=Egami.GdiPlus.Tests ;;
+              Egami.Fonts.Substitutes) also=Egami.Fonts.Tests ;;
+              Egami.Cli.Host) also="Egami.Cli.Tests Egami.Video.Cli.Tests" ;;
+              *) also= ;;
+            esac
+            [ -d "tests/$package.Tests" ] && also="$package.Tests $also"
+            for project in $also; do
+              case " $tests " in *" $project "*) ;; *) tests="$tests $project" ;; esac
+            done
+          done
+          if [ -z "$tests" ]; then
+            echo "::error::No test projects for $PACKAGES"
+            exit 1
+          fi
+          echo "Tests:$tests"
+          echo "TESTS=$tests" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          for project in $TESTS; do
+            dotnet build "tests/$project" -c Release
+          done
+      # xUnit's own runner, not dotnet test, as in CI: see tools/run-tests.py for why.
+      - name: Test
+        run: python3 tools/run-tests.py $(printf -- '-p %s ' $TESTS)
       # UseReleasedDependencies builds a package that opts in (Egami.Barcodes) against the released versions of the packages
       # it needs, so it installs with what is on nuget.org; the others ignore it. Egami.Fonts.Substitutes and the Egami.Video
       # packages opt in too.
