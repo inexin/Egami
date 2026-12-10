@@ -237,6 +237,40 @@ public class TranscodeOutputsTests
         Assert.True(output.Disposed);
     }
 
+    /// <summary>
+    /// An output whose stream fails stops the job with the stream's own exception, not a later one from the cleanup, and the
+    /// outputs not yet finished are left so rather than completed as short files that look whole: the MP4 has no movie box.
+    /// </summary>
+    [Fact]
+    public void AnOutputThatFailsLeavesNoFinishedOutputAndKeepsItsException()
+    {
+        byte[] file = File.ReadAllBytes(Corpus.PathOf("mp4/mp4-vp9-opus.mp4"));
+        MemoryStream mp4 = new();
+        FullDisk full = new(limit: 2048);
+        IOException e = Assert.Throws<IOException>(() => MediaFile.Transcode(
+            new MemoryStream(file),
+            [TranscodeOutput.Video(full, "mp4", Vp9, 64, leaveOpen: true), TranscodeOutput.Video(mp4, "mp4", Vp9, 64, leaveOpen: true)],
+            cancellationToken: Cancel));
+        Assert.Same(full.First, e);
+        Assert.False(HasBox(mp4.ToArray(), "moov"u8));
+        Assert.ThrowsAny<Exception>(() => MediaFile.Probe(new MemoryStream(mp4.ToArray())));
+    }
+
+    /// <summary>A still that cannot be saved fails the job with its own exception, after the video outputs have started.</summary>
+    [Fact]
+    public void AStillThatCannotBeSavedLeavesNoFinishedOutput()
+    {
+        byte[] file = File.ReadAllBytes(Corpus.PathOf("mp4/mp4-vp9-opus.mp4"));
+        MemoryStream mp4 = new();
+        Exception e = Assert.ThrowsAny<Exception>(() => MediaFile.Transcode(
+            new MemoryStream(file),
+            [TranscodeOutput.Video(mp4, "mp4", Vp9, 64, leaveOpen: true), TranscodeOutput.Still(new MemoryStream(), "nope", MediaTime.FromSeconds(0.5))],
+            cancellationToken: Cancel));
+        Assert.IsNotType<ObjectDisposedException>(e);
+        Assert.Contains("nope", e.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(HasBox(mp4.ToArray(), "moov"u8));
+    }
+
     /// <summary>The guide's loop: demux, decode, scale the planes into a raster per size, write each with the audio copied.</summary>
     private static (byte[] Large, byte[] Small) HandLoop(byte[] file, string format, VideoWriterOptions codec, (int W, int H) largeSize, (int W, int H) smallSize)
     {
@@ -354,6 +388,37 @@ public class TranscodeOutputsTests
         }
 
         return (double)sum / n;
+    }
+
+    private static bool HasBox(byte[] data, ReadOnlySpan<byte> type) => data.AsSpan().IndexOf(type) >= 0;
+
+    /// <summary>An output that takes <c>limit</c> bytes and then throws a new exception on every write.</summary>
+    private sealed class FullDisk(int limit) : MemoryStream
+    {
+        public IOException? First { get; private set; }
+
+        // MemoryStream sends a derived type's span writes here, so this and WriteByte see every byte.
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            Check(count);
+            base.Write(buffer, offset, count);
+        }
+
+        public override void WriteByte(byte value)
+        {
+            Check(1);
+            base.WriteByte(value);
+        }
+
+        private void Check(int count)
+        {
+            if (Length + count > limit)
+            {
+                IOException error = new("The disk is full.");
+                First ??= error;
+                throw error;
+            }
+        }
     }
 
     private sealed class Inline(Action<MediaProgress> report) : IProgress<MediaProgress>

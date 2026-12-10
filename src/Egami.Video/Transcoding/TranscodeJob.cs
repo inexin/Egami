@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 
 using Egami.Colors;
 using Egami.Metadata;
@@ -215,6 +216,7 @@ internal sealed class TranscodeJob
         private MediaTime _position = MediaTime.Zero;
         private long _nextReport;
         private double _fraction;
+        private bool _finished;
 
         public Execution(TranscodeJob job, IDemuxer demuxer, CancellationToken cancellationToken)
         {
@@ -264,28 +266,61 @@ internal sealed class TranscodeJob
                 plan.Writer?.Finish();
             }
 
+            _finished = true;
             Report(final: true, force: true);
             return new TranscodeResult { Input = info, Outputs = [.. _plans.Select(Result)], FramesDecoded = _decoded };
         }
 
+        /// <summary>
+        /// Releases everything the run holds. A run that did not finish leaves no finished output: every sink refuses further
+        /// writes first, so no writer completes a truncated file, and the job's own exception is the one the caller sees. Each
+        /// item is released on its own, so one that throws does not keep the others.
+        /// </summary>
         public void Dispose()
         {
-            _held?.Dispose();
+            if (!_finished)
+            {
+                foreach (Plan plan in _plans)
+                {
+                    plan.Sink.Abandon();
+                }
+            }
+
+            Exception? error = null;
+            Release(_held);
             foreach (Plan plan in _plans)
             {
-                plan.Writer?.Dispose();
+                Release(plan.Writer);
             }
 
             foreach ((IAudioEncoder encoder, _) in _encoders)
             {
-                encoder.Dispose();
+                Release(encoder);
             }
 
-            _audioDecoder?.Dispose();
-            _decoder?.Dispose();
+            Release(_audioDecoder);
+            Release(_decoder);
             foreach (YuvRaster raster in _sized.Values)
             {
-                raster.Dispose();
+                Release(raster);
+            }
+
+            // After a failure the job's exception is already on its way; only a finished run reports a failed release.
+            if (error is not null && _finished)
+            {
+                ExceptionDispatchInfo.Throw(error);
+            }
+
+            void Release(IDisposable? item)
+            {
+                try
+                {
+                    item?.Dispose();
+                }
+                catch (Exception e)
+                {
+                    error ??= e;
+                }
             }
         }
 
