@@ -1,1 +1,37 @@
 #nullable enable
+Egami.Formats.Jbig2.Jbig2Encoder
+Egami.Formats.Jbig2.Jbig2Page
+Egami.Formats.Jbig2.Jbig2Page.Bitmap.get -> System.ReadOnlyMemory<byte>
+Egami.Formats.Jbig2.Jbig2Page.Bitmap.set -> void
+Egami.Formats.Jbig2.Jbig2Page.Height.get -> int
+Egami.Formats.Jbig2.Jbig2Page.Jbig2Page(int width, int height) -> void
+Egami.Formats.Jbig2.Jbig2Page.Placements.get -> System.Collections.Generic.IList<Egami.Formats.Jbig2.Jbig2Placement>!
+Egami.Formats.Jbig2.Jbig2Page.Resolution.get -> double
+Egami.Formats.Jbig2.Jbig2Page.Resolution.set -> void
+Egami.Formats.Jbig2.Jbig2Page.Symbols.get -> System.Collections.Generic.IList<Egami.Formats.Jbig2.Jbig2Symbol!>!
+Egami.Formats.Jbig2.Jbig2Page.Width.get -> int
+Egami.Formats.Jbig2.Jbig2Placement
+Egami.Formats.Jbig2.Jbig2Placement.Deconstruct(out int Symbol, out int X, out int Y) -> void
+Egami.Formats.Jbig2.Jbig2Placement.Equals(Egami.Formats.Jbig2.Jbig2Placement other) -> bool
+Egami.Formats.Jbig2.Jbig2Placement.Jbig2Placement() -> void
+Egami.Formats.Jbig2.Jbig2Placement.Jbig2Placement(int Symbol, int X, int Y) -> void
+Egami.Formats.Jbig2.Jbig2Placement.Symbol.get -> int
+Egami.Formats.Jbig2.Jbig2Placement.Symbol.init -> void
+Egami.Formats.Jbig2.Jbig2Placement.X.get -> int
+Egami.Formats.Jbig2.Jbig2Placement.X.init -> void
+Egami.Formats.Jbig2.Jbig2Placement.Y.get -> int
+Egami.Formats.Jbig2.Jbig2Placement.Y.init -> void
+Egami.Formats.Jbig2.Jbig2Symbol
+Egami.Formats.Jbig2.Jbig2Symbol.Height.get -> int
+Egami.Formats.Jbig2.Jbig2Symbol.Jbig2Symbol(int width, int height, System.ReadOnlyMemory<byte> rows) -> void
+Egami.Formats.Jbig2.Jbig2Symbol.Rows.get -> System.ReadOnlyMemory<byte>
+Egami.Formats.Jbig2.Jbig2Symbol.Width.get -> int
+override Egami.Formats.Jbig2.Jbig2Placement.GetHashCode() -> int
+static Egami.Formats.Jbig2.Jbig2Encoder.Encode(Egami.Formats.Jbig2.Jbig2Page! page, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Encoder.Encode(System.ReadOnlySpan<byte> rows, int width, int height) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Encoder.EncodeFile(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Page!>! pages, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Encoder.EncodeGlobals(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>! shared) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Placement.operator !=(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
+static Egami.Formats.Jbig2.Jbig2Placement.operator ==(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
+~override Egami.Formats.Jbig2.Jbig2Placement.Equals(object obj) -> bool
+~override Egami.Formats.Jbig2.Jbig2Placement.ToString() -> string

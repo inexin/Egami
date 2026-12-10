@@ -18,7 +18,7 @@ namespace Egami.Formats.Extended.DjVu;
 /// decoder, IW44 colour layers, FGbz palettes, JPEG and JPEG 2000 layers through Egami's own decoders, and the composite of
 /// them all. A page's layers decode whole and the page is painted a row at a time from them.
 /// </summary>
-internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSourceReader, INativeScaling
+internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IRowSourceReader, INativeScaling
 {
     /// <summary>The deepest chain of INCL chunks followed: a shared file may include another.</summary>
     private const int MaxIncludeDepth = 8;
@@ -196,12 +196,12 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     }
 
     /// <summary>Reads a page's TXTa or TXTz chunk: the first one; an empty result of the page's size when it has none.</summary>
-    private static OcrResult PageText(EgamiInput input, DjVuComponent component, PageInfo info, bool strict)
+    private static OcrResult PageText(EgamiInput input, DjVuComponent component, PageInfo info, bool strict, ImageOrientation? orientation = null)
     {
         int at = info.Chunks.FindIndex(c => c.Id is "TXTa" or "TXTz");
         if (at < 0)
         {
-            return DjVuText.Parse([], info.Width, info.Height, info.Orientation, out _);
+            return DjVuText.Parse([], info.Width, info.Height, orientation ?? info.Orientation, out _);
         }
 
         DjVuChunk chunk = info.Chunks[at];
@@ -217,7 +217,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
 
         // Each zone record of 17 bytes becomes a zone and perhaps a word: counted at 8 bytes a byte of text and zones.
         budget.Take(text.Length * 8L);
-        OcrResult result = DjVuText.Parse(text, info.Width, info.Height, info.Orientation, out string? zones);
+        OcrResult result = DjVuText.Parse(text, info.Width, info.Height, orientation ?? info.Orientation, out string? zones);
         problem ??= zones;
         if (problem is not null && strict)
         {
@@ -231,7 +231,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     /// Reads the metadata of a page's annotations (ANTa and ANTz chunks, 8.3.4) and of the shared files it includes, the
     /// shared ones first so that the page's own values win.
     /// </summary>
-    private static void Annotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, DjVuBudget budget, bool strict, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>> metadata, ref string? xmp, int depth, HashSet<string> seen)
+    private static void Annotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, DjVuBudget budget, bool strict, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>> metadata, ref string? xmp, int depth, HashSet<string> seen, List<DjVuLink>? links = null, int pageHeight = 0)
     {
         foreach (DjVuChunk chunk in chunks)
         {
@@ -251,7 +251,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
                 List<DjVuChunk> sharedChunks = shared.Chunks(out string form);
                 if (form == "DJVI")
                 {
-                    Annotations(document, shared, sharedChunks, budget, strict, warnings, metadata, ref xmp, depth + 1, seen);
+                    Annotations(document, shared, sharedChunks, budget, strict, warnings, metadata, ref xmp, depth + 1, seen, links, pageHeight);
                 }
             }
             catch (InvalidDataException)
@@ -276,7 +276,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
             }
 
             budget.Take(text.Length * 4L);
-            if (!DjVuAnnotations.Read(text, metadata, ref xmp))
+            if (!DjVuAnnotations.Read(text, metadata, ref xmp, links, pageHeight))
             {
                 problem ??= $"The {chunk.Id} annotations are not well formed; what read before the fault is kept.";
             }
@@ -349,11 +349,11 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         return document.Find(chars[..count].TrimEnd("\0\n\r "));
     }
 
-    private static DjVuDocument Open(EgamiInput input)
+    private static DjVuDocument Open(EgamiInput input, bool book = false)
     {
         try
         {
-            return DjVuDocument.Open(input);
+            return DjVuDocument.Open(input, book);
         }
         catch (InvalidDataException e)
         {
@@ -541,7 +541,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
     }
 
     /// <summary>Returns the page's gamma correction (ddjvu's, found as a black box): v' = 255 (v / 255)^(gamma / 2.2); none at 2.2.</summary>
-    private static byte[]? Gamma(double gamma)
+    internal static byte[]? Gamma(double gamma)
     {
         if (Math.Abs(gamma - 2.2) < 1e-9)
         {
@@ -1055,26 +1055,36 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
         return FindDictionary(budget, document, owner, chunks, strict, warnings, 0, []);
     }
 
-    private static IReadOnlyList<Jb2Shape>? FindDictionary(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen)
+    private static IReadOnlyList<Jb2Shape>? FindDictionary(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen, DictionaryCache? cache = null)
     {
         foreach (DjVuChunk chunk in chunks)
         {
             if (chunk.Id == "Djbz")
             {
+                if (cache is not null && ReferenceEquals(cache.Owner, owner) && cache.Offset == chunk.Offset)
+                {
+                    return cache.Shapes;
+                }
+
                 byte[] data = Read(owner, chunk, budget);
 
                 // A dictionary may itself ask for one: the next found through this file's own includes. Its shapes count in
                 // the page's budget, as the page's library holds them.
                 Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, true, _ => FindIncluded(budget, document, owner, chunks, strict, warnings, depth, seen), budget);
                 Damage(budget.Input, strict, warnings, decoder.Problem, chunk.Offset);
+                if (cache is not null)
+                {
+                    (cache.Owner, cache.Offset, cache.Shapes, cache.Public) = (owner, chunk.Offset, decoder.Library, null);
+                }
+
                 return decoder.Library;
             }
         }
 
-        return FindIncluded(budget, document, owner, chunks, strict, warnings, depth, seen);
+        return FindIncluded(budget, document, owner, chunks, strict, warnings, depth, seen, cache);
     }
 
-    private static IReadOnlyList<Jb2Shape>? FindIncluded(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen)
+    private static IReadOnlyList<Jb2Shape>? FindIncluded(DjVuBudget budget, DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, bool strict, List<(string Id, string Message)> warnings, int depth, HashSet<string> seen, DictionaryCache? cache = null)
     {
         foreach (DjVuChunk chunk in chunks)
         {
@@ -1102,7 +1112,7 @@ internal sealed class DjVuReader : ExtendedReader, IMultiImageReader, IRowSource
                 continue;
             }
 
-            IReadOnlyList<Jb2Shape>? found = FindDictionary(budget, document, shared, sharedChunks, strict, warnings, depth + 1, seen);
+            IReadOnlyList<Jb2Shape>? found = FindDictionary(budget, document, shared, sharedChunks, strict, warnings, depth + 1, seen, cache);
             if (found is not null)
             {
                 return found;

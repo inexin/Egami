@@ -8,8 +8,8 @@ the Egami.Formats.Extended package: register it with `WithDjVu()` or `WithExtend
 | | |
 | --- | --- |
 | Reads | DjVu v3: single-page files (FORM:DJVU), bundled multi-page documents (FORM:DJVM with its DIRM directory) and indirect ones read from a path, and IW44 photos on their own (FORM:PM44, FORM:BM44); masks coded by JB2, with refinement and shared shape dictionaries (Djbz, through INCL), or by MMR (Smmr, whole or striped); IW44 backgrounds and foregrounds (BG44, FG44: gray or colour, progressive across chunks, any chroma delay, half-resolution chroma); FGbz palettes with a colour per shape; JPEG and JPEG 2000 layers (BGjp, FGjp, BG2k, FG2k); thumbnails (TH44) |
-| Also reads | Hidden text (TXTa, TXTz) as `OcrResult`s with `DjVuFormat.ReadText`; the metadata and XMP packet of annotations (ANTa, ANTz, shared ones through INCL); one layer alone (`DjVuReaderOptions.Layer`) |
-| Skipped | Annotations other than metadata: hyperlinks and other mapareas, highlights, background colour, zoom, mode, alignment, printed headers and footers |
+| Also reads | Hidden text (TXTa, TXTz) as `OcrResult`s with `DjVuFormat.ReadText`; the metadata and XMP packet of annotations (ANTa, ANTz, shared ones through INCL); one layer alone (`DjVuReaderOptions.Layer`); a document as its parts with `DjVuBook`: JB2 shapes and blits, layers at their stored size, hyperlinks (mapareas), bookmarks (NAVM) and page titles |
+| Skipped | Annotations other than metadata and mapareas: highlights' look, background colour, zoom, mode, alignment, printed headers and footers |
 | Writes | Nothing: DjVu is read only |
 | Natural pixel type | `Rgb8` for a page with a colour layer; `Gray8` when every layer is gray or bilevel (black 0, white 255) |
 | `FormatInfo` | `DjVuFormat.Info`: name `DjVu`, extensions `.djvu` and `.djv`, MIME types `image/vnd.djvu` and `image/x-djvu` |
@@ -65,7 +65,7 @@ The annotations' `(metadata ...)` pairs (title, author, year and whatever keys t
 `RasterMetadata.Text`, and an `(xmp ...)` packet is in `RasterMetadata.Xmp`. A bundled document's shared annotations come
 first and a page's own replace them key by key. The rest of the annotations (hyperlinks and other mapareas, highlights,
 background colour, zoom, mode, alignment, printed headers and footers) describe how a viewer shows the page, not the image,
-and are skipped. `ReaderOptions.ReadMetadata = false` skips the metadata too. A damaged text chunk throws
+and a load skips them; `DjVuBook` reads the hyperlinks. `ReaderOptions.ReadMetadata = false` skips the metadata too. A damaged text chunk throws
 `CorruptDataException` when strict and keeps what read when lenient; damaged annotations warn (`DjVu.AnnotationsDamaged`).
 
 ## Layers
@@ -77,6 +77,29 @@ page's size, as ddjvu's `-mode` option paints it, so it lines up with the page a
 resolution is in the page: a background stored at a third of the page's size is scaled up three times.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-layers)]
+
+## Pages as parts
+
+`DjVuBook` reads a document as DjVu stores it, for a converter that keeps its layers (to PDF, with the text as JBIG2 symbols
+and the background as it was coded, say) rather than painting each page. `DjVuBook.Open` takes a path, a stream or bytes and
+reads the directory and the bookmarks (`DjVuBookmark`: title, URL, the page it goes to and the bookmarks under it), and
+`ReadPage` decodes one page into a `DjVuPage`:
+
+- its size, resolution, gamma, rotation and directory id and title;
+- the mask as `DjVuShape`s (packed rows, 1 for black, each cropped to its black pixels) and `DjVuBlit`s: a shape, its top
+  left corner from the page's top left, and its FGbz palette entry. A shared dictionary (Djbz, through INCL) is a
+  `DjVuSharedShapes` that every page drawing from it gets as the same object, and blits number its shapes first. An MMR mask
+  is one shape the size of the page;
+- the FGbz palette (`Rgb8`), and the background and foreground as `DjVuLayerImage`s at their stored size, with their
+  subsampling; a JPEG or JPEG 2000 layer also keeps its own bytes;
+- the hidden text (`OcrResult`, on the page as stored), the metadata, and the hyperlinks and highlighted areas as `DjVuLink`s,
+  their areas (`DjVuLinkShape`) in pixels from the top left and the page a `#` link goes to resolved.
+
+Painting the background, then each blit's shape in its colour (its palette entry, the foreground's colour under it, or
+black), then the gamma correction gives the page `Raster.Load` gives, bit for bit: every page of the test corpus is checked
+that way. The links, bookmarks and page titles match `djvused print-ant`, `print-outline` and `ls`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#djvu-book)]
 
 ## Smaller pages and thumbnails
 

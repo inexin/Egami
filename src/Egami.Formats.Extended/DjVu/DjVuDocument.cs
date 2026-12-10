@@ -94,6 +94,7 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
     /// <summary>Whether the component or a shared file it includes has annotations: 0 not yet known, 1 no, 2 yes.</summary>
     public int Annotated { get; set; }
 
+
     /// <summary>
     /// Lists the chunks inside the component's FORM (DjVu v3 specification, 8.2.1), and its secondary id. The list is kept and
     /// given again on the next call (every page lists the shared file it includes): callers must not change it.
@@ -198,7 +199,7 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
 /// A DjVu document: a single page (FORM:DJVU), or a multi-page one (FORM:DJVM) whose DIRM directory lists its component files,
 /// bundled in the same file or, for an indirect document, each in a file of its own beside the index.
 /// </summary>
-internal sealed class DjVuDocument
+internal class DjVuDocument
 {
     private const int MaxComponents = 65535;
     private readonly Dictionary<string, DjVuComponent> _components = new(StringComparer.Ordinal);
@@ -206,7 +207,7 @@ internal sealed class DjVuDocument
     // An indirect document's files by name, opened once however many directory entries name them; null for one that is missing.
     private readonly Dictionary<string, (DjVuBytes Bytes, long Start)?> _files = new(StringComparer.Ordinal);
 
-    private DjVuDocument()
+    private protected DjVuDocument()
     {
     }
 
@@ -227,6 +228,7 @@ internal sealed class DjVuDocument
 
     /// <summary>Gets problems a lenient read noted while reading the directory.</summary>
     public List<string> Problems { get; } = [];
+
 
     /// <summary>Returns the component with the id, or null.</summary>
     public DjVuComponent? Find(string id) => _components.GetValueOrDefault(id);
@@ -250,7 +252,7 @@ internal sealed class DjVuDocument
     }
 
     /// <summary>Opens the document the input holds, reading the directory but no page.</summary>
-    public static DjVuDocument Open(EgamiInput input)
+    public static DjVuDocument Open(EgamiInput input, bool book = false)
     {
         DjVuBytes bytes;
         if (input.Length is long)
@@ -269,7 +271,7 @@ internal sealed class DjVuDocument
             throw new InvalidDataException("The data is not a DjVu document: it does not start with AT&T and a FORM:DJVU, FORM:DJVM, FORM:PM44 or FORM:BM44 chunk.");
         }
 
-        DjVuDocument document = new();
+        DjVuDocument document = book ? new DjVuBookDocument() : new DjVuDocument();
         DjVuComponent top = new(bytes, 4, "");
         if (!header[12..16].SequenceEqual("DJVM"u8))
         {
@@ -285,6 +287,10 @@ internal sealed class DjVuDocument
 
         document.FromFile = input.FilePath is not null;
         document.ReadDirectory(top, chunks[0], input);
+        if (document is DjVuBookDocument structure && chunks.FindIndex(c => c.Id == "NAVM") is int navm and >= 0)
+        {
+            structure.Navigation = (top, chunks[navm]);
+        }
         return document;
     }
 
@@ -341,10 +347,7 @@ internal sealed class DjVuDocument
             byte flags = table[sizesEnd + i];
             string? id = Text(table, ref text);
             string? name = (flags & 0x80) != 0 ? Text(table, ref text) : null;
-            if ((flags & 0x40) != 0)
-            {
-                Text(table, ref text);
-            }
+            string? title = (flags & 0x40) != 0 ? Text(table, ref text) : null;
 
             if (id is null)
             {
@@ -366,6 +369,11 @@ internal sealed class DjVuDocument
                 }
 
                 continue;
+            }
+
+            if (!string.IsNullOrEmpty(title) && this is DjVuBookDocument titled)
+            {
+                titled.Titles[component] = title;
             }
 
             _components.TryAdd(id, component);
@@ -457,4 +465,20 @@ internal sealed class DjVuDocument
         at = end + 1;
         return text;
     }
+}
+
+/// <summary>
+/// A DjVu document opened for <see cref="DjVuBook"/>: with the pages' titles and the bookmarks' chunk, which a load does not
+/// need and so does not keep.
+/// </summary>
+internal sealed class DjVuBookDocument : DjVuDocument
+{
+    /// <summary>Gets the titles the directory gives components.</summary>
+    public Dictionary<DjVuComponent, string> Titles { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Gets or sets the document's NAVM chunk (its bookmarks) and the component holding it, or null for a document without one.</summary>
+    public (DjVuComponent Owner, DjVuChunk Chunk)? Navigation { get; set; }
+
+    /// <summary>Returns the title the directory gives a component, or null.</summary>
+    public string? Title(DjVuComponent component) => Titles.GetValueOrDefault(component);
 }

@@ -987,6 +987,44 @@ public class FormatsExtended
     }
 
     [Fact]
+    public void DjVuBookParts()
+    {
+        using SampleFiles files = new();
+
+        #region djvu-book
+        // DjVuBook reads a document as its parts, for a converter that keeps DjVu's layers: the bookmarks, then per page the
+        // JB2 shapes and where each is drawn, the colour layers at their stored size, the hidden text and the hyperlinks.
+        using DjVuBook book = DjVuBook.Open("linked.djvu", EgamiContext.Default.WithDjVu());
+        foreach (DjVuBookmark bookmark in book.Bookmarks)
+        {
+            Console.WriteLine($"{bookmark.Title} → page {bookmark.Page + 1}, {bookmark.Children.Count} below");
+        }
+
+        using DjVuPage page = book.ReadPage(0);
+        Console.WriteLine($"{page.Width}×{page.Height} at {page.Resolution} dpi: {page.Blits.Count} blits of {page.Shapes.Count} shapes");
+        foreach (DjVuBlit blit in page.Blits.Take(3))
+        {
+            DjVuShape shape = page.ShapeOf(blit);
+            Console.WriteLine($"{shape.Width}×{shape.Height} shape at ({blit.X}, {blit.Y}), colour {blit.Color}");
+        }
+
+        if (page.Background is DjVuLayerImage background)
+        {
+            // An IW44 layer decoded at its own size; a JPEG or JPEG 2000 layer also keeps its bytes for a PDF to hold as they are.
+            Console.WriteLine($"background {background.Image.Width}×{background.Image.Height} ({background.Coding}), 1/{background.Subsampling}");
+        }
+
+        foreach (DjVuLink link in page.Links)
+        {
+            Console.WriteLine($"{link.Shape} {link.Bounds} → {link.Url} (page {link.Page})");
+        }
+        #endregion
+
+        Assert.Equal((3, 6), (book.Bookmarks.Count, page.Links.Count));
+        Assert.Equal(1, page.Links[0].Page);
+    }
+
+    [Fact]
     public void FitsLoad()
     {
         using SampleFiles files = new();

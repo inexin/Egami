@@ -17,7 +17,7 @@ internal sealed class Jbig2SymbolDictionary(Jbig2Bitmap[] symbols, byte[]? gb, b
 }
 
 /// <summary>What decoding a page gives: the page bitmap and what Jbig2Details reports.</summary>
-internal sealed class Jbig2Page
+internal sealed class Jbig2DecodedPage
 {
     internal required Jbig2Bitmap Bitmap { get; set; }
 
@@ -154,7 +154,7 @@ internal sealed class Jbig2Decoder
     }
 
     /// <summary>Decodes the page whose information segment is at <paramref name="pageSegment"/>.</summary>
-    internal Jbig2Page DecodePage(int pageSegment, CancellationToken cancellationToken)
+    internal Jbig2DecodedPage DecodePage(int pageSegment, CancellationToken cancellationToken)
     {
         Jbig2PageSession session = OpenPage(pageSegment, striped: false);
         while (session.Step(cancellationToken))
@@ -216,7 +216,7 @@ internal sealed class Jbig2Decoder
             return false;
         }
 
-        Jbig2Page page = session.Page;
+        Jbig2DecodedPage page = session.Page;
         switch (segment.Type)
         {
             case Jbig2Segment.EndOfStripe:
@@ -266,7 +266,7 @@ internal sealed class Jbig2Decoder
     /// <summary>Decodes a region segment and composes it as T.88 8.2 step 5 says.</summary>
     private void Region(int index, Jbig2PageSession session)
     {
-        Jbig2Page page = session.Page;
+        Jbig2DecodedPage page = session.Page;
         Jbig2Segment segment = _segments[index];
         Jbig2RegionInfo info = Jbig2RegionInfo.Read(_data, segment);
         if (info.ColourExtension)
@@ -364,7 +364,7 @@ internal sealed class Jbig2Decoder
                 Window.Fill(1);
             }
 
-            Page = new Jbig2Page { Bitmap = Window, Info = info };
+            Page = new Jbig2DecodedPage { Bitmap = Window, Info = info };
         }
 
         internal int PageSegment { get; }
@@ -373,7 +373,7 @@ internal sealed class Jbig2Decoder
 
         internal Jbig2PageInfo Info { get; }
 
-        internal Jbig2Page Page { get; }
+        internal Jbig2DecodedPage Page { get; }
 
         /// <summary>Gets the page width.</summary>
         internal int Width { get; }
@@ -511,7 +511,7 @@ internal sealed class Jbig2Decoder
         }
 
         /// <summary>Returns the decoded page, after <see cref="Step"/> has run every segment.</summary>
-        internal Jbig2Page Finish()
+        internal Jbig2DecodedPage Finish()
         {
             if (Window.Height > Height)
             {
@@ -538,7 +538,7 @@ internal sealed class Jbig2Decoder
         }
     }
 
-    private Jbig2Bitmap GenericRegion(Jbig2Segment segment, Jbig2RegionInfo info, Jbig2Page page)
+    private Jbig2Bitmap GenericRegion(Jbig2Segment segment, Jbig2RegionInfo info, Jbig2DecodedPage page)
     {
         page.Regions |= Jbig2RegionKinds.Generic;
         int at = segment.DataStart + Jbig2RegionInfo.Length;
@@ -649,7 +649,7 @@ internal sealed class Jbig2Decoder
         return ((flags >> 7) & 3) == (int)Jbig2Combine.Or && ((flags >> 9) & 1) == 0;
     }
 
-    private Jbig2Bitmap TextRegion(int index, Jbig2RegionInfo info, Jbig2Page page, Jbig2Bitmap? target = null, int targetX = 0, int targetY = 0)
+    private Jbig2Bitmap TextRegion(int index, Jbig2RegionInfo info, Jbig2DecodedPage page, Jbig2Bitmap? target = null, int targetX = 0, int targetY = 0)
     {
         page.Regions |= Jbig2RegionKinds.Text;
         Jbig2Segment segment = _segments[index];
@@ -824,7 +824,7 @@ internal sealed class Jbig2Decoder
         return bitmap;
     }
 
-    private Jbig2Bitmap HalftoneRegion(int index, Jbig2RegionInfo info, Jbig2Page page)
+    private Jbig2Bitmap HalftoneRegion(int index, Jbig2RegionInfo info, Jbig2DecodedPage page)
     {
         page.Regions |= Jbig2RegionKinds.Halftone;
         Jbig2Segment segment = _segments[index];
@@ -1072,7 +1072,7 @@ internal sealed class Jbig2Decoder
     /// <summary>The bytes the MQ decoder may read past a segment's end before the data counts as cut short.</summary>
     private const int OverrunAllowance = 2;
 
-    private void CheckOverrun(Jbig2ArithState arith, Jbig2Segment segment, Jbig2Page page)
+    private void CheckOverrun(Jbig2ArithState arith, Jbig2Segment segment, Jbig2DecodedPage page)
     {
         if (arith.Mq.Overrun <= OverrunAllowance)
         {
@@ -1088,7 +1088,7 @@ internal sealed class Jbig2Decoder
     }
 
     /// <summary>Reads comments (7.4.15) and refuses unknown extensions marked necessary.</summary>
-    private void Extension(Jbig2Segment segment, Jbig2Page page)
+    private void Extension(Jbig2Segment segment, Jbig2DecodedPage page)
     {
         if (segment.DataLength < 4)
         {

@@ -117,6 +117,7 @@ internal static class ExtendedFuzzTarget
                     }
 
                     _ = DjVuFormat.ReadText(data, context, options);
+                    DjVuParts(data, context, options);
                 }
 
                 if (format == RawFormat.Info)
@@ -186,5 +187,73 @@ internal static class ExtendedFuzzTarget
             ConvertColorTo = Colors.ColorProfile.DisplayP3,
         };
         yield return new RawReaderOptions { Recovery = recovery, Demosaic = RawDemosaicMethod.Bilinear, Highlights = RawHighlightMode.Blend, ColorNoiseReduction = 0, LensCorrections = false, ApplyProfile = false };
+    }
+
+    /// <summary>
+    /// Reads the first pages as their parts with <see cref="DjVuBook"/>, and codes each small page's JB2 shapes and blits as
+    /// JBIG2 symbols (the shared shapes as globals), which Egami's JBIG2 decoder must read back strictly to the page's mask.
+    /// </summary>
+    private static void DjVuParts(byte[] data, EgamiContext context, ReaderOptions options)
+    {
+        using DjVuBook book = DjVuBook.Open(data, context, options);
+        foreach (DjVuBookmark bookmark in book.Bookmarks)
+        {
+            _ = bookmark.Children.Count;
+        }
+
+        for (int i = 0; i < Math.Min(book.PageCount, 8); i++)
+        {
+            using DjVuPage page = book.ReadPage(i);
+            if (page.MaskCoding is null || (long)page.Width * page.Height > 1 << 22 || page.Blits.Count == 0)
+            {
+                continue;
+            }
+
+            List<Egami.Formats.Jbig2.Jbig2Symbol>? shared = page.SharedShapes?.Shapes.Select(Symbol).ToList();
+            Egami.Formats.Jbig2.Jbig2Page symbols = new(page.Width, page.Height);
+            foreach (DjVuShape shape in page.Shapes)
+            {
+                symbols.Symbols.Add(Symbol(shape));
+            }
+
+            int stride = (page.Width + 7) / 8;
+            byte[] mask = new byte[stride * page.Height];
+            foreach (DjVuBlit blit in page.Blits)
+            {
+                symbols.Placements.Add(new Egami.Formats.Jbig2.Jbig2Placement(blit.Shape, blit.X, blit.Y));
+                DjVuShape shape = page.ShapeOf(blit);
+                int shapeStride = (shape.Width + 7) / 8;
+                for (int sy = 0; sy < shape.Height; sy++)
+                {
+                    for (int sx = 0; sx < shape.Width; sx++)
+                    {
+                        int x = blit.X + sx, y = blit.Y + sy;
+                        if ((uint)x < (uint)page.Width && (uint)y < (uint)page.Height && ((shape.Rows.Span[(sy * shapeStride) + (sx >> 3)] >> (7 - (sx & 7))) & 1) != 0)
+                        {
+                            mask[(y * stride) + (x >> 3)] |= (byte)(0x80 >> (x & 7));
+                        }
+                    }
+                }
+            }
+
+            byte[] file = Egami.Formats.Jbig2.Jbig2Encoder.EncodeFile([symbols], shared);
+            using Raster<Gray8> decoded = Raster.Load<Gray8>(file, context, new ReaderOptions { Recovery = RecoveryMode.Strict });
+            for (int y = 0; y < page.Height; y++)
+            {
+                Span<Gray8> row = decoded.Row(y);
+                for (int x = 0; x < page.Width; x++)
+                {
+                    if ((row[x].L == 0) != (((mask[(y * stride) + (x >> 3)] >> (7 - (x & 7))) & 1) != 0))
+                    {
+                        throw new InvalidOperationException($"djvu: page {i}'s shapes coded as JBIG2 decode differently at {x}, {y}.");
+                    }
+                }
+            }
+        }
+    }
+
+    private static Egami.Formats.Jbig2.Jbig2Symbol Symbol(DjVuShape shape)
+    {
+        return shape.Width == 0 ? new Egami.Formats.Jbig2.Jbig2Symbol(1, 1, new byte[1]) : new Egami.Formats.Jbig2.Jbig2Symbol(shape.Width, shape.Height, shape.Rows);
     }
 }

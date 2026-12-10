@@ -2,7 +2,7 @@
 
 Egami reads JBIG2 (ITU-T T.88 | ISO/IEC 14492), the bi-level format of scanned documents and of the JBIG2Decode images in PDF,
 written from the 2018 edition of T.88 and the PDF specification. `Jbig2Format.Info` is registered in `EgamiContext.Default`.
-JBIG2 is never written. Every page of Egami's corpus (made with jbig2enc in each of its modes), of PDFBox's JBIG2 test streams and
+`Jbig2Encoder` writes it losslessly, for PDF and as .jb2 files ([Writing](#writing)). Every page of Egami's corpus (made with jbig2enc in each of its modes), of PDFBox's JBIG2 test streams and
 of the T.88 Annex H datastream decodes bit for bit as PDFium and jbig2dec decode it.
 
 ## Reading files
@@ -41,6 +41,38 @@ pixel and `Jbig2CombinationOperator`, the `Jbig2RegionKinds` it is made of and w
 information's resolution goes to `RasterMetadata.Resolution`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jbig2.cs#jbig2-details)]
+
+## Writing
+
+`Jbig2Encoder` codes bilevel pages losslessly with the MQ arithmetic coder, in the two ways that make up most of the JBIG2
+images in PDF files:
+
+- **A generic region**: `Jbig2Encoder.Encode(rows, width, height)` codes any page as one region with template 0 and typical
+  prediction. The rows are packed eight pixels a byte, most significant bit first, 1 for black, each starting on a whole byte;
+  padding bits are ignored. On scanned text pages it comes out 30 to 45 % smaller than CCITT Group 4.
+- **Symbols**: a `Jbig2Page` lists `Jbig2Symbol`s (small bitmaps) and `Jbig2Placement`s (a symbol and its top left corner on
+  the page), and `Encode(page, shared)` codes them as a symbol dictionary and a text region. Symbols several pages share go
+  through `EncodeGlobals` into a PDF's /JBIG2Globals stream, coded once; placements count the shared symbols first, then the
+  page's own. Placements may run off the page, and where they overlap their black pixels are combined. Egami does not find
+  the symbols itself: they come from a source that has them, such as a DjVu page's JB2 shapes
+  ([`DjVuBook`](djvu.md#pages-as-parts)). A `Jbig2Page.Bitmap`, if set, is coded as a generic region under the symbols.
+
+`Encode` returns T.88's embedded form, the bytes of a PDF image with /Filter /JBIG2Decode (and /DecodeParms /JBIG2Globals
+for symbol pages that share); `EncodeFile` writes a standalone sequential file of every page, which `Raster.Load` reads. Pages
+carry their resolution; no refinement, halftone or Huffman coding is written.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Jbig2.cs#jbig2-write)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Jbig2.cs#jbig2-symbols)]
+
+Every page written decodes bit for bit in Egami's own decoder and in PDFBox's (Egami's DjVu, JBIG2 and CCITT test pages and
+a 28-page scanned book, as generic regions and as symbols with globals), and in jbig2dec (through Ghostscript) and Poppler
+(the DjVu pages and the book). Totals, the globals counted once:
+
+| 28 scanned pages, 2550×3300 | CCITT G4 | JBIG2 generic | JBIG2 symbols | DjVu JB2 |
+| --- | ---: | ---: | ---: | ---: |
+| 20 bilevel pages | 1,597 KB | 1,112 KB | 249 KB | 192 KB |
+| 8 colour pages' masks | 402 KB | 221 KB | 180 KB | 180 KB |
 
 ## Damaged and hostile data
 

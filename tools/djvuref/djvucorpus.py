@@ -468,6 +468,37 @@ def main():
     run("djvmcvt", "-i", "text-bundled.djvu", f"{CORPUS}/text-indirect", "index.djvu")
     text_file("text-indirect", ["djvmcvt -i text-bundled.djvu text-indirect index.djvu"], 3, f"{CORPUS}/text-indirect/index.djvu")
 
+    # Hyperlinks, a bookmark outline and page titles, set by djvused (set-ant, set-outline, set-page-title) on a bundled
+    # document of three corpus pages; the references are djvused's print-ant per page, print-outline and ls.
+    links = {}
+    os.makedirs(f"{WORK}/links", exist_ok=True)
+    for page in ("text1", "noise", "compound"):
+        shutil.copy(f"{CORPUS}/{page}.djvu", f"{WORK}/links/{page}.djvu")
+    run("djvm", "-c", "links.djvu", "text1.djvu", "noise.djvu", "compound.djvu", cwd=f"{WORK}/links")
+    open(f"{WORK}/links/ant1.txt", "w", encoding="utf-8").write(
+        '(maparea "#2" "To page two" (rect 10 20 100 40))\n'
+        '(maparea (url "https://example.com/a?b=c" "_blank") "External" (oval 50 60 30 20) (border #ff0000))\n'
+        '(maparea "#+2" "" (poly 5 5 60 5 60 50 5 50))\n'
+        '(maparea "" "a note" (text 200 100 80 30) (backclr #ffff00))\n'
+        '(maparea "#compound.djvu" "by id" (line 1 1 50 50) (arrow))\n'
+        '(maparea "https://example.org/blåbær" "Ærø \\"quoted\\"" (rect 300 300 40 40) (xor))\n')
+    open(f"{WORK}/links/ant3.txt", "w", encoding="utf-8").write(
+        '(maparea "#-2" "Back to the start" (rect 0 0 320 20))\n'
+        '(maparea "#Second page" "by title" (rect 0 180 50 20))\n')
+    open(f"{WORK}/links/outline.txt", "w", encoding="utf-8").write(
+        '(bookmarks\n ("Chapter One" "#1"\n  ("Section 1.1" "#2")\n  ("Section 1.2" "#noise.djvu"\n   ("Deeper" "#3")))\n'
+        ' ("Chapter Two" "#3")\n ("Elsewhere" "https://example.com/"))\n')
+    run("djvused", "links.djvu", "-e", "select 1; set-ant ant1.txt; set-outline outline.txt; select 2; set-page-title 'Second page'; select 3; set-ant ant3.txt", "-s", cwd=f"{WORK}/links")
+    shutil.copy(f"{WORK}/links/links.djvu", f"{CORPUS}/links.djvu")
+    path = f"{CORPUS}/links.djvu"
+    links["links"] = {"commands": ["djvm -c links.djvu text1.djvu noise.djvu compound.djvu",
+                                   "djvused links.djvu -e \"select 1; set-ant ant1.txt; set-outline outline.txt; select 2; set-page-title 'Second page'; select 3; set-ant ant3.txt\" -s",
+                                   "ant1.txt, ant3.txt, outline.txt: tools/djvuref/djvucorpus.py"],
+                      "pages": 3, "sha256": hashlib.sha256(open(path, "rb").read()).hexdigest(),
+                      "ant": [run("djvused", path, "-e", f"select {page}; print-ant") for page in range(1, 4)],
+                      "outline": run("djvused", path, "-e", "print-outline"),
+                      "ls": run("djvused", path, "-e", "ls")}
+
     # Crafted: an indirect index of 4000 pages that all name one file (text1.djvu beside it), its DIRM table written here and
     # BZZ-coded by DjVuLibre's bzz. A reader must not hold a copy of the file per entry.
     crafted = {}
@@ -494,7 +525,7 @@ def main():
         dumps[os.path.relpath(path, CORPUS).replace(os.sep, "/")] = run("djvudump", path).splitlines()
     with open(f"{CORPUS}/manifest.json", "w") as f:
         json.dump({"tools": "DjVuLibre 3.5.28 (Debian trixie djvulibre-bin 3.5.28-2.2), minidjvu 0.8 (Debian), Pillow",
-                   "files": manifest, "text": text, "crafted": crafted, "djvudump": dumps}, f, indent=1)
+                   "files": manifest, "text": text, "links": links, "crafted": crafted, "djvudump": dumps}, f, indent=1)
     print(json.dumps({k: v["references"] for k, v in manifest.items()}, indent=1))
 
 

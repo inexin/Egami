@@ -28,8 +28,13 @@ internal sealed class Jb2Shape
     public byte At(int x, int y) => (uint)x < (uint)Width && (uint)y < (uint)Height ? Pixels[Index(x, y)] : (byte)0;
 
     /// <summary>Returns the shape without its white edge rows and columns, as the library keeps it (appendix 2, 11.5.10).</summary>
-    public Jb2Shape Cropped()
+    public Jb2Shape Cropped() => Cropped(out _, out _);
+
+    /// <summary>Returns the shape without its white edges, and where the cropped shape's top left lies in this one.</summary>
+    public Jb2Shape Cropped(out int cropLeft, out int cropTop)
     {
+        cropLeft = 0;
+        cropTop = 0;
         int top = 0, bottom = Height - 1, left = Width, right = -1;
         while (top <= bottom && RowEmpty(top))
         {
@@ -59,6 +64,8 @@ internal sealed class Jb2Shape
             }
         }
 
+        cropLeft = left;
+        cropTop = top;
         if (left == 0 && right == Width - 1 && top == 0 && bottom == Height - 1)
         {
             return this;
@@ -81,7 +88,7 @@ internal sealed class Jb2Shape
 /// a library shape, placed on the page relative to the text line, all in one ZP-coded stream. A page (Sjbz) draws into a
 /// bitmap; a dictionary (Djbz) only fills the library that pages share.
 /// </summary>
-internal sealed class Jb2Decoder
+internal class Jb2Decoder
 {
     private const int MaxValue = 262142;
     private const int MinValue = -262143;
@@ -106,7 +113,7 @@ internal sealed class Jb2Decoder
     private ushort[]? _blitColors;
     private int _blits;
 
-    private Jb2Decoder(byte[] data, int offset, int length, DjVuBudget budget)
+    private protected Jb2Decoder(byte[] data, int offset, int length, DjVuBudget budget)
     {
         _zp = new ZpDecoder(data, offset, length);
         _budget = budget;
@@ -135,6 +142,7 @@ internal sealed class Jb2Decoder
     /// <summary>Gets what was wrong when the stream did not decode to its end, or null.</summary>
     public string? Problem { get; private set; }
 
+
     /// <summary>
     /// Decodes a JB2 stream. <paramref name="dictionary"/> resolves a shared dictionary of the size the stream asks for (null
     /// when there is none). A damaged stream keeps what decoded: <see cref="Problem"/> says what went wrong.
@@ -148,9 +156,12 @@ internal sealed class Jb2Decoder
     /// <c>blitColors</c>, an FGbz chunk's colour of each blit plus 1 in the order the stream draws shapes (8.3.10),
     /// <see cref="Ink"/> is filled too.
     /// </summary>
-    public static Jb2Decoder Decode(byte[] data, int offset, int length, bool isDictionary, Func<int, IReadOnlyList<Jb2Shape>?> dictionary, DjVuBudget budget, ushort[]? blitColors = null)
+    public static Jb2Decoder Decode(byte[] data, int offset, int length, bool isDictionary, Func<int, IReadOnlyList<Jb2Shape>?> dictionary, DjVuBudget budget, ushort[]? blitColors = null, bool record = false)
     {
-        Jb2Decoder decoder = new(data, offset, length, budget) { _blitColors = blitColors };
+        // Only a structure read records the blits: a load's decoder has no field for them, so it allocates no more.
+        Jb2Decoder decoder = record ? new Jb2Recorder(data, offset, length, budget) : new Jb2Decoder(data, offset, length, budget);
+        decoder._blitColors = blitColors;
+
         try
         {
             decoder.Run(isDictionary, dictionary);
@@ -294,7 +305,8 @@ internal sealed class Jb2Decoder
         // The library keeps the cropped copy, which counts until the page is done; the decoded shape is dropped. The copy is
         // checked at the shape's own size before it is made, then counted at its own.
         _budget.Take(shape.Pixels.Length);
-        Jb2Shape cropped = shape.Cropped();
+        Jb2Shape cropped = shape.Cropped(out int cropLeft, out int cropTop);
+        (this as Jb2Recorder)?.Crops.Add(shape, (cropped, cropLeft, cropTop));
         _budget.Release((2L * shape.Pixels.Length) - cropped.Pixels.Length);
         Library.Add(cropped);
     }
@@ -475,6 +487,7 @@ internal sealed class Jb2Decoder
 
         int x0 = left - 1;
         int top = bottom + shape.Height - 1;
+        (this as Jb2Recorder)?.Blits.Add((shape, x0, Height - top, ink - 1));
         int sx0 = Math.Max(0, -x0);
         int sx1 = Math.Min(shape.Width, Width - x0);
         if (sx0 >= sx1)
@@ -688,4 +701,17 @@ internal sealed class Jb2Number
 
         return _count++;
     }
+}
+
+/// <summary>A JB2 decode that records where each shape is drawn, for <see cref="DjVuBook"/>.</summary>
+internal sealed class Jb2Recorder(byte[] data, int offset, int length, DjVuBudget budget) : Jb2Decoder(data, offset, length, budget)
+{
+    /// <summary>
+    /// Gets every shape drawn in the order drawn: the shape, its top left corner on the page (column and row from the top left)
+    /// and its FGbz colour, or -1 for none.
+    /// </summary>
+    public List<(Jb2Shape Shape, int X, int Y, int Color)> Blits { get; } = [];
+
+    /// <summary>Gets each shape the library keeps a cropped copy of: the copy and where its top left lies in the shape as decoded.</summary>
+    public Dictionary<Jb2Shape, (Jb2Shape Cropped, int Left, int Top)> Crops { get; } = new(ReferenceEqualityComparer.Instance);
 }

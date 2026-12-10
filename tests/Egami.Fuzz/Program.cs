@@ -80,7 +80,8 @@ using DrawingPath = Egami.Drawing.Path;
 // must load strictly; dpx and cineon also load every element linearized and write DPX at every depth, which must load
 // strictly; fits loads every stretch, image and plane, a colour cube, and its HDUs through FitsFile; raw loads every output (mosaic,
 // half size, preview) and develops with every demosaic, highlight, white balance and noise path; djvu loads every page alone and
-// with LoadAll.
+// with LoadAll, reads the first pages as their parts with DjVuBook, and codes each small page's shapes and blits as JBIG2
+// symbols, which must decode strictly to the page's mask.
 // The dicom target (DICOM Build Plan tasks 15 and 19, DicomFuzzTarget.cs) reads DICOM datasets leniently and strictly, asks
 // every element of every item for its value every way, probes the file through the registered format, and decodes the first
 // three frames as shown, as modality values, as stored values and with an odd window.

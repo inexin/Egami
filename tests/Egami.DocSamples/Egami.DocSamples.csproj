@@ -76,6 +76,8 @@
     <None Include="../images/djvu/bundled.djvu" Link="images/book.djvu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/djvu/colour-bundled.djvu" Link="images/magazine.djvu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/djvu/text-bundled.djvu" Link="images/scanned.djvu" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/djvu/links.djvu" Link="images/linked.djvu" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/djvu/shared.djvu" Link="images/pages.djvu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/psd/layers.psd" Link="images/layered.psd" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/psd/metadata.psd" Link="images/photo.psd" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/vp8/v0-altref.ivf" Link="images/clip.ivf" CopyToOutputDirectory="PreserveNewest" />
