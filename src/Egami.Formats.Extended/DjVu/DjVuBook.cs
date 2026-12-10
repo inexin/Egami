@@ -21,7 +21,7 @@ namespace Egami.Formats.Extended.DjVu;
 public sealed class DjVuBook : IDisposable
 {
     private readonly EgamiInput _input;
-    private readonly DjVuDocument _document;
+    private readonly DjVuBookDocument _document;
     private readonly ReaderOptions _options;
     private readonly DjVuReader.DictionaryCache _dictionaries = new();
     private readonly Stream? _owned;

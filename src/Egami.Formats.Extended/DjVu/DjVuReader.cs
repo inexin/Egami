@@ -349,11 +349,11 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
         return document.Find(chars[..count].TrimEnd("\0\n\r "));
     }
 
-    private static DjVuDocument Open(EgamiInput input)
+    private static DjVuDocument Open(EgamiInput input, bool book = false)
     {
         try
         {
-            return DjVuDocument.Open(input);
+            return DjVuDocument.Open(input, book);
         }
         catch (InvalidDataException e)
         {

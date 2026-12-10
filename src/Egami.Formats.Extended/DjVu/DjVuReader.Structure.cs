@@ -15,13 +15,13 @@ internal sealed partial class DjVuReader
     private const int MaxBookmarks = 65535;
 
     /// <summary>Opens a document's directory, as a load does.</summary>
-    internal static DjVuDocument OpenDocument(EgamiInput input) => Open(input);
+    internal static DjVuBookDocument OpenDocument(EgamiInput input) => (DjVuBookDocument)Open(input, book: true);
 
     /// <summary>
     /// Reads the document's NAVM chunk (8.3.3): BZZ-coded, the number of bookmarks in all (two bytes), then each bookmark before
     /// its children: its number of children (one byte), its title and its URL (each a three-byte length and UTF-8 bytes).
     /// </summary>
-    internal static IReadOnlyList<DjVuBookmark> ReadBookmarks(EgamiInput input, DjVuDocument document, bool strict, out string? problem)
+    internal static IReadOnlyList<DjVuBookmark> ReadBookmarks(EgamiInput input, DjVuBookDocument document, bool strict, out string? problem)
     {
         problem = null;
         if (document.Navigation is not (DjVuComponent owner, DjVuChunk chunk))
@@ -140,7 +140,7 @@ internal sealed partial class DjVuReader
             return number >= 1 && number <= pages.Count ? number - 1 : null;
         }
 
-        int byTitle = pages.FindIndex(p => p.Title == name);
+        int byTitle = document is DjVuBookDocument titled ? pages.FindIndex(p => titled.Title(p) == name) : -1;
         return byTitle >= 0 ? byTitle : null;
     }
 
@@ -205,7 +205,7 @@ internal sealed partial class DjVuReader
             {
                 Index = index,
                 Id = component.Id,
-                Title = component.Title,
+                Title = (document as DjVuBookDocument)?.Title(component),
                 Width = info.Width,
                 Height = info.Height,
                 Resolution = info.Dpi,
@@ -253,7 +253,7 @@ internal sealed partial class DjVuReader
             DjVuChunk sjbz = info.Chunks[jb2];
             byte[] data = Read(page, sjbz, budget);
             List<DjVuChunk> chunks = info.Chunks;
-            Jb2Decoder decoder = Jb2Decoder.Decode(data, 0, data.Length, false, _ => FindDictionary(budget, document, page, chunks, strict, warnings, 0, [], cache), budget, blitColors, record: true);
+            Jb2Recorder decoder = (Jb2Recorder)Jb2Decoder.Decode(data, 0, data.Length, false, _ => FindDictionary(budget, document, page, chunks, strict, warnings, 0, [], cache), budget, blitColors, record: true);
             Damage(input, strict, warnings, decoder.Problem, sjbz.Offset);
             if (decoder.Width != info.Width || decoder.Height != info.Height)
             {
@@ -283,11 +283,11 @@ internal sealed partial class DjVuReader
                 }
             }
 
-            foreach ((Jb2Shape drawn, int x, int y, int color) in decoder.Blits!)
+            foreach ((Jb2Shape drawn, int x, int y, int color) in decoder.Blits)
             {
                 Jb2Shape shape = drawn;
                 int left = x, top = y;
-                if (decoder.Crops!.TryGetValue(drawn, out (Jb2Shape Cropped, int Left, int Top) crop))
+                if (decoder.Crops.TryGetValue(drawn, out (Jb2Shape Cropped, int Left, int Top) crop))
                 {
                     (shape, left, top) = (crop.Cropped, x + crop.Left, y + crop.Top);
                 }
