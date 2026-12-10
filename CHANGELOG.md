@@ -3,6 +3,21 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
+
+- Egami: JBIG2 writing. `Jbig2Encoder` codes bilevel pages losslessly with the MQ arithmetic coder: `Encode(rows, width,
+  height)` as one generic region (template 0, typical prediction), 30 to 45 % smaller than CCITT Group 4 on scanned text;
+  `Encode(Jbig2Page, shared)` as a symbol dictionary and a text region from `Jbig2Symbol`s and `Jbig2Placement`s the caller
+  has, with shared symbols coded once by `EncodeGlobals` for a PDF's /JBIG2Globals stream. `Encode` gives T.88's embedded form
+  (a PDF's /JBIG2Decode stream) and `EncodeFile` a standalone .jb2 file. Every page written decodes bit for bit in Egami,
+  PDFBox's decoder, jbig2dec and Poppler.
+- Egami.Formats.Extended: `DjVuBook` reads a DjVu document as its parts rather than as pictures, from a path, a stream or
+  bytes: per page (`DjVuPage`) the JB2 shapes and blits (`DjVuShape`, `DjVuBlit`, shared dictionaries as one
+  `DjVuSharedShapes` per document), the FGbz palette, the background and foreground at their stored size with their
+  subsampling and, for JPEG and JPEG 2000 layers, their own bytes (`DjVuLayerImage`), the hidden text, metadata, page title
+  and hyperlinks (`DjVuLink`, `DjVuLinkShape`); and the document's bookmarks (`DjVuBookmark`). Painting the parts gives the
+  page `Raster.Load` gives, bit for bit, on every corpus page; links, bookmarks and titles match `djvused`.
+
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 
 Egami.Video, Egami.Video.H264, Egami.Video.Hevc and Egami.Video.Cli move to 1.4.0, and two packages are new: Egami.Video.Drawing

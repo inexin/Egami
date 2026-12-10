@@ -1,6 +1,7 @@
 using BenchmarkDotNet.Attributes;
 
 using Egami.Formats.Extended;
+using Egami.Formats.Extended.DjVu;
 using Egami.Pixels;
 
 namespace Egami.Benchmarks;
@@ -36,6 +37,21 @@ public class DjVuBenchmarks
     {
         using RasterList pages = Raster.LoadAll(_file, _context);
         return pages.Count;
+    }
+
+    /// <summary>Every page read as its parts (shapes, blits, layers) with <see cref="DjVuBook"/>.</summary>
+    [Benchmark]
+    public int ReadParts()
+    {
+        using DjVuBook book = DjVuBook.Open(_file, _context);
+        int blits = 0;
+        for (int i = 0; i < book.PageCount; i++)
+        {
+            using DjVuPage page = book.ReadPage(i);
+            blits += page.Blits.Count;
+        }
+
+        return blits;
     }
 }
 

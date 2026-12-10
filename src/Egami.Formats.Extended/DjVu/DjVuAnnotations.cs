@@ -4,8 +4,9 @@ namespace Egami.Formats.Extended.DjVu;
 
 /// <summary>
 /// The metadata a page's annotations hold (DjVu v3 specification 8.3.4): the annotation text is a list of parenthesized
-/// expressions; <c>(metadata (key "value") ...)</c> gives key and value pairs and <c>(xmp "...")</c> an XMP packet. The view
-/// settings (background, zoom, mode, align), mapareas (hyperlinks, highlights, text boxes) and printed headers are skipped.
+/// expressions; <c>(metadata (key "value") ...)</c> gives key and value pairs, <c>(xmp "...")</c> an XMP packet and
+/// <c>(maparea url comment area ...)</c> a hyperlink or highlighted area, when asked for. The view settings (background, zoom,
+/// mode, align) and printed headers are skipped.
 /// </summary>
 internal static class DjVuAnnotations
 {
@@ -18,6 +19,14 @@ internal static class DjVuAnnotations
     /// not well formed; what read before stays.
     /// </summary>
     public static bool Read(ReadOnlySpan<byte> text, List<KeyValuePair<string, string>> metadata, ref string? xmp)
+        => Read(text, metadata, ref xmp, null, 0);
+
+    /// <summary>
+    /// Reads the metadata, XMP packet and, into <paramref name="links"/> when it is not null, the mapareas, their coordinates
+    /// turned from the page's bottom left (as annotations give them) to its top left with <paramref name="pageHeight"/>. A
+    /// maparea whose area is not one of the five shapes, or whose numbers do not read, is skipped.
+    /// </summary>
+    public static bool Read(ReadOnlySpan<byte> text, List<KeyValuePair<string, string>> metadata, ref string? xmp, List<DjVuLink>? links, int pageHeight)
     {
         Parser parser = new(text);
         while (parser.SkipSpace())
@@ -47,9 +56,103 @@ internal static class DjVuAnnotations
             {
                 xmp = packet.Text;
             }
+            else if (head == "maparea" && links is not null && Link(list, pageHeight) is DjVuLink link)
+            {
+                links.Add(link);
+            }
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Reads <c>(maparea url comment area options...)</c>: the url a string or <c>(url "href" "target")</c>, the area one of
+    /// <c>(rect x y w h)</c>, <c>(oval x y w h)</c>, <c>(text x y w h)</c>, <c>(poly x1 y1 ...)</c> and <c>(line x0 y0 x1 y1)</c>.
+    /// </summary>
+    private static DjVuLink? Link(List<object> list, int pageHeight)
+    {
+        if (list.Count < 4)
+        {
+            return null;
+        }
+
+        string url;
+        string? target = null;
+        if (list[1] is Value plain)
+        {
+            url = plain.Text;
+        }
+        else if (list[1] is List<object> { Count: >= 2 } form && form[0] is "url" && form[1] is Value href)
+        {
+            url = href.Text;
+            target = form.Count >= 3 && form[2] is Value frame && frame.Text.Length > 0 ? frame.Text : null;
+        }
+        else
+        {
+            return null;
+        }
+
+        string comment = list[2] is Value note ? note.Text : "";
+        if (list[3] is not List<object> { Count: >= 1 } area || area[0] is not string shape)
+        {
+            return null;
+        }
+
+        List<int> numbers = [];
+        foreach (object item in area.Skip(1))
+        {
+            if (item is not string number || !int.TryParse(number, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out int value))
+            {
+                return null;
+            }
+
+            numbers.Add(value);
+        }
+
+        DjVuLinkShape? kind = shape switch
+        {
+            "rect" => DjVuLinkShape.Rectangle,
+            "oval" => DjVuLinkShape.Oval,
+            "text" => DjVuLinkShape.Text,
+            "poly" => DjVuLinkShape.Polygon,
+            "line" => DjVuLinkShape.Line,
+            _ => null,
+        };
+        if (kind is not DjVuLinkShape linkShape)
+        {
+            return null;
+        }
+
+        if (linkShape is DjVuLinkShape.Polygon or DjVuLinkShape.Line)
+        {
+            if (numbers.Count < 4 || numbers.Count % 2 != 0 || (linkShape == DjVuLinkShape.Line && numbers.Count != 4))
+            {
+                return null;
+            }
+
+            Point[] points = new Point[numbers.Count / 2];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = new Point(numbers[2 * i], pageHeight - numbers[(2 * i) + 1]);
+            }
+
+            int left = points.Min(p => p.X), right = points.Max(p => p.X), top = points.Min(p => p.Y), bottom = points.Max(p => p.Y);
+            return new DjVuLink { Url = url, Target = target, Comment = comment, Shape = linkShape, Bounds = new Rect(left, top, right - left, bottom - top), Points = points };
+        }
+
+        if (numbers.Count != 4 || numbers[2] < 0 || numbers[3] < 0)
+        {
+            return null;
+        }
+
+        return new DjVuLink
+        {
+            Url = url,
+            Target = target,
+            Comment = comment,
+            Shape = linkShape,
+            Bounds = new Rect(numbers[0], pageHeight - numbers[1] - numbers[3], numbers[2], numbers[3]),
+        };
     }
 
     /// <summary>A quoted string, kept apart from a bare symbol.</summary>

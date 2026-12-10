@@ -69,7 +69,7 @@ internal sealed partial class Jbig2Reader : IFormatReader, IMultiImageReader
     {
         (int width, int height) = decoder.PageSize(page);
         input.Limits.CheckFrameSize(Math.Max(width, 1), Math.Max(height, 1));
-        Jbig2Page decoded = decoder.DecodePage(page, input.CancellationToken);
+        Jbig2DecodedPage decoded = decoder.DecodePage(page, input.CancellationToken);
         Jbig2Bitmap bitmap = decoded.Bitmap;
         Raster<TPixel> raster = input.CreateRaster<TPixel>(bitmap.Width, bitmap.Height);
         try
@@ -182,7 +182,7 @@ internal sealed partial class Jbig2Reader : IFormatReader, IMultiImageReader
         return table;
     }
 
-    private static void Fill(RasterMetadata metadata, Jbig2Decoder decoder, int page, Jbig2Page decoded, ReaderOptions options)
+    private static void Fill(RasterMetadata metadata, Jbig2Decoder decoder, int page, Jbig2DecodedPage decoded, ReaderOptions options)
     {
         Jbig2PageInfo info = decoded.Info;
         Jbig2Details details = new()

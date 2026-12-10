@@ -572,6 +572,24 @@
    "shared_meta": "publisher\t\"Egami tests\"\ntitle\t\"Shared title\"\n"
   }
  },
+ "links": {
+  "links": {
+   "commands": [
+    "djvm -c links.djvu text1.djvu noise.djvu compound.djvu",
+    "djvused links.djvu -e \"select 1; set-ant ant1.txt; set-outline outline.txt; select 2; set-page-title 'Second page'; select 3; set-ant ant3.txt\" -s",
+    "ant1.txt, ant3.txt, outline.txt: tools/djvuref/djvucorpus.py"
+   ],
+   "pages": 3,
+   "sha256": "01e4c4671b3650be9db987b1e49c87cf90faeb5d43ca962467353cf303dba4c4",
+   "ant": [
+    "(maparea \"#2\" \"To page two\" (rect 10 20 100 40))\n(maparea (url \"https://example.com/a?b=c\" \"_blank\") \"External\" (oval 50 60 30 20) (border #ff0000))\n(maparea \"#+2\" \"\" (poly 5 5 60 5 60 50 5 50))\n(maparea \"\" \"a note\" (text 200 100 80 30) (backclr #ffff00))\n(maparea \"#compound.djvu\" \"by id\" (line 1 1 50 50) (arrow))\n(maparea \"https://example.org/bl\\303\\245b\\303\\246r\" \"\\303\\206r\\303\\270 \\\"quoted\\\"\" (rect 300 300 40 40) (xor))\n\n",
+    "",
+    "(maparea \"#-2\" \"Back to the start\" (rect 0 0 320 20))\n(maparea \"#Second page\" \"by title\" (rect 0 180 50 20))\n\n"
+   ],
+   "outline": "(bookmarks\n (\"Chapter One\"\n  \"#1\"\n  (\"Section 1.1\"\n   \"#2\" )\n  (\"Section 1.2\"\n   \"#noise.djvu\"\n   (\"Deeper\"\n    \"#3\" ) ) )\n (\"Chapter Two\"\n  \"#3\" )\n (\"Elsewhere\"\n  \"https://example.com/\" ) )\n",
+   "ls": "   1 P     2522  text1.djvu\n   2 P      214  noise.djvu T=Second page\n   3 P     4516  compound.djvu\n"
+  }
+ },
  "crafted": {
   "many-names": {
    "commands": [
@@ -733,6 +751,24 @@
    "  FORM:DJVU [16701] ",
    "    INFO [10]         DjVu 2550x3300, v24, 300 dpi, gamma=2.2",
    "    Sjbz [16671]      JB2 bilevel data"
+  ],
+  "links.djvu": [
+   "  FORM:DJVM [7448] ",
+   "    DIRM [72]         Document directory (bundled, 3 files 3 pages)",
+   "    NAVM [103] ",
+   "    FORM:DJVU [2514] {text1.djvu} [P1]",
+   "      INFO [10]         DjVu 640x420, v24, 300 dpi, gamma=2.2",
+   "      Sjbz [2229]       JB2 bilevel data",
+   "      ANTz [246]        Page annotation (hyperlinks, etc.)",
+   "    FORM:DJVU [206] {noise.djvu} [P2] (Second page)",
+   "      INFO [10]         DjVu 37x23, v24, 300 dpi, gamma=2.2",
+   "      Sjbz [176]        JB2 bilevel data",
+   "    FORM:DJVU [4508] {compound.djvu} [P3]",
+   "      INFO [10]         DjVu 320x200, v24, 150 dpi, gamma=2.2",
+   "      Sjbz [3165]       JB2 bilevel data",
+   "      FGbz [1185]       JB2 colors data, v0, 256 colors",
+   "      BG44 [22]         IW4 data #1, 97 slices, v1.2 (color), 27x17",
+   "      ANTz [80]         Page annotation (hyperlinks, etc.)"
   ],
   "noise-rotate180.djvu": [
    "  FORM:DJVU [206] ",
