@@ -95,6 +95,112 @@ public class VideoPipelines
             () => Transcode(input, new MemoryStream(), new MemoryStream(), new MemoryStream(), null, null, cts.Token));
     }
 
+    [Fact]
+    public void TranscodeOutputs()
+    {
+        using SampleFiles files = new();
+        using MemoryStream large = new();
+        using MemoryStream small = new();
+        using MemoryStream poster = new();
+        using (Stream upload = File.OpenRead("upload.mp4"))
+        {
+            TranscodeOutputsSample(upload, large, small, poster, CancellationToken.None);
+        }
+
+        // The same bytes as the hand-written loop above.
+        using MemoryStream handLarge = new();
+        using MemoryStream handSmall = new();
+        using MemoryStream handPoster = new();
+        using (MemoryStream input = new(File.ReadAllBytes("upload.mp4")))
+        {
+            Transcode(input, handLarge, handSmall, handPoster, null, null, CancellationToken.None);
+        }
+
+        Assert.Equal(handLarge.ToArray(), large.ToArray());
+        Assert.Equal(handSmall.ToArray(), small.ToArray());
+        Check(large, 128, 96, 25);
+        poster.Position = 0;
+        Egami.Formats.RasterInfo still = Raster.Probe(poster);
+        Assert.Equal((160, 120), (still.Width, still.Height));
+    }
+
+    [Fact]
+    public void TranscodeOutputsFlagsSidewaysVideoAndToneMapsHdr()
+    {
+        using SampleFiles files = new();
+        MediaContext context = MediaContext.Default.WithH264().WithHevc();
+        VideoWriterOptions h264 = new() { Codec = H264Codec.Instance, Quality = 54 };
+        foreach ((string name, int width, int height, ImageOrientation orientation) in new[]
+        {
+            ("phone.mov", 128, 96, ImageOrientation.Rotate270),
+            ("hdr10.mp4", 128, 106, ImageOrientation.Normal),
+        })
+        {
+            using MemoryStream output = new();
+            using FileStream input = File.OpenRead(name);
+            TranscodeResult result = MediaFile.Transcode(input, [TranscodeOutput.Video(output, "mp4", h264, maxWidth: 128, maxHeight: 128, leaveOpen: true)], context: context);
+            TranscodeOutputResult written = result.Outputs[0];
+            Assert.Equal((width, height, orientation), (written.Width, written.Height, written.Orientation));
+            output.Position = 0;
+            using VideoReader reader = VideoReader.Open(output, context: context, leaveOpen: true);
+            Assert.Equal(orientation, reader.Track.Orientation);
+            using YuvVideoFrame frame = reader.ReadFrame()!;
+            Assert.Equal(8, frame.Raster.BitDepth);
+        }
+    }
+
+    [Fact]
+    public async Task TranscodeOutputsAsync()
+    {
+        using SampleFiles files = new();
+        using MemoryStream large = new();
+        using MemoryStream poster = new();
+
+        #region video-transcode-outputs-async
+        // A cloud blob's read stream: only the headers are fetched before the job starts, asynchronously, and the job runs on
+        // the thread pool.
+        await using Stream blob = File.OpenRead("upload.mp4");
+        TranscodeResult result = await MediaFile.TranscodeAsync(
+            blob,
+            [
+                TranscodeOutput.Video(large, "mp4", new VideoWriterOptions { Codec = H264Codec.Instance }, maxWidth: 128, leaveOpen: true),
+                TranscodeOutput.Still(poster, "jpg", MediaTime.FromSeconds(0.5), leaveOpen: true),
+            ],
+            context: MediaContext.Default.WithH264());
+        #endregion
+
+        Assert.Equal(2, result.Outputs.Count);
+        Assert.True(large.Length > 0);
+        Assert.True(poster.Length > 0);
+    }
+
+    #region video-transcode-outputs
+    // The pipeline above in one call: one demux and one decode, the planes scaled once per size, the audio copied (AAC plays in
+    // every browser), a PNG poster, and forward-only outputs written as flat MP4 with moov first.
+    internal static TranscodeResult TranscodeOutputsSample(Stream input, Stream largeOutput, Stream smallOutput, Stream posterOutput, CancellationToken cancellationToken)
+    {
+        MediaContext context = MediaContext.Default
+            .WithH264()
+            .WithHevc()
+            .WithContainer(new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile });
+        VideoWriterOptions h264 = new() { Codec = H264Codec.Instance, Quality = 54 }; // About x264's CRF 21.
+
+        // Sizes are fitted inside the box as shown, never enlarged, both sides even. A sideways phone video keeps its frames as
+        // stored, with a display matrix that turns them (TranscodeOrientation.Flag); PQ and HLG are tone mapped to SDR.
+        return MediaFile.Transcode(
+            input,
+            [
+                TranscodeOutput.Video(largeOutput, "mp4", h264, maxWidth: 128, leaveOpen: true),
+                TranscodeOutput.Video(smallOutput, "mp4", h264, maxWidth: 64, leaveOpen: true),
+                TranscodeOutput.Still(posterOutput, "png", MediaTime.Zero, leaveOpen: true),
+            ],
+            new TranscodeOptions { Audio = TranscodeAudio.BrowserSafe },
+            context,
+            leaveOpen: true,
+            cancellationToken);
+    }
+    #endregion
+
     /// <summary>Checks an output is flat H.264 MP4 with moov first, of a size, and returns its video track.</summary>
     private static VideoTrackInfo Check(MemoryStream output, int width, int height, int? frames)
     {

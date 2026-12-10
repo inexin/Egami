@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseReleasedDependencies)' == 'true'">
-    <PackageReference Include="Egami" VersionOverride="1.4.0" />
+    <PackageReference Include="Egami" VersionOverride="1.6.0" />
   </ItemGroup>
 
   <!-- Code that needs Egami newer than the release (VP8 frame threads) is left out of that build. -->

@@ -442,3 +442,106 @@ static Egami.Video.Containers.HlsPackagerOptions.operator !=(Egami.Video.Contain
 static Egami.Video.Containers.HlsPackagerOptions.operator ==(Egami.Video.Containers.HlsPackagerOptions? left, Egami.Video.Containers.HlsPackagerOptions? right) -> bool
 static Egami.Video.Containers.HlsRung.operator !=(Egami.Video.Containers.HlsRung? left, Egami.Video.Containers.HlsRung? right) -> bool
 static Egami.Video.Containers.HlsRung.operator ==(Egami.Video.Containers.HlsRung? left, Egami.Video.Containers.HlsRung? right) -> bool
+Egami.Video.TranscodeAudio
+Egami.Video.TranscodeAudio.BrowserSafe = 0 -> Egami.Video.TranscodeAudio
+Egami.Video.TranscodeAudio.Copy = 1 -> Egami.Video.TranscodeAudio
+Egami.Video.TranscodeAudio.Drop = 3 -> Egami.Video.TranscodeAudio
+Egami.Video.TranscodeAudio.Encode = 2 -> Egami.Video.TranscodeAudio
+Egami.Video.TranscodeOptions
+Egami.Video.TranscodeOptions.<Clone>$() -> Egami.Video.TranscodeOptions!
+Egami.Video.TranscodeOptions.Audio.get -> Egami.Video.TranscodeAudio
+Egami.Video.TranscodeOptions.Audio.init -> void
+Egami.Video.TranscodeOptions.AudioCodec.get -> Egami.Video.Audio.AudioCodec?
+Egami.Video.TranscodeOptions.AudioCodec.init -> void
+Egami.Video.TranscodeOptions.AudioLevel.get -> int?
+Egami.Video.TranscodeOptions.AudioLevel.init -> void
+Egami.Video.TranscodeOptions.Equals(Egami.Video.TranscodeOptions? other) -> bool
+Egami.Video.TranscodeOptions.Orientation.get -> Egami.Video.TranscodeOrientation
+Egami.Video.TranscodeOptions.Orientation.init -> void
+Egami.Video.TranscodeOptions.Progress.get -> System.IProgress<Egami.Video.MediaProgress>?
+Egami.Video.TranscodeOptions.Progress.init -> void
+Egami.Video.TranscodeOptions.ToneMapHdr.get -> bool
+Egami.Video.TranscodeOptions.ToneMapHdr.init -> void
+Egami.Video.TranscodeOptions.Tracks.get -> System.Func<Egami.Video.TrackInfo!, bool>?
+Egami.Video.TranscodeOptions.Tracks.init -> void
+Egami.Video.TranscodeOptions.TranscodeOptions() -> void
+Egami.Video.TranscodeOrientation
+Egami.Video.TranscodeOrientation.Flag = 0 -> Egami.Video.TranscodeOrientation
+Egami.Video.TranscodeOrientation.Upright = 1 -> Egami.Video.TranscodeOrientation
+Egami.Video.TranscodeOutput
+Egami.Video.TranscodeOutput.<Clone>$() -> Egami.Video.TranscodeOutput!
+Egami.Video.TranscodeOutput.DivisibleBy.get -> int
+Egami.Video.TranscodeOutput.DivisibleBy.init -> void
+Egami.Video.TranscodeOutput.Equals(Egami.Video.TranscodeOutput? other) -> bool
+Egami.Video.TranscodeOutput.Filter.get -> Egami.Operations.ResampleFilter
+Egami.Video.TranscodeOutput.Filter.init -> void
+Egami.Video.TranscodeOutput.Format.get -> string!
+Egami.Video.TranscodeOutput.Kind.get -> Egami.Video.TranscodeOutputKind
+Egami.Video.TranscodeOutput.LeaveOpen.get -> bool
+Egami.Video.TranscodeOutput.LeaveOpen.init -> void
+Egami.Video.TranscodeOutput.MaxHeight.get -> int?
+Egami.Video.TranscodeOutput.MaxHeight.init -> void
+Egami.Video.TranscodeOutput.MaxWidth.get -> int?
+Egami.Video.TranscodeOutput.MaxWidth.init -> void
+Egami.Video.TranscodeOutput.Output.get -> System.IO.Stream!
+Egami.Video.TranscodeOutput.StillAt.get -> Egami.Video.MediaTime
+Egami.Video.TranscodeOutput.StillAt.init -> void
+Egami.Video.TranscodeOutput.VideoOptions.get -> Egami.Video.VideoWriterOptions!
+Egami.Video.TranscodeOutput.VideoOptions.init -> void
+Egami.Video.TranscodeOutputKind
+Egami.Video.TranscodeOutputKind.Still = 1 -> Egami.Video.TranscodeOutputKind
+Egami.Video.TranscodeOutputKind.Video = 0 -> Egami.Video.TranscodeOutputKind
+Egami.Video.TranscodeOutputResult
+Egami.Video.TranscodeOutputResult.<Clone>$() -> Egami.Video.TranscodeOutputResult!
+Egami.Video.TranscodeOutputResult.BytesWritten.get -> long
+Egami.Video.TranscodeOutputResult.BytesWritten.init -> void
+Egami.Video.TranscodeOutputResult.Equals(Egami.Video.TranscodeOutputResult? other) -> bool
+Egami.Video.TranscodeOutputResult.Frames.get -> long
+Egami.Video.TranscodeOutputResult.Frames.init -> void
+Egami.Video.TranscodeOutputResult.Height.get -> int
+Egami.Video.TranscodeOutputResult.Height.init -> void
+Egami.Video.TranscodeOutputResult.Kind.get -> Egami.Video.TranscodeOutputKind
+Egami.Video.TranscodeOutputResult.Kind.init -> void
+Egami.Video.TranscodeOutputResult.Orientation.get -> Egami.Metadata.ImageOrientation
+Egami.Video.TranscodeOutputResult.Orientation.init -> void
+Egami.Video.TranscodeOutputResult.Packets.get -> long
+Egami.Video.TranscodeOutputResult.Packets.init -> void
+Egami.Video.TranscodeOutputResult.Tracks.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.TrackInfo!>!
+Egami.Video.TranscodeOutputResult.Tracks.init -> void
+Egami.Video.TranscodeOutputResult.TranscodeOutputResult() -> void
+Egami.Video.TranscodeOutputResult.Width.get -> int
+Egami.Video.TranscodeOutputResult.Width.init -> void
+Egami.Video.TranscodeResult
+Egami.Video.TranscodeResult.<Clone>$() -> Egami.Video.TranscodeResult!
+Egami.Video.TranscodeResult.Equals(Egami.Video.TranscodeResult? other) -> bool
+Egami.Video.TranscodeResult.FramesDecoded.get -> long
+Egami.Video.TranscodeResult.FramesDecoded.init -> void
+Egami.Video.TranscodeResult.Input.get -> Egami.Video.MediaInfo!
+Egami.Video.TranscodeResult.Input.init -> void
+Egami.Video.TranscodeResult.Outputs.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.TranscodeOutputResult!>!
+Egami.Video.TranscodeResult.Outputs.init -> void
+Egami.Video.TranscodeResult.TranscodeResult() -> void
+override Egami.Video.TranscodeOptions.Equals(object? obj) -> bool
+override Egami.Video.TranscodeOptions.GetHashCode() -> int
+override Egami.Video.TranscodeOptions.ToString() -> string!
+override Egami.Video.TranscodeOutput.Equals(object? obj) -> bool
+override Egami.Video.TranscodeOutput.GetHashCode() -> int
+override Egami.Video.TranscodeOutput.ToString() -> string!
+override Egami.Video.TranscodeOutputResult.Equals(object? obj) -> bool
+override Egami.Video.TranscodeOutputResult.GetHashCode() -> int
+override Egami.Video.TranscodeOutputResult.ToString() -> string!
+override Egami.Video.TranscodeResult.Equals(object? obj) -> bool
+override Egami.Video.TranscodeResult.GetHashCode() -> int
+override Egami.Video.TranscodeResult.ToString() -> string!
+static Egami.Video.MediaFile.Transcode(System.IO.Stream! input, System.Collections.Generic.IReadOnlyList<Egami.Video.TranscodeOutput!>! outputs, Egami.Video.TranscodeOptions? options = null, Egami.Video.MediaContext? context = null, bool leaveOpen = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Egami.Video.TranscodeResult!
+static Egami.Video.MediaFile.TranscodeAsync(System.IO.Stream! input, System.Collections.Generic.IReadOnlyList<Egami.Video.TranscodeOutput!>! outputs, Egami.Video.TranscodeOptions? options = null, Egami.Video.MediaContext? context = null, bool leaveOpen = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.TranscodeResult!>!
+static Egami.Video.TranscodeOptions.operator !=(Egami.Video.TranscodeOptions? left, Egami.Video.TranscodeOptions? right) -> bool
+static Egami.Video.TranscodeOptions.operator ==(Egami.Video.TranscodeOptions? left, Egami.Video.TranscodeOptions? right) -> bool
+static Egami.Video.TranscodeOutput.Still(System.IO.Stream! output, string! imageFormat, Egami.Video.MediaTime at, int? maxWidth = null, int? maxHeight = null, bool leaveOpen = false) -> Egami.Video.TranscodeOutput!
+static Egami.Video.TranscodeOutput.Video(System.IO.Stream! output, string! format, Egami.Video.VideoWriterOptions? options = null, int? maxWidth = null, int? maxHeight = null, bool leaveOpen = false) -> Egami.Video.TranscodeOutput!
+static Egami.Video.TranscodeOutput.operator !=(Egami.Video.TranscodeOutput? left, Egami.Video.TranscodeOutput? right) -> bool
+static Egami.Video.TranscodeOutput.operator ==(Egami.Video.TranscodeOutput? left, Egami.Video.TranscodeOutput? right) -> bool
+static Egami.Video.TranscodeOutputResult.operator !=(Egami.Video.TranscodeOutputResult? left, Egami.Video.TranscodeOutputResult? right) -> bool
+static Egami.Video.TranscodeOutputResult.operator ==(Egami.Video.TranscodeOutputResult? left, Egami.Video.TranscodeOutputResult? right) -> bool
+static Egami.Video.TranscodeResult.operator !=(Egami.Video.TranscodeResult? left, Egami.Video.TranscodeResult? right) -> bool
+static Egami.Video.TranscodeResult.operator ==(Egami.Video.TranscodeResult? left, Egami.Video.TranscodeResult? right) -> bool
