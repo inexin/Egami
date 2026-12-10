@@ -26,8 +26,8 @@ changes that break code come only in a new major version.
   `HangingCharacters` for a set of your own; `ParagraphStyle.SpacingTrim` (`TextSpacingTrim`) trims the blank half of
   fullwidth punctuation where it meets more punctuation and at a line's start or end; `ParagraphStyle.Autospace`
   (`TextAutospace`) and `AutospaceSize` put space between ideographs and Latin letters or digits; and
-  `ParagraphStyle.CharacterStep` rounds characters' widths up to a character grid. Paragraphs that use none of them lay out
-  as before.
+  `ParagraphStyle.CharacterStep` rounds characters' widths up to a character grid; `ParagraphStyle.PunctuationShrink`
+  compresses fullwidth punctuation so a justified line fits more. Paragraphs that use none of them lay out as before.
 
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 

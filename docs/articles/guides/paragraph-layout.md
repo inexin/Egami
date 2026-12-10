@@ -514,6 +514,9 @@ takes fewer lines and its spaces vary less between loose and tight lines.
 - `CharacterStep` rounds each wide character's width, and each run of other characters as a whole, up to whole steps, the
   extra half before and half after, as a word processor's character grid does; it is the inline counterpart of
   `LineHeightStep`.
+- `PunctuationShrink` lets a justified line fit more text by taking up to half of each fullwidth bracket, stop, comma and
+  middle dot from its blank side (JLREQ's reduction of punctuation spacing, Word's punctuation compression). A line that
+  overflows its width fits when its punctuation, with any word spaces `SpaceShrink` lets shrink, can give up the overflow.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#east-asian-spacing)]
 

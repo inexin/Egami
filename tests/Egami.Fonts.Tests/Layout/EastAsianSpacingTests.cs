@@ -194,8 +194,29 @@ public sealed class EastAsianSpacingTests
     }
 
     [Fact]
+    public void JustifiedLinesCompressPunctuationToFitMore()
+    {
+        // Five characters, two of them ideographic commas, on a line four and a half wide: the commas give up half an em
+        // between them, so all five fit, drawn the line's width.
+        string text = "\u4EBA\u3001\u4EBA\u3001\u4EBA";
+        float width = (4.5f * Size) + 0.5f;
+        ParagraphStyle justified = Cjk with { Align = TextAlign.Justify };
+
+        Assert.Equal(2, Layout(text, justified, width).Lines.Count);
+        Assert.Equal(2, Layout(text, Cjk with { PunctuationShrink = 0.5f }, width).Lines.Count);
+
+        TextLayout compressed = Layout(text, justified with { PunctuationShrink = 0.5f }, width);
+        Assert.Single(compressed.Lines);
+        Assert.Equal(width, compressed.Lines[0].Width, 1);
+
+        // A quarter em each is not enough.
+        Assert.Equal(2, Layout(text, justified with { PunctuationShrink = 0.2f }, width).Lines.Count);
+    }
+
+    [Fact]
     public void OptionsAreChecked()
     {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cjk with { PunctuationShrink = 0.6f });
         Assert.Throws<ArgumentOutOfRangeException>(() => Cjk with { CharacterStep = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => Cjk with { AutospaceSize = -1 });
         Assert.Throws<ArgumentOutOfRangeException>(() => Cjk with { AutospaceSize = float.NaN });

@@ -18,6 +18,7 @@ public sealed record class ParagraphStyle
     private readonly float? _maxHeight;
     private readonly float? _lineHeightStep;
     private readonly float? _characterStep;
+    private readonly float _punctuationShrink;
     private readonly float _autospaceSize = 0.125f;
     private readonly float _spaceShrink;
     private readonly RubyOptions _ruby = RubyOptions.Default;
@@ -231,6 +232,24 @@ public sealed record class ParagraphStyle
     {
         get => _characterStep;
         init => _characterStep = value is null || (float.IsFinite(value.Value) && value > 0) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A step is more than 0.");
+    }
+
+    /// <summary>
+    /// Gets the share of each fullwidth punctuation mark's advance that may be taken from its blank side so a justified line
+    /// fits more text, from 0 to 0.5; 0, the default, takes none (JLREQ's reduction of punctuation spacing, which word
+    /// processors call punctuation compression). The marks are CSS Text 4's fullwidth opening and closing punctuation and the
+    /// middle dots: an opening mark gives up space before it, a closing mark after it and a middle dot half of each. A line too
+    /// wide for its width still fits when its punctuation, together with any word spaces <see cref="SpaceShrink"/> lets shrink,
+    /// can give up the overflow, and is drawn with each mark cut by the same part of what it can give. It applies to the lines
+    /// <see cref="SpaceShrink"/> would shrink, except with <see cref="LineFill.Optimal"/>; an opening mark that starts a line
+    /// and a mark that hangs or is trimmed at a line's end keep their widths, and space <see cref="SpacingTrim"/> already took
+    /// counts against what a mark can give.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than 0, more than 0.5 or not a number.</exception>
+    public float PunctuationShrink
+    {
+        get => _punctuationShrink;
+        init => _punctuationShrink = value is >= 0 and <= 0.5f ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "From 0 to 0.5.");
     }
 
     /// <summary>Gets whether the first line's space above its ascent and the last line's below its descent are dropped

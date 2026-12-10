@@ -170,7 +170,7 @@ internal static class EastAsianSpacing
         cp is 0x2019 or 0x201D or 0x3001 or 0x3002 or 0xFF0C or 0xFF0E
         || (cp >= 0 && InFullwidthRange(cp) && UnicodeData.CategoryOf(cp) == UnicodeCategory.ClosePunctuation);
 
-    private static bool IsMiddleDot(int cp) => cp is 0x00B7 or 0x2027 or 0x30FB;
+    public static bool IsMiddleDot(int cp) => cp is 0x00B7 or 0x2027 or 0x30FB;
 
     /// <summary>Ideographs as CSS Text 4's autospace counts them: kana that is not punctuation, CJK strokes and Han.</summary>
     private static bool IsIdeograph(int cp)

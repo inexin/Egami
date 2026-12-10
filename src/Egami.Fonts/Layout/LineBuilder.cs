@@ -316,6 +316,7 @@ internal sealed partial class LineBuilder
         int chosen = -1;
         int over = -1;
         bool shrinks = _paragraph.Style.SpaceShrink > 0 && float.IsFinite(width);
+        bool compresses = _paragraph.Style.PunctuationShrink > 0 && float.IsFinite(width);
         float previousWidth = 0;
         for (int i = k; i < breaks.Length; i++)
         {
@@ -323,9 +324,18 @@ internal sealed partial class LineBuilder
             float w = LineWidth(start, b);
             if (w > width + Epsilon)
             {
-                // ParagraphStyle.SpaceShrink: the line may still fit with its word spaces shrunk.
-                if (!shrinks || !CanShrink(AlignsLast(b.Index, b.IsMandatory))
-                    || !FitsShrunk(start, ContentEnd(start, b.Index), w, width, i > k ? ContentEnd(start, breaks[i - 1].Index) : -1, previousWidth))
+                // ParagraphStyle.SpaceShrink: the line may still fit with its word spaces shrunk; ParagraphStyle.PunctuationShrink:
+                // with its punctuation compressed too.
+                bool last = AlignsLast(b.Index, b.IsMandatory);
+                bool fits = shrinks && CanShrink(last)
+                    && FitsShrunk(start, ContentEnd(start, b.Index), w, width, i > k ? ContentEnd(start, breaks[i - 1].Index) : -1, previousWidth);
+                if (!fits && compresses && Justifies(last))
+                {
+                    int contentEnd = ContentEnd(start, b.Index);
+                    fits = w - width <= SpaceShrinkLimit(start, contentEnd) + CompressiblePunctuation(start, contentEnd) + Epsilon;
+                }
+
+                if (!fits)
                 {
                     over = i;
                     break;
@@ -621,11 +631,126 @@ internal sealed partial class LineBuilder
     /// <summary>Whether a line may shrink its word spaces (<see cref="ParagraphStyle.SpaceShrink"/>): one that
     /// <see cref="ParagraphStyle.Align"/> or <see cref="ParagraphStyle.AlignLast"/> justifies, or the
     /// <paramref name="last"/> line (see <see cref="AlignsLast"/>) of a justified paragraph.</summary>
-    private bool CanShrink(bool last)
+    private bool CanShrink(bool last) => _paragraph.Style.SpaceShrink > 0 && Justifies(last);
+
+    /// <summary>Whether a line is justified: one that <see cref="ParagraphStyle.Align"/> or <see cref="ParagraphStyle.AlignLast"/>
+    /// justifies, or the <paramref name="last"/> line of a justified paragraph.</summary>
+    private bool Justifies(bool last)
     {
         ParagraphStyle style = _paragraph.Style;
-        return style.SpaceShrink > 0 && style.Justify != TextJustify.None
-            && (style.Align == TextAlign.Justify || (last && style.AlignLast == TextAlignLast.Justify));
+        return style.Justify != TextJustify.None && (style.Align == TextAlign.Justify || (last && style.AlignLast == TextAlignLast.Justify));
+    }
+
+    /// <summary>How much the word spaces of a line may shrink in all (<see cref="ParagraphStyle.SpaceShrink"/>).</summary>
+    private float SpaceShrinkLimit(int start, int contentEnd) =>
+        _paragraph.Style.SpaceShrink > 0 ? _paragraph.Style.SpaceShrink * ShrinkableSpaces(start, contentEnd).Width : 0;
+
+    /// <summary>
+    /// How much the fullwidth punctuation of the line from <paramref name="start"/>, its content ending at
+    /// <paramref name="contentEnd"/>, can give up (<see cref="ParagraphStyle.PunctuationShrink"/>), adding each mark's cluster
+    /// and what it gives before and after itself to <paramref name="marks"/> when that is not null.
+    /// </summary>
+    private float CompressiblePunctuation(int start, int contentEnd, List<(int Cluster, float Before, float After)>? marks = null)
+    {
+        float share = _paragraph.Style.PunctuationShrink;
+        if (share <= 0 || contentEnd <= start)
+        {
+            return 0;
+        }
+
+        // A mark that hangs past the end, or that the line's end trims, gives nothing more.
+        int last = ClusterBefore(contentEnd);
+        bool lastKeeps = HangingEnd(start, contentEnd) > 0 || EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd | TextSpacingTrim.AllowEnd) > 0;
+        float total = 0;
+        for (int i = start; i < contentEnd; i++)
+        {
+            char c = _text[i];
+            if (c < '\u00B7' || char.IsLowSurrogate(c) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0 || (i == last && lastKeeps))
+            {
+                continue;
+            }
+
+            int cp = TextSegmenter.CodePointAt(_text, i, out _);
+            bool opening = EastAsianSpacing.IsOpening(cp);
+            bool closing = !opening && EastAsianSpacing.IsClosing(cp);
+            if (!opening && !closing && !EastAsianSpacing.IsMiddleDot(cp))
+            {
+                continue;
+            }
+
+            float half = EastAsianSpacing.Half(cp, _m.Advance[i], SizeAt(i));
+            if (half <= 0)
+            {
+                continue;
+            }
+
+            // What trimming already took from a side counts against it; an opening mark that starts the line keeps its space.
+            float take = 2 * share * half;
+            float before = opening ? (i > start ? Math.Max(0, take + Math.Min(0, _m.LeadAt(i))) : 0) : closing ? 0 : i > start ? take / 2 : 0;
+            float after = closing ? Math.Max(0, take + Math.Min(0, _m.Spacing[i])) : opening ? 0 : take / 2;
+            if (before + after > 0)
+            {
+                total += before + after;
+                marks?.Add((i, before, after));
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Takes <paramref name="ratio"/> of what each mark can give (see <see cref="CompressiblePunctuation"/>) from the space
+    /// after the glyph before it (space before the mark) and after its own last glyph, into <paramref name="expansion"/>.
+    /// </summary>
+    private static void Compress(LineDraft draft, List<(int Cluster, float Before, float After)> marks, float ratio, Dictionary<(DraftRun, int), float> expansion)
+    {
+        // Each content cluster's logically last glyph, in logical order, as justification finds them.
+        List<(int Cluster, DraftRun Piece, int Glyph)> clusters = [];
+        foreach (DraftRun piece in draft.Runs)
+        {
+            if (piece.Kind == RunKind.Placeholder && piece.Start < draft.ContentEnd)
+            {
+                clusters.Add((piece.Start, piece, -1));
+                continue;
+            }
+
+            bool rtl = (piece.Level & 1) != 0;
+            for (int g = 0; g < piece.Glyphs.Length; g++)
+            {
+                int c = piece.Clusters[g];
+                if (c < draft.ContentEnd && (rtl ? g == 0 || piece.Clusters[g - 1] != c : g == piece.Glyphs.Length - 1 || piece.Clusters[g + 1] != c))
+                {
+                    clusters.Add((c, piece, g));
+                }
+            }
+        }
+
+        clusters.Sort((a, b) => a.Cluster.CompareTo(b.Cluster));
+        int j = 0;
+        foreach ((int cluster, float before, float after) in marks)
+        {
+            while (j < clusters.Count && clusters[j].Cluster < cluster)
+            {
+                j++;
+            }
+
+            if (j == clusters.Count || clusters[j].Cluster != cluster)
+            {
+                continue;
+            }
+
+            if (before > 0 && j > 0)
+            {
+                (int _, DraftRun piece, int glyph) = clusters[j - 1];
+                expansion[(piece, glyph)] = expansion.GetValueOrDefault((piece, glyph)) - (before * ratio);
+            }
+
+            if (after > 0)
+            {
+                (int _, DraftRun piece, int glyph) = clusters[j];
+                expansion[(piece, glyph)] = expansion.GetValueOrDefault((piece, glyph)) - (after * ratio);
+            }
+        }
     }
 
     /// <summary>
@@ -2220,7 +2345,21 @@ internal sealed partial class LineBuilder
         bool shrink = free < -Epsilon && float.IsFinite(width) && (spaceShrink
             ? CanShrink(last) && -free <= (_paragraph.Style.SpaceShrink * ShrinkableSpaces(draft.Start, draft.ContentEnd).Width) + Epsilon
             : _paragraph.Style.LineFill == LineFill.Optimal && _paragraph.Style.OptimalLines is { ShrinkSpaces: true } && alignment == TextAlignLast.Justify);
-        if (((alignment == TextAlignLast.Justify && free > 0) || shrink) && float.IsFinite(width) && !draft.Spliced)
+        if (!shrink && free < -Epsilon && float.IsFinite(width) && _paragraph.Style.PunctuationShrink > 0 && Justifies(last) && !draft.Spliced)
+        {
+            // ParagraphStyle.PunctuationShrink: the punctuation gives up its share of the overflow, the word spaces the rest.
+            List<(int Cluster, float Before, float After)> compressed = [];
+            float spaces = SpaceShrinkLimit(draft.Start, draft.ContentEnd);
+            float punctuation = CompressiblePunctuation(draft.Start, draft.ContentEnd, compressed);
+            if (punctuation > 0 && -free <= spaces + punctuation + Epsilon)
+            {
+                float ratio = Math.Min(1, -free / (spaces + punctuation));
+                expansion = spaces > 0 ? Justify(draft, -spaces * ratio, out tatweels, shrinkOnly: true) ?? [] : [];
+                Compress(draft, compressed, ratio, expansion);
+                contentWidth = boxWidth;
+            }
+        }
+        else if (((alignment == TextAlignLast.Justify && free > 0) || shrink) && float.IsFinite(width) && !draft.Spliced)
         {
             expansion = Justify(draft, free, out tatweels, shrinkOnly: shrink && spaceShrink);
             if (expansion is not null)
