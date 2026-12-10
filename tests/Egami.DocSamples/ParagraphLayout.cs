@@ -473,6 +473,37 @@ public class ParagraphLayout
     }
 
     [Fact]
+    public void EastAsianSpacing()
+    {
+        FontCollection fonts = new();
+        fonts.AddFile(System.IO.Path.Combine(AppContext.BaseDirectory, "fonts", "NotoSansCJK-layout-subset.otf"));
+        FontFamily family = fonts.Families[0];
+        #region east-asian-spacing
+        // Japanese set as a word processor sets it: custom kinsoku lists, stops that hang past a justified line's end,
+        // brackets trimmed where they meet, a quarter em between kanji and Latin, and every character on a 10.5-point grid.
+        ParagraphStyle style = new()
+        {
+            DefaultStyle = new TextStyle { FontFamilies = [family], Size = 10.5f, Language = "ja" },
+            Align = TextAlign.Justify,
+            LineBreaking = new LineBreakOptions
+            {
+                NoBreakBefore = "!%),.:;?]}\u00A2\u00B0\u2019\u201D\u2030\u2032\u2033\u2103\u3001\u3002\u3005\u3009\u300B\u300D\u300F\u3011\u3015\u309B\u309C\u309D\u309E\u30FB\u30FD\u30FE\uFF01\uFF05\uFF09\uFF0C\uFF0E\uFF1A\uFF1B\uFF1F\uFF3D\uFF5D",
+                NoBreakAfter = "$([\\{\u00A3\u00A5\u2018\u201C\u3008\u300A\u300C\u300E\u3010\u3014\uFF04\uFF08\uFF3B\uFF5B\uFFE1\uFFE5",
+            },
+            HangingPunctuation = HangingPunctuation.AllowEnd,
+            HangingCharacters = "\u3001\u3002\uFF0C\uFF0E\u300D",
+            SpacingTrim = TextSpacingTrim.TrimAdjacent,
+            Autospace = TextAutospace.Normal,
+            AutospaceSize = 0.25f,
+            CharacterStep = 10.5f,
+        };
+        TextLayout layout = Paragraph.Create("\u300C\u56FD\u9593\u300D\u300C\u53CB\u597D\u300D\u306E\u767A\u5C55\u3092 Egami 2026 \u3067\u4FC3\u9032\u3059\u308B\u3002", style).Layout(105);
+        #endregion
+
+        Assert.True(layout.Lines.Count >= 2);
+    }
+
+    [Fact]
     public void JapaneseVerticalText()
     {
         FontCollection fonts = new();

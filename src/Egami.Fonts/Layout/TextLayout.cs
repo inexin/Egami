@@ -519,7 +519,7 @@ public sealed class LineFlow
             (plan.First, plan.Following, k) = (width, following, 0);
         }
 
-        LineDraft draft = _builder.FillTo(_next, plan.Ends[k]);
+        LineDraft draft = _builder.FillTo(_next, plan.Ends[k], width);
         if (draft.ContentWidth > width + 1e-4f && Paragraph.Style.LineBreaking.OverflowWrap != OverflowWrap.Normal
             && draft.ContentWidth - _builder.Shrinkable(draft) > width + 1e-4f)
         {

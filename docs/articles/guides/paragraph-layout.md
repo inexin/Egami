@@ -26,6 +26,10 @@ The rules are Unicode's line breaking algorithm (UAX #14) from Egami's own Unico
   break in Chinese and Japanese. `Strict` is UAX #14's own rules, which pass Unicode's LineBreakTest.txt in full. `Anywhere`
   breaks between any two grapheme clusters.
 - `OverflowWrap` says whether a piece too wide for its line may break between grapheme clusters; line filling uses it.
+- `NoBreakBefore` and `NoBreakAfter` replace those rules for East Asian wide, fullwidth and halfwidth characters with lists
+  of your own, as Japanese kinsoku shori and word processors set them: a character in `NoBreakBefore` never starts a line and
+  one in `NoBreakAfter` never ends one, and a wide character the list leaves out breaks like an ideograph. An empty list
+  turns the rule off. Other characters keep Unicode's rules.
 
 Thai, Lao, Khmer and Myanmar leave no spaces between words, so inside a run of their letters a line also breaks where a word
 dictionary finds a word end, as browsers break them (see Word dictionaries below). An object replacement character (U+FFFC,
@@ -493,6 +497,25 @@ needs them.
 
 With `SpaceShrink`, a line that would overflow by a little shrinks its word spaces and keeps the next word, so justified text
 takes fewer lines and its spaces vary less between loose and tight lines.
+
+### East Asian spacing
+
+`ParagraphStyle` sets the spacing Chinese and Japanese typography adjusts, after CSS Text 4. All of it is off by default.
+
+- `HangingPunctuation` lets a stop or comma at a line's end hang past it (`hanging-punctuation`): `AllowEnd` when the line
+  does not fit otherwise, `ForceEnd` always. A hanging mark is left out of the line's width, so alignment and justification
+  ignore it. `HangingCharacters` replaces CSS's stops and commas with your own set.
+- `SpacingTrim` takes the blank half off fullwidth brackets and punctuation (`text-spacing-trim`): `TrimAdjacent` where
+  punctuation meets punctuation, `TrimStart` (or `SpaceFirst`, which spares the paragraph's first line) at a line's start,
+  `TrimEnd` at its end, `AllowEnd` at its end when the line does not fit otherwise, and `TrimAll` everywhere. Only marks whose
+  glyphs are at least 0.9 em wide are trimmed.
+- `Autospace` puts `AutospaceSize` em (CSS's eighth of an em by default) between ideographs and Latin letters or digits
+  (`text-autospace`); a line that ends between them drops it.
+- `CharacterStep` rounds each wide character's width, and each run of other characters as a whole, up to whole steps, the
+  extra half before and half after, as a word processor's character grid does; it is the inline counterpart of
+  `LineHeightStep`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#east-asian-spacing)]
 
 ### Lines on a document grid
 

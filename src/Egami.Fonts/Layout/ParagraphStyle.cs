@@ -17,6 +17,8 @@ public sealed record class ParagraphStyle
     private readonly int? _maxLines;
     private readonly float? _maxHeight;
     private readonly float? _lineHeightStep;
+    private readonly float? _characterStep;
+    private readonly float _autospaceSize = 0.125f;
     private readonly float _spaceShrink;
     private readonly RubyOptions _ruby = RubyOptions.Default;
 
@@ -180,6 +182,57 @@ public sealed record class ParagraphStyle
         init => _lineHeightStep = value is null || (float.IsFinite(value.Value) && value > 0) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A step is more than 0.");
     }
 
+    /// <summary>
+    /// Gets whether a stop or comma at a line's end may hang past it (CSS <c>hanging-punctuation</c>):
+    /// <see cref="HangingPunctuation.None"/>, the default, keeps it inside the line. A hanging mark is left out of the line's
+    /// width when the line is aligned or justified.
+    /// </summary>
+    public HangingPunctuation HangingPunctuation { get; init; }
+
+    /// <summary>
+    /// Gets the characters that hang under <see cref="HangingPunctuation"/>, or null, the default, for the stops and commas CSS
+    /// Text 3 lists: U+002C, U+002E, U+060C, U+06D4, U+3001, U+3002, U+FF0C, U+FF0E, U+FE50, U+FE51, U+FE52, U+FF61 and U+FF64.
+    /// </summary>
+    public string? HangingCharacters { get; init; }
+
+    /// <summary>
+    /// Gets where fullwidth opening and closing punctuation loses the blank half of its glyph (CSS Text 4
+    /// <c>text-spacing-trim</c>). The default, <see cref="TextSpacingTrim.SpaceAll"/>, trims nothing. Only punctuation whose
+    /// glyph is at least 0.9 em wide is trimmed.
+    /// </summary>
+    public TextSpacingTrim SpacingTrim { get; init; }
+
+    /// <summary>
+    /// Gets where space goes between ideographs (Han and kana) and Latin letters or digits (CSS Text 4 <c>text-autospace</c>).
+    /// The default, <see cref="TextAutospace.None"/>, adds none. The space is <see cref="AutospaceSize"/> em of the larger of the
+    /// two characters; a line that ends between them drops it.
+    /// </summary>
+    public TextAutospace Autospace { get; init; }
+
+    /// <summary>
+    /// Gets the space <see cref="Autospace"/> adds, in em; the default is CSS's 0.125 (an eighth of an em), word processors use
+    /// 0.25.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
+    public float AutospaceSize
+    {
+        get => _autospaceSize;
+        init => _autospaceSize = float.IsFinite(value) && value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A size is 0 or more.");
+    }
+
+    /// <summary>
+    /// Gets the unit every East Asian character's width is rounded up to a whole multiple of, in canvas units, or null to leave
+    /// widths as they are (a word processor's character grid, the inline counterpart of <see cref="LineHeightStep"/>). Each
+    /// wide, fullwidth or halfwidth character takes whole steps, and each run of other characters between them takes whole
+    /// steps as a whole; the extra space goes half before and half after, so text sits centred in its cells.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is 0, negative or not finite.</exception>
+    public float? CharacterStep
+    {
+        get => _characterStep;
+        init => _characterStep = value is null || (float.IsFinite(value.Value) && value > 0) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A step is more than 0.");
+    }
+
     /// <summary>Gets whether the first line's space above its ascent and the last line's below its descent are dropped
     /// (CSS <c>text-box-trim</c>).</summary>
     public bool TrimEdges { get; init; }
@@ -307,6 +360,82 @@ public enum KashidaLevel
 
     /// <summary>Up to four tatweels per word (Word's <c>highKashida</c>).</summary>
     High = 2,
+}
+
+/// <summary>Whether punctuation may hang past a line's end (CSS <c>hanging-punctuation</c>).</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="east-asian-spacing"/>
+/// </example>
+public enum HangingPunctuation
+{
+    /// <summary>No punctuation hangs.</summary>
+    None = 0,
+
+    /// <summary>A stop or comma at the line's end hangs when the line does not fit without it (<c>allow-end</c>).</summary>
+    AllowEnd = 1,
+
+    /// <summary>A stop or comma at the line's end always hangs (<c>force-end</c>).</summary>
+    ForceEnd = 2,
+}
+
+/// <summary>
+/// Where fullwidth punctuation is set half-width (CSS Text 4 <c>text-spacing-trim</c>). Opening punctuation loses the blank
+/// before its mark and closing punctuation the blank after it.
+/// </summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="east-asian-spacing"/>
+/// </example>
+[Flags]
+public enum TextSpacingTrim
+{
+    /// <summary>Every mark keeps its full width (<c>space-all</c>).</summary>
+    SpaceAll = 0,
+
+    /// <summary>Opening punctuation at a line's start is trimmed (<c>trim-start</c>).</summary>
+    TrimStart = 1,
+
+    /// <summary>Opening punctuation at a line's start is trimmed, except on the paragraph's first line (<c>space-first</c>).</summary>
+    SpaceFirst = 2,
+
+    /// <summary>Punctuation next to more punctuation is trimmed as CSS collapses it: an opening mark after an opening mark,
+    /// middle dot, ideographic space or closing mark, and a closing mark before a closing mark, middle dot or ideographic space
+    /// (<c>trim-adjacent</c>).</summary>
+    TrimAdjacent = 4,
+
+    /// <summary>Closing punctuation at a line's end is trimmed (<c>trim-end</c>).</summary>
+    TrimEnd = 8,
+
+    /// <summary>Closing punctuation at a line's end is trimmed when the line does not fit otherwise (<c>allow-end</c>).</summary>
+    AllowEnd = 16,
+
+    /// <summary>Every fullwidth opening and closing mark is trimmed, wherever it is (<c>trim-all</c>).</summary>
+    TrimAll = 32,
+
+    /// <summary>CSS's initial value, <c>normal</c>: <see cref="TrimAdjacent"/> and <see cref="AllowEnd"/>.</summary>
+    Normal = TrimAdjacent | AllowEnd,
+
+    /// <summary>Trims at both ends of each line (<c>trim-both</c>): <see cref="TrimStart"/> and <see cref="TrimEnd"/>.</summary>
+    TrimBoth = TrimStart | TrimEnd,
+}
+
+/// <summary>Where space goes between ideographs and other scripts (CSS Text 4 <c>text-autospace</c>).</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="east-asian-spacing"/>
+/// </example>
+[Flags]
+public enum TextAutospace
+{
+    /// <summary>No space is added (<c>no-autospace</c>).</summary>
+    None = 0,
+
+    /// <summary>Between ideographs and letters of other scripts that are not wide (<c>ideograph-alpha</c>).</summary>
+    IdeographAlpha = 1,
+
+    /// <summary>Between ideographs and decimal digits that are not fullwidth (<c>ideograph-numeric</c>).</summary>
+    IdeographNumeric = 2,
+
+    /// <summary>CSS's <c>normal</c>: <see cref="IdeographAlpha"/> and <see cref="IdeographNumeric"/>.</summary>
+    Normal = IdeographAlpha | IdeographNumeric,
 }
 
 /// <summary>Where <see cref="ParagraphStyle.Ellipsis"/> cuts the last line kept by <see cref="ParagraphStyle.MaxLines"/> or

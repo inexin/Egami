@@ -451,6 +451,11 @@ internal sealed partial class LineBuilder
         ragged = false;
         int end = Math.Max(start, candidate.ContentEnd);
         float natural = Measure(start, end) + candidate.Hyphen;
+        natural -= EdgeTrim(start, end);
+        if (candidate.Hyphen == 0)
+        {
+            natural -= EndTrim(start, end, TextSpacingTrim.AllowEnd) + HangingEnd(start, end);
+        }
         bool justified = _paragraph.Style.Align == TextAlign.Justify && _paragraph.Style.Justify != TextJustify.None;
         float[]? stretch = justified ? Stretch() : null;
         double spaces = stretch is null ? 0 : stretch[end] - stretch[AfterLastTab(start, end)];

@@ -15,7 +15,7 @@ namespace Egami.Fonts.Layout;
 /// </summary>
 internal sealed class AdvanceTable
 {
-    public AdvanceTable(RichText text, ResolvedStyle[] styles, ParagraphRun[] runs, CombineTable? combine = null)
+    public AdvanceTable(RichText text, ResolvedStyle[] styles, ParagraphRun[] runs, CombineTable? combine = null, ParagraphStyle? paragraph = null)
     {
         string s = text.Text;
         int n = s.Length;
@@ -73,11 +73,21 @@ internal sealed class AdvanceTable
             spacing[cluster.Start] = extra;
         }
 
+        float[]? lead = null;
+        if (paragraph is not null && EastAsianSpacing.AppliesTo(paragraph))
+        {
+            // East Asian spacing: punctuation trimmed where it meets more, autospace and the character grid.
+            lead = new float[n];
+            Autospace = paragraph.Autospace != TextAutospace.None ? new float[n] : null;
+            EastAsianSpacing.Apply(s, paragraph, styles, text, RunOf, runs, advance, spacing, lead, Autospace);
+        }
+
         Spacing = spacing;
+        Lead = lead;
         Prefix = new float[n + 1];
         for (int i = 0; i < n; i++)
         {
-            Prefix[i + 1] = Prefix[i] + advance[i] + spacing[i];
+            Prefix[i + 1] = Prefix[i] + advance[i] + spacing[i] + (lead is null ? 0 : lead[i]);
             TabsBefore[i + 1] = TabsBefore[i] + (s[i] == '\t' ? 1 : 0);
         }
 
@@ -132,6 +142,17 @@ internal sealed class AdvanceTable
 
     /// <summary>The letter and word spacing after the cluster starting at each index.</summary>
     public float[] Spacing { get; }
+
+    /// <summary>The space before the cluster starting at each index (negative where punctuation is trimmed), or null for
+    /// none: only East Asian spacing sets it.</summary>
+    public float[]? Lead { get; }
+
+    /// <summary>The autospace inside <see cref="Spacing"/> after each index, which a line's end drops, or null when autospace is
+    /// off.</summary>
+    public float[]? Autospace { get; }
+
+    /// <summary>The space before the cluster at an index.</summary>
+    public float LeadAt(int i) => Lead is null ? 0 : Lead[i];
 
     /// <summary>Per index: <see cref="UnsafeToBreak"/> when a line breaking before it inside a run must shape the pieces again,
     /// and <see cref="InsideCluster"/> when it falls inside a glyph cluster.</summary>
@@ -247,12 +268,20 @@ internal sealed partial class LineBuilder
     private float _tabInterval = -1;
     private LazyState? _lazy;
 
+    /// <summary>The width the line being built is filled to, which decides whether punctuation hangs under
+    /// <see cref="HangingPunctuation.AllowEnd"/>.</summary>
+    private float _width = float.PositiveInfinity;
+
+    /// <summary>Whether East Asian spacing changes lines at their edges (<see cref="EastAsianSpacing.AtEdges"/>).</summary>
+    private readonly bool _edges;
+
     public LineBuilder(Paragraph paragraph)
     {
         _paragraph = paragraph;
         _text = paragraph.Text;
         _m = paragraph.Measures;
         _ruby = paragraph.Ruby;
+        _edges = EastAsianSpacing.AtEdges(paragraph.Style);
         if (paragraph.Style.SpaceShrink > 0)
         {
             // The sums of shrinkable spaces ride on the lazy state, so paragraphs without shrinking keep it as small as before.
@@ -263,6 +292,7 @@ internal sealed partial class LineBuilder
     /// <summary>Decides the line starting at <paramref name="start"/> for a width, greedily.</summary>
     public LineDraft Fill(int start, float width)
     {
+        _width = width;
         LineBreak[] breaks = _paragraph.Breaks;
         int k = FirstBreakAfter(start);
         int chosen = -1;
@@ -374,8 +404,120 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>The width of the line from <paramref name="start"/> to a break: content and a soft hyphen's hyphen.</summary>
-    private float LineWidth(int start, LineBreak b) =>
-        Measure(start, ContentEnd(start, b.Index)) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0);
+    private float LineWidth(int start, LineBreak b)
+    {
+        int contentEnd = ContentEnd(start, b.Index);
+        return b.IsSoftHyphen && !b.IsMandatory
+            ? Measure(start, contentEnd) + HyphenWidth(b.Index) - EdgeTrim(start, contentEnd)
+            : Measure(start, contentEnd) - EdgeTrim(start, contentEnd) - EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd) - HangingEnd(start, contentEnd);
+    }
+
+    /// <summary>
+    /// What East Asian spacing takes off a line's width at its edges, whatever the line's width: opening punctuation trimmed
+    /// at its start (<see cref="TextSpacingTrim.TrimStart"/>, <see cref="TextSpacingTrim.SpaceFirst"/>), closing punctuation
+    /// trimmed at its end (<see cref="TextSpacingTrim.TrimEnd"/>) and autospace after its last character.
+    /// </summary>
+    private float EdgeTrim(int start, int contentEnd)
+    {
+        if (!_edges || contentEnd <= start)
+        {
+            return 0;
+        }
+
+        float autospace = _m.Autospace is { } a ? a[ClusterBefore(contentEnd)] : 0;
+        return StartTrim(start, contentEnd) + EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd) + autospace;
+    }
+
+    /// <summary>Half of the fullwidth opening punctuation that starts a line, when the line's start trims it.</summary>
+    private float StartTrim(int start, int contentEnd)
+    {
+        TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
+        bool first = start == 0 || IsHardBreakAt(start - 1);
+        bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
+        if (!trims || start >= contentEnd || _m.LeadAt(start) < 0)
+        {
+            return 0;
+        }
+
+        int cp = TextSegmenter.CodePointAt(_text, start, out _);
+        return EastAsianSpacing.IsOpening(cp) ? EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start)) : 0;
+    }
+
+    /// <summary>Half of the fullwidth closing punctuation that ends a line's content, when <paramref name="flag"/> is on and
+    /// nothing has trimmed it yet.</summary>
+    private float EndTrim(int start, int contentEnd, TextSpacingTrim flag)
+    {
+        TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
+        if (!_edges || (trim & flag) == 0 || (trim & TextSpacingTrim.TrimAll) != 0 || contentEnd <= start)
+        {
+            return 0;
+        }
+
+        int i = ClusterBefore(contentEnd);
+        int cp = TextSegmenter.CodePointAt(_text, i, out _);
+        if (i < start || !EastAsianSpacing.IsClosing(cp) || ((trim & TextSpacingTrim.TrimAdjacent) != 0 && TrimmedAfter(i)))
+        {
+            return 0;
+        }
+
+        return EastAsianSpacing.Half(cp, _m.Advance[i], SizeAt(i));
+    }
+
+    /// <summary>Whether the spacing after the cluster at <paramref name="i"/> holds more than its letter and word spacing would
+    /// less a trim: a closing mark trimmed against what follows it.</summary>
+    private bool TrimmedAfter(int i)
+    {
+        int next = TextSegmenter.NextGraphemeBoundary(_text, i);
+        if (next >= _text.Length)
+        {
+            return false;
+        }
+
+        int cp = TextSegmenter.CodePointAt(_text, next, out _);
+        return EastAsianSpacing.IsClosing(cp) || cp is 0x3000 or 0x00B7 or 0x2027 or 0x30FB
+            || (EastAsianSpacing.IsOpening(cp) && SizeAt(next) > SizeAt(i))
+            || UnicodeData.CategoryOf(cp) == System.Globalization.UnicodeCategory.ClosePunctuation;
+    }
+
+    /// <summary>The start of the grapheme cluster that ends at <paramref name="end"/>.</summary>
+    private int ClusterBefore(int end)
+    {
+        int i = end - 1;
+        while (i > 0 && (char.IsLowSurrogate(_text[i]) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0))
+        {
+            i--;
+        }
+
+        return i;
+    }
+
+    private float SizeAt(int i) => _paragraph.Styles[_paragraph.RichText.SpanAt(i) + 1].Size;
+
+    /// <summary>
+    /// The advance of the stop or comma at a line's content end that may hang past the end (CSS <c>hanging-punctuation</c>
+    /// <c>allow-end</c> or <c>force-end</c>), or 0: one cluster, a character of <see cref="ParagraphStyle.HangingCharacters"/>.
+    /// </summary>
+    private float HangingEnd(int start, int contentEnd)
+    {
+        ParagraphStyle style = _paragraph.Style;
+        if (style.HangingPunctuation == HangingPunctuation.None || contentEnd <= start + 1)
+        {
+            return 0;
+        }
+
+        int i = contentEnd - 1;
+        if (char.IsLowSurrogate(_text[i]) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0)
+        {
+            return 0;
+        }
+
+        bool hangs = style.HangingCharacters is { } set ? set.Contains(_text[i]) : IsStopOrComma(_text[i]);
+        return hangs ? _m.Advance[i] + _m.Spacing[i] : 0;
+    }
+
+    /// <summary>The stops and commas CSS Text 3 lets hang.</summary>
+    private static bool IsStopOrComma(char c) => c is '\u002C' or '\u002E' or '\u060C' or '\u06D4' or '\u3001' or '\u3002' or '\uFF0C'
+        or '\uFF0E' or '\uFE50' or '\uFE51' or '\uFE52' or '\uFF61' or '\uFF64';
 
     /// <summary>Builds a line and keeps count of the lines in a row that end with a hyphen, for
     /// <see cref="HyphenationOptions.MaxConsecutiveLines"/>.</summary>
@@ -765,6 +907,7 @@ internal sealed partial class LineBuilder
     /// </summary>
     public List<int>? BalancedEnds(float width)
     {
+        _width = width;
         int count = CountLines(width);
         if (count <= 1 || count > 6)
         {
@@ -805,7 +948,7 @@ internal sealed partial class LineBuilder
                     }
 
                     int start = i == 0 ? segmentStart : candidates[i - 1].Index;
-                    float w = Measure(start, ContentEnd(start, end.Index)) + (end.IsSoftHyphen && !end.IsMandatory ? HyphenWidth(end.Index) : 0);
+                    float w = LineWidth(start, end);
                     if (w > width + Epsilon)
                     {
                         // Longer lines from earlier starts only get wider; a single overflowing piece still has to go somewhere.
@@ -839,9 +982,10 @@ internal sealed partial class LineBuilder
         return ends;
     }
 
-    /// <summary>Decides the line from <paramref name="start"/> to a chosen end.</summary>
-    public LineDraft FillTo(int start, int end)
+    /// <summary>Decides the line from <paramref name="start"/> to a chosen end, for a line <paramref name="width"/> wide.</summary>
+    public LineDraft FillTo(int start, int end, float width)
     {
+        _width = width;
         LineBreak b = _paragraph.Breaks[FirstBreakAfter(end - 1)];
         bool hard = b.Index == end && b.IsMandatory && IsHardBreakAt(end - 1);
         bool hyphen = b.Index == end && b.IsSoftHyphen && !b.IsMandatory;
@@ -849,8 +993,11 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>Decides the line from <paramref name="start"/> to a chosen end, which may be an automatic hyphenation point.</summary>
-    public LineDraft FillTo(int start, OptimalBreak end) =>
-        end.AutoHyphen ? Build(start, end.End, false, true, autoHyphen: true) : FillTo(start, end.End);
+    public LineDraft FillTo(int start, OptimalBreak end, float width)
+    {
+        _width = width;
+        return end.AutoHyphen ? Build(start, end.End, false, true, autoHyphen: true) : FillTo(start, end.End, width);
+    }
 
     private int CountLines(float width)
     {
@@ -1179,10 +1326,21 @@ internal sealed partial class LineBuilder
         List<DraftRun> pieces = rubies is null ? [] : new RubyPieces(rubies);
         float pen = 0;
         AddSegment(pieces, boxes, rubies, start, end, levels, hyphen, ref pen, start, contentEnd, paragraphLevel);
+        float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
+        if (_edges && contentEnd > start)
+        {
+            content -= TrimEdges(pieces, start, contentEnd, hyphen ? 0 : EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd), content);
+        }
+
+        if (!hyphen && HangingEnd(start, contentEnd) is > 0 and float hung
+            && (_paragraph.Style.HangingPunctuation == HangingPunctuation.ForceEnd || content > _width + Epsilon))
+        {
+            // The stop hangs past the line's end: alignment and justification leave it out.
+            content -= hung;
+        }
+
         Reorder(pieces);
         float x = Place(pieces);
-
-        float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
         (float ascent, float descent) = Stepped(LineMetrics(pieces, start, rubies));
         return new LineDraft
         {
@@ -1198,6 +1356,46 @@ internal sealed partial class LineBuilder
             ContentEnd = contentEnd,
             AutoHyphen = autoHyphen,
         };
+    }
+
+    /// <summary>
+    /// Trims a line's edges as East Asian spacing asks (<see cref="EdgeTrim"/>, and <paramref name="optional"/>, the closing
+    /// punctuation <see cref="TextSpacingTrim.AllowEnd"/> trims when the line is otherwise too wide): moves the first glyph back
+    /// and shortens the last. Returns how much narrower the line got.
+    /// </summary>
+    private float TrimEdges(List<DraftRun> pieces, int start, int contentEnd, float optional, float content)
+    {
+        float head = StartTrim(start, contentEnd);
+        int last = ClusterBefore(contentEnd);
+        float tail = EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd) + (_m.Autospace is { } a ? a[last] : 0);
+        if (optional > 0 && content - head - tail > _width + Epsilon)
+        {
+            tail += optional;
+        }
+
+        if (head > 0)
+        {
+            foreach (DraftRun piece in pieces)
+            {
+                int g = Array.IndexOf(piece.Clusters, start);
+                if (start < piece.Start || start >= piece.Start + piece.Length || g < 0)
+                {
+                    continue;
+                }
+
+                piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + head } : piece.Offsets[g] with { X = piece.Offsets[g].X - head };
+                piece.Advances[g] -= head;
+                piece.Advance -= head;
+                break;
+            }
+        }
+
+        if (tail > 0)
+        {
+            AddAfterCluster(pieces, 0, pieces.Count - 1, last, contentEnd, -tail);
+        }
+
+        return head + tail;
     }
 
     /// <summary>The ruby boxes wholly inside <c>[start, contentEnd)</c>, or null for none; each box's text takes the level of its
@@ -1443,7 +1641,7 @@ internal sealed partial class LineBuilder
         {
             float boxAdvance = run.Kind switch
             {
-                RunKind.Placeholder => _paragraph.RichText.Placeholders[run.Placeholder].Width + _m.Spacing[start],
+                RunKind.Placeholder => _paragraph.RichText.Placeholders[run.Placeholder].Width + _m.Spacing[start] + _m.LeadAt(start),
                 RunKind.Tab => TabAdvance(pen, start, lineEnd),
                 _ => 0,
             };
@@ -1633,10 +1831,18 @@ internal sealed partial class LineBuilder
 
             GlyphPosition p = positions[g];
             float along = (run.Upright ? -p.YAdvance : p.XAdvance) + extra;
+            Vector2 offset = new(p.XOffset, p.YOffset);
+            if (_m.Lead is { } leads && leads[c] != 0 && !rtl && (o == 0 || bufferClusters[order[o - 1]] != c))
+            {
+                // The space before the cluster goes on its first glyph: the glyph moves along the line and its advance grows.
+                along += leads[c];
+                offset = run.Upright ? offset with { Y = offset.Y - leads[c] } : offset with { X = offset.X + leads[c] };
+            }
+
             glyphs[at] = ids[g];
             clusters[at] = c;
             advances[at] = along;
-            offsets[at] = new Vector2(p.XOffset, p.YOffset);
+            offsets[at] = offset;
             advance += along;
             at++;
         }
