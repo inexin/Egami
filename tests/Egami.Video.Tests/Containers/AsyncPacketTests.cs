@@ -50,6 +50,22 @@ public class AsyncPacketTests
         }
     }
 
+    public static TheoryData<string> FuzzRegressions() =>
+        [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fuzz-regressions", "demuxasync")).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
+
+    [Theory]
+    [MemberData(nameof(FuzzRegressions))]
+    public async Task AsyncPacketsMatchSyncPacketsOnTheFuzzRegressions(string name)
+    {
+        // Inputs the demuxasync target found reading differently: a sample at a negative offset, which the synchronous read
+        // rejects as corrupt.
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fuzz-regressions", "demuxasync", name));
+        foreach (Source source in Enum.GetValues<Source>())
+        {
+            await AssertSamePackets(file, source, name);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Files))]
     public async Task SeekAsyncMatchesSeekOnEveryCorpusFile(string clip)
@@ -178,6 +194,39 @@ public class AsyncPacketTests
             // And a later seek still works.
             await demuxer.SeekAsync(target, cancellationToken: token);
             Assert.True(sought.Packets.SequenceEqual(await DrainAsync(demuxer, 5, token)), $"{clip}: the seek after one cancelled in fetch {reads} differs");
+        }
+    }
+
+    [Theory]
+    [InlineData("mp4/mp4-h264-faststart.mp4", "stsz", false)]
+    [InlineData("mp4/mp4-h264-faststart.mp4", "stsz", true)]
+    [InlineData("mp4/mp4-frag.mp4", "trun", false)]
+    [InlineData("mp4/mp4-frag.mp4", "trun", true)]
+    public async Task AnOversizedSampleIsRejectedBeforeItIsFetched(string clip, string box, bool seekable)
+    {
+        // A sample size far past MaxPacketBytes: the limit fires before anything is allocated or read for it, as it does
+        // synchronously.
+        byte[] file = File.ReadAllBytes(Corpus.PathOf(clip));
+        int at = file.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(box)) + 4;
+        int size = box == "stsz" ? at + 12 : TrunFirstSize(file, at);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(size), 0x7FFF0000);
+
+        using (IDemuxer sync = MediaFile.OpenDemuxer(new TestStream(file, seekable, int.MaxValue)))
+        {
+            Assert.Throws<LimitExceededException>(() => Drain(sync, int.MaxValue));
+        }
+
+        TestStream stream = new(file, seekable, int.MaxValue);
+        await using IDemuxer demuxer = MediaFile.OpenDemuxer(stream);
+        await Assert.ThrowsAsync<LimitExceededException>(() => DrainAsync(demuxer, int.MaxValue, TestContext.Current.CancellationToken));
+        Assert.True(stream.LargestRead <= 16 << 20, $"a read of {stream.LargestRead} bytes was asked for");
+
+        static int TrunFirstSize(byte[] file, int flagsAt)
+        {
+            int flags = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(flagsAt)) & 0xFFFFFF;
+            Assert.True((flags & 0x200) != 0, "the trun lists sample sizes");
+            int sample = flagsAt + 8 + ((flags & 1) != 0 ? 4 : 0) + ((flags & 4) != 0 ? 4 : 0);
+            return sample + ((flags & 0x100) != 0 ? 4 : 0);
         }
     }
 
@@ -731,6 +780,8 @@ public class AsyncPacketTests
 
         public long SyncReads { get; private set; }
 
+        public int LargestRead { get; private set; }
+
         public override bool CanRead => true;
 
         public override bool CanSeek => seekable;
@@ -803,6 +854,7 @@ public class AsyncPacketTests
 
         private int Take(Span<byte> buffer)
         {
+            LargestRead = Math.Max(LargestRead, buffer.Length);
             int n = (int)Math.Clamp(data.Length - _position, 0, Math.Min(buffer.Length, maxRead));
             data.AsSpan((int)_position, n).CopyTo(buffer);
             _position += n;

@@ -102,8 +102,13 @@ internal sealed partial class MediaInput
             count = WindowSize;
         }
 
-        if (Has(offset, count))
+        // Never past the largest window: a parser checks its limits before it asks, and this keeps a size it did not check
+        // from growing the buffer.
+        count = Math.Min(count, Math.Max(MaxWindow, ReadAhead));
+
+        if (offset < 0 || Has(offset, count))
         {
+            // A position before the file is the parser's to reject, as it does reading synchronously.
             return;
         }
 

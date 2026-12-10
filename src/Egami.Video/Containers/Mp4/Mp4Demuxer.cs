@@ -196,14 +196,14 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
 
     public void Dispose() => _input.Dispose();
 
-    /// <summary>Reads a sample's bytes into a packet; returns <see langword="null"/>, with an mp4-truncated warning, when the file ends first.</summary>
     /// <summary>
     /// In a gated asynchronous read, stops before a sample whose bytes are not held: keeps it for the next read and asks for its
-    /// range.
+    /// range. A sample over <see cref="MediaLimits.MaxPacketBytes"/>, or at a position outside the file, is left to
+    /// <see cref="Emit"/>, which rejects it before anything is fetched.
     /// </summary>
     private bool Fetching(TrackState track, Mp4Sample sample, bool fragment)
     {
-        if (!_input.Gated || _input.Has(sample.Offset, sample.Size))
+        if (!_input.Gated || sample.Size > _context.Limits.MaxPacketBytes || sample.Offset < 0 || _input.Has(sample.Offset, sample.Size))
         {
             return false;
         }
@@ -213,6 +213,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
         return true;
     }
 
+    /// <summary>Reads a sample's bytes into a packet; returns <see langword="null"/>, with an mp4-truncated warning, when the file ends first.</summary>
     private EncodedPacket? Emit(TrackState track, Mp4Sample sample, bool fragment = false)
     {
         if (sample.Size > _context.Limits.MaxPacketBytes)
@@ -601,7 +602,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
 
             byte[] entry = track.Entries[0].Box;
             Mp4Sample first = track.Table.Start().Peek();
-            if (entry.Length < 8 + 8 + 4 + 4 + 4 + 1 || first.Size < 4 || first.Offset + 4 > _input.Length)
+            if (entry.Length < 8 + 8 + 4 + 4 + 4 + 4 + 1 || first.Size < 4 || first.Offset + 4 > _input.Length)
             {
                 continue;
             }
