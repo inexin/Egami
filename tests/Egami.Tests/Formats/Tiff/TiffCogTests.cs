@@ -988,6 +988,28 @@ public class TiffCogTests
     }
 
     [Fact]
+    public void BoxOverviewsAtOddSizesWeighTheAreaEachPixelCovers()
+    {
+        // 301 to 150 across: pixel i covers source [i × 301 / 150, (i + 1) × 301 / 150), its edge pixels by the share inside it.
+        using Raster<Gray16> source = Pattern(301, 64, (x, y) => new Gray16((ushort)((x * 211) + (y * 7))));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewFilter = ResampleFilter.Box });
+        using RasterList pages = Raster.LoadAll<Gray16>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<Gray16> half = (Raster<Gray16>)pages[1];
+        Assert.Equal(150, half.Width);
+        for (int x = 0; x < half.Width; x++)
+        {
+            double start = x * 301.0 / 150, end = (x + 1) * 301.0 / 150, sum = 0;
+            for (int j = (int)start; j < Math.Min(301, (int)Math.Ceiling(end)); j++)
+            {
+                double share = Math.Min(end, j + 1) - Math.Max(start, j);
+                sum += share * ((source.Row(10)[j].L + source.Row(11)[j].L) / 2.0);
+            }
+
+            Assert.InRange(half.Row(5)[x].L, (sum / (end - start)) - 1, (sum / (end - start)) + 1);
+        }
+    }
+
+    [Fact]
     public void EdgeTilesArePaddedWithZerosInACogAndRepeatInAPlainTiff()
     {
         // 100 × 70 in 64-pixel tiles: tile (1, 1) holds 36 × 6 pixels of the image.

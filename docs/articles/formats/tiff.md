@@ -198,17 +198,21 @@ support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warni
 reader that fetches byte ranges over HTTP reads any area at any zoom level with a few requests:
 
 - tiles of 512 pixels unless `TileSize` says otherwise (0, strips, throws);
-- overviews in the main chain of IFDs right after the full image, each half the one before (rounded down, as GDAL's COG driver does) until one tile holds
-  it, or `OverviewCount` of them, with the full image's pixel type, samples and compression, made with `OverviewFilter`
-  (Catmull-Rom `Bicubic` by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels),
-  leaving out the samples equal to the `GeoReference`'s `NoData` value (see below);
+- overviews in the main chain of IFDs right after the full image, each half the one before, rounded down as GDAL's COG driver
+  does, until one tile holds it, or `OverviewCount` of them, with the full image's pixel type, samples and compression, made
+  from the level above with `OverviewFilter` (Catmull-Rom `Bicubic` by default, straight alpha weighing the colors as a resize
+  does; `Box` weighs the share of each source pixel a pixel's area covers; `Nearest`, and palette and 1-bit pages, take the
+  pixel under each pixel's centre, the top-left of each 2 × 2), leaving out the samples equal to the `GeoReference`'s
+  `NoData` value (see below);
 - every IFD and its values before any pixel data, the full image's EXIF, GPS and Interoperability sub-IFDs after them, then
   the tile offset and byte count arrays, then the tiles: the smallest overview's first and the full image's last, each level in
   row order;
 - GDAL's structural metadata after the header (LAYOUT=IFDS_BEFORE_DATA, BLOCK_ORDER=ROW_MAJOR, BLOCK_LEADER=SIZE_AS_UINT4,
   BLOCK_TRAILER=LAST_4_BYTES_REPEATED), each tile's byte count before it and its last 4 bytes after it;
-- the `GeoReference` and the other metadata in the full image's IFD only, as OGC's COG standard asks; each overview is a
-  reduced-resolution page (NewSubfileType 1) whose reference a reader scales from the full image's.
+- the `GeoReference` and the other metadata in the full image's IFD only, as OGC's COG standard asks, but for GDAL_NODATA,
+  which each overview carries too, as GDAL writes it; each overview is a reduced-resolution page (NewSubfileType 1) whose
+  reference a reader scales from the full image's;
+- edge tiles padded with zeros past the image, as GDAL pads them (a plain tiled TIFF repeats the last column and row).
 
 The file is BigTIFF when `Layout` is `Big`, or when it would pass 4 GB; `Classic` acts as `Auto` here. A COG holds one image,
 so `Raster.SaveAll` with more than one throws. Overviews are made as rows arrive, each from the level above, so `Save`,
@@ -222,10 +226,12 @@ With a no-data value (`GeoReference.NoData`, GDAL_NODATA), samples equal to it w
 NaN; integer and float samples alike, the value compared in the stored precision. An overview pixel whose filter reaches no
 no-data sample is weighed as without one. One whose filter does takes only the filter's positive weights, renormalised over the
 valid samples, so an elevation model's edge neither bleeds the no-data value into the valleys nor overshoots; one with no valid
-sample under those weights is the no-data value. Alpha is never a no-data sample and weighs the colors as before. `Nearest`
+sample under those weights, or none among the source pixels it covers itself (its 2 × 2), is the no-data value, as GDAL makes
+it. Alpha is never a no-data sample and weighs the colors as before. `Nearest`
 picks samples, no-data or not.
 
-Reading a COG needs nothing special: `ReaderOptions.MinimumSize` picks the overview that serves it and `ReaderOptions.Region`
+Reading a COG needs nothing special: `ReaderOptions.MinimumSize` picks the overview that serves it (sized rounded up or
+down, so GDAL's COGs and older Egami ones alike; a level a pixel short of the reduced size repeats its last column and row) and `ReaderOptions.Region`
 reads only the tiles it touches. `TiffDetails.IsCloudOptimized` says whether a loaded file declared itself a COG and its IFDs
 bear that out, and `TiffImage.CheckCloudOptimized` checks a file's whole layout, every tile's leader and trailer included, as
 GDAL's validate_cloud_optimized_geotiff.py does: `CloudOptimizedCheck` lists the errors and warnings.

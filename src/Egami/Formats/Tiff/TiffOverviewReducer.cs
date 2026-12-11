@@ -153,8 +153,9 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         _ringWeight = new double[_ring.Length];
         _ringPartial = new bool[_ringRows * width];
         _ringFoot = new bool[_ring.Length];
-        _hFoot = Footprints(width, sourceWidth);
-        _vFoot = Footprints(height, sourceHeight);
+        // A box's footprint is its own span (where a pixel with no valid sample is no data already); other filters' is the pixel's area.
+        _hFoot = filter == ResampleFilter.Box ? [.. _hFirst.Zip(_hCount)] : Footprints(width, sourceWidth);
+        _vFoot = filter == ResampleFilter.Box ? [.. _vFirst.Zip(_vCount)] : Footprints(height, sourceHeight);
         if (_alpha >= 0)
         {
             _ringCover = new double[_ring.Length];
@@ -162,17 +163,45 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     }
 
     /// <summary>
-    /// Returns the source pixels each overview pixel covers, its footprint: 2 at an exact halving, 2 or 3 where the sizes were
-    /// rounded down.
+    /// Returns box weights as the share of each source pixel the overview pixel's area covers, GDAL's average: 1/4 each at an exact
+    /// halving, fractions at the edges of a pixel where the sizes were rounded down.
+    /// </summary>
+    private static (int[] First, int[] Count, float[] Weights, int Stride) AreaWeights(int size, int source)
+    {
+        double ratio = (double)source / size;
+        int stride = (int)Math.Ceiling(ratio) + 1;
+        int[] first = new int[size];
+        int[] count = new int[size];
+        float[] weights = new float[size * stride];
+        for (int i = 0; i < size; i++)
+        {
+            double start = i * ratio, end = Math.Min(source, (i + 1) * ratio);
+            int from = (int)Math.Floor(start);
+            int to = Math.Min(source, (int)Math.Ceiling(end));
+            first[i] = from;
+            count[i] = to - from;
+            for (int j = from; j < to; j++)
+            {
+                weights[(i * stride) + j - from] = (float)((Math.Min(end, j + 1) - Math.Max(start, j)) / (end - start));
+            }
+        }
+
+        return (first, count, weights, stride);
+    }
+
+    /// <summary>
+    /// Returns the source pixels each overview pixel covers, its footprint: 2 at an exact halving; where the sizes were rounded
+    /// down, its area's ends rounded to the nearest pixel edge, which matches GDAL's no-data overviews best.
     /// </summary>
     private static (int First, int Count)[] Footprints(int size, int source)
     {
         (int, int)[] spans = new (int, int)[size];
         for (int i = 0; i < size; i++)
         {
-            int first = (int)((long)i * source / size);
-            int end = (int)((((long)(i + 1) * source) + size - 1) / size);
-            spans[i] = (first, Math.Max(1, Math.Min(end, source) - first));
+            // The pixel's area, i × source / size to (i + 1) × source / size, its ends rounded to the nearest pixel edge.
+            int first = (int)((((2L * i * source) + size) / (2L * size)));
+            int end = (int)((((2L * (i + 1) * source) + size) / (2L * size)));
+            spans[i] = (Math.Min(first, source - 1), Math.Max(1, Math.Min(end, source) - Math.Min(first, source - 1)));
         }
 
         return spans;
@@ -197,6 +226,11 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
 
     private static (int[] First, int[] Count, float[] Weights, int Stride) Weights(ResampleFilter filter, int size, int source)
     {
+        if (filter == ResampleFilter.Box)
+        {
+            return AreaWeights(size, source);
+        }
+
         using ResizeWeights weights = ResizeWeights.Build(filter, size, 0, source, 0, source - 1);
         return (weights.First[..size], weights.Count[..size], weights.Weights[..(size * weights.Stride)], weights.Stride);
     }
