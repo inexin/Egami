@@ -13,8 +13,11 @@ namespace Egami.Formats.Tiff;
 /// they are. Palette and 1-bit pages, and <see cref="ResampleFilter.Nearest"/>, pick samples instead.
 /// </summary>
 /// <remarks>
-/// Samples load into <see cref="_line"/> and are weighed in <see cref="Horizontal"/> and <see cref="Vertical"/>; a weighing that
-/// leaves out no-data samples would carry a weight sum beside each value through the same two passes.
+/// With a no-data value (<see cref="Metadata.GeoReference.NoData"/>), samples equal to it, and NaN, weigh nothing. Where an
+/// overview pixel's weights reach no no-data sample it is weighed as without one; where they do, the filter's negative lobes
+/// are left out and the valid samples' weights renormalised, so nothing overshoots where few valid samples are left, and a pixel
+/// with no valid sample under its positive weights is the no-data value. Alpha is never a no-data sample and still weighs the
+/// colors.
 /// </remarks>
 internal sealed class TiffOverviewReducer : ITiffRowSink
 {
@@ -38,17 +41,38 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     private readonly int[] _vCount;
     private readonly float[] _vWeights;
     private readonly int _vStride;
-    private readonly double[] _line;
     private readonly double[] _ring;
-    private readonly double[] _out;
+    private readonly int _ringRows;
     private readonly byte[] _row;
+    private readonly int _parallelism;
+    private readonly int _sourceHeight;
+    private readonly Lane[] _lanes = [];
+    private readonly Output[] _outputs = [];
+    private readonly byte[][] _pending = [];
+    private int _pendingCount;
+    private readonly bool _masked;
+    private readonly double _noData;
+    private readonly double _noDataStored;
+    private readonly float[] _hPositive = [];
+    private readonly double[] _hSum = [];
+    private readonly float[] _vPositive = [];
+    private readonly double[] _ringWeight = [];
+    private readonly double[] _ringCover = [];
+    private readonly bool[] _ringPartial = [];
     private int _source;
     private int _y;
 
-    public TiffOverviewReducer(TiffPlan plan, int sourceWidth, int sourceHeight, int width, int height, ResampleFilter filter, ITiffStoredRows target)
+    /// <summary>
+    /// Starts an overview of <paramref name="width"/> × <paramref name="height"/> from a level of
+    /// <paramref name="sourceWidth"/> × <paramref name="sourceHeight"/>; samples equal to <paramref name="noData"/>, when given,
+    /// weigh nothing. With <paramref name="parallelism"/> above 1, rows gather in batches whose rows are filtered on several threads;
+    /// each value is worked out as it is one row at a time, so the overview is the same.
+    /// </summary>
+    public TiffOverviewReducer(TiffPlan plan, int sourceWidth, int sourceHeight, int width, int height, ResampleFilter filter, ITiffStoredRows target, double? noData = null, int parallelism = 1)
     {
         _target = target;
         _sourceWidth = sourceWidth;
+        _sourceHeight = sourceHeight;
         _width = width;
         _height = height;
         _samples = plan.Samples;
@@ -66,13 +90,63 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         _row = new byte[_packed ? plan.RowBytes(_paddedWidth) : plan.RowBytes(width)];
         if (_nearest)
         {
-            _line = _ring = _out = [];
+            _ring = [];
             return;
         }
 
-        _line = new double[sourceWidth * _samples];
-        _ring = new double[_vStride * width * _samples];
-        _out = new double[width * _samples];
+        // A batch of source rows, filtered across side by side, then the overview rows they complete, filtered down side by side;
+        // the ring keeps the rows the next overview row still reaches beside the batch.
+        _parallelism = Math.Max(1, parallelism);
+        int batch = _parallelism > 1 ? Math.Clamp(4 * _parallelism, 8, 64) : 1;
+        _ringRows = _vStride + batch - 1;
+        _ring = new double[_ringRows * width * _samples];
+        _masked = noData is double;
+        _lanes = new Lane[batch];
+        _outputs = new Output[(batch / 2) + 2];
+        _pending = batch > 1 ? new byte[batch][] : [];
+        for (int i = 0; i < batch; i++)
+        {
+            _lanes[i] = new Lane(sourceWidth * _samples, _masked, _alpha >= 0);
+            if (batch > 1)
+            {
+                _pending[i] = new byte[plan.RowBytes(sourceWidth)];
+            }
+        }
+
+        for (int i = 0; i < _outputs.Length; i++)
+        {
+            _outputs[i] = new Output(width, _samples, _row.Length, _masked, _alpha >= 0);
+        }
+
+        if (noData is not double value)
+        {
+            return;
+        }
+
+        // Compared in the stored precision, so a float page's -9999.9 or 0.1 matches the samples written for it.
+        _noData = value;
+        _noDataStored = (_bits, _format) switch
+        {
+            (32, 3) => (float)value,
+            (16, 3) => (double)(Half)value,
+            _ => value,
+        };
+        _hPositive = [.. _hWeights.Select(w => Math.Max(w, 0f))];
+        _hSum = new double[width];
+        for (int x = 0; x < width; x++)
+        {
+            foreach (float w in _hWeights.AsSpan(x * _hStride, _hCount[x]))
+            {
+                _hSum[x] += w;
+            }
+        }
+        _vPositive = [.. _vWeights.Select(w => Math.Max(w, 0f))];
+        _ringWeight = new double[_ring.Length];
+        _ringPartial = new bool[_ringRows * width];
+        if (_alpha >= 0)
+        {
+            _ringCover = new double[_ring.Length];
+        }
     }
 
     private static (int[] First, int[] Count, float[] Weights, int Stride) Weights(ResampleFilter filter, int size, int source)
@@ -102,20 +176,99 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
             return;
         }
 
-        int rowLength = _width * _samples;
-        if (r >= _vFirst[_y])
+        if (_pending.Length == 0)
         {
-            Load(row);
-            Horizontal(_ring.AsSpan(r % _vStride * rowLength, rowLength));
+            // One row at a time: filtered across, then down into every overview row it completes.
+            if (r >= _vFirst[_y])
+            {
+                Across(row, r, _lanes[0]);
+            }
+
+            while (_y < _height && _vFirst[_y] + _vCount[_y] - 1 <= r)
+            {
+                Down(_y, _outputs[0]);
+                _target.WriteStored(_outputs[0].Row);
+                _y++;
+            }
+
+            return;
         }
 
-        while (_y < _height && _vFirst[_y] + _vCount[_y] - 1 <= r)
+        row.CopyTo(_pending[_pendingCount++]);
+        if (_pendingCount == _pending.Length || _source == _sourceHeight)
         {
-            Vertical(_y);
-            Store();
-            _target.WriteStored(_row);
-            _y++;
+            Flush();
         }
+    }
+
+    /// <summary>
+    /// Filters the batch of source rows across on several threads, then the overview rows they complete down, a few at a time on
+    /// several threads, and hands those on in order.
+    /// </summary>
+    private void Flush()
+    {
+        int count = _pendingCount;
+        int last = _source - 1;
+        int start = last - count + 1;
+        int needed = _vFirst[_y];
+        _pendingCount = 0;
+        ParallelOptions parallel = new() { MaxDegreeOfParallelism = _parallelism };
+        Parallel.For(0, count, parallel, i =>
+        {
+            if (start + i >= needed)
+            {
+                Across(_pending[i], start + i, _lanes[i]);
+            }
+        });
+
+        while (_y < _height && _vFirst[_y] + _vCount[_y] - 1 <= last)
+        {
+            int ready = 0;
+            while (ready < _outputs.Length && _y + ready < _height && _vFirst[_y + ready] + _vCount[_y + ready] - 1 <= last)
+            {
+                ready++;
+            }
+
+            int y = _y;
+            Parallel.For(0, ready, parallel, i => Down(y + i, _outputs[i]));
+            for (int i = 0; i < ready; i++)
+            {
+                _target.WriteStored(_outputs[i].Row);
+            }
+
+            _y += ready;
+        }
+    }
+
+    /// <summary>Loads source row <paramref name="r"/> and filters it across into its ring row.</summary>
+    private void Across(ReadOnlySpan<byte> row, int r, Lane lane)
+    {
+        int rowLength = _width * _samples;
+        int ringRow = r % _ringRows;
+        Load(row, lane);
+        if (_masked)
+        {
+            HorizontalMasked(lane, ringRow);
+        }
+        else
+        {
+            Horizontal(lane, _ring.AsSpan(ringRow * rowLength, rowLength));
+        }
+    }
+
+    /// <summary>Filters the ring down into overview row <paramref name="y"/> and stores it in <paramref name="output"/>'s row.</summary>
+    private void Down(int y, Output output)
+    {
+        if (_masked)
+        {
+            VerticalMasked(y, output);
+        }
+        else
+        {
+            Vertical(y, output);
+        }
+
+        Store(output);
     }
 
     /// <summary>Picks each overview pixel's source pixel: whole samples copied, or indexes of fewer than 8 bits moved bit by bit.</summary>
@@ -152,9 +305,9 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     }
 
     /// <summary>Loads a stored row's samples as numbers, the colors weighed by straight alpha.</summary>
-    private void Load(ReadOnlySpan<byte> row)
+    private void Load(ReadOnlySpan<byte> row, Lane lane)
     {
-        Span<double> line = _line;
+        Span<double> line = lane.Line;
         int count = _sourceWidth * _samples;
         switch ((_bits, _format))
         {
@@ -222,6 +375,12 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 break;
         }
 
+        if (_masked)
+        {
+            Mask(count, lane);
+            return;
+        }
+
         if (_alpha >= 0)
         {
             for (int i = 0; i < count; i += _samples)
@@ -235,11 +394,52 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         }
     }
 
+    /// <summary>
+    /// Marks the loaded samples for the no-data passes: a no-data sample or NaN becomes NaN, which the passes skip, and
+    /// <see cref="Lane.Bad"/> counts the pixels holding one, so a pass sees at once whether a filter's span holds any. With alpha the
+    /// colors are weighed by it, the weights kept in <see cref="Lane.Weight"/>; alpha is always valid and weighs 1.
+    /// </summary>
+    private void Mask(int count, Lane lane)
+    {
+        Span<double> line = lane.Line;
+        Span<double> weight = lane.Weight;
+        Span<int> bads = lane.Bad;
+        double noData = _noDataStored;
+        int bad = 0;
+        for (int i = 0, x = 0; i < count; i += _samples, x++)
+        {
+            double a = _alpha >= 0 ? Math.Clamp(line[i + _alpha] / _alphaMax, 0, 1) : 1;
+            bool any = false;
+            for (int c = 0; c < _samples; c++)
+            {
+                int at = i + c;
+                double value = line[at];
+                if (c == _alpha)
+                {
+                    weight[at] = 1;
+                }
+                else if (double.IsNaN(value) || value == noData)
+                {
+                    line[at] = double.NaN;
+                    any = true;
+                }
+                else if (_alpha >= 0)
+                {
+                    line[at] = value * a;
+                    weight[at] = a;
+                }
+            }
+
+            bad += any ? 1 : 0;
+            bads[x + 1] = bad;
+        }
+    }
+
     /// <summary>Filters the loaded row across into <paramref name="target"/>, one overview row wide.</summary>
-    private void Horizontal(Span<double> target)
+    private void Horizontal(Lane lane, Span<double> target)
     {
         int samples = _samples;
-        ReadOnlySpan<double> line = _line;
+        ReadOnlySpan<double> line = lane.Line;
         for (int x = 0; x < _width; x++)
         {
             int first = _hFirst[x] * samples;
@@ -257,18 +457,172 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         }
     }
 
+    /// <summary>
+    /// Filters the loaded row across into ring row <paramref name="ringRow"/> as <see cref="Horizontal"/> does, beside each value
+    /// its weight (with alpha, the weight of the valid samples times their alpha; without, of the valid samples) and, with alpha,
+    /// the valid samples' weight. A span holding a no-data sample takes only the positive weights and is marked partial.
+    /// </summary>
+    private void HorizontalMasked(Lane lane, int ringRow)
+    {
+        int samples = _samples;
+        int length = _width * samples;
+        int at = ringRow * length;
+        bool alpha = _alpha >= 0;
+        ReadOnlySpan<double> line = lane.Line;
+        ReadOnlySpan<double> lineWeight = lane.Weight;
+        ReadOnlySpan<int> bad = lane.Bad;
+        Span<double> value = _ring.AsSpan(at, length);
+        Span<double> weight = _ringWeight.AsSpan(at, length);
+        Span<double> cover = alpha ? _ringCover.AsSpan(at, length) : default;
+        Span<bool> partial = _ringPartial.AsSpan(ringRow * _width, _width);
+        for (int x = 0; x < _width; x++)
+        {
+            int from = _hFirst[x];
+            int count = _hCount[x];
+            int first = from * samples;
+            bool full = bad[from + count] == bad[from];
+            partial[x] = !full;
+            ReadOnlySpan<float> weights = (full ? _hWeights : _hPositive).AsSpan(x * _hStride, count);
+            if (full && !alpha)
+            {
+                // No no-data sample in the span: the plain weighing, its weight the weights' sum.
+                for (int c = 0; c < samples; c++)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < weights.Length; k++)
+                    {
+                        sum += weights[k] * line[first + (k * samples) + c];
+                    }
+
+                    value[(x * samples) + c] = sum;
+                    weight[(x * samples) + c] = _hSum[x];
+                }
+
+                continue;
+            }
+
+            for (int c = 0; c < samples; c++)
+            {
+                double sum = 0, sumWeight = 0, sumCover = 0;
+                for (int k = 0; k < weights.Length; k++)
+                {
+                    int i = first + (k * samples) + c;
+                    double v = line[i];
+                    if (double.IsNaN(v))
+                    {
+                        continue;
+                    }
+
+                    double w = weights[k];
+                    sum += w * v;
+                    sumCover += w;
+                    if (alpha)
+                    {
+                        sumWeight += w * lineWeight[i];
+                    }
+                }
+
+                int o = (x * samples) + c;
+                value[o] = sum;
+                weight[o] = alpha ? sumWeight : sumCover;
+                if (alpha)
+                {
+                    cover[o] = sumCover;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Filters the ring's rows down into overview row <paramref name="y"/> as <see cref="Vertical"/> does. A pixel none of whose
+    /// rows is partial comes out as the plain weighing gives it; otherwise only the positive weights count, each value is divided by
+    /// its weight, and one with no valid sample is NaN, the no-data value.
+    /// </summary>
+    private void VerticalMasked(int y, Output target)
+    {
+        int samples = _samples;
+        int rowLength = _width * samples;
+        bool alpha = _alpha >= 0;
+        Span<double> output = target.Values;
+        Span<double> weight = target.Weight;
+        Span<double> cover = alpha ? target.Cover : target.Weight;
+        Span<bool> partial = target.Partial;
+        output.Clear();
+        weight.Clear();
+        cover.Clear();
+        partial.Clear();
+        int first = _vFirst[y];
+        int count = _vCount[y];
+        for (int k = 0; k < count; k++)
+        {
+            ReadOnlySpan<bool> rowPartial = _ringPartial.AsSpan((first + k) % _ringRows * _width, _width);
+            for (int x = 0; x < _width; x++)
+            {
+                partial[x] |= rowPartial[x];
+            }
+        }
+
+        ReadOnlySpan<float> plain = _vWeights.AsSpan(y * _vStride, count);
+        ReadOnlySpan<float> positive = _vPositive.AsSpan(y * _vStride, count);
+        for (int k = 0; k < count; k++)
+        {
+            int at = (first + k) % _ringRows * rowLength;
+            ReadOnlySpan<double> value = _ring.AsSpan(at, rowLength);
+            ReadOnlySpan<double> ringWeight = _ringWeight.AsSpan(at, rowLength);
+            ReadOnlySpan<double> ringCover = alpha ? _ringCover.AsSpan(at, rowLength) : default;
+            double w = plain[k];
+            double wp = positive[k];
+            for (int x = 0, i = 0; x < _width; x++)
+            {
+                double wk = partial[x] ? wp : w;
+                for (int c = 0; c < samples; c++, i++)
+                {
+                    output[i] += wk * value[i];
+                    weight[i] += wk * ringWeight[i];
+                    if (alpha)
+                    {
+                        cover[i] += wk * ringCover[i];
+                    }
+                }
+            }
+        }
+
+        for (int x = 0, i = 0; x < _width; x++)
+        {
+            for (int c = 0; c < samples; c++, i++)
+            {
+                if (!partial[x])
+                {
+                    // Colors weighed by alpha are divided by it, as the plain path does; alpha and alpha-less samples are as summed.
+                    if (alpha && c != _alpha)
+                    {
+                        output[i] = weight[i] > 0 ? output[i] / weight[i] : 0;
+                    }
+                }
+                else if (cover[i] <= 1e-12)
+                {
+                    output[i] = double.NaN;
+                }
+                else
+                {
+                    output[i] = weight[i] > 0 ? output[i] / weight[i] : 0;
+                }
+            }
+        }
+    }
+
     /// <summary>Filters the ring's rows down into overview row <paramref name="y"/>.</summary>
-    private void Vertical(int y)
+    private void Vertical(int y, Output target)
     {
         int rowLength = _width * _samples;
-        Span<double> output = _out;
+        Span<double> output = target.Values;
         output.Clear();
         int first = _vFirst[y];
         ReadOnlySpan<float> weights = _vWeights.AsSpan(y * _vStride, _vCount[y]);
         for (int k = 0; k < weights.Length; k++)
         {
             double w = weights[k];
-            ReadOnlySpan<double> source = _ring.AsSpan((first + k) % _vStride * rowLength, rowLength);
+            ReadOnlySpan<double> source = _ring.AsSpan((first + k) % _ringRows * rowLength, rowLength);
             for (int i = 0; i < rowLength; i++)
             {
                 output[i] += w * source[i];
@@ -277,11 +631,22 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     }
 
     /// <summary>Stores the overview row: alpha divided out, integers rounded and clamped to their range, floats as they are.</summary>
-    private void Store()
+    private void Store(Output target)
     {
-        Span<double> values = _out;
+        Span<double> values = target.Values;
         int count = _width * _samples;
-        if (_alpha >= 0)
+        if (_masked)
+        {
+            // VerticalMasked divided by the weights already; NaN marks the samples that are no data.
+            for (int i = 0; i < count; i++)
+            {
+                if (double.IsNaN(values[i]))
+                {
+                    values[i] = _noData;
+                }
+            }
+        }
+        else if (_alpha >= 0)
         {
             for (int i = 0; i < count; i += _samples)
             {
@@ -295,7 +660,7 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
             }
         }
 
-        Span<byte> row = _row;
+        Span<byte> row = target.Row;
         switch ((_bits, _format))
         {
             case (8, 1):
@@ -366,4 +731,28 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     /// <summary>Rounds to the nearest integer, halves away from zero, clamped to the range; NaN is 0.</summary>
     private static long Integer(double value, long min, long max) =>
         double.IsNaN(value) ? 0 : (long)Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), min, max);
+
+    /// <summary>One source row's scratch: its samples, with no-data their weights and how many pixels so far hold one.</summary>
+    private sealed class Lane(int length, bool masked, bool alpha)
+    {
+        public double[] Line { get; } = new double[length];
+
+        public double[] Weight { get; } = masked && alpha ? new double[length] : [];
+
+        public int[] Bad { get; } = masked ? new int[length + 1] : [];
+    }
+
+    /// <summary>One overview row's scratch: its values, with no-data their weights and which pixels reach one, and the stored row.</summary>
+    private sealed class Output(int width, int samples, int rowBytes, bool masked, bool alpha)
+    {
+        public double[] Values { get; } = new double[width * samples];
+
+        public double[] Weight { get; } = masked ? new double[width * samples] : [];
+
+        public double[] Cover { get; } = masked && alpha ? new double[width * samples] : [];
+
+        public bool[] Partial { get; } = masked ? new bool[width] : [];
+
+        public byte[] Row { get; } = new byte[rowBytes];
+    }
 }

@@ -15,6 +15,13 @@ changes that break code come only in a new major version.
   sub-IFDs, placed after the IFDs.
 - Egami: reading a TIFF keeps the EXIF Interoperability sub-IFD when its pointer has the type IFD or IFD8, as Egami writes it;
   it was dropped before.
+- Egami: Cloud Optimized GeoTIFF overviews leave out no-data. With a `GeoReference.NoData` value, samples equal to it (and NaN)
+  weigh nothing in the overviews, for integer and float samples: where a filter reaches one, its positive weights are
+  renormalised over the valid samples, so an elevation model's edges do not bleed or overshoot, and an overview pixel with no
+  valid sample is the no-data value. Elsewhere the overviews are as before.
+- Egami: a COG save holds its compressed tiles in memory up to 256 MB, then in a temporary file deleted when the save ends,
+  fails or is cancelled; the file written is the same. With `ParallelCompression` the overviews are filtered on several threads
+  too: an 8000 × 8000 RGB COG with Deflate saves in 1.25 s rather than 3.1 s on 24 threads, the same file.
 
 - Egami: JBIG2 writing. `Jbig2Encoder` codes bilevel pages losslessly with the MQ arithmetic coder: `Encode(rows, width,
   height)` as one generic region (template 0, typical prediction), 30 to 45 % smaller than CCITT Group 4 on scanned text;
