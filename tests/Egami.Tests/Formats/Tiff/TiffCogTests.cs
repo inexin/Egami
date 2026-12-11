@@ -50,7 +50,7 @@ public class TiffCogTests
 
         // 300 × 200 in 64-pixel tiles: 150 × 100, 75 × 50, 38 × 25, the last the first to fit one tile.
         using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
-        Assert.Equal([(300, 200), (150, 100), (75, 50), (38, 25)], pages.Select(p => (p.Width, p.Height)));
+        Assert.Equal([(300, 200), (150, 100), (75, 50), (37, 25)], pages.Select(p => (p.Width, p.Height)));
         CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(new MemoryStream(file));
         Assert.True(check.IsCloudOptimized, string.Join("; ", check.Errors));
         Assert.Empty(check.Warnings);
@@ -134,7 +134,11 @@ public class TiffCogTests
         TiffFileView view = TiffFileView.Read(file);
         Assert.Contains(GeoKeyDirectory, view.Ifds[0].Tags.Keys);
         Assert.Contains(GdalNoData, view.Ifds[0].Tags.Keys);
-        Assert.All(view.Ifds.Skip(1), ifd => Assert.DoesNotContain(ifd.Tags.Keys, t => t is >= 33550 and <= 34737 or GdalNoData or 42112));
+        Assert.All(view.Ifds.Skip(1), ifd => Assert.DoesNotContain(ifd.Tags.Keys, t => t is >= 33550 and <= 34737 or 42112));
+
+        // GDAL's no-data tag is on every overview too, as GDAL's COG driver writes it.
+        Assert.All(view.Ifds.Skip(1), ifd => Assert.Contains(GdalNoData, ifd.Tags.Keys));
+        Assert.Equal(-9999, pages[1].Metadata.GeoReference!.NoData);
     }
 
     private const int GeoKeyDirectory = 34735;
@@ -248,10 +252,10 @@ public class TiffCogTests
     [InlineData(0, 1)]
     [InlineData(1, 2)]
     [InlineData(5, 6)]
-    [InlineData(12, 10)]
+    [InlineData(12, 9)]
     public void OverviewCountSetsTheLevels(int count, int ifds)
     {
-        // 300 × 200 halves to 1 × 1 in 9 steps; halving stops there.
+        // 300 × 200 halves, rounded down, to 1 × 1 in 8 steps; halving stops there.
         using Raster<Rgb8> source = Rgb(300, 200);
         byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewCount = count });
         TiffFileView view = TiffFileView.Read(file);
@@ -279,7 +283,7 @@ public class TiffCogTests
         Assert.Equal(3, view.Ifds.Count);
         Assert.All(view.Ifds, ifd => Assert.Equal((ulong)compression, ifd.Value(259)));
         using RasterList pages = Raster.LoadAll<Rgb8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
-        Assert.Equal([(150, 100), (75, 50), (38, 25)], pages.Select(p => (p.Width, p.Height)));
+        Assert.Equal([(150, 100), (75, 50), (37, 25)], pages.Select(p => (p.Width, p.Height)));
         if (exact)
         {
             Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(pages[0]));
@@ -519,7 +523,7 @@ public class TiffCogTests
         using Raster<Rgb8> source = Rgb(5000, 3000);
         byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, ParallelCompression = true });
         TiffFileView view = TiffFileView.Read(file);
-        Assert.Equal([5000UL, 2500, 1250, 625, 313], view.Ifds.Select(i => i.Value(256)));
+        Assert.Equal([5000UL, 2500, 1250, 625, 312], view.Ifds.Select(i => i.Value(256)));
         Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
         using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
         Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(loaded));
@@ -585,6 +589,22 @@ public class TiffCogTests
         dem.Metadata.GeoReference.NoData = null;
         using RasterList plain = Raster.LoadAll(Save(dem, Cog), options: new TiffReaderOptions { IncludeReducedPages = true });
         Assert.Equal(((Raster<GrayF32>)plain[1]).Row(64)[60].L, half.Row(64)[60].L, 0.01f);
+    }
+
+    [Fact]
+    public void AnOverviewPixelOverNoDataOnlyIsNoData()
+    {
+        // A 2 × 2 hole at (40, 30) in a smooth surface: the overview pixel over it is no data, as GDAL makes it, though the cubic
+        // filter reaches valid samples around it; its neighbours, whose footprints hold valid samples, are values.
+        using Raster<GrayF32> dem = Pattern(128, 96, (x, y) => new GrayF32(x is 40 or 41 && y is 30 or 31 ? -9999f : 500f + x + y));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 10, -10), GeoCrs.FromEpsg(32633));
+        dem.Metadata.GeoReference.NoData = -9999;
+        byte[] file = Save(dem, Cog);
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<GrayF32> half = (Raster<GrayF32>)pages[1];
+        Assert.Equal(-9999f, half.Row(15)[20].L);
+        Assert.InRange(half.Row(15)[21].L, 500f + 42 + 30 - 2, 500f + 43 + 31 + 2);
+        Assert.InRange(half.Row(16)[20].L, 500f + 40 + 32 - 2, 500f + 41 + 33 + 2);
     }
 
     [Fact]
@@ -885,5 +905,133 @@ public class TiffCogTests
         public ulong Value(int tag, ulong fallback) => Tags.TryGetValue(tag, out ulong[]? v) ? v[0] : fallback;
 
         public ulong[] Values(int tag) => Tags[tag];
+    }
+
+    [Fact]
+    public void OverviewsAreRoundedDownAsGdalSizesThem()
+    {
+        // GDAL's COG driver halves 1537 × 1029 to 768 × 514 and 384 × 257: rounded down at each level.
+        Assert.Equal([(768, 514), (384, 257)], TiffCog.Overviews(1537, 1029, 512, null));
+        Assert.Equal([(1023, 769), (511, 384), (255, 192)], TiffCog.Overviews(2047, 1539, 256, null));
+        Assert.Equal([(1, 1)], TiffCog.Overviews(3, 1, 1, null));
+    }
+
+    [Theory]
+    [InlineData(150, 100)]
+    [InlineData(75, 50)]
+    [InlineData(37, 25)]
+    public void AReducedLoadOfOddSizesReadsTheRoundedDownOverview(int width, int height)
+    {
+        // 301 × 203 has overviews of 150 × 101, 75 × 50 and 37 × 25, a pixel short of the ceil(size / 2^k) a reduced decode
+        // gives: their last column and row repeat.
+        using Raster<Rgb8> source = Rgb(301, 203);
+        byte[] file = Save(source, Cog);
+        using RasterList pages = Raster.LoadAll<Rgb8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<Rgb8> level = (Raster<Rgb8>)pages.First(p => p.Width == width);
+        int k = 301 / width >= 8 ? 8 : 301 / width >= 4 ? 4 : 2;
+
+        // The pixels are the overview's (a box average of the full image would differ from its cubic filter).
+        using Raster<Rgb8> reduced = Raster.Load<Rgb8>(file, options: new ReaderOptions { MinimumSize = new Size(width, height) });
+        Assert.Equal(((301 + k - 1) / k, (203 + k - 1) / k), (reduced.Width, reduced.Height));
+        for (int y = 0; y < reduced.Height; y++)
+        {
+            ReadOnlySpan<Rgb8> expected = level.Row(Math.Min(y, level.Height - 1));
+            for (int x = 0; x < reduced.Width; x++)
+            {
+                Assert.Equal(expected[Math.Min(x, level.Width - 1)], reduced.Row(y)[x]);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(40, 30, 200, 150)]
+    [InlineData(101, 103, 200, 100)]
+    [InlineData(0, 0, 301, 203)]
+    public void ARegionOfAReducedLoadMatchesTheWholeReducedLoad(int x, int y, int width, int height)
+    {
+        using Raster<Rgb8> source = Rgb(301, 203);
+        byte[] file = Save(source, Cog);
+        using Raster<Rgb8> whole = Raster.Load<Rgb8>(file, options: new ReaderOptions { MinimumSize = new Size(150, 100) });
+        using Raster<Rgb8> part = Raster.Load<Rgb8>(file, options: new ReaderOptions { MinimumSize = new Size(width / 2, height / 2), Region = new Rect(x, y, width, height) });
+        int x0 = x / 2, y0 = y / 2;
+        Assert.Equal(((x + width + 1) / 2 - x0, (y + height + 1) / 2 - y0), (part.Width, part.Height));
+        for (int r = 0; r < part.Height; r++)
+        {
+            Assert.True(part.Row(r).SequenceEqual(whole.Row(y0 + r).Slice(x0, part.Width)));
+        }
+    }
+
+    [Fact]
+    public void NearestOverviewsTakeTheTopLeftPixelAsGdalDoes()
+    {
+        using Raster<Rgb8> source = Rgb(256, 192);
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewFilter = ResampleFilter.Nearest });
+        using RasterList pages = Raster.LoadAll<Rgb8>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<Rgb8> half = (Raster<Rgb8>)pages[1];
+        Raster<Rgb8> quarter = (Raster<Rgb8>)pages[2];
+        for (int y = 0; y < half.Height; y++)
+        {
+            for (int x = 0; x < half.Width; x++)
+            {
+                Assert.Equal(source.Row(2 * y)[2 * x], half.Row(y)[x]);
+            }
+        }
+
+        Assert.Equal(source.Row(4 * 7)[4 * 9], quarter.Row(7)[9]);
+
+        // At an odd size the pixel under each centre, the lower one at a tie: 301 to 150 maps pixel 149 to floor(299.5 × 301 / 300 − 0.5).
+        using Raster<Rgb8> odd = Rgb(301, 64);
+        byte[] oddFile = Save(odd, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewFilter = ResampleFilter.Nearest });
+        using RasterList oddPages = Raster.LoadAll<Rgb8>(oddFile, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(odd.Row(0)[299], ((Raster<Rgb8>)oddPages[1]).Row(0)[149]);
+        Assert.Equal(odd.Row(0)[151], ((Raster<Rgb8>)oddPages[1]).Row(0)[75]);
+    }
+
+    [Fact]
+    public void BoxOverviewsAtOddSizesWeighTheAreaEachPixelCovers()
+    {
+        // 301 to 150 across: pixel i covers source [i × 301 / 150, (i + 1) × 301 / 150), its edge pixels by the share inside it.
+        using Raster<Gray16> source = Pattern(301, 64, (x, y) => new Gray16((ushort)((x * 211) + (y * 7))));
+        byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, OverviewFilter = ResampleFilter.Box });
+        using RasterList pages = Raster.LoadAll<Gray16>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<Gray16> half = (Raster<Gray16>)pages[1];
+        Assert.Equal(150, half.Width);
+        for (int x = 0; x < half.Width; x++)
+        {
+            double start = x * 301.0 / 150, end = (x + 1) * 301.0 / 150, sum = 0;
+            for (int j = (int)start; j < Math.Min(301, (int)Math.Ceiling(end)); j++)
+            {
+                double share = Math.Min(end, j + 1) - Math.Max(start, j);
+                sum += share * ((source.Row(10)[j].L + source.Row(11)[j].L) / 2.0);
+            }
+
+            Assert.InRange(half.Row(5)[x].L, (sum / (end - start)) - 1, (sum / (end - start)) + 1);
+        }
+    }
+
+    [Fact]
+    public void EdgeTilesArePaddedWithZerosInACogAndRepeatInAPlainTiff()
+    {
+        // 100 × 70 in 64-pixel tiles: tile (1, 1) holds 36 × 6 pixels of the image.
+        using Raster<Rgb8> source = Pattern(100, 70, (x, y) => new Rgb8(200, (byte)(x + 1), (byte)(y + 1)));
+        foreach (bool cog in (ReadOnlySpan<bool>)[true, false])
+        {
+            byte[] file = Save(source, new TiffWriterOptions { CloudOptimized = cog, TileSize = 64, Compression = TiffCompression.None });
+            TiffFileView view = TiffFileView.Read(file);
+            int offset = (int)view.Ifds[0].Values(324)[3];
+            ReadOnlySpan<byte> tile = file.AsSpan(offset, 64 * 64 * 3);
+            ReadOnlySpan<byte> right = tile.Slice((2 * 64 * 3) + (40 * 3), 3);
+            ReadOnlySpan<byte> below = tile.Slice((20 * 64 * 3) + (10 * 3), 3);
+            if (cog)
+            {
+                Assert.Equal([0, 0, 0], right.ToArray());
+                Assert.Equal([0, 0, 0], below.ToArray());
+            }
+            else
+            {
+                Assert.Equal([200, 100, 67], right.ToArray());
+                Assert.Equal([200, 75, 70], below.ToArray());
+            }
+        }
     }
 }

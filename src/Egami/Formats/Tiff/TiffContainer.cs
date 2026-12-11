@@ -202,9 +202,11 @@ internal sealed class TiffContainer : IDisposable
 
     /// <summary>
     /// Returns the reduced-resolution page that serves a reduced decode of <paramref name="page"/>, when the file has a pyramid:
-    /// SubIFDs of the page, or reduced pages right after it in the chain, of exactly ceil(size / 2^k) for k = 1, 2 and so on, with
-    /// the page's pixel type. 2.2's plan then picks the largest power of two the minimum size allows, and the box average does the
-    /// rest. Returns <see langword="null"/> when no level is used.
+    /// SubIFDs of the page, or reduced pages right after it in the chain, of exactly ceil(size / 2^k) for k = 1, 2 and so on, or of
+    /// floor(size / 2^k) (at least 1), as GDAL's COG driver and Egami's own COGs size them, with the page's pixel type. 2.2's plan
+    /// then picks the largest power of two the minimum size allows, and the box average does the rest; a level one pixel short of
+    /// ceil(size / 2^k) repeats its last column or row (see <see cref="TiffRows{TNatural}"/>). Returns <see langword="null"/> when
+    /// no level is used.
     /// </summary>
     public (TiffPage Level, Pyramid Pyramid)? PyramidFor(TiffPage page, ReaderOptions options)
     {
@@ -214,12 +216,21 @@ internal sealed class TiffContainer : IDisposable
             try
             {
                 TiffPage level = read();
-                for (int k = 2; k <= 1 << 16; k *= 2)
+                if (level.Natural != page.Natural)
                 {
-                    if (level.Width == (page.Width + k - 1) / k && level.Height == (page.Height + k - 1) / k && level.Natural == page.Natural)
+                    return;
+                }
+
+                // Sizes rounded up first, then rounded down: a 1-pixel level of a 3-pixel page is ceil(3 / 4), not floor(3 / 2).
+                foreach (bool up in (ReadOnlySpan<bool>)[true, false])
+                {
+                    for (int k = 2; k <= 1 << 16; k *= 2)
                     {
-                        levels.TryAdd(k, level);
-                        return;
+                        if (level.Width == Reduced(page.Width, k, up) && level.Height == Reduced(page.Height, k, up))
+                        {
+                            levels.TryAdd(k, level);
+                            return;
+                        }
                     }
                 }
             }
@@ -258,6 +269,9 @@ internal sealed class TiffContainer : IDisposable
         Streaming.ReadPlan plan = Streaming.ReadPlan.Create(page.Width, page.Height, options.Region, options.MinimumSize, max);
         return plan.NativeScale > 1 ? (levels[plan.NativeScale], new Pyramid(page.Width, page.Height, plan.NativeScale, max, page)) : null;
     }
+
+    /// <summary>Returns a side reduced by <paramref name="k"/>, rounded up, or rounded down to at least 1.</summary>
+    private static int Reduced(int size, int k, bool up) => up ? (size + k - 1) / k : Math.Max(1, size / k);
 
     /// <summary>Returns the offsets of a page's SubIFDs that lie inside the file.</summary>
     public long[] SubIfdOffsets(int index)

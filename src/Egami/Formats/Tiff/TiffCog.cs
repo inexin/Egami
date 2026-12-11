@@ -25,8 +25,8 @@ internal static class TiffCog
     public static byte[] Ghost { get; } = Encoding.ASCII.GetBytes($"{SizeKey}{Structure.Length:D6} bytes\n{Structure}");
 
     /// <summary>
-    /// Returns the overviews' sizes, largest first: each half the one before, rounded up, until both sides fit in a tile, or
-    /// <paramref name="count"/> of them; never past 1 × 1.
+    /// Returns the overviews' sizes, largest first: each half the one before, rounded down as GDAL's COG driver does (never below
+    /// 1), until both sides fit in a tile, or <paramref name="count"/> of them; never past 1 × 1.
     /// </summary>
     public static List<(int Width, int Height)> Overviews(int width, int height, int tile, int? count)
     {
@@ -38,8 +38,8 @@ internal static class TiffCog
                 break;
             }
 
-            width = (width + 1) / 2;
-            height = (height + 1) / 2;
+            width = Math.Max(1, width / 2);
+            height = Math.Max(1, height / 2);
             sizes.Add((width, height));
         }
 
@@ -76,7 +76,7 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
         TiffOutput detached = TiffOutput.Detached(_bigEndian);
         try
         {
-            TiffPageEncoder<TPixel> full = new(detached, start, pageIndex: 0, pageCount: 1, ownsFile: false, plan, _store);
+            TiffPageEncoder<TPixel> full = new(detached, start, pageIndex: 0, pageCount: 1, ownsFile: false, plan, _store) { ZeroPadding = true };
             _levels.Add(full);
             TiffPlan stored = full.Plan;
             ResampleFilter filter = _options.OverviewFilter ?? ResampleFilter.Bicubic;
@@ -87,7 +87,7 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
             {
                 TiffPageEncoder<TPixel> above = _levels[^1];
                 EncodeStart<TPixel> level = new(width, height, start.Metadata, start.Options, start.Context, null, seekable: false);
-                TiffPageEncoder<TPixel> encoder = new(detached, level, pageIndex: 0, pageCount: 1, ownsFile: false, stored, _store);
+                TiffPageEncoder<TPixel> encoder = new(detached, level, pageIndex: 0, pageCount: 1, ownsFile: false, stored, _store) { ZeroPadding = true };
                 _levels.Add(encoder);
                 above.Next = new TiffOverviewReducer(stored, above.Width, above.Height, width, height, filter, encoder, start.Metadata.GeoReference?.NoData, parallelism);
             }

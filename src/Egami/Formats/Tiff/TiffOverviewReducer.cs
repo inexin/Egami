@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Egami.Operations;
@@ -16,7 +17,8 @@ namespace Egami.Formats.Tiff;
 /// With a no-data value (<see cref="Metadata.GeoReference.NoData"/>), samples equal to it, and NaN, weigh nothing. Where an
 /// overview pixel's weights reach no no-data sample it is weighed as without one; where they do, the filter's negative lobes
 /// are left out and the valid samples' weights renormalised, so nothing overshoots where few valid samples are left, and a pixel
-/// with no valid sample under its positive weights is the no-data value. Alpha is never a no-data sample and still weighs the
+/// with no valid sample under its positive weights, or none in its own footprint (the 2 × 2 source pixels it covers), is the
+/// no-data value, as GDAL's COG driver makes it. Alpha is never a no-data sample and still weighs the
 /// colors.
 /// </remarks>
 internal sealed class TiffOverviewReducer : ITiffRowSink
@@ -59,6 +61,9 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     private readonly double[] _ringWeight = [];
     private readonly double[] _ringCover = [];
     private readonly bool[] _ringPartial = [];
+    private readonly bool[] _ringFoot = [];
+    private readonly (int First, int Count)[] _hFoot = [];
+    private readonly (int First, int Count)[] _vFoot = [];
     private int _source;
     private int _y;
 
@@ -87,6 +92,11 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         ResampleFilter used = _nearest ? ResampleFilter.Nearest : filter;
         (_hFirst, _hCount, _hWeights, _hStride) = Weights(used, width, sourceWidth);
         (_vFirst, _vCount, _vWeights, _vStride) = Weights(used, height, sourceHeight);
+        if (_nearest)
+        {
+            _hFirst = NearestFirst(width, sourceWidth);
+            _vFirst = NearestFirst(height, sourceHeight);
+        }
         _row = new byte[_packed ? plan.RowBytes(_paddedWidth) : plan.RowBytes(width)];
         if (_nearest)
         {
@@ -143,14 +153,85 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         _vPositive = [.. _vWeights.Select(w => Math.Max(w, 0f))];
         _ringWeight = new double[_ring.Length];
         _ringPartial = new bool[_ringRows * width];
+        _ringFoot = new bool[_ring.Length];
+        // A box's footprint is its own span (where a pixel with no valid sample is no data already); other filters' is the pixel's area.
+        _hFoot = filter == ResampleFilter.Box ? [.. _hFirst.Zip(_hCount)] : Footprints(width, sourceWidth);
+        _vFoot = filter == ResampleFilter.Box ? [.. _vFirst.Zip(_vCount)] : Footprints(height, sourceHeight);
         if (_alpha >= 0)
         {
             _ringCover = new double[_ring.Length];
         }
     }
 
+    /// <summary>
+    /// Returns box weights as the share of each source pixel the overview pixel's area covers, GDAL's average: 1/4 each at an exact
+    /// halving, fractions at the edges of a pixel where the sizes were rounded down.
+    /// </summary>
+    private static (int[] First, int[] Count, float[] Weights, int Stride) AreaWeights(int size, int source)
+    {
+        double ratio = (double)source / size;
+        int stride = (int)Math.Ceiling(ratio) + 1;
+        int[] first = new int[size];
+        int[] count = new int[size];
+        float[] weights = new float[size * stride];
+        for (int i = 0; i < size; i++)
+        {
+            double start = i * ratio, end = Math.Min(source, (i + 1) * ratio);
+            int from = (int)Math.Floor(start);
+            int to = Math.Min(source, (int)Math.Ceiling(end));
+            first[i] = from;
+            count[i] = to - from;
+            for (int j = from; j < to; j++)
+            {
+                weights[(i * stride) + j - from] = (float)((Math.Min(end, j + 1) - Math.Max(start, j)) / (end - start));
+            }
+        }
+
+        return (first, count, weights, stride);
+    }
+
+    /// <summary>
+    /// Returns the source pixels each overview pixel covers, its footprint: 2 at an exact halving; where the sizes were rounded
+    /// down, its area's ends rounded to the nearest pixel edge, which matches GDAL's no-data overviews best.
+    /// </summary>
+    private static (int First, int Count)[] Footprints(int size, int source)
+    {
+        (int, int)[] spans = new (int, int)[size];
+        for (int i = 0; i < size; i++)
+        {
+            // The pixel's area, i × source / size to (i + 1) × source / size, its ends rounded to the nearest pixel edge.
+            int first = (int)((((2L * i * source) + size) / (2L * size)));
+            int end = (int)((((2L * (i + 1) * source) + size) / (2L * size)));
+            spans[i] = (Math.Min(first, source - 1), Math.Max(1, Math.Min(end, source) - Math.Min(first, source - 1)));
+        }
+
+        return spans;
+    }
+
+    /// <summary>
+    /// Returns the source pixel each overview pixel picks: the one under its centre, the lower one where the centre falls between
+    /// two, as GDAL's COG driver picks (the top left pixel of each 2 × 2 at an exact halving).
+    /// </summary>
+    private static int[] NearestFirst(int size, int source)
+    {
+        int[] first = new int[size];
+        for (int i = 0; i < size; i++)
+        {
+            // floor((i + 0.5) × source / size − 0.5), in integers.
+            long scaled = (((2L * i) + 1) * source) - size;
+            first[i] = (int)Math.Clamp(scaled < 0 ? 0 : scaled / (2L * size), 0, source - 1);
+        }
+
+        return first;
+    }
+
     private static (int[] First, int[] Count, float[] Weights, int Stride) Weights(ResampleFilter filter, int size, int source)
     {
+        if (filter == ResampleFilter.Box)
+        {
+            return AreaWeights(size, source);
+        }
+
         using ResizeWeights weights = ResizeWeights.Build(filter, size, 0, source, 0, source - 1);
         return (weights.First[..size], weights.Count[..size], weights.Weights[..(size * weights.Stride)], weights.Stride);
     }
@@ -282,22 +363,17 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 row.Slice(_hFirst[x] * pixel, pixel).CopyTo(_row.AsSpan(x * pixel));
             }
 
-            // A palette page's tiles past the right edge repeat the last index.
-            for (int x = _width; _packed && x < _paddedWidth; x++)
-            {
-                _row[x] = _row[_width - 1];
-            }
-
+            // A palette page's tiles past the right edge stay zero, as GDAL's COG driver writes them.
             return;
         }
 
-        // Indexes of 1, 2 or 4 bits, the first pixel in the high bits; past the right edge the last pixel repeats.
+        // Indexes of 1, 2 or 4 bits, the first pixel in the high bits; past the right edge the bits stay zero.
         int bits = _bits;
         int mask = (1 << bits) - 1;
         Array.Clear(_row);
-        for (int x = 0; x < _paddedWidth; x++)
+        for (int x = 0; x < _width; x++)
         {
-            int from = _hFirst[Math.Min(x, _width - 1)] * bits;
+            int from = _hFirst[x] * bits;
             int value = (row[from >> 3] >> (8 - bits - (from & 7))) & mask;
             int to = x * bits;
             _row[to >> 3] |= (byte)(value << (8 - bits - (to & 7)));
@@ -440,6 +516,31 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     {
         int samples = _samples;
         ReadOnlySpan<double> line = lane.Line;
+        if (samples == 3)
+        {
+            // RGB's three sums side by side, each added up in the same order as below, so the values are the same.
+            for (int x = 0; x < _width; x++)
+            {
+                ReadOnlySpan<double> span = line[(_hFirst[x] * 3)..];
+                ReadOnlySpan<float> weights = _hWeights.AsSpan(x * _hStride, _hCount[x]);
+                double r = 0, g = 0, b = 0;
+                for (int k = 0, i = 0; k < weights.Length; k++, i += 3)
+                {
+                    double w = weights[k];
+                    r += w * span[i];
+                    g += w * span[i + 1];
+                    b += w * span[i + 2];
+                }
+
+                Span<double> to = target.Slice(x * 3, 3);
+                to[0] = r;
+                to[1] = g;
+                to[2] = b;
+            }
+
+            return;
+        }
+
         for (int x = 0; x < _width; x++)
         {
             int first = _hFirst[x] * samples;
@@ -475,6 +576,7 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         Span<double> weight = _ringWeight.AsSpan(at, length);
         Span<double> cover = alpha ? _ringCover.AsSpan(at, length) : default;
         Span<bool> partial = _ringPartial.AsSpan(ringRow * _width, _width);
+        Span<bool> foot = _ringFoot.AsSpan(at, length);
         for (int x = 0; x < _width; x++)
         {
             int from = _hFirst[x];
@@ -482,6 +584,19 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
             int first = from * samples;
             bool full = bad[from + count] == bad[from];
             partial[x] = !full;
+            (int footFirst, int footCount) = _hFoot[x];
+            for (int c = 0; c < samples; c++)
+            {
+                // Whether the pixel's own footprint in this row holds a valid sample.
+                bool valid = full;
+                for (int k = 0; !valid && k < footCount; k++)
+                {
+                    valid = !double.IsNaN(line[((footFirst + k) * samples) + c]);
+                }
+
+                foot[(x * samples) + c] = valid;
+            }
+
             ReadOnlySpan<float> weights = (full ? _hWeights : _hPositive).AsSpan(x * _hStride, count);
             if (full && !alpha)
             {
@@ -547,7 +662,9 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         Span<double> weight = target.Weight;
         Span<double> cover = alpha ? target.Cover : target.Weight;
         Span<bool> partial = target.Partial;
+        Span<bool> footAny = target.Foot;
         output.Clear();
+        footAny.Clear();
         weight.Clear();
         cover.Clear();
         partial.Clear();
@@ -559,6 +676,17 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
             for (int x = 0; x < _width; x++)
             {
                 partial[x] |= rowPartial[x];
+            }
+        }
+
+        // The rows of the pixel's own footprint that the filter reaches, and whether any holds a valid sample under it.
+        (int footFirst, int footCount) = _vFoot[y];
+        for (int r = Math.Max(footFirst, first); r < Math.Min(footFirst + footCount, first + count); r++)
+        {
+            ReadOnlySpan<bool> rowFoot = _ringFoot.AsSpan(r % _ringRows * rowLength, rowLength);
+            for (int i = 0; i < rowLength; i++)
+            {
+                footAny[i] |= rowFoot[i];
             }
         }
 
@@ -599,8 +727,10 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                         output[i] = weight[i] > 0 ? output[i] / weight[i] : 0;
                     }
                 }
-                else if (cover[i] <= 1e-12)
+                else if (cover[i] <= 1e-12 || (!footAny[i] && c != _alpha))
                 {
+                    // No valid sample under the positive weights, or none in the pixel's own footprint, where GDAL's overview
+                    // is no data too even when the filter reaches valid samples further out.
                     output[i] = double.NaN;
                 }
                 else
@@ -623,7 +753,22 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         {
             double w = weights[k];
             ReadOnlySpan<double> source = _ring.AsSpan((first + k) % _ringRows * rowLength, rowLength);
-            for (int i = 0; i < rowLength; i++)
+            int i = 0;
+            if (Vector.IsHardwareAccelerated)
+            {
+                // A multiply and an add per sample, as the scalar loop does, so the values are the same.
+                Vector<double> weight = new(w);
+                Span<Vector<double>> into = MemoryMarshal.Cast<double, Vector<double>>(output);
+                ReadOnlySpan<Vector<double>> from = MemoryMarshal.Cast<double, Vector<double>>(source);
+                for (int v = 0; v < from.Length; v++)
+                {
+                    into[v] += weight * from[v];
+                }
+
+                i = from.Length * Vector<double>.Count;
+            }
+
+            for (; i < rowLength; i++)
             {
                 output[i] += w * source[i];
             }
@@ -752,6 +897,8 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         public double[] Cover { get; } = masked && alpha ? new double[width * samples] : [];
 
         public bool[] Partial { get; } = masked ? new bool[width] : [];
+
+        public bool[] Foot { get; } = masked ? new bool[width * samples] : [];
 
         public byte[] Row { get; } = new byte[rowBytes];
     }

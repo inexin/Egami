@@ -233,7 +233,8 @@ public sealed class TiffWriterOptions : WriterOptions
     /// the image ends, since every offset in the file is known only then: in memory up to 256 MB, then in a temporary file in
     /// <see cref="Path.GetTempPath"/>, deleted when the save ends, fails or is cancelled. The file written is the same either way.
     /// With a <see cref="Metadata.GeoReference.NoData"/> value, samples equal to it (and NaN) weigh nothing in the overviews:
-    /// the valid samples' weights are renormalised, and an overview sample with no valid source sample is the no-data value.
+    /// the valid samples' weights are renormalised, and an overview sample with no valid source sample, or none among the source
+    /// pixels it covers (its 2 × 2), is the no-data value, as GDAL's COG driver makes it.
     /// </para>
     /// <para>
     /// <see cref="TiffImage.CheckCloudOptimized(string)"/> checks a file's layout, and <see cref="TiffDetails.IsCloudOptimized"/>
@@ -250,7 +251,7 @@ public sealed class TiffWriterOptions : WriterOptions
     public ResampleFilter? OverviewFilter { get; init; }
 
     /// <summary>
-    /// Gets how many overviews a <see cref="CloudOptimized"/> file has, each half the size of the one before it (rounded up), or
+    /// Gets how many overviews a <see cref="CloudOptimized"/> file has, each half the size of the one before it (rounded down, as GDAL's COG driver does, never below 1), or
     /// <see langword="null"/> (the default) to halve until the smallest fits in one tile. 0 writes none. Halving stops at 1 × 1.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>

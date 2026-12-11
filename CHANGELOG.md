@@ -22,6 +22,11 @@ changes that break code come only in a new major version.
 - Egami: a COG save holds its compressed tiles in memory up to 256 MB, then in a temporary file deleted when the save ends,
   fails or is cancelled; the file written is the same. With `ParallelCompression` the overviews are filtered on several threads
   too: an 8000 × 8000 RGB COG with Deflate saves in 1.25 s rather than 3.1 s on 24 threads, the same file.
+- Egami: COGs as GDAL 3.9 writes them. Overviews halve rounded down (1537 wide gives 768, not 769); `Box` overviews weigh the
+  share of each source pixel a pixel's area covers and `Nearest` ones take the pixel under its centre, the top-left of each
+  2 × 2; edge tiles are padded with zeros; every overview IFD carries GDAL_NODATA; and an overview pixel whose own 2 × 2 is all
+  no-data is no-data. LZW COGs come out the size of GDAL's, and the layout gate's 9 misses pass. A reduced read
+  (`MinimumSize`) uses overviews sized either way. Plain TIFFs are written as before.
 - Egami: `HttpRangeStream` (Egami.Streaming), a read-only, seekable stream over a file on a web server, read with HTTP range
   requests through System.Net.Http and an optional `HttpClient`. `Raster.Load`, `Raster.Probe`, their asynchronous forms and
   `RasterDecoder` read only what they need from it: a probe of a COG takes one request, a 512 × 512 window two or three (the
