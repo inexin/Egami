@@ -86,6 +86,49 @@ internal sealed class CmapTable
         return latin;
     }
 
+    /// <summary>Gets whether the chosen subtable is format 13, groups of code points that each map to one glyph.</summary>
+    public bool ConstantGroups => _primary is GroupSubtable { Constant: true };
+
+    /// <summary>
+    /// Maps a code point as <see cref="Enumerate"/> lists it: through the subtable alone, without the symbol font's private use
+    /// remapping; 0 for a code point it would not list.
+    /// </summary>
+    public int MapStored(int codePoint)
+    {
+        if (_primary is null)
+        {
+            return 0;
+        }
+
+        if (Kind == CmapKind.MacRoman)
+        {
+            int b = MacRoman.FromCodePoint(codePoint);
+            return b < 0 || MacRoman.ToChar((byte)b) != codePoint ? 0 : _primary.MapStored(b);
+        }
+
+        return _primary.MapStored(codePoint);
+    }
+
+    /// <summary>
+    /// Calls <paramref name="action"/> with every run of mapped code points in ascending order, translated to Unicode: start, end,
+    /// glyph, and whether every code point maps to that glyph (else to consecutive glyphs from it). A run may stand for one code point.
+    /// </summary>
+    public void EnumerateRanges(Action<int, int, int, bool> action)
+    {
+        if (_primary is null)
+        {
+            return;
+        }
+
+        if (Kind == CmapKind.MacRoman)
+        {
+            Enumerate((code, glyph) => action(code, code, glyph, false));
+            return;
+        }
+
+        _primary.EnumerateRanges(action);
+    }
+
     /// <summary>Gets the format 14 subtable (Unicode variation sequences), or null.</summary>
     internal VariationSubtable? Variations => _variations;
 
@@ -223,6 +266,15 @@ internal abstract class CmapSubtable
     public abstract int Map(int code);
 
     public abstract void Enumerate(Action<int, int> action);
+
+    /// <summary>Maps a code as <see cref="Enumerate"/> lists it: 0 for a code it would not list.</summary>
+    public virtual int MapStored(int code) => Map(code);
+
+    /// <summary>
+    /// Calls <paramref name="action"/> with runs of mapped codes in ascending order: start, end, glyph, and whether every code maps
+    /// to that glyph (else to consecutive glyphs from it). By default each code is a run of its own.
+    /// </summary>
+    public virtual void EnumerateRanges(Action<int, int, int, bool> action) => Enumerate((code, glyph) => action(code, code, glyph, false));
 
     public static CmapSubtable Read(ReadOnlySpan<byte> data, int offset, long tableOffset)
     {
@@ -586,6 +638,8 @@ internal sealed class SegmentSubtable : CmapSubtable
         return lo < _ends.Length && code <= _ends[lo] ? MapInSegment(lo, code) : 0;
     }
 
+    public override int MapStored(int code) => code == 0xFFFF ? 0 : Map(code);
+
     public override void Enumerate(Action<int, int> action)
     {
         int previous = -1;
@@ -640,6 +694,9 @@ internal sealed class GroupSubtable : CmapSubtable
     private readonly bool _constant;
 
     private readonly bool _sorted;
+
+    /// <summary>Gets whether this is format 13: every code of a group maps to the group's glyph.</summary>
+    public bool Constant => _constant;
 
     private GroupSubtable(uint[] starts, uint[] ends, uint[] glyphs, bool constant)
     {
@@ -710,6 +767,43 @@ internal sealed class GroupSubtable : CmapSubtable
                 }
 
                 previous = c;
+            }
+        }
+    }
+
+    public override void EnumerateRanges(Action<int, int, int, bool> action)
+    {
+        // Groups out of order or overlapping (damaged data) go code by code, as Enumerate checks each against the binary search.
+        if (!_sorted)
+        {
+            base.EnumerateRanges(action);
+            return;
+        }
+
+        for (int g = 0; g < _starts.Length; g++)
+        {
+            long start = _starts[g], end = _ends[g], glyph = _glyphs[g];
+            if (_constant)
+            {
+                if (glyph is > 0 and <= 0xFFFF)
+                {
+                    action((int)start, (int)end, (int)glyph, true);
+                }
+
+                continue;
+            }
+
+            // The codes whose glyphs are 1 to 65,535.
+            if (glyph == 0)
+            {
+                start++;
+                glyph = 1;
+            }
+
+            end = Math.Min(end, start + (0xFFFF - glyph));
+            if (start <= end)
+            {
+                action((int)start, (int)end, (int)glyph, false);
             }
         }
     }

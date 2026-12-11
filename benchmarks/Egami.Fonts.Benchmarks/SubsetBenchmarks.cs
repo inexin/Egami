@@ -6,7 +6,8 @@ namespace Egami.Fonts.Benchmarks;
 
 /// <summary>
 /// Subsets of the committed test fonts for a line of text: a CFF2 instance and variable subset, a CFF font with and without hints, and a TrueType
-/// font, a TrueType variable font's instance and its variable subset, each with its layout tables.
+/// font, a TrueType variable font's instance and its variable subset, each with its layout tables; and AdobeBlank2, whose
+/// format 13 cmap maps 1.1 million code points to one glyph, subset by glyph id and for the text.
 /// </summary>
 [MemoryDiagnoser]
 public class SubsetBenchmarks
@@ -23,6 +24,8 @@ public class SubsetBenchmarks
     private Typeface _notoVariable = null!;
     private ushort[] _notoGlyphs = [];
     private ushort[] _notoVariableGlyphs = [];
+    private Typeface _blank = null!;
+    private ushort[] _blankGlyphs = [];
 
     [GlobalSetup]
     public void Setup()
@@ -38,6 +41,8 @@ public class SubsetBenchmarks
         _notoVariable = Typeface.FromFile(Path.Combine(fonts, "derived", "NotoSans-VF-subset.ttf"));
         _notoGlyphs = [.. _characters.Select(c => _noto.GetGlyph(c))];
         _notoVariableGlyphs = [.. _characters.Select(c => _notoVariable.GetGlyph(c))];
+        _blank = Typeface.FromFile(Path.Combine(fonts, "harfbuzz", "in-house", "fonts", "AdobeBlank2.ttf"));
+        _blankGlyphs = [.. FontSubsetter.GlyphsFor(_blank, _characters)];
     }
 
     /// <summary>A CFF2 face's static instance, with its layout tables.</summary>
@@ -72,6 +77,14 @@ public class SubsetBenchmarks
     /// <summary>The CFF2 face's subset with weight pinned at 700 and optical size kept.</summary>
     [Benchmark]
     public int Cff2Pinned() => FontSubsetter.Subset(_serif, _serifGlyphs, new SubsetOptions { Characters = _characters, LayoutClosure = true, KeepVariations = true, Variations = [FontVariation.Weight(700)] }).Data.Length;
+
+    /// <summary>AdobeBlank2's glyphs by id: the subset keeps every one of the 1.1 million mapped code points.</summary>
+    [Benchmark]
+    public int HugeCmap() => FontSubsetter.Subset(_blank, _blankGlyphs).Data.Length;
+
+    /// <summary>AdobeBlank2's subset for the text.</summary>
+    [Benchmark]
+    public int HugeCmapText() => FontSubsetter.Subset(_blank, _blankGlyphs, new SubsetOptions { Characters = _characters }).Data.Length;
 
     private static string Root()
     {

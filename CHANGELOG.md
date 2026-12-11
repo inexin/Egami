@@ -124,6 +124,11 @@ changes that break code come only in a new major version.
   (`TextAutospace`) and `AutospaceSize` put space between ideographs and Latin letters or digits; and
   `ParagraphStyle.CharacterStep` rounds characters' widths up to a character grid; `ParagraphStyle.PunctuationShrink`
   compresses fullwidth punctuation so a justified line fits more. Paragraphs that use none of them lay out as before.
+- Fixed: subsets of fonts with huge cmaps are fast and small. A face whose cmap is format 13 (such as AdobeBlank2, which maps
+  1.1 million code points to one glyph) keeps format 13, so its subset's cmap takes a few hundred bytes instead of 13 MB, and a
+  subset for `SubsetOptions.Characters` looks up only those characters. Format 4 uses the glyph array where that is smaller,
+  and is left out (format 12 or 13 alone) when it cannot fit in 64 KB, where it was written damaged before. The characters a
+  subset keeps are unchanged.
 
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 

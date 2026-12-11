@@ -113,7 +113,7 @@ internal static class TrueTypeSubsetter
         tables[Tags.Hhea.Value] = hhea;
         if (options.KeepCmap)
         {
-            tables[Tags.Cmap.Value] = SfntWriter.Cmap(SfntWriter.MapCharacters(face, map, options), face.Cmap.Variations, map);
+            tables[Tags.Cmap.Value] = CmapWriter.Write(face, map, options);
         }
 
         // Hinting programs stay unless hinting is dropped, so glyph instructions that call them still work in hinting renderers.

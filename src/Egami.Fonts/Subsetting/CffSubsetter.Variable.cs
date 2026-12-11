@@ -55,7 +55,7 @@ internal static partial class CffSubsetter
         tables[Tags.Hhea.Value] = hhea;
         if (options.KeepCmap)
         {
-            tables[Tags.Cmap.Value] = SfntWriter.Cmap(SfntWriter.MapCharacters(face, map, options), face.Cmap.Variations, map);
+            tables[Tags.Cmap.Value] = CmapWriter.Write(face, map, options);
         }
 
         SfntWriter.CopyTable(face, Tags.OS2, tables);

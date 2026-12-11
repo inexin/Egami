@@ -73,11 +73,6 @@ public sealed class SubsetShapingCasesTests
             LayoutClosure = true,
             RetainGlyphIds = retain,
             LayoutFeatures = [.. OpenTypeLayout.DefaultClosureFeatures, .. request.Features.Select(f => new FontTag(f.Tag))],
-
-            // AdobeBlank2 maps nearly all of Unicode to one glyph, so a subset that maps every character of its kept glyphs writes
-            // a million-entry cmap. Its 3,800 emoji cluster cases (three quarters of the in-house suite) took half an hour that
-            // way; the cmap of the requested characters is all the shaper reads.
-            Characters = c.Font.Contains("AdobeBlank", StringComparison.Ordinal) ? all : null,
         };
         FontSubset subset;
         try
