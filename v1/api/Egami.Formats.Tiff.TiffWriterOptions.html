@@ -213,7 +213,7 @@ written that way. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp
 
   <h3 id="Egami_Formats_Tiff_TiffWriterOptions_CloudOptimized" data-uid="Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized">
   CloudOptimized
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L239"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L243"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to write a Cloud Optimized GeoTIFF (COG), laid out as GDAL's COG driver writes one: tiled (512 pixels square
@@ -246,8 +246,11 @@ any area at any zoom level with a few requests. Defaults to <a href="https://lea
 A COG holds one image: saving more than one throws <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a>. The compression, predictor and quality
 options apply to the overviews too, which have the full image's pixel type and samples. The
 <a class="xref" href="Egami.Metadata.GeoReference.html">GeoReference</a> and the other metadata go in the full image's IFD only. Overviews are made as rows
-arrive, each from the level above it, so Save, SaveAsync and streamed encodes all work; the compressed tiles are held in
-memory until the image ends, since every offset in the file is known only then.
+arrive, each from the level above it, so Save, SaveAsync and streamed encodes all work; the compressed tiles are held until
+the image ends, since every offset in the file is known only then: in memory up to 256 MB, then in a temporary file in
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.path.gettemppath">GetTempPath()</a>, deleted when the save ends, fails or is cancelled. The file written is the same either way.
+With a <a class="xref" href="Egami.Metadata.GeoReference.html#Egami_Metadata_GeoReference_NoData">NoData</a> value, samples equal to it (and NaN) weigh nothing in the overviews:
+the valid samples' weights are renormalised, and an overview sample with no valid source sample is the no-data value.
 </p>
 <p>
 <a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_String_">CheckCloudOptimized(string)</a> checks a file's layout, and <a class="xref" href="Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_IsCloudOptimized">IsCloudOptimized</a>
@@ -519,7 +522,7 @@ as <a class="xref" href="Egami.Formats.Tiff.TiffLayout.html#Egami_Formats_Tiff_T
 
   <h3 id="Egami_Formats_Tiff_TiffWriterOptions_OverviewCount" data-uid="Egami.Formats.Tiff.TiffWriterOptions.OverviewCount">
   OverviewCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L253"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L257"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many overviews a <a class="xref" href="Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_CloudOptimized">CloudOptimized</a> file has, each half the size of the one before it (rounded up), or
@@ -558,7 +561,7 @@ as <a class="xref" href="Egami.Formats.Tiff.TiffLayout.html#Egami_Formats_Tiff_T
 
   <h3 id="Egami_Formats_Tiff_TiffWriterOptions_OverviewFilter" data-uid="Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter">
   OverviewFilter
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L246"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L250"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the filter that makes each overview of a <a class="xref" href="Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_CloudOptimized">CloudOptimized</a> file from the level above it, or
@@ -592,11 +595,12 @@ Palette and 1-bit pages always take <a class="xref" href="Egami.Operations.Resam
 
   <h3 id="Egami_Formats_Tiff_TiffWriterOptions_ParallelCompression" data-uid="Egami.Formats.Tiff.TiffWriterOptions.ParallelCompression">
   ParallelCompression
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L217"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffFormat.cs/#L218"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets whether strips and tiles are compressed on up to <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> threads. The file is the same
-either way. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+  <div class="markdown level1 summary"><p>Gets whether strips and tiles are compressed on up to <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> threads, and a
+<a class="xref" href="Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_CloudOptimized">CloudOptimized</a> file's overviews filtered on them. The file is the same either way. Defaults to
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

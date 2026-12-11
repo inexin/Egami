@@ -499,7 +499,8 @@ reader that fetches byte ranges over HTTP reads any area at any zoom level with 
 <li>tiles of 512 pixels unless <code>TileSize</code> says otherwise (0, strips, throws);</li>
 <li>overviews in the main chain of IFDs right after the full image, each half the one before (rounded up) until one tile holds
 it, or <code>OverviewCount</code> of them, with the full image's pixel type, samples and compression, made with <code>OverviewFilter</code>
-(Catmull-Rom <code>Bicubic</code> by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels);</li>
+(Catmull-Rom <code>Bicubic</code> by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels),
+leaving out the samples equal to the <code>GeoReference</code>'s <code>NoData</code> value (see below);</li>
 <li>every IFD and its values before any pixel data, the full image's EXIF, GPS and Interoperability sub-IFDs after them, then
 the tile offset and byte count arrays, then the tiles: the smallest overview's first and the full image's last, each level in
 row order;</li>
@@ -510,9 +511,17 @@ reduced-resolution page (NewSubfileType 1) whose reference a reader scales from 
 </ul>
 <p>The file is BigTIFF when <code>Layout</code> is <code>Big</code>, or when it would pass 4 GB; <code>Classic</code> acts as <code>Auto</code> here. A COG holds one image,
 so <code>Raster.SaveAll</code> with more than one throws. Overviews are made as rows arrive, each from the level above, so <code>Save</code>,
-<code>SaveAsync</code>, a <code>RasterEncoder</code> and <code>TiffImage.WriteBands</code> all write COGs; the compressed tiles wait in memory until the image
-ends, since only then is every offset known. Nothing is patched afterwards, so a stream that cannot seek is written straight
-through.</p>
+<code>SaveAsync</code>, a <code>RasterEncoder</code> and <code>TiffImage.WriteBands</code> all write COGs. The compressed tiles wait until the image ends, since
+only then is every offset known: in memory up to 256 MB, then in a temporary file in the system's temp folder, opened to be
+deleted when it is closed, so it goes when the save ends, fails or is cancelled. The file written is the same either way.
+Nothing is patched afterwards, so a stream that cannot seek is written straight through. With <code>ParallelCompression</code> the
+overviews are filtered on several threads as well as every level's tiles compressed, and the file is again the same.</p>
+<p>With a no-data value (<code>GeoReference.NoData</code>, GDAL_NODATA), samples equal to it weigh nothing in the overviews, and neither does
+NaN; integer and float samples alike, the value compared in the stored precision. An overview pixel whose filter reaches no
+no-data sample is weighed as without one. One whose filter does takes only the filter's positive weights, renormalised over the
+valid samples, so an elevation model's edge neither bleeds the no-data value into the valleys nor overshoots; one with no valid
+sample under those weights is the no-data value. Alpha is never a no-data sample and weighs the colors as before. <code>Nearest</code>
+picks samples, no-data or not.</p>
 <p>Reading a COG needs nothing special: <code>ReaderOptions.MinimumSize</code> picks the overview that serves it and <code>ReaderOptions.Region</code>
 reads only the tiles it touches. <code>TiffDetails.IsCloudOptimized</code> says whether a loaded file declared itself a COG and its IFDs
 bear that out, and <code>TiffImage.CheckCloudOptimized</code> checks a file's whole layout, every tile's leader and trailer included, as
