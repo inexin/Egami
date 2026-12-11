@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Egami.Operations;
@@ -515,6 +516,31 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     {
         int samples = _samples;
         ReadOnlySpan<double> line = lane.Line;
+        if (samples == 3)
+        {
+            // RGB's three sums side by side, each added up in the same order as below, so the values are the same.
+            for (int x = 0; x < _width; x++)
+            {
+                ReadOnlySpan<double> span = line[(_hFirst[x] * 3)..];
+                ReadOnlySpan<float> weights = _hWeights.AsSpan(x * _hStride, _hCount[x]);
+                double r = 0, g = 0, b = 0;
+                for (int k = 0, i = 0; k < weights.Length; k++, i += 3)
+                {
+                    double w = weights[k];
+                    r += w * span[i];
+                    g += w * span[i + 1];
+                    b += w * span[i + 2];
+                }
+
+                Span<double> to = target.Slice(x * 3, 3);
+                to[0] = r;
+                to[1] = g;
+                to[2] = b;
+            }
+
+            return;
+        }
+
         for (int x = 0; x < _width; x++)
         {
             int first = _hFirst[x] * samples;
@@ -727,7 +753,22 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         {
             double w = weights[k];
             ReadOnlySpan<double> source = _ring.AsSpan((first + k) % _ringRows * rowLength, rowLength);
-            for (int i = 0; i < rowLength; i++)
+            int i = 0;
+            if (Vector.IsHardwareAccelerated)
+            {
+                // A multiply and an add per sample, as the scalar loop does, so the values are the same.
+                Vector<double> weight = new(w);
+                Span<Vector<double>> into = MemoryMarshal.Cast<double, Vector<double>>(output);
+                ReadOnlySpan<Vector<double>> from = MemoryMarshal.Cast<double, Vector<double>>(source);
+                for (int v = 0; v < from.Length; v++)
+                {
+                    into[v] += weight * from[v];
+                }
+
+                i = from.Length * Vector<double>.Count;
+            }
+
+            for (; i < rowLength; i++)
             {
                 output[i] += w * source[i];
             }
