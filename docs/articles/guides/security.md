@@ -9,13 +9,16 @@ Egami is built to open files from people you do not trust: uploads, email attach
 | Limit | Default | Guards against |
 | --- | --- | --- |
 | `MaxWidth`, `MaxHeight` | 65,535 | Absurd dimensions in a header |
-| `MaxPixels` | 268 million | Decompression bombs: a tiny file that claims a huge image |
+| `MaxPixels` | 268 million | Decompression bombs: a tiny file that claims a huge image; counts the pixels a load decodes |
 | `MaxTotalBytes` | 2 GB | Everything one load or chain holds at once, frames and scratch included |
 | `MaxFrames` | 10,000 | Animations with endless frames |
 | `MaxMetadataBytes` | 16 MB | Oversized EXIF, XMP, ICC and text blocks |
 
 Every reader checks sizes from the header before it allocates pixel memory; a breached limit throws `LimitExceededException`
-with the limit's name, before any large allocation.
+with the limit's name, before any large allocation. `MaxPixels` counts the pixels a load decodes: the whole image, but for a
+`Region` or `MinimumSize` read of a TIFF, which decodes only the tiles or strips the read touches (in the overview it reads),
+so a window of a huge Cloud Optimized GeoTIFF loads with the defaults. Formats that decode from the first pixel on (PNG, JPEG,
+QOI and the rest) check the whole size for any read. `Raster.Probe` of a TIFF checks only `MaxWidth` and `MaxHeight`.
 
 ## Damaged files
 

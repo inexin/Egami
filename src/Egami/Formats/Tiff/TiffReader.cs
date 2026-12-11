@@ -60,7 +60,9 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
         using TiffContainer image = TiffContainer.Open(input, options);
         (int index, int sub) = image.PageToLoad(options);
         TiffPage page = image.Page(index, sub);
-        input.Limits.CheckFrameSize(page.Width, page.Height);
+
+        // A probe decodes nothing: MaxPixels applies to the pixels a load decodes, which a Region or MinimumSize can make few.
+        input.Limits.CheckDimensions(page.Width, page.Height);
         RasterMetadata metadata = image.Metadata(page, options);
         bool hasMetadata = metadata.Exif is not null || !metadata.IccProfile.IsEmpty || !metadata.Xmp.IsEmpty || metadata.HasIptc
             || metadata.GeoReference is not null;
@@ -131,7 +133,9 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
         {
             (int index, int sub) = image.PageToLoad(options);
             TiffPage page = image.Page(index, sub);
-            input.Limits.CheckFrameSize(page.Width, page.Height);
+
+            // MaxPixels waits for the decoder, which knows the tiles or strips the read touches (TiffRows.DecodedPixels).
+            input.Limits.CheckDimensions(page.Width, page.Height);
             if (sub < 0 && options.MinimumSize is not null && image.PyramidFor(page, options) is (TiffPage level, Pyramid pyramid))
             {
                 return level.WithNaturalType(new OpenRows(input, image, level, options, ownsInput: true, pyramid));

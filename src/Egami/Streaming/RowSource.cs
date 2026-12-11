@@ -74,6 +74,13 @@ internal abstract class RowSource : IDisposable
     public abstract long WorkingBytes { get; }
 
     /// <summary>
+    /// Returns how many pixels a read of <paramref name="region"/> (in this source's scaled pixels) decodes, which
+    /// <see cref="SafetyLimits.MaxPixels"/> limits: the whole stored image, as before, unless the source decodes only the parts a
+    /// region touches (JPEG's scaled decode still reads every block, so it counts the whole image).
+    /// </summary>
+    public virtual long DecodedPixels(Rect region) => (long)StoredWidth * StoredHeight;
+
+    /// <summary>
     /// Gets whether <see cref="Metadata"/> is complete. Formats can put metadata after the image data (PNG text and eXIf, GIF
     /// comments), which is read only once the last frame is finished.
     /// </summary>

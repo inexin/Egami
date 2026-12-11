@@ -128,7 +128,8 @@ From the command line, `egami info --check-cog dem-cog.tif` prints the same and 
 
 `HttpRangeStream` reads the file with HTTP range requests: one for the header and IFDs, then one per row of tiles the window
 touches, so a 512 × 512 window takes two or three; see [Reading a COG over HTTP](../formats/tiff.md#reading-a-cog-over-http)
-for what each read costs. A COG over 268 million pixels needs a higher `SafetyLimits.MaxPixels`.
+for what each read costs. `SafetyLimits.MaxPixels` counts the tiles a read decodes, not the whole image, so a window or an
+overview of a COG far over 268 million pixels loads with the default limits.
 
 ### Save a Cloud Optimized GeoTIFF
 

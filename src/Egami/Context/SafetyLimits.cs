@@ -29,7 +29,16 @@ public sealed record SafetyLimits
     /// <summary>Gets the largest height, in pixels. Defaults to 65,535.</summary>
     public int MaxHeight { get => _maxHeight; init => _maxHeight = Positive(value); }
 
-    /// <summary>Gets the largest number of pixels in one frame. Defaults to 268,435,456 (16,384 × 16,384).</summary>
+    /// <summary>
+    /// Gets the largest number of pixels one frame's decode may produce. Defaults to 268,435,456 (16,384 × 16,384).
+    /// </summary>
+    /// <remarks>
+    /// A load checks the pixels it decodes. Where a format decodes only part of the image for <see cref="Formats.ReaderOptions.Region"/>
+    /// or <see cref="Formats.ReaderOptions.MinimumSize"/> (TIFF, whose tiles or strips are read one by one, and its overviews),
+    /// that is the tiles or strips the read touches at the level it reads, so a window of a 20,000 × 20,000 Cloud Optimized
+    /// GeoTIFF loads with the default limits; a format that decodes the whole image for any read checks its whole size.
+    /// <see cref="MaxWidth"/> and <see cref="MaxHeight"/> always apply to the whole image. A probe checks only those two.
+    /// </remarks>
     public long MaxPixels { get => _maxPixels; init => _maxPixels = Positive(value); }
 
     /// <summary>Gets the largest number of frames. Defaults to 10,000.</summary>
@@ -47,6 +56,13 @@ public sealed record SafetyLimits
     /// <summary>Throws if a frame of this size breaks <see cref="MaxWidth"/>, <see cref="MaxHeight"/> or <see cref="MaxPixels"/>.</summary>
     internal void CheckFrameSize(long width, long height)
     {
+        CheckDimensions(width, height);
+        CheckPixels(width * height);
+    }
+
+    /// <summary>Throws if a frame of this size breaks <see cref="MaxWidth"/> or <see cref="MaxHeight"/>.</summary>
+    internal void CheckDimensions(long width, long height)
+    {
         if (width > MaxWidth)
         {
             throw new LimitExceededException(nameof(MaxWidth), MaxWidth, width);
@@ -56,10 +72,14 @@ public sealed record SafetyLimits
         {
             throw new LimitExceededException(nameof(MaxHeight), MaxHeight, height);
         }
+    }
 
-        if (width * height > MaxPixels)
+    /// <summary>Throws if decoding <paramref name="pixels"/> pixels of one frame breaks <see cref="MaxPixels"/>.</summary>
+    internal void CheckPixels(long pixels)
+    {
+        if (pixels > MaxPixels)
         {
-            throw new LimitExceededException(nameof(MaxPixels), MaxPixels, width * height);
+            throw new LimitExceededException(nameof(MaxPixels), MaxPixels, pixels);
         }
     }
 
