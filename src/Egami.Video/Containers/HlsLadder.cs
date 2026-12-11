@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+
 using Egami.Pixels;
 using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs;
@@ -155,6 +158,57 @@ public sealed class HlsLadder
         return Run(inputPath, (tracks, packager) => new HlsPackager(open, tracks, null, packager, context), options, context, progress, cancellationToken);
     }
 
+    /// <summary>
+    /// Encodes a file to every rung and writes it as HLS in a folder as
+    /// <see cref="Write(string, string, HlsLadderOptions?, MediaContext?, IProgress{MediaProgress}?, CancellationToken)"/> does,
+    /// awaiting each packet read and the packager's writes; decoding, scaling and encoding run on the thread that resumes the job.
+    /// </summary>
+    /// <param name="inputPath">The file to encode; its first video track is the source.</param>
+    /// <param name="folder">The folder to write, created when needed.</param>
+    /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="progress">Receives <see cref="MediaProgress"/> reports, or <see langword="null"/>; frames count the first rung's.</param>
+    /// <param name="cancellationToken">Stops the job, also during a read or write; the files written stay, and the playlists are not finished.</param>
+    /// <returns>How many packets were written, over every rendition.</returns>
+    /// <exception cref="UnsupportedFormatException">The input is not a registered container, or has no video track.</exception>
+    /// <exception cref="NotSupportedException">No codec in the context encodes video that MP4 holds, or one of the tracks cannot be decoded or held.</exception>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-hls-ladder-async"/>
+    /// </example>
+    public Task<long> WriteAsync(string inputPath, string folder, HlsLadderOptions? options = null, MediaContext? context = null, IProgress<MediaProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(inputPath);
+        ArgumentNullException.ThrowIfNull(folder);
+        return RunAsync(inputPath, (tracks, packager) => new HlsPackager(folder, tracks, null, packager, context), options, context, progress, cancellationToken);
+    }
+
+    /// <summary>
+    /// Encodes a file to every rung and writes it as HLS through a stream function as
+    /// <see cref="Write(string, Func{string, Stream}, HlsLadderOptions?, MediaContext?, IProgress{MediaProgress}?, CancellationToken)"/>
+    /// does, awaiting each packet read and the packager's writes: for blob storage from a server, the streams' asynchronous
+    /// members are the ones used.
+    /// </summary>
+    /// <param name="inputPath">The file to encode; its first video track is the source.</param>
+    /// <param name="open">Opens a stream to write the named file to.</param>
+    /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="progress">Receives <see cref="MediaProgress"/> reports, or <see langword="null"/>; frames count the first rung's.</param>
+    /// <param name="cancellationToken">Stops the job, also during a read or write; the files written stay, and the playlists are not finished.</param>
+    /// <returns>How many packets were written, over every rendition.</returns>
+    /// <exception cref="UnsupportedFormatException">The input is not a registered container, or has no video track.</exception>
+    /// <exception cref="NotSupportedException">No codec in the context encodes video that MP4 holds, or one of the tracks cannot be decoded or held.</exception>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-hls-ladder-async"/>
+    /// </example>
+    public Task<long> WriteAsync(string inputPath, Func<string, Stream> open, HlsLadderOptions? options = null, MediaContext? context = null, IProgress<MediaProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(inputPath);
+        ArgumentNullException.ThrowIfNull(open);
+        return RunAsync(inputPath, (tracks, packager) => new HlsPackager(open, tracks, null, packager, context), options, context, progress, cancellationToken);
+    }
+
     /// <summary>Picks the video codec: the one asked for, else H.264 when the context has an encoder for it, else VP9, AV1 or any that MP4 holds.</summary>
     internal static VideoCodec PickCodec(VideoCodec? codec, MediaContext context)
     {
@@ -194,21 +248,41 @@ public sealed class HlsLadder
         options ??= new HlsLadderOptions();
         MediaContext ctx = context ?? MediaContext.Default;
         VideoCodec codec = PickCodec(options.Codec, ctx);
-        TimeSpan segment = (options.Packager ?? new HlsPackagerOptions()).SegmentDuration;
-        if (segment <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), "SegmentDuration must be positive.");
-        }
-
+        TimeSpan segment = SegmentOf(options);
         using IDemuxer demuxer = MediaFile.OpenDemuxer(inputPath, ctx);
         VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw new UnsupportedFormatException("The file has no video track.");
-        using Job job = new(this, demuxer, source, codec, options, ctx, segment, create, progress, cancellationToken);
-        return job.Run();
+        using Job job = new(this, demuxer, source, codec, options, ctx, segment, create, progress, async: false, cancellationToken);
+        ValueTask<long> done = job.Run();
+        Debug.Assert(done.IsCompleted, "A synchronous run completes at once.");
+        return done.GetAwaiter().GetResult();
+    }
+
+    private async Task<long> RunAsync(string inputPath, Func<IReadOnlyList<TrackInfo>, HlsPackagerOptions, HlsPackager> create, HlsLadderOptions? options, MediaContext? context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        options ??= new HlsLadderOptions();
+        MediaContext ctx = context ?? MediaContext.Default;
+        VideoCodec codec = PickCodec(options.Codec, ctx);
+        TimeSpan segment = SegmentOf(options);
+        IDemuxer demuxer = MediaFile.OpenDemuxer(MediaFile.OpenReadAsync(inputPath), ctx);
+        await using ConfiguredAsyncDisposable closeDemuxer = demuxer.ConfigureAwait(false);
+        VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw new UnsupportedFormatException("The file has no video track.");
+        Job job = new(this, demuxer, source, codec, options, ctx, segment, create, progress, async: true, cancellationToken);
+        await using ConfiguredAsyncDisposable closeJob = job.ConfigureAwait(false);
+        return await job.Run().ConfigureAwait(false);
+    }
+
+    private static TimeSpan SegmentOf(HlsLadderOptions options)
+    {
+        TimeSpan segment = (options.Packager ?? new HlsPackagerOptions()).SegmentDuration;
+        return segment > TimeSpan.Zero ? segment : throw new ArgumentOutOfRangeException(nameof(options), "SegmentDuration must be positive.");
     }
 
     /// <summary>One run of the ladder: the decoders, scalers, encoders and packager, and the loop that feeds them.</summary>
-    private sealed class Job : IDisposable
+    private sealed class Job : IDisposable, IAsyncDisposable
     {
+        // In an asynchronous run: the packets made while the job worked on one input packet, which the run then awaits the packager with.
+        private readonly List<EncodedPacket>? _held;
         private readonly IDemuxer _demuxer;
         private readonly VideoTrackInfo _source;
         private readonly VideoCodec _codec;
@@ -232,8 +306,9 @@ public sealed class HlsLadder
         private long _written;
 
         public Job(HlsLadder ladder, IDemuxer demuxer, VideoTrackInfo source, VideoCodec codec, HlsLadderOptions options, MediaContext context, TimeSpan segment,
-            Func<IReadOnlyList<TrackInfo>, HlsPackagerOptions, HlsPackager> create, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+            Func<IReadOnlyList<TrackInfo>, HlsPackagerOptions, HlsPackager> create, IProgress<MediaProgress>? progress, bool async, CancellationToken cancellationToken)
         {
+            _held = async ? [] : null;
             _demuxer = demuxer;
             _source = source;
             _codec = codec;
@@ -291,11 +366,12 @@ public sealed class HlsLadder
             }
         }
 
-        public long Run()
+        /// <summary>Runs the ladder: synchronously, when every await completes at once, or awaiting the reads and, after each packet, the writes it made.</summary>
+        public async ValueTask<long> Run()
         {
             try
             {
-                while (_demuxer.ReadPacket() is { } packet)
+                while ((_held is null ? _demuxer.ReadPacket() : await _demuxer.ReadPacketAsync(_cancellationToken).ConfigureAwait(false)) is { } packet)
                 {
                     using (packet)
                     {
@@ -320,6 +396,8 @@ public sealed class HlsLadder
                             Write(packet);
                         }
                     }
+
+                    await WriteHeld().ConfigureAwait(false);
                 }
 
                 _decoder.Flush();
@@ -340,7 +418,16 @@ public sealed class HlsLadder
                     audio.Flush(Write);
                 }
 
-                _packager.Finish();
+                if (_held is null)
+                {
+                    _packager.Finish();
+                }
+                else
+                {
+                    await WriteHeld().ConfigureAwait(false);
+                    await _packager.FinishAsync(_cancellationToken).ConfigureAwait(false);
+                }
+
                 _reporter?.Finish();
                 return _written;
             }
@@ -351,8 +438,45 @@ public sealed class HlsLadder
             }
         }
 
+        public async ValueTask DisposeAsync()
+        {
+            HlsPackager? packager = _packager;
+            _packager = null;
+            Dispose();
+            if (packager is not null)
+            {
+                await packager.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Awaits the packager with the packets held since the last call.</summary>
+        private async ValueTask WriteHeld()
+        {
+            if (_held is not { Count: > 0 } held)
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (EncodedPacket packet in held)
+                {
+                    await _packager!.WritePacketAsync(packet, _cancellationToken).ConfigureAwait(false);
+                    _written++;
+                    _reporter?.Written(packet);
+                }
+            }
+            finally
+            {
+                held.ForEach(p => p.Dispose());
+                held.Clear();
+            }
+        }
+
         public void Dispose()
         {
+            _held?.ForEach(p => p.Dispose());
+            _held?.Clear();
             _decoder.Dispose();
             foreach (Lane lane in _lanes)
             {
@@ -378,6 +502,12 @@ public sealed class HlsLadder
             if (_packager is null)
             {
                 _waiting.Enqueue(packet.Clone());
+                return;
+            }
+
+            if (_held is not null)
+            {
+                _held.Add(packet.Clone());
                 return;
             }
 

@@ -14,9 +14,9 @@ namespace Egami.Video;
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Audio.cs" region="audio-write"/>
 /// </example>
-public sealed class AudioWriter : IDisposable
+public sealed class AudioWriter : IDisposable, IAsyncDisposable
 {
-    private readonly Func<IReadOnlyList<TrackInfo>, IMuxer> _createMuxer;
+    private readonly Func<AudioWriter, IReadOnlyList<TrackInfo>, IMuxer> _createMuxer;
     private readonly AudioWriterOptions _options;
     private readonly MediaContext _context;
     private readonly AudioCodec _codec;
@@ -24,10 +24,19 @@ public sealed class AudioWriter : IDisposable
     private IMuxer? _muxer;
     private Resampler? _resampler;
     private bool _finished;
+
+    // During an asynchronous call: the packets the encoder made, copied, which the call then awaits the muxer with.
+    private List<EncodedPacket>? _pending;
+
+    // An asynchronous write failed or was cancelled: the container is part-written and the writer refuses to go on.
+    private bool _broken;
+
+    // The caller's stream, holding the container's header when an asynchronous call made the muxer, until it is awaited out.
+    private HeldStream? _held;
     private readonly PackageSession? _trace;
     private long _framesWritten;
 
-    private AudioWriter(Func<IReadOnlyList<TrackInfo>, IMuxer> createMuxer, AudioCodec codec, AudioWriterOptions options, MediaContext context, string format)
+    private AudioWriter(Func<AudioWriter, IReadOnlyList<TrackInfo>, IMuxer> createMuxer, AudioCodec codec, AudioWriterOptions options, MediaContext context, string format)
     {
         if (!codec.CanEncode)
         {
@@ -68,7 +77,7 @@ public sealed class AudioWriter : IDisposable
         ContainerFormat format = MediaFile.FormatForPath(path, context);
         options ??= new AudioWriterOptions();
         AudioCodec codec = options.Codec ?? DefaultCodec(format);
-        return new AudioWriter(tracks => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), codec, options, context, format.Name);
+        return new AudioWriter((_, tracks) => MediaFile.CreateMuxer(path, tracks, context, options.Metadata), codec, options, context, format.Name);
     }
 
     /// <summary>Creates a writer to a stream in the named container.</summary>
@@ -89,7 +98,7 @@ public sealed class AudioWriter : IDisposable
         options ??= new AudioWriterOptions();
         ContainerFormat format = context.FindContainer(formatNameOrExtension) ?? throw new UnsupportedFormatException($"No registered container writes '{formatNameOrExtension}'.");
         AudioCodec codec = options.Codec ?? DefaultCodec(format);
-        return new AudioWriter(tracks => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), codec, options, context, format.Name);
+        return new AudioWriter((writer, tracks) => MediaFile.CreateMuxer(writer.Output(stream), formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), codec, options, context, format.Name);
     }
 
     /// <summary>Writes a frame. Its samples follow the ones before; its timestamp is not used.</summary>
@@ -114,6 +123,197 @@ public sealed class AudioWriter : IDisposable
         }
 
         _framesWritten++;
+    }
+
+    /// <summary>
+    /// Writes a frame as <see cref="Write"/> does, awaiting the container's writes; resampling and encoding stay on the
+    /// calling thread.
+    /// </summary>
+    /// <param name="frame">The frame, in any format. The writer does not keep or dispose it.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output. A cancelled write leaves the file part-written and the
+    /// writer refusing further writes; dispose it.</param>
+    /// <returns>A task that completes when the frame's packets are written.</returns>
+    /// <exception cref="ArgumentException">The frame's rate or channel count differs from earlier frames'.</exception>
+    public async ValueTask WriteAsync(AudioFrame frame, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfBroken();
+        _pending ??= [];
+        try
+        {
+            Write(frame);
+        }
+        catch
+        {
+            DropPending();
+            throw;
+        }
+
+        await WritePendingAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Flushes the encoder and finishes the file as <see cref="Finish"/> does, awaiting the container's writes. Called by <see cref="DisposeAsync"/>.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the output; a cancelled finish leaves the file part-written.</param>
+    /// <returns>A task that completes when the file is finished.</returns>
+    public async ValueTask FinishAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfBroken();
+        _pending ??= [];
+        bool started;
+        try
+        {
+            started = FlushEncoder();
+        }
+        catch
+        {
+            DropPending();
+            throw;
+        }
+
+        await WritePendingAsync(cancellationToken).ConfigureAwait(false);
+        if (started)
+        {
+            try
+            {
+                await _muxer!.FinishAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                _broken = true;
+                throw;
+            }
+
+        }
+    }
+
+    /// <summary>Finishes the file as <see cref="FinishAsync"/> does and closes it, awaiting the container's writes.</summary>
+    /// <returns>A task that completes when the file is closed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (!_broken)
+            {
+                await FinishAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (_trace?.Fail(e) ?? false)
+        {
+            throw;
+        }
+        finally
+        {
+            Release();
+            await CloseMuxerAsync().ConfigureAwait(false);
+
+            End();
+        }
+    }
+
+    private async ValueTask WritePendingAsync(CancellationToken cancellationToken)
+    {
+        List<EncodedPacket> pending = _pending!;
+        _pending = null;
+        try
+        {
+            if (_held is { Holding: true } held)
+            {
+                try
+                {
+                    await held.ReleaseAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    _broken = true;
+                    throw;
+                }
+            }
+
+            foreach (EncodedPacket packet in pending)
+            {
+                await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            pending.ForEach(p => p.Dispose());
+        }
+    }
+
+    private async ValueTask WriteAsync(EncodedPacket packet, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _muxer!.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            _broken = true;
+            throw;
+        }
+    }
+
+    private void ThrowIfBroken()
+    {
+        if (_broken)
+        {
+            throw new InvalidOperationException("An asynchronous write failed or was cancelled; the file is part-written. Dispose the writer.");
+        }
+    }
+
+    /// <summary>The stream a muxer writes to: during an asynchronous call, one that holds the header the muxer writes as it is made.</summary>
+    private Stream Output(Stream stream) => _pending is null ? stream : _held = new HeldStream(stream);
+
+    /// <summary>Disposes the muxer; after a failed asynchronous write, without letting it write any more or throw.</summary>
+    private void CloseMuxer()
+    {
+        if (!_broken)
+        {
+            _muxer?.Dispose();
+            return;
+        }
+
+        _held?.Abandon();
+        try
+        {
+            _muxer?.Dispose();
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or OperationCanceledException)
+        {
+            // The output is part-written; the write that failed reported it.
+        }
+    }
+
+    private async ValueTask CloseMuxerAsync()
+    {
+        if (_muxer is null)
+        {
+            return;
+        }
+
+        if (!_broken)
+        {
+            await _muxer.DisposeAsync().ConfigureAwait(false);
+            return;
+        }
+
+        _held?.Abandon();
+        try
+        {
+            await _muxer.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or OperationCanceledException)
+        {
+            // The output is part-written; the write that failed reported it.
+        }
+    }
+
+    private void DropPending()
+    {
+        _pending?.ForEach(p => p.Dispose());
+        _pending = null;
     }
 
     private void WriteCore(AudioFrame frame)
@@ -144,15 +344,25 @@ public sealed class AudioWriter : IDisposable
     /// <summary>Flushes the encoder and finishes the file. Called by <see cref="Dispose"/>.</summary>
     public void Finish()
     {
+        if (FlushEncoder())
+        {
+            _held?.Release();
+            _muxer!.Finish();
+        }
+    }
+
+    /// <summary>Marks the writer finished and flushes the encoder into the file; false when the file never started.</summary>
+    private bool FlushEncoder()
+    {
         if (_finished)
         {
-            return;
+            return false;
         }
 
         _finished = true;
         if (_encoder is null || _muxer is null)
         {
-            return;
+            return false;
         }
 
         if (_resampler is not null)
@@ -174,7 +384,7 @@ public sealed class AudioWriter : IDisposable
             updatable.UpdateTrack(_encoder.Track);
         }
 
-        _muxer.Finish();
+        return true;
     }
 
     /// <summary>Finishes the file and closes it.</summary>
@@ -182,7 +392,10 @@ public sealed class AudioWriter : IDisposable
     {
         try
         {
-            Finish();
+            if (!_broken)
+            {
+                Finish();
+            }
         }
         catch (Exception e) when (_trace?.Fail(e) ?? false)
         {
@@ -190,19 +403,30 @@ public sealed class AudioWriter : IDisposable
         }
         finally
         {
-            if (_trace is not null && _encoder is not null)
-            {
-                VideoTracer.Tag(_trace.Recorded, _encoder.Track);
-            }
+            Release();
+            CloseMuxer();
+            End();
+        }
+    }
 
-            _encoder?.Dispose();
-            _resampler?.Dispose();
-            _muxer?.Dispose();
-            if (_trace is not null)
-            {
-                _trace.Tag("egami.frames", _framesWritten);
-                _trace.End();
-            }
+    private void Release()
+    {
+        if (_trace is not null && _encoder is not null)
+        {
+            VideoTracer.Tag(_trace.Recorded, _encoder.Track);
+        }
+
+        _encoder?.Dispose();
+        _resampler?.Dispose();
+        DropPending();
+    }
+
+    private void End()
+    {
+        if (_trace is not null)
+        {
+            _trace.Tag("egami.frames", _framesWritten);
+            _trace.End();
         }
     }
 
@@ -256,7 +480,7 @@ public sealed class AudioWriter : IDisposable
             _resampler = new Resampler(first.SampleRate, rate, first.Layout, _options.Quality, layout, SampleFormat.F32Planar, _context);
         }
 
-        _muxer = _createMuxer([_encoder.Track]);
+        _muxer = _createMuxer(this, [_encoder.Track]);
     }
 
     private void Encode(AudioFrame frame)
@@ -288,6 +512,13 @@ public sealed class AudioWriter : IDisposable
             using (packet)
             {
                 packet.TrackNumber = _encoder.Track.Number;
+                if (_pending is { } pending)
+                {
+                    // An asynchronous call awaits the muxer with it once the encoder is done.
+                    pending.Add(packet.Clone());
+                    continue;
+                }
+
                 _muxer!.WritePacket(packet);
             }
         }

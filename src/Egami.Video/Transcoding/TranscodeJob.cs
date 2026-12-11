@@ -118,13 +118,63 @@ internal sealed class TranscodeJob
     {
         try
         {
-            using Execution run = new(this, demuxer, cancellationToken);
-            return run.Execute();
+            using Execution run = new(this, demuxer, async: false, cancellationToken);
+            ValueTask<TranscodeResult> done = run.Execute();
+            Debug.Assert(done.IsCompleted, "A synchronous run completes at once.");
+            return done.GetAwaiter().GetResult();
         }
         finally
         {
             demuxer.Dispose();
             Close();
+        }
+    }
+
+    /// <summary>
+    /// Runs the job as <see cref="Run"/> does, awaiting the packet reads and the outputs' writes; decoding, scaling and
+    /// encoding stay on the thread that resumes the job.
+    /// </summary>
+    public async Task<TranscodeResult> RunAsync(IDemuxer demuxer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Execution run = new(this, demuxer, async: true, cancellationToken);
+            try
+            {
+                return await run.Execute().ConfigureAwait(false);
+            }
+            finally
+            {
+                await run.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            await demuxer.DisposeAsync().ConfigureAwait(false);
+            await CloseAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Closes the streams as <see cref="Close"/> does, awaiting their release.</summary>
+    private async ValueTask CloseAsync()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        if (!_leaveOpen)
+        {
+            await _input.DisposeAsync().ConfigureAwait(false);
+        }
+
+        foreach (TranscodeOutput output in _outputs)
+        {
+            if (!output.LeaveOpen)
+            {
+                await output.Output.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 
@@ -185,6 +235,9 @@ internal sealed class TranscodeJob
         public LastReport Report { get; } = new();
 
         public bool StillDone { get; set; }
+
+        /// <summary>In an asynchronous run: the still picture encoded, for the run to await writing.</summary>
+        public MemoryStream? Still { get; set; }
     }
 
     /// <summary>Keeps a writer's latest report, for its packet count.</summary>
@@ -200,6 +253,7 @@ internal sealed class TranscodeJob
     {
         private readonly TranscodeJob _job;
         private readonly IDemuxer _demuxer;
+        private readonly bool _async;
         private readonly CancellationToken _cancellationToken;
         private readonly MediaContext _context;
         private readonly List<Plan> _plans = [];
@@ -218,12 +272,16 @@ internal sealed class TranscodeJob
         private double _fraction;
         private bool _finished;
 
-        public Execution(TranscodeJob job, IDemuxer demuxer, CancellationToken cancellationToken)
+        public Execution(TranscodeJob job, IDemuxer demuxer, bool async, CancellationToken cancellationToken)
         {
-            (_job, _demuxer, _cancellationToken, _context) = (job, demuxer, cancellationToken, job._context);
+            (_job, _demuxer, _async, _cancellationToken, _context) = (job, demuxer, async, cancellationToken, job._context);
         }
 
-        public TranscodeResult Execute()
+        /// <summary>
+        /// Runs the job: synchronously, when every await completes at once, or awaiting the packet reads and, after each packet,
+        /// the writes its outputs held.
+        /// </summary>
+        public async ValueTask<TranscodeResult> Execute()
         {
             _cancellationToken.ThrowIfCancellationRequested();
             MediaInfo info = _demuxer.Info;
@@ -235,7 +293,15 @@ internal sealed class TranscodeJob
             Report(final: false, force: true);
 
             _decoder = VideoCodecs.CreateDecoder(_video, context: _context);
-            while (_demuxer.ReadPacket() is { } packet)
+            if (_async)
+            {
+                foreach (Plan plan in _plans)
+                {
+                    plan.Writer?.Hold();
+                }
+            }
+
+            while ((_async ? await _demuxer.ReadPacketAsync(_cancellationToken).ConfigureAwait(false) : _demuxer.ReadPacket()) is { } packet)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
                 if (packet.TrackNumber == _video.Number)
@@ -255,6 +321,11 @@ internal sealed class TranscodeJob
                 {
                     packet.Dispose();
                 }
+
+                if (_async)
+                {
+                    await WriteHeld().ConfigureAwait(false);
+                }
             }
 
             _decoder.Flush();
@@ -263,12 +334,81 @@ internal sealed class TranscodeJob
             FinishStills();
             foreach (Plan plan in _plans)
             {
-                plan.Writer?.Finish();
+                if (!_async)
+                {
+                    plan.Writer?.Finish();
+                    continue;
+                }
+
+                await WriteHeld(plan).ConfigureAwait(false);
+                if (plan.Writer is { } writer)
+                {
+                    await writer.FinishAsync(_cancellationToken).ConfigureAwait(false);
+                }
             }
 
             _finished = true;
             Report(final: true, force: true);
             return new TranscodeResult { Input = info, Outputs = [.. _plans.Select(Result)], FramesDecoded = _decoded };
+        }
+
+        /// <summary>Awaits the writes every output held while the run worked on a packet.</summary>
+        private async ValueTask WriteHeld()
+        {
+            foreach (Plan plan in _plans)
+            {
+                await WriteHeld(plan).ConfigureAwait(false);
+            }
+        }
+
+        private async ValueTask WriteHeld(Plan plan)
+        {
+            if (plan.Writer is { } writer)
+            {
+                await writer.WriteHeldAsync(_cancellationToken).ConfigureAwait(false);
+            }
+
+            if (plan.Still is { } still)
+            {
+                plan.Still = null;
+                using (still)
+                {
+                    await plan.Sink.WriteAsync(still.GetBuffer().AsMemory(0, (int)still.Length), _cancellationToken).ConfigureAwait(false);
+                }
+
+                await plan.Sink.FlushAsync(_cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Releases everything the run holds as <see cref="Dispose"/> does, closing the writers' containers asynchronously.</summary>
+        public async ValueTask DisposeAsync()
+        {
+            if (!_finished)
+            {
+                foreach (Plan plan in _plans)
+                {
+                    plan.Sink.Abandon();
+                }
+            }
+
+            foreach (Plan plan in _plans)
+            {
+                plan.Still?.Dispose();
+                if (plan.Writer is { } writer)
+                {
+                    plan.Writer = null;
+                    try
+                    {
+                        await writer.DisposeAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception) when (!_finished)
+                    {
+                        // The job's own exception is the one to report.
+                    }
+                }
+            }
+
+            Dispose();
         }
 
         /// <summary>
@@ -615,7 +755,7 @@ internal sealed class TranscodeJob
                     YuvRaster sized = Sized(source, plan, tone);
                     if (still)
                     {
-                        SaveStill(plan, sized);
+                        SaveStill(plan, sized, _async);
                     }
                     else
                     {
@@ -653,11 +793,22 @@ internal sealed class TranscodeJob
             return target;
         }
 
-        private static void SaveStill(Plan plan, YuvRaster planes)
+        private static void SaveStill(Plan plan, YuvRaster planes, bool async)
         {
             using Raster<Rgb8> picture = planes.ToRaster<Rgb8>();
-            picture.Save(plan.Sink, plan.Output.Format);
-            plan.Sink.Flush();
+            if (async)
+            {
+                // Encoded here; the run awaits writing it.
+                MemoryStream still = new();
+                picture.Save(still, plan.Output.Format);
+                plan.Still = still;
+            }
+            else
+            {
+                picture.Save(plan.Sink, plan.Output.Format);
+                plan.Sink.Flush();
+            }
+
             plan.StillDone = true;
         }
 
