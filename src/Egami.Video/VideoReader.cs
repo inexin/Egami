@@ -156,7 +156,11 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
         return Task.Run(() => Open(path, options, context), cancellationToken);
     }
 
-    /// <summary>Opens video at a URI on the thread pool. See <see cref="Open(Uri, VideoReaderOptions?, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Opens video at a URI as <see cref="Open(Uri, VideoReaderOptions?, MediaContext?)"/> does, awaiting the requests: over http
+    /// and https no thread waits on the network, and the reader's <see cref="ReadFrameAsync"/> and <see cref="SeekAsync(MediaTime, CancellationToken)"/>
+    /// then await its requests, retries and live reloads too (see <see cref="MediaFile.OpenDemuxerAsync(Uri, MediaContext?, CancellationToken)"/>).
+    /// </summary>
     /// <param name="uri">The absolute URI: file, http or https.</param>
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
@@ -168,8 +172,11 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     public static Task<VideoReader> OpenAsync(Uri uri, VideoReaderOptions? options = null, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(uri);
-        return Task.Run(() => OpenUri(uri, options, context, cancellationToken), cancellationToken);
+        return OpenUriAsync(uri, options, context ?? MediaContext.Default, cancellationToken);
     }
+
+    private static async Task<VideoReader> OpenUriAsync(Uri uri, VideoReaderOptions? options, MediaContext context, CancellationToken cancellationToken) =>
+        Traced(await MediaFile.OpenUriAsync(uri, context, cancellationToken).ConfigureAwait(false), options, context);
 
     /// <summary>
     /// Opens a video from a stream. A <see cref="FileStream"/> or <see cref="MemoryStream"/> is opened on the thread pool. Any
@@ -205,7 +212,24 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
             }
         }
 
-        return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen, context ?? MediaContext.Default, s => Open(s, options, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+        context ??= MediaContext.Default;
+        return Traced(await MediaFile.OpenStreamAsync(stream, leaveOpen, context, cancellationToken).ConfigureAwait(false), options, context);
+    }
+
+    /// <summary>Makes a reader over a demuxer opened asynchronously, recording the open as <see cref="Open(Stream, VideoReaderOptions?, MediaContext?, bool)"/> does.</summary>
+    private static VideoReader Traced(IDemuxer demuxer, VideoReaderOptions? options, MediaContext context)
+    {
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            return Create(demuxer, options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     private static VideoReader OpenUri(Uri uri, VideoReaderOptions? options, MediaContext? context, CancellationToken cancellationToken)

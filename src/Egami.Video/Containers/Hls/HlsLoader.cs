@@ -37,32 +37,52 @@ internal struct RentedBytes : IDisposable
 /// </summary>
 internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? root, CancellationToken cancellation)
 {
+    /// <summary>Gets or sets the token that stops requests: the demuxer's, joined to the caller's during an asynchronous call.</summary>
+    public CancellationToken Cancellation { get; set; } = cancellation;
+
     private readonly Dictionary<Uri, byte[]> _keys = [];
     private readonly bool _remote = root is { IsAbsoluteUri: true } && !root.IsFile;
 
-    /// <summary>Reads a playlist's text, at most <see cref="MediaLimits.MaxHeaderBytes"/> bytes, and where it was found after redirects.</summary>
-    public (string Text, Uri Uri) Playlist(Uri uri)
+    /// <summary>
+    /// Reads a playlist's text, at most <see cref="MediaLimits.MaxHeaderBytes"/> bytes, and where it was found after redirects;
+    /// with <paramref name="async"/> every request, read, wait and callback is awaited.
+    /// </summary>
+    public async ValueTask<(string Text, Uri Uri)> PlaylistAsync(Uri uri, bool async)
     {
-        using RentedBytes bytes = Fetch(uri, HlsResourceKind.Playlist, null, context.Limits.MaxHeaderBytes, nameof(MediaLimits.MaxHeaderBytes), out Uri final);
-        return (Text(bytes.Span), final);
+        (RentedBytes bytes, Uri final) = await FetchAsync(uri, HlsResourceKind.Playlist, null, context.Limits.MaxHeaderBytes, nameof(MediaLimits.MaxHeaderBytes), async).ConfigureAwait(false);
+        using (bytes)
+        {
+            return (Text(bytes.Span), final);
+        }
     }
 
     /// <summary>Decodes playlist bytes as UTF-8.</summary>
     public static string Text(ReadOnlySpan<byte> bytes) => System.Text.Encoding.UTF8.GetString(bytes);
 
     /// <summary>Reads a segment or initialization section, decrypting it when <paramref name="keys"/> say so.</summary>
-    public RentedBytes Media(Uri uri, HlsResourceKind kind, HlsByteRange? range, IReadOnlyList<HlsKey> keys, long sequence)
+    public async ValueTask<RentedBytes> MediaAsync(Uri uri, HlsResourceKind kind, HlsByteRange? range, IReadOnlyList<HlsKey> keys, long sequence, bool async)
     {
-        RentedBytes data = Fetch(uri, kind, range, context.Limits.MaxPacketBytes, nameof(MediaLimits.MaxPacketBytes), out _);
-        HlsKey? key = Key(keys);
-        if (key is null)
+        (RentedBytes data, _) = await FetchAsync(uri, kind, range, context.Limits.MaxPacketBytes, nameof(MediaLimits.MaxPacketBytes), async).ConfigureAwait(false);
+        HlsKey? key;
+        byte[] secret;
+        try
         {
-            return data;
+            key = Key(keys);
+            if (key is null)
+            {
+                return data;
+            }
+
+            secret = await KeyBytesAsync(key, async).ConfigureAwait(false);
+        }
+        catch
+        {
+            data.Dispose();
+            throw;
         }
 
         using (data)
         {
-            byte[] secret = KeyBytes(key);
             byte[] iv = key.IV is { } given ? given.ToArray() : SequenceIV(sequence);
             if (data.Length % 16 != 0)
             {
@@ -118,7 +138,7 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         };
     }
 
-    private byte[] KeyBytes(HlsKey key)
+    private async ValueTask<byte[]> KeyBytesAsync(HlsKey key, bool async)
     {
         Uri uri = key.Uri!;
         if (_keys.TryGetValue(uri, out byte[]? cached))
@@ -129,12 +149,16 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         byte[] bytes;
         if (format.Keys is { } keys)
         {
-            bytes = keys(uri, cancellation).GetAwaiter().GetResult() ?? throw new InvalidOperationException($"HlsFormat.Keys returned null for {uri}.");
+            bytes = (async ? await keys(uri, Cancellation).ConfigureAwait(false) : keys(uri, Cancellation).GetAwaiter().GetResult())
+                ?? throw new InvalidOperationException($"HlsFormat.Keys returned null for {uri}.");
         }
         else
         {
-            using RentedBytes fetched = Fetch(uri, HlsResourceKind.Key, null, 1024, "key size", out _);
-            bytes = fetched.Span.ToArray();
+            (RentedBytes fetched, _) = await FetchAsync(uri, HlsResourceKind.Key, null, 1024, "key size", async).ConfigureAwait(false);
+            using (fetched)
+            {
+                bytes = fetched.Span.ToArray();
+            }
         }
 
         if (bytes.Length != 16)
@@ -163,14 +187,16 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
     };
 
     /// <summary>Reads and drops <paramref name="count"/> bytes, as when a server answers a range request with the whole resource.</summary>
-    public static void Skip(Stream stream, long count, Uri uri, string what)
+    public static async ValueTask SkipAsync(Stream stream, long count, Uri uri, string what, bool async, CancellationToken cancellation)
     {
         byte[] scratch = ArrayPool<byte>.Shared.Rent(1 << 16);
         try
         {
             while (count > 0)
             {
-                int n = stream.Read(scratch, 0, (int)Math.Min(scratch.Length, count));
+                int n = async
+                    ? await stream.ReadAsync(scratch.AsMemory(0, (int)Math.Min(scratch.Length, count)), cancellation).ConfigureAwait(false)
+                    : stream.Read(scratch, 0, (int)Math.Min(scratch.Length, count));
                 if (n == 0)
                 {
                     throw new CorruptDataException("HLS", -1, $"The {what} {uri} ends before its byte range starts.");
@@ -189,7 +215,7 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
     /// Reads a stream to its end, or <paramref name="want"/> bytes when that is known (not negative), at most
     /// <paramref name="limit"/>; <paramref name="exact"/> makes fewer than <paramref name="want"/> bytes corrupt.
     /// </summary>
-    public static RentedBytes ReadAll(Stream stream, long want, bool exact, long limit, string limitName, Uri uri, string what)
+    public static async ValueTask<RentedBytes> ReadAllAsync(Stream stream, long want, bool exact, long limit, string limitName, Uri uri, string what, bool async, CancellationToken cancellation)
     {
         if (want > limit)
         {
@@ -201,7 +227,9 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
             byte[] buffer = ArrayPool<byte>.Shared.Rent((int)Math.Max(1, want));
             try
             {
-                int read = stream.ReadAtLeast(buffer.AsSpan(0, (int)want), (int)want, throwOnEndOfStream: false);
+                int read = async
+                    ? await stream.ReadAtLeastAsync(buffer.AsMemory(0, (int)want), (int)want, throwOnEndOfStream: false, cancellation).ConfigureAwait(false)
+                    : stream.ReadAtLeast(buffer.AsSpan(0, (int)want), (int)want, throwOnEndOfStream: false);
                 if (exact && read < want)
                 {
                     throw new CorruptDataException("HLS", -1, $"The {what} {uri} ends after {read} of the {want} bytes its byte range needs.");
@@ -236,7 +264,9 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
                     grow = larger;
                 }
 
-                int n = stream.Read(grow, length, (int)Math.Min(grow.Length - length, limit - length + 1));
+                int n = async
+                    ? await stream.ReadAsync(grow.AsMemory(length, (int)Math.Min(grow.Length - length, limit - length + 1)), cancellation).ConfigureAwait(false)
+                    : stream.Read(grow, length, (int)Math.Min(grow.Length - length, limit - length + 1));
                 if (n == 0)
                 {
                     break;
@@ -258,10 +288,9 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         }
     }
 
-    private RentedBytes Fetch(Uri uri, HlsResourceKind kind, HlsByteRange? range, long limit, string limitName, out Uri final)
+    private async ValueTask<(RentedBytes Data, Uri Final)> FetchAsync(Uri uri, HlsResourceKind kind, HlsByteRange? range, long limit, string limitName, bool async)
     {
-        cancellation.ThrowIfCancellationRequested();
-        final = uri;
+        Cancellation.ThrowIfCancellationRequested();
         if (_remote && uri.IsAbsoluteUri && uri.IsFile)
         {
             throw new NotSupportedException($"The playlist {root} came from the network and names the local file {uri}, which is not read.");
@@ -275,7 +304,8 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         Stream stream;
         if (format.Open is { } open)
         {
-            stream = open(new HlsRequest(uri, kind, range), cancellation).GetAwaiter().GetResult()
+            Task<Stream> opening = open(new HlsRequest(uri, kind, range), Cancellation);
+            stream = (async ? await opening.ConfigureAwait(false) : opening.GetAwaiter().GetResult())
                 ?? throw new InvalidOperationException($"HlsFormat.Open returned null for {uri}.");
         }
         else if (!uri.IsAbsoluteUri)
@@ -284,7 +314,7 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         }
         else if (uri.IsFile)
         {
-            stream = new FileStream(uri.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+            stream = new FileStream(uri.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, async ? FileOptions.SequentialScan | FileOptions.Asynchronous : FileOptions.SequentialScan);
             if (range is { } fileRange)
             {
                 stream.Position = fileRange.Offset;
@@ -292,17 +322,28 @@ internal sealed class HlsLoader(HlsFormat format, MediaContext context, Uri? roo
         }
         else if (HlsHttp.IsHttp(uri))
         {
-            return HlsHttp.Fetch(format, uri, range, limit, limitName, Describe(kind), cancellation, out final);
+            return await HlsHttp.FetchAsync(format, uri, range, limit, limitName, Describe(kind), async, Cancellation).ConfigureAwait(false);
         }
         else
         {
             throw new NotSupportedException($"Reading {uri.Scheme} URIs such as {uri} needs HlsFormat.Open.");
         }
 
-        using (stream)
+        try
         {
             long want = range?.Length ?? (stream.CanSeek ? Math.Max(0, stream.Length - stream.Position) : -1);
-            return ReadAll(stream, want, range is not null, limit, limitName, uri, Describe(kind));
+            return (await ReadAllAsync(stream, want, range is not null, limit, limitName, uri, Describe(kind), async, Cancellation).ConfigureAwait(false), uri);
+        }
+        finally
+        {
+            if (async)
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                stream.Dispose();
+            }
         }
     }
 }

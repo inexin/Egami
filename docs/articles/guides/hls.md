@@ -98,6 +98,14 @@ count at once: a segment that does not arrive is skipped as a missing one, and a
 `HttpRequestException`. The token given to an async overload or to `MediaFile.OpenRead` cancels every request and wait made for
 what is opened, and disposing the demuxer or reader stops them too.
 
+The asynchronous calls await all of it: `MediaFile.OpenDemuxerAsync`, `MediaFile.ProbeAsync`, `MediaFile.OpenReadAsync` and
+`VideoReader.OpenAsync` with a `Uri`, then `ReadPacketAsync`, `SeekAsync` and `ReadFrameAsync` on what they opened, await each
+request, body read, retry delay, key fetch, live reload and the wait before it, and the tasks that `HlsFormat.Open` and
+`HlsFormat.Keys` return, so no thread waits on the network or on your functions. `MediaFile.OpenDemuxerAsync` with a stream
+does the same for a playlist read from a stream. The token of each call cancels the request or wait in progress at once; the
+next read goes on from where the cancelled one was, fetching again the segment it was reading. The synchronous calls block
+their thread on the same requests, as before, and read the same packets.
+
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-hls-http)]
 
 The `Uri` overloads read other media files over HTTP too, such as an .mp4 or .mkv URL, as a stream read forward: it cannot seek,

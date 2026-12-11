@@ -60,10 +60,19 @@ internal sealed class RemoteStream(HttpResponseMessage response, Stream body, Ur
     /// <summary>Sends a GET for <paramref name="uri"/>, retrying as <paramref name="format"/> says, and returns its body.</summary>
     public static Stream Open(Uri uri, HlsFormat format, CancellationToken cancellation)
     {
-        HttpResponseMessage response = HlsHttp.Send(format, uri, null, cancellation, out Uri final);
+        ValueTask<Stream> open = OpenAsync(uri, format, async: false, cancellation);
+        return open.IsCompleted ? open.Result : open.AsTask().GetAwaiter().GetResult();
+    }
+
+    /// <summary>Sends a GET for <paramref name="uri"/> as <see cref="Open(Uri, HlsFormat, CancellationToken)"/> does, awaiting the response when <paramref name="async"/>.</summary>
+    public static async ValueTask<Stream> OpenAsync(Uri uri, HlsFormat format, bool async, CancellationToken cancellation)
+    {
+        (HttpResponseMessage response, Uri final) = await HlsHttp.SendAsync(format, uri, null, async, cancellation).ConfigureAwait(false);
         try
         {
-            Stream body = response.Content.ReadAsStream(cancellation);
+            Stream body = async
+                ? await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false)
+                : response.Content.ReadAsStream(cancellation);
             return new RemoteStream(response, body, final, cancellation);
         }
         catch
@@ -151,7 +160,7 @@ internal static class HlsHttp
     /// Sends a GET, retrying failures that may pass, and returns a successful response whose body is not read yet. A byte range
     /// asks for those bytes; a server may still answer 200 with the whole resource.
     /// </summary>
-    public static HttpResponseMessage Send(HlsFormat format, Uri uri, HlsByteRange? range, CancellationToken cancellation, out Uri final)
+    public static async ValueTask<(HttpResponseMessage Response, Uri Final)> SendAsync(HlsFormat format, Uri uri, HlsByteRange? range, bool async, CancellationToken cancellation)
     {
         HttpClient client = format.HttpClient ?? Shared;
         for (int attempt = 0; ; attempt++)
@@ -167,11 +176,13 @@ internal static class HlsHttp
                     request.Headers.Range = new RangeHeaderValue(r.Offset, r.End - 1);
                 }
 
-                response = client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).GetAwaiter().GetResult();
-                final = response.RequestMessage?.RequestUri ?? uri;
+                response = async
+                    ? await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false)
+                    : client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).GetAwaiter().GetResult();
+                Uri final = response.RequestMessage?.RequestUri ?? uri;
                 if (response.IsSuccessStatusCode)
                 {
-                    return response;
+                    return (response, final);
                 }
 
                 int status = (int)response.StatusCode;
@@ -200,21 +211,22 @@ internal static class HlsHttp
                 throw;
             }
 
-            Pause(format, attempt, after, cancellation);
+            await Pause(format, attempt, after, async, cancellation).ConfigureAwait(false);
         }
     }
 
     /// <summary>
-    /// Reads a resource whole (or its byte range), at most <paramref name="limit"/> bytes, retrying as <see cref="Send"/> does,
+    /// Reads a resource whole (or its byte range), at most <paramref name="limit"/> bytes, retrying as <see cref="SendAsync"/> does,
     /// a body cut short or stalled past the client's timeout included.
     /// </summary>
-    public static RentedBytes Fetch(HlsFormat format, Uri uri, HlsByteRange? range, long limit, string limitName, string what, CancellationToken cancellation, out Uri final)
+    public static async ValueTask<(RentedBytes Data, Uri Final)> FetchAsync(HlsFormat format, Uri uri, HlsByteRange? range, long limit, string limitName, string what, bool async, CancellationToken cancellation)
     {
         TimeSpan timeout = (format.HttpClient ?? Shared).Timeout;
         for (int attempt = 0; ; attempt++)
         {
             // Send retries what fails before the body; the loop here retries the body.
-            using HttpResponseMessage response = Send(format, uri, range, cancellation, out final);
+            (HttpResponseMessage response, Uri final) = await SendAsync(format, uri, range, async, cancellation).ConfigureAwait(false);
+            using HttpResponseMessage responding = response;
             try
             {
                 long? length = response.Content.Headers.ContentLength;
@@ -242,21 +254,24 @@ internal static class HlsHttp
                     throw new LimitExceededException(limitName, limit, length.Value);
                 }
 
-                // The body is read synchronously: a cancel or the client's timeout aborts it by disposing it.
+                // A cancel or the client's timeout aborts the body by disposing it (a synchronous read takes no token).
                 using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 if (timeout != Timeout.InfiniteTimeSpan)
                 {
                     stop.CancelAfter(timeout);
                 }
 
-                using Stream body = response.Content.ReadAsStream(stop.Token);
+                Stream body = async
+                    ? await response.Content.ReadAsStreamAsync(stop.Token).ConfigureAwait(false)
+                    : response.Content.ReadAsStream(stop.Token);
+                using Stream disposing = body;
                 using CancellationTokenRegistration abort = stop.Token.Register(static state => ((IDisposable)state!).Dispose(), body);
                 if (skip > 0)
                 {
-                    HlsLoader.Skip(body, skip, uri, what);
+                    await HlsLoader.SkipAsync(body, skip, uri, what, async, stop.Token).ConfigureAwait(false);
                 }
 
-                RentedBytes data = HlsLoader.ReadAll(body, length ?? -1, false, limit, limitName, uri, what);
+                RentedBytes data = await HlsLoader.ReadAllAsync(body, length ?? -1, false, limit, limitName, uri, what, async, stop.Token).ConfigureAwait(false);
                 if (length is { } expected && data.Length < expected)
                 {
                     data.Dispose();
@@ -269,7 +284,7 @@ internal static class HlsHttp
                     throw new CorruptDataException("HLS", -1, $"The {what} {uri} ends before the {wanted.Length} bytes its byte range needs.");
                 }
 
-                return data;
+                return (data, final);
             }
             catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException && !cancellation.IsCancellationRequested && attempt < format.MaxRetries)
             {
@@ -284,7 +299,7 @@ internal static class HlsHttp
                 throw new IOException($"The {what} {uri} did not arrive within {timeout.TotalSeconds:0} s.", e);
             }
 
-            Pause(format, attempt, null, cancellation);
+            await Pause(format, attempt, null, async, cancellation).ConfigureAwait(false);
         }
     }
 
@@ -299,7 +314,7 @@ internal static class HlsHttp
         _ => false,
     };
 
-    private static void Pause(HlsFormat format, int attempt, TimeSpan? after, CancellationToken cancellation)
+    private static ValueTask Pause(HlsFormat format, int attempt, TimeSpan? after, bool async, CancellationToken cancellation)
     {
         TimeSpan delay = format.RetryDelay * Math.Pow(2, Math.Min(attempt, 16));
         if (after is { } asked && asked > delay)
@@ -307,6 +322,6 @@ internal static class HlsHttp
             delay = asked;
         }
 
-        format.Clock.Wait(delay > MostDelay ? MostDelay : delay, cancellation);
+        return format.Clock.Wait(delay > MostDelay ? MostDelay : delay, async, cancellation);
     }
 }
