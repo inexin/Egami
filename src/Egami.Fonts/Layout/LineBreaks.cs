@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 using Egami.Fonts.Layout.WordBreaking;
 using Egami.Fonts.Unicode;
@@ -188,9 +189,13 @@ internal static class LineBreaker
         public readonly bool SmallKanaAsIdeographs;
         public readonly bool HyphensAsIdeographs;
         public readonly bool Loose;
+        public readonly string? NoBreakBefore;
+        public readonly string? NoBreakAfter;
 
         public Tailoring(LineBreakOptions options)
         {
+            NoBreakBefore = options.NoBreakBefore;
+            NoBreakAfter = options.NoBreakAfter;
             Anywhere = options.Strictness == LineBreakStrictness.Anywhere;
             BreakAll = options.WordBreak == WordBreak.BreakAll;
             KeepAll = options.WordBreak == WordBreak.KeepAll;
@@ -330,6 +335,12 @@ internal static class LineBreaker
             }
         }
 
+        // Custom kinsoku sets replace the classes that keep wide characters from starting or ending a line.
+        if ((t.NoBreakBefore is not null || t.NoBreakAfter is not null) && IsWide(cp))
+        {
+            c = Kinsoku(cp, c, t);
+        }
+
         // CSS word-break: break-all treats letters and digits of every script like ideographs.
         if (t.BreakAll && c is LineBreakClass.Alphabetic or LineBreakClass.HebrewLetter or LineBreakClass.Numeric)
         {
@@ -337,6 +348,60 @@ internal static class LineBreaker
         }
 
         return c;
+    }
+
+    /// <summary>Whether a code point is wide, fullwidth or halfwidth (East Asian Width W, F or H).</summary>
+    private static bool IsWide(int cp) =>
+        cp >= 0x1100 && UnicodeData.GetEastAsianWidth(cp) is EastAsianWidth.Wide or EastAsianWidth.Fullwidth or EastAsianWidth.Halfwidth;
+
+    /// <summary>
+    /// The class of a wide character under custom kinsoku sets: one listed in <see cref="LineBreakOptions.NoBreakBefore"/> may
+    /// not start a line (NS) and one listed in <see cref="LineBreakOptions.NoBreakAfter"/> may not end one (OP); with a set
+    /// given, a wide character it leaves out that Unicode keeps at a line's start or end breaks like an ideograph.
+    /// </summary>
+    private static LineBreakClass Kinsoku(int cp, LineBreakClass c, in Tailoring t)
+    {
+        if (t.NoBreakBefore is { } before)
+        {
+            bool listed = Lists(before, cp);
+            bool keeps = c is LineBreakClass.ClosePunctuation or LineBreakClass.CloseParenthesis or LineBreakClass.Exclamation
+                or LineBreakClass.InfixNumeric or LineBreakClass.Nonstarter or LineBreakClass.ConditionalJapaneseStarter;
+            if (listed && !keeps)
+            {
+                c = LineBreakClass.Nonstarter;
+            }
+            else if (!listed && keeps)
+            {
+                c = LineBreakClass.Ideographic;
+            }
+        }
+
+        if (t.NoBreakAfter is { } after)
+        {
+            bool listed = Lists(after, cp);
+            if (listed)
+            {
+                c = LineBreakClass.OpenPunctuation;
+            }
+            else if (c == LineBreakClass.OpenPunctuation)
+            {
+                c = LineBreakClass.Ideographic;
+            }
+        }
+
+        return c;
+    }
+
+    private static bool Lists(string set, int cp)
+    {
+        if (cp <= 0xFFFF)
+        {
+            return set.Contains((char)cp);
+        }
+
+        Span<char> pair = stackalloc char[2];
+        new Rune(cp).EncodeToUtf16(pair);
+        return set.AsSpan().IndexOf(pair) >= 0;
     }
 
     /// <summary>Reads the item starting at an index: its base character and, unless the base is a break or a space, the

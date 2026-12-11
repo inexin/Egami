@@ -1,1 +1,40 @@
 #nullable enable
+Egami.Fonts.Layout.HangingPunctuation
+Egami.Fonts.Layout.HangingPunctuation.AllowEnd = 1 -> Egami.Fonts.Layout.HangingPunctuation
+Egami.Fonts.Layout.HangingPunctuation.ForceEnd = 2 -> Egami.Fonts.Layout.HangingPunctuation
+Egami.Fonts.Layout.HangingPunctuation.None = 0 -> Egami.Fonts.Layout.HangingPunctuation
+Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter.get -> string?
+Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter.init -> void
+Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore.get -> string?
+Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore.init -> void
+Egami.Fonts.Layout.ParagraphStyle.Autospace.get -> Egami.Fonts.Layout.TextAutospace
+Egami.Fonts.Layout.ParagraphStyle.Autospace.init -> void
+Egami.Fonts.Layout.ParagraphStyle.AutospaceSize.get -> float
+Egami.Fonts.Layout.ParagraphStyle.AutospaceSize.init -> void
+Egami.Fonts.Layout.ParagraphStyle.CharacterStep.get -> float?
+Egami.Fonts.Layout.ParagraphStyle.CharacterStep.init -> void
+Egami.Fonts.Layout.ParagraphStyle.HangingCharacters.get -> string?
+Egami.Fonts.Layout.ParagraphStyle.HangingCharacters.init -> void
+Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation.get -> Egami.Fonts.Layout.HangingPunctuation
+Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation.init -> void
+Egami.Fonts.Layout.ParagraphStyle.SpacingTrim.get -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.ParagraphStyle.SpacingTrim.init -> void
+Egami.Fonts.Layout.TextAutospace
+Egami.Fonts.Layout.TextAutospace.IdeographAlpha = 1 -> Egami.Fonts.Layout.TextAutospace
+Egami.Fonts.Layout.TextAutospace.IdeographNumeric = 2 -> Egami.Fonts.Layout.TextAutospace
+Egami.Fonts.Layout.TextAutospace.None = 0 -> Egami.Fonts.Layout.TextAutospace
+Egami.Fonts.Layout.TextAutospace.Normal = Egami.Fonts.Layout.TextAutospace.IdeographAlpha | Egami.Fonts.Layout.TextAutospace.IdeographNumeric -> Egami.Fonts.Layout.TextAutospace
+Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.AllowEnd = 16 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.Normal = Egami.Fonts.Layout.TextSpacingTrim.TrimAdjacent | Egami.Fonts.Layout.TextSpacingTrim.AllowEnd -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.SpaceAll = 0 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.SpaceFirst = 2 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.TrimAdjacent = 4 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.TrimAll = 32 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.TrimBoth = Egami.Fonts.Layout.TextSpacingTrim.TrimStart | Egami.Fonts.Layout.TextSpacingTrim.TrimEnd -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.TrimEnd = 8 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.TextSpacingTrim.TrimStart = 1 -> Egami.Fonts.Layout.TextSpacingTrim
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.get -> float
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.init -> void
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.get -> string?
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.init -> void

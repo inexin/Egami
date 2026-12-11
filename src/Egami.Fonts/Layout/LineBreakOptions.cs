@@ -30,6 +30,22 @@ public readonly record struct LineBreakOptions(
     /// <remarks>A dictionary applies to runs of its script's complex-context (line breaking class SA) letters.
     /// <see cref="WordBreak.BreakAll"/> breaks between any two letters, so it needs none.</remarks>
     public WordDictionaries? Dictionaries { get; init; }
+
+    /// <summary>
+    /// Gets the wide characters that may not start a line, as Japanese kinsoku shori and Word's <c>noLineBreaksBefore</c> list
+    /// them: <see langword="null"/>, the default, for Unicode's and <see cref="Strictness"/>'s rules. With a set given, it
+    /// replaces those rules for wide, fullwidth and halfwidth characters: closing punctuation, small kana and other characters
+    /// it leaves out may start a line, and an empty set lets any of them start one.
+    /// </summary>
+    /// <remarks>Characters that are not East Asian wide, fullwidth or halfwidth keep Unicode's rules.</remarks>
+    public string? NoBreakBefore { get; init; }
+
+    /// <summary>
+    /// Gets the wide characters that may not end a line, such as opening brackets (Word's <c>noLineBreaksAfter</c>):
+    /// <see langword="null"/>, the default, for Unicode's rules. With a set given, a wide, fullwidth or halfwidth opening
+    /// bracket it leaves out may end a line, and an empty set lets any of them end one.
+    /// </summary>
+    public string? NoBreakAfter { get; init; }
 }
 
 /// <summary>Where breaks may fall inside words (CSS <c>word-break</c>).</summary>

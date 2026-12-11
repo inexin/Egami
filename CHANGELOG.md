@@ -46,6 +46,17 @@ changes that break code come only in a new major version.
   fetched and returns the same packet when called again; synchronous and asynchronous calls may alternate. The new members are
   default interface members that call the synchronous ones, so a demuxer written outside Egami keeps compiling.
 
+## Egami.Fonts 1.7.0 (unreleased)
+
+- East Asian line breaking and spacing, after CSS Text 4: `LineBreakOptions.NoBreakBefore` and `NoBreakAfter` replace the
+  kinsoku rules for wide characters with custom lists, as word processors keep them (an empty list turns the rule off);
+  `ParagraphStyle.HangingPunctuation` lets a stop or comma hang past a line's end (`AllowEnd`, `ForceEnd`), with
+  `HangingCharacters` for a set of your own; `ParagraphStyle.SpacingTrim` (`TextSpacingTrim`) trims the blank half of
+  fullwidth punctuation where it meets more punctuation and at a line's start or end; `ParagraphStyle.Autospace`
+  (`TextAutospace`) and `AutospaceSize` put space between ideographs and Latin letters or digits; and
+  `ParagraphStyle.CharacterStep` rounds characters' widths up to a character grid; `ParagraphStyle.PunctuationShrink`
+  compresses fullwidth punctuation so a justified line fits more. Paragraphs that use none of them lay out as before.
+
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 
 Egami.Video, Egami.Video.H264, Egami.Video.Hevc and Egami.Video.Cli move to 1.4.0, and two packages are new: Egami.Video.Drawing
