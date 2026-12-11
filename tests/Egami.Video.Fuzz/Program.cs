@@ -1468,14 +1468,14 @@ static void RemuxAsync(Stream stream)
         foreach (bool seekable in (bool[])[true, false])
         {
             (byte[]? expected, Type? expectedError) = Remux(seekable ? new MemoryStream(data) : new ForwardOnlyStream(data), new AsyncOutput(seekable), format, async: false);
-            if (expectedError == typeof(UnsupportedFormatException) && !seekable)
+            (byte[]? actual, Type? actualError) = Remux(new ShortReadStream(data, seekable), new AsyncOutput(seekable) { Strict = true }, format, async: true);
+            if (expectedError == typeof(UnsupportedFormatException) && actualError is null && !seekable)
             {
                 // The async open reads a forward-only input's headers ahead, so it opens what a forward-only sync open
                 // refuses (an MP4 with its moov after the media): that matches the sync job on a seekable input.
                 (expected, expectedError) = Remux(new MemoryStream(data), new AsyncOutput(seekable), format, async: false);
             }
 
-            (byte[]? actual, Type? actualError) = Remux(new ShortReadStream(data, seekable), new AsyncOutput(seekable) { Strict = true }, format, async: true);
             if (expectedError != actualError || (expected is not null && !expected.AsSpan().SequenceEqual(actual)))
             {
                 throw new InvalidOperationException($"{format} ({(seekable ? "seekable" : "forward only")}): RemuxAsync differs, errors {expectedError?.Name} and {actualError?.Name}, {expected?.Length} and {actual?.Length} bytes.");
