@@ -53,6 +53,8 @@ Licenses were checked on 2026-10-07 (the HEVC libraries on 2026-10-15, the barco
 | [Compressonator](https://github.com/GPUOpen-Tools/compressonator) | C++ | MIT | BC, ETC and ASTC codecs and how texture tools map their formats | KTX |
 | [zstd](https://github.com/facebook/zstd) | C | BSD-3 or GPL-2.0; read under BSD-3 only | How the reference Zstandard decoder behaves where RFC 8878 leaves room; its compression level parameters and match finder ideas (fast, double fast, lazy, row and binary tree), as behaviour only; its CLI makes the test corpus and the native speed | TIFF ZSTD |
 | [ruzstd](https://github.com/KillingSpark/zstd-rs) | Rust | MIT | A pure Rust Zstandard decoder | TIFF ZSTD |
+| [libdeflate](https://github.com/ebiggers/libdeflate) | C | MIT | Ported to C# line by line as Egami's Deflate encoder (1.27, every level and parser, zlib and gzip framing); its library is the byte-for-byte and speed oracle (`tools/deflateref`). THIRD-PARTY-NOTICES entry | Deflate encoder |
+| [fdeflate](https://github.com/image-rs/fdeflate) | Rust | MIT or Apache 2.0; read under MIT | Its run-length parser is ported as the encoder's run-length mode; its other modes and decoder are measured as black boxes in egami-compare | Deflate encoder |
 | [LZMA SDK](https://www.7-zip.org/sdk.html) | C, C++, C# | Public domain | LZMA and LZMA2 as Igor Pavlov specifies them (lzma-specification.txt) | TIFF LZMA |
 | [XZ Utils](https://tukaani.org/xz/) (liblzma) | C | 0BSD (liblzma), public domain (older releases) | How liblzma reads and writes xz streams and LZMA2, as behaviour; its xz CLI makes the test corpus and the native speed | TIFF LZMA |
 | [CharLS](https://github.com/team-charls/charls) | C++ | BSD-3 | Run as a black box only: its public C API decodes and encodes for the JPEG-LS gates, and its output showed how HP's colour transforms (APP8 "mrfx") behave. The codec is written from ITU-T T.87 and the LOCO-I paper (Weinberger, Seroussi and Sapiro, IEEE Trans. Image Processing, 2000); its test images (the T.87 conformance set) are the test corpus | JPEG-LS |
@@ -119,6 +121,10 @@ tables E.1-1 and E.3.10-1) and PS3.16 CID 7050 (the de-identification method cod
 attributes they name; `tools/make-dicom-deidentification.py` generates the embedded action table from the PS3.15 DocBook XML
 (https://dicom.nema.org/medical/dicom/current/source/docbook/part15/part15.xml). gdcmanon and dicognito (MIT) serve as
 black-box comparisons only; the sources of GDCM, dicognito, deid, fo-dicom, pydicom's anonymization and DCMTK are not read.
+
+For the Deflate encoder, IETF RFC 1951 (DEFLATE), RFC 1950 (zlib) and RFC 1952 (gzip) are the references, with libdeflate
+1.27 ported as the encoder and its library as the oracle (`tools/make-deflate-references.py`), and fdeflate's run-length
+parser. The test checker of the streams (`tests/Egami.Tests/Compression/DeflateStreamChecker.cs`) is written from the RFCs.
 
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in

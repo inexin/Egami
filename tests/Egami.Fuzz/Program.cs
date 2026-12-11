@@ -42,7 +42,9 @@ using DrawingPath = Egami.Drawing.Path;
 // reader, which must agree. The zstd target (TIFF ZSTD task 1) decodes Zstandard frames into a large output and into one of
 // exactly the size written, which must agree; zstd-write (task 2) encodes its bytes at the level its first byte picks, which must
 // decode back exactly. The xz target (TIFF LZMA task 5) decodes xz streams as zstd does Zstandard frames, and xz-write (task 6)
-// encodes its bytes at the preset and delta distance its first byte picks, which must decode back exactly.
+// encodes its bytes at the preset and delta distance its first byte picks, which must decode back exactly. The deflate-write
+// target (Deflate encoder stage A) compresses its bytes at the level (0-12, or the run-length parser) and framing its first byte
+// picks, into the room GetMaxCompressedLength gives, and .NET's decoder must give them back exactly.
 // The ico target (Phase 2.3.3) loads ICO and CUR files every way (each entry, the
 // best one, MinimumSize, rows) and writes the entries back, which must read again to the same pixels; icoentry wraps its input
 // as the one entry of an icon, so mutations reach the BMP and PNG entry decoders and the AND mask directly. The psdfile target
@@ -205,6 +207,7 @@ static Action<Stream> Target(string name) => name switch
     "ccitt" => DecodeCcitt,
     "zstd" => DecodeZstd,
     "zstd-write" => EncodeZstd,
+    "deflate-write" => EncodeDeflate,
     "xz" => DecodeXz,
     "xz-write" => EncodeXz,
     "cube" => LoadCube,
@@ -993,6 +996,37 @@ static void EncodeZstd(Stream stream)
     if (Egami.Compression.Zstd.ZstdDecoder.Decode(packed.AsSpan(0, size), back) != input.Length || !back.AsSpan().SequenceEqual(input))
     {
         throw new InvalidOperationException($"A Zstandard frame written at level {level} does not decode to its input.");
+    }
+}
+
+static void EncodeDeflate(Stream stream)
+{
+    // The first byte picks the level (13 is the run-length parser) and the framing, the rest is the data.
+    byte[] data = ReadAll(stream);
+    if (data.Length == 0)
+    {
+        return;
+    }
+
+    int level = data[0] % 14;
+    var format = (Egami.Compression.DeflateFormat)(data[0] / 14 % 3);
+    ReadOnlySpan<byte> input = data.AsSpan(1);
+    Egami.Compression.DeflateCompressor compressor = level == 13
+        ? Egami.Compression.DeflateCompressor.CreateRunLength()
+        : new Egami.Compression.DeflateCompressor(level);
+    byte[] packed = new byte[Egami.Compression.DeflateCompressor.GetMaxCompressedLength(input.Length, format)];
+    int size = compressor.Compress(input, packed, format);
+    using var source = new MemoryStream(packed, 0, size);
+    using Stream decoder = format switch
+    {
+        Egami.Compression.DeflateFormat.Raw => new System.IO.Compression.DeflateStream(source, System.IO.Compression.CompressionMode.Decompress),
+        Egami.Compression.DeflateFormat.ZLib => new System.IO.Compression.ZLibStream(source, System.IO.Compression.CompressionMode.Decompress),
+        _ => new System.IO.Compression.GZipStream(source, System.IO.Compression.CompressionMode.Decompress),
+    };
+    byte[] back = ReadAll(decoder);
+    if (!back.AsSpan().SequenceEqual(input))
+    {
+        throw new InvalidOperationException($"A {format} stream written at level {level} does not decode to its input.");
     }
 }
 
