@@ -158,13 +158,34 @@ public sealed class HlsFormat : ContainerFormat
         Uri? baseUri = BaseUri ?? MediaSource.UriOf(stream);
         try
         {
-            return new HlsDemuxer(this, stream, baseUri, context, MediaSource.CancellationOf(stream));
+            return HlsDemuxer.Open(this, stream, baseUri, context, MediaSource.CancellationOf(stream));
         }
         finally
         {
             if (!leaveOpen)
             {
                 stream.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens a demuxer for the playlist as <see cref="OpenDemuxer"/> does, awaiting every request, read, retry wait and
+    /// <see cref="Open"/> or <see cref="Keys"/> callback. The token cancels the open, and with <paramref name="keepToken"/> the
+    /// demuxer's later requests and live reloads too.
+    /// </summary>
+    internal async Task<IDemuxer> OpenDemuxerAsync(Stream stream, MediaContext context, bool leaveOpen, CancellationToken cancellationToken, bool keepToken = false)
+    {
+        Uri? baseUri = BaseUri ?? MediaSource.UriOf(stream);
+        try
+        {
+            return await HlsDemuxer.OpenAsync(this, stream, baseUri, context, async: true, MediaSource.CancellationOf(stream), cancellationToken, keepToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!leaveOpen)
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
             }
         }
     }

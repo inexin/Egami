@@ -85,7 +85,7 @@ public static partial class MediaFile
             cancellationToken.ThrowIfCancellationRequested();
             demuxer = input is FileStream or MemoryStream
                 ? OpenDemuxer(job.Source, context, leaveOpen: true)
-                : await HeaderPrefetchStream.OpenAsync(job.Source, leaveOpen: true, context, s => OpenDemuxer(s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+                : await OpenStreamAsync(job.Source, leaveOpen: true, context, cancellationToken).ConfigureAwait(false);
         }
         catch
         {

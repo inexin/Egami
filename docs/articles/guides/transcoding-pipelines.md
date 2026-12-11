@@ -131,6 +131,10 @@ same work with less overhead.
   job deletes the output file it created, and a ladder leaves its playlists unfinished.
 - **Mixing.** A reader or writer may alternate synchronous and asynchronous calls, and gives the same frames or bytes as with
   either kind alone. Calls must not overlap: await each one before the next, from one task at a time.
+- **HTTP and HLS.** `MediaFile.OpenDemuxerAsync`, `MediaFile.ProbeAsync`, `MediaFile.OpenReadAsync` and
+  `VideoReader.OpenAsync` with a `Uri` await the requests, retries and, for HLS, the key fetches, live reloads and the tasks
+  of `HlsFormat.Open` and `HlsFormat.Keys`; so do the asynchronous reads of what they open. Give the stream of
+  `OpenReadAsync` to `RemuxAsync` or `TranscodeAsync` for a job on a URL that no thread waits on (see [HLS](hls.md)).
 - **Demuxers and muxers from outside Egami.** `IDemuxer` and `IMuxer` give their asynchronous members default
   implementations that call the synchronous ones, which block. A container written outside Egami that implements only the
   synchronous members works with every asynchronous call above, but blocks a thread on its I/O.

@@ -103,6 +103,19 @@ changes that break code come only in a new major version.
   now await their packet I/O instead of running the whole job on the thread pool, and the new `HlsLadder.WriteAsync` (to a
   folder or through a stream function) does the same for a ladder. Their results are those of the synchronous jobs. The
   transcoding pipelines guide has a new section, "Video in servers".
+- Asynchronous HTTP and HLS reading. `MediaFile.OpenDemuxerAsync(Uri)`, `MediaFile.ProbeAsync(Uri)` and
+  `VideoReader.OpenAsync(Uri)` no longer run the synchronous open on the thread pool: they await the response and the headers,
+  and for an HLS playlist every playlist, key and segment request the open makes. `ReadPacketAsync` and `SeekAsync` on an HLS
+  demuxer, and `ReadFrameAsync` on a reader over one, await the segment requests and byte-range re-requests, the retry delays,
+  AES-128 key fetches, live playlist reloads and the waits between them, and the tasks that `HlsFormat.Open` and
+  `HlsFormat.Keys` return, which the synchronous calls still wait on. A media file over HTTP is read with asynchronous reads of
+  the response body. The new `MediaFile.OpenReadAsync(Uri)` opens a URL's body without blocking, for `RemuxAsync` and
+  `TranscodeAsync`, and the new `MediaFile.OpenDemuxerAsync(Stream)` opens a playlist read from a stream the same way (another
+  container in a file or memory stream is opened on the thread pool; in any other stream its headers are read asynchronously).
+  Each call's token cancels its pending request or wait at once, and the next read fetches the cancelled segment again. The
+  packets are those of the synchronous calls, which are unchanged.
+- Fixed: `Seek` on an HLS playlist none of whose segments gave a track threw `ArgumentOutOfRangeException`; it now does
+  nothing.
 - Fixed: an MP4 or QuickTime file whose Vorbis track gives no sample rate threw `ArgumentOutOfRangeException` from
   `ReadPacket`; its packets keep the durations the file gives.
 - Fixed: the MP4 and QuickTime writers took a video or audio codec on a plain `TrackInfo` and threw

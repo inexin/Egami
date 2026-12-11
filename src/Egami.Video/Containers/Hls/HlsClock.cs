@@ -23,4 +23,27 @@ internal class HlsClock
 
         cancellation.ThrowIfCancellationRequested();
     }
+
+    /// <summary>Waits without blocking a thread, or throws <see cref="OperationCanceledException"/> when <paramref name="cancellation"/> is cancelled first.</summary>
+    public virtual async ValueTask WaitAsync(TimeSpan time, CancellationToken cancellation)
+    {
+        if (time > TimeSpan.Zero)
+        {
+            await Task.Delay(time, cancellation).ConfigureAwait(false);
+        }
+
+        cancellation.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Waits, blocking or not as <paramref name="async"/> says.</summary>
+    public ValueTask Wait(TimeSpan time, bool async, CancellationToken cancellation)
+    {
+        if (async)
+        {
+            return WaitAsync(time, cancellation);
+        }
+
+        Wait(time, cancellation);
+        return ValueTask.CompletedTask;
+    }
 }

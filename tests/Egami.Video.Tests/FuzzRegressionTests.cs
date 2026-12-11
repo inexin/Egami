@@ -59,6 +59,12 @@ public class FuzzRegressionTests
             return;
         }
 
+        if (input.StartsWith("hls", StringComparison.Ordinal))
+        {
+            ReadHls(data, context);
+            return;
+        }
+
         if (input.StartsWith("vp9raw", StringComparison.Ordinal))
         {
             DecodeVp9Packets(data, context);
@@ -238,6 +244,74 @@ public class FuzzRegressionTests
         for (int i = 0; i < 1000 && demuxer.ReadPacket() is { } packet; i++)
         {
             packet.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// As the hls and hlsasync fuzz targets: a playlist, a zero byte, the media playlist every request for one gets, a zero byte,
+    /// and the bytes of every other request; read and seeked to 0.5 s, synchronously and asynchronously, with the same packets.
+    /// </summary>
+    private static void ReadHls(byte[] data, MediaContext context)
+    {
+        int first = Array.IndexOf(data, (byte)0);
+        byte[] playlist = data[..first];
+        byte[] rest = data[(first + 1)..];
+        int second = Array.IndexOf(rest, (byte)0);
+        byte[] media = rest[..second];
+        byte[] blob = rest[(second + 1)..];
+        HlsFormat format = new()
+        {
+            BaseUri = new Uri("https://fuzz.invalid/p/index.m3u8"),
+            MaxStalledReloads = 2,
+            Open = (request, _) =>
+            {
+                byte[] bytes = request.Kind switch
+                {
+                    HlsResourceKind.Playlist => media,
+                    HlsResourceKind.Key => blob[..Math.Min(16, blob.Length)],
+                    _ => blob,
+                };
+                MemoryStream s = new(bytes, writable: false);
+                if (request.Range is { } range)
+                {
+                    s.Position = Math.Min(range.Offset, bytes.Length);
+                }
+
+                return Task.FromResult<Stream>(s);
+            },
+        };
+        List<string> sync = Read(async: false);
+        Assert.Equal(sync, Read(async: true));
+
+        List<string> Read(bool async)
+        {
+            List<string> packets = [];
+            try
+            {
+                using IDemuxer demuxer = async
+                    ? format.OpenDemuxerAsync(new MemoryStream(playlist), context, leaveOpen: false, TestContext.Current.CancellationToken).GetAwaiter().GetResult()
+                    : format.OpenDemuxer(new MemoryStream(playlist), context, leaveOpen: false);
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    while ((async ? demuxer.ReadPacketAsync(TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult() : demuxer.ReadPacket()) is { } packet)
+                    {
+                        packets.Add($"{packet.TrackNumber} {packet.Timestamp} {packet.Data.Length}");
+                        packet.Dispose();
+                    }
+
+                    if (pass == 0 && demuxer.CanSeek)
+                    {
+                        packets.Add("seek");
+                        demuxer.Seek(MediaTime.FromSeconds(0.5));
+                    }
+                }
+            }
+            catch (Exception e) when (e is EgamiException or NotSupportedException)
+            {
+                packets.Add(e.GetType().Name);
+            }
+
+            return packets;
         }
     }
 }

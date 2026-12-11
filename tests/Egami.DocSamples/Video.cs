@@ -907,11 +907,12 @@ public class Video
         client.DefaultRequestHeaders.Add("Authorization", "Bearer sample-token");
         MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { HttpClient = client, MaxRetries = 5 });
 
-        // The token cancels the open, every segment request and the reloads of a live playlist.
+        // The token cancels the open, every segment request and the reloads of a live playlist. The asynchronous calls await
+        // each request, retry and reload, so no thread waits on the network.
         using CancellationTokenSource stop = new(TimeSpan.FromMinutes(10));
-        using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri("https://media.example/show/master.m3u8"), context, stop.Token);
+        await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri("https://media.example/show/master.m3u8"), context, stop.Token);
         Console.WriteLine(demuxer.Info.Tags["hls_playlist_type"]); // VOD, EVENT or LIVE
-        while (demuxer.ReadPacket() is { } packet)
+        while (await demuxer.ReadPacketAsync(stop.Token) is { } packet)
         {
             packet.Dispose();
         }

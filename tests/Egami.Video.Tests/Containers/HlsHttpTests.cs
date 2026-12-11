@@ -331,6 +331,12 @@ public class HlsHttpTests
 
             cancellation.ThrowIfCancellationRequested();
         }
+
+        public override ValueTask WaitAsync(TimeSpan time, CancellationToken cancellation)
+        {
+            Wait(time, cancellation);
+            return ValueTask.CompletedTask;
+        }
     }
 
     /// <summary>

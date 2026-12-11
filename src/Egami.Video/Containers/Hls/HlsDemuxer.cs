@@ -23,21 +23,103 @@ internal sealed class HlsDemuxer : IDemuxer
     private readonly List<Lane> _lanes = [];
     private readonly Dictionary<long, MediaTime> _offsets = [];
     private readonly HashSet<string> _warnedTags = new(StringComparer.Ordinal);
-    private readonly MediaTime _origin;
     private readonly CancellationTokenSource _stop;
+    private MediaTime _origin;
     private (Uri Uri, HlsByteRange? Range, ReadOnlyMemory<byte> Data)? _init;
     private bool _disposed;
 
-    public HlsDemuxer(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context, CancellationToken cancellation)
+    private HlsDemuxer(HlsFormat format, Uri? baseUri, MediaContext context, CancellationToken cancellation, CancellationToken also)
     {
         _format = format;
         _context = context;
-        _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation, also);
         _loader = new HlsLoader(format, context, baseUri, _stop.Token);
-        string text = ReadPlaylist(stream, context.Limits.MaxHeaderBytes);
+        Token = _stop.Token;
+        Info = null!;
+        Tracks = [];
+    }
+
+    /// <summary>Gets the token that stops requests and waits: the demuxer's own, joined to the caller's during an asynchronous call.</summary>
+    private CancellationToken Token { get; set; }
+
+    public MediaInfo Info { get; private set; }
+
+    public IReadOnlyList<TrackInfo> Tracks { get; private set; }
+
+    public bool CanSeek { get; private set; }
+
+    /// <summary>Opens the playlist in <paramref name="stream"/>, reading the media playlists and first segments it needs.</summary>
+    public static HlsDemuxer Open(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context, CancellationToken cancellation) =>
+        Done(OpenAsync(format, stream, baseUri, context, async: false, cancellation, CancellationToken.None));
+
+    /// <summary>
+    /// Opens the playlist as <see cref="Open"/> does; with <paramref name="async"/> every request, read, wait and callback is
+    /// awaited, and none blocks a thread. <paramref name="cancellation"/> stops the demuxer's requests for as long as it lives;
+    /// <paramref name="call"/> stops the open, and the demuxer's later requests too when <paramref name="keepCall"/> is set.
+    /// </summary>
+    public static async ValueTask<HlsDemuxer> OpenAsync(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context, bool async, CancellationToken cancellation, CancellationToken call, bool keepCall = false)
+    {
+        HlsDemuxer demuxer = new(format, baseUri, context, cancellation, keepCall ? call : CancellationToken.None);
+        try
+        {
+            await demuxer.Linked(
+                async d =>
+                {
+                    await d.InitializeAsync(stream, baseUri, async).ConfigureAwait(false);
+                    return true;
+                },
+                call).ConfigureAwait(false);
+            return demuxer;
+        }
+        catch
+        {
+            demuxer.Dispose();
+            throw;
+        }
+    }
+
+    public EncodedPacket? ReadPacket() => Done(ReadAsync(async: false));
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => Linked(d => d.ReadAsync(async: true), cancellationToken);
+
+    public void Seek(MediaTime time, int? trackNumber = null) => Done(SeekAsync(time, trackNumber, async: false));
+
+    public async ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        await Linked(
+            async d =>
+            {
+                await d.SeekAsync(time, trackNumber, async: true).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>The result of a call made synchronously: every await in it completed at once.</summary>
+    private static T Done<T>(ValueTask<T> task) => task.IsCompleted ? task.Result : task.AsTask().GetAwaiter().GetResult();
+
+    private static void Done(ValueTask task)
+    {
+        if (task.IsCompleted)
+        {
+            task.GetAwaiter().GetResult();
+        }
+        else
+        {
+            task.AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    private async Task InitializeAsync(Stream stream, Uri? baseUri, bool async)
+    {
+        string text = await ReadPlaylistAsync(stream, _context.Limits.MaxHeaderBytes, async, Token).ConfigureAwait(false);
         HlsPlaylist root = Parse(text, baseUri, null);
         Dictionary<string, string> tags = new(StringComparer.Ordinal);
-        try
+        HlsFormat format = _format;
         {
             if (root.IsMultivariant)
             {
@@ -54,10 +136,10 @@ internal sealed class HlsDemuxer : IDemuxer
                 }
 
                 tags["hls_variant"] = chosen.ToString(CultureInfo.InvariantCulture);
-                (HlsPlaylist media, Uri mediaUri) = Load(variant.Uri, root.Definitions);
+                (HlsPlaylist media, Uri mediaUri) = await LoadAsync(variant.Uri, root.Definitions, async).ConfigureAwait(false);
                 _lanes.Add(new Lane(this, media, null, mediaUri, root.Definitions));
-                AddRendition(root, HlsRenditionType.Audio, variant.Audio);
-                AddRendition(root, HlsRenditionType.Subtitles, variant.Subtitles);
+                await AddRenditionAsync(root, HlsRenditionType.Audio, variant.Audio, async).ConfigureAwait(false);
+                await AddRenditionAsync(root, HlsRenditionType.Subtitles, variant.Subtitles, async).ConfigureAwait(false);
             }
             else
             {
@@ -80,7 +162,7 @@ internal sealed class HlsDemuxer : IDemuxer
             List<TrackInfo> tracks = [];
             foreach (Lane lane in _lanes.ToArray())
             {
-                if (!lane.Open())
+                if (!await lane.OpenAsync(async).ConfigureAwait(false))
                 {
                     if (lane == _lanes[0])
                     {
@@ -107,7 +189,7 @@ internal sealed class HlsDemuxer : IDemuxer
             {
                 lane.SetBase(_origin);
                 lane.NumberTracks(tracks);
-                lane.PlaceCurrent();
+                await lane.PlaceCurrentAsync(async).ConfigureAwait(false);
             }
 
             Tracks = tracks;
@@ -129,27 +211,39 @@ internal sealed class HlsDemuxer : IDemuxer
                 Tags = tags,
             };
         }
-        catch
+    }
+
+    /// <summary>Runs an asynchronous call with the caller's token joined to the demuxer's: either stops its requests and waits.</summary>
+    private async ValueTask<T> Linked<T>(Func<HlsDemuxer, ValueTask<T>> call, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!cancellationToken.CanBeCanceled)
         {
-            Dispose();
-            throw;
+            return await call(this).ConfigureAwait(false);
+        }
+
+        // The call's requests and waits stop at either token.
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, cancellationToken);
+        Token = _loader.Cancellation = linked.Token;
+        try
+        {
+            return await call(this).ConfigureAwait(false);
+        }
+        finally
+        {
+            Token = _loader.Cancellation = _stop.Token;
         }
     }
 
-    public MediaInfo Info { get; }
-
-    public IReadOnlyList<TrackInfo> Tracks { get; }
-
-    public bool CanSeek { get; }
-
-    public EncodedPacket? ReadPacket()
+    private async ValueTask<EncodedPacket?> ReadAsync(bool async)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         Lane? best = null;
         MediaTime bestTime = default;
         foreach (Lane lane in _lanes)
         {
-            if (lane.Peek() is not { } packet)
+            if (await lane.Peek(async).ConfigureAwait(false) is not { } packet)
             {
                 continue;
             }
@@ -165,7 +259,7 @@ internal sealed class HlsDemuxer : IDemuxer
         return best?.Take();
     }
 
-    public void Seek(MediaTime time, int? trackNumber = null)
+    private async ValueTask SeekAsync(MediaTime time, int? trackNumber, bool async)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!CanSeek)
@@ -173,16 +267,27 @@ internal sealed class HlsDemuxer : IDemuxer
             throw new NotSupportedException("A live HLS playlist cannot seek.");
         }
 
+        if (Tracks.Count == 0)
+        {
+            // Every segment was missing: there is nothing to seek in.
+            if (trackNumber is { } none)
+            {
+                throw new ArgumentOutOfRangeException(nameof(trackNumber), none, "There is no such track.");
+            }
+
+            return;
+        }
+
         TrackInfo? track = trackNumber is { } n
             ? Tracks.FirstOrDefault(t => t.Number == n) ?? throw new ArgumentOutOfRangeException(nameof(trackNumber), n, "There is no such track.")
             : Tracks.FirstOrDefault(t => t.Kind == TrackKind.Video) ?? Tracks[0];
         Lane seekLane = _lanes.First(l => l.Owns(track.Number));
-        MediaTime key = seekLane.SeekToKeyframe(time, track.Number);
+        MediaTime key = await seekLane.SeekToKeyframeAsync(time, track.Number, async).ConfigureAwait(false);
         foreach (Lane lane in _lanes)
         {
             if (lane != seekLane)
             {
-                lane.SeekFrom(key);
+                await lane.SeekFromAsync(key, async).ConfigureAwait(false);
             }
         }
     }
@@ -221,7 +326,7 @@ internal sealed class HlsDemuxer : IDemuxer
         return string.Join(' ', parts);
     }
 
-    private static string ReadPlaylist(Stream stream, int limit)
+    private static async ValueTask<string> ReadPlaylistAsync(Stream stream, int limit, bool async, CancellationToken cancellation)
     {
         byte[] buffer = new byte[Math.Min(limit, 1 << 16) + 1];
         int length = 0;
@@ -237,7 +342,9 @@ internal sealed class HlsDemuxer : IDemuxer
                 Array.Resize(ref buffer, (int)Math.Min((long)limit + 1, buffer.Length * 2L));
             }
 
-            int n = stream.Read(buffer, length, buffer.Length - length);
+            int n = async
+                ? await stream.ReadAsync(buffer.AsMemory(length, buffer.Length - length), cancellation).ConfigureAwait(false)
+                : stream.Read(buffer, length, buffer.Length - length);
             if (n == 0)
             {
                 break;
@@ -271,9 +378,9 @@ internal sealed class HlsDemuxer : IDemuxer
     }
 
     /// <summary>Reads a media playlist, and where it was found after redirects.</summary>
-    private (HlsPlaylist Playlist, Uri Uri) Load(Uri uri, IReadOnlyDictionary<string, string>? imports)
+    private async ValueTask<(HlsPlaylist Playlist, Uri Uri)> LoadAsync(Uri uri, IReadOnlyDictionary<string, string>? imports, bool async)
     {
-        (string text, Uri final) = _loader.Playlist(uri);
+        (string text, Uri final) = await _loader.PlaylistAsync(uri, async).ConfigureAwait(false);
         HlsPlaylist playlist = Parse(text, final.IsAbsoluteUri ? final : null, imports);
         if (playlist.IsMultivariant)
         {
@@ -283,7 +390,7 @@ internal sealed class HlsDemuxer : IDemuxer
         return (playlist, final);
     }
 
-    private void AddRendition(HlsPlaylist root, HlsRenditionType type, string? group)
+    private async ValueTask AddRenditionAsync(HlsPlaylist root, HlsRenditionType type, string? group, bool async)
     {
         if (group is null)
         {
@@ -298,14 +405,14 @@ internal sealed class HlsDemuxer : IDemuxer
             return;
         }
 
-        (HlsPlaylist media, Uri mediaUri) = Load(uri, root.Definitions);
+        (HlsPlaylist media, Uri mediaUri) = await LoadAsync(uri, root.Definitions, async).ConfigureAwait(false);
         _lanes.Add(new Lane(this, media, chosen, mediaUri, root.Definitions));
     }
 
     private void Warn(string code, string message, int? track = null) => _context.Warnings?.Invoke(new MediaWarning(code, message, track));
 
     /// <summary>Reads a segment whole, or returns <see langword="null"/> after a warning when it is missing or broken and may be skipped.</summary>
-    private HlsSegmentData? ReadSegment(HlsSegment segment, bool quiet = false)
+    private async ValueTask<HlsSegmentData?> ReadSegmentAsync(HlsSegment segment, bool async, bool quiet = false)
     {
         if (segment.IsGap)
         {
@@ -325,14 +432,14 @@ internal sealed class HlsDemuxer : IDemuxer
             {
                 if (_init is not { } cached || cached.Uri != map.Uri || cached.Range != map.Range)
                 {
-                    using RentedBytes bytes = _loader.Media(map.Uri, HlsResourceKind.InitializationSection, map.Range, map.Keys, segment.MediaSequence);
+                    using RentedBytes bytes = await _loader.MediaAsync(map.Uri, HlsResourceKind.InitializationSection, map.Range, map.Keys, segment.MediaSequence, async).ConfigureAwait(false);
                     _init = (map.Uri, map.Range, bytes.Span.ToArray());
                 }
 
                 init = _init.Value.Data;
             }
 
-            data = _loader.Media(segment.Uri, HlsResourceKind.Segment, segment.Range, segment.Keys, segment.MediaSequence);
+            data = await _loader.MediaAsync(segment.Uri, HlsResourceKind.Segment, segment.Range, segment.Keys, segment.MediaSequence, async).ConfigureAwait(false);
             return HlsSegmentReader.Read(data.Memory, init, _context);
         }
         catch (Exception e) when (_format.MissingSegments != DecodeErrorMode.Throw && Skippable(e))
@@ -359,14 +466,14 @@ internal sealed class HlsDemuxer : IDemuxer
     };
 
     /// <summary>Gets the offset that places a discontinuity sequence's encoder times on the time line, setting it from <paramref name="lane"/> when it has none.</summary>
-    private MediaTime Offset(Lane lane, long discontinuity, int index, HlsSegmentData data)
+    private async ValueTask<MediaTime> OffsetAsync(Lane lane, long discontinuity, int index, HlsSegmentData data, bool async)
     {
         if (_offsets.TryGetValue(discontinuity, out MediaTime offset))
         {
             return offset;
         }
 
-        offset = lane.RegionOffset(discontinuity, index, data);
+        offset = await lane.RegionOffsetAsync(discontinuity, index, data, async).ConfigureAwait(false);
         _offsets[discontinuity] = offset;
         return offset;
     }
@@ -413,11 +520,11 @@ internal sealed class HlsDemuxer : IDemuxer
         public bool Owns(int number) => Array.IndexOf(_numbers, number) >= 0;
 
         /// <summary>Reads the first segment that can be read, keeping its tracks.</summary>
-        public bool Open()
+        public async ValueTask<bool> OpenAsync(bool async)
         {
             for (int i = Start; i < _segments.Count; i++)
             {
-                if (owner.ReadSegment(_segments[i]) is { } data)
+                if (await owner.ReadSegmentAsync(_segments[i], async).ConfigureAwait(false) is { } data)
                 {
                     _current = data;
                     _currentIndex = i;
@@ -450,29 +557,41 @@ internal sealed class HlsDemuxer : IDemuxer
             }
         }
 
-        public void PlaceCurrent()
+        public async ValueTask PlaceCurrentAsync(bool async)
         {
             if (_current is { } data)
             {
-                Place(_currentIndex, data);
+                await PlaceAsync(_currentIndex, data, async).ConfigureAwait(false);
             }
         }
 
-        public EncodedPacket? Peek()
+        /// <summary>The next packet: one already read without an await, else the next segment's first.</summary>
+        public ValueTask<EncodedPacket?> Peek(bool async) => _at < _pending.Count ? new(_pending[_at]) : PeekNextAsync(async);
+
+        private async ValueTask<EncodedPacket?> PeekNextAsync(bool async)
         {
             while (_at >= _pending.Count)
             {
                 _pending.Clear();
                 _at = 0;
-                if (_next >= _segments.Count && !Reload())
+                if (_next >= _segments.Count && !await ReloadAsync(async).ConfigureAwait(false))
                 {
                     return null;
                 }
 
                 int index = _next++;
-                if (owner.ReadSegment(_segments[index]) is { } data)
+                try
                 {
-                    Place(index, data);
+                    if (await owner.ReadSegmentAsync(_segments[index], async).ConfigureAwait(false) is { } data)
+                    {
+                        await PlaceAsync(index, data, async).ConfigureAwait(false);
+                    }
+                }
+                catch (OperationCanceledException) when (_pending.Count == 0)
+                {
+                    // Cancelled before any packet of the segment was kept: the next call reads it again.
+                    _next = index;
+                    throw;
                 }
             }
 
@@ -482,13 +601,13 @@ internal sealed class HlsDemuxer : IDemuxer
         public EncodedPacket Take() => _pending[_at++];
 
         /// <summary>Goes to the last keyframe of a track at or before a time, and returns that keyframe's time.</summary>
-        public MediaTime SeekToKeyframe(MediaTime time, int number)
+        public async ValueTask<MediaTime> SeekToKeyframeAsync(MediaTime time, int number, bool async)
         {
             int index = SegmentAt(time);
             bool steppedBack = false;
             while (true)
             {
-                while (index < _segments.Count && !Load(index))
+                while (index < _segments.Count && !await LoadAsync(index, async).ConfigureAwait(false))
                 {
                     index++;
                 }
@@ -536,7 +655,7 @@ internal sealed class HlsDemuxer : IDemuxer
         }
 
         /// <summary>Goes to the segment holding a time and skips the packets that end before it.</summary>
-        public void SeekFrom(MediaTime time)
+        public async ValueTask SeekFromAsync(MediaTime time, bool async)
         {
             int index = SegmentAt(time);
 
@@ -546,7 +665,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 index--;
             }
 
-            while (index < _segments.Count && !Load(index))
+            while (index < _segments.Count && !await LoadAsync(index, async).ConfigureAwait(false))
             {
                 index++;
             }
@@ -564,7 +683,7 @@ internal sealed class HlsDemuxer : IDemuxer
         /// The offset of a discontinuity sequence, from its first segment in this lane: that segment starts where the EXTINF
         /// durations before it end, or later, where the segment before it ends, so no track's times go back.
         /// </summary>
-        public MediaTime RegionOffset(long discontinuity, int index, HlsSegmentData data)
+        public async ValueTask<MediaTime> RegionOffsetAsync(long discontinuity, int index, HlsSegmentData data, bool async)
         {
             int first = index;
             while (first > Start && _segments[first - 1].DiscontinuitySequence == discontinuity)
@@ -583,7 +702,7 @@ internal sealed class HlsDemuxer : IDemuxer
                     break;
                 }
 
-                if (owner.ReadSegment(_segments[i], quiet: true) is { Anchor: not null } read)
+                if (await owner.ReadSegmentAsync(_segments[i], async, quiet: true).ConfigureAwait(false) is { Anchor: not null } read)
                 {
                     start = read;
                     owned = true;
@@ -600,7 +719,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 }
 
                 MediaTime offset = Expected(first, _base) - anchor;
-                if (first > Start && Ends(first - 1) is { } ends)
+                if (first > Start && await EndsAsync(first - 1, async).ConfigureAwait(false) is { } ends)
                 {
                     // Where the new times would start, track by track, against where the segment before ends.
                     MediaTime shift = start.Base!.Value + offset;
@@ -699,7 +818,7 @@ internal sealed class HlsDemuxer : IDemuxer
         /// after the last load began, or half of it when that load brought nothing new. Returns <see langword="false"/> when it
         /// ends instead: EXT-X-ENDLIST, a cancel, or too many reloads that brought nothing.
         /// </summary>
-        private bool Reload()
+        private async ValueTask<bool> ReloadAsync(bool async)
         {
             HlsFormat format = owner._format;
             while (Growing)
@@ -707,12 +826,12 @@ internal sealed class HlsDemuxer : IDemuxer
                 TimeSpan target = Playlist.TargetDuration is { } t && t.Ticks > 0
                     ? TimeSpan.FromSeconds(t.Seconds)
                     : TimeSpan.FromSeconds(_segments.Count > 0 ? Math.Max(1, _segments[^1].Duration.Seconds) : 6);
-                format.Clock.Wait(_lastLoad + (_changed ? target : target / 2) - format.Clock.Now, owner._stop.Token);
+                await format.Clock.Wait(_lastLoad + (_changed ? target : target / 2) - format.Clock.Now, async, owner.Token).ConfigureAwait(false);
                 _lastLoad = format.Clock.Now;
                 int added;
                 try
                 {
-                    (HlsPlaylist next, Uri final) = owner.Load(_uri!, imports);
+                    (HlsPlaylist next, Uri final) = await owner.LoadAsync(_uri!, imports, async).ConfigureAwait(false);
                     _uri = final;
                     added = Append(next);
                     Playlist = next;
@@ -793,28 +912,28 @@ internal sealed class HlsDemuxer : IDemuxer
         }
 
         /// <summary>Reads segment <paramref name="index"/> into the pending packets, the next segment to read after it.</summary>
-        private bool Load(int index)
+        private async ValueTask<bool> LoadAsync(int index, bool async)
         {
             DropAll();
             _next = index + 1;
             _lastCues = null;
-            if (owner.ReadSegment(_segments[index]) is not { } data)
+            if (await owner.ReadSegmentAsync(_segments[index], async).ConfigureAwait(false) is not { } data)
             {
                 return false;
             }
 
-            Place(index, data);
+            await PlaceAsync(index, data, async).ConfigureAwait(false);
             return _pending.Count > 0;
         }
 
-        private MediaTime? Anchor(int index)
+        private async ValueTask<MediaTime?> AnchorAsync(int index, bool async)
         {
             if (_anchors.TryGetValue(index, out MediaTime? known))
             {
                 return known;
             }
 
-            using HlsSegmentData? data = owner.ReadSegment(_segments[index], quiet: true);
+            using HlsSegmentData? data = await owner.ReadSegmentAsync(_segments[index], async, quiet: true).ConfigureAwait(false);
             MediaTime? anchor = data?.Anchor;
             _anchors[index] = anchor;
             return anchor;
@@ -838,12 +957,12 @@ internal sealed class HlsDemuxer : IDemuxer
         }
 
         /// <summary>Moves a segment's packets onto the time line and numbers them as the lane's tracks, into the pending list.</summary>
-        private void Place(int index, HlsSegmentData data)
+        private async ValueTask PlaceAsync(int index, HlsSegmentData data, bool async)
         {
             using (data)
             {
                 _anchors[index] = data.Anchor;
-                MediaTime shift = Shift(index, data);
+                MediaTime shift = await ShiftAsync(index, data, async).ConfigureAwait(false);
                 int[] map = Match(data.Tracks);
                 bool subtitles = data.Tracks.Count == 1 && data.Tracks[0].Kind == TrackKind.Subtitle;
                 _cues = subtitles ? [] : null;
@@ -890,7 +1009,7 @@ internal sealed class HlsDemuxer : IDemuxer
         }
 
         /// <summary>What moves a segment's packets onto the time line.</summary>
-        private MediaTime Shift(int index, HlsSegmentData data)
+        private async ValueTask<MediaTime> ShiftAsync(int index, HlsSegmentData data, bool async)
         {
             MediaTime expected = Expected(index, _base);
             if (data.OnTimeline)
@@ -904,7 +1023,7 @@ internal sealed class HlsDemuxer : IDemuxer
                 return expected - FirstPacketTime(data);
             }
 
-            MediaTime offset = owner.Offset(this, _segments[index].DiscontinuitySequence, index, data);
+            MediaTime offset = await owner.OffsetAsync(this, _segments[index].DiscontinuitySequence, index, data, async).ConfigureAwait(false);
             MediaTime shift = b + offset;
             if (data.Wraps)
             {
@@ -920,20 +1039,20 @@ internal sealed class HlsDemuxer : IDemuxer
         }
 
         /// <summary>Where each of the lane's tracks ends in segment <paramref name="index"/>, on the time line; null when it cannot be read.</summary>
-        private MediaTime[]? Ends(int index)
+        private async ValueTask<MediaTime[]?> EndsAsync(int index, bool async)
         {
             if (_ends.TryGetValue(index, out MediaTime[]? known))
             {
                 return known;
             }
 
-            using HlsSegmentData? data = owner.ReadSegment(_segments[index], quiet: true);
+            using HlsSegmentData? data = await owner.ReadSegmentAsync(_segments[index], async, quiet: true).ConfigureAwait(false);
             if (data is null || data.OnTimeline)
             {
                 return null;
             }
 
-            MediaTime shift = Shift(index, data);
+            MediaTime shift = await ShiftAsync(index, data, async).ConfigureAwait(false);
             int[] map = Match(data.Tracks);
             List<EncodedPacket> placed = [];
             foreach (EncodedPacket p in data.Packets)

@@ -88,6 +88,7 @@ static Action<Stream> Target(string name) => name switch
     "avi" or "mkv" or "y4m" or "ivf" or "webm" or "mp4" or "obu" or "ac3" or "adts" or "ts" => Demux,
     "demuxasync" => DemuxAsync,
     "hls" => Hls,
+    "hlsasync" => HlsAsync,
     "mp4mux" => RemuxMp4,
     "tsmux" => RemuxTs,
     "muxasync" => MuxAsync,
@@ -771,6 +772,107 @@ static void Hls(Stream stream)
     }
     catch (NotSupportedException)
     {
+    }
+}
+
+// HLS read asynchronously (V11 stage D): the input of the "hls" target, opened and read once with the synchronous calls and a
+// resolver whose tasks are complete, and once with HlsFormat.OpenDemuxerAsync, ReadPacketAsync and SeekAsync and a resolver
+// whose tasks complete later on the thread pool. The packets, and the type of any error, must be the same.
+static void HlsAsync(Stream stream)
+{
+    MediaContext context = Context();
+    byte[] data = ReadAll(stream);
+    int first = Array.IndexOf(data, (byte)0);
+    byte[] playlist = first < 0 ? data : data[..first];
+    byte[] rest = first < 0 ? [] : data[(first + 1)..];
+    int second = Array.IndexOf(rest, (byte)0);
+    byte[] media = second < 0 ? rest : rest[..second];
+    byte[] blob = second < 0 ? [] : rest[(second + 1)..];
+    if (playlist.Length > 65536 || media.Length > 65536)
+    {
+        return;
+    }
+
+    (List<string> expected, Type? expectedError) = Read(Format(later: false), async: false);
+    (List<string> actual, Type? actualError) = Read(Format(later: true), async: true);
+    if (expectedError != actualError || !expected.SequenceEqual(actual))
+    {
+        int at = expected.Zip(actual).TakeWhile(p => p.First == p.Second).Count();
+        throw new InvalidOperationException($"Async HLS packets differ at {at}: {expected.Count} sync, {actual.Count} async, errors {expectedError?.Name} and {actualError?.Name}.");
+    }
+
+    HlsFormat Format(bool later) => new()
+    {
+        BaseUri = new Uri("https://fuzz.invalid/p/index.m3u8"),
+        Clock = NoWait.Instance,
+        MaxStalledReloads = 2,
+        Open = (request, _) =>
+        {
+            byte[] bytes = request.Kind switch
+            {
+                HlsResourceKind.Playlist => media,
+                HlsResourceKind.Key => blob[..Math.Min(16, blob.Length)],
+                _ => blob,
+            };
+            Stream Make()
+            {
+                MemoryStream s = new(bytes, writable: false);
+                if (request.Range is { } range)
+                {
+                    s.Position = Math.Min(range.Offset, bytes.Length);
+                }
+
+                return s;
+            }
+
+            return later ? Task.Run(Make) : Task.FromResult(Make());
+        },
+    };
+
+    (List<string> Packets, Type? Error) Read(HlsFormat format, bool async)
+    {
+        List<string> packets = [];
+        try
+        {
+            using IDemuxer demuxer = async
+                ? format.OpenDemuxerAsync(new MemoryStream(playlist), context, leaveOpen: false, CancellationToken.None).GetAwaiter().GetResult()
+                : format.OpenDemuxer(new MemoryStream(playlist), context, leaveOpen: false);
+            Take(demuxer, async, 200, packets);
+            if (demuxer.CanSeek)
+            {
+                packets.Add("seek");
+                if (async)
+                {
+                    demuxer.SeekAsync(MediaTime.FromSeconds(0.5)).AsTask().GetAwaiter().GetResult();
+                }
+                else
+                {
+                    demuxer.Seek(MediaTime.FromSeconds(0.5));
+                }
+
+                Take(demuxer, async, 20, packets);
+            }
+
+            return (packets, null);
+        }
+        catch (Exception e) when (e is EgamiException or NotSupportedException)
+        {
+            return (packets, e.GetType());
+        }
+    }
+
+    static void Take(IDemuxer demuxer, bool async, int count, List<string> packets)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            using EncodedPacket? packet = async ? demuxer.ReadPacketAsync().AsTask().GetAwaiter().GetResult() : demuxer.ReadPacket();
+            if (packet is null)
+            {
+                break;
+            }
+
+            packets.Add($"{packet.TrackNumber} {packet.Timestamp} {packet.DecodeTimestamp} {packet.Duration} {packet.IsKeyframe} {packet.IsDiscardable} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(packet.Data.Span))}");
+        }
     }
 }
 
@@ -2962,6 +3064,12 @@ internal sealed class NoWait : Egami.Video.Containers.Hls.HlsClock
     public static NoWait Instance { get; } = new();
 
     public override void Wait(TimeSpan time, CancellationToken cancellation) => cancellation.ThrowIfCancellationRequested();
+
+    public override async ValueTask WaitAsync(TimeSpan time, CancellationToken cancellation)
+    {
+        await Task.Yield();
+        cancellation.ThrowIfCancellationRequested();
+    }
 }
 
 /// <summary>A muxer's output in memory; strict, a synchronous write, read or flush fails, and each async write yields first.</summary>

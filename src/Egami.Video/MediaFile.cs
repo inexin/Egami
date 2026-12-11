@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 using Egami.Tracing;
 using Egami.Video.Audio;
@@ -86,7 +87,37 @@ public static partial class MediaFile
             return await Task.Run(() => Probe(stream, context), cancellationToken).ConfigureAwait(false);
         }
 
-        return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen: true, context ?? MediaContext.Default, s => Probe(s, context), cancellationToken).ConfigureAwait(false);
+        IDemuxer demuxer = await OpenStreamAsync(stream, leaveOpen: true, context ?? MediaContext.Default, cancellationToken).ConfigureAwait(false);
+        await using ConfiguredAsyncDisposable closing = demuxer.ConfigureAwait(false);
+        return demuxer.Info;
+    }
+
+    /// <summary>
+    /// Opens a stream that is not a file or in memory, awaiting what the open reads: the header for detection; then an HLS
+    /// playlist with the media playlists and first segments it needs, or another container's headers through a
+    /// <see cref="HeaderPrefetchStream"/>, the parser running on what was fetched.
+    /// </summary>
+    /// <remarks>With <paramref name="keepToken"/>, the token also cancels an HLS demuxer's later requests and live reloads.</remarks>
+    internal static async Task<IDemuxer> OpenStreamAsync(Stream stream, bool leaveOpen, MediaContext context, CancellationToken cancellationToken, bool keepToken = false)
+    {
+        ContainerFormat format;
+        Stream input;
+        try
+        {
+            (format, input) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (!leaveOpen)
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        if (format is HlsFormat hls)
+        {
+            return await hls.OpenDemuxerAsync(input, context, leaveOpen, cancellationToken, keepToken).ConfigureAwait(false);
+        }
+
+        return await HeaderPrefetchStream.OpenAsync(input, leaveOpen, context, s => format.OpenDemuxer(s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Opens a file for reading packets.</summary>
@@ -175,6 +206,36 @@ public static partial class MediaFile
     }
 
     /// <summary>
+    /// Opens a URI for reading as <see cref="OpenRead(Uri, MediaContext?, CancellationToken)"/> does, awaiting the request and
+    /// its retries; the stream's <see cref="Stream.ReadAsync(Memory{byte}, CancellationToken)"/> awaits the body. Give it to
+    /// <see cref="RemuxAsync(Stream, Stream, string, Func{TrackInfo, bool}?, MediaContext?, bool, IProgress{MediaProgress}?, CancellationToken)"/>
+    /// or <see cref="TranscodeAsync"/> for a job on a URI that no thread waits on.
+    /// </summary>
+    /// <param name="uri">The absolute URI: file, http or https.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the request, and every read made for what is opened from the stream.</param>
+    /// <returns>The stream, which the caller must dispose. Only a file's can seek.</returns>
+    /// <exception cref="NotSupportedException">The URI is relative or of another scheme.</exception>
+    /// <exception cref="HttpRequestException">The server answered with an error, or could not be reached, after the retries.</exception>
+    public static async Task<Stream> OpenReadAsync(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (uri.IsAbsoluteUri && uri.IsFile)
+        {
+            return new FileStream(uri.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
+        }
+
+        if (!HlsHttp.IsHttp(uri))
+        {
+            throw new NotSupportedException($"Egami.Video reads file, http and https URIs, not '{uri}'.");
+        }
+
+        HlsFormat format = (context ?? MediaContext.Default).Containers.OfType<HlsFormat>().FirstOrDefault() ?? HlsFormat.Instance;
+        return await RemoteStream.OpenAsync(uri, format, async: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Reads the headers at a URI: a file, or over http or https a media file or an HLS playlist with its segments. See
     /// <see cref="OpenRead(Uri, MediaContext?, CancellationToken)"/>.
     /// </summary>
@@ -189,21 +250,20 @@ public static partial class MediaFile
         return demuxer.Info;
     }
 
-    /// <summary>Reads the headers at a URI on the thread pool. See <see cref="Probe(Uri, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Reads the headers at a URI as <see cref="Probe(Uri, MediaContext?)"/> does, awaiting the requests: over http and https
+    /// no thread waits on the network (see <see cref="OpenDemuxerAsync(Uri, MediaContext?, CancellationToken)"/>).
+    /// </summary>
     /// <param name="uri">The absolute URI: file, http or https.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <param name="cancellationToken">Cancels the requests.</param>
     /// <returns>What the file holds.</returns>
-    public static Task<MediaInfo> ProbeAsync(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
+    public static async Task<MediaInfo> ProbeAsync(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(uri);
-        return Task.Run(
-            () =>
-            {
-                using IDemuxer demuxer = OpenUri(uri, context, cancellationToken);
-                return demuxer.Info;
-            },
-            cancellationToken);
+        IDemuxer demuxer = await OpenUriAsync(uri, context, cancellationToken).ConfigureAwait(false);
+        await using ConfiguredAsyncDisposable closing = demuxer.ConfigureAwait(false);
+        return demuxer.Info;
     }
 
     /// <summary>
@@ -220,15 +280,103 @@ public static partial class MediaFile
     /// </example>
     public static IDemuxer OpenDemuxer(Uri uri, MediaContext? context = null) => OpenUri(uri, context, CancellationToken.None);
 
-    /// <summary>Opens a URI for reading packets on the thread pool. See <see cref="OpenDemuxer(Uri, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Opens a stream for reading packets as <see cref="OpenDemuxer(Stream, MediaContext?, bool)"/> does, awaiting what the open
+    /// reads. An HLS playlist's media playlists, keys and first segments are fetched asynchronously, through
+    /// <see cref="HlsFormat.Open"/> and <see cref="HlsFormat.Keys"/> when set, and the demuxer's
+    /// <see cref="IDemuxer.ReadPacketAsync"/> and <see cref="IDemuxer.SeekAsync"/> await its later requests. Another container in
+    /// a <see cref="FileStream"/> or <see cref="MemoryStream"/> is opened on the thread pool; in any other stream, such as a
+    /// network response, its headers are read asynchronously, as <see cref="ProbeAsync(Stream, MediaContext?, CancellationToken)"/>
+    /// reads them.
+    /// </summary>
+    /// <param name="stream">The file, read from its current position.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="leaveOpen">Whether disposing the demuxer, or a failed open, leaves the stream open.</param>
+    /// <param name="cancellationToken">Cancels the open, and an HLS demuxer's later requests and live reloads.</param>
+    /// <returns>The demuxer. The caller must dispose it.</returns>
+    public static async Task<IDemuxer> OpenDemuxerAsync(Stream stream, MediaContext? context = null, bool leaveOpen = false, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        context ??= MediaContext.Default;
+        if (stream is not (FileStream or MemoryStream))
+        {
+            return await OpenStreamAsync(stream, leaveOpen, context, cancellationToken, keepToken: true).ConfigureAwait(false);
+        }
+
+        ContainerFormat format;
+        try
+        {
+            (format, _) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (!leaveOpen)
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        if (format is HlsFormat hls)
+        {
+            // Closes a stream it owns, whether the open succeeds or fails.
+            return await hls.OpenDemuxerAsync(stream, context, leaveOpen, cancellationToken, keepToken: true).ConfigureAwait(false);
+        }
+
+        try
+        {
+            return await Task.Run(() => OpenDemuxer(stream, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+        }
+        catch when (!leaveOpen)
+        {
+            // Also when the token stopped the work item before it ran.
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Opens a URI for reading packets as <see cref="OpenDemuxer(Uri, MediaContext?)"/> does, awaiting the requests. Over http
+    /// and https the response, the headers of a media file, and an HLS playlist with the media playlists and first segments it
+    /// needs are fetched asynchronously, so no thread waits on the network; the demuxer's
+    /// <see cref="IDemuxer.ReadPacketAsync"/> and <see cref="IDemuxer.SeekAsync"/> then await its requests, retries and live
+    /// reloads too. A file is opened on the thread pool, except an HLS playlist, whose segments are read asynchronously.
+    /// </summary>
     /// <param name="uri">The absolute URI: file, http or https.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <param name="cancellationToken">Cancels the open, and the demuxer's later requests and live reloads.</param>
     /// <returns>The demuxer. The caller must dispose it.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-hls-http"/>
+    /// </example>
     public static Task<IDemuxer> OpenDemuxerAsync(Uri uri, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(uri);
-        return Task.Run(() => OpenUri(uri, context, cancellationToken), cancellationToken);
+        return OpenUriAsync(uri, context, cancellationToken);
+    }
+
+    /// <summary>Opens a URI as <see cref="OpenUri"/> does, awaiting the requests; the token cancels what the demuxer reads later too.</summary>
+    internal static async Task<IDemuxer> OpenUriAsync(Uri uri, MediaContext? context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        cancellationToken.ThrowIfCancellationRequested();
+        context ??= MediaContext.Default;
+        Stream stream = await OpenReadAsync(uri, context, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            if (stream is not FileStream)
+            {
+                return await OpenStreamAsync(stream, leaveOpen: false, context, cancellationToken, keepToken: true).ConfigureAwait(false);
+            }
+
+            (ContainerFormat format, Stream input) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
+            return format is HlsFormat hls
+                ? await hls.OpenDemuxerAsync(input, context, leaveOpen: false, cancellationToken, keepToken: true).ConfigureAwait(false)
+                : await Task.Run(() => format.OpenDemuxer(input, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>Opens a URI, the token cancelling what the demuxer reads later too.</summary>
@@ -592,7 +740,7 @@ public static partial class MediaFile
             Stream source = counted ?? input;
             demuxer = !async || input is FileStream or MemoryStream
                 ? OpenDemuxer(source, context, leaveOpen: true)
-                : await HeaderPrefetchStream.OpenAsync(source, leaveOpen: true, context, s => OpenDemuxer(s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+                : await OpenStreamAsync(source, leaveOpen: true, context, cancellationToken).ConfigureAwait(false);
             TrackInfo[] kept = [.. demuxer.Tracks.Where(t => tracks?.Invoke(t) ?? true)];
             Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded = audio is null && filters is null ? null : [];
             try
@@ -988,6 +1136,36 @@ public static partial class MediaFile
         return extension.Length > 1 && context.FindContainer(extension) is { CanMux: true } format
             ? format
             : throw new UnsupportedFormatException($"No registered container writes '{extension}' files.");
+    }
+
+    /// <summary>Finds the container as <see cref="Detect"/> does, awaiting the header's bytes.</summary>
+    private static async ValueTask<(ContainerFormat Format, Stream Input)> DetectAsync(Stream stream, MediaContext context, CancellationToken cancellationToken)
+    {
+        int needed = context.Containers.Count == 0 ? 0 : context.Containers.Max(f => f.SignatureLength);
+        byte[] header = new byte[needed];
+        Stream input = stream;
+        int read;
+        if (stream.CanSeek)
+        {
+            long start = stream.Position;
+            read = await stream.ReadAtLeastAsync(header, needed, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+            stream.Position = start;
+        }
+        else
+        {
+            read = await stream.ReadAtLeastAsync(header, needed, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+            input = new ReplayStream(header.AsMemory(0, read), stream);
+        }
+
+        foreach (ContainerFormat format in context.Containers)
+        {
+            if (format.IsMatch(header.AsSpan(0, Math.Min(read, format.SignatureLength))))
+            {
+                return (format, input);
+            }
+        }
+
+        throw new UnsupportedFormatException("No registered container matches the data.");
     }
 
     private static (ContainerFormat Format, Stream Input) Detect(Stream stream, MediaContext context)
