@@ -79,6 +79,20 @@ changes that break code come only in a new major version.
   leaves the output part-written and the muxer refusing further calls, and disposing it then only releases it. Synchronous and
   asynchronous calls may alternate. As for demuxers, the new members are default interface members that call the synchronous
   ones.
+- Asynchronous frame reading and writing. `VideoReader` and `AudioReader` get `ReadFrameAsync`, `ReadFramesAsync`
+  (`VideoReader` also `ReadFramesAsync<TPixel>`) and `SeekAsync`, and are `IAsyncDisposable`; `VideoWriter` gets a
+  `WriteFrameAsync` for each `WriteFrame`, `WritePacketAsync`, `WriteAudioAsync` and `FinishAsync`, and `AudioWriter`
+  `WriteAsync` and `FinishAsync`, both `IAsyncDisposable`. Only the packet reads and writes are awaited: decoding and encoding
+  stay synchronous, on the thread that resumes the call or the codec's own threads, and the frames and bytes are those of the
+  synchronous calls. A writer holds the header its container writes at the first frame and awaits it out with that frame's
+  packets, so after the open no synchronous write reaches the caller's stream. A cancelled read leaves the reader where it
+  was; a cancelled write leaves the file part-written and the writer refusing, and disposing it then closes the output
+  without finishing it. Synchronous and asynchronous calls may alternate.
+- `MediaFile.RemuxAsync`, for files and for streams, copies packets as `Remux` does, awaiting each read and write, with
+  progress and cancellation. `MediaFile.TranscodeAsync`, `AudioFilters.NormalizeLoudnessAsync` and `AudioFilters.ApplyAsync`
+  now await their packet I/O instead of running the whole job on the thread pool, and the new `HlsLadder.WriteAsync` (to a
+  folder or through a stream function) does the same for a ladder. Their results are those of the synchronous jobs. The
+  transcoding pipelines guide has a new section, "Video in servers".
 - Fixed: an MP4 or QuickTime file whose Vorbis track gives no sample rate threw `ArgumentOutOfRangeException` from
   `ReadPacket`; its packets keep the durations the file gives.
 - Fixed: the MP4 and QuickTime writers took a video or audio codec on a plain `TrackInfo` and threw

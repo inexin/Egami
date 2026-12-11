@@ -357,6 +357,10 @@ public sealed class VideoWriter : IDisposable, IAsyncDisposable
     /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
     /// <returns>A task that completes when the frame's packets are written.</returns>
     /// <exception cref="ArgumentException">The frame's size differs from the first frame's, or the codec cannot code its size.</exception>
+    /// <exception cref="InvalidOperationException">An earlier asynchronous write failed or was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-read-write-async"/>
+    /// </example>
     public ValueTask WriteFrameAsync(VideoFrame frame, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -606,7 +610,10 @@ public sealed class VideoWriter : IDisposable, IAsyncDisposable
         return true;
     }
 
-    /// <summary>Finishes the file and closes it; after <see cref="VideoWriterOptions.CancellationToken"/> is cancelled, only closes it.</summary>
+    /// <summary>
+    /// Finishes the file and closes it; after <see cref="VideoWriterOptions.CancellationToken"/> is cancelled, or an asynchronous
+    /// write failed or was cancelled, only closes it.
+    /// </summary>
     public void Dispose()
     {
         try

@@ -157,8 +157,8 @@ public class VideoPipelines
         using MemoryStream poster = new();
 
         #region video-transcode-outputs-async
-        // A cloud blob's read stream: only the headers are fetched before the job starts, asynchronously, and the job runs on
-        // the thread pool.
+        // A cloud blob's read stream: only the headers are fetched before the job starts, asynchronously; then each packet read
+        // and each output's writes are awaited.
         await using Stream blob = File.OpenRead("upload.mp4");
         TranscodeResult result = await MediaFile.TranscodeAsync(
             blob,
@@ -172,6 +172,77 @@ public class VideoPipelines
         Assert.Equal(2, result.Outputs.Count);
         Assert.True(large.Length > 0);
         Assert.True(poster.Length > 0);
+    }
+
+    [Fact]
+    public async Task RemuxAsync()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        #region video-remux-async
+        // From one blob to another in a request handler: every packet read and write is awaited, so no thread waits on the
+        // network. The streams here stand for a blob's read and write streams.
+        await using Stream source = File.OpenRead("upload.mp4");
+        await using Stream target = File.Create("upload.mkv");
+        long packets = await MediaFile.RemuxAsync(source, target, "mkv", leaveOpen: true, cancellationToken: cancellationToken);
+        #endregion
+
+        Assert.True(packets > 0);
+        Assert.True(target.Length > 0);
+    }
+
+    [Fact]
+    public async Task ReadAndWriteAsync()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        using MemoryStream output = new();
+
+        #region video-read-write-async
+        // Frames from one stream into another: decoding and encoding run on the thread that resumes, and only the packet
+        // reads and writes are awaited.
+        await using Stream source = File.OpenRead("movie.webm");
+        await using VideoReader reader = await VideoReader.OpenAsync(source, cancellationToken: cancellationToken);
+        await using VideoWriter writer = VideoWriter.Create(output, "webm", new VideoWriterOptions { Codec = VideoCodecs.Vp9, Effort = 0 }, leaveOpen: true);
+        await foreach (YuvVideoFrame frame in reader.ReadFramesAsync(cancellationToken))
+        {
+            using (frame)
+            {
+                await writer.WriteFrameAsync(frame, cancellationToken);
+            }
+        }
+
+        await writer.FinishAsync(cancellationToken);
+        #endregion
+
+        Assert.True(output.Length > 0);
+    }
+
+    [Fact]
+    public async Task HlsLadderAsync()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        #region video-hls-ladder-async
+        // A ladder written through a stream function, as to blob storage: the packager's writes are awaited, each file through
+        // its stream's asynchronous members.
+        HlsLadder ladder = new([new HlsRung(120, 400_000), new HlsRung(60, 150_000)]);
+        HlsLadderOptions options = new() { Codec = VideoCodecs.Vp9, Effort = 0 };
+        await ladder.WriteAsync(
+            "movie.webm",
+            name =>
+            {
+                string path = Path.Combine("blobs", name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                return File.Create(path); // a blob's write stream
+            },
+            options,
+            cancellationToken: cancellationToken);
+        #endregion
+
+        Assert.Equal(2, HlsPlaylist.Parse(File.ReadAllText(Path.Combine("blobs", "master.m3u8"))).Variants.Count);
     }
 
     #region video-transcode-outputs

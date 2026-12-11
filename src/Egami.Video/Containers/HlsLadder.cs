@@ -397,7 +397,10 @@ public sealed class HlsLadder
                         }
                     }
 
-                    await WriteHeld().ConfigureAwait(false);
+                    if (_held is not null)
+                    {
+                        await WriteHeld().ConfigureAwait(false);
+                    }
                 }
 
                 _decoder.Flush();

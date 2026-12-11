@@ -505,6 +505,9 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <summary>Reads every remaining frame as <see cref="ReadFrames()"/> does, awaiting the container's reads. Dispose each frame.</summary>
     /// <param name="cancellationToken">Cancels the wait for the file's bytes.</param>
     /// <returns>The frames.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-read-write-async"/>
+    /// </example>
     public async IAsyncEnumerable<YuvVideoFrame> ReadFramesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         while (await ReadFrameAsync(cancellationToken).ConfigureAwait(false) is { } frame)

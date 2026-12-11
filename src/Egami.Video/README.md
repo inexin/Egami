@@ -10,6 +10,8 @@ Egami rasters, so resizing, color conversion and drawing from Egami work on vide
   Egami.Video.Hevc.
 - Audio codecs: PCM, FLAC, Opus, ALAC and AAC LC decode and encode; Vorbis, MP3, AC-3 and G.711 decode; audio filters.
 - Remuxing, trimming with smart cut and seeking without decoding what need not be; SRT, WebVTT and ASS subtitles.
+- Asynchronous readers, writers and jobs for servers (`ReadFramesAsync`, `WriteFrameAsync`, `RemuxAsync`, `TranscodeAsync`):
+  the packet reads and writes are awaited, while decoding and encoding stay synchronous.
 - Editing (`VideoEdit`, `Clip`): joins, transitions, overlays, keying, layouts and titles, rendered to a file.
 - Deinterlacing (`Deinterlacer`), HDR metadata, scene detection, waveforms and spectrograms.
 

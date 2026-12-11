@@ -188,7 +188,10 @@ public sealed class AudioWriter : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Finishes the file as <see cref="FinishAsync"/> does and closes it, awaiting the container's writes.</summary>
+    /// <summary>
+    /// Finishes the file as <see cref="FinishAsync"/> does and closes it, awaiting the container's writes; after an asynchronous
+    /// write failed or was cancelled, only closes it.
+    /// </summary>
     /// <returns>A task that completes when the file is closed.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -387,7 +390,7 @@ public sealed class AudioWriter : IDisposable, IAsyncDisposable
         return true;
     }
 
-    /// <summary>Finishes the file and closes it.</summary>
+    /// <summary>Finishes the file and closes it; after an asynchronous write failed or was cancelled, only closes it.</summary>
     public void Dispose()
     {
         try

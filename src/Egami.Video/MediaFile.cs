@@ -728,17 +728,28 @@ public static partial class MediaFile
 
         ProgressReporter? reporter = progress is null ? null : new ProgressReporter(progress, demuxer.Info.Duration, kept, input, inputLength, sink);
         long count = 0;
-        async ValueTask Write(IMuxer muxer, EncodedPacket packet)
+        // Synchronous calls go through no async method, so a synchronous job makes no state machine a packet (a class in a
+        // debug build).
+        ValueTask Write(IMuxer muxer, EncodedPacket packet)
         {
             if (async)
             {
-                await muxer.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                muxer.WritePacket(packet);
+                return WriteAsync(muxer, packet);
             }
 
+            muxer.WritePacket(packet);
+            Written(packet);
+            return ValueTask.CompletedTask;
+        }
+
+        async ValueTask WriteAsync(IMuxer muxer, EncodedPacket packet)
+        {
+            await muxer.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
+            Written(packet);
+        }
+
+        void Written(EncodedPacket packet)
+        {
             count++;
             if (packets is not null)
             {
@@ -748,7 +759,7 @@ public static partial class MediaFile
             reporter?.Written(packet);
         }
 
-        async ValueTask Drain(IMuxer muxer, int number, IAudioDecoder decoder, IAudioEncoder encoder, IAudioFilter? filter)
+        ValueTask Drain(IMuxer muxer, int number, IAudioDecoder decoder, IAudioEncoder encoder, IAudioFilter? filter)
         {
             while (decoder.TryReceive(out AudioFrame? frame))
             {
@@ -771,7 +782,7 @@ public static partial class MediaFile
                 Filtered(filter, encoder);
             }
 
-            await Encoded(muxer, number, encoder).ConfigureAwait(false);
+            return Encoded(muxer, number, encoder);
         }
 
         // The codec's priming delay (samples before time zero, such as AAC's in an MP4 edit list) is dropped, as AudioReader drops
@@ -804,14 +815,34 @@ public static partial class MediaFile
             }
         }
 
-        async ValueTask Encoded(IMuxer muxer, int number, IAudioEncoder encoder)
+        ValueTask Encoded(IMuxer muxer, int number, IAudioEncoder encoder)
+        {
+            if (async)
+            {
+                return EncodedAsync(muxer, number, encoder);
+            }
+
+            while (encoder.TryReceive(out EncodedPacket? packet))
+            {
+                using (packet)
+                {
+                    packet.TrackNumber = number;
+                    muxer.WritePacket(packet);
+                    Written(packet);
+                }
+            }
+
+            return ValueTask.CompletedTask;
+        }
+
+        async ValueTask EncodedAsync(IMuxer muxer, int number, IAudioEncoder encoder)
         {
             while (encoder.TryReceive(out EncodedPacket? packet))
             {
                 using (packet)
                 {
                     packet.TrackNumber = number;
-                    await Write(muxer, packet).ConfigureAwait(false);
+                    await WriteAsync(muxer, packet).ConfigureAwait(false);
                 }
             }
         }
