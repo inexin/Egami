@@ -31396,6 +31396,30 @@ references:
   commentId: F:Egami.Fonts.Layout.EmphasisPosition.Under
   fullName: Egami.Fonts.Layout.EmphasisPosition.Under
   nameWithType: EmphasisPosition.Under
+- uid: Egami.Fonts.Layout.HangingPunctuation
+  name: HangingPunctuation
+  href: api/Egami.Fonts.Layout.HangingPunctuation.html
+  commentId: T:Egami.Fonts.Layout.HangingPunctuation
+  fullName: Egami.Fonts.Layout.HangingPunctuation
+  nameWithType: HangingPunctuation
+- uid: Egami.Fonts.Layout.HangingPunctuation.AllowEnd
+  name: AllowEnd
+  href: api/Egami.Fonts.Layout.HangingPunctuation.html#Egami_Fonts_Layout_HangingPunctuation_AllowEnd
+  commentId: F:Egami.Fonts.Layout.HangingPunctuation.AllowEnd
+  fullName: Egami.Fonts.Layout.HangingPunctuation.AllowEnd
+  nameWithType: HangingPunctuation.AllowEnd
+- uid: Egami.Fonts.Layout.HangingPunctuation.ForceEnd
+  name: ForceEnd
+  href: api/Egami.Fonts.Layout.HangingPunctuation.html#Egami_Fonts_Layout_HangingPunctuation_ForceEnd
+  commentId: F:Egami.Fonts.Layout.HangingPunctuation.ForceEnd
+  fullName: Egami.Fonts.Layout.HangingPunctuation.ForceEnd
+  nameWithType: HangingPunctuation.ForceEnd
+- uid: Egami.Fonts.Layout.HangingPunctuation.None
+  name: None
+  href: api/Egami.Fonts.Layout.HangingPunctuation.html#Egami_Fonts_Layout_HangingPunctuation_None
+  commentId: F:Egami.Fonts.Layout.HangingPunctuation.None
+  fullName: Egami.Fonts.Layout.HangingPunctuation.None
+  nameWithType: HangingPunctuation.None
 - uid: Egami.Fonts.Layout.HyphenationDictionaries
   name: HyphenationDictionaries
   href: api/Egami.Fonts.Layout.HyphenationDictionaries.html
@@ -32132,6 +32156,32 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.LineBreakOptions.Language
   nameWithType: LineBreakOptions.Language
+- uid: Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter
+  name: NoBreakAfter
+  href: api/Egami.Fonts.Layout.LineBreakOptions.html#Egami_Fonts_Layout_LineBreakOptions_NoBreakAfter
+  commentId: P:Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter
+  fullName: Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter
+  nameWithType: LineBreakOptions.NoBreakAfter
+- uid: Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter*
+  name: NoBreakAfter
+  href: api/Egami.Fonts.Layout.LineBreakOptions.html#Egami_Fonts_Layout_LineBreakOptions_NoBreakAfter_
+  commentId: Overload:Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter
+  nameWithType: LineBreakOptions.NoBreakAfter
+- uid: Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore
+  name: NoBreakBefore
+  href: api/Egami.Fonts.Layout.LineBreakOptions.html#Egami_Fonts_Layout_LineBreakOptions_NoBreakBefore
+  commentId: P:Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore
+  fullName: Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore
+  nameWithType: LineBreakOptions.NoBreakBefore
+- uid: Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore*
+  name: NoBreakBefore
+  href: api/Egami.Fonts.Layout.LineBreakOptions.html#Egami_Fonts_Layout_LineBreakOptions_NoBreakBefore_
+  commentId: Overload:Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore
+  nameWithType: LineBreakOptions.NoBreakBefore
 - uid: Egami.Fonts.Layout.LineBreakOptions.OverflowWrap
   name: OverflowWrap
   href: api/Egami.Fonts.Layout.LineBreakOptions.html#Egami_Fonts_Layout_LineBreakOptions_OverflowWrap
@@ -32748,6 +32798,45 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.AlignLast
   nameWithType: ParagraphStyle.AlignLast
+- uid: Egami.Fonts.Layout.ParagraphStyle.Autospace
+  name: Autospace
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Autospace
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.Autospace
+  fullName: Egami.Fonts.Layout.ParagraphStyle.Autospace
+  nameWithType: ParagraphStyle.Autospace
+- uid: Egami.Fonts.Layout.ParagraphStyle.Autospace*
+  name: Autospace
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Autospace_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.Autospace
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.Autospace
+  nameWithType: ParagraphStyle.Autospace
+- uid: Egami.Fonts.Layout.ParagraphStyle.AutospaceSize
+  name: AutospaceSize
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_AutospaceSize
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.AutospaceSize
+  fullName: Egami.Fonts.Layout.ParagraphStyle.AutospaceSize
+  nameWithType: ParagraphStyle.AutospaceSize
+- uid: Egami.Fonts.Layout.ParagraphStyle.AutospaceSize*
+  name: AutospaceSize
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_AutospaceSize_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.AutospaceSize
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.AutospaceSize
+  nameWithType: ParagraphStyle.AutospaceSize
+- uid: Egami.Fonts.Layout.ParagraphStyle.CharacterStep
+  name: CharacterStep
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_CharacterStep
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.CharacterStep
+  fullName: Egami.Fonts.Layout.ParagraphStyle.CharacterStep
+  nameWithType: ParagraphStyle.CharacterStep
+- uid: Egami.Fonts.Layout.ParagraphStyle.CharacterStep*
+  name: CharacterStep
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_CharacterStep_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.CharacterStep
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.CharacterStep
+  nameWithType: ParagraphStyle.CharacterStep
 - uid: Egami.Fonts.Layout.ParagraphStyle.Default
   name: Default
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Default
@@ -32826,6 +32915,32 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.Fallback
   nameWithType: ParagraphStyle.Fallback
+- uid: Egami.Fonts.Layout.ParagraphStyle.HangingCharacters
+  name: HangingCharacters
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_HangingCharacters
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.HangingCharacters
+  fullName: Egami.Fonts.Layout.ParagraphStyle.HangingCharacters
+  nameWithType: ParagraphStyle.HangingCharacters
+- uid: Egami.Fonts.Layout.ParagraphStyle.HangingCharacters*
+  name: HangingCharacters
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_HangingCharacters_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.HangingCharacters
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.HangingCharacters
+  nameWithType: ParagraphStyle.HangingCharacters
+- uid: Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation
+  name: HangingPunctuation
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_HangingPunctuation
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation
+  fullName: Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation
+  nameWithType: ParagraphStyle.HangingPunctuation
+- uid: Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation*
+  name: HangingPunctuation
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_HangingPunctuation_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation
+  nameWithType: ParagraphStyle.HangingPunctuation
 - uid: Egami.Fonts.Layout.ParagraphStyle.Hyphen
   name: Hyphen
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Hyphen
@@ -32982,6 +33097,32 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.OptimalLines
   nameWithType: ParagraphStyle.OptimalLines
+- uid: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink
+  name: PunctuationShrink
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_PunctuationShrink
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink
+  fullName: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink
+  nameWithType: ParagraphStyle.PunctuationShrink
+- uid: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink*
+  name: PunctuationShrink
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_PunctuationShrink_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink
+  nameWithType: ParagraphStyle.PunctuationShrink
+- uid: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters
+  name: PunctuationShrinkCharacters
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_PunctuationShrinkCharacters
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters
+  fullName: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters
+  nameWithType: ParagraphStyle.PunctuationShrinkCharacters
+- uid: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters*
+  name: PunctuationShrinkCharacters
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_PunctuationShrinkCharacters_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters
+  nameWithType: ParagraphStyle.PunctuationShrinkCharacters
 - uid: Egami.Fonts.Layout.ParagraphStyle.Ruby
   name: Ruby
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Ruby
@@ -33021,6 +33162,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.SpaceShrink
   nameWithType: ParagraphStyle.SpaceShrink
+- uid: Egami.Fonts.Layout.ParagraphStyle.SpacingTrim
+  name: SpacingTrim
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SpacingTrim
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.SpacingTrim
+  fullName: Egami.Fonts.Layout.ParagraphStyle.SpacingTrim
+  nameWithType: ParagraphStyle.SpacingTrim
+- uid: Egami.Fonts.Layout.ParagraphStyle.SpacingTrim*
+  name: SpacingTrim
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SpacingTrim_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.SpacingTrim
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.SpacingTrim
+  nameWithType: ParagraphStyle.SpacingTrim
 - uid: Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces
   name: StretchNoBreakSpaces
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_StretchNoBreakSpaces
@@ -34092,6 +34246,36 @@ references:
   commentId: F:Egami.Fonts.Layout.TextAlignLast.Start
   fullName: Egami.Fonts.Layout.TextAlignLast.Start
   nameWithType: TextAlignLast.Start
+- uid: Egami.Fonts.Layout.TextAutospace
+  name: TextAutospace
+  href: api/Egami.Fonts.Layout.TextAutospace.html
+  commentId: T:Egami.Fonts.Layout.TextAutospace
+  fullName: Egami.Fonts.Layout.TextAutospace
+  nameWithType: TextAutospace
+- uid: Egami.Fonts.Layout.TextAutospace.IdeographAlpha
+  name: IdeographAlpha
+  href: api/Egami.Fonts.Layout.TextAutospace.html#Egami_Fonts_Layout_TextAutospace_IdeographAlpha
+  commentId: F:Egami.Fonts.Layout.TextAutospace.IdeographAlpha
+  fullName: Egami.Fonts.Layout.TextAutospace.IdeographAlpha
+  nameWithType: TextAutospace.IdeographAlpha
+- uid: Egami.Fonts.Layout.TextAutospace.IdeographNumeric
+  name: IdeographNumeric
+  href: api/Egami.Fonts.Layout.TextAutospace.html#Egami_Fonts_Layout_TextAutospace_IdeographNumeric
+  commentId: F:Egami.Fonts.Layout.TextAutospace.IdeographNumeric
+  fullName: Egami.Fonts.Layout.TextAutospace.IdeographNumeric
+  nameWithType: TextAutospace.IdeographNumeric
+- uid: Egami.Fonts.Layout.TextAutospace.None
+  name: None
+  href: api/Egami.Fonts.Layout.TextAutospace.html#Egami_Fonts_Layout_TextAutospace_None
+  commentId: F:Egami.Fonts.Layout.TextAutospace.None
+  fullName: Egami.Fonts.Layout.TextAutospace.None
+  nameWithType: TextAutospace.None
+- uid: Egami.Fonts.Layout.TextAutospace.Normal
+  name: Normal
+  href: api/Egami.Fonts.Layout.TextAutospace.html#Egami_Fonts_Layout_TextAutospace_Normal
+  commentId: F:Egami.Fonts.Layout.TextAutospace.Normal
+  fullName: Egami.Fonts.Layout.TextAutospace.Normal
+  nameWithType: TextAutospace.Normal
 - uid: Egami.Fonts.Layout.TextCombine
   name: TextCombine
   href: api/Egami.Fonts.Layout.TextCombine.html
@@ -35199,6 +35383,66 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.TextShadow.Offset
   nameWithType: TextShadow.Offset
+- uid: Egami.Fonts.Layout.TextSpacingTrim
+  name: TextSpacingTrim
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html
+  commentId: T:Egami.Fonts.Layout.TextSpacingTrim
+  fullName: Egami.Fonts.Layout.TextSpacingTrim
+  nameWithType: TextSpacingTrim
+- uid: Egami.Fonts.Layout.TextSpacingTrim.AllowEnd
+  name: AllowEnd
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_AllowEnd
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.AllowEnd
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.AllowEnd
+  nameWithType: TextSpacingTrim.AllowEnd
+- uid: Egami.Fonts.Layout.TextSpacingTrim.Normal
+  name: Normal
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_Normal
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.Normal
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.Normal
+  nameWithType: TextSpacingTrim.Normal
+- uid: Egami.Fonts.Layout.TextSpacingTrim.SpaceAll
+  name: SpaceAll
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_SpaceAll
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.SpaceAll
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.SpaceAll
+  nameWithType: TextSpacingTrim.SpaceAll
+- uid: Egami.Fonts.Layout.TextSpacingTrim.SpaceFirst
+  name: SpaceFirst
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_SpaceFirst
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.SpaceFirst
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.SpaceFirst
+  nameWithType: TextSpacingTrim.SpaceFirst
+- uid: Egami.Fonts.Layout.TextSpacingTrim.TrimAdjacent
+  name: TrimAdjacent
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimAdjacent
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.TrimAdjacent
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.TrimAdjacent
+  nameWithType: TextSpacingTrim.TrimAdjacent
+- uid: Egami.Fonts.Layout.TextSpacingTrim.TrimAll
+  name: TrimAll
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimAll
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.TrimAll
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.TrimAll
+  nameWithType: TextSpacingTrim.TrimAll
+- uid: Egami.Fonts.Layout.TextSpacingTrim.TrimBoth
+  name: TrimBoth
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimBoth
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.TrimBoth
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.TrimBoth
+  nameWithType: TextSpacingTrim.TrimBoth
+- uid: Egami.Fonts.Layout.TextSpacingTrim.TrimEnd
+  name: TrimEnd
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimEnd
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.TrimEnd
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.TrimEnd
+  nameWithType: TextSpacingTrim.TrimEnd
+- uid: Egami.Fonts.Layout.TextSpacingTrim.TrimStart
+  name: TrimStart
+  href: api/Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimStart
+  commentId: F:Egami.Fonts.Layout.TextSpacingTrim.TrimStart
+  fullName: Egami.Fonts.Layout.TextSpacingTrim.TrimStart
+  nameWithType: TextSpacingTrim.TrimStart
 - uid: Egami.Fonts.Layout.TextStyle
   name: TextStyle
   href: api/Egami.Fonts.Layout.TextStyle.html

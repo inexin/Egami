@@ -306,6 +306,78 @@ language-specific strictness rules.</p>
 
 
 
+  <a id="Egami_Fonts_Layout_LineBreakOptions_NoBreakAfter_" data-uid="Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter*"></a>
+
+  <h3 id="Egami_Fonts_Layout_LineBreakOptions_NoBreakAfter" data-uid="Egami.Fonts.Layout.LineBreakOptions.NoBreakAfter">
+  NoBreakAfter
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/LineBreakOptions.cs/#L48"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the wide characters that may not end a line, such as opening brackets (Word's <code>noLineBreaksAfter</code>):
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, the default, for Unicode's rules. With a set given, a wide, fullwidth or halfwidth opening
+bracket it leaves out may end a line, and an empty set lets any of them end one.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? NoBreakAfter { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_Layout_LineBreakOptions_NoBreakBefore_" data-uid="Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore*"></a>
+
+  <h3 id="Egami_Fonts_Layout_LineBreakOptions_NoBreakBefore" data-uid="Egami.Fonts.Layout.LineBreakOptions.NoBreakBefore">
+  NoBreakBefore
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/LineBreakOptions.cs/#L41"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the wide characters that may not start a line, as Japanese kinsoku shori and Word's <code>noLineBreaksBefore</code> list
+them: <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, the default, for Unicode's and <a class="xref" href="Egami.Fonts.Layout.LineBreakOptions.html#Egami_Fonts_Layout_LineBreakOptions_Strictness">Strictness</a>'s rules. With a set given, it
+replaces those rules for wide, fullwidth and halfwidth characters: closing punctuation, small kana and other characters
+it leaves out may start a line, and an empty set lets any of them start one.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? NoBreakBefore { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_Layout_LineBreakOptions_NoBreakBefore_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Characters that are not East Asian wide, fullwidth or halfwidth keep Unicode's rules.</p>
+</div>
+
+
+
+
   <a id="Egami_Fonts_Layout_LineBreakOptions_OverflowWrap_" data-uid="Egami.Fonts.Layout.LineBreakOptions.OverflowWrap*"></a>
 
   <h3 id="Egami_Fonts_Layout_LineBreakOptions_OverflowWrap" data-uid="Egami.Fonts.Layout.LineBreakOptions.OverflowWrap">

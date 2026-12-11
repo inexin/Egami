@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Enum TextSpacingTrim | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Enum TextSpacingTrim | Egami ">
+      
+      <meta name="description" content="Where fullwidth punctuation is set half-width (CSS Text 4 text-spacing-trim). Opening punctuation loses the blank before its mark and closing punctuation the blank after it.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_Layout_TextSpacingTrim.md&amp;value=---%0Auid%3A%20Egami.Fonts.Layout.TextSpacingTrim%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.Layout.TextSpacingTrim">
+
+
+
+
+  <h1 id="Egami_Fonts_Layout_TextSpacingTrim" data-uid="Egami.Fonts.Layout.TextSpacingTrim" class="text-break">
+Enum TextSpacingTrim  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L414"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.Layout.html">Layout</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Where fullwidth punctuation is set half-width (CSS Text 4 <code>text-spacing-trim</code>). Opening punctuation loses the blank
+before its mark and closing punctuation the blank after it.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">[Flags]
+public enum TextSpacingTrim</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+  <h2 id="fields">Fields
+</h2>
+  <dl class="parameters">
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_AllowEnd"><code>AllowEnd = 16</code></dt>
+  
+  <dd><p>Closing punctuation at a line's end is trimmed when the line does not fit otherwise (<code>allow-end</code>).</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_Normal"><code>Normal = TrimAdjacent | AllowEnd</code></dt>
+  
+  <dd><p>CSS's initial value, <code>normal</code>: <a class="xref" href="Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimAdjacent">TrimAdjacent</a> and <a class="xref" href="Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_AllowEnd">AllowEnd</a>.</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_SpaceAll"><code>SpaceAll = 0</code></dt>
+  
+  <dd><p>Every mark keeps its full width (<code>space-all</code>).</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_SpaceFirst"><code>SpaceFirst = 2</code></dt>
+  
+  <dd><p>Opening punctuation at a line's start is trimmed, except on the paragraph's first line (<code>space-first</code>).</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_TrimAdjacent"><code>TrimAdjacent = 4</code></dt>
+  
+  <dd><p>Punctuation next to more punctuation is trimmed as CSS collapses it: an opening mark after an opening mark,
+middle dot, ideographic space or closing mark, and a closing mark before a closing mark, middle dot or ideographic space
+(<code>trim-adjacent</code>).</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_TrimAll"><code>TrimAll = 32</code></dt>
+  
+  <dd><p>Every fullwidth opening and closing mark is trimmed, wherever it is (<code>trim-all</code>).</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_TrimBoth"><code>TrimBoth = TrimStart | TrimEnd</code></dt>
+  
+  <dd><p>Trims at both ends of each line (<code>trim-both</code>): <a class="xref" href="Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimStart">TrimStart</a> and <a class="xref" href="Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_TrimEnd">TrimEnd</a>.</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_TrimEnd"><code>TrimEnd = 8</code></dt>
+  
+  <dd><p>Closing punctuation at a line's end is trimmed (<code>trim-end</code>).</p>
+</dd>
+    <dt id="Egami_Fonts_Layout_TextSpacingTrim_TrimStart"><code>TrimStart = 1</code></dt>
+  
+  <dd><p>Opening punctuation at a line's start is trimmed (<code>trim-start</code>).</p>
+</dd>
+  </dl>
+
+  <h2 id="Egami_Fonts_Layout_TextSpacingTrim_examples">Examples</h2>
+  <pre><code class="lang-csharp">// Japanese set as a word processor sets it: custom kinsoku lists, stops that hang past a justified line's end,
+// brackets trimmed where they meet, a quarter em between kanji and Latin, and every character on a 10.5-point grid.
+ParagraphStyle style = new()
+{
+    DefaultStyle = new TextStyle { FontFamilies = [family], Size = 10.5f, Language = "ja" },
+    Align = TextAlign.Justify,
+    LineBreaking = new LineBreakOptions
+    {
+        NoBreakBefore = "!%),.:;?]}\u00A2\u00B0\u2019\u201D\u2030\u2032\u2033\u2103\u3001\u3002\u3005\u3009\u300B\u300D\u300F\u3011\u3015\u309B\u309C\u309D\u309E\u30FB\u30FD\u30FE\uFF01\uFF05\uFF09\uFF0C\uFF0E\uFF1A\uFF1B\uFF1F\uFF3D\uFF5D",
+        NoBreakAfter = "$([\\{\u00A3\u00A5\u2018\u201C\u3008\u300A\u300C\u300E\u3010\u3014\uFF04\uFF08\uFF3B\uFF5B\uFFE1\uFFE5",
+    },
+    HangingPunctuation = HangingPunctuation.AllowEnd,
+    HangingCharacters = "\u3001\u3002\uFF0C\uFF0E\u300D",
+    SpacingTrim = TextSpacingTrim.TrimAdjacent,
+    Autospace = TextAutospace.Normal,
+    AutospaceSize = 0.25f,
+    CharacterStep = 10.5f,
+};
+TextLayout layout = Paragraph.Create("\u300C\u56FD\u9593\u300D\u300C\u53CB\u597D\u300D\u306E\u767A\u5C55\u3092 Egami 2026 \u3067\u4FC3\u9032\u3059\u308B\u3002", style).Layout(105);</code></pre>
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L414" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

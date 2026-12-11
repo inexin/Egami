@@ -4949,6 +4949,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Layout.HangingPunctuation.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Layout.HangingPunctuation.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Layout.HangingPunctuation",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Layout.HangingPunctuation.yml\" sourcestartlinenumber=\"1\">Whether punctuation may hang past a line's end (CSS <code>hanging-punctuation</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.Layout.HyphenationDictionaries.yml",
       "output": {
         ".html": {
@@ -5509,6 +5523,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Layout.TextAutospace.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Layout.TextAutospace.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Layout.TextAutospace",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Layout.TextAutospace.yml\" sourcestartlinenumber=\"1\">Where space goes between ideographs and other scripts (CSS Text 4 <code>text-autospace</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.Layout.TextCombine.yml",
       "output": {
         ".html": {
@@ -5688,6 +5716,20 @@
       "IsMRef": true,
       "Title": "Egami.Fonts.Layout.TextShadow",
       "Summary": "<p sourcefile=\"api/Egami.Fonts.Layout.TextShadow.yml\" sourcestartlinenumber=\"1\">A shadow under text: the glyphs and decorations again, moved and blurred (CSS <code>text-shadow</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Layout.TextSpacingTrim.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Layout.TextSpacingTrim.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Layout.TextSpacingTrim",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Layout.TextSpacingTrim.yml\" sourcestartlinenumber=\"1\">Where fullwidth punctuation is set half-width (CSS Text 4 <code>text-spacing-trim</code>). Opening punctuation loses the blank\nbefore its mark and closing punctuation the blank after it.</p>\n"
     },
     {
       "type": "ManagedReference",

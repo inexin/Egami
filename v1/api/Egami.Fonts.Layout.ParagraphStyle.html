@@ -192,7 +192,7 @@ Paragraph paragraph = Paragraph.Create(text, style);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Align" data-uid="Egami.Fonts.Layout.ParagraphStyle.Align">
   Align
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L35"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how lines align in the layout width.</p>
@@ -224,7 +224,7 @@ Paragraph paragraph = Paragraph.Create(text, style);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_AlignLast" data-uid="Egami.Fonts.Layout.ParagraphStyle.AlignLast">
   AlignLast
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how the last line, and lines before a hard break, align (see <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_JustifyLineBreaks">JustifyLineBreaks</a> for the
@@ -253,11 +253,125 @@ lines before a hard break of a justified paragraph).</p>
 
 
 
+  <a id="Egami_Fonts_Layout_ParagraphStyle_Autospace_" data-uid="Egami.Fonts.Layout.ParagraphStyle.Autospace*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_Autospace" data-uid="Egami.Fonts.Layout.ParagraphStyle.Autospace">
+  Autospace
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L211"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets where space goes between ideographs (Han and kana) and Latin letters or digits (CSS Text 4 <code>text-autospace</code>).
+The default, <a class="xref" href="Egami.Fonts.Layout.TextAutospace.html#Egami_Fonts_Layout_TextAutospace_None">None</a>, adds none. The space is <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_AutospaceSize">AutospaceSize</a> em of the larger of the
+two characters; a line that ends between them drops it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TextAutospace Autospace { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.Layout.TextAutospace.html">TextAutospace</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_Layout_ParagraphStyle_AutospaceSize_" data-uid="Egami.Fonts.Layout.ParagraphStyle.AutospaceSize*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_AutospaceSize" data-uid="Egami.Fonts.Layout.ParagraphStyle.AutospaceSize">
+  AutospaceSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L218"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the space <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_Autospace">Autospace</a> adds, in em; the default is CSS's 0.125 (an eighth of an em), word processors use
+0.25.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float AutospaceSize { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is negative or not finite.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_Layout_ParagraphStyle_CharacterStep_" data-uid="Egami.Fonts.Layout.ParagraphStyle.CharacterStep*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_CharacterStep" data-uid="Egami.Fonts.Layout.ParagraphStyle.CharacterStep">
+  CharacterStep
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L231"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the unit every East Asian character's width is rounded up to a whole multiple of, in canvas units, or null to leave
+widths as they are (a word processor's character grid, the inline counterpart of <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_LineHeightStep">LineHeightStep</a>). Each
+wide, fullwidth or halfwidth character takes whole steps, and each run of other characters between them takes whole
+steps as a whole; the extra space goes half before and half after, so text sits centred in its cells.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float? CharacterStep { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is 0, negative or not finite.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Fonts_Layout_ParagraphStyle_Default_" data-uid="Egami.Fonts.Layout.ParagraphStyle.Default*"></a>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Default" data-uid="Egami.Fonts.Layout.ParagraphStyle.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default paragraph style.</p>
@@ -289,7 +403,7 @@ lines before a hard break of a justified paragraph).</p>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_DefaultStyle" data-uid="Egami.Fonts.Layout.ParagraphStyle.DefaultStyle">
   DefaultStyle
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L28"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L31"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the text style spans inherit unset fields from; its <a class="xref" href="Egami.Fonts.Layout.TextStyle.html#Egami_Fonts_Layout_TextStyle_FontFamilies">FontFamilies</a> must be set when a
@@ -322,7 +436,7 @@ span's are not.</p>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Direction" data-uid="Egami.Fonts.Layout.ParagraphStyle.Direction">
   Direction
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the paragraph direction; <a class="xref" href="Egami.Fonts.Unicode.TextDirection.html#Egami_Fonts_Unicode_TextDirection_Auto">Auto</a> takes each paragraph's from its first strong
@@ -355,7 +469,7 @@ character (UAX #9 rules P2 and P3).</p>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Ellipsis" data-uid="Egami.Fonts.Layout.ParagraphStyle.Ellipsis">
   Ellipsis
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L143"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the text that ends the last line when <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_MaxLines">MaxLines</a> or <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_MaxHeight">MaxHeight</a> cuts text: U+2026,
@@ -388,7 +502,7 @@ a custom string, or null to cut without one.</p>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_EllipsisPosition" data-uid="Egami.Fonts.Layout.ParagraphStyle.EllipsisPosition">
   EllipsisPosition
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L148"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L151"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets where the ellipsis cuts the last kept line: at its end (the default), at its start, in its middle, or before a
@@ -439,7 +553,7 @@ TextLayout middle = Paragraph.Create("Annual report for the board, final version
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Fallback" data-uid="Egami.Fonts.Layout.ParagraphStyle.Fallback">
   Fallback
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L205"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L284"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the families and resolver tried after a style's own families.</p>
@@ -467,11 +581,78 @@ TextLayout middle = Paragraph.Create("Annual report for the board, final version
 
 
 
+  <a id="Egami_Fonts_Layout_ParagraphStyle_HangingCharacters_" data-uid="Egami.Fonts.Layout.ParagraphStyle.HangingCharacters*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_HangingCharacters" data-uid="Egami.Fonts.Layout.ParagraphStyle.HangingCharacters">
+  HangingCharacters
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L197"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the characters that hang under <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_HangingPunctuation">HangingPunctuation</a>, or null, the default, for the stops and commas CSS
+Text 3 lists: U+002C, U+002E, U+060C, U+06D4, U+3001, U+3002, U+FF0C, U+FF0E, U+FE50, U+FE51, U+FE52, U+FF61 and U+FF64.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? HangingCharacters { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_Layout_ParagraphStyle_HangingPunctuation_" data-uid="Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_HangingPunctuation" data-uid="Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation">
+  HangingPunctuation
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L191"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether a stop or comma at a line's end may hang past it (CSS <code>hanging-punctuation</code>):
+<a class="xref" href="Egami.Fonts.Layout.HangingPunctuation.html#Egami_Fonts_Layout_HangingPunctuation_None">None</a>, the default, keeps it inside the line. A hanging mark is left out of the line's
+width when the line is aligned or justified.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public HangingPunctuation HangingPunctuation { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.Layout.HangingPunctuation.html">HangingPunctuation</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Fonts_Layout_ParagraphStyle_Hyphen_" data-uid="Egami.Fonts.Layout.ParagraphStyle.Hyphen*"></a>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Hyphen" data-uid="Egami.Fonts.Layout.ParagraphStyle.Hyphen">
   Hyphen
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L124"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the text drawn where a line ends at a soft hyphen or an automatic hyphenation point: U+2010 (U+002D when the
@@ -504,7 +685,7 @@ font has none), a custom string, or null for none.</p>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Hyphenation" data-uid="Egami.Fonts.Layout.ParagraphStyle.Hyphenation">
   Hyphenation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L136"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L139"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the dictionaries and limits <a class="xref" href="Egami.Fonts.Layout.Hyphens.html#Egami_Fonts_Layout_Hyphens_Auto">Auto</a> uses; without them it hyphenates only at soft
@@ -557,7 +738,7 @@ TextLayout layout = Paragraph.Create(
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Hyphens" data-uid="Egami.Fonts.Layout.ParagraphStyle.Hyphens">
   Hyphens
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L128"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L131"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether words break with hyphens at line ends: only at soft hyphens (the default), never, or also where
@@ -609,7 +790,7 @@ TextLayout layout = Paragraph.Create(
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Justify" data-uid="Egami.Fonts.Layout.ParagraphStyle.Justify">
   Justify
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L46"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how justified lines stretch. On a line with tabs, only the opportunities after its last tab stretch (or
@@ -642,7 +823,7 @@ shrink), so text after each tab stays on its tab stop.</p>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_JustifyLineBreaks" data-uid="Egami.Fonts.Layout.ParagraphStyle.JustifyLineBreaks">
   JustifyLineBreaks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L88"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether, in a justified paragraph, a line that ends in a hard break other than U+2029 PARAGRAPH SEPARATOR (LF, CR,
@@ -695,7 +876,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Kashida" data-uid="Egami.Fonts.Layout.ParagraphStyle.Kashida">
   Kashida
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L49"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how far <a class="xref" href="Egami.Fonts.Layout.TextJustify.html#Egami_Fonts_Layout_TextJustify_Kashida">Kashida</a> lengthens words before word spaces take the rest.</p>
@@ -727,7 +908,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_LineBreaking" data-uid="Egami.Fonts.Layout.ParagraphStyle.LineBreaking">
   LineBreaking
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L101"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets where lines may break.</p>
@@ -759,7 +940,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_LineFill" data-uid="Egami.Fonts.Layout.ParagraphStyle.LineFill">
   LineFill
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L114"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how lines are filled.</p>
@@ -791,7 +972,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_LineHeightStep" data-uid="Egami.Fonts.Layout.ParagraphStyle.LineHeightStep">
   LineHeightStep
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L177"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the unit every line box's height is rounded up to a whole multiple of, in canvas units, or null to leave heights
@@ -833,7 +1014,7 @@ edge is trimmed from the stepped line). In vertical writing it rounds the line's
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_MaxHeight" data-uid="Egami.Fonts.Layout.ParagraphStyle.MaxHeight">
   MaxHeight
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L160"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L163"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the height the lines must fit in, in canvas units, or null for no limit.</p>
@@ -871,7 +1052,7 @@ edge is trimmed from the stepped line). In vertical writing it rounds the line's
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_MaxLines" data-uid="Egami.Fonts.Layout.ParagraphStyle.MaxLines">
   MaxLines
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L152"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L155"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most lines laid out, or null for no limit.</p>
@@ -909,7 +1090,7 @@ edge is trimmed from the stepped line). In vertical writing it rounds the line's
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_OptimalLines" data-uid="Egami.Fonts.Layout.ParagraphStyle.OptimalLines">
   OptimalLines
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L117"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L120"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the penalties and tolerances <a class="xref" href="Egami.Fonts.Layout.LineFill.html#Egami_Fonts_Layout_LineFill_Optimal">Optimal</a> weighs, or null for the defaults.</p>
@@ -952,11 +1133,91 @@ TextLayout layout = Paragraph.Create(text, style).Layout(160);</code></pre>
 
 
 
+  <a id="Egami_Fonts_Layout_ParagraphStyle_PunctuationShrink_" data-uid="Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_PunctuationShrink" data-uid="Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink">
+  PunctuationShrink
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L249"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the share of each fullwidth punctuation mark's advance that may be taken from its blank side so a justified line
+fits more text, from 0 to 0.5; 0, the default, takes none (JLREQ's reduction of punctuation spacing, which word
+processors call punctuation compression). The marks are CSS Text 4's fullwidth opening and closing punctuation and the
+middle dots: an opening mark gives up space before it, a closing mark after it and a middle dot half of each. A line too
+wide for its width still fits when its punctuation, together with any word spaces <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SpaceShrink">SpaceShrink</a> lets shrink,
+can give up the overflow, and is drawn with each mark cut by the same part of what it can give. It applies to the lines
+<a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SpaceShrink">SpaceShrink</a> would shrink, except with <a class="xref" href="Egami.Fonts.Layout.LineFill.html#Egami_Fonts_Layout_LineFill_Optimal">Optimal</a>; an opening mark that starts a line
+and a mark that hangs or is trimmed at a line's end keep their widths, and space <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_SpacingTrim">SpacingTrim</a> already took
+counts against what a mark can give.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float PunctuationShrink { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is less than 0, more than 0.5 or not a number.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_Layout_ParagraphStyle_PunctuationShrinkCharacters_" data-uid="Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_PunctuationShrinkCharacters" data-uid="Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters">
+  PunctuationShrinkCharacters
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L260"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the marks <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_PunctuationShrink">PunctuationShrink</a> compresses, or null (the default) for all of them: Word, for one, compresses
+only the ideographic and fullwidth commas and full stops. A mark in the set must still be fullwidth punctuation or a
+middle dot, and gives up space on the side it would anyway.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? PunctuationShrinkCharacters { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Fonts_Layout_ParagraphStyle_Ruby_" data-uid="Egami.Fonts.Layout.ParagraphStyle.Ruby*"></a>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Ruby" data-uid="Egami.Fonts.Layout.ParagraphStyle.Ruby">
   Ruby
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L212"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L291"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how the rich text's <a class="xref" href="Egami.Fonts.Layout.RichText.html#Egami_Fonts_Layout_RichText_Ruby">Ruby</a> annotations lay out.</p>
@@ -1024,7 +1285,7 @@ RubyAnnotation under = new(0, 2, "kokusai")
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_SentenceAbbreviations" data-uid="Egami.Fonts.Layout.ParagraphStyle.SentenceAbbreviations">
   SentenceAbbreviations
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L108"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L111"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the abbreviations that do not end a sentence for <a class="xref" href="Egami.Fonts.Layout.TextLayout.html#Egami_Fonts_Layout_TextLayout_GetSentenceBoundary_System_Int32_">GetSentenceBoundary(int)</a> and the sentence caret
@@ -1070,7 +1331,7 @@ TextPosition back = layout.MoveCaret(next, CaretMove.PreviousSentence);         
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_SpaceShrink" data-uid="Egami.Fonts.Layout.ParagraphStyle.SpaceShrink">
   SpaceShrink
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L68"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how far word spaces on justified lines may shrink to fit more on a line, as a share of their width: from 0 (the
@@ -1124,11 +1385,45 @@ TextLayout layout = Paragraph.Create(text, style).Layout(200);</code></pre>
 
 
 
+  <a id="Egami_Fonts_Layout_ParagraphStyle_SpacingTrim_" data-uid="Egami.Fonts.Layout.ParagraphStyle.SpacingTrim*"></a>
+
+  <h3 id="Egami_Fonts_Layout_ParagraphStyle_SpacingTrim" data-uid="Egami.Fonts.Layout.ParagraphStyle.SpacingTrim">
+  SpacingTrim
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L204"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets where fullwidth opening and closing punctuation loses the blank half of its glyph (CSS Text 4
+<code>text-spacing-trim</code>). The default, <a class="xref" href="Egami.Fonts.Layout.TextSpacingTrim.html#Egami_Fonts_Layout_TextSpacingTrim_SpaceAll">SpaceAll</a>, trims nothing. Only punctuation whose
+glyph is at least 0.9 em wide is trimmed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TextSpacingTrim SpacingTrim { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.Layout.TextSpacingTrim.html">TextSpacingTrim</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Fonts_Layout_ParagraphStyle_StretchNoBreakSpaces_" data-uid="Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces*"></a>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_StretchNoBreakSpaces" data-uid="Egami.Fonts.Layout.ParagraphStyle.StretchNoBreakSpaces">
   StretchNoBreakSpaces
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the no-break space U+00A0 stretches on justified lines, as CSS makes it a word separator: true, the default.
@@ -1175,7 +1470,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_Strut" data-uid="Egami.Fonts.Layout.ParagraphStyle.Strut">
   Strut
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L167"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L170"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the minimum (or, with <a class="xref" href="Egami.Fonts.Layout.Strut.html#Egami_Fonts_Layout_Strut_Force">Force</a>, exact) line box every line has.</p>
@@ -1207,7 +1502,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TabSize" data-uid="Egami.Fonts.Layout.ParagraphStyle.TabSize">
   TabSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L189"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L268"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the distance between default tab stops, in spaces of the default font.</p>
@@ -1245,7 +1540,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TabStops" data-uid="Egami.Fonts.Layout.ParagraphStyle.TabStops">
   TabStops
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L196"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L275"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets explicit tab stops; past the last one, tabs fall back to <a class="xref" href="Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_TabSize">TabSize</a>.</p>
@@ -1277,7 +1572,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TextOrientation" data-uid="Egami.Fonts.Layout.ParagraphStyle.TextOrientation">
   TextOrientation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L202"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L281"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how characters stand in vertical lines.</p>
@@ -1309,7 +1604,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_TrimEdges" data-uid="Egami.Fonts.Layout.ParagraphStyle.TrimEdges">
   TrimEdges
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L185"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L264"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the first line's space above its ascent and the last line's below its descent are dropped
@@ -1342,7 +1637,7 @@ TextLayout layout = Paragraph.Create(text, style).Layout(300);</code></pre>
 
   <h3 id="Egami_Fonts_Layout_ParagraphStyle_WritingMode" data-uid="Egami.Fonts.Layout.ParagraphStyle.WritingMode">
   WritingMode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L199"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Layout/ParagraphStyle.cs/#L278"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether lines run horizontally or vertically.</p>

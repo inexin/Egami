@@ -243,8 +243,10 @@ photo.Apply(ops =&gt; ops.Inpaint(new Mask(scratch), new InpaintOptions { Radius
 <p><code>InpaintMethod.Patch</code> is Criminisi, Pérez and Toyama's exemplar-based method (2004), for wider holes: removing a person, a
 sign or a logo. The hole fills from its edge inward, one patch of <code>PatchSize</code> pixels square at a time, the edge pixel first where
 a strong line meets the hole and where more of the patch is known, and each patch copies the unknown part from the wholly known
-patch whose known part matches it best. Texture repeats and lines carry on into the hole, where the fast method would smooth them
-away. The search runs coarse to fine: on a small copy of the picture it compares every patch (or those within <code>SearchRadius</code>),
+patch whose known part matches it best. The match also weighs what it would copy against a smooth guess at the hole and, a
+little, how far away it lies, so a fragment from elsewhere in the picture (a balloon in the sky, a face in the leaves) does not
+end up in the hole just because its edge happens to fit. Texture repeats and lines carry on into the hole, where the fast method
+would smooth them away. The search runs coarse to fine: on a small copy of the picture it compares every patch (or those within <code>SearchRadius</code>),
 and on each larger copy only a few pixels around the match found on the smaller one, so a 1 % hole in a 12 MP photo fills in
 well under a second. A larger patch keeps bigger structures together; a smaller one follows detail. Where no patch of the
 picture is wholly known, the fast method fills instead.</p>

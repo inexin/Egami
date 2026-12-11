@@ -123,6 +123,10 @@ U+30A0. <code>Loose</code> also lets iteration marks, centred punctuation, wide 
 break in Chinese and Japanese. <code>Strict</code> is UAX #14's own rules, which pass Unicode's LineBreakTest.txt in full. <code>Anywhere</code>
 breaks between any two grapheme clusters.</li>
 <li><code>OverflowWrap</code> says whether a piece too wide for its line may break between grapheme clusters; line filling uses it.</li>
+<li><code>NoBreakBefore</code> and <code>NoBreakAfter</code> replace those rules for East Asian wide, fullwidth and halfwidth characters with lists
+of your own, as Japanese kinsoku shori and word processors set them: a character in <code>NoBreakBefore</code> never starts a line and
+one in <code>NoBreakAfter</code> never ends one, and a wide character the list leaves out breaks like an ideograph. An empty list
+turns the rule off. Other characters keep Unicode's rules.</li>
 </ul>
 <p>Thai, Lao, Khmer and Myanmar leave no spaces between words, so inside a run of their letters a line also breaks where a word
 dictionary finds a word end, as browsers break them (see Word dictionaries below). An object replacement character (U+FFFC,
@@ -995,7 +999,46 @@ TextLayout layout = Paragraph.Create(text, style).Layout(200);
 </code></pre>
 <p>With <code>SpaceShrink</code>, a line that would overflow by a little shrinks its word spaces and keeps the next word, so justified text
 takes fewer lines and its spaces vary less between loose and tight lines.</p>
-<h3 id="lines-on-a-document-grid">Lines on a document grid</h3>
+<h3 id="east-asian-spacing">East Asian spacing</h3>
+<p><code>ParagraphStyle</code> sets the spacing Chinese and Japanese typography adjusts, after CSS Text 4. All of it is off by default.</p>
+<ul>
+<li><code>HangingPunctuation</code> lets a stop or comma at a line's end hang past it (<code>hanging-punctuation</code>): <code>AllowEnd</code> when the line
+does not fit otherwise, <code>ForceEnd</code> always. A hanging mark is left out of the line's width, so alignment and justification
+ignore it. <code>HangingCharacters</code> replaces CSS's stops and commas with your own set.</li>
+<li><code>SpacingTrim</code> takes the blank half off fullwidth brackets and punctuation (<code>text-spacing-trim</code>): <code>TrimAdjacent</code> where
+punctuation meets punctuation, <code>TrimStart</code> (or <code>SpaceFirst</code>, which spares the paragraph's first line) at a line's start,
+<code>TrimEnd</code> at its end, <code>AllowEnd</code> at its end when the line does not fit otherwise, and <code>TrimAll</code> everywhere. Only marks whose
+glyphs are at least 0.9 em wide are trimmed.</li>
+<li><code>Autospace</code> puts <code>AutospaceSize</code> em (CSS's eighth of an em by default) between ideographs and Latin letters or digits
+(<code>text-autospace</code>); a line that ends between them drops it.</li>
+<li><code>CharacterStep</code> rounds each wide character's width, and each run of other characters as a whole, up to whole steps, the
+extra half before and half after, as a word processor's character grid does; it is the inline counterpart of
+<code>LineHeightStep</code>.</li>
+<li><code>PunctuationShrink</code> lets a justified line fit more text by taking up to half of each fullwidth bracket, stop, comma and
+middle dot from its blank side (JLREQ's reduction of punctuation spacing, Word's punctuation compression). A line that
+overflows its width fits when its punctuation, with any word spaces <code>SpaceShrink</code> lets shrink, can give up the overflow.
+<code>PunctuationShrinkCharacters</code> limits it to a set of marks (Word compresses only the ideographic commas and full stops).</li>
+</ul>
+<pre><code class="lang-csharp">// Japanese set as a word processor sets it: custom kinsoku lists, stops that hang past a justified line's end,
+// brackets trimmed where they meet, a quarter em between kanji and Latin, and every character on a 10.5-point grid.
+ParagraphStyle style = new()
+{
+    DefaultStyle = new TextStyle { FontFamilies = [family], Size = 10.5f, Language = &quot;ja&quot; },
+    Align = TextAlign.Justify,
+    LineBreaking = new LineBreakOptions
+    {
+        NoBreakBefore = &quot;!%),.:;?]}\u00A2\u00B0\u2019\u201D\u2030\u2032\u2033\u2103\u3001\u3002\u3005\u3009\u300B\u300D\u300F\u3011\u3015\u309B\u309C\u309D\u309E\u30FB\u30FD\u30FE\uFF01\uFF05\uFF09\uFF0C\uFF0E\uFF1A\uFF1B\uFF1F\uFF3D\uFF5D&quot;,
+        NoBreakAfter = &quot;$([\\{\u00A3\u00A5\u2018\u201C\u3008\u300A\u300C\u300E\u3010\u3014\uFF04\uFF08\uFF3B\uFF5B\uFFE1\uFFE5&quot;,
+    },
+    HangingPunctuation = HangingPunctuation.AllowEnd,
+    HangingCharacters = &quot;\u3001\u3002\uFF0C\uFF0E\u300D&quot;,
+    SpacingTrim = TextSpacingTrim.TrimAdjacent,
+    Autospace = TextAutospace.Normal,
+    AutospaceSize = 0.25f,
+    CharacterStep = 10.5f,
+};
+TextLayout layout = Paragraph.Create(&quot;\u300C\u56FD\u9593\u300D\u300C\u53CB\u597D\u300D\u306E\u767A\u5C55\u3092 Egami 2026 \u3067\u4FC3\u9032\u3059\u308B\u3002&quot;, style).Layout(105);
+</code></pre><h3 id="lines-on-a-document-grid">Lines on a document grid</h3>
 <pre><code class="lang-csharp">// Lines on an 18-point grid, as a word processor's document grid places them: each line box is rounded up to whole
 // rows, its text centred in them; the underline leaves out the spaces at the line's end.
 TextStyle body = new()
