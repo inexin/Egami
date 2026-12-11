@@ -1,5 +1,5 @@
 Description:
-  Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.
+  Show what images are: format, size, frames, pixel layout, orientation, where a map image lies, whether a TIFF is cloud optimized and its overviews; with --all, their metadata. Pixels are not decoded.
 
 Usage:
   egami info <inputs>... [options]
@@ -13,6 +13,7 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   -a, --all                            Also read the metadata: color profile, EXIF, XMP, IPTC, text, resolution.
   --json                               Write JSON (schema 1, see the command reference) instead of text.
+  --check-cog                          Check that each file is a Cloud Optimized GeoTIFF, as GDAL's validator does, and list every error and warning; exits with 1 when one is not.
   -?, -h, --help                       Show help and usage information
   -v, --verbose                        Write information to standard error.
   -vv, --debug                         Write debugging detail to standard error.

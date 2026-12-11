@@ -29,7 +29,9 @@ file per processor and keeps going past a file that fails, reporting each one.
 - Every result is a JSON object with `exitCode` ([as in the shell](index.md#exit-codes-messages-and-limits)), `written` (the
   files written), `output` (the command's JSON, for commands with `--json`, or its text) and `messages` (warnings and errors).
   A usage mistake, a failed file or a safety limit marks the call as failed, so the assistant sees it and can try again;
-  `compare` finding a difference is a result, not a failure.
+  `compare` finding a difference is a result, not a failure, and so is `info` with `check_cog` finding a file that is not a
+  Cloud Optimized GeoTIFF (exit code 1, `cloudOptimized: false` and the problems in `cogErrors`).
+- `convert` and the other tools that write take `cog`: write a Cloud Optimized GeoTIFF, as `--cog` does.
 
 ## Prompts and resources
 

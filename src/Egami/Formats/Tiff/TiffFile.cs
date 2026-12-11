@@ -101,6 +101,12 @@ internal sealed class TiffSource : IDisposable
         return _input.ReadAt(offset, destination);
     }
 
+    /// <summary>Tells a remote stream which byte ranges are about to be read, so it fetches them together; see <see cref="EgamiInput.Prefetch"/>.</summary>
+    public void Prefetch(ReadOnlySpan<(long Offset, long Length)> ranges) => _input?.Prefetch(ranges);
+
+    /// <summary>Gets whether the file is read over a network, where <see cref="Prefetch"/> joins reads into fewer requests.</summary>
+    public bool Remote => _input?.Remote == true;
+
     /// <summary>
     /// Returns the bytes at <paramref name="offset"/> without copying when the file is in memory, cut at the end of the file;
     /// otherwise reads them into <paramref name="scratch"/>.

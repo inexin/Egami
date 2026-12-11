@@ -3,7 +3,7 @@
     {
       "name": "info",
       "title": "egami info",
-      "description": "Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.",
+      "description": "Show what images are: format, size, frames, pixel layout, orientation, where a map image lies, whether a TIFF is cloud optimized and its overviews; with --all, their metadata. Pixels are not decoded.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -21,6 +21,10 @@
           "all": {
             "type": "boolean",
             "description": "Also read the metadata: color profile, EXIF, XMP, IPTC, text, resolution."
+          },
+          "check_cog": {
+            "type": "boolean",
+            "description": "Check that each file is a Cloud Optimized GeoTIFF, as GDAL's validator does, and list every error and warning; exits with 1 when one is not."
           },
           "animate": {
             "type": "number",
@@ -107,6 +111,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -225,6 +233,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -368,6 +380,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -515,6 +531,10 @@
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
           },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
+          },
           "strip": {
             "type": "boolean",
             "description": "Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right."
@@ -637,6 +657,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -773,6 +797,10 @@
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
           },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
+          },
           "strip": {
             "type": "boolean",
             "description": "Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right."
@@ -899,6 +927,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -1117,6 +1149,10 @@
                 },
                 "strip": {
                   "description": "Leave out metadata.",
+                  "type": "boolean"
+                },
+                "cog": {
+                  "description": "Write a Cloud Optimized GeoTIFF (TIFF only): tiled, with overviews, in GDAL's COG layout.",
                   "type": "boolean"
                 },
                 "set": {
@@ -1574,6 +1610,10 @@
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
           },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
+          },
           "strip": {
             "type": "boolean",
             "description": "Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right."
@@ -1691,6 +1731,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -1814,6 +1858,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -1953,6 +2001,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",
@@ -2116,6 +2168,10 @@
           "denoise": {
             "type": "integer",
             "description": "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF)."
+          },
+          "cog": {
+            "type": "boolean",
+            "description": "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more)."
           },
           "strip": {
             "type": "boolean",

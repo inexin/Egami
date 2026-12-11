@@ -248,6 +248,11 @@ model bounds, the latitude and longitude of the corners when Egami converts the 
 GDAL item counts. `metadata show --json` adds every GeoKey and GDAL item. [Map images](../guides/map-images.md#from-the-command-line)
 has an example.
 
+A TIFF also has `cloudOptimized`, whether it is laid out as a Cloud Optimized GeoTIFF (COG), and `overviews`, the width and
+height of each reduced-resolution image after the full one. `info --check-cog` adds `cogErrors` and `cogWarnings` to every file,
+gives `cloudOptimized` to files that are not TIFF (as `false`), lists the problems in the text output, and exits with 1 when any
+file is not a COG; `convert --cog` writes one ([Map images](../guides/map-images.md#save-a-cloud-optimized-geotiff)).
+
 ## Text in images
 
 `ocr` reads the text of images through an OCR program you install, such as Tesseract, run once per image as

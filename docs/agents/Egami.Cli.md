@@ -9,7 +9,10 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 ## Commands
 
 - `info`: format, size, frames, color, where a map image (GeoTIFF) lies and (with `--all`) metadata. `--json` for scripts:
-  each file's `geo` has the CRS codes, `geoTransform` in GDAL's order, bounds and corner latitudes and longitudes.
+  each file's `geo` has the CRS codes, `geoTransform` in GDAL's order, bounds and corner latitudes and longitudes; a TIFF's
+  `cloudOptimized` and `overviews` say whether it is a Cloud Optimized GeoTIFF. `info --check-cog` lists each COG error and
+  warning and exits 1 when a file is not one; `convert --cog` writes one (`--set tiff.tile-size=256`,
+  `tiff.overview-filter`, `tiff.overview-count`, `tiff.parallel-compression=true` choose more).
 - `convert`, `resize`, `thumbnail`, `crop`, `rotate`, `flip`, `auto-orient`: one operation per command, on any number of files.
 - `run`: a chain of steps (`resize 800x + sharpen 0.5 + save out.webp`), or a JSON workflow file with `--workflow`.
 - `compare`, `stats`: differences and channel statistics; `compare` exits 1 when the images differ.
@@ -85,6 +88,13 @@ egami metadata show photo.jpg
 egami metadata strip photo.jpg -o clean.jpg
 egami convert logo.png -o logo-small.png --set png.compression-level=9
 egami compare logo.png logo-small.png
+```
+
+A Cloud Optimized GeoTIFF for a map server, and the check GDAL's validator makes:
+
+```sh
+egami convert dem.tif -o dem-cog.tif --cog --set tiff.compression=deflate --set tiff.predictor=floating-point
+egami info --check-cog dem-cog.tif
 ```
 
 Fonts for the web: WOFF2 of a whole font, a subset with only the characters of some pages (shaped as the full font shapes

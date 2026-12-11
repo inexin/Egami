@@ -22,6 +22,8 @@
       "estimatedBytes": 3072,
       "streams": true,
       "geo": null,
+      "cloudOptimized": false,
+      "overviews": [],
       "metadata": {
         "blocks": [
           "exif"

@@ -211,7 +211,7 @@ internal static class Workflow
 
                         foreach ((string key, string value) in save.Common)
                         {
-                            WriteValue(json, key == "strip-metadata" ? "strip" : key, value, key is "lossless" or "strip-metadata" ? "bool" : "int");
+                            WriteValue(json, key switch { "strip-metadata" => "strip", "cloud-optimized" => "cog", _ => key }, value, key is "lossless" or "strip-metadata" or "cloud-optimized" ? "bool" : "int");
                         }
 
                         if (save.Settings.Count > 0)
