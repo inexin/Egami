@@ -136,7 +136,7 @@ catch (CorruptDataException e)
 <tr>
 <td><code>MaxPixels</code></td>
 <td>268 million</td>
-<td>Decompression bombs: a tiny file that claims a huge image</td>
+<td>Decompression bombs: a tiny file that claims a huge image; counts the pixels a load decodes</td>
 </tr>
 <tr>
 <td><code>MaxTotalBytes</code></td>
@@ -156,7 +156,10 @@ catch (CorruptDataException e)
 </tbody>
 </table>
 <p>Every reader checks sizes from the header before it allocates pixel memory; a breached limit throws <code>LimitExceededException</code>
-with the limit's name, before any large allocation.</p>
+with the limit's name, before any large allocation. <code>MaxPixels</code> counts the pixels a load decodes: the whole image, but for a
+<code>Region</code> or <code>MinimumSize</code> read of a TIFF, which decodes only the tiles or strips the read touches (in the overview it reads),
+so a window of a huge Cloud Optimized GeoTIFF loads with the defaults. Formats that decode from the first pixel on (PNG, JPEG,
+QOI and the rest) check the whole size for any read. <code>Raster.Probe</code> of a TIFF checks only <code>MaxWidth</code> and <code>MaxHeight</code>.</p>
 <h2 id="damaged-files">Damaged files</h2>
 <p>By default readers are lenient: a truncated or damaged file returns the rows decoded so far, the rest transparent black (or
 black), and lists what happened in <code>Metadata.Warnings</code>, each with a stable id; a <a href="../diagnostics.html">diagnostics</a> handler gets the

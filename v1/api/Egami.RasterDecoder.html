@@ -184,7 +184,7 @@ rows or is decoded into a buffer first, and <a class="xref" href="Egami.Formats.
 
   <h3 id="Egami_RasterDecoder_CurrentFrame" data-uid="Egami.RasterDecoder.CurrentFrame">
   CurrentFrame
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L214"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L216"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the metadata of the frame being read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> after the last frame (or while an incremental decode waits for it).</p>
@@ -216,7 +216,7 @@ rows or is decoded into a buffer first, and <a class="xref" href="Egami.Formats.
 
   <h3 id="Egami_RasterDecoder_HeaderRead" data-uid="Egami.RasterDecoder.HeaderRead">
   HeaderRead
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L127"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the header has been read, so <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Info">Info</a> and <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Metadata">Metadata</a> can be used. Always true unless the decode is incremental.</p>
@@ -248,7 +248,7 @@ rows or is decoded into a buffer first, and <a class="xref" href="Egami.Formats.
 
   <h3 id="Egami_RasterDecoder_Info" data-uid="Egami.RasterDecoder.Info">
   Info
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L124"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L126"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what the decoder produces: the size after <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Region">Region</a> and <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_MinimumSize">MinimumSize</a>,
@@ -287,7 +287,7 @@ the natural pixel layout, the frame count when known, and how rows are produced.
 
   <h3 id="Egami_RasterDecoder_IsMetadataComplete" data-uid="Egami.RasterDecoder.IsMetadataComplete">
   IsMetadataComplete
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L211"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L213"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Metadata">Metadata</a> holds everything the file has. PNG and GIF may put text, EXIF and comments after the
@@ -320,7 +320,7 @@ image data, which arrive once the last frame has been read.</p>
 
   <h3 id="Egami_RasterDecoder_Metadata" data-uid="Egami.RasterDecoder.Metadata">
   Metadata
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L156"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L158"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the metadata read so far; see <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_IsMetadataComplete">IsMetadataComplete</a>. When the region or reduction changes the size, the
@@ -359,7 +359,7 @@ EXIF dimensions and the geo-reference follow it and the EXIF thumbnail is droppe
 
   <h3 id="Egami_RasterDecoder_Status" data-uid="Egami.RasterDecoder.Status">
   Status
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L133"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L135"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets where the decode stands: rows can be read, it needs more bytes (incremental decodes only), the current frame has been
@@ -396,7 +396,7 @@ read, or every frame has.</p>
 
   <h3 id="Egami_RasterDecoder_Append_System_ReadOnlySpan_System_Byte__" data-uid="Egami.RasterDecoder.Append(System.ReadOnlySpan{System.Byte})">
   Append(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L712"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L714"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gives an incremental decode the next bytes of the file, and reads the header once it has all arrived.</p>
@@ -447,7 +447,7 @@ read, or every frame has.</p>
 
   <h3 id="Egami_RasterDecoder_Dispose" data-uid="Egami.RasterDecoder.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L1054"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L1056"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the source's buffers and closes the file when the decoder opened it.</p>
@@ -474,7 +474,7 @@ read, or every frame has.</p>
 
   <h3 id="Egami_RasterDecoder_EndOfInput" data-uid="Egami.RasterDecoder.EndOfInput">
   EndOfInput()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L752"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L754"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Says the last byte has been appended: from now on, missing bytes are the end of the file, as in a normal read.</p>
@@ -516,7 +516,7 @@ read, or every frame has.</p>
 
   <h3 id="Egami_RasterDecoder_NextFrame" data-uid="Egami.RasterDecoder.NextFrame">
   NextFrame()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L865"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L867"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves to the next frame, leaving any rows of the current one unread.</p>
@@ -555,7 +555,7 @@ read, or every frame has.</p>
 
   <h3 id="Egami_RasterDecoder_NextFrameAsync_System_Threading_CancellationToken_" data-uid="Egami.RasterDecoder.NextFrameAsync(System.Threading.CancellationToken)">
   NextFrameAsync(CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L499"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L501"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves to the next frame, reading the stream asynchronously as far as it needs. See <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_NextFrame">NextFrame()</a>.</p>
@@ -614,7 +614,7 @@ while ((rows = await decoder.ReadRowsAsync(band, TestContext.Current.Cancellatio
 
   <h3 id="Egami_RasterDecoder_Open_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.RasterDecoder.Open(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Open(Stream, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L238"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L240"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens an image from a stream: detects the format and reads the header. The stream is read from its current position and
@@ -695,7 +695,7 @@ while ((rows = decoder.ReadRows(band)) &gt; 0)
 
   <h3 id="Egami_RasterDecoder_Open_System_IO_Stream_Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.RasterDecoder.Open(System.IO.Stream,Egami.Formats.FormatInfo,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Open(Stream, FormatInfo, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L312"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L314"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens an image of a known format from a stream without detecting it, for data that has no signature of its own. See
@@ -768,7 +768,7 @@ RasterInfo info = Raster.Probe(data, TgaFormat.Info);</code></pre>
 
   <h3 id="Egami_RasterDecoder_Open_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.RasterDecoder.Open(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Open(ReadOnlyMemory&lt;byte&gt;, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L289"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L291"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens an image from bytes in memory. See <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Open_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Open(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
@@ -845,7 +845,7 @@ while ((rows = decoder.ReadRows(band)) &gt; 0)
 
   <h3 id="Egami_RasterDecoder_Open_System_ReadOnlyMemory_System_Byte__Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.RasterDecoder.Open(System.ReadOnlyMemory{System.Byte},Egami.Formats.FormatInfo,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Open(ReadOnlyMemory&lt;byte&gt;, FormatInfo, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L331"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L333"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens an image of a known format from bytes in memory. See <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Open_System_IO_Stream_Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Open(Stream, FormatInfo, EgamiContext?, ReaderOptions?)</a>.</p>
@@ -917,7 +917,7 @@ RasterInfo info = Raster.Probe(data, TgaFormat.Info);</code></pre>
 
   <h3 id="Egami_RasterDecoder_Open_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.RasterDecoder.Open(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Open(string, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L258"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L260"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens an image file. See <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Open_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Open(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
@@ -1003,7 +1003,7 @@ while ((rows = decoder.ReadRows(band)) &gt; 0)
 
   <h3 id="Egami_RasterDecoder_OpenAsync_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken_" data-uid="Egami.RasterDecoder.OpenAsync(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)">
   OpenAsync(Stream, EgamiContext?, ReaderOptions?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L381"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L383"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens an image from a stream read asynchronously: the header is read before this returns, and
@@ -1086,7 +1086,7 @@ while ((rows = await decoder.ReadRowsAsync(band, TestContext.Current.Cancellatio
 
   <h3 id="Egami_RasterDecoder_OpenIncremental_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.RasterDecoder.OpenIncremental(Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   OpenIncremental(EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L355"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L357"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts an incremental decode: bytes are given with <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_Append_System_ReadOnlySpan_System_Byte__">Append(ReadOnlySpan&lt;byte&gt;)</a> as they arrive, and rows, frames and previews come
@@ -1162,7 +1162,7 @@ scanline, a GIF block, a row). Files that are decoded into a buffer first (PFM, 
 
   <h3 id="Egami_RasterDecoder_ReadFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_" data-uid="Egami.RasterDecoder.ReadFrameAsync``1(Egami.Raster{``0},System.Threading.CancellationToken)">
   ReadFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L471"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L473"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Decodes the rest of the current frame into <code class="paramref">target</code>, reading the stream asynchronously as far as it needs,
@@ -1231,7 +1231,7 @@ while ((rows = await decoder.ReadRowsAsync(band, TestContext.Current.Cancellatio
 
   <h3 id="Egami_RasterDecoder_ReadFrame__1" data-uid="Egami.RasterDecoder.ReadFrame``1">
   ReadFrame&lt;TPixel&gt;()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L955"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L957"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Decodes the rest of the current frame into a new raster and moves to the next frame. See <a class="xref" href="Egami.RasterDecoder.html#Egami_RasterDecoder_ReadFrame__1_Egami_Raster___0__">ReadFrame&lt;TPixel&gt;(Raster&lt;TPixel&gt;)</a>.</p>
@@ -1279,7 +1279,7 @@ while ((rows = await decoder.ReadRowsAsync(band, TestContext.Current.Cancellatio
 
   <h3 id="Egami_RasterDecoder_ReadFrame__1_Egami_Raster___0__" data-uid="Egami.RasterDecoder.ReadFrame``1(Egami.Raster{``0})">
   ReadFrame&lt;TPixel&gt;(Raster&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L904"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L906"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Decodes the rest of the current frame into <code class="paramref">target</code>, each row at its own place, and moves to the next frame.
@@ -1343,7 +1343,7 @@ while (gif.ReadFrame(canvas) is Metadata.FrameMetadata frame)
 
   <h3 id="Egami_RasterDecoder_ReadRowsAsync__1_Egami_Raster___0__System_Threading_CancellationToken_" data-uid="Egami.RasterDecoder.ReadRowsAsync``1(Egami.Raster{``0},System.Threading.CancellationToken)">
   ReadRowsAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L438"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L440"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills <code class="paramref">band</code> with the next rows of the current frame, reading the stream asynchronously as far as they
@@ -1412,7 +1412,7 @@ while ((rows = await decoder.ReadRowsAsync(band, TestContext.Current.Cancellatio
 
   <h3 id="Egami_RasterDecoder_ReadRows__1_Egami_Raster___0__" data-uid="Egami.RasterDecoder.ReadRows``1(Egami.Raster{``0})">
   ReadRows&lt;TPixel&gt;(Raster&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L778"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L780"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills <code class="paramref">band</code> from its top row with the next rows of the current frame, converting while decoding.</p>
@@ -1466,7 +1466,7 @@ while ((rows = await decoder.ReadRowsAsync(band, TestContext.Current.Cancellatio
 
   <h3 id="Egami_RasterDecoder_RenderPreview__1_Egami_Raster___0__" data-uid="Egami.RasterDecoder.RenderPreview``1(Egami.Raster{``0})">
   RenderPreview&lt;TPixel&gt;(Raster&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L1026"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L1028"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws what is known of the frame in progress: an interlaced PNG from the passes received so far, a progressive JPEG from its
@@ -1550,7 +1550,7 @@ band?.Dispose();</code></pre>
 
   <h3 id="Egami_RasterDecoder_SkipRows_System_Int32_" data-uid="Egami.RasterDecoder.SkipRows(System.Int32)">
   SkipRows(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L831"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/RasterDecoder.cs/#L833"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves past rows of the current frame, decoding them only where the format requires it.</p>

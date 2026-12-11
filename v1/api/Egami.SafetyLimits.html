@@ -228,7 +228,7 @@ writers check nothing. Every limit must be at least 1; setting a smaller value t
 
   <h3 id="Egami_SafetyLimits_MaxFrames" data-uid="Egami.SafetyLimits.MaxFrames">
   MaxFrames
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the largest number of frames. Defaults to 10,000.</p>
@@ -292,7 +292,7 @@ writers check nothing. Every limit must be at least 1; setting a smaller value t
 
   <h3 id="Egami_SafetyLimits_MaxMetadataBytes" data-uid="Egami.SafetyLimits.MaxMetadataBytes">
   MaxMetadataBytes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L45"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L54"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the largest total size, in bytes, of metadata such as EXIF, ICC, XMP and text. Defaults to 16 MB.</p>
@@ -324,10 +324,10 @@ writers check nothing. Every limit must be at least 1; setting a smaller value t
 
   <h3 id="Egami_SafetyLimits_MaxPixels" data-uid="Egami.SafetyLimits.MaxPixels">
   MaxPixels
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the largest number of pixels in one frame. Defaults to 268,435,456 (16,384 × 16,384).</p>
+  <div class="markdown level1 summary"><p>Gets the largest number of pixels one frame's decode may produce. Defaults to 268,435,456 (16,384 × 16,384).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -348,6 +348,13 @@ writers check nothing. Every limit must be at least 1; setting a smaller value t
 
 
 
+  <h4 class="section" id="Egami_SafetyLimits_MaxPixels_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>A load checks the pixels it decodes. Where a format decodes only part of the image for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Region">Region</a>
+or <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_MinimumSize">MinimumSize</a> (TIFF, whose tiles or strips are read one by one, and its overviews),
+that is the tiles or strips the read touches at the level it reads, so a window of a 20,000 × 20,000 Cloud Optimized
+GeoTIFF loads with the default limits; a format that decodes the whole image for any read checks its whole size.
+<a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxWidth">MaxWidth</a> and <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxHeight">MaxHeight</a> always apply to the whole image. A probe checks only those two.</p>
+</div>
 
 
 
@@ -356,7 +363,7 @@ writers check nothing. Every limit must be at least 1; setting a smaller value t
 
   <h3 id="Egami_SafetyLimits_MaxTotalBytes" data-uid="Egami.SafetyLimits.MaxTotalBytes">
   MaxTotalBytes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/SafetyLimits.cs/#L51"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most memory, in bytes, that one load or one chain of operations may hold at once, counting all frames and temporary
