@@ -130,6 +130,11 @@ Enum FontFileKind  <a class="header-action link-secondary" title="View source" h
   <dd><p>An Embedded OpenType file (.eot, and the .fntdata PowerPoint embeds), plain, XOR-ed or MicroType Express compressed, which
 Egami reads from 1.6 on.</p>
 </dd>
+    <dt id="Egami_Fonts_FontFileKind_ResourceFork"><code>ResourceFork = 7</code></dt>
+  
+  <dd><p>A Macintosh resource fork holding 'sfnt' font resources: a .dfont file, or the bytes of a font suitcase's resource fork. Each
+resource is one face, in the order the resource map lists them.</p>
+</dd>
     <dt id="Egami_Fonts_FontFileKind_Sfnt"><code>Sfnt = 1</code></dt>
   
   <dd><p>A single TrueType or OpenType font (.ttf, .otf).</p>

@@ -28901,6 +28901,12 @@ references:
   commentId: F:Egami.Fonts.FontFileKind.Eot
   fullName: Egami.Fonts.FontFileKind.Eot
   nameWithType: FontFileKind.Eot
+- uid: Egami.Fonts.FontFileKind.ResourceFork
+  name: ResourceFork
+  href: api/Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_ResourceFork
+  commentId: F:Egami.Fonts.FontFileKind.ResourceFork
+  fullName: Egami.Fonts.FontFileKind.ResourceFork
+  nameWithType: FontFileKind.ResourceFork
 - uid: Egami.Fonts.FontFileKind.Sfnt
   name: Sfnt
   href: api/Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Sfnt

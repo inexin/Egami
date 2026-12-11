@@ -94,7 +94,7 @@ memory or the installed fonts, or from the opt-in <a href="#substitute-fonts">su
 <h2 id="faces">Faces</h2>
 <p>A <code>Typeface</code> is one face, immutable and shared by every thread. <code>Typeface.FromFile</code>, <code>FromStream</code> and <code>FromMemory</code> read TrueType
 (.ttf), OpenType CFF and CFF2 (.otf), collections (.ttc, .otc, with a face index), WOFF and WOFF2 (.woff, .woff2, collections
-too), Embedded OpenType (.eot, and the .fntdata files PowerPoint embeds) and bare CFF; <code>FromCff</code> reads a bare CFF stream as PDF
+too), Embedded OpenType (.eot, and the .fntdata files PowerPoint embeds), Macintosh .dfont files and bare CFF; <code>FromCff</code> reads a bare CFF stream as PDF
 embeds it, with <code>CffOptions</code> for the units per em and widths it lacks. <code>FontLoader.Probe</code> tells a <code>FontProbe</code> (its <code>FontFileKind</code>,
 face count and <code>FontOutlines</code>) from the header, and <code>FontLoader.LoadAll</code> loads every face of a collection.</p>
 <pre><code class="lang-csharp">// One face from a file; a collection takes an index. The bytes are read once and every table is parsed when first needed.
@@ -112,6 +112,10 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 </code></pre>
 <ul>
 <li>The file is read into memory once and every table is a slice of it; tables are parsed when first used.</li>
+<li>A .dfont file, or the resource fork of a font suitcase that you read yourself (Egami does not unwrap AppleDouble, MacBinary or
+BinHex), is found by its content: each <code>sfnt</code> resource is a face, <code>FontFileKind.ResourceFork</code>, picked with the face index,
+and <code>FontCollection</code> indexes <code>.dfont</code> files too. Apple's bitmap-only fonts (<code>bhed</code>, <code>bloc</code>, <code>bdat</code>) read through the same
+embedded-bitmap path as <code>EBLC</code> and <code>EBDT</code>. FONT and NFNT bitmap fonts are not read.</li>
 <li>Loading is lenient: a missing or damaged name, OS/2, hhea, hmtx, post or cmap table gets a documented default and a
 <code>Font.MissingTable</code> or <code>Font.BadTable</code> diagnostic, and a broken glyph draws empty with <code>Font.BadGlyph</code>. Only a font with no
 readable glyph data throws <code>CorruptDataException</code>. <code>FontLoadOptions.Strict</code> throws on the first problem instead.</li>
