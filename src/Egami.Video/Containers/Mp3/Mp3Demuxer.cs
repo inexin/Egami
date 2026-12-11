@@ -8,7 +8,7 @@ namespace Egami.Video.Containers.Mp3;
 /// and left out, and its LAME tag's delay and padding make the packet times and durations gapless. Seeks are exact: one pass
 /// over the frame headers builds an index, and the seek starts early enough to fill the bit reservoir and the filter banks.
 /// </summary>
-internal sealed class Mp3Demuxer : IDemuxer
+internal sealed class Mp3Demuxer : IDemuxer, ISavesReadState
 {
     /// <summary>How far the first frame is searched for before the file is taken as not MPEG audio.</summary>
     private const int MaxLeadingJunk = 1 << 20;
@@ -36,9 +36,14 @@ internal sealed class Mp3Demuxer : IDemuxer
     private long _frameIndex;
     private List<long>? _index;
 
+    // An index pass stopped by an asynchronous seek to fetch bytes resumes from the next frame, with the entries before it.
+    private List<long>? _indexing;
+    private (long Position, long Frame, bool Resync, int Count) _indexNext;
+    private (long Position, long Frame, bool Resync) _indexResume;
+
     public Mp3Demuxer(Stream stream, MediaContext context, bool fastSeek, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, Mp3Format.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, Mp3Format.Instance.Name, context);
         _fastSeek = fastSeek;
         try
         {
@@ -204,6 +209,27 @@ internal sealed class Mp3Demuxer : IDemuxer
         }
 
         MoveTo(index[first], first);
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long frame, bool resync) = (Position, _frameIndex, _resync);
+        return new SavedRead(() =>
+        {
+            MoveTo(position, frame);
+            _resync = resync;
+        });
+    }
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();
@@ -437,11 +463,17 @@ internal sealed class Mp3Demuxer : IDemuxer
             return;
         }
 
-        long resume = Position;
-        long resumeFrame = _frameIndex;
-        bool resync = _resync;
-        MoveTo(_firstAudio, 0);
-        List<long> index = [];
+        if (_indexing is null)
+        {
+            _indexResume = (Position, _frameIndex, _resync);
+            _indexNext = (_firstAudio, 0, _resync, 0);
+            _indexing = [];
+        }
+
+        List<long> index = _indexing;
+        index.RemoveRange(_indexNext.Count, index.Count - _indexNext.Count);
+        MoveTo(_indexNext.Position, _indexNext.Frame);
+        _resync = _indexNext.Resync;
         while (true)
         {
             int total = NextFrame();
@@ -452,11 +484,13 @@ internal sealed class Mp3Demuxer : IDemuxer
 
             index.Add(Position);
             Consume(Math.Min(total, _end - _start));
+            _indexNext = (Position, _frameIndex, _resync, index.Count);
         }
 
         _index = index;
-        MoveTo(resume, resumeFrame);
-        _resync = resync;
+        _indexing = null;
+        MoveTo(_indexResume.Position, _indexResume.Frame);
+        _resync = _indexResume.Resync;
     }
 
     private ReadOnlySpan<byte> Available() => _buffer.AsSpan(_start, (int)Math.Min(_end - _start, Math.Max(0, _dataEnd - Position)));

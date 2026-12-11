@@ -23,7 +23,7 @@ internal sealed class WavDemuxer : IDemuxer
 
     public WavDemuxer(Stream stream, MediaContext context, bool leaveOpen, WavFormat format)
     {
-        _input = new MediaInput(stream, leaveOpen, format.Name);
+        _input = new MediaInput(stream, leaveOpen, format.Name, context);
         _context = context;
         try
         {
@@ -247,6 +247,17 @@ internal sealed class WavDemuxer : IDemuxer
             : _bytesPerSecond > 0 ? (long)Math.Max(0, time.Seconds * _bytesPerSecond / _blockAlign) : 0;
         long position = Math.Min(_dataStart + (block * _blockAlign), _dataStart + ((_dataEnd - _dataStart) / _blockAlign * _blockAlign));
         _input.Seek(Math.Min(position, _input.Length));
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();

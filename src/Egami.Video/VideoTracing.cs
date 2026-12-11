@@ -87,6 +87,22 @@ internal static class VideoTracer
         }
     }
 
+    /// <summary>
+    /// Adds an <c>egami.blocking_read</c> event to the current activity: an asynchronous packet call read the stream synchronously,
+    /// because the packet was larger than the bytes fetched ahead.
+    /// </summary>
+    public static void BlockingRead(string format, int bytes)
+    {
+        if (PackageTracing.Recorded(Activity.Current) is Activity a)
+        {
+            a.AddEvent(new ActivityEvent("egami.blocking_read", tags: new ActivityTagsCollection
+            {
+                ["egami.format"] = format,
+                ["egami.bytes"] = (long)Math.Max(bytes, 0),
+            }));
+        }
+    }
+
     private static string KindName(TrackKind kind) => kind switch
     {
         TrackKind.Video => "video",

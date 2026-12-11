@@ -11,10 +11,18 @@ internal sealed class TsSectionReader
     /// <summary>The largest section: a private section's 4096 bytes (2.4.4.10); PAT and PMT stay within 1024.</summary>
     private const int MaxSection = 4096;
 
-    private readonly byte[] _section = new byte[MaxSection];
+    private byte[] _section = new byte[MaxSection];
     private int _length = -1;
     private int _lastLength;
     private uint _lastCrc;
+
+    /// <summary>Copies the reader with the section it has gathered, for a seek that may have to put it back.</summary>
+    public TsSectionReader Clone()
+    {
+        TsSectionReader copy = (TsSectionReader)MemberwiseClone();
+        copy._section = (byte[])_section.Clone();
+        return copy;
+    }
 
     /// <summary>Adds a packet's payload; returns the sections it completes.</summary>
     public void Add(ReadOnlySpan<byte> payload, bool unitStart, List<byte[]> completed)

@@ -9,7 +9,7 @@ namespace Egami.Video.Containers.Adts;
 /// bytes between frames are skipped up to the next header that is followed by another. The duration is estimated from the
 /// mean size of the first frames; a seek builds a frame index in one pass over the headers.
 /// </summary>
-internal sealed class AdtsDemuxer : IDemuxer
+internal sealed class AdtsDemuxer : IDemuxer, ISavesReadState
 {
     /// <summary>How far to look for the first frame.</summary>
     private const int MaxLeadingBytes = 1 << 16;
@@ -24,12 +24,17 @@ internal sealed class AdtsDemuxer : IDemuxer
     private int _windowEnd;
     private int _at;
     private List<(long Offset, long Sample)>? _index;
+
+    // An index pass stopped by an asynchronous seek to fetch bytes resumes from the next frame, with the entries before it.
+    private List<(long Offset, long Sample)>? _indexing;
+    private (long Position, long Sample, int Count) _indexNext;
+    private (long Position, long Sample) _indexResume;
     private long _sample;
     private bool _warnedBlocks;
 
     public AdtsDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, AdtsFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, AdtsFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -144,6 +149,27 @@ internal sealed class AdtsDemuxer : IDemuxer
         (long offset, long sample) = i >= 0 ? _index[i] : (_start, 0);
         MoveTo(offset);
         _sample = sample;
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long sample) = (Position, _sample);
+        return new SavedRead(() =>
+        {
+            MoveTo(position);
+            _sample = sample;
+        });
+    }
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();
@@ -319,11 +345,17 @@ internal sealed class AdtsDemuxer : IDemuxer
 
     private List<(long Offset, long Sample)> BuildIndex()
     {
-        long position = Position;
-        long sample = _sample;
-        List<(long, long)> index = [];
-        MoveTo(_start);
-        _sample = 0;
+        if (_indexing is null)
+        {
+            _indexResume = (Position, _sample);
+            _indexNext = (_start, 0, 0);
+            _indexing = [];
+        }
+
+        List<(long Offset, long Sample)> index = _indexing;
+        index.RemoveRange(_indexNext.Count, index.Count - _indexNext.Count);
+        MoveTo(_indexNext.Position);
+        _sample = _indexNext.Sample;
         while (Sync(long.MaxValue, _first, out AdtsHeader header))
         {
             if (index.Count >= _context.Limits.MaxIndexEntries)
@@ -335,10 +367,12 @@ internal sealed class AdtsDemuxer : IDemuxer
             _sample += header.Samples;
             int available = Ensure(header.FrameBytes);
             _at += Math.Max(available, 1);
+            _indexNext = (Position, _sample, index.Count);
         }
 
-        MoveTo(position);
-        _sample = sample;
+        _indexing = null;
+        MoveTo(_indexResume.Position);
+        _sample = _indexResume.Sample;
         return index;
     }
 }

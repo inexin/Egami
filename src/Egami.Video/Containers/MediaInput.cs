@@ -6,20 +6,32 @@ namespace Egami.Video.Containers;
 /// Reads a container from a stream, seekable or not: tracks the position itself, skips by seeking or by reading, and turns
 /// short reads into a clean end of data. Small reads go through a buffer, so parsers can read field by field cheaply.
 /// </summary>
-internal sealed class MediaInput : IDisposable
+/// <remarks>
+/// The asynchronous packet calls (<see cref="AsyncPackets"/>) fill the same buffer with <see cref="Stream.ReadAsync(Memory{byte}, CancellationToken)"/>
+/// before running a synchronous parse on it, growing it past its first size when a packet needs more. While they run, the input
+/// is <see cref="Gated"/>: a parse that still reads the stream is counted as a blocking read, and in <see cref="Strict"/> mode
+/// is stopped with <see cref="MissingBytesException"/> so the caller can fetch the bytes and run it again.
+/// </remarks>
+internal sealed partial class MediaInput : IDisposable
 {
     private const int BufferSize = 1 << 16;
 
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
-    private readonly byte[] _buffer = new byte[BufferSize];
+    private byte[] _buffer = new byte[BufferSize];
     private int _bufferStart;
     private int _bufferEnd;
     private long _bufferFilePosition;
 
-    public MediaInput(Stream stream, bool leaveOpen, string formatName)
+    public MediaInput(Stream stream, bool leaveOpen, string formatName, MediaContext? context = null)
     {
         _stream = stream;
+        if (context is not null)
+        {
+            ReadAhead = context.ReadAheadBytes;
+            MaxWindow = context.Limits.MaxPacketBytes;
+        }
+
         _leaveOpen = leaveOpen;
         FormatName = formatName;
         CanSeek = stream.CanSeek;
@@ -64,7 +76,7 @@ internal sealed class MediaInput : IDisposable
                 // Large reads bypass the buffer.
                 _bufferFilePosition += _bufferEnd;
                 _bufferStart = _bufferEnd = 0;
-                int direct = _stream.Read(destination[total..]);
+                int direct = Gated ? GatedRead(destination[total..]) : StreamRead(destination[total..]);
                 if (direct <= 0)
                 {
                     break;
@@ -181,12 +193,14 @@ internal sealed class MediaInput : IDisposable
         }
 
         _stream.Position = position;
+        _stale = false;
         _bufferFilePosition = position;
         _bufferStart = _bufferEnd = 0;
     }
 
     public void Dispose()
     {
+        ReturnBuffer();
         if (!_leaveOpen)
         {
             _stream.Dispose();
@@ -197,7 +211,7 @@ internal sealed class MediaInput : IDisposable
     {
         _bufferFilePosition += _bufferEnd;
         _bufferStart = _bufferEnd = 0;
-        int n = _stream.Read(_buffer, 0, BufferSize);
+        int n = Gated ? GatedRead(_buffer.AsSpan(0, BufferSize)) : StreamFill();
         if (n <= 0)
         {
             return false;

@@ -18,7 +18,7 @@ namespace Egami.Video.Containers.MpegTs;
 /// streams has shown its first header (a sequence parameter set, an audio frame header) and timestamp, keeping the packets made
 /// on the way. Their timestamps are moved to start at zero once the program's first presentation time is known.
 /// </remarks>
-internal sealed class MpegTsDemuxer : IDemuxer
+internal sealed class MpegTsDemuxer : IDemuxer, ISavesReadState
 {
     private const int WindowBytes = 192 * 1024;
     private const int TicksPerSecond = TsClock.Rate;
@@ -72,7 +72,7 @@ internal sealed class MpegTsDemuxer : IDemuxer
 
     public MpegTsDemuxer(Stream stream, MediaContext context, bool leaveOpen, int? programNumber)
     {
-        _input = new MediaInput(stream, leaveOpen, MpegTsFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, MpegTsFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -496,6 +496,77 @@ internal sealed class MpegTsDemuxer : IDemuxer
         {
             _input.Seek(saved);
         }
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        // After opening, the streams stay the same objects in the same order: a restore puts copies of them in their place.
+        long position = _input.Position;
+        byte[] window = _window.AsSpan(0, _end).ToArray();
+        (long windowStart, int at, int end, bool endOfInput, long packetPosition) = (_windowStart, _at, _end, _endOfInput, _packetPosition);
+        (bool ended, bool indexing, bool warnedScrambled, bool warnedBlocks) = (_ended, _indexing, _warnedScrambled, _warnedBlocks);
+        (int patLast, bool patComplete, int pmtVersion) = (_patLast, _patComplete, _pmtVersion);
+        bool[] patSections = [.. _patSections];
+        (int Program, int Pid)[] programs = [.. _programs];
+        KeyValuePair<int, TsProgramMap>[] pmts = [.. _pmts];
+        TsClock.State clock = _clock.Save();
+        TsStream[] streams = [.. _streams.Select(s => s.Clone())];
+        int seekStream = _seekStream is null ? -1 : _streams.IndexOf(_seekStream);
+        List<(int Pid, TsSectionReader Reader)> sections = [];
+        for (int pid = 0; pid < _sections.Length; pid++)
+        {
+            if (_sections[pid] is { } reader)
+            {
+                sections.Add((pid, reader.Clone()));
+            }
+        }
+
+        return SavedRead.WithQueue(_ready, () =>
+        {
+            _input.Seek(position);
+            window.CopyTo(_window, 0);
+            (_windowStart, _at, _end, _endOfInput, _packetPosition) = (windowStart, at, end, endOfInput, packetPosition);
+            (_ended, _indexing, _warnedScrambled, _warnedBlocks) = (ended, indexing, warnedScrambled, warnedBlocks);
+            (_patLast, _patComplete, _pmtVersion) = (patLast, patComplete, pmtVersion);
+            patSections.CopyTo(_patSections, 0);
+            _programs.Clear();
+            _programs.AddRange(programs);
+            _pmts.Clear();
+            foreach ((int program, TsProgramMap map) in pmts)
+            {
+                _pmts[program] = map;
+            }
+
+            _clock.Restore(clock);
+            for (int i = 0; i < streams.Length; i++)
+            {
+                TsStream live = _streams[i];
+                if (_byPid[live.Pid] == live)
+                {
+                    _byPid[live.Pid] = streams[i];
+                }
+
+                _streams[i] = streams[i];
+            }
+
+            _seekStream = seekStream < 0 ? null : _streams[seekStream];
+            Array.Clear(_sections);
+            foreach ((int pid, TsSectionReader reader) in sections)
+            {
+                _sections[pid] = reader;
+            }
+        });
+    }
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

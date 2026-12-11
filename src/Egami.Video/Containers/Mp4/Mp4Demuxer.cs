@@ -10,7 +10,7 @@ namespace Egami.Video.Containers.Mp4;
 /// runs (<see cref="Mp4SampleTable"/>). Packets come in file order across tracks. Fragmented files (moof boxes after an empty or
 /// partial moov) are read one fragment at a time, so opening a long recording reads only its moov.
 /// </summary>
-internal sealed partial class Mp4Demuxer : IDemuxer
+internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
 {
     /// <summary>The largest moov read into memory, whatever MaxHeaderBytes says: its sample tables grow with the file's length.</summary>
     private const long MaxMoovBytes = 1L << 30;
@@ -39,9 +39,12 @@ internal sealed partial class Mp4Demuxer : IDemuxer
     private bool _endOfBoxes;
     private string? _timecode;
 
+    /// <summary>The sample chosen when a gated read stopped to fetch its bytes; the next read emits it first.</summary>
+    private (TrackState Track, Mp4Sample Sample, bool Fragment)? _chosen;
+
     public Mp4Demuxer(Stream stream, MediaContext context, bool leaveOpen, bool ignoreEdits)
     {
-        _input = new MediaInput(stream, leaveOpen, Mp4Format.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, Mp4Format.Instance.Name, context) { Indexed = true };
         _context = context;
         _ignoreEdits = ignoreEdits;
         try
@@ -77,6 +80,15 @@ internal sealed partial class Mp4Demuxer : IDemuxer
 
     public EncodedPacket? ReadPacket()
     {
+        if (_chosen is { } chosen)
+        {
+            _chosen = null;
+            if (Emit(chosen.Track, chosen.Sample, chosen.Fragment) is { } packet)
+            {
+                return packet;
+            }
+        }
+
         while (true)
         {
             if (_fragmentAt < _fragment.Count)
@@ -85,6 +97,11 @@ internal sealed partial class Mp4Demuxer : IDemuxer
                 if (fragmentTrack.Ended || fragmentTrack.Skip(sample, fragment: true))
                 {
                     continue;
+                }
+
+                if (Fetching(fragmentTrack, sample, fragment: true))
+                {
+                    return null;
                 }
 
                 if (Emit(fragmentTrack, sample, fragment: true) is { } fromFragment)
@@ -119,6 +136,11 @@ internal sealed partial class Mp4Demuxer : IDemuxer
                     continue;
                 }
 
+                if (Fetching(next, sample, fragment: false))
+                {
+                    return null;
+                }
+
                 if (Emit(next, sample) is { } packet)
                 {
                     return packet;
@@ -134,7 +156,62 @@ internal sealed partial class Mp4Demuxer : IDemuxer
         }
     }
 
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        long position = _input.Position;
+        ((TrackState Track, Mp4Sample Sample, bool Fragment)? chosen, (TrackState Track, long Pts)? seekSync) = (_chosen, _seekSync);
+        (TrackState Track, Mp4Sample Sample)[] fragment = [.. _fragment];
+        (int fragmentAt, long nextBox, IsoBox? pendingBox, bool endOfBoxes) = (_fragmentAt, _nextBox, _pendingBox, _endOfBoxes);
+        (TrackState Track, Mp4SampleTable.Cursor Cursor, long NextDecodeTime, long SkipBefore, bool Ended, Audio.Codecs.Vorbis.VorbisPacketClock? Vorbis, int Previous)[] tracks =
+            [.. _tracks.Select(t => (t, t.Cursor, t.NextDecodeTime, t.SkipBefore, t.Ended, t.Vorbis, t.Vorbis?.Previous ?? 0))];
+        return new SavedRead(() =>
+        {
+            (_chosen, _seekSync) = (chosen, seekSync);
+            _fragment.Clear();
+            _fragment.AddRange(fragment);
+            (_fragmentAt, _nextBox, _pendingBox, _endOfBoxes) = (fragmentAt, nextBox, pendingBox, endOfBoxes);
+            foreach ((TrackState track, Mp4SampleTable.Cursor cursor, long nextDecodeTime, long skipBefore, bool ended, Audio.Codecs.Vorbis.VorbisPacketClock? vorbis, int previous) in tracks)
+            {
+                (track.Cursor, track.NextDecodeTime, track.SkipBefore, track.Ended, track.Vorbis) = (cursor, nextDecodeTime, skipBefore, ended, vorbis);
+                if (vorbis is not null)
+                {
+                    vorbis.Previous = previous;
+                }
+            }
+
+            _input.Seek(Math.Min(position, _input.Length));
+        });
+    }
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     public void Dispose() => _input.Dispose();
+
+    /// <summary>
+    /// In a gated asynchronous read, stops before a sample whose bytes are not held: keeps it for the next read and asks for its
+    /// range. A sample over <see cref="MediaLimits.MaxPacketBytes"/>, or at a position outside the file, is left to
+    /// <see cref="Emit"/>, which rejects it before anything is fetched.
+    /// </summary>
+    private bool Fetching(TrackState track, Mp4Sample sample, bool fragment)
+    {
+        if (!_input.Gated || sample.Size > _context.Limits.MaxPacketBytes || sample.Offset < 0 || _input.Has(sample.Offset, sample.Size))
+        {
+            return false;
+        }
+
+        _chosen = (track, sample, fragment);
+        _input.Need(sample.Offset, sample.Size);
+        return true;
+    }
 
     /// <summary>Reads a sample's bytes into a packet; returns <see langword="null"/>, with an mp4-truncated warning, when the file ends first.</summary>
     private EncodedPacket? Emit(TrackState track, Mp4Sample sample, bool fragment = false)
@@ -525,7 +602,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer
 
             byte[] entry = track.Entries[0].Box;
             Mp4Sample first = track.Table.Start().Peek();
-            if (entry.Length < 8 + 8 + 4 + 4 + 4 + 1 || first.Size < 4 || first.Offset + 4 > _input.Length)
+            if (entry.Length < 8 + 8 + 4 + 4 + 4 + 4 + 1 || first.Size < 4 || first.Offset + 4 > _input.Length)
             {
                 continue;
             }
@@ -682,6 +759,12 @@ internal sealed partial class Mp4Demuxer : IDemuxer
 
         /// <summary>Gets or sets whether a VP8 track's sync samples were read from its frames.</summary>
         public bool SyncChecked { get; set; }
+
+        /// <summary>Gets or sets the sync samples found so far while <see cref="SyncChecked"/> is false.</summary>
+        public List<uint>? SyncFound { get; set; }
+
+        /// <summary>Gets or sets the sample the sync check reads on from.</summary>
+        public long SyncNext { get; set; }
 
         public Mp4SampleTable.Cursor Cursor;
 

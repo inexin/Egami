@@ -129,6 +129,20 @@ internal sealed class HeaderPrefetchStream : Stream, IMediaSource
         return _inner.CanSeek ? ReadSeekable(buffer) : ReadForward(buffer);
     }
 
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (_probing || buffer.IsEmpty)
+        {
+            // While probing every read is synchronous and throws for what is missing.
+            return ValueTask.FromResult(Read(buffer.Span));
+        }
+
+        return _inner.CanSeek ? ReadSeekableAsync(buffer, cancellationToken) : ReadForwardAsync(buffer, cancellationToken);
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
     public override long Seek(long offset, SeekOrigin origin)
     {
         if (!_inner.CanSeek)
@@ -285,6 +299,38 @@ internal sealed class HeaderPrefetchStream : Stream, IMediaSource
         }
 
         int read = _inner.Read(buffer);
+        _position += read;
+        _innerPosition = _position;
+        return read;
+    }
+
+    private async ValueTask<int> ReadForwardAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        if (_position < _prefixLength)
+        {
+            return ReadForward(buffer.Span);
+        }
+
+        _prefix = [];
+        int read = await _inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        _position += read;
+        return read;
+    }
+
+    private async ValueTask<int> ReadSeekableAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        int wanted = (int)Math.Min(buffer.Length, Math.Max(0, _length - _position));
+        if (wanted == 0)
+        {
+            return 0;
+        }
+
+        if (_innerPosition != _position)
+        {
+            _inner.Position = _position;
+        }
+
+        int read = await _inner.ReadAsync(buffer[..wanted], cancellationToken).ConfigureAwait(false);
         _position += read;
         _innerPosition = _position;
         return read;

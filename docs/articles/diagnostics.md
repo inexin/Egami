@@ -234,6 +234,8 @@ up to 100 per writer.
 | Event tag | `egami.packet.bytes` | The packet's size |
 | Event tag | `egami.packet.keyframe` | Whether the packet starts a keyframe |
 | Event tag | `egami.packet.seconds` | The seconds since the session opened or its last event |
+| Event | `egami.blocking_read` | An `IDemuxer.ReadPacketAsync` or `SeekAsync` read the stream synchronously: the packet was larger than the bytes fetched ahead. It goes on the caller's current activity, with the container's `egami.format` |
+| Event tag | `egami.bytes` | The bytes the blocking read returned |
 | Event | `egami.track` | One track of a remux, transcode or render |
 | Event tag | `egami.track.number` | The track's number |
 | Event tag | `egami.track.kind` | `video`, `audio`, `subtitle` or `other` |

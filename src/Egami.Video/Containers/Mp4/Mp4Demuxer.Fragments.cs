@@ -40,6 +40,13 @@ internal sealed partial class Mp4Demuxer
                     return false;
                 }
 
+                if (_input.Gated && !_input.Has(_nextBox, 16))
+                {
+                    // A gated asynchronous read: fetch a window at the next box first.
+                    _input.Need(_nextBox, MediaInput.Window);
+                    return false;
+                }
+
                 MoveTo(_nextBox);
                 try
                 {

@@ -8,7 +8,7 @@ namespace Egami.Video.Containers.Ac3;
 /// skipped up to the next sync word whose header is valid. The duration comes from the first frame's size; a seek builds a
 /// frame index in one pass over the headers.
 /// </summary>
-internal sealed class Ac3Demuxer : IDemuxer
+internal sealed class Ac3Demuxer : IDemuxer, ISavesReadState
 {
     /// <summary>How far to look for the first frame.</summary>
     private const int MaxLeadingBytes = 1 << 16;
@@ -22,11 +22,16 @@ internal sealed class Ac3Demuxer : IDemuxer
     private int _windowEnd;
     private int _at;
     private List<(long Offset, long Sample)>? _index;
+
+    // An index pass stopped by an asynchronous seek to fetch bytes resumes from the next frame, with the entries before it.
+    private List<(long Offset, long Sample)>? _indexing;
+    private (long Position, long Sample, int Count) _indexNext;
+    private (long Position, long Sample) _indexResume;
     private long _sample;
 
     public Ac3Demuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, Ac3Format.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, Ac3Format.Instance.Name, context);
         _context = context;
         try
         {
@@ -144,6 +149,27 @@ internal sealed class Ac3Demuxer : IDemuxer
         _sample = sample;
     }
 
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public SavedRead SaveReadState()
+    {
+        (long position, long sample) = (Position, _sample);
+        return new SavedRead(() =>
+        {
+            MoveTo(position);
+            _sample = sample;
+        });
+    }
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
     public void Dispose() => _input.Dispose();
 
     /// <summary>Gets the file position of the next unread byte.</summary>
@@ -233,11 +259,17 @@ internal sealed class Ac3Demuxer : IDemuxer
 
     private List<(long Offset, long Sample)> BuildIndex()
     {
-        long position = Position;
-        long sample = _sample;
-        List<(long, long)> index = [];
-        MoveTo(_start);
-        _sample = 0;
+        if (_indexing is null)
+        {
+            _indexResume = (Position, _sample);
+            _indexNext = (_start, 0, 0);
+            _indexing = [];
+        }
+
+        List<(long Offset, long Sample)> index = _indexing;
+        index.RemoveRange(_indexNext.Count, index.Count - _indexNext.Count);
+        MoveTo(_indexNext.Position);
+        _sample = _indexNext.Sample;
         while (Sync(long.MaxValue, out _))
         {
             long at = Position;
@@ -254,10 +286,12 @@ internal sealed class Ac3Demuxer : IDemuxer
             }
 
             index.Add((at, before));
+            _indexNext = (Position, _sample, index.Count);
         }
 
-        MoveTo(position);
-        _sample = sample;
+        _indexing = null;
+        MoveTo(_indexResume.Position);
+        _sample = _indexResume.Sample;
         return index;
     }
 }

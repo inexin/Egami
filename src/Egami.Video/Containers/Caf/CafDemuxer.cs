@@ -40,7 +40,7 @@ internal sealed class CafDemuxer : IDemuxer
 
     public CafDemuxer(Stream stream, MediaContext context, bool leaveOpen)
     {
-        _input = new MediaInput(stream, leaveOpen, CafFormat.Instance.Name);
+        _input = new MediaInput(stream, leaveOpen, CafFormat.Instance.Name, context);
         _context = context;
         try
         {
@@ -278,6 +278,17 @@ internal sealed class CafDemuxer : IDemuxer
 
         _next = Math.Min(index, _offsets.Length - 1);
         _input.Seek(Math.Min(_dataStart + _offsets[_next], _input.Length));
+    }
+
+    public ValueTask<EncodedPacket?> ReadPacketAsync(CancellationToken cancellationToken = default) => AsyncPackets.ReadAsync(this, _input, cancellationToken);
+
+    public ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default) =>
+        AsyncPackets.SeekAsync(this, _input, time, trackNumber, cancellationToken);
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose() => _input.Dispose();

@@ -85,6 +85,18 @@ frame into the encoder before it returns, so one decoded frame can go to several
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-remux)]
 
+`ReadPacketAsync` and `SeekAsync` read the same packets without blocking a thread on the stream: a server reading many files or
+network streams at once holds no thread per file while it waits. MP4 and QuickTime fetch each packet's exact bytes from their
+sample tables; the other containers read ahead by `MediaContext.ReadAheadBytes`, 1 MiB by default. A packet larger than that
+window is finished with a blocking read and recorded as an `egami.blocking_read` event (see [diagnostics](../diagnostics.md)).
+A cancelled `ReadPacketAsync` gives the same packet when called again.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-read-packets-async)]
+
+For a source with high latency, a larger window covers more packets per read:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-read-ahead)]
+
 ## Trimming
 
 `MediaFile.Trim` cuts the part of a file from a start up to an end into a new file whose timestamps start at 0. The cut's first

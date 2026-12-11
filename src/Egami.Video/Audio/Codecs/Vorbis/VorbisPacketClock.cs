@@ -31,4 +31,11 @@ internal sealed class VorbisPacketClock
 
     /// <summary>Starts again, as the decoder does after a seek.</summary>
     public void Reset() => _previous = 0;
+
+    /// <summary>Gets or sets the previous packet's block size, which the next packet's samples depend on.</summary>
+    public int Previous
+    {
+        get => _previous;
+        set => _previous = value;
+    }
 }
