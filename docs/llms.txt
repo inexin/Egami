@@ -22,6 +22,7 @@ settings, safety limits and registered formats a call uses.
 
 - [Benchmarks](https://inexin.github.io/Egami/v1/articles/benchmarks.html): How fast Egami is next to ImageSharp, SkiaSharp and Magick.NET on the same tasks and inputs.
 - [Comparison with other libraries](https://inexin.github.io/Egami/v1/articles/compare.html): This page compares Egami with the five imaging libraries .NET developers most often weigh.
+- [Compression (Deflate)](https://inexin.github.io/Egami/v1/articles/guides/compression.html): `DeflateCompressor` in `Egami.Compression` writes DEFLATE (RFC 1951) data, bare or wrapped as zlib (RFC 1950) or gzip (RFC 1952), with no native code.
 - [Diagnostics](https://inexin.github.io/Egami/v1/articles/diagnostics.html): Egami can tell an app what it recovered from, what it lost on purpose and what it decided on the caller's behalf, through one optional handler on `EgamiContext`.
 - [Map images (GeoTIFF)](https://inexin.github.io/Egami/v1/articles/guides/map-images.html): A map image knows where it lies on the Earth.
 - [Memory and threading](https://inexin.github.io/Egami/v1/articles/guides/memory-and-threading.html): A raster remembers the context it was loaded or created with, and its operations use it.

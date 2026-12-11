@@ -27,7 +27,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          # Lossless JPEG in TIFF (DNG writing PR A): the tiff target with lossless JPEG seeds, and the writer's own target.
          "tiff-lossless": "tests/images/fuzz/tiff-lossless-seeds/*", "lossless-write": "tests/images/fuzz/jpeg-write-seeds/*",
          "webp": "tests/images/webp/*.webp", "webpcodec": "tests/images/fuzz/webpcodec-seeds/*", "vp8video": "tests/images/fuzz/vp8video-seeds/*",
-         "jbig2": "tests/images/jbig2/*", "jbig2codec": "tests/images/fuzz/jbig2codec-seeds/*", "ccitt": "tests/images/fuzz/ccitt-seeds/*", "zstd": "tests/images/zstd/*.zst", "zstd-write": "tests/images/fuzz/zstd-write-seeds/*", "xz": "tests/images/xz/*.xz", "xz-write": "tests/images/fuzz/zstd-write-seeds/*",
+         "jbig2": "tests/images/jbig2/*", "jbig2codec": "tests/images/fuzz/jbig2codec-seeds/*", "ccitt": "tests/images/fuzz/ccitt-seeds/*", "zstd": "tests/images/zstd/*.zst", "zstd-write": "tests/images/fuzz/zstd-write-seeds/*", "deflate-write": "tests/images/fuzz/zstd-write-seeds/*", "xz": "tests/images/xz/*.xz", "xz-write": "tests/images/fuzz/zstd-write-seeds/*",
          "cube": "tests/images/fuzz/cube-seeds/*", "inktiff": "tests/images/fuzz/inktiff-seeds/*",
          "jpeg2000": "tests/images/fuzz/jpeg2000-seeds/*", "jpeg2000codec": "tests/images/fuzz/jpeg2000codec-seeds/*",
          # HTJ2K (DICOM Build Plan task 23): the jpeg2000 target with the HT corpus as seeds.
