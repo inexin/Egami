@@ -3,3 +3,11 @@ Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationTok
 Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime time, int? trackNumber = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.MediaContext.ReadAheadBytes.get -> int
 Egami.Video.MediaContext.ReadAheadBytes.init -> void
+Egami.Video.Containers.IMuxer.FinishAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.IMuxer.WritePacketAsync(Egami.Video.EncodedPacket! packet, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.HlsPackager.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.HlsPackager.FinishAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.HlsPackager.WritePacketAsync(Egami.Video.EncodedPacket! packet, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.Mp4SegmentWriter.FinishAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync(Egami.Video.EncodedPacket! packet, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

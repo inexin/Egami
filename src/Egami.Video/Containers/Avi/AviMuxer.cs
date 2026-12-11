@@ -9,7 +9,7 @@ namespace Egami.Video.Containers.Avi;
 /// with one ix## standard index per stream, listed in each stream's indx super index, so players find every frame in files
 /// of any size. Sizes and counts are patched when the file is finished, so the output must be seekable.
 /// </summary>
-internal sealed class AviMuxer : IMuxer
+internal sealed class AviMuxer : SpooledMuxer
 {
     private const int SuperIndexEntries = 256;
     private const int SuperIndexSize = 24 + (SuperIndexEntries * 16);
@@ -21,7 +21,7 @@ internal sealed class AviMuxer : IMuxer
 
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
-    private readonly Stream _output;
+    private Stream _output;
     private readonly List<StreamWriter> _streams = [];
     private readonly Dictionary<int, StreamWriter> _byInputNumber = [];
     private readonly List<(uint Id, uint Flags, uint Offset, uint Size)> _idx1 = [];
@@ -76,12 +76,15 @@ internal sealed class AviMuxer : IMuxer
         WriteHeaders();
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
+
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _output = await spools.AddAsync(_output, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Gets or sets the size at which a new RIFF list starts. 1 GB, as OpenDML recommends; tests lower it.</summary>
     internal long SegmentLimit { get; set; } = 1L << 30;
 
-    public void WritePacket(EncodedPacket packet)
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -117,7 +120,7 @@ internal sealed class AviMuxer : IMuxer
         WriteChunk(stream, data, packet.IsKeyframe);
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -130,19 +133,12 @@ internal sealed class AviMuxer : IMuxer
         _output.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _output.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _output.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

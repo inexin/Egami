@@ -7,10 +7,10 @@ namespace Egami.Video.Containers.Adts;
 /// track's AudioSpecificConfig. HE-AAC with explicit SBR signalling is written as its AAC LC core at the core rate, which
 /// decoders detect SBR in on their own, as ADTS has no field for it.
 /// </summary>
-internal sealed class AdtsMuxer : IMuxer
+internal sealed class AdtsMuxer : SpooledMuxer
 {
     private readonly Stream _stream;
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
     private readonly int _profile;
@@ -52,9 +52,12 @@ internal sealed class AdtsMuxer : IMuxer
         Tracks = [track with { Number = 1 }];
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -78,7 +81,7 @@ internal sealed class AdtsMuxer : IMuxer
         _out.Write(packet.Data.Span);
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (!_finished)
         {
@@ -87,19 +90,12 @@ internal sealed class AdtsMuxer : IMuxer
         }
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 }

@@ -11,14 +11,14 @@ namespace Egami.Video.Containers.Aiff;
 /// MARK, then SSND. Samples are turned big-endian on the way in. The sizes and frame count are filled in at the end, so a
 /// non-seekable output is written to a temporary file first and copied out when the muxer finishes.
 /// </summary>
-internal sealed class AiffMuxer : IMuxer
+internal sealed class AiffMuxer : SpooledMuxer
 {
     /// <summary>The bytes before the samples in an SSND chunk: its offset and block size fields.</summary>
     private const int SsndFields = 8;
 
     private readonly Stream _stream;
     private readonly Stream? _temp;
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
     private readonly int _bytesPerSample;
@@ -143,9 +143,12 @@ internal sealed class AiffMuxer : IMuxer
         _out.Write(ssnd);
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -207,11 +210,34 @@ internal sealed class AiffMuxer : IMuxer
         _dataBytes += data.Length;
     }
 
-    public void Finish()
+    protected override void Complete()
+    {
+        if (WriteEnd() && _temp is not null)
+        {
+            _temp.Position = 0;
+            _temp.CopyTo(_stream);
+            _stream.Flush();
+        }
+    }
+
+    protected override async ValueTask CompleteAsync(MuxSpools spools, CancellationToken cancellationToken)
+    {
+        bool ended = WriteEnd();
+        await spools.FinishAsync(cancellationToken).ConfigureAwait(false);
+        if (ended && _temp is not null)
+        {
+            _temp.Position = 0;
+            await _temp.CopyToAsync(_stream, cancellationToken).ConfigureAwait(false);
+            await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Pads the samples and patches the sizes, into the temporary file when there is one; false when finished before.</summary>
+    private bool WriteEnd()
     {
         if (_finished)
         {
-            return;
+            return false;
         }
 
         _finished = true;
@@ -227,28 +253,16 @@ internal sealed class AiffMuxer : IMuxer
         Patch(_ssndAt + 4, (uint)(_dataBytes + SsndFields), value);
         _out.Position = end;
         _out.Flush();
-        if (_temp is not null)
-        {
-            _temp.Position = 0;
-            _temp.CopyTo(_stream);
-            _stream.Flush();
-        }
+        return true;
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        _temp?.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            _temp?.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

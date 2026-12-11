@@ -45,6 +45,19 @@ changes that break code come only in a new major version.
   transport streams) awaits that pass too, resuming it where each fetch stopped. A cancelled `ReadPacketAsync` keeps what it
   fetched and returns the same packet when called again; synchronous and asynchronous calls may alternate. The new members are
   default interface members that call the synchronous ones, so a demuxer written outside Egami keeps compiling.
+- Asynchronous packet writing. `IMuxer.WritePacketAsync` and `IMuxer.FinishAsync` write the same bytes as `WritePacket` and
+  `Finish`, awaiting the output instead of blocking a thread on it, and `IMuxer` is now `IAsyncDisposable`: disposing finishes
+  the file as `Dispose` does. Every Egami muxer writes a packet into memory and awaits `WriteAsync` on the output, holding no
+  more than it buffered before plus that packet; sizes, durations and indexes patched in place (MP4, Matroska, AVI, WAV, AIFF,
+  CAF, FLAC, MP3, IVF) are written by `FinishAsync`, so until then the output is written forward only. MP4 and QuickTime with
+  moov first move the media forward with `ReadAsync` and `WriteAsync`, or copy it from their temporary file with
+  `CopyToAsync`. `Mp4SegmentWriter` and `HlsPackager` write each segment and playlist through `WriteAsync` and close it with
+  `DisposeAsync`. A packet the muxer refuses leaves it as it was; a call that fails or is cancelled after it started writing
+  leaves the output part-written and the muxer refusing further calls, and disposing it then only releases it. Synchronous and
+  asynchronous calls may alternate. As for demuxers, the new members are default interface members that call the synchronous
+  ones.
+- Fixed: an MP4 or QuickTime file whose Vorbis track gives no sample rate threw `ArgumentOutOfRangeException` from
+  `ReadPacket`; its packets keep the durations the file gives.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 

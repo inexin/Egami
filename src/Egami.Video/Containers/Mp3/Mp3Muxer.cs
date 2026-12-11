@@ -7,9 +7,9 @@ namespace Egami.Video.Containers.Mp3;
 /// silent Xing frame that is filled in at the end with the frame and byte counts, a 100-entry seek table and, when the track's
 /// codec delay is known, a LAME-layout tag with the encoder delay and padding, so readers trim it gaplessly.
 /// </summary>
-internal sealed class Mp3Muxer : IMuxer
+internal sealed class Mp3Muxer : SpooledMuxer
 {
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
@@ -53,9 +53,12 @@ internal sealed class Mp3Muxer : IMuxer
         }
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -104,7 +107,7 @@ internal sealed class Mp3Muxer : IMuxer
         _end = _end is { } e && e > end ? e : end;
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -147,19 +150,12 @@ internal sealed class Mp3Muxer : IMuxer
         _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

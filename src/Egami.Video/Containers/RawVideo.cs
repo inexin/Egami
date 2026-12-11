@@ -90,13 +90,18 @@ public static class RawVideo
         public void Dispose() => _input.Dispose();
     }
 
-    private sealed class Muxer(Stream stream, VideoTrackInfo track, bool leaveOpen) : IMuxer
+    private sealed class Muxer(Stream stream, VideoTrackInfo track, bool leaveOpen) : SpooledMuxer
     {
+        private readonly Stream _stream = stream;
+        private Stream _out = stream;
         private bool _finished;
 
-        public IReadOnlyList<TrackInfo> Tracks { get; } = [track];
+        public override IReadOnlyList<TrackInfo> Tracks { get; } = [track];
 
-        public void WritePacket(EncodedPacket packet)
+        protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+            _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+        protected override void Write(EncodedPacket packet)
         {
             ArgumentNullException.ThrowIfNull(packet);
             if (_finished)
@@ -109,21 +114,20 @@ public static class RawVideo
                 throw new ArgumentException($"Track {packet.TrackNumber} was not given to the muxer.", nameof(packet));
             }
 
-            stream.Write(packet.Data.Span);
+            _out.Write(packet.Data.Span);
         }
 
-        public void Finish()
+        protected override void Complete()
         {
             _finished = true;
-            stream.Flush();
+            _out.Flush();
         }
 
-        public void Dispose()
+        protected override void Close()
         {
-            Finish();
             if (!leaveOpen)
             {
-                stream.Dispose();
+                _stream.Dispose();
             }
         }
     }

@@ -13,11 +13,11 @@ namespace Egami.Video.Containers.Caf;
 /// output it follows the data chunk; on a non-seekable one the packets go to a temporary file and the table is written before
 /// them when the muxer finishes, so the file streams.
 /// </summary>
-internal sealed class CafMuxer : IMuxer
+internal sealed class CafMuxer : SpooledMuxer
 {
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly Stream? _temp;
     private readonly MemoryStream? _header;
     private readonly int _inputNumber;
@@ -122,9 +122,12 @@ internal sealed class CafMuxer : IMuxer
         }
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -182,7 +185,7 @@ internal sealed class CafMuxer : IMuxer
         _dataBytes += data.Length;
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -225,34 +228,53 @@ internal sealed class CafMuxer : IMuxer
 
         // Non-seekable: the header, the packet table, then the data copied from the temporary file.
         _out.Flush();
-        byte[] header = _header.ToArray();
-        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan((int)_descAt + 20), framesPerPacket);
-        _stream.Write(header);
-        WriteChunk(_stream, "pakt", table);
-        Span<byte> data = stackalloc byte[16];
-        "data"u8.CopyTo(data);
-        BinaryPrimitives.WriteInt64BigEndian(data[4..], _dataBytes + 4);
-        _stream.Write(data);
+        _stream.Write(Head(framesPerPacket, table));
         _temp!.Position = 0;
         _temp.CopyTo(_stream);
         _stream.Flush();
     }
 
-    public void Dispose()
+    protected override async ValueTask CompleteAsync(MuxSpools spools, CancellationToken cancellationToken)
     {
-        try
+        if (_finished || !_variable || _header is null)
         {
-            Finish();
+            await base.CompleteAsync(spools, cancellationToken).ConfigureAwait(false);
+            return;
         }
-        finally
+
+        _finished = true;
+        (uint framesPerPacket, byte[] table) = PacketTable();
+        _out.Flush();
+        await spools.FinishAsync(cancellationToken).ConfigureAwait(false);
+        await _stream.WriteAsync(Head(framesPerPacket, table), cancellationToken).ConfigureAwait(false);
+        _temp!.Position = 0;
+        await _temp.CopyToAsync(_stream, cancellationToken).ConfigureAwait(false);
+        await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    protected override void Close()
+    {
+        _out.Dispose();
+        _temp?.Dispose();
+        if (!_leaveOpen)
         {
-            _out.Dispose();
-            _temp?.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
+    }
+
+    /// <summary>What goes before the data on a stream that cannot seek: the header, the packet table and the data chunk's header.</summary>
+    private byte[] Head(uint framesPerPacket, byte[] table)
+    {
+        using MemoryStream head = new();
+        _header!.WriteTo(head);
+        byte[] bytes = head.GetBuffer();
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan((int)_descAt + 20), framesPerPacket);
+        WriteChunk(head, "pakt", table);
+        Span<byte> data = stackalloc byte[16];
+        "data"u8.CopyTo(data);
+        BinaryPrimitives.WriteInt64BigEndian(data[4..], _dataBytes + 4);
+        head.Write(data);
+        return head.ToArray();
     }
 
     private static void WriteChunk(Stream stream, string type, ReadOnlySpan<byte> body)

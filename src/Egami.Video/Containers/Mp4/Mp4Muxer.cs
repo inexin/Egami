@@ -16,7 +16,7 @@ namespace Egami.Video.Containers.Mp4;
 /// the first video track refers to (<see cref="MovFormat.StartTimecode"/>, or one read from the source), and tags as QuickTime
 /// meta keys (mdta) as well.
 /// </summary>
-internal sealed class Mp4Muxer : IMuxer
+internal sealed class Mp4Muxer : SpooledMuxer
 {
     private const int HeaderReserve = 16;
     private const int ChunkBytes = 1 << 20;
@@ -32,6 +32,7 @@ internal sealed class Mp4Muxer : IMuxer
     private readonly List<TrackWriter> _tracks = [];
     private readonly Dictionary<int, TrackWriter> _byInput = [];
     private readonly Stream _media;
+    private Stream _mediaOut;
     private readonly byte[] _ftyp;
     private readonly long _mediaStart;
     private readonly TrackWriter? _timecodeVideo;
@@ -120,15 +121,20 @@ internal sealed class Mp4Muxer : IMuxer
             _media = context.CreateTemporaryFile();
         }
 
+        _mediaOut = _media;
+
         if (metadata.Attachments.Any(a => !IsCover(a)) || metadata.Chapters.Any(c => c.Language is not null))
         {
             _warnings?.Invoke(new MediaWarning("metadata-dropped", (quickTime ? "QuickTime" : "MP4") + " holds cover art but no other attachments, and no chapter languages; they are left out."));
         }
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _mediaOut = await spools.AddAsync(_mediaOut, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -153,7 +159,7 @@ internal sealed class Mp4Muxer : IMuxer
         }
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -161,6 +167,89 @@ internal sealed class Mp4Muxer : IMuxer
         }
 
         _finished = true;
+        ChapterTrack? chapters = EndMedia();
+        _mediaOut.Flush();
+        Ending ending = End(chapters);
+        if (_moovAtEnd)
+        {
+            _stream.Position = ending.HeaderAt;
+            _stream.Write(ending.MdatHeader);
+            _stream.Position = _mediaStart + _mediaLength;
+            _stream.Write(ending.Moov);
+        }
+        else if (_inPlace)
+        {
+            ShiftForward(ending.HeaderAt, ending.MdatSize, ending.Moov.Length);
+            _stream.Position = ending.HeaderAt;
+            _stream.Write(ending.Moov);
+            _stream.Write(ending.MdatHeader);
+        }
+        else
+        {
+            _stream.Write(_ftyp);
+            _stream.Write(ending.Moov);
+            _stream.Write(ending.MdatHeader);
+            _media.Position = 0;
+            _media.CopyTo(_stream);
+        }
+
+        _stream.Flush();
+    }
+
+    protected override async ValueTask CompleteAsync(MuxSpools spools, CancellationToken cancellationToken)
+    {
+        if (_finished)
+        {
+            return;
+        }
+
+        _finished = true;
+        ChapterTrack? chapters = EndMedia();
+        _mediaOut.Flush();
+        await spools.FinishAsync(cancellationToken).ConfigureAwait(false);
+        Ending ending = End(chapters);
+        if (_moovAtEnd)
+        {
+            _stream.Position = ending.HeaderAt;
+            await _stream.WriteAsync(ending.MdatHeader, cancellationToken).ConfigureAwait(false);
+            _stream.Position = _mediaStart + _mediaLength;
+            await _stream.WriteAsync(ending.Moov, cancellationToken).ConfigureAwait(false);
+        }
+        else if (_inPlace)
+        {
+            await ShiftForwardAsync(ending.HeaderAt, ending.MdatSize, ending.Moov.Length, cancellationToken).ConfigureAwait(false);
+            _stream.Position = ending.HeaderAt;
+            await _stream.WriteAsync(ending.Moov, cancellationToken).ConfigureAwait(false);
+            await _stream.WriteAsync(ending.MdatHeader, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await _stream.WriteAsync(_ftyp, cancellationToken).ConfigureAwait(false);
+            await _stream.WriteAsync(ending.Moov, cancellationToken).ConfigureAwait(false);
+            await _stream.WriteAsync(ending.MdatHeader, cancellationToken).ConfigureAwait(false);
+            _media.Position = 0;
+            await _media.CopyToAsync(_stream, cancellationToken).ConfigureAwait(false);
+        }
+
+        await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    protected override void Close()
+    {
+        if (!_inPlace)
+        {
+            _media.Dispose();
+        }
+
+        if (!_leaveOpen)
+        {
+            _stream.Dispose();
+        }
+    }
+
+    /// <summary>Writes the samples still waiting: the timecode's, each track's last chunk and the chapter track's.</summary>
+    private ChapterTrack? EndMedia()
+    {
         if (_timecodeVideo is not null)
         {
             AddTimecodeSamples(_timecodeVideo);
@@ -171,74 +260,37 @@ internal sealed class Mp4Muxer : IMuxer
             Flush(track);
         }
 
-        ChapterTrack? chapters = _metadata.Chapters.Count > 0 ? WriteChapterSamples() : null;
-        _media.Flush();
-        long mdatSize = HeaderReserve + _mediaLength;
-        long headerAt = _mediaStart - HeaderReserve;
-        if (_moovAtEnd)
-        {
-            byte[] moov = Moov(_mediaStart, chapters);
-            _stream.Position = headerAt;
-            _stream.Write(MdatHeader(mdatSize, _quickTime));
-            _stream.Position = _mediaStart + _mediaLength;
-            _stream.Write(moov);
-        }
-        else
-        {
-            // moov first: its size moves the media, and the move may need 64-bit chunk offsets, which changes its size again.
-            // From a temporary file the output is written from its start.
-            long ftypEnd = _inPlace ? headerAt : _ftyp.Length;
-            byte[] moov = Moov(ftypEnd + HeaderReserve, chapters);
-            for (int i = 0; i < 3; i++)
-            {
-                byte[] next = Moov(ftypEnd + moov.Length + HeaderReserve, chapters);
-                if (next.Length == moov.Length)
-                {
-                    moov = next;
-                    break;
-                }
-
-                moov = next;
-            }
-
-            if (_inPlace)
-            {
-                ShiftForward(headerAt, mdatSize, moov.Length);
-                _stream.Position = headerAt;
-                _stream.Write(moov);
-                _stream.Write(MdatHeader(mdatSize, _quickTime));
-            }
-            else
-            {
-                _stream.Write(_ftyp);
-                _stream.Write(moov);
-                _stream.Write(MdatHeader(mdatSize, _quickTime));
-                _media.Position = 0;
-                _media.CopyTo(_stream);
-            }
-        }
-
-        _stream.Flush();
+        return _metadata.Chapters.Count > 0 ? WriteChapterSamples() : null;
     }
 
-    public void Dispose()
+    /// <summary>The moov box and mdat header, and where they go.</summary>
+    private Ending End(ChapterTrack? chapters)
     {
-        try
+        long mdatSize = HeaderReserve + _mediaLength;
+        long headerAt = _mediaStart - HeaderReserve;
+        byte[] header = MdatHeader(mdatSize, _quickTime);
+        if (_moovAtEnd)
         {
-            Finish();
+            return new Ending(Moov(_mediaStart, chapters), header, headerAt, mdatSize);
         }
-        finally
+
+        // moov first: its size moves the media, and the move may need 64-bit chunk offsets, which changes its size again.
+        // From a temporary file the output is written from its start.
+        long ftypEnd = _inPlace ? headerAt : _ftyp.Length;
+        byte[] moov = Moov(ftypEnd + HeaderReserve, chapters);
+        for (int i = 0; i < 3; i++)
         {
-            if (!_inPlace)
+            byte[] next = Moov(ftypEnd + moov.Length + HeaderReserve, chapters);
+            if (next.Length == moov.Length)
             {
-                _media.Dispose();
+                moov = next;
+                break;
             }
 
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            moov = next;
         }
+
+        return new Ending(moov, header, headerAt, mdatSize);
     }
 
     /// <summary>A timecode track with the start timecode's sample description, in its time scale.</summary>
@@ -269,7 +321,7 @@ internal sealed class Mp4Muxer : IMuxer
     private void Flush(TrackWriter track)
     {
         track.Chunks.Add((_mediaLength, track.PendingCount));
-        _media.Write(track.Pending.GetBuffer().AsSpan(0, (int)track.Pending.Length));
+        _mediaOut.Write(track.Pending.GetBuffer().AsSpan(0, (int)track.Pending.Length));
         _mediaLength += track.Pending.Length;
         track.ClearPending();
     }
@@ -285,6 +337,21 @@ internal sealed class Mp4Muxer : IMuxer
             _stream.ReadExactly(block, 0, n);
             _stream.Position = end - n + by;
             _stream.Write(block, 0, n);
+            end -= n;
+        }
+    }
+
+    /// <summary>Moves bytes forward as <see cref="ShiftForward"/> does, awaiting the reads and writes.</summary>
+    private async ValueTask ShiftForwardAsync(long start, long length, long by, CancellationToken cancellationToken)
+    {
+        byte[] block = new byte[1 << 20];
+        for (long end = start + length; end > start;)
+        {
+            int n = (int)Math.Min(block.Length, end - start);
+            _stream.Position = end - n;
+            await _stream.ReadExactlyAsync(block.AsMemory(0, n), cancellationToken).ConfigureAwait(false);
+            _stream.Position = end - n + by;
+            await _stream.WriteAsync(block.AsMemory(0, n), cancellationToken).ConfigureAwait(false);
             end -= n;
         }
     }
@@ -349,7 +416,7 @@ internal sealed class Mp4Muxer : IMuxer
             sample.Type("encd");
             sample.U32(0x100);
             byte[] bytes = sample.ToArray();
-            _media.Write(bytes);
+            _mediaOut.Write(bytes);
             track.Samples.Add((bytes.Length, Math.Max(1, end - start), start));
             _mediaLength += bytes.Length;
         }
@@ -1354,4 +1421,7 @@ internal sealed class Mp4Muxer : IMuxer
         w.End();
         w.End();
     }
+
+    /// <summary>What finishing writes besides the media: moov, the mdat header, where the header goes and mdat's size.</summary>
+    private readonly record struct Ending(byte[] Moov, byte[] MdatHeader, long HeaderAt, long MdatSize);
 }

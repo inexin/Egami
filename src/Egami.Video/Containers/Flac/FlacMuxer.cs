@@ -14,12 +14,12 @@ internal interface ITrackUpdatable
 /// Writes native FLAC: "fLaC", STREAMINFO, Vorbis comments, pictures and padding, then the frames as they come. On a seekable
 /// stream it rewrites STREAMINFO at the end and turns the padding into a seek table and the padding left over.
 /// </summary>
-internal sealed class FlacMuxer : IMuxer, ITrackUpdatable
+internal sealed class FlacMuxer : SpooledMuxer, ITrackUpdatable
 {
     private const int PaddingBytes = 8192;
     private const int SeekPointSeconds = 10;
 
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
@@ -97,7 +97,10 @@ internal sealed class FlacMuxer : IMuxer, ITrackUpdatable
         _firstFrame = _out.Position;
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
+
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
 
     public void UpdateTrack(TrackInfo track)
     {
@@ -108,7 +111,7 @@ internal sealed class FlacMuxer : IMuxer, ITrackUpdatable
         }
     }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -136,7 +139,7 @@ internal sealed class FlacMuxer : IMuxer, ITrackUpdatable
         _samples += blockSize;
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -175,19 +178,12 @@ internal sealed class FlacMuxer : IMuxer, ITrackUpdatable
         _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

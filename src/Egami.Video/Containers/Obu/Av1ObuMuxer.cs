@@ -8,9 +8,10 @@ namespace Egami.Video.Containers.Obu;
 /// added when a packet has none) and every OBU with its size field; or Annex B, each temporal unit as length-delimited frame units
 /// of OBUs without their size fields (the frames split as <see cref="Av1Packets.SplitFrames"/> does). Timestamps are not stored.
 /// </summary>
-internal sealed class Av1ObuMuxer : IMuxer
+internal sealed class Av1ObuMuxer : SpooledMuxer
 {
     private readonly Stream _stream;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly bool _annexB;
     private readonly int _inputNumber;
@@ -26,15 +27,19 @@ internal sealed class Av1ObuMuxer : IMuxer
         }
 
         _stream = stream;
+        _out = stream;
         _leaveOpen = leaveOpen;
         _annexB = annexB;
         _inputNumber = track.Number;
         Tracks = [track with { Number = 1 }];
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -57,7 +62,7 @@ internal sealed class Av1ObuMuxer : IMuxer
         List<Av1Obu> obus = Av1Obus.Split(unit);
         if (obus.Count == 0 || obus[0].Type != Av1Obus.TemporalDelimiter)
         {
-            _stream.Write(Av1Obus.TemporalDelimiterObu);
+            _out.Write(Av1Obus.TemporalDelimiterObu);
         }
 
         foreach (Av1Obu obu in obus)
@@ -65,27 +70,26 @@ internal sealed class Av1ObuMuxer : IMuxer
             // OBUs that have their size field are copied as they are; one without (the last of a unit may lack it) gets it.
             if (obu.HasSize)
             {
-                _stream.Write(unit[obu.Start..obu.End]);
+                _out.Write(unit[obu.Start..obu.End]);
             }
             else
             {
-                Av1Obus.WriteWithSize(_stream, unit, obu);
+                Av1Obus.WriteWithSize(_out, unit, obu);
             }
         }
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (!_finished)
         {
             _finished = true;
-            _stream.Flush();
+            _out.Flush();
         }
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        Finish();
         if (!_leaveOpen)
         {
             _stream.Dispose();
@@ -111,20 +115,20 @@ internal sealed class Av1ObuMuxer : IMuxer
             unitSize += Av1Obus.Leb128Length((ulong)size) + size;
         }
 
-        Av1Obus.WriteLeb128(_stream, (ulong)unitSize);
+        Av1Obus.WriteLeb128(_out, (ulong)unitSize);
         for (int f = 0; f < frames.Count; f++)
         {
-            Av1Obus.WriteLeb128(_stream, (ulong)frameSizes[f]);
+            Av1Obus.WriteLeb128(_out, (ulong)frameSizes[f]);
             if (f == 0 && !delimited)
             {
-                _stream.WriteByte(1);
-                _stream.WriteByte(Av1Obus.TemporalDelimiter << 3);
+                _out.WriteByte(1);
+                _out.WriteByte(Av1Obus.TemporalDelimiter << 3);
             }
 
             foreach (Av1Obu obu in frames[f].Obus)
             {
-                Av1Obus.WriteLeb128(_stream, (ulong)Av1Obus.SizeWithoutSizeField(obu));
-                Av1Obus.WriteWithoutSize(_stream, unit, obu);
+                Av1Obus.WriteLeb128(_out, (ulong)Av1Obus.SizeWithoutSizeField(obu));
+                Av1Obus.WriteWithoutSize(_out, unit, obu);
             }
         }
     }
