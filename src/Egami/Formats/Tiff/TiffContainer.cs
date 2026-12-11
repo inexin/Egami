@@ -26,6 +26,11 @@ internal sealed class TiffContainer : IDisposable
     /// <summary>Gets every IFD of the main chain, in order.</summary>
     public IReadOnlyList<TiffIfd> Chain => _chain;
 
+    /// <summary>Gets whether the file declares itself a Cloud Optimized GeoTIFF and its IFDs bear it out; see <see cref="TiffCogCheck.Declared"/>.</summary>
+    public bool CloudOptimized => _cloudOptimized ??= TiffCogCheck.Declared(this);
+
+    private bool? _cloudOptimized;
+
     /// <summary>Gets the warnings walking the chain gave.</summary>
     public WarningList Warnings { get; } = new();
 

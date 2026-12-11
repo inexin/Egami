@@ -217,6 +217,11 @@ internal static class TiffBands
         {
             throw new ArgumentException($"TIFF: bands are written with a compression that keeps values exactly; {chosen} does not.", nameof(options));
         }
+
+        if (options is { CloudOptimized: true, TileSize: 0 })
+        {
+            throw new ArgumentException("TIFF: a Cloud Optimized GeoTIFF is tiled; TileSize 0 (strips) cannot be used.", nameof(options));
+        }
     }
 
     /// <summary>Writes the bands as one page of as many samples, stored as <paramref name="type"/> says.</summary>
@@ -257,12 +262,31 @@ internal static class TiffBands
             };
         }
 
-        int tile = options.TileSize ?? (source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
+        int tile = options.TileSize ?? (options.CloudOptimized ? TiffCog.DefaultTileSize : source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
         int width = first.Width;
         int height = first.Height;
         int samples = bands.Count;
         int size = bits / 8;
         TiffPlan plan = new(TiffStore.Bands, 1, samples, bits, format, -1, compression, predictor, tile, AssociatedFromStraight: false);
+        if (options.CloudOptimized)
+        {
+            EncodeStart<GrayF32> cogStart = new(width, height, first.Metadata, options, context, first, seekable: false);
+            using TiffCogEncoder<GrayF32> cog = new(stream, cogStart, plan);
+            byte[] packed = new byte[checked(width * samples * size)];
+            for (int y = 0; y < height; y++)
+            {
+                for (int b = 0; b < samples; b++)
+                {
+                    Pack(bands[b].Row(y), packed.AsSpan(b * size), samples * size, stored);
+                }
+
+                cog.WriteStored(packed);
+            }
+
+            cog.Complete();
+            return;
+        }
+
         bool big = TiffPlan.Big(options, (long)width * height * samples * size);
         using TiffOutput file = new(stream, TiffPlan.BigEndianFor(first.Metadata, options), big);
         EncodeStart<GrayF32> start = new(width, height, first.Metadata, options, context, first, seekable: false);

@@ -151,6 +151,7 @@ internal static class TiffMetadata
             TileWidth = page.Tiled ? page.UnitWidth : null,
             TileHeight = page.Tiled ? page.UnitHeight : null,
             RowsPerStrip = page.Tiled ? null : page.UnitHeight,
+            IsCloudOptimized = image.CloudOptimized,
             ExtraSamples = [.. page.Extra.Select(e => (TiffExtraSample)e)],
             InkNames = [.. page.InkNames],
             Unchanged = true,

@@ -28,12 +28,28 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (start.Options is TiffWriterOptions { CloudOptimized: true })
+        {
+            return new TiffCogEncoder<TPixel>(output, start);
+        }
+
         TiffOutput file = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor(start.Options, start.Width, start.Height, TPixel.Layout, 1));
         return new TiffPageEncoder<TPixel>(file, start, pageIndex: 0, pageCount: 1, ownsFile: true);
     }
 
     public void WriteAll(IReadOnlyList<Raster> rasters, Stream output, WriterOptions options)
     {
+        if (options is TiffWriterOptions { CloudOptimized: true })
+        {
+            if (rasters.Count != 1)
+            {
+                throw new ArgumentException($"TIFF: a Cloud Optimized GeoTIFF holds one image; {rasters.Count} were given.", nameof(rasters));
+            }
+
+            rasters[0].Accept(new CogVisitor(this, output, options));
+            return;
+        }
+
         long pixels = 0;
         foreach (Raster raster in rasters)
         {
@@ -52,6 +68,17 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
         }
 
         file.Finish();
+    }
+
+    private sealed class CogVisitor(TiffWriter writer, Stream output, WriterOptions options) : IRasterVisitor<bool>
+    {
+        public bool Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            raster.ThrowIfDisposed();
+            RowEncoding.Save(writer, raster, output, options);
+            return true;
+        }
     }
 
     private sealed class PageVisitor(TiffOutput file, WriterOptions options, int index, int count) : IRasterVisitor<bool>
@@ -83,6 +110,8 @@ internal sealed class TiffOutput : IDisposable
     private readonly long _origin;
     private long _link;
     private bool _finished;
+    private readonly bool _counted;
+    private long _count;
 
     public TiffOutput(Stream target, bool bigEndian, bool big)
     {
@@ -109,14 +138,70 @@ internal sealed class TiffOutput : IDisposable
         _link = big ? 8 : 4;
     }
 
+    /// <summary>
+    /// Starts a file whose every offset is known before its first byte, as a Cloud Optimized GeoTIFF's are: written straight to
+    /// <paramref name="target"/>, seekable or not, with the header pointing at <paramref name="firstIfd"/> and nothing patched
+    /// later. With a null target nothing is written, for an encoder that only needs the byte order, or for measuring.
+    /// </summary>
+    private TiffOutput(Stream? target, bool bigEndian, bool big, long firstIfd, long start = -1)
+    {
+        _count = Math.Max(0, start);
+        _target = target ?? Stream.Null;
+        _stream = _target;
+        BigEndian = bigEndian;
+        Big = big;
+        _counted = true;
+        _finished = true;
+        if (target is null || start >= 0)
+        {
+            return;
+        }
+
+        Span<byte> header = stackalloc byte[16];
+        header[0] = header[1] = bigEndian ? (byte)'M' : (byte)'I';
+        Put16(header[2..], (ushort)(big ? 43 : 42));
+        if (big)
+        {
+            Put16(header[4..], 8);
+            Put16(header[6..], 0);
+            Put64(header[8..], (ulong)firstIfd);
+        }
+        else
+        {
+            Put32(header[4..], checked((uint)firstIfd));
+        }
+
+        Write(header[..(big ? 16 : 8)]);
+    }
+
+    /// <summary>Returns a file written straight through, its header pointing at <paramref name="firstIfd"/>.</summary>
+    public static TiffOutput Direct(Stream target, bool bigEndian, bool big, long firstIfd) => new(target, bigEndian, big, firstIfd);
+
+    /// <summary>Returns an output that writes nothing: its byte order and layout serve encoders and IFDs being measured.</summary>
+    public static TiffOutput Detached(bool bigEndian, bool big = false) => new(null, bigEndian, big, 0);
+
+    /// <summary>
+    /// Returns a part of a file, without a header, written to <paramref name="target"/> and counted from <paramref name="start"/>,
+    /// where it goes in the file: a Cloud Optimized GeoTIFF's EXIF and GPS sub-IFDs, built with the full image's IFD and written
+    /// after every IFD.
+    /// </summary>
+    public static TiffOutput Part(Stream target, bool bigEndian, bool big, long start) => new(target, bigEndian, big, 0, start);
+
     public bool BigEndian { get; }
 
     public bool Big { get; }
 
     /// <summary>Gets the position from the start of the file.</summary>
-    public long Position => _stream.Position - _origin;
+    public long Position => _counted ? _count : _stream.Position - _origin;
 
-    public void Write(ReadOnlySpan<byte> bytes) => _stream.Write(bytes);
+    public void Write(ReadOnlySpan<byte> bytes)
+    {
+        _stream.Write(bytes);
+        if (_counted)
+        {
+            _count += bytes.Length;
+        }
+    }
 
     /// <summary>Pads to an even offset (classic) or a multiple of 8 (BigTIFF), as values and IFDs are aligned.</summary>
     public void Align()
@@ -125,12 +210,17 @@ internal sealed class TiffOutput : IDisposable
         int pad = (int)((unit - (Position % unit)) % unit);
         Span<byte> zeros = stackalloc byte[8];
         zeros.Clear();
-        _stream.Write(zeros[..pad]);
+        Write(zeros[..pad]);
     }
 
     /// <summary>Points the previous link (the header or the last IFD's next field) at <paramref name="ifd"/>, and remembers this IFD's next field.</summary>
     public void Link(long ifd, long next)
     {
+        if (_counted)
+        {
+            throw new InvalidOperationException("A file written straight through links its IFDs as it writes them.");
+        }
+
         Span<byte> value = stackalloc byte[8];
         int size = Big ? 8 : 4;
         if (Big)
@@ -451,7 +541,12 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             };
         }
 
-        int tile = tiff.TileSize ?? (source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
+        if (tiff.CloudOptimized && tiff.TileSize == 0)
+        {
+            throw new ArgumentException("TIFF: a Cloud Optimized GeoTIFF is tiled; TileSize 0 (strips) cannot be used.", nameof(options));
+        }
+
+        int tile = tiff.TileSize ?? (tiff.CloudOptimized ? TiffCog.DefaultTileSize : source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
         return new TiffPlan(store, photometric, samples, bits, format, extra, compression, predictor, tile,
             associated && store is not (TiffStore.PremulRgba8 or TiffStore.PremulRgbaF32))
         {

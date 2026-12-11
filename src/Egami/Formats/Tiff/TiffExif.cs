@@ -90,14 +90,15 @@ internal static class TiffExif
         bool any = false;
         foreach (TiffEntry e in ifd.Entries.Values.OrderBy(e => e.Tag))
         {
-            if (e.ValueAt < 0 || e.Type > 12)
+            // The Interoperability pointer may be of type IFD (13) or IFD8 (18), as the TIFF writer writes it.
+            if (target == ExifIfd.Exif && e.Tag == TiffTags.InteroperabilityIfd && e.ValueAt >= 0)
             {
+                any |= offset != (long)file.Integer(e, 0) && SubIfd(file, ifd, e.Tag, ExifIfd.Interoperability, exif, ref kept, metadata);
                 continue;
             }
 
-            if (target == ExifIfd.Exif && e.Tag == TiffTags.InteroperabilityIfd)
+            if (e.ValueAt < 0 || e.Type > 12)
             {
-                any |= offset != (long)file.Integer(e, 0) && SubIfd(file, ifd, e.Tag, ExifIfd.Interoperability, exif, ref kept, metadata);
                 continue;
             }
 

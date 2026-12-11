@@ -56,6 +56,47 @@ public static class TiffImage
     }
 
     /// <summary>
+    /// Checks whether a file is laid out as a Cloud Optimized GeoTIFF, as GDAL's validate_cloud_optimized_geotiff.py does: the
+    /// image tiled; its overviews after it in the main chain of IFDs, each smaller than the one before; every IFD before the pixel
+    /// data; the smallest overview's data first and the full image's last, each level's tiles in row order; and, where GDAL's
+    /// structural metadata after the header declares them, each tile's byte count before it and its last 4 bytes after it. A
+    /// file without that metadata, or larger than 512 pixels without overviews, gets a warning. Reads the IFDs and 8 bytes around
+    /// each tile, never the pixels.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The errors and warnings found; <see cref="CloudOptimizedCheck.IsCloudOptimized"/> when there are no errors.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="CorruptDataException">The file is not TIFF, or its header or first IFD is damaged.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/MapImages.cs" region="map-cog"/>
+    /// </example>
+    public static CloudOptimizedCheck CheckCloudOptimized(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        using FileStream stream = File.OpenRead(path);
+        return CheckCloudOptimized(stream);
+    }
+
+    /// <summary>Checks whether a stream holds a Cloud Optimized GeoTIFF; see <see cref="CheckCloudOptimized(string)"/>.</summary>
+    /// <param name="stream">The file's data, from its start.</param>
+    /// <returns>The errors and warnings found; <see cref="CloudOptimizedCheck.IsCloudOptimized"/> when there are no errors.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="CorruptDataException">The data is not TIFF, or its header or first IFD is damaged.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/MapImages.cs" region="map-cog"/>
+    /// </example>
+    public static CloudOptimizedCheck CheckCloudOptimized(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ReaderOptions read = ReaderOptions.Default with { Format = TiffFormat.Info };
+        return FormatPipeline.Run(stream, EgamiContext.Default, read, (_, input) =>
+        {
+            using TiffContainer image = TiffContainer.Open(input, read);
+            return TiffCogCheck.Check(image);
+        }, CancellationToken.None);
+    }
+
+    /// <summary>
     /// Writes gray rasters as the bands of one page: a gray (BlackIsZero) page of as many samples as there are bands, every one
     /// past the first an extra sample of unspecified meaning, as GDAL writes a multi-band GeoTIFF. Each value is stored as
     /// <paramref name="type"/> says, rounded to the nearest integer (halves away from zero) and clamped to the type's range for the
