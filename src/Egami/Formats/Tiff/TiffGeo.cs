@@ -41,6 +41,13 @@ internal static class TiffGeo
         || ifd.Has(GeoKeyDirectory) || ifd.Has(GdalMetadataTag) || ifd.Has(GdalNoData);
 
     /// <summary>
+    /// Gets whether an IFD's only geo tag is GDAL's no-data tag, as on the overviews of a Cloud Optimized GeoTIFF GDAL or Egami
+    /// writes: such a page takes its full page's reference.
+    /// </summary>
+    internal static bool OnlyNoData(TiffIfd ifd) => ifd.Has(GdalNoData) && !ifd.Has(ModelPixelScale) && !ifd.Has(ModelTiepoint)
+        && !ifd.Has(ModelTransformation) && !ifd.Has(GeoKeyDirectory) && !ifd.Has(GdalMetadataTag);
+
+    /// <summary>
     /// Reads an IFD's geo tags, or returns <see langword="null"/> when it has none. Damage is a warning that skips the damaged
     /// part, or with <paramref name="strict"/> a <see cref="CorruptDataException"/>.
     /// </summary>
@@ -569,12 +576,7 @@ internal static class TiffGeo
         }
 
         WriteKeys(ifd, geo);
-        if (geo.NoData is double noData)
-        {
-            string text = geo.NoDataText is string read && ParseNoData(read) is double same
-                && BitConverter.DoubleToInt64Bits(same) == BitConverter.DoubleToInt64Bits(noData) ? read : FormatNoData(noData);
-            Ascii(ifd, GdalNoData, text);
-        }
+        WriteNoData(ifd, geo);
 
         if (geo.GdalMetadata.Count > 0)
         {
@@ -582,6 +584,20 @@ internal static class TiffGeo
                 ? read
                 : FormatGdal(geo.GdalMetadata);
             Ascii(ifd, GdalMetadataTag, xml, Encoding.UTF8);
+        }
+    }
+
+    /// <summary>
+    /// Adds GDAL's no-data tag when the reference has a no-data value: to the page's IFD, and to each overview's IFD of a Cloud
+    /// Optimized GeoTIFF, as GDAL's COG driver writes it there too.
+    /// </summary>
+    public static void WriteNoData(TiffIfdWriter ifd, GeoReference geo)
+    {
+        if (geo.NoData is double noData)
+        {
+            string text = geo.NoDataText is string read && ParseNoData(read) is double same
+                && BitConverter.DoubleToInt64Bits(same) == BitConverter.DoubleToInt64Bits(noData) ? read : FormatNoData(noData);
+            Ascii(ifd, GdalNoData, text);
         }
     }
 

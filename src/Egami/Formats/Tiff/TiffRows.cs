@@ -155,6 +155,26 @@ internal sealed class TiffRows<TNatural> : RowSource
     {
         _input.CancellationToken.ThrowIfCancellationRequested();
         TiffPage page = _page;
+        if (_pyramid is not null && (y >= page.Height || x + destination.Length > page.Width))
+        {
+            // A level sized floor(size / 2^k), as GDAL sizes them, is a pixel short of the ceil(size / 2^k) rows a reduced decode
+            // gives: its last row and column repeat.
+            y = Math.Min(y, page.Height - 1);
+            int inside = Math.Clamp(page.Width - x, 0, destination.Length);
+            if (inside > 0)
+            {
+                ReadRow(y, x, destination[..inside]);
+            }
+            else
+            {
+                ReadRow(y, page.Width - 1, destination[..1]);
+                inside = 1;
+            }
+
+            destination[inside..].Fill(destination[inside - 1]);
+            return;
+        }
+
         int band = y / page.UnitHeight;
         if (band != _bandIndex)
         {

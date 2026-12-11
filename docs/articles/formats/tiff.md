@@ -198,7 +198,7 @@ support reports the loss as `Save.MetadataDropped`. Damaged geo tags are a warni
 reader that fetches byte ranges over HTTP reads any area at any zoom level with a few requests:
 
 - tiles of 512 pixels unless `TileSize` says otherwise (0, strips, throws);
-- overviews in the main chain of IFDs right after the full image, each half the one before (rounded up) until one tile holds
+- overviews in the main chain of IFDs right after the full image, each half the one before (rounded down, as GDAL's COG driver does) until one tile holds
   it, or `OverviewCount` of them, with the full image's pixel type, samples and compression, made with `OverviewFilter`
   (Catmull-Rom `Bicubic` by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels),
   leaving out the samples equal to the `GeoReference`'s `NoData` value (see below);

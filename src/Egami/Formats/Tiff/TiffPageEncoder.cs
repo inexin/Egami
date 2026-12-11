@@ -153,6 +153,12 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
     /// <summary>Gets or sets where each row goes too, in the stored form, once stored: the next overview's reducer.</summary>
     public ITiffRowSink? Next { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the parts of edge tiles past the image are zeros, as GDAL's COG driver writes them, rather than the
+    /// last pixel and the last row repeated. A Cloud Optimized GeoTIFF's levels set it; plain TIFF pages keep the repeats.
+    /// </summary>
+    public bool ZeroPadding { get; set; }
+
     public override void WriteRow(ReadOnlySpan<TPixel> row)
     {
         if (_y >= _height)
@@ -161,7 +167,12 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         }
 
         Span<byte> target = _band.AsSpan((_y - _bandStart) * _bandRowBytes, _bandRowBytes);
-        if (_padded is not null)
+        if (_padded is not null && ZeroPadding)
+        {
+            target.Clear();
+            Store(row, target);
+        }
+        else if (_padded is not null)
         {
             // Tiles past the right edge repeat the last pixel, so they compress well.
             row.CopyTo(_padded);
@@ -195,9 +206,16 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         Span<byte> target = _band.AsSpan((_y - _bandStart) * _bandRowBytes, _bandRowBytes);
         row.CopyTo(target);
         int pixel = _plan.PixelBytes;
-        for (int at = row.Length; pixel > 0 && at + pixel <= target.Length; at += pixel)
+        if (ZeroPadding)
         {
-            row[^pixel..].CopyTo(target[at..]);
+            target[row.Length..].Clear();
+        }
+        else
+        {
+            for (int at = row.Length; pixel > 0 && at + pixel <= target.Length; at += pixel)
+            {
+                row[^pixel..].CopyTo(target[at..]);
+            }
         }
 
         Next?.Take(target[.._rowBytes]);
@@ -341,6 +359,12 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
                 Span<byte> unit = _unit.AsSpan(0, tile * tileRow);
                 for (int r = 0; r < tile; r++)
                 {
+                    if (r >= rows && ZeroPadding)
+                    {
+                        unit.Slice(r * tileRow, tileRow).Clear();
+                        continue;
+                    }
+
                     // Rows past the bottom edge repeat the last row.
                     int from = Math.Min(r, rows - 1);
                     _band.AsSpan((from * _bandRowBytes) + (col * tileRow), tileRow).CopyTo(unit[(r * tileRow)..]);
@@ -730,6 +754,11 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         if (!reduced)
         {
             TiffMetadataWriter.Add(ifd, _start.Metadata, _start.Options);
+        }
+        else if (!_options.StripMetadata && _start.Metadata.GeoReference is Metadata.GeoReference geo)
+        {
+            // An overview carries GDAL's no-data tag, as GDAL's COG driver writes it, and none of the other metadata.
+            TiffGeo.WriteNoData(ifd, geo);
         }
     }
 

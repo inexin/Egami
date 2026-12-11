@@ -87,6 +87,11 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         ResampleFilter used = _nearest ? ResampleFilter.Nearest : filter;
         (_hFirst, _hCount, _hWeights, _hStride) = Weights(used, width, sourceWidth);
         (_vFirst, _vCount, _vWeights, _vStride) = Weights(used, height, sourceHeight);
+        if (_nearest)
+        {
+            _hFirst = NearestFirst(width, sourceWidth);
+            _vFirst = NearestFirst(height, sourceHeight);
+        }
         _row = new byte[_packed ? plan.RowBytes(_paddedWidth) : plan.RowBytes(width)];
         if (_nearest)
         {
@@ -147,6 +152,23 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         {
             _ringCover = new double[_ring.Length];
         }
+    }
+
+    /// <summary>
+    /// Returns the source pixel each overview pixel picks: the one under its centre, the lower one where the centre falls between
+    /// two, as GDAL's COG driver picks (the top left pixel of each 2 × 2 at an exact halving).
+    /// </summary>
+    private static int[] NearestFirst(int size, int source)
+    {
+        int[] first = new int[size];
+        for (int i = 0; i < size; i++)
+        {
+            // floor((i + 0.5) × source / size − 0.5), in integers.
+            long scaled = (((2L * i) + 1) * source) - size;
+            first[i] = (int)Math.Clamp(scaled < 0 ? 0 : scaled / (2L * size), 0, source - 1);
+        }
+
+        return first;
     }
 
     private static (int[] First, int[] Count, float[] Weights, int Stride) Weights(ResampleFilter filter, int size, int source)
@@ -282,22 +304,17 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 row.Slice(_hFirst[x] * pixel, pixel).CopyTo(_row.AsSpan(x * pixel));
             }
 
-            // A palette page's tiles past the right edge repeat the last index.
-            for (int x = _width; _packed && x < _paddedWidth; x++)
-            {
-                _row[x] = _row[_width - 1];
-            }
-
+            // A palette page's tiles past the right edge stay zero, as GDAL's COG driver writes them.
             return;
         }
 
-        // Indexes of 1, 2 or 4 bits, the first pixel in the high bits; past the right edge the last pixel repeats.
+        // Indexes of 1, 2 or 4 bits, the first pixel in the high bits; past the right edge the bits stay zero.
         int bits = _bits;
         int mask = (1 << bits) - 1;
         Array.Clear(_row);
-        for (int x = 0; x < _paddedWidth; x++)
+        for (int x = 0; x < _width; x++)
         {
-            int from = _hFirst[Math.Min(x, _width - 1)] * bits;
+            int from = _hFirst[x] * bits;
             int value = (row[from >> 3] >> (8 - bits - (from & 7))) & mask;
             int to = x * bits;
             _row[to >> 3] |= (byte)(value << (8 - bits - (to & 7)));

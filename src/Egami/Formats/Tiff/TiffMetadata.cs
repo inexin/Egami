@@ -71,7 +71,9 @@ internal static class TiffMetadata
             metadata.SetIptcSource(iim, file.Input.Limits.MaxMetadataBytes);
         }
 
-        metadata.GeoReference = TiffGeo.Read(file, ifd, metadata.WarningList, image.Strict, ref kept) ?? FromMainPage(image, page);
+        // An overview whose only geo tag is GDAL's no-data takes its full page's reference, scaled, which has that no-data too.
+        metadata.GeoReference = (page.IsReduced && TiffGeo.OnlyNoData(ifd) ? FromMainPage(image, page) : null)
+            ?? TiffGeo.Read(file, ifd, metadata.WarningList, image.Strict, ref kept) ?? FromMainPage(image, page);
         TiffExif.Read(image, page, metadata, ref kept);
     }
 

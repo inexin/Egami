@@ -250,7 +250,7 @@ public sealed class TiffWriterOptions : WriterOptions
     public ResampleFilter? OverviewFilter { get; init; }
 
     /// <summary>
-    /// Gets how many overviews a <see cref="CloudOptimized"/> file has, each half the size of the one before it (rounded up), or
+    /// Gets how many overviews a <see cref="CloudOptimized"/> file has, each half the size of the one before it (rounded down, as GDAL's COG driver does, never below 1), or
     /// <see langword="null"/> (the default) to halve until the smallest fits in one tile. 0 writes none. Halving stops at 1 × 1.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
