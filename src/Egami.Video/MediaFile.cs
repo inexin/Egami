@@ -97,7 +97,8 @@ public static partial class MediaFile
     /// playlist with the media playlists and first segments it needs, or another container's headers through a
     /// <see cref="HeaderPrefetchStream"/>, the parser running on what was fetched.
     /// </summary>
-    internal static async Task<IDemuxer> OpenStreamAsync(Stream stream, bool leaveOpen, MediaContext context, CancellationToken cancellationToken)
+    /// <remarks>With <paramref name="keepToken"/>, the token also cancels an HLS demuxer's later requests and live reloads.</remarks>
+    internal static async Task<IDemuxer> OpenStreamAsync(Stream stream, bool leaveOpen, MediaContext context, CancellationToken cancellationToken, bool keepToken = false)
     {
         ContainerFormat format;
         Stream input;
@@ -113,7 +114,7 @@ public static partial class MediaFile
 
         if (format is HlsFormat hls)
         {
-            return await hls.OpenDemuxerAsync(input, context, leaveOpen, cancellationToken).ConfigureAwait(false);
+            return await hls.OpenDemuxerAsync(input, context, leaveOpen, cancellationToken, keepToken).ConfigureAwait(false);
         }
 
         return await HeaderPrefetchStream.OpenAsync(input, leaveOpen, context, s => format.OpenDemuxer(s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
@@ -299,7 +300,7 @@ public static partial class MediaFile
         context ??= MediaContext.Default;
         if (stream is not (FileStream or MemoryStream))
         {
-            return await OpenStreamAsync(stream, leaveOpen, context, cancellationToken).ConfigureAwait(false);
+            return await OpenStreamAsync(stream, leaveOpen, context, cancellationToken, keepToken: true).ConfigureAwait(false);
         }
 
         ContainerFormat format;
@@ -314,7 +315,7 @@ public static partial class MediaFile
         }
 
         return format is HlsFormat hls
-            ? await hls.OpenDemuxerAsync(stream, context, leaveOpen, cancellationToken).ConfigureAwait(false)
+            ? await hls.OpenDemuxerAsync(stream, context, leaveOpen, cancellationToken, keepToken: true).ConfigureAwait(false)
             : await Task.Run(() => OpenDemuxer(stream, context, leaveOpen), cancellationToken).ConfigureAwait(false);
     }
 
@@ -350,12 +351,12 @@ public static partial class MediaFile
         {
             if (stream is not FileStream)
             {
-                return await OpenStreamAsync(stream, leaveOpen: false, context, cancellationToken).ConfigureAwait(false);
+                return await OpenStreamAsync(stream, leaveOpen: false, context, cancellationToken, keepToken: true).ConfigureAwait(false);
             }
 
             (ContainerFormat format, Stream input) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
             return format is HlsFormat hls
-                ? await hls.OpenDemuxerAsync(input, context, leaveOpen: false, cancellationToken).ConfigureAwait(false)
+                ? await hls.OpenDemuxerAsync(input, context, leaveOpen: false, cancellationToken, keepToken: true).ConfigureAwait(false)
                 : await Task.Run(() => format.OpenDemuxer(input, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
         }
         catch

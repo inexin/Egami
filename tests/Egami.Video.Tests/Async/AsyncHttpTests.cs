@@ -212,6 +212,58 @@ public class AsyncHttpTests
     }
 
     [Fact]
+    public async Task TheTokenOfAStreamOpenStopsTheDemuxersLaterReloads()
+    {
+        // MediaFile.OpenDemuxerAsync(Stream): the open's token also cancels the later requests and live reload waits, as the
+        // Uri overload's does, though the reads pass no token of their own.
+        Server server = new();
+        const string Live = "#EXTM3U\n#EXT-X-TARGETDURATION:30\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:1.0,\n/ts/seg0.ts\n";
+        server.Text("slow/live.m3u8", Live);
+        HlsFormat format = new() { HttpClient = new HttpClient(server, disposeHandler: false), BaseUri = Server.Uri("slow/live.m3u8") };
+        using CancellationTokenSource open = new();
+        await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Live)), MediaContext.Default.WithContainer(format), leaveOpen: false, open.Token);
+        int packets = 0;
+        System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            while (await demuxer.ReadPacketAsync(Cancel) is { } packet)
+            {
+                packet.Dispose();
+                if (++packets == 1)
+                {
+                    open.CancelAfter(TimeSpan.FromMilliseconds(300));
+                }
+            }
+        });
+        Assert.True(packets > 0);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
+    public async Task AStalledPlaylistStreamCanBeCancelled()
+    {
+        // The playlist's first bytes arrive, then the stream stalls: the token cancels the read of the rest.
+        foreach (bool demuxer in (bool[])[true, false])
+        {
+            using CancellationTokenSource cancel = new(TimeSpan.FromMilliseconds(300));
+            System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            Stream stalled = new StalledStream(System.Text.Encoding.UTF8.GetBytes("#EXTM3U\n#EXT-X-TARGETDURATION:1\n" + new string('#', 6000) + "\n"));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            {
+                if (demuxer)
+                {
+                    await using IDemuxer opened = await MediaFile.OpenDemuxerAsync(stalled, leaveOpen: false, cancellationToken: cancel.Token);
+                }
+                else
+                {
+                    await MediaFile.ProbeAsync(stalled, cancellationToken: cancel.Token);
+                }
+            });
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"took {clock.Elapsed}");
+        }
+    }
+
+    [Fact]
     public void ACancelledSegmentRequestIsMadeAgainByTheNextRead()
     {
         Uri uri = Server.Uri("ts/index.m3u8");
@@ -505,5 +557,50 @@ public class AsyncHttpTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Hold(() => base.SendAsync(request, cancellationToken).GetAwaiter().GetResult(), cancellationToken);
+    }
+
+    /// <summary>A network-like stream that gives its bytes, then waits until the read is cancelled.</summary>
+    private sealed class StalledStream(byte[] head) : Stream
+    {
+        private int _at;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new InvalidOperationException("A synchronous read.");
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_at < head.Length)
+            {
+                int n = Math.Min(buffer.Length, head.Length - _at);
+                head.AsMemory(_at, n).CopyTo(buffer);
+                _at += n;
+                return n;
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

@@ -28,11 +28,11 @@ internal sealed class HlsDemuxer : IDemuxer
     private (Uri Uri, HlsByteRange? Range, ReadOnlyMemory<byte> Data)? _init;
     private bool _disposed;
 
-    private HlsDemuxer(HlsFormat format, Uri? baseUri, MediaContext context, CancellationToken cancellation)
+    private HlsDemuxer(HlsFormat format, Uri? baseUri, MediaContext context, CancellationToken cancellation, CancellationToken also)
     {
         _format = format;
         _context = context;
-        _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation, also);
         _loader = new HlsLoader(format, context, baseUri, _stop.Token);
         Token = _stop.Token;
         Info = null!;
@@ -55,11 +55,11 @@ internal sealed class HlsDemuxer : IDemuxer
     /// <summary>
     /// Opens the playlist as <see cref="Open"/> does; with <paramref name="async"/> every request, read, wait and callback is
     /// awaited, and none blocks a thread. <paramref name="cancellation"/> stops the demuxer's requests for as long as it lives;
-    /// <paramref name="call"/> stops the open only.
+    /// <paramref name="call"/> stops the open, and the demuxer's later requests too when <paramref name="keepCall"/> is set.
     /// </summary>
-    public static async ValueTask<HlsDemuxer> OpenAsync(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context, bool async, CancellationToken cancellation, CancellationToken call)
+    public static async ValueTask<HlsDemuxer> OpenAsync(HlsFormat format, Stream stream, Uri? baseUri, MediaContext context, bool async, CancellationToken cancellation, CancellationToken call, bool keepCall = false)
     {
-        HlsDemuxer demuxer = new(format, baseUri, context, cancellation);
+        HlsDemuxer demuxer = new(format, baseUri, context, cancellation, keepCall ? call : CancellationToken.None);
         try
         {
             await demuxer.Linked(
@@ -116,7 +116,7 @@ internal sealed class HlsDemuxer : IDemuxer
 
     private async Task InitializeAsync(Stream stream, Uri? baseUri, bool async)
     {
-        string text = await ReadPlaylistAsync(stream, _context.Limits.MaxHeaderBytes, async, _stop.Token).ConfigureAwait(false);
+        string text = await ReadPlaylistAsync(stream, _context.Limits.MaxHeaderBytes, async, Token).ConfigureAwait(false);
         HlsPlaylist root = Parse(text, baseUri, null);
         Dictionary<string, string> tags = new(StringComparer.Ordinal);
         HlsFormat format = _format;
