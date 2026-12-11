@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 
@@ -13,7 +14,8 @@ internal static class HarfBuzzCases
 
     public sealed record Result(Case Case, bool Passed, string? Skipped, string? Difference);
 
-    private static readonly Dictionary<(string, int), Typeface> s_faces = [];
+    /// <summary>The faces read so far; several test classes shape cases at once, and a <see cref="Typeface"/> is safe to share.</summary>
+    private static readonly ConcurrentDictionary<(string, int), Typeface> s_faces = [];
 
     public static IEnumerable<Case> Load(string suite)
     {
@@ -222,11 +224,7 @@ internal static class HarfBuzzCases
 
         try
         {
-            if (!s_faces.TryGetValue((c.Font, faceIndex), out face!))
-            {
-                face = Typeface.FromFile(Path.Combine(TestFonts.Root, c.Font), faceIndex);
-                s_faces[(c.Font, faceIndex)] = face;
-            }
+            face = s_faces.GetOrAdd((c.Font, faceIndex), key => Typeface.FromFile(Path.Combine(TestFonts.Root, key.Item1), key.Item2));
         }
         catch (Exception e) when (e is CorruptDataException or NotSupportedException or ArgumentException or UnsupportedFormatException)
         {

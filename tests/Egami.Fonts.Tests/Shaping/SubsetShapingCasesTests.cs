@@ -14,30 +14,22 @@ public sealed class SubsetShapingCasesTests
     [Trait("Category", "Slow")]
     public void SubsetsShapeAsTheFullFace(string suite)
     {
-        List<string> failures = [];
-        Dictionary<string, int> skipped = [];
-        int compared = 0;
         string? only = Environment.GetEnvironmentVariable("EGAMI_SUBSET_CASES");
-        foreach (HarfBuzzCases.Case c in HarfBuzzCases.Load(suite))
+        HarfBuzzCases.Case[] cases = [.. HarfBuzzCases.Load(suite).Where(c => only is null || only.Split(',').Any(f => c.File.StartsWith(f, StringComparison.Ordinal)))];
+
+        // Each case subsets and shapes on its own, so the cases run on every core: one at a time, the in-house suite takes
+        // half an hour on a 4-core machine.
+        var outcomes = new (string? Skipped, string? Failure)[cases.Length];
+        Parallel.For(0, cases.Length, i =>
         {
-            if (only is not null && !only.Split(',').Any(f => c.File.StartsWith(f, StringComparison.Ordinal)))
-            {
-                continue;
-            }
-
+            HarfBuzzCases.Case c = cases[i];
             string? why = Compare(c, retain: (c.Line & 1) != 0, out string? failure);
-            if (why is not null)
-            {
-                skipped[why] = skipped.GetValueOrDefault(why) + 1;
-                continue;
-            }
+            outcomes[i] = (why, failure is null ? null : $"{c.File}:{c.Line} {string.Join(' ', c.Options)} {c.Unicodes}: {failure}");
+        });
 
-            compared++;
-            if (failure is not null)
-            {
-                failures.Add($"{c.File}:{c.Line} {string.Join(' ', c.Options)} {c.Unicodes}: {failure}");
-            }
-        }
+        List<string> failures = [.. outcomes.Where(o => o.Skipped is null && o.Failure is not null).Select(o => o.Failure!)];
+        Dictionary<string, int> skipped = outcomes.Where(o => o.Skipped is not null).GroupBy(o => o.Skipped!).ToDictionary(g => g.Key, g => g.Count());
+        int compared = outcomes.Count(o => o.Skipped is null);
 
         if (Environment.GetEnvironmentVariable("EGAMI_SHAPING_REPORT") is string folder)
         {
