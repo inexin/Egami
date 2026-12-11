@@ -592,6 +592,22 @@ public class TiffCogTests
     }
 
     [Fact]
+    public void AnOverviewPixelOverNoDataOnlyIsNoData()
+    {
+        // A 2 × 2 hole at (40, 30) in a smooth surface: the overview pixel over it is no data, as GDAL makes it, though the cubic
+        // filter reaches valid samples around it; its neighbours, whose footprints hold valid samples, are values.
+        using Raster<GrayF32> dem = Pattern(128, 96, (x, y) => new GrayF32(x is 40 or 41 && y is 30 or 31 ? -9999f : 500f + x + y));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 10, -10), GeoCrs.FromEpsg(32633));
+        dem.Metadata.GeoReference.NoData = -9999;
+        byte[] file = Save(dem, Cog);
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<GrayF32> half = (Raster<GrayF32>)pages[1];
+        Assert.Equal(-9999f, half.Row(15)[20].L);
+        Assert.InRange(half.Row(15)[21].L, 500f + 42 + 30 - 2, 500f + 43 + 31 + 2);
+        Assert.InRange(half.Row(16)[20].L, 500f + 40 + 32 - 2, 500f + 41 + 33 + 2);
+    }
+
+    [Fact]
     public void IntegerNoDataStaysNoData()
     {
         using Raster<Gray16> dem = Pattern(300, 260, (x, y) => new Gray16(Hole(x, y) ? (ushort)0 : (ushort)Valley(x, y)));

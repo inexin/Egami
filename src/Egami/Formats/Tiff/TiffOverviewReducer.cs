@@ -16,7 +16,8 @@ namespace Egami.Formats.Tiff;
 /// With a no-data value (<see cref="Metadata.GeoReference.NoData"/>), samples equal to it, and NaN, weigh nothing. Where an
 /// overview pixel's weights reach no no-data sample it is weighed as without one; where they do, the filter's negative lobes
 /// are left out and the valid samples' weights renormalised, so nothing overshoots where few valid samples are left, and a pixel
-/// with no valid sample under its positive weights is the no-data value. Alpha is never a no-data sample and still weighs the
+/// with no valid sample under its positive weights, or none in its own footprint (the 2 × 2 source pixels it covers), is the
+/// no-data value, as GDAL's COG driver makes it. Alpha is never a no-data sample and still weighs the
 /// colors.
 /// </remarks>
 internal sealed class TiffOverviewReducer : ITiffRowSink
@@ -59,6 +60,9 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     private readonly double[] _ringWeight = [];
     private readonly double[] _ringCover = [];
     private readonly bool[] _ringPartial = [];
+    private readonly bool[] _ringFoot = [];
+    private readonly (int First, int Count)[] _hFoot = [];
+    private readonly (int First, int Count)[] _vFoot = [];
     private int _source;
     private int _y;
 
@@ -148,10 +152,30 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         _vPositive = [.. _vWeights.Select(w => Math.Max(w, 0f))];
         _ringWeight = new double[_ring.Length];
         _ringPartial = new bool[_ringRows * width];
+        _ringFoot = new bool[_ring.Length];
+        _hFoot = Footprints(width, sourceWidth);
+        _vFoot = Footprints(height, sourceHeight);
         if (_alpha >= 0)
         {
             _ringCover = new double[_ring.Length];
         }
+    }
+
+    /// <summary>
+    /// Returns the source pixels each overview pixel covers, its footprint: 2 at an exact halving, 2 or 3 where the sizes were
+    /// rounded down.
+    /// </summary>
+    private static (int First, int Count)[] Footprints(int size, int source)
+    {
+        (int, int)[] spans = new (int, int)[size];
+        for (int i = 0; i < size; i++)
+        {
+            int first = (int)((long)i * source / size);
+            int end = (int)((((long)(i + 1) * source) + size - 1) / size);
+            spans[i] = (first, Math.Max(1, Math.Min(end, source) - first));
+        }
+
+        return spans;
     }
 
     /// <summary>
@@ -492,6 +516,7 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         Span<double> weight = _ringWeight.AsSpan(at, length);
         Span<double> cover = alpha ? _ringCover.AsSpan(at, length) : default;
         Span<bool> partial = _ringPartial.AsSpan(ringRow * _width, _width);
+        Span<bool> foot = _ringFoot.AsSpan(at, length);
         for (int x = 0; x < _width; x++)
         {
             int from = _hFirst[x];
@@ -499,6 +524,19 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
             int first = from * samples;
             bool full = bad[from + count] == bad[from];
             partial[x] = !full;
+            (int footFirst, int footCount) = _hFoot[x];
+            for (int c = 0; c < samples; c++)
+            {
+                // Whether the pixel's own footprint in this row holds a valid sample.
+                bool valid = full;
+                for (int k = 0; !valid && k < footCount; k++)
+                {
+                    valid = !double.IsNaN(line[((footFirst + k) * samples) + c]);
+                }
+
+                foot[(x * samples) + c] = valid;
+            }
+
             ReadOnlySpan<float> weights = (full ? _hWeights : _hPositive).AsSpan(x * _hStride, count);
             if (full && !alpha)
             {
@@ -564,7 +602,9 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         Span<double> weight = target.Weight;
         Span<double> cover = alpha ? target.Cover : target.Weight;
         Span<bool> partial = target.Partial;
+        Span<bool> footAny = target.Foot;
         output.Clear();
+        footAny.Clear();
         weight.Clear();
         cover.Clear();
         partial.Clear();
@@ -576,6 +616,17 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
             for (int x = 0; x < _width; x++)
             {
                 partial[x] |= rowPartial[x];
+            }
+        }
+
+        // The rows of the pixel's own footprint that the filter reaches, and whether any holds a valid sample under it.
+        (int footFirst, int footCount) = _vFoot[y];
+        for (int r = Math.Max(footFirst, first); r < Math.Min(footFirst + footCount, first + count); r++)
+        {
+            ReadOnlySpan<bool> rowFoot = _ringFoot.AsSpan(r % _ringRows * rowLength, rowLength);
+            for (int i = 0; i < rowLength; i++)
+            {
+                footAny[i] |= rowFoot[i];
             }
         }
 
@@ -616,8 +667,10 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                         output[i] = weight[i] > 0 ? output[i] / weight[i] : 0;
                     }
                 }
-                else if (cover[i] <= 1e-12)
+                else if (cover[i] <= 1e-12 || (!footAny[i] && c != _alpha))
                 {
+                    // No valid sample under the positive weights, or none in the pixel's own footprint, where GDAL's overview
+                    // is no data too even when the filter reaches valid samples further out.
                     output[i] = double.NaN;
                 }
                 else
@@ -769,6 +822,8 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         public double[] Cover { get; } = masked && alpha ? new double[width * samples] : [];
 
         public bool[] Partial { get; } = masked ? new bool[width] : [];
+
+        public bool[] Foot { get; } = masked ? new bool[width * samples] : [];
 
         public byte[] Row { get; } = new byte[rowBytes];
     }

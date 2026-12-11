@@ -233,7 +233,8 @@ public sealed class TiffWriterOptions : WriterOptions
     /// the image ends, since every offset in the file is known only then: in memory up to 256 MB, then in a temporary file in
     /// <see cref="Path.GetTempPath"/>, deleted when the save ends, fails or is cancelled. The file written is the same either way.
     /// With a <see cref="Metadata.GeoReference.NoData"/> value, samples equal to it (and NaN) weigh nothing in the overviews:
-    /// the valid samples' weights are renormalised, and an overview sample with no valid source sample is the no-data value.
+    /// the valid samples' weights are renormalised, and an overview sample with no valid source sample, or none among the source
+    /// pixels it covers (its 2 × 2), is the no-data value, as GDAL's COG driver makes it.
     /// </para>
     /// <para>
     /// <see cref="TiffImage.CheckCloudOptimized(string)"/> checks a file's layout, and <see cref="TiffDetails.IsCloudOptimized"/>
