@@ -70,13 +70,15 @@ public sealed class RasterDecoder : IDisposable
     /// <summary>Sets the decoder up over an opened source: the plan, the row stage and what <see cref="Info"/> says.</summary>
     private void Initialize(RowSource source, FormatInfo format)
     {
-        // The stored size is checked in every mode, before any row: a small file can declare billions of pixels, and streaming
-        // them would cost the time a full decode's allocation check saves.
-        _context.Limits.CheckFrameSize(source.StoredWidth, source.StoredHeight);
-        _source = source;
-        _warnings = source.Metadata;
+        // The size is checked in every mode, before any row: a small file can declare billions of pixels, and streaming them would
+        // cost the time a full decode's allocation check saves. MaxPixels limits the pixels the read decodes, the whole image but
+        // for a source that decodes only the parts the region touches at the scale it reads.
+        _context.Limits.CheckDimensions(source.StoredWidth, source.StoredHeight);
         ReaderOptions options = _options;
         _plan = ReadPlan.Create(source.StoredWidth, source.StoredHeight, options.Region, options.MinimumSize, source.MaxNativeScale);
+        _context.Limits.CheckPixels(source.DecodedPixels(_plan.Region));
+        _source = source;
+        _warnings = source.Metadata;
         if (_plan.NativeScale != source.NativeScale)
         {
             throw new InvalidOperationException($"The reader decoded at 1/{source.NativeScale} where the plan asks for 1/{_plan.NativeScale}.");

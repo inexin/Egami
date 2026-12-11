@@ -100,6 +100,27 @@ internal sealed class TiffRows<TNatural> : RowSource
         }
     }
 
+    /// <summary>
+    /// Returns the pixels of the tiles or strips <paramref name="region"/> touches, in the page read (an overview for a reduced
+    /// read): a read decodes those alone. An old-style JPEG page may be one stream, decoded whole.
+    /// </summary>
+    public override long DecodedPixels(Rect region)
+    {
+        TiffPage page = _page;
+        if (page.Compression == TiffCodes.OldJpeg)
+        {
+            return (long)page.Width * page.Height;
+        }
+
+        int left = Math.Clamp(region.X, 0, page.Width - 1);
+        int top = Math.Clamp(region.Y, 0, page.Height - 1);
+        int right = Math.Clamp(region.X + region.Width, left + 1, page.Width);
+        int bottom = Math.Clamp(region.Y + region.Height, top + 1, page.Height);
+        long width = Math.Min((long)((right + page.UnitWidth - 1) / page.UnitWidth) * page.UnitWidth, page.Width) - (left / page.UnitWidth * (long)page.UnitWidth);
+        long height = Math.Min((long)((bottom + page.UnitHeight - 1) / page.UnitHeight) * page.UnitHeight, page.Height) - (top / page.UnitHeight * (long)page.UnitHeight);
+        return width * height;
+    }
+
     /// <summary>Gets whether units are whole JPEG, WebP or JPEG XL streams, decoded by their own readers.</summary>
     private bool Encoded => _page.Encoded;
 

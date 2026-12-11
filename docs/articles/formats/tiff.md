@@ -263,8 +263,10 @@ cached. A server that answers a range request with the whole file is read whole 
 `NotSupportedException`; a file whose strong ETag changes while it is read gives an `IOException`. `RequestCount` and
 `BytesReceived` say what a read cost.
 
-A COG of more than 268 million pixels, such as 20000 × 20000, breaks the default `SafetyLimits.MaxPixels` even when only a
-window is read, since the limit is checked on the image's size: raise `MaxPixels` in the context for such files.
+`SafetyLimits.MaxPixels` limits the pixels a read decodes: for a `Region` or `MinimumSize` read of a tiled or stripped TIFF,
+the tiles or strips the read touches in the page it reads, so a 512 × 512 window or an overview of a 20000 × 20000 COG loads
+with the default limits, while loading the whole of it breaks the limit. `MaxWidth` and `MaxHeight` apply to the whole image,
+and `Raster.Probe` checks only those.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-remote-window)]
 

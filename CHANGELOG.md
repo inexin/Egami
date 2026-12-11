@@ -5,6 +5,11 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `SafetyLimits.MaxPixels` limits the pixels a load decodes rather than the image's size. A `Region` or `MinimumSize`
+  read of a tiled or stripped TIFF decodes only the tiles or strips it touches, in the overview it reads, and counts only
+  those, so a 512 × 512 window or an overview of a 20000 × 20000 Cloud Optimized GeoTIFF loads with the default limits;
+  loading the whole image still throws. `Raster.Probe` of a TIFF checks `MaxWidth` and `MaxHeight` only. Formats that decode
+  the whole image for any read check its whole size as before.
 - Egami: Cloud Optimized GeoTIFF writing. `TiffWriterOptions.CloudOptimized` writes GDAL's COG layout: 512-pixel tiles,
   overviews in the main IFD chain (`OverviewFilter`, Bicubic by default; `OverviewCount`, by default until one tile holds the
   smallest), every IFD before the data, the smallest overview's tiles first, and GDAL's structural metadata with each tile's
