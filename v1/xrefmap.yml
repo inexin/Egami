@@ -152584,6 +152584,15 @@ references:
   isSpec: "True"
   fullName: Egami.Video.MediaFile.OpenDemuxer
   nameWithType: MediaFile.OpenDemuxer
+- uid: Egami.Video.MediaFile.OpenDemuxerAsync(System.IO.Stream,Egami.Video.MediaContext,System.Boolean,System.Threading.CancellationToken)
+  name: OpenDemuxerAsync(Stream, MediaContext?, bool, CancellationToken)
+  href: api/Egami.Video.MediaFile.html#Egami_Video_MediaFile_OpenDemuxerAsync_System_IO_Stream_Egami_Video_MediaContext_System_Boolean_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.MediaFile.OpenDemuxerAsync(System.IO.Stream,Egami.Video.MediaContext,System.Boolean,System.Threading.CancellationToken)
+  name.vb: OpenDemuxerAsync(Stream, MediaContext, Boolean, CancellationToken)
+  fullName: Egami.Video.MediaFile.OpenDemuxerAsync(System.IO.Stream, Egami.Video.MediaContext?, bool, System.Threading.CancellationToken)
+  fullName.vb: Egami.Video.MediaFile.OpenDemuxerAsync(System.IO.Stream, Egami.Video.MediaContext, Boolean, System.Threading.CancellationToken)
+  nameWithType: MediaFile.OpenDemuxerAsync(Stream, MediaContext?, bool, CancellationToken)
+  nameWithType.vb: MediaFile.OpenDemuxerAsync(Stream, MediaContext, Boolean, CancellationToken)
 - uid: Egami.Video.MediaFile.OpenDemuxerAsync(System.String,Egami.Video.MediaContext,System.Threading.CancellationToken)
   name: OpenDemuxerAsync(string, MediaContext?, CancellationToken)
   href: api/Egami.Video.MediaFile.html#Egami_Video_MediaFile_OpenDemuxerAsync_System_String_Egami_Video_MediaContext_System_Threading_CancellationToken_
@@ -152625,6 +152634,22 @@ references:
   isSpec: "True"
   fullName: Egami.Video.MediaFile.OpenRead
   nameWithType: MediaFile.OpenRead
+- uid: Egami.Video.MediaFile.OpenReadAsync(System.Uri,Egami.Video.MediaContext,System.Threading.CancellationToken)
+  name: OpenReadAsync(Uri, MediaContext?, CancellationToken)
+  href: api/Egami.Video.MediaFile.html#Egami_Video_MediaFile_OpenReadAsync_System_Uri_Egami_Video_MediaContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.MediaFile.OpenReadAsync(System.Uri,Egami.Video.MediaContext,System.Threading.CancellationToken)
+  name.vb: OpenReadAsync(Uri, MediaContext, CancellationToken)
+  fullName: Egami.Video.MediaFile.OpenReadAsync(System.Uri, Egami.Video.MediaContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Video.MediaFile.OpenReadAsync(System.Uri, Egami.Video.MediaContext, System.Threading.CancellationToken)
+  nameWithType: MediaFile.OpenReadAsync(Uri, MediaContext?, CancellationToken)
+  nameWithType.vb: MediaFile.OpenReadAsync(Uri, MediaContext, CancellationToken)
+- uid: Egami.Video.MediaFile.OpenReadAsync*
+  name: OpenReadAsync
+  href: api/Egami.Video.MediaFile.html#Egami_Video_MediaFile_OpenReadAsync_
+  commentId: Overload:Egami.Video.MediaFile.OpenReadAsync
+  isSpec: "True"
+  fullName: Egami.Video.MediaFile.OpenReadAsync
+  nameWithType: MediaFile.OpenReadAsync
 - uid: Egami.Video.MediaFile.Probe(System.IO.Stream,Egami.Video.MediaContext)
   name: Probe(Stream, MediaContext?)
   href: api/Egami.Video.MediaFile.html#Egami_Video_MediaFile_Probe_System_IO_Stream_Egami_Video_MediaContext_

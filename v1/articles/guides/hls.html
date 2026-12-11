@@ -242,16 +242,24 @@ most 10 seconds, or as long as the server's Retry-After asks within the same 10 
 count at once: a segment that does not arrive is skipped as a missing one, and a playlist that does not throws
 <code>HttpRequestException</code>. The token given to an async overload or to <code>MediaFile.OpenRead</code> cancels every request and wait made for
 what is opened, and disposing the demuxer or reader stops them too.</p>
+<p>The asynchronous calls await all of it: <code>MediaFile.OpenDemuxerAsync</code>, <code>MediaFile.ProbeAsync</code>, <code>MediaFile.OpenReadAsync</code> and
+<code>VideoReader.OpenAsync</code> with a <code>Uri</code>, then <code>ReadPacketAsync</code>, <code>SeekAsync</code> and <code>ReadFrameAsync</code> on what they opened, await each
+request, body read, retry delay, key fetch, live reload and the wait before it, and the tasks that <code>HlsFormat.Open</code> and
+<code>HlsFormat.Keys</code> return, so no thread waits on the network or on your functions. <code>MediaFile.OpenDemuxerAsync</code> with a stream
+does the same for a playlist read from a stream. The token of each call cancels the request or wait in progress at once; the
+next read goes on from where the cancelled one was, fetching again the segment it was reading. The synchronous calls block
+their thread on the same requests, as before, and read the same packets.</p>
 <pre><code class="lang-csharp">// A client of your own, for headers, a proxy or timeouts; here its handler answers from a folder instead of a server.
 HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
 client.DefaultRequestHeaders.Add(&quot;Authorization&quot;, &quot;Bearer sample-token&quot;);
 MediaContext context = MediaContext.Default.WithContainer(new HlsFormat { HttpClient = client, MaxRetries = 5 });
 
-// The token cancels the open, every segment request and the reloads of a live playlist.
+// The token cancels the open, every segment request and the reloads of a live playlist. The asynchronous calls await
+// each request, retry and reload, so no thread waits on the network.
 using CancellationTokenSource stop = new(TimeSpan.FromMinutes(10));
-using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri(&quot;https://media.example/show/master.m3u8&quot;), context, stop.Token);
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(new Uri(&quot;https://media.example/show/master.m3u8&quot;), context, stop.Token);
 Console.WriteLine(demuxer.Info.Tags[&quot;hls_playlist_type&quot;]); // VOD, EVENT or LIVE
-while (demuxer.ReadPacket() is { } packet)
+while (await demuxer.ReadPacketAsync(stop.Token) is { } packet)
 {
     packet.Dispose();
 }

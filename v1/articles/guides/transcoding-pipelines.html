@@ -412,6 +412,10 @@ closes the output without finishing it. A cancelled job closes its streams as <c
 job deletes the output file it created, and a ladder leaves its playlists unfinished.</li>
 <li><strong>Mixing.</strong> A reader or writer may alternate synchronous and asynchronous calls, and gives the same frames or bytes as with
 either kind alone. Calls must not overlap: await each one before the next, from one task at a time.</li>
+<li><strong>HTTP and HLS.</strong> <code>MediaFile.OpenDemuxerAsync</code>, <code>MediaFile.ProbeAsync</code>, <code>MediaFile.OpenReadAsync</code> and
+<code>VideoReader.OpenAsync</code> with a <code>Uri</code> await the requests, retries and, for HLS, the key fetches, live reloads and the tasks
+of <code>HlsFormat.Open</code> and <code>HlsFormat.Keys</code>; so do the asynchronous reads of what they open. Give the stream of
+<code>OpenReadAsync</code> to <code>RemuxAsync</code> or <code>TranscodeAsync</code> for a job on a URL that no thread waits on (see <a href="hls.html">HLS</a>).</li>
 <li><strong>Demuxers and muxers from outside Egami.</strong> <code>IDemuxer</code> and <code>IMuxer</code> give their asynchronous members default
 implementations that call the synchronous ones, which block. A container written outside Egami that implements only the
 synchronous members works with every asynchronous call above, but blocks a thread on its I/O.</li>
