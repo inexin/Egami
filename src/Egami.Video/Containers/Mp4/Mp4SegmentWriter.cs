@@ -500,7 +500,7 @@ public sealed record Mp4SegmentOptions
 }
 
 /// <summary>Writes a file under a temporary name and moves it over the real one when disposed, so readers never see half of it.</summary>
-internal sealed class ReplacingFileStream : FileStream
+internal sealed class ReplacingFileStream : FileStream, IDiscardableStream
 {
     private readonly string _path;
     private readonly string _temporary;
@@ -518,10 +518,31 @@ internal sealed class ReplacingFileStream : FileStream
         _temporary = temporary;
     }
 
+    public void Discard()
+    {
+        _moved = true;
+        Dispose();
+        File.Delete(_temporary);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync().ConfigureAwait(false);
+        Move();
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && !_moved)
+        if (disposing)
+        {
+            Move();
+        }
+    }
+
+    private void Move()
+    {
+        if (!_moved)
         {
             _moved = true;
             File.Move(_temporary, _path, overwrite: true);

@@ -1,4 +1,6 @@
+using System.Globalization;
 using Egami.Video.Containers;
+using Egami.Video.Containers.Hls;
 using Egami.Video.Containers.Mp4;
 
 namespace Egami.Video.Tests.Containers;
@@ -438,6 +440,98 @@ public class AsyncMuxTests
         }
     }
 
+    [Theory]
+    [InlineData(HlsPlaylistType.Vod, false, false)]
+    [InlineData(HlsPlaylistType.Event, false, false)]
+    [InlineData(HlsPlaylistType.None, false, false)]
+    [InlineData(HlsPlaylistType.Event, false, true)]
+    [InlineData(HlsPlaylistType.Event, true, false)]
+    [InlineData(HlsPlaylistType.Event, true, true)]
+    public async Task AFailedOrCancelledWriteNeverLeavesAnEmptyOrBrokenPlaylist(HlsPlaylistType type, bool packager, bool cancel)
+    {
+        // A failure at each asynchronous write in turn, in WritePacketAsync or FinishAsync, in a real folder whose playlists
+        // replace the old ones in one move: every playlist left must be whole, and list only segments that are there.
+        using Packets packets = Packets.Read("vp8/v0-keyframes.webm");
+        HlsWriteOptions hls = new() { PlaylistType = type };
+        IMuxer Create(Func<string, Stream> open) => packager
+            ? new HlsPackager(open, packets.Tracks, packets.Metadata, new HlsPackagerOptions { SegmentDuration = TimeSpan.FromSeconds(0.1), Hls = hls })
+            : new Mp4SegmentWriter(open, packets.Tracks, packets.Metadata, new Mp4SegmentOptions { SegmentDuration = TimeSpan.FromSeconds(0.1), Hls = hls, Playlists = SegmentPlaylists.Hls });
+
+        string root = Path.Combine(Path.GetTempPath(), "egami-async-fail-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            int writes = await Run(Path.Combine(root, "count"), int.MaxValue);
+            Assert.True(writes > 3);
+            int step = Math.Max(1, writes / 40);
+            for (int at = 1; at <= writes; at += step)
+            {
+                string folder = Path.Combine(root, at.ToString(CultureInfo.InvariantCulture));
+                await Run(folder, at);
+                Assert.Empty(Directory.GetFiles(folder, "*.tmp", SearchOption.AllDirectories));
+                foreach (string playlist in Directory.GetFiles(folder, "*.m3u8", SearchOption.AllDirectories))
+                {
+                    string text = File.ReadAllText(playlist);
+                    Assert.True(text.StartsWith("#EXTM3U", StringComparison.Ordinal), $"{playlist} after a failure at write {at}: '{text}'");
+                    HlsPlaylist parsed = HlsPlaylist.Parse(text);
+                    string directory = Path.GetDirectoryName(playlist)!;
+                    foreach (string listed in parsed.Segments.Select(g => g.Uri.OriginalString).Concat(parsed.Variants.Select(v => v.Uri.OriginalString)))
+                    {
+                        Assert.True(File.Exists(Path.Combine(directory, listed)), $"{listed} in {playlist} after a failure at write {at}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        async Task<int> Run(string folder, int failAt)
+        {
+            int count = 0;
+            using CancellationTokenSource source = new();
+            Stream Open(string name)
+            {
+                string path = Path.Combine(folder, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                Stream file = name.EndsWith(".m3u8", StringComparison.Ordinal) ? new ReplacingFileStream(path) : new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+                return new FailingFile(file, () =>
+                {
+                    if (++count == failAt)
+                    {
+                        if (!cancel)
+                        {
+                            throw new IOException("The disk failed.");
+                        }
+
+                        source.Cancel();
+                    }
+                });
+            }
+
+            IMuxer muxer = Create(Open);
+            try
+            {
+                foreach (EncodedPacket packet in packets.All)
+                {
+                    await muxer.WritePacketAsync(packet, source.Token);
+                }
+
+                await muxer.FinishAsync(source.Token);
+            }
+            catch (Exception e) when (e is IOException or OperationCanceledException)
+            {
+                Assert.True(failAt <= count);
+            }
+            finally
+            {
+                await muxer.DisposeAsync();
+            }
+
+            return count;
+        }
+    }
+
     [Fact]
     public async Task ACancelledSegmentWriteLeavesTheWriterRefusingAndClosesItsFiles()
     {
@@ -719,6 +813,66 @@ public class AsyncMuxTests
                 SyncCalls++;
                 throw new InvalidOperationException("A synchronous call on an output written asynchronously.");
             }
+        }
+    }
+
+    /// <summary>A file whose asynchronous writes call a hook first, which may fail or cancel; it passes a discard through.</summary>
+    private sealed class FailingFile(Stream inner, Action writing) : Stream, IDiscardableStream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => inner.CanSeek;
+
+        public override bool CanWrite => true;
+
+        public override long Length => inner.Length;
+
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+
+        public override void Flush() => inner.Flush();
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+
+        public override void SetLength(long value) => inner.SetLength(value);
+
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            writing();
+            await inner.WriteAsync(buffer, cancellationToken);
+        }
+
+        public void Discard()
+        {
+            if (inner is IDiscardableStream discardable)
+            {
+                discardable.Discard();
+            }
+            else
+            {
+                inner.Dispose();
+            }
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await inner.DisposeAsync();
+            await base.DisposeAsync();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 }

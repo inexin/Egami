@@ -37,13 +37,15 @@ internal sealed class MuxSpool : Stream
     }
 
     /// <summary>
-    /// Starts a spool for a file whose earlier stream of the same name is not closed yet: the file is opened only once that
-    /// stream is, when the spool is first drained or a synchronous call reaches it, so the two are never open at once.
+    /// Starts a spool for a file a muxer opens during an asynchronous call: the file is opened only when the spool is first
+    /// drained, or a synchronous call reaches it. The spools drain in order, so an earlier stream of the same name is closed
+    /// by then, and a call that fails before the spool is drained leaves the file as it was. The muxers that open files write
+    /// them forward only, so the spool does not seek.
     /// </summary>
-    public MuxSpool(Func<Stream> open, bool canSeek, MuxSpools group, string name)
+    public MuxSpool(Func<Stream> open, MuxSpools group, string name)
     {
         _open = open;
-        _canSeek = canSeek;
+        _canSeek = false;
         Name = name;
         _ownsInner = true;
         _group = group;
@@ -54,9 +56,6 @@ internal sealed class MuxSpool : Stream
 
     /// <summary>Gets whether the spool was disposed and has nothing left to drain: its output is closed.</summary>
     public bool Closed { get; private set; }
-
-    /// <summary>Gets whether the stream is closed or to be closed once the spool is drained.</summary>
-    public bool Closing => _closeWanted;
 
     public override bool CanRead => _opened?.CanRead ?? false;
 
@@ -182,9 +181,10 @@ internal sealed class MuxSpool : Stream
             return;
         }
 
+        Stream output = Output;
         if (_length > 0)
         {
-            await Output.WriteAsync(_buffer.AsMemory(0, _length), cancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(_buffer.AsMemory(0, _length), cancellationToken).ConfigureAwait(false);
             _bufferStart += _length;
             _length = 0;
         }
@@ -370,11 +370,22 @@ internal sealed class MuxSpool : Stream
             _closeWanted = true;
             if (_opened is null)
             {
+                // Never opened: the file is as it was before the call.
                 Closed = true;
                 return;
             }
 
-            CloseInner();
+            _direct = false;
+            Closed = true;
+            if (_opened is IDiscardableStream discardable)
+            {
+                // A stream that commits its file when closed (a playlist replaced in one move) drops it instead.
+                discardable.Discard();
+            }
+            else
+            {
+                _opened.Dispose();
+            }
         }
     }
 
@@ -444,12 +455,11 @@ internal sealed class MuxSpools
     {
         _spools.RemoveAll(s => s.Closed);
         MuxSpool spool;
-        if (!_direct && _spools.FindLast(s => s.Name == name) is { Closing: true } earlier)
+        if (!_direct)
         {
-            // The same file again (a playlist rewritten, a subtitle segment written once more at the end) while the earlier
-            // stream waits for its bytes to be drained: opening it now would find the file still open. The spools drain in
-            // order, so the earlier one is closed by the time this one opens.
-            spool = new MuxSpool(() => open(name), earlier.CanSeek, this, name);
+            // Opened when drained: the same file opened again (a playlist rewritten, a subtitle segment written once more at
+            // the end) waits for the earlier stream to close, and a call that fails first leaves the file untouched.
+            spool = new MuxSpool(() => open(name), this, name);
         }
         else
         {
@@ -511,4 +521,11 @@ internal sealed class MuxSpools
 
         _spools.RemoveAll(s => s.Closed);
     }
+}
+
+/// <summary>A stream that commits its file when closed, and can instead be closed dropping what was written.</summary>
+internal interface IDiscardableStream
+{
+    /// <summary>Closes the stream, leaving the file it would replace as it was.</summary>
+    void Discard();
 }
