@@ -3,6 +3,9 @@
 // THIRD-PARTY-NOTICES.md.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
 using static Egami.Compression.DeflateConstants;
 
 namespace Egami.Compression;
@@ -28,6 +31,12 @@ public sealed unsafe partial class DeflateCompressor
         uint nextHash = 0;
         short* mf = c._matchfinder;
 
+        // libdeflate's deflate_choose_literal and deflate_choose_match, inlined with the frequencies, the sequence and its
+        // literal run in locals: the JIT reloads a field after every store through a pointer, and this loop runs per byte.
+        uint* freqs = c._freqs;
+        DeflateSequence* seqEnd = &c._sequences[FastSeqStoreLength];
+        ref byte lengthSlots = ref MemoryMarshal.GetReference(LengthSlot);
+
         DeflateHtMatchfinder.Init(mf);
 
         do
@@ -36,10 +45,24 @@ public sealed unsafe partial class DeflateCompressor
             byte* inBlockBegin = inNext;
             byte* inMaxBlockEnd = ChooseMaxBlockEnd(inNext, inEnd, FastSoftMaxBlockLength);
             DeflateSequence* seq = c._sequences;
+            uint litrunlen = 0;
 
-            c.BeginSequences(seq);
+            c.ResetSymbolFrequencies();
 
-            do
+            // While at least MaxMatchLen bytes remain, max_len stays MaxMatchLen and nice_len as set: the hot loop.
+            if (inEnd - inNext >= MaxMatchLen)
+            {
+                byte* fastLimit = inEnd - (MaxMatchLen - 1);
+                if (fastLimit > inMaxBlockEnd)
+                {
+                    fastLimit = inMaxBlockEnd;
+                }
+
+                inNext = FastestRun(mf, ref inCurBase, inNext, inEnd, fastLimit, ref nextHash, freqs, ref seq, seqEnd,
+                    ref litrunlen);
+            }
+
+            while (inNext < inMaxBlockEnd && seq < seqEnd)
             {
                 uint length;
                 uint offset;
@@ -52,7 +75,8 @@ public sealed unsafe partial class DeflateCompressor
                     {
                         do
                         {
-                            c.ChooseLiteral(*inNext++, false, seq);
+                            freqs[*inNext++]++;
+                            litrunlen++;
                         }
                         while (--maxLen != 0);
 
@@ -66,23 +90,174 @@ public sealed unsafe partial class DeflateCompressor
                 if (length != 0)
                 {
                     // Match found
-                    c.ChooseMatch(length, offset, false, ref seq);
+                    uint offsetSlot = GetOffsetSlot(offset);
+
+                    freqs[FirstLenSym + Unsafe.Add(ref lengthSlots, (nint)length)]++;
+                    freqs[NumLitlenSyms + offsetSlot]++;
+                    seq->LitrunlenAndLength = litrunlen | (length << SeqLengthShift);
+                    seq->Offset = (ushort)offset;
+                    seq->OffsetSlot = (ushort)offsetSlot;
+                    seq++;
+                    litrunlen = 0;
+
                     DeflateHtMatchfinder.SkipBytes(mf, ref inCurBase, inNext + 1, inEnd, length - 1, ref nextHash);
                     inNext += length;
                 }
                 else
                 {
                     // No match found
-                    c.ChooseLiteral(*inNext++, false, seq);
+                    freqs[*inNext++]++;
+                    litrunlen++;
                 }
 
                 // Check if it's time to output another block.
             }
-            while (inNext < inMaxBlockEnd && seq < &c._sequences[FastSeqStoreLength]);
 
+            seq->LitrunlenAndLength = litrunlen;
             c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd);
         }
         while (inNext != inEnd && !os->Overflow);
+    }
+
+    /// <summary>
+    /// The loop of <see cref="CompressFastest"/> while at least MaxMatchLen bytes remain, up to <paramref name="fastLimit"/> or a
+    /// full sequence store: ht_matchfinder_longest_match and ht_matchfinder_skip_bytes inlined, with max_len MaxMatchLen and
+    /// the matchfinder's state in locals, as the JIT keeps them in registers that way and not through the refs. It makes the
+    /// same choices as the general loop.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static byte* FastestRun(short* mf, ref byte* inCurBase, byte* inNext, byte* inEnd, byte* fastLimit,
+        ref uint nextHashRef, uint* freqs, ref DeflateSequence* seqRef, DeflateSequence* seqEnd, ref uint litrunlenRef)
+    {
+        const int BucketSize = DeflateHtMatchfinder.BucketSize;
+        const int WindowSize = DeflateMatchfinder.WindowSize;
+
+        // Level 1's nice_match_length.
+        const uint NiceLen = 32;
+        byte* @base = inCurBase;
+        uint nextHash = nextHashRef;
+        DeflateSequence* seq = seqRef;
+        uint litrunlen = litrunlenRef;
+
+        do
+        {
+            uint curPos = (uint)(inNext - @base);
+            if (curPos == WindowSize)
+            {
+                DeflateHtMatchfinder.SlideWindow(mf);
+                @base += WindowSize;
+                curPos = 0;
+            }
+
+            int cutoff = (short)(curPos - WindowSize);
+            uint hash = nextHash;
+            nextHash = DeflateMatchfinder.LzHash(DeflateMatchfinder.LoadU32(inNext + 1), DeflateHtMatchfinder.HashOrder);
+            uint seq32 = DeflateMatchfinder.LoadU32(inNext);
+            DeflateMatchfinder.Prefetch(&mf[nextHash * BucketSize]);
+
+            // Hand-unrolled for BUCKET_SIZE == 2, as in libdeflate.
+            short* bucket = &mf[hash * BucketSize];
+            int curNode = bucket[0];
+            bucket[0] = (short)curPos;
+            uint bestLen = 0;
+            byte* bestMatchptr = inNext;
+            if (curNode > cutoff)
+            {
+                byte* matchptr = @base + curNode;
+                int toInsert = curNode;
+                curNode = bucket[1];
+                bucket[1] = (short)toInsert;
+
+                if (DeflateMatchfinder.LoadU32(matchptr) == seq32)
+                {
+                    bestLen = DeflateMatchfinder.LzExtend(inNext, matchptr, 4, MaxMatchLen);
+                    bestMatchptr = matchptr;
+                    if (curNode > cutoff && bestLen < NiceLen)
+                    {
+                        matchptr = @base + curNode;
+                        if (DeflateMatchfinder.LoadU32(matchptr) == seq32 &&
+                            DeflateMatchfinder.LoadU32(matchptr + bestLen - 3) == DeflateMatchfinder.LoadU32(inNext + bestLen - 3))
+                        {
+                            uint len = DeflateMatchfinder.LzExtend(inNext, matchptr, 4, MaxMatchLen);
+                            if (len > bestLen)
+                            {
+                                bestLen = len;
+                                bestMatchptr = matchptr;
+                            }
+                        }
+                    }
+                }
+                else if (curNode > cutoff)
+                {
+                    matchptr = @base + curNode;
+                    if (DeflateMatchfinder.LoadU32(matchptr) == seq32)
+                    {
+                        bestLen = DeflateMatchfinder.LzExtend(inNext, matchptr, 4, MaxMatchLen);
+                        bestMatchptr = matchptr;
+                    }
+                }
+            }
+
+            if (bestLen == 0)
+            {
+                // No match found
+                freqs[*inNext++]++;
+                litrunlen++;
+                continue;
+            }
+
+            // Match found
+            uint offset = (uint)(inNext - bestMatchptr);
+            uint offsetSlot = GetOffsetSlot(offset);
+            freqs[FirstLenSym + Unsafe.Add(ref MemoryMarshal.GetReference(LengthSlot), (nint)bestLen)]++;
+            freqs[NumLitlenSyms + offsetSlot]++;
+            seq->LitrunlenAndLength = litrunlen | (bestLen << SeqLengthShift);
+            seq->Offset = (ushort)offset;
+            seq->OffsetSlot = (ushort)offsetSlot;
+            seq++;
+            litrunlen = 0;
+
+            // ht_matchfinder_skip_bytes for the rest of the match.
+            byte* p = inNext + 1;
+            uint count = bestLen - 1;
+            inNext += bestLen;
+            if (count + DeflateHtMatchfinder.RequiredNBytes <= inEnd - p)
+            {
+                int skipPos = (int)(p - @base);
+                if (skipPos + count - 1 >= WindowSize)
+                {
+                    DeflateHtMatchfinder.SlideWindow(mf);
+                    @base += WindowSize;
+                    skipPos -= WindowSize;
+                }
+
+                hash = nextHash;
+                do
+                {
+                    short* b = &mf[hash * BucketSize];
+                    b[1] = b[0];
+                    b[0] = (short)skipPos;
+                    hash = DeflateMatchfinder.LzHash(DeflateMatchfinder.LoadU32(++p), DeflateHtMatchfinder.HashOrder);
+                    skipPos++;
+                }
+                while (--count != 0);
+
+                DeflateMatchfinder.Prefetch(&mf[hash * BucketSize]);
+                nextHash = hash;
+            }
+
+            if (seq >= seqEnd)
+            {
+                break;
+            }
+        }
+        while (inNext < fastLimit);
+
+        inCurBase = @base;
+        nextHashRef = nextHash;
+        seqRef = seq;
+        litrunlenRef = litrunlen;
+        return inNext;
     }
 
     /// <summary>deflate_compress_greedy, levels 2-4: always takes the longest match.</summary>

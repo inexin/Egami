@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+
 using static Egami.Compression.DeflateConstants;
 
 namespace Egami.Compression;

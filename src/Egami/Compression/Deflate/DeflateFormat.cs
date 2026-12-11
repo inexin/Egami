@@ -1,6 +1,9 @@
 namespace Egami.Compression;
 
 /// <summary>The container a <see cref="DeflateCompressor"/> wraps its DEFLATE stream in.</summary>
+/// <example>
+/// <code language="csharp" source="../../../../tests/Egami.DocSamples/CompressionSamples.cs" region="deflate-compress"/>
+/// </example>
 public enum DeflateFormat
 {
     /// <summary>A bare DEFLATE stream (RFC 1951), as in ZIP entries.</summary>

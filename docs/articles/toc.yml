@@ -10,6 +10,8 @@
       href: benchmarks.md
     - name: Comparison with other libraries
       href: compare.md
+    - name: Compression (Deflate)
+      href: guides/compression.md
     - name: Diagnostics
       href: diagnostics.md
     - name: Map images (GeoTIFF)

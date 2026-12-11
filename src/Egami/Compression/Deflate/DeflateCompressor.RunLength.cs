@@ -4,6 +4,7 @@
 // block writer, with the block limits of libdeflate's fastest level.
 
 using System.Numerics;
+
 using static Egami.Compression.DeflateConstants;
 
 namespace Egami.Compression;

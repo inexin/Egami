@@ -6,6 +6,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 
 using Egami.Formats;
+
 using static Egami.Compression.DeflateConstants;
 
 namespace Egami.Compression;
@@ -178,7 +179,7 @@ public sealed unsafe partial class DeflateCompressor
                 case 1:
                     _impl = &CompressFastest;
 
-                    // max_search_depth is unused.
+                    // max_search_depth is unused; FastestRun has nice_match_length as a constant.
                     _niceMatchLength = 32;
                     break;
                 case 2:

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 
 using Egami.Compression;
+using Egami.Tests.Memory;
 
 namespace Egami.Tests.Compression;
 
@@ -130,8 +131,10 @@ public class DeflateCompressorTests
     }
 
     [Fact]
+    [Trait("Category", AllocationMeter.Category)]
     public void WarmCallsAllocateNothing()
     {
+        AllocationMeter.SkipUnlessOnDemand();
         byte[] text = File.ReadAllBytes(Path.Combine(Inputs, "mixed.bin"));
         foreach (DeflateCompressor c in Enumerable.Range(0, 13).Select(l => new DeflateCompressor(l)).Append(DeflateCompressor.CreateRunLength()))
         {
@@ -156,6 +159,36 @@ public class DeflateCompressorTests
         Assert.Throws<ArgumentException>(() => c.Compress(text, small, DeflateFormat.ZLib));
         Assert.True(c.TryCompress(text, new byte[size], out written, DeflateFormat.ZLib));
         Assert.Equal(size, written);
+    }
+
+    [Fact]
+    public void EveryShortLengthAndExactDestination()
+    {
+        // Every input length from 0 to 600 at every level and the run-length parser: the ends of the input (fewer than
+        // MaxMatchLen or the matchfinders' minimum bytes left) and level 1's switch from its fast loop to its general one.
+        // Each stream passes the checker, and fits a destination of its exact size but not one byte less.
+        // Random bytes, a copy of them, a run and text, so every length ends in literals, a match or a run.
+        var rng = new Random(7);
+        byte[] all = new byte[600];
+        rng.NextBytes(all.AsSpan(0, 120));
+        all.AsSpan(0, 120).CopyTo(all.AsSpan(120));
+        all.AsSpan(240, 200).Fill((byte)'a');
+        for (int i = 440; i < all.Length; i++)
+        {
+            all[i] = (byte)"abcdefgh"[rng.Next(8)];
+        }
+        foreach (DeflateCompressor c in Enumerable.Range(0, 13).Select(l => new DeflateCompressor(l)).Append(DeflateCompressor.CreateRunLength()))
+        {
+            for (int length = 0; length <= all.Length; length++)
+            {
+                byte[] data = all[..length];
+                byte[] output = Compress(c, data, DeflateFormat.Raw);
+                Assert.Equal(data, DeflateStreamChecker.CheckRaw(output).Data);
+                Assert.True(c.TryCompress(data, new byte[output.Length], out int written, DeflateFormat.Raw));
+                Assert.Equal(output.Length, written);
+                Assert.False(c.TryCompress(data, new byte[output.Length - 1], out _, DeflateFormat.Raw), $"level {c.Level}, {length} bytes");
+            }
+        }
     }
 
     [Fact]
