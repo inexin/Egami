@@ -109,17 +109,18 @@ public class CffCharStringWriterTests
     }
 
     [Theory]
-    [InlineData("SourceSans3-Regular.otf", 0f, false, 5524, "320E08175676D242")]
-    [InlineData("SourceSans3-Regular.otf", 0f, true, 4788, "7A84001CB91DCFF7")]
-    [InlineData("SourceSerif4-Regular.otf", 0f, true, 5636, "D00FA00CEFF79896")]
-    [InlineData("derived/SourceSans3-VF-subset.otf", 300f, false, 4008, "48EA74F8E1066A28")]
-    [InlineData("derived/SourceSans3-VF-subset.otf", 300f, true, 3952, "BB9C05A0D36DBCD7")]
-    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, false, 6352, "9E13E4B709EBBF52")]
-    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, true, 5336, "0DFCFD80C29CBA04")]
+    [InlineData("SourceSans3-Regular.otf", 0f, false, 5520, "F3D8EFBB9551A4CE")]
+    [InlineData("SourceSans3-Regular.otf", 0f, true, 4784, "DD618A3500169E25")]
+    [InlineData("SourceSerif4-Regular.otf", 0f, true, 5632, "EC1EFD6AFB102272")]
+    [InlineData("derived/SourceSans3-VF-subset.otf", 300f, false, 4004, "67858F306518B27D")]
+    [InlineData("derived/SourceSans3-VF-subset.otf", 300f, true, 3948, "CDA59B4F320962AE")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, false, 6348, "5E85DEABBACC9B3C")]
+    [InlineData("derived/SourceSerif4-VF-subset.otf", 800f, true, 5332, "1313BA9B81AC9B7E")]
     public void WrittenCharstringsStayTheSame(string file, float weight, bool dropHinting, int size, string hash)
     {
         // Pins the written bytes: a change that makes the writer or the hint stripper faster must not change what they write.
-        // (Updated once for shared name strings, which changed the name table, not the charstrings.)
+        // (Updated for shared name strings, which changed the name table, and for cmap format 4 glyph arrays, 4 bytes smaller;
+        // neither changed the charstrings.)
         Typeface face = TestFonts.Load(file);
         if (weight != 0)
         {
