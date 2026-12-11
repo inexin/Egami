@@ -132,6 +132,13 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: Macintosh script names and character maps. A name record on the Macintosh platform decodes in its script's Mac OS
+  encoding (Japanese, Traditional and Simplified Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European, and the
+  Roman and Cyrillic variants that the record's language picks: Icelandic, Turkish, Croatian, Romanian, Ukrainian), where it was
+  skipped unless Roman; so `FamilyName`, `FullName` and `GetNames` of a Japanese or Korean Mac font are their own names. A cmap with
+  only Macintosh subtables of those scripts maps Unicode through the script's codes, one- and two-byte (format 0 and format 2), and
+  prefers a script's own subtable to Roman. The tables are .NET's Mac code pages with Apple's mapping where the two differ.
+  `CharacterMap` still gives the subtable's own codes.
 - East Asian line breaking and spacing, after CSS Text 4: `LineBreakOptions.NoBreakBefore` and `NoBreakAfter` replace the
   kinsoku rules for wide characters with custom lists, as word processors keep them (an empty list turns the rule off);
   `ParagraphStyle.HangingPunctuation` lets a stop or comma hang past a line's end (`AllowEnd`, `ForceEnd`), with
