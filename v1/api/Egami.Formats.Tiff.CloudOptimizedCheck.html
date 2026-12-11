@@ -163,7 +163,7 @@ Console.WriteLine(check.IsCloudOptimized ? "A valid COG" : string.Join(Environme
 
   <h3 id="Egami_Formats_Tiff_CloudOptimizedCheck_Errors" data-uid="Egami.Formats.Tiff.CloudOptimizedCheck.Errors">
   Errors
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets each way the file breaks the layout, in plain words.</p>
@@ -195,7 +195,7 @@ Console.WriteLine(check.IsCloudOptimized ? "A valid COG" : string.Join(Environme
 
   <h3 id="Egami_Formats_Tiff_CloudOptimizedCheck_IsCloudOptimized" data-uid="Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized">
   IsCloudOptimized
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L23"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L24"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the file is a Cloud Optimized GeoTIFF: no errors were found.</p>
@@ -223,11 +223,44 @@ Console.WriteLine(check.IsCloudOptimized ? "A valid COG" : string.Join(Environme
 
 
 
+  <a id="Egami_Formats_Tiff_CloudOptimizedCheck_Overviews_" data-uid="Egami.Formats.Tiff.CloudOptimizedCheck.Overviews*"></a>
+
+  <h3 id="Egami_Formats_Tiff_CloudOptimizedCheck_Overviews" data-uid="Egami.Formats.Tiff.CloudOptimizedCheck.Overviews">
+  Overviews
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the sizes of the overviews, the reduced-resolution images in the main chain of IFDs after the full image, in the
+file's order (largest first in a COG); empty when there are none.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;Size&gt; Overviews { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Size.html">Size</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Formats_Tiff_CloudOptimizedCheck_Warnings_" data-uid="Egami.Formats.Tiff.CloudOptimizedCheck.Warnings*"></a>
 
   <h3 id="Egami_Formats_Tiff_CloudOptimizedCheck_Warnings" data-uid="Egami.Formats.Tiff.CloudOptimizedCheck.Warnings">
   Warnings
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L29"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffCogCheck.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets each way the file keeps the layout but could serve readers better, such as a large image without overviews.</p>

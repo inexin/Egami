@@ -525,13 +525,76 @@ picks samples, no-data or not.</p>
 <p>Reading a COG needs nothing special: <code>ReaderOptions.MinimumSize</code> picks the overview that serves it and <code>ReaderOptions.Region</code>
 reads only the tiles it touches. <code>TiffDetails.IsCloudOptimized</code> says whether a loaded file declared itself a COG and its IFDs
 bear that out, and <code>TiffImage.CheckCloudOptimized</code> checks a file's whole layout, every tile's leader and trailer included, as
-GDAL's validate_cloud_optimized_geotiff.py does: <code>CloudOptimizedCheck</code> lists the errors and warnings.</p>
+GDAL's validate_cloud_optimized_geotiff.py does: <code>CloudOptimizedCheck</code> lists the errors and warnings and the sizes of the
+overviews.</p>
 <pre><code class="lang-csharp">// A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
 using Raster dem = Raster.Load(&quot;dem.tif&quot;);
 dem.Save(&quot;dem-cog.tif&quot;, new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });
 
 CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(&quot;dem-cog.tif&quot;);
 Console.WriteLine(check.IsCloudOptimized ? &quot;A valid COG&quot; : string.Join(Environment.NewLine, check.Errors));
+</code></pre><h4 id="reading-a-cog-over-http">Reading a COG over HTTP</h4>
+<p><code>HttpRangeStream</code> (in <code>Egami.Streaming</code>) is a read-only, seekable stream over a file on a web server, read with HTTP range
+requests through <code>System.Net.Http</code>; give it an <code>HttpClient</code> of your own for headers, a proxy or timeouts. <code>Raster.Load</code>,
+<code>Raster.Probe</code>, their asynchronous forms and <code>RasterDecoder</code> read only the bytes they need from it, so a window or an overview
+of a large COG comes in a few requests:</p>
+<table>
+<thead>
+<tr>
+<th>Read</th>
+<th>Requests</th>
+<th>Bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Raster.Probe</code></td>
+<td>1</td>
+<td>64 KB</td>
+</tr>
+<tr>
+<td>a 512 × 512 <code>Region</code> on tile boundaries</td>
+<td>2</td>
+<td>64 KB and the one tile</td>
+</tr>
+<tr>
+<td>a 512 × 512 <code>Region</code> across four tiles</td>
+<td>3</td>
+<td>64 KB and two rows of two tiles</td>
+</tr>
+<tr>
+<td><code>MinimumSize</code> that picks a small overview</td>
+<td>1 or 2</td>
+<td>64 KB, and its tiles when they lie past it</td>
+</tr>
+<tr>
+<td><code>MinimumSize</code> that picks an overview of n rows of tiles</td>
+<td>n + 1</td>
+<td>64 KB and the overview's tiles</td>
+</tr>
+</tbody>
+</table>
+<p>Measured on a 20000 × 20000 RGB COG with Deflate (517 MB, 512-pixel tiles). The first request asks for 64 KB, what Egami reads
+first to tell a file's format: a COG's header, IFDs and tile arrays fit in it up to a few thousand tiles, and the smallest
+overviews often do too; the response's Content-Range gives the file's length. A load asks for all the tiles of a row of tiles
+it needs at once (tiles less than 64 KB apart join), one request per row of tiles; every other read that misses the cache asks
+for at least 16 KB, and a read from start to end (a PNG, say) doubles its requests up to 4 MB. Up to 64 MB of fetched bytes stay
+cached. A server that answers a range request with the whole file is read whole up to 16 MB, else the stream throws
+<code>NotSupportedException</code>; a file whose strong ETag changes while it is read gives an <code>IOException</code>. <code>RequestCount</code> and
+<code>BytesReceived</code> say what a read cost.</p>
+<p>A COG of more than 268 million pixels, such as 20000 × 20000, breaks the default <code>SafetyLimits.MaxPixels</code> even when only a
+window is read, since the limit is checked on the image's size: raise <code>MaxPixels</code> in the context for such files.</p>
+<pre><code class="lang-csharp">// A 512 × 512 window of a COG on a web server, read with HTTP range requests: the header and the tiles under the window,
+// not the whole file. The client is optional; give one for headers, a proxy or timeouts (here its handler answers from
+// memory instead of a server).
+HttpClient client = new(server) { Timeout = TimeSpan.FromSeconds(30) };
+await using HttpRangeStream remote = await HttpRangeStream.OpenAsync(new Uri(&quot;https://maps.example/dem-cog.tif&quot;), client);
+ReaderOptions window = new() { Region = new Rect(1024, 1024, 512, 512) };
+using Raster&lt;Gray16&gt; area = await Raster.LoadAsync&lt;Gray16&gt;(remote, options: window);
+Console.WriteLine($&quot;{remote.RequestCount} requests, {remote.BytesReceived:N0} of {remote.Length:N0} bytes&quot;);
+
+// MinimumSize picks the smallest overview at least that large, and reads only its tiles.
+using Raster&lt;Gray16&gt; preview = await Raster.LoadAsync&lt;Gray16&gt;(remote, options: new ReaderOptions { MinimumSize = new Size(400, 400) });
 </code></pre><h3 id="what-operations-do-to-the-placement">What operations do to the placement</h3>
 <p>Operations keep every pixel where it lies on the Earth. A step that keeps rows and columns along the axes changes the transform
 to match: a crop or <code>ReaderOptions.Region</code> moves the origin to the new first pixel, a pad moves it out by the anchor's offset,

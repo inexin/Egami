@@ -14805,6 +14805,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Streaming.HttpRangeStream.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Streaming.HttpRangeStream.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Streaming.HttpRangeStream",
+      "Summary": "<p sourcefile=\"api/Egami.Streaming.HttpRangeStream.yml\" sourcestartlinenumber=\"1\">A read-only, seekable stream over a file on a web server, read with HTTP range requests (RFC 9110), so that\n<xref href=\"Egami.Raster.Load(System.IO.Stream%2cEgami.EgamiContext%2cEgami.Formats.ReaderOptions)\" data-throw-if-not-resolved=\"false\"></xref>, <xref href=\"Egami.Raster.Probe(System.IO.Stream%2cEgami.EgamiContext%2cEgami.Formats.ReaderOptions)\" data-throw-if-not-resolved=\"false\"></xref>\nand <xref href=\"Egami.RasterDecoder\" data-throw-if-not-resolved=\"false\"></xref> read only the parts of a Cloud Optimized GeoTIFF they need: its header, IFDs and the tiles of\na <xref href=\"Egami.Formats.ReaderOptions.Region\" data-throw-if-not-resolved=\"false\"></xref> or of the overview <xref href=\"Egami.Formats.ReaderOptions.MinimumSize\" data-throw-if-not-resolved=\"false\"></xref> picks.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Streaming.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Streaming.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Streaming",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Svg.SvgAnimationInfo.yml",
       "output": {
         ".html": {
@@ -23053,11 +23081,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "api/toc.json"
-        },
         ".html": {
           "relative_path": "api/toc.html"
+        },
+        ".json": {
+          "relative_path": "api/toc.json"
         }
       },
       "version": ""
@@ -24186,11 +24214,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "articles/toc.json"
-        },
         ".html": {
           "relative_path": "articles/toc.html"
+        },
+        ".json": {
+          "relative_path": "articles/toc.json"
         }
       },
       "version": ""
@@ -24279,11 +24307,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "toc.json"
-        },
         ".html": {
           "relative_path": "toc.html"
+        },
+        ".json": {
+          "relative_path": "toc.json"
         }
       },
       "version": ""

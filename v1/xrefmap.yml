@@ -68187,6 +68187,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized
   nameWithType: CloudOptimizedCheck.IsCloudOptimized
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.Overviews
+  name: Overviews
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Overviews
+  commentId: P:Egami.Formats.Tiff.CloudOptimizedCheck.Overviews
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.Overviews
+  nameWithType: CloudOptimizedCheck.Overviews
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.Overviews*
+  name: Overviews
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Overviews_
+  commentId: Overload:Egami.Formats.Tiff.CloudOptimizedCheck.Overviews
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.Overviews
+  nameWithType: CloudOptimizedCheck.Overviews
 - uid: Egami.Formats.Tiff.CloudOptimizedCheck.Warnings
   name: Warnings
   href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Warnings
@@ -95699,6 +95712,284 @@ references:
   isSpec: "True"
   fullName: Egami.SpriteSheet.Pack
   nameWithType: SpriteSheet.Pack
+- uid: Egami.Streaming
+  name: Egami.Streaming
+  href: api/Egami.Streaming.html
+  commentId: N:Egami.Streaming
+  fullName: Egami.Streaming
+  nameWithType: Egami.Streaming
+- uid: Egami.Streaming.HttpRangeStream
+  name: HttpRangeStream
+  href: api/Egami.Streaming.HttpRangeStream.html
+  commentId: T:Egami.Streaming.HttpRangeStream
+  fullName: Egami.Streaming.HttpRangeStream
+  nameWithType: HttpRangeStream
+- uid: Egami.Streaming.HttpRangeStream.#ctor(System.Uri,System.Net.Http.HttpClient)
+  name: HttpRangeStream(Uri, HttpClient?)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream__ctor_System_Uri_System_Net_Http_HttpClient_
+  commentId: M:Egami.Streaming.HttpRangeStream.#ctor(System.Uri,System.Net.Http.HttpClient)
+  name.vb: New(Uri, HttpClient)
+  fullName: Egami.Streaming.HttpRangeStream.HttpRangeStream(System.Uri, System.Net.Http.HttpClient?)
+  fullName.vb: Egami.Streaming.HttpRangeStream.New(System.Uri, System.Net.Http.HttpClient)
+  nameWithType: HttpRangeStream.HttpRangeStream(Uri, HttpClient?)
+  nameWithType.vb: HttpRangeStream.New(Uri, HttpClient)
+- uid: Egami.Streaming.HttpRangeStream.#ctor*
+  name: HttpRangeStream
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream__ctor_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Streaming.HttpRangeStream.HttpRangeStream
+  fullName.vb: Egami.Streaming.HttpRangeStream.New
+  nameWithType: HttpRangeStream.HttpRangeStream
+  nameWithType.vb: HttpRangeStream.New
+- uid: Egami.Streaming.HttpRangeStream.BytesReceived
+  name: BytesReceived
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_BytesReceived
+  commentId: P:Egami.Streaming.HttpRangeStream.BytesReceived
+  fullName: Egami.Streaming.HttpRangeStream.BytesReceived
+  nameWithType: HttpRangeStream.BytesReceived
+- uid: Egami.Streaming.HttpRangeStream.BytesReceived*
+  name: BytesReceived
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_BytesReceived_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.BytesReceived
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.BytesReceived
+  nameWithType: HttpRangeStream.BytesReceived
+- uid: Egami.Streaming.HttpRangeStream.CanRead
+  name: CanRead
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_CanRead
+  commentId: P:Egami.Streaming.HttpRangeStream.CanRead
+  fullName: Egami.Streaming.HttpRangeStream.CanRead
+  nameWithType: HttpRangeStream.CanRead
+- uid: Egami.Streaming.HttpRangeStream.CanRead*
+  name: CanRead
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_CanRead_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.CanRead
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.CanRead
+  nameWithType: HttpRangeStream.CanRead
+- uid: Egami.Streaming.HttpRangeStream.CanSeek
+  name: CanSeek
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_CanSeek
+  commentId: P:Egami.Streaming.HttpRangeStream.CanSeek
+  fullName: Egami.Streaming.HttpRangeStream.CanSeek
+  nameWithType: HttpRangeStream.CanSeek
+- uid: Egami.Streaming.HttpRangeStream.CanSeek*
+  name: CanSeek
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_CanSeek_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.CanSeek
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.CanSeek
+  nameWithType: HttpRangeStream.CanSeek
+- uid: Egami.Streaming.HttpRangeStream.CanWrite
+  name: CanWrite
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_CanWrite
+  commentId: P:Egami.Streaming.HttpRangeStream.CanWrite
+  fullName: Egami.Streaming.HttpRangeStream.CanWrite
+  nameWithType: HttpRangeStream.CanWrite
+- uid: Egami.Streaming.HttpRangeStream.CanWrite*
+  name: CanWrite
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_CanWrite_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.CanWrite
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.CanWrite
+  nameWithType: HttpRangeStream.CanWrite
+- uid: Egami.Streaming.HttpRangeStream.Dispose(System.Boolean)
+  name: Dispose(bool)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Dispose_System_Boolean_
+  commentId: M:Egami.Streaming.HttpRangeStream.Dispose(System.Boolean)
+  name.vb: Dispose(Boolean)
+  fullName: Egami.Streaming.HttpRangeStream.Dispose(bool)
+  fullName.vb: Egami.Streaming.HttpRangeStream.Dispose(Boolean)
+  nameWithType: HttpRangeStream.Dispose(bool)
+  nameWithType.vb: HttpRangeStream.Dispose(Boolean)
+- uid: Egami.Streaming.HttpRangeStream.Dispose*
+  name: Dispose
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Dispose_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Dispose
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Dispose
+  nameWithType: HttpRangeStream.Dispose
+- uid: Egami.Streaming.HttpRangeStream.Flush
+  name: Flush()
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Flush
+  commentId: M:Egami.Streaming.HttpRangeStream.Flush
+  fullName: Egami.Streaming.HttpRangeStream.Flush()
+  nameWithType: HttpRangeStream.Flush()
+- uid: Egami.Streaming.HttpRangeStream.Flush*
+  name: Flush
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Flush_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Flush
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Flush
+  nameWithType: HttpRangeStream.Flush
+- uid: Egami.Streaming.HttpRangeStream.Length
+  name: Length
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Length
+  commentId: P:Egami.Streaming.HttpRangeStream.Length
+  fullName: Egami.Streaming.HttpRangeStream.Length
+  nameWithType: HttpRangeStream.Length
+- uid: Egami.Streaming.HttpRangeStream.Length*
+  name: Length
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Length_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Length
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Length
+  nameWithType: HttpRangeStream.Length
+- uid: Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri,System.Net.Http.HttpClient,System.Threading.CancellationToken)
+  name: OpenAsync(Uri, HttpClient?, CancellationToken)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_OpenAsync_System_Uri_System_Net_Http_HttpClient_System_Threading_CancellationToken_
+  commentId: M:Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri,System.Net.Http.HttpClient,System.Threading.CancellationToken)
+  name.vb: OpenAsync(Uri, HttpClient, CancellationToken)
+  fullName: Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri, System.Net.Http.HttpClient?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri, System.Net.Http.HttpClient, System.Threading.CancellationToken)
+  nameWithType: HttpRangeStream.OpenAsync(Uri, HttpClient?, CancellationToken)
+  nameWithType.vb: HttpRangeStream.OpenAsync(Uri, HttpClient, CancellationToken)
+- uid: Egami.Streaming.HttpRangeStream.OpenAsync*
+  name: OpenAsync
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_OpenAsync_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.OpenAsync
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.OpenAsync
+  nameWithType: HttpRangeStream.OpenAsync
+- uid: Egami.Streaming.HttpRangeStream.Position
+  name: Position
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Position
+  commentId: P:Egami.Streaming.HttpRangeStream.Position
+  fullName: Egami.Streaming.HttpRangeStream.Position
+  nameWithType: HttpRangeStream.Position
+- uid: Egami.Streaming.HttpRangeStream.Position*
+  name: Position
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Position_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Position
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Position
+  nameWithType: HttpRangeStream.Position
+- uid: Egami.Streaming.HttpRangeStream.Read(System.Byte[],System.Int32,System.Int32)
+  name: Read(byte[], int, int)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Read_System_Byte___System_Int32_System_Int32_
+  commentId: M:Egami.Streaming.HttpRangeStream.Read(System.Byte[],System.Int32,System.Int32)
+  name.vb: Read(Byte(), Integer, Integer)
+  fullName: Egami.Streaming.HttpRangeStream.Read(byte[], int, int)
+  fullName.vb: Egami.Streaming.HttpRangeStream.Read(Byte(), Integer, Integer)
+  nameWithType: HttpRangeStream.Read(byte[], int, int)
+  nameWithType.vb: HttpRangeStream.Read(Byte(), Integer, Integer)
+- uid: Egami.Streaming.HttpRangeStream.Read(System.Span{System.Byte})
+  name: Read(Span<byte>)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Read_System_Span_System_Byte__
+  commentId: M:Egami.Streaming.HttpRangeStream.Read(System.Span{System.Byte})
+  name.vb: Read(Span(Of Byte))
+  fullName: Egami.Streaming.HttpRangeStream.Read(System.Span<byte>)
+  fullName.vb: Egami.Streaming.HttpRangeStream.Read(System.Span(Of Byte))
+  nameWithType: HttpRangeStream.Read(Span<byte>)
+  nameWithType.vb: HttpRangeStream.Read(Span(Of Byte))
+- uid: Egami.Streaming.HttpRangeStream.Read*
+  name: Read
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Read_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Read
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Read
+  nameWithType: HttpRangeStream.Read
+- uid: Egami.Streaming.HttpRangeStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)
+  name: ReadAsync(byte[], int, int, CancellationToken)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_ReadAsync_System_Byte___System_Int32_System_Int32_System_Threading_CancellationToken_
+  commentId: M:Egami.Streaming.HttpRangeStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)
+  name.vb: ReadAsync(Byte(), Integer, Integer, CancellationToken)
+  fullName: Egami.Streaming.HttpRangeStream.ReadAsync(byte[], int, int, System.Threading.CancellationToken)
+  fullName.vb: Egami.Streaming.HttpRangeStream.ReadAsync(Byte(), Integer, Integer, System.Threading.CancellationToken)
+  nameWithType: HttpRangeStream.ReadAsync(byte[], int, int, CancellationToken)
+  nameWithType.vb: HttpRangeStream.ReadAsync(Byte(), Integer, Integer, CancellationToken)
+- uid: Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)
+  name: ReadAsync(Memory<byte>, CancellationToken)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_ReadAsync_System_Memory_System_Byte__System_Threading_CancellationToken_
+  commentId: M:Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)
+  name.vb: ReadAsync(Memory(Of Byte), CancellationToken)
+  fullName: Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory<byte>, System.Threading.CancellationToken)
+  fullName.vb: Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory(Of Byte), System.Threading.CancellationToken)
+  nameWithType: HttpRangeStream.ReadAsync(Memory<byte>, CancellationToken)
+  nameWithType.vb: HttpRangeStream.ReadAsync(Memory(Of Byte), CancellationToken)
+- uid: Egami.Streaming.HttpRangeStream.ReadAsync*
+  name: ReadAsync
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_ReadAsync_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.ReadAsync
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.ReadAsync
+  nameWithType: HttpRangeStream.ReadAsync
+- uid: Egami.Streaming.HttpRangeStream.RequestCount
+  name: RequestCount
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_RequestCount
+  commentId: P:Egami.Streaming.HttpRangeStream.RequestCount
+  fullName: Egami.Streaming.HttpRangeStream.RequestCount
+  nameWithType: HttpRangeStream.RequestCount
+- uid: Egami.Streaming.HttpRangeStream.RequestCount*
+  name: RequestCount
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_RequestCount_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.RequestCount
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.RequestCount
+  nameWithType: HttpRangeStream.RequestCount
+- uid: Egami.Streaming.HttpRangeStream.Seek(System.Int64,System.IO.SeekOrigin)
+  name: Seek(long, SeekOrigin)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Seek_System_Int64_System_IO_SeekOrigin_
+  commentId: M:Egami.Streaming.HttpRangeStream.Seek(System.Int64,System.IO.SeekOrigin)
+  name.vb: Seek(Long, SeekOrigin)
+  fullName: Egami.Streaming.HttpRangeStream.Seek(long, System.IO.SeekOrigin)
+  fullName.vb: Egami.Streaming.HttpRangeStream.Seek(Long, System.IO.SeekOrigin)
+  nameWithType: HttpRangeStream.Seek(long, SeekOrigin)
+  nameWithType.vb: HttpRangeStream.Seek(Long, SeekOrigin)
+- uid: Egami.Streaming.HttpRangeStream.Seek*
+  name: Seek
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Seek_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Seek
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Seek
+  nameWithType: HttpRangeStream.Seek
+- uid: Egami.Streaming.HttpRangeStream.SetLength(System.Int64)
+  name: SetLength(long)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_SetLength_System_Int64_
+  commentId: M:Egami.Streaming.HttpRangeStream.SetLength(System.Int64)
+  name.vb: SetLength(Long)
+  fullName: Egami.Streaming.HttpRangeStream.SetLength(long)
+  fullName.vb: Egami.Streaming.HttpRangeStream.SetLength(Long)
+  nameWithType: HttpRangeStream.SetLength(long)
+  nameWithType.vb: HttpRangeStream.SetLength(Long)
+- uid: Egami.Streaming.HttpRangeStream.SetLength*
+  name: SetLength
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_SetLength_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.SetLength
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.SetLength
+  nameWithType: HttpRangeStream.SetLength
+- uid: Egami.Streaming.HttpRangeStream.Uri
+  name: Uri
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Uri
+  commentId: P:Egami.Streaming.HttpRangeStream.Uri
+  fullName: Egami.Streaming.HttpRangeStream.Uri
+  nameWithType: HttpRangeStream.Uri
+- uid: Egami.Streaming.HttpRangeStream.Uri*
+  name: Uri
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Uri_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Uri
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Uri
+  nameWithType: HttpRangeStream.Uri
+- uid: Egami.Streaming.HttpRangeStream.Write(System.Byte[],System.Int32,System.Int32)
+  name: Write(byte[], int, int)
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Write_System_Byte___System_Int32_System_Int32_
+  commentId: M:Egami.Streaming.HttpRangeStream.Write(System.Byte[],System.Int32,System.Int32)
+  name.vb: Write(Byte(), Integer, Integer)
+  fullName: Egami.Streaming.HttpRangeStream.Write(byte[], int, int)
+  fullName.vb: Egami.Streaming.HttpRangeStream.Write(Byte(), Integer, Integer)
+  nameWithType: HttpRangeStream.Write(byte[], int, int)
+  nameWithType.vb: HttpRangeStream.Write(Byte(), Integer, Integer)
+- uid: Egami.Streaming.HttpRangeStream.Write*
+  name: Write
+  href: api/Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Write_
+  commentId: Overload:Egami.Streaming.HttpRangeStream.Write
+  isSpec: "True"
+  fullName: Egami.Streaming.HttpRangeStream.Write
+  nameWithType: HttpRangeStream.Write
 - uid: Egami.Svg
   name: Egami.Svg
   href: api/Egami.Svg.html

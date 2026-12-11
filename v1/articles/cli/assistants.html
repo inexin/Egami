@@ -111,7 +111,9 @@ file per processor and keeps going past a file that fails, reporting each one.</
 <li>Every result is a JSON object with <code>exitCode</code> (<a href="index.html#exit-codes-messages-and-limits">as in the shell</a>), <code>written</code> (the
 files written), <code>output</code> (the command's JSON, for commands with <code>--json</code>, or its text) and <code>messages</code> (warnings and errors).
 A usage mistake, a failed file or a safety limit marks the call as failed, so the assistant sees it and can try again;
-<code>compare</code> finding a difference is a result, not a failure.</li>
+<code>compare</code> finding a difference is a result, not a failure, and so is <code>info</code> with <code>check_cog</code> finding a file that is not a
+Cloud Optimized GeoTIFF (exit code 1, <code>cloudOptimized: false</code> and the problems in <code>cogErrors</code>).</li>
+<li><code>convert</code> and the other tools that write take <code>cog</code>: write a Cloud Optimized GeoTIFF, as <code>--cog</code> does.</li>
 </ul>
 <h2 id="prompts-and-resources">Prompts and resources</h2>
 <p>Besides its tools, egami serves a few documents as MCP resources, which an assistant can read before it calls a tool:</p>

@@ -143,6 +143,22 @@ citations and units, the stored <code>transform</code>, <code>geoTransform</code
 corner as <code>gdalinfo -json</code> gives them), <code>fitted</code>, <code>tiePoints</code>, <code>bounds</code>, <code>corners</code> (latitude and longitude of the four corners
 and the centre, or <code>null</code>), <code>noData</code> (a number, or <code>&quot;nan&quot;</code>, <code>&quot;inf&quot;</code> or <code>&quot;-inf&quot;</code>), <code>keyCount</code> and <code>gdalMetadataCount</code>.
 <code>metadata show --json</code> adds <code>keys</code> and <code>gdalMetadata</code>. The MCP server's <code>info</code> and <code>metadata_show</code> tools give the same JSON.</p>
+<p><code>egami convert --cog</code> writes a Cloud Optimized GeoTIFF, <code>--set tiff.*</code> choosing its tiles, overviews and compression, and
+<code>egami info</code> says whether a TIFF is one and lists its overviews (<code>cloudOptimized</code> and <code>overviews</code> in its JSON).
+<code>egami info --check-cog</code> checks the layout as GDAL's validator does, lists each error and warning, and exits with 1 when a
+file is not a COG:</p>
+<pre><code class="lang-sh">egami convert dem.tif -o dem-cog.tif --cog --set tiff.compression=deflate --set tiff.overview-filter=box
+egami info --check-cog dem-cog.tif
+egami convert &quot;tiles/*.tif&quot; -o &quot;cog/{name}.tif&quot; --cog --set tiff.tile-size=256 --set tiff.parallel-compression=true
+</code></pre>
+<pre><code class="lang-text">dem-cog.tif: TIFF 8000x8000, gray 32-bit float, metadata
+  geo            projected EPSG:32633, pixel is area, GeoTIFF 1.0, 3 keys
+  geo transform  origin 500000, 6600000; pixel 10 x -10
+  geo bounds     x 500000 to 580000, y 6520000 to 6600000
+  lat/long       upper-left (59.538349, 15.000000), lower-right (58.812488, 16.384999)
+  no data        -9999
+  cog            yes, 4 overviews: 4000x4000, 2000x2000, 1000x1000, 500x500
+</code></pre>
 <h2 id="recipes">Recipes</h2>
 <h3 id="find-the-value-under-a-gps-position">Find the value under a GPS position</h3>
 <pre><code class="lang-csharp">// The elevation under a GPS position: latitude and longitude to model coordinates, then to the pixel that holds them.
@@ -186,7 +202,40 @@ using Raster scan = Raster.Load(&quot;scan.jpg&quot;, options: new ReaderOptions
 GeoReference geo = scan.Metadata.GeoReference!;
 geo.Crs = GeoCrs.Projected(25833);
 scan.Save(&quot;scan.tif&quot;);
-</code></pre><h3 id="save-a-cloud-optimized-geotiff">Save a Cloud Optimized GeoTIFF</h3>
+</code></pre><h3 id="check-whether-a-file-is-a-cog">Check whether a file is a COG</h3>
+<pre><code class="lang-csharp">// Whether a file is a Cloud Optimized GeoTIFF, as GDAL's validator checks it, and the sizes of its overviews.
+CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(&quot;dem-cog.tif&quot;);
+Console.WriteLine(check.IsCloudOptimized ? &quot;A COG&quot; : &quot;Not a COG&quot;);
+foreach (string error in check.Errors)
+{
+    Console.WriteLine($&quot;error: {error}&quot;);
+}
+
+foreach (string warning in check.Warnings)
+{
+    Console.WriteLine($&quot;warning: {warning}&quot;);
+}
+
+Console.WriteLine($&quot;overviews: {string.Join(&quot;, &quot;, check.Overviews.Select(o =&gt; $&quot;{o.Width} × {o.Height}&quot;))}&quot;);
+</code></pre>
+<p>From the command line, <code>egami info --check-cog dem-cog.tif</code> prints the same and exits with 1 when the file is not a COG.</p>
+<h3 id="read-a-window-of-a-remote-cog">Read a window of a remote COG</h3>
+<pre><code class="lang-csharp">// A 512 × 512 window of a COG on a web server, read with HTTP range requests: the header and the tiles under the window,
+// not the whole file. The client is optional; give one for headers, a proxy or timeouts (here its handler answers from
+// memory instead of a server).
+HttpClient client = new(server) { Timeout = TimeSpan.FromSeconds(30) };
+await using HttpRangeStream remote = await HttpRangeStream.OpenAsync(new Uri(&quot;https://maps.example/dem-cog.tif&quot;), client);
+ReaderOptions window = new() { Region = new Rect(1024, 1024, 512, 512) };
+using Raster&lt;Gray16&gt; area = await Raster.LoadAsync&lt;Gray16&gt;(remote, options: window);
+Console.WriteLine($&quot;{remote.RequestCount} requests, {remote.BytesReceived:N0} of {remote.Length:N0} bytes&quot;);
+
+// MinimumSize picks the smallest overview at least that large, and reads only its tiles.
+using Raster&lt;Gray16&gt; preview = await Raster.LoadAsync&lt;Gray16&gt;(remote, options: new ReaderOptions { MinimumSize = new Size(400, 400) });
+</code></pre>
+<p><code>HttpRangeStream</code> reads the file with HTTP range requests: one for the header and IFDs, then one per row of tiles the window
+touches, so a 512 × 512 window takes two or three; see <a href="../formats/tiff.html#reading-a-cog-over-http">Reading a COG over HTTP</a>
+for what each read costs. A COG over 268 million pixels needs a higher <code>SafetyLimits.MaxPixels</code>.</p>
+<h3 id="save-a-cloud-optimized-geotiff">Save a Cloud Optimized GeoTIFF</h3>
 <pre><code class="lang-csharp">// A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
 using Raster dem = Raster.Load(&quot;dem.tif&quot;);
 dem.Save(&quot;dem-cog.tif&quot;, new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });

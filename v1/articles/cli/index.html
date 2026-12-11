@@ -342,6 +342,10 @@ space, the stored transform and <code>geoTransform</code> (GDAL's six numbers, a
 model bounds, the latitude and longitude of the corners when Egami converts the CRS itself, the no-data value and the GeoKey and
 GDAL item counts. <code>metadata show --json</code> adds every GeoKey and GDAL item. <a href="../guides/map-images.html#from-the-command-line">Map images</a>
 has an example.</p>
+<p>A TIFF also has <code>cloudOptimized</code>, whether it is laid out as a Cloud Optimized GeoTIFF (COG), and <code>overviews</code>, the width and
+height of each reduced-resolution image after the full one. <code>info --check-cog</code> adds <code>cogErrors</code> and <code>cogWarnings</code> to every file,
+gives <code>cloudOptimized</code> to files that are not TIFF (as <code>false</code>), lists the problems in the text output, and exits with 1 when any
+file is not a COG; <code>convert --cog</code> writes one (<a href="../guides/map-images.html#save-a-cloud-optimized-geotiff">Map images</a>).</p>
 <h2 id="text-in-images">Text in images</h2>
 <p><code>ocr</code> reads the text of images through an OCR program you install, such as Tesseract, run once per image as
 <code>CommandOcrEngine</code> runs it (<a href="../guides/ocr.html">OCR</a>). It writes plain text to standard output by default, or text, hOCR or
