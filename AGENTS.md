@@ -37,7 +37,8 @@ adds what an agent tends to get wrong.
   several sessions share one machine, and a full run takes minutes and skews benchmarks. Add `--slow` once before you open
   the pull request. Run the whole solution only when the change reaches across packages (pixel types, `Raster<TPixel>`,
   shared code), with `python tools/run-tests.py` as CI does: `dotnet test` can drop failures whose message holds control
-  characters (CONTRIBUTING.md says which). CI runs everything on the pull request except the timing tests. Mark a test that
+  characters (CONTRIBUTING.md says which). CI on a pull request runs everything except the Slow and Timing tests; pushes to main, the nightly run and releases add the
+  Slow tests, so run `--slow` yourself before the pull request. Mark a test that
   takes more than about 5 seconds `[Trait("Category", "Slow")]`, and a test that asserts a wall-clock time (a speed gate or a
   hang guard) `[Trait("Category", "Timing")]`; run those with `--timing` on a quiet machine, as with the benchmarks.
 - Hot code (pixel conversion, codecs, operations) must not get slower or allocate more than `main`. Run the benchmarks and the
