@@ -271,6 +271,82 @@ public class AsyncJobTests
     private static long Remux(byte[] file, bool inputSeekable, Stream output, string format) =>
         MediaFile.Remux(new WatchedStream(file, inputSeekable), output, format, leaveOpen: true, cancellationToken: Cancel);
 
+    [Theory]
+    [InlineData("text")]
+    [InlineData("corrupt")]
+    public async Task AJobOnAFileItCannotReadClosesEveryFile(string kind)
+    {
+        using TempFolder folder = new();
+        string input = Path.Combine(folder.Path, "input.mkv");
+        if (kind == "text")
+        {
+            await File.WriteAllTextAsync(input, "This is not a video.\n", Cancel);
+        }
+        else
+        {
+            // Matroska's header, then garbage where the segment should be.
+            byte[] bytes = File.ReadAllBytes(Corpus.PathOf("mkv-mjpeg-pcm.mkv"))[..4096];
+            Array.Fill(bytes, (byte)0xFF, 40, bytes.Length - 40);
+            await File.WriteAllBytesAsync(input, bytes, Cancel);
+        }
+
+        HlsLadder ladder = new([new HlsRung(64, 100_000)]);
+        HlsLadderOptions hls = new() { Codec = VideoCodecs.Vp9, Effort = 0 };
+        List<string> outputs = [];
+        string Output(string name)
+        {
+            string path = Path.Combine(folder.Path, name);
+            outputs.Add(path);
+            return path;
+        }
+
+        List<FileStream> opened = [];
+        FileStream Open(string name)
+        {
+            FileStream stream = File.Create(Output(name));
+            opened.Add(stream);
+            return stream;
+        }
+
+        Func<Task>[] jobs =
+        [
+            () => MediaFile.RemuxAsync(input, Output("remux.mkv"), cancellationToken: Cancel),
+            () => MediaFile.TranscodeAsync(File.OpenRead(input), [TranscodeOutput.Video(Open("transcode.webm"), "webm", new VideoWriterOptions { Codec = VideoCodecs.Vp9 })], cancellationToken: Cancel),
+            () => ladder.WriteAsync(input, Output("ladder"), hls, cancellationToken: Cancel),
+            () => ladder.WriteAsync(input, name => Open(name.Replace('/', '-')), hls, cancellationToken: Cancel),
+            () => AudioFilters.ApplyAsync(input, Output("filtered.wav"), _ => new Gain(-6), cancellationToken: Cancel),
+            () => AudioFilters.NormalizeLoudnessAsync(input, Output("normalized.wav"), cancellationToken: Cancel),
+            async () => (await VideoReader.OpenAsync(input, cancellationToken: Cancel)).Dispose(),
+            async () => (await VideoReader.OpenAsync(File.OpenRead(input), cancellationToken: Cancel)).Dispose(),
+            async () => (await VideoReader.OpenAsync(new BufferedStream(File.OpenRead(input)), cancellationToken: Cancel)).Dispose(),
+            () => MediaFile.TranscodeAsync(new BufferedStream(File.OpenRead(input)), [TranscodeOutput.Video(Open("transcode2.webm"), "webm", new VideoWriterOptions { Codec = VideoCodecs.Vp9 })], cancellationToken: Cancel),
+            () => MediaFile.RemuxAsync(new BufferedStream(File.OpenRead(input)), Open("remux2.mkv"), "mkv", cancellationToken: Cancel),
+        ];
+        for (int i = 0; i < jobs.Length; i++)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(jobs[i]);
+
+            // Nothing holds the input or an output open: each opens for exclusive use at once.
+            foreach (string file in outputs.Where(File.Exists).Prepend(input))
+            {
+                try
+                {
+                    using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                    }
+                }
+                catch (IOException e)
+                {
+                    Assert.Fail($"job {i} left {Path.GetFileName(file)} open: {e.Message}");
+                }
+            }
+
+            Assert.All(opened, s => Assert.False(s.CanWrite, $"job {i} left an output stream open"));
+        }
+
+        Assert.False(File.Exists(Path.Combine(folder.Path, "remux.mkv")), "a failed remux leaves no file");
+    }
+
     private sealed class TempFolder : IDisposable
     {
         public TempFolder() => Directory.CreateDirectory(Path);
@@ -279,9 +355,16 @@ public class AsyncJobTests
 
         public void Dispose()
         {
-            if (Directory.Exists(Path))
+            try
             {
-                Directory.Delete(Path, recursive: true);
+                if (Directory.Exists(Path))
+                {
+                    Directory.Delete(Path, recursive: true);
+                }
+            }
+            catch (IOException)
+            {
+                // A file a failed test left open: the failure is the test's own, not this one.
             }
         }
     }

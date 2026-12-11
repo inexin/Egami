@@ -264,7 +264,7 @@ public sealed class HlsLadder
         MediaContext ctx = context ?? MediaContext.Default;
         VideoCodec codec = PickCodec(options.Codec, ctx);
         TimeSpan segment = SegmentOf(options);
-        IDemuxer demuxer = MediaFile.OpenDemuxer(MediaFile.OpenReadAsync(inputPath), ctx);
+        IDemuxer demuxer = MediaFile.OpenDemuxerAsync(inputPath, ctx);
         await using ConfiguredAsyncDisposable closeDemuxer = demuxer.ConfigureAwait(false);
         VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw new UnsupportedFormatException("The file has no video track.");
         Job job = new(this, demuxer, source, codec, options, ctx, segment, create, progress, async: true, cancellationToken);

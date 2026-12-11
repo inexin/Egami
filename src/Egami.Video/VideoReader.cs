@@ -182,7 +182,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <param name="stream">The file, read from its current position.</param>
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <param name="leaveOpen">Whether disposing the reader leaves the stream open.</param>
+    /// <param name="leaveOpen">Whether disposing the reader leaves the stream open; otherwise an open that fails closes it too.</param>
     /// <param name="cancellationToken">Cancels the header reads.</param>
     /// <returns>The reader. The caller must dispose it.</returns>
     /// <example>
@@ -193,7 +193,16 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(stream);
         if (stream is FileStream or MemoryStream)
         {
-            return await Task.Run(() => Open(stream, options, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+            // As the prefetching open below does, a stream the reader would own is closed when it cannot be opened.
+            try
+            {
+                return await Task.Run(() => Open(stream, options, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+            }
+            catch when (!leaveOpen)
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
         }
 
         return await HeaderPrefetchStream.OpenAsync(stream, leaveOpen, context ?? MediaContext.Default, s => Open(s, options, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);

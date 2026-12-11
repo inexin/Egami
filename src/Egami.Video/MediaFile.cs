@@ -528,6 +528,21 @@ public static partial class MediaFile
 
     internal static FileStream OpenReadAsync(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
 
+    /// <summary>Opens a file for asynchronous packet reads, as <see cref="OpenDemuxer(string, MediaContext?)"/> does: a file it cannot open as media is closed.</summary>
+    internal static IDemuxer OpenDemuxerAsync(string path, MediaContext context)
+    {
+        FileStream stream = OpenReadAsync(path);
+        try
+        {
+            return OpenDemuxer(stream, context, leaveOpen: false);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>
     /// The remux and transcode loop. Owns <paramref name="input"/> unless <paramref name="leaveInputOpen"/>. Without a handler
     /// and with a token that cannot be cancelled it runs exactly as a plain demux-mux loop: no wrapper, no clock. With

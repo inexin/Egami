@@ -119,7 +119,18 @@ public static class AudioFilters
                 continue;
             }
 
-            AudioReader reader = AudioReader.Open(MediaFile.OpenReadAsync(path), new AudioReaderOptions { TrackNumber = track.Number }, context);
+            FileStream stream = MediaFile.OpenReadAsync(path);
+            AudioReader reader;
+            try
+            {
+                reader = AudioReader.Open(stream, new AudioReaderOptions { TrackNumber = track.Number }, context);
+            }
+            catch
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
+
             await using ConfiguredAsyncDisposable closing = reader.ConfigureAwait(false);
             LoudnessMeter meter = new();
             await foreach (AudioFrame frame in reader.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
