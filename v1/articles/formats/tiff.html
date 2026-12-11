@@ -354,6 +354,21 @@ photo.Save(&quot;photo.tif&quot;, new TiffWriterOptions { Compression = TiffComp
 <td><code>false</code></td>
 <td>Compresses strips and tiles on several threads; the file is the same</td>
 </tr>
+<tr>
+<td><code>CloudOptimized</code></td>
+<td><code>false</code></td>
+<td>Writes a Cloud Optimized GeoTIFF; see <a href="#cloud-optimized-geotiff">Cloud Optimized GeoTIFF</a></td>
+</tr>
+<tr>
+<td><code>OverviewFilter</code></td>
+<td><code>null</code> (<code>Bicubic</code>)</td>
+<td>The filter each COG overview is made with; palette and 1-bit pages always pick with <code>Nearest</code></td>
+</tr>
+<tr>
+<td><code>OverviewCount</code></td>
+<td><code>null</code> (halve until one tile holds it)</td>
+<td>How many COG overviews to write; 0 writes none</td>
+</tr>
 </tbody>
 </table>
 <p>Every pixel type is written at its own depth: gray and RGB at 8 and 16 bits with or without alpha, <code>GrayF32</code>, <code>RgbF32</code>,
@@ -477,6 +492,37 @@ foreach (GdalMetadataItem item in geo.GdalMetadata)
 
 // Several tie points and no transform are ground control points.
 Console.WriteLine($&quot;{geo.TiePoints.Count} tie point(s): {string.Join(&quot;; &quot;, geo.TiePoints.Select((GeoTiePoint p) =&gt; $&quot;({p.I}, {p.J}) is ({p.X}, {p.Y})&quot;))}&quot;);
+</code></pre><h3 id="cloud-optimized-geotiff">Cloud Optimized GeoTIFF</h3>
+<p><code>TiffWriterOptions.CloudOptimized</code> writes a Cloud Optimized GeoTIFF (COG), laid out as GDAL's COG driver lays one out, so a
+reader that fetches byte ranges over HTTP reads any area at any zoom level with a few requests:</p>
+<ul>
+<li>tiles of 512 pixels unless <code>TileSize</code> says otherwise (0, strips, throws);</li>
+<li>overviews in the main chain of IFDs right after the full image, each half the one before (rounded up) until one tile holds
+it, or <code>OverviewCount</code> of them, with the full image's pixel type, samples and compression, made with <code>OverviewFilter</code>
+(Catmull-Rom <code>Bicubic</code> by default, straight alpha weighing the colors as a resize does; palette and 1-bit pages pick pixels);</li>
+<li>every IFD and its values before any pixel data, the full image's EXIF, GPS and Interoperability sub-IFDs after them, then
+the tile offset and byte count arrays, then the tiles: the smallest overview's first and the full image's last, each level in
+row order;</li>
+<li>GDAL's structural metadata after the header (LAYOUT=IFDS_BEFORE_DATA, BLOCK_ORDER=ROW_MAJOR, BLOCK_LEADER=SIZE_AS_UINT4,
+BLOCK_TRAILER=LAST_4_BYTES_REPEATED), each tile's byte count before it and its last 4 bytes after it;</li>
+<li>the <code>GeoReference</code> and the other metadata in the full image's IFD only, as OGC's COG standard asks; each overview is a
+reduced-resolution page (NewSubfileType 1) whose reference a reader scales from the full image's.</li>
+</ul>
+<p>The file is BigTIFF when <code>Layout</code> is <code>Big</code>, or when it would pass 4 GB; <code>Classic</code> acts as <code>Auto</code> here. A COG holds one image,
+so <code>Raster.SaveAll</code> with more than one throws. Overviews are made as rows arrive, each from the level above, so <code>Save</code>,
+<code>SaveAsync</code>, a <code>RasterEncoder</code> and <code>TiffImage.WriteBands</code> all write COGs; the compressed tiles wait in memory until the image
+ends, since only then is every offset known. Nothing is patched afterwards, so a stream that cannot seek is written straight
+through.</p>
+<p>Reading a COG needs nothing special: <code>ReaderOptions.MinimumSize</code> picks the overview that serves it and <code>ReaderOptions.Region</code>
+reads only the tiles it touches. <code>TiffDetails.IsCloudOptimized</code> says whether a loaded file declared itself a COG and its IFDs
+bear that out, and <code>TiffImage.CheckCloudOptimized</code> checks a file's whole layout, every tile's leader and trailer included, as
+GDAL's validate_cloud_optimized_geotiff.py does: <code>CloudOptimizedCheck</code> lists the errors and warnings.</p>
+<pre><code class="lang-csharp">// A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
+using Raster dem = Raster.Load(&quot;dem.tif&quot;);
+dem.Save(&quot;dem-cog.tif&quot;, new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });
+
+CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(&quot;dem-cog.tif&quot;);
+Console.WriteLine(check.IsCloudOptimized ? &quot;A valid COG&quot; : string.Join(Environment.NewLine, check.Errors));
 </code></pre><h3 id="what-operations-do-to-the-placement">What operations do to the placement</h3>
 <p>Operations keep every pixel where it lies on the Earth. A step that keeps rows and columns along the axes changes the transform
 to match: a crop or <code>ReaderOptions.Region</code> moves the origin to the new first pixel, a pad moves it out by the anchor's offset,

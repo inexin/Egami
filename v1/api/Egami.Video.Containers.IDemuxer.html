@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Containers_IDemuxer" data-uid="Egami.Video.Containers.IDemuxer" class="text-break">
-Interface IDemuxer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L15"><i class="bi bi-code-slash"></i></a>
+Interface IDemuxer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -102,7 +102,7 @@ Interface IDemuxer  <a class="header-action link-secondary" title="View source" 
   <div class="markdown conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public interface IDemuxer : IDisposable</code></pre>
+    <pre><code class="lang-csharp hljs">public interface IDemuxer : IDisposable, IAsyncDisposable</code></pre>
   </div>
 
 
@@ -117,6 +117,9 @@ Interface IDemuxer  <a class="header-action link-secondary" title="View source" 
     <div>
       <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable.dispose">IDisposable.Dispose()</a>
     </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iasyncdisposable.disposeasync">IAsyncDisposable.DisposeAsync()</a>
+    </div>
   </dd></dl>
 
 
@@ -129,8 +132,25 @@ while (demuxer.ReadPacket() is { } packet)
     using (packet)
         Console.WriteLine($"{packet.TrackNumber} {packet.Timestamp} {(packet.IsKeyframe ? "key" : "")}");
 }</code></pre>
+<p>The asynchronous calls read the same packets without blocking a thread on the stream:</p>
+<pre><code class="lang-csharp">// Each call awaits the bytes its packet needs, so a server can demux many files without a thread blocked on each.
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync("movie.webm", cancellationToken: cancellationToken);
+await demuxer.SeekAsync(MediaTime.FromSeconds(0.5), cancellationToken: cancellationToken);
+while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+{
+    using (packet)
+    {
+        bytes += packet.Data.Length;
+    }
+}</code></pre>
 
 
+  <h2 id="Egami_Video_Containers_IDemuxer_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>Egami's demuxers fetch the bytes a packet needs with <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream.readasync#system-io-stream-readasync(system-memory((system-byte))-system-threading-cancellationtoken)">ReadAsync(Memory&lt;byte&gt;, CancellationToken)</a> before
+parsing it: MP4 and QuickTime the packet's exact range from their sample tables, the other containers a read-ahead window of
+<a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_ReadAheadBytes">ReadAheadBytes</a>. A demuxer written outside Egami that implements only the synchronous members gets
+asynchronous ones that call them, and block. Calls must not overlap, synchronous or asynchronous; they may alternate.</p>
+</div>
 
 
   <h2 class="section" id="properties">Properties
@@ -141,7 +161,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_Containers_IDemuxer_CanSeek" data-uid="Egami.Video.Containers.IDemuxer.CanSeek">
   CanSeek
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L24"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L32"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_Seek_Egami_Video_MediaTime_System_Nullable_System_Int32__">Seek(MediaTime, int?)</a> works: the stream must be seekable.</p>
@@ -173,7 +193,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_Containers_IDemuxer_Info" data-uid="Egami.Video.Containers.IDemuxer.Info">
   Info
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L18"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L26"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what the headers say: format name, duration, tracks and tags.</p>
@@ -205,7 +225,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_Containers_IDemuxer_Tracks" data-uid="Egami.Video.Containers.IDemuxer.Tracks">
   Tracks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L21"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L29"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the tracks, in container order.</p>
@@ -241,7 +261,7 @@ while (demuxer.ReadPacket() is { } packet)
 
   <h3 id="Egami_Video_Containers_IDemuxer_ReadPacket" data-uid="Egami.Video.Containers.IDemuxer.ReadPacket">
   ReadPacket()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L30"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the next packet, or returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> at the end of the file.</p>
@@ -279,11 +299,66 @@ while (demuxer.ReadPacket() is { } packet)
 
 
 
+  <a id="Egami_Video_Containers_IDemuxer_ReadPacketAsync_" data-uid="Egami.Video.Containers.IDemuxer.ReadPacketAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_IDemuxer_ReadPacketAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationToken)">
+  ReadPacketAsync(CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the next packet as <a class="xref" href="Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_ReadPacket">ReadPacket()</a> does, awaiting the stream's bytes instead of blocking on them. A cancelled
+call keeps what it fetched and leaves the demuxer where it was, so the next call returns the same packet.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">ValueTask&lt;EncodedPacket?&gt; ReadPacketAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the reads.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="Egami.Video.EncodedPacket.html">EncodedPacket</a>&gt;</dt>
+    <dd><p>The packet, which the caller must dispose, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> at the end of the file.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_IDemuxer_ReadPacketAsync_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The default implementation, for demuxers outside Egami, calls <a class="xref" href="Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_ReadPacket">ReadPacket()</a>, which blocks.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules beyond what the reader can skip.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>A packet is larger than <a class="xref" href="Egami.Video.MediaLimits.html#Egami_Video_MediaLimits_MaxPacketBytes">MaxPacketBytes</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was cancelled.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Video_Containers_IDemuxer_Seek_" data-uid="Egami.Video.Containers.IDemuxer.Seek*"></a>
 
   <h3 id="Egami_Video_Containers_IDemuxer_Seek_Egami_Video_MediaTime_System_Nullable_System_Int32__" data-uid="Egami.Video.Containers.IDemuxer.Seek(Egami.Video.MediaTime,System.Nullable{System.Int32})">
   Seek(MediaTime, int?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L48"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves so that the next packet of the seek track is its last keyframe at or before <code class="paramref">time</code> (or its first
@@ -323,11 +398,69 @@ the container's index, building one with a single pass over the file when there 
 
 
 
+  <a id="Egami_Video_Containers_IDemuxer_SeekAsync_" data-uid="Egami.Video.Containers.IDemuxer.SeekAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_IDemuxer_SeekAsync_Egami_Video_MediaTime_System_Nullable_System_Int32__System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime,System.Nullable{System.Int32},System.Threading.CancellationToken)">
+  SeekAsync(MediaTime, int?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Seeks as <a class="xref" href="Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_Seek_Egami_Video_MediaTime_System_Nullable_System_Int32__">Seek(MediaTime, int?)</a> does, awaiting what the seek reads (an index, or a pass over the file to build one) instead of
+blocking on it. A cancelled call leaves the read position where it was; what it learned of the index is kept.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">ValueTask SeekAsync(MediaTime time, int? trackNumber = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>time</code> <a class="xref" href="Egami.Video.MediaTime.html">MediaTime</a></dt>
+    <dd><p>The target time.</p>
+</dd>
+    <dt><code>trackNumber</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd><p>The track to seek on, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the first video track (the first track when there is no video).</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the reads.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the next packet read is the seek's.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_IDemuxer_SeekAsync_Egami_Video_MediaTime_System_Nullable_System_Int32__System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The default implementation, for demuxers outside Egami, calls <a class="xref" href="Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_Seek_Egami_Video_MediaTime_System_Nullable_System_Int32__">Seek(MediaTime, int?)</a>, which blocks.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The stream is not seekable.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was cancelled.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L15" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IDemuxer.cs/#L23" class="edit-link">Edit this page</a>
         </div>
 
 

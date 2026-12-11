@@ -784,6 +784,16 @@ up to 100 per writer.</p>
 </tr>
 <tr>
 <td>Event</td>
+<td><code>egami.blocking_read</code></td>
+<td>An <code>IDemuxer.ReadPacketAsync</code> or <code>SeekAsync</code> read the stream synchronously: the packet was larger than the bytes fetched ahead. It goes on the caller's current activity, with the container's <code>egami.format</code></td>
+</tr>
+<tr>
+<td>Event tag</td>
+<td><code>egami.bytes</code></td>
+<td>The bytes the blocking read returned</td>
+</tr>
+<tr>
+<td>Event</td>
 <td><code>egami.track</code></td>
 <td>One track of a remux, transcode or render</td>
 </tr>

@@ -181,6 +181,123 @@ TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
 </h2>
 
 
+  <a id="Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_" data-uid="Egami.Formats.Tiff.TiffImage.CheckCloudOptimized*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_IO_Stream_" data-uid="Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream)">
+  CheckCloudOptimized(Stream)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Checks whether a stream holds a Cloud Optimized GeoTIFF; see <a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_String_">CheckCloudOptimized(string)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static CloudOptimizedCheck CheckCloudOptimized(Stream stream)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The file's data, from its start.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Tiff.CloudOptimizedCheck.html">CloudOptimizedCheck</a></dt>
+    <dd><p>The errors and warnings found; <a class="xref" href="Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_IsCloudOptimized">IsCloudOptimized</a> when there are no errors.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_IO_Stream__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
+using Raster dem = Raster.Load("dem.tif");
+dem.Save("dem-cog.tif", new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });
+
+CloudOptimizedCheck check = TiffImage.CheckCloudOptimized("dem-cog.tif");
+Console.WriteLine(check.IsCloudOptimized ? "A valid COG" : string.Join(Environment.NewLine, check.Errors));</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not TIFF, or its header or first IFD is damaged.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_" data-uid="Egami.Formats.Tiff.TiffImage.CheckCloudOptimized*"></a>
+
+  <h3 id="Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_String_" data-uid="Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.String)">
+  CheckCloudOptimized(string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L73"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Checks whether a file is laid out as a Cloud Optimized GeoTIFF, as GDAL's validate_cloud_optimized_geotiff.py does: the
+image tiled; its overviews after it in the main chain of IFDs, each smaller than the one before; every IFD before the pixel
+data; the smallest overview's data first and the full image's last, each level's tiles in row order; and, where GDAL's
+structural metadata after the header declares them, each tile's byte count before it and its last 4 bytes after it. A
+file without that metadata, or larger than 512 pixels without overviews, gets a warning. Reads the IFDs and 8 bytes around
+each tile, never the pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static CloudOptimizedCheck CheckCloudOptimized(string path)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Tiff.CloudOptimizedCheck.html">CloudOptimizedCheck</a></dt>
+    <dd><p>The errors and warnings found; <a class="xref" href="Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_IsCloudOptimized">IsCloudOptimized</a> when there are no errors.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_String__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
+using Raster dem = Raster.Load("dem.tif");
+dem.Save("dem-cog.tif", new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });
+
+CloudOptimizedCheck check = TiffImage.CheckCloudOptimized("dem-cog.tif");
+Console.WriteLine(check.IsCloudOptimized ? "A valid COG" : string.Join(Environment.NewLine, check.Errors));</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The file is not TIFF, or its header or first IFD is damaged.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Formats_Tiff_TiffImage_ReadBand_" data-uid="Egami.Formats.Tiff.TiffImage.ReadBand*"></a>
 
   <h3 id="Egami_Formats_Tiff_TiffImage_ReadBand_System_IO_Stream_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
@@ -362,7 +479,7 @@ TiffImage.WriteBands("copy.tif", [red, nir]);</code></pre>
 
   <h3 id="Egami_Formats_Tiff_TiffImage_WriteBands_System_IO_Stream_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.WriteBands(System.IO.Stream,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)">
   WriteBands(Stream, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L155"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes gray rasters as the bands of one page to a stream; see <a class="xref" href="Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_">WriteBands(string, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)</a>.</p>
@@ -449,7 +566,7 @@ compression that does not keep values exactly.</p>
 
   <h3 id="Egami_Formats_Tiff_TiffImage_WriteBands_System_String_System_Collections_Generic_IReadOnlyList_Egami_Raster_Egami_Pixels_GrayF32___System_Nullable_Egami_Formats_Tiff_TiffBandType__Egami_Formats_Tiff_TiffWriterOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Tiff.TiffImage.WriteBands(System.String,System.Collections.Generic.IReadOnlyList{Egami.Raster{Egami.Pixels.GrayF32}},System.Nullable{Egami.Formats.Tiff.TiffBandType},Egami.Formats.Tiff.TiffWriterOptions,Egami.EgamiContext)">
   WriteBands(string, IReadOnlyList&lt;Raster&lt;GrayF32&gt;&gt;, TiffBandType?, TiffWriterOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tiff/TiffImage.cs/#L126"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes gray rasters as the bands of one page: a gray (BlackIsZero) page of as many samples as there are bands, every one

@@ -122,7 +122,8 @@ filter operations leave it alone, though they change pixel values: an elevation 
 <p>TIFF is the one format that keeps the placement in the file. Saving to any other format drops it with <code>Save.MetadataDropped</code>,
 unless <code>WriterOptions.WriteWorldFile</code> writes a world file beside the image; saving a north-up raster to TIFF writes a tie point
 and pixel scale, and a turned or mirrored one a ModelTransformation. A load and save that changes nothing gives back the same
-tags, byte for byte.</p>
+tags, byte for byte. <code>TiffWriterOptions.CloudOptimized</code> writes a Cloud Optimized GeoTIFF, with overviews, for map servers and
+web maps that read byte ranges over HTTP.</p>
 <h2 id="from-the-command-line">From the command line</h2>
 <p><code>egami info</code> shows where a map image lies, from the header alone: the CRS, raster space, transform or ground control points,
 the model bounds, the latitude and longitude of the corners when the CRS is built in, the no-data value and how many GDAL items
@@ -185,7 +186,17 @@ using Raster scan = Raster.Load(&quot;scan.jpg&quot;, options: new ReaderOptions
 GeoReference geo = scan.Metadata.GeoReference!;
 geo.Crs = GeoCrs.Projected(25833);
 scan.Save(&quot;scan.tif&quot;);
+</code></pre><h3 id="save-a-cloud-optimized-geotiff">Save a Cloud Optimized GeoTIFF</h3>
+<pre><code class="lang-csharp">// A GeoTIFF that web maps and map servers read over HTTP: tiled, with overviews, in GDAL's COG layout.
+using Raster dem = Raster.Load(&quot;dem.tif&quot;);
+dem.Save(&quot;dem-cog.tif&quot;, new TiffWriterOptions { CloudOptimized = true, Compression = TiffCompression.Zstd });
+
+CloudOptimizedCheck check = TiffImage.CheckCloudOptimized(&quot;dem-cog.tif&quot;);
+Console.WriteLine(check.IsCloudOptimized ? &quot;A valid COG&quot; : string.Join(Environment.NewLine, check.Errors));
 </code></pre>
+<p>The file has overviews and GDAL's COG layout, so a map server or a browser library reads any area at any zoom over HTTP; see
+<a href="../formats/tiff.html#cloud-optimized-geotiff">Cloud Optimized GeoTIFF</a>.</p>
+
 </article>
 
         <div class="contribution d-print-none">

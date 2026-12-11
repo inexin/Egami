@@ -11291,6 +11291,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Tiff.CloudOptimizedCheck.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Tiff.CloudOptimizedCheck.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Tiff.CloudOptimizedCheck",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Tiff.CloudOptimizedCheck.yml\" sourcestartlinenumber=\"1\">What <xref href=\"Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.String)\" data-throw-if-not-resolved=\"false\"></xref> found: whether the file is laid out as a Cloud Optimized GeoTIFF,\nand each problem, as errors (the file is not one) and warnings (it is, but a reader may not get the best of it).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Tiff.TiffBandType.yml",
       "output": {
         ".html": {

@@ -248,6 +248,32 @@ using (IMuxer muxer = MediaFile.CreateMuxer(&quot;movie.ivf&quot;, [demuxer.Info
 
     muxer.Finish();
 }
+</code></pre>
+<p><code>ReadPacketAsync</code> and <code>SeekAsync</code> read the same packets without blocking a thread on the stream: a server reading many files or
+network streams at once holds no thread per file while it waits. MP4 and QuickTime fetch each packet's exact bytes from their
+sample tables; the other containers read ahead by <code>MediaContext.ReadAheadBytes</code>, 1 MiB by default. A packet larger than that
+window is finished with a blocking read and recorded as an <code>egami.blocking_read</code> event (see <a href="../diagnostics.html">diagnostics</a>).
+A cancelled <code>ReadPacketAsync</code> gives the same packet when called again.</p>
+<pre><code class="lang-csharp">// Each call awaits the bytes its packet needs, so a server can demux many files without a thread blocked on each.
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(&quot;movie.webm&quot;, cancellationToken: cancellationToken);
+await demuxer.SeekAsync(MediaTime.FromSeconds(0.5), cancellationToken: cancellationToken);
+while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+{
+    using (packet)
+    {
+        bytes += packet.Data.Length;
+    }
+}
+</code></pre>
+<p>For a source with high latency, a larger window covers more packets per read:</p>
+<pre><code class="lang-csharp">// Fetch 4 MiB ahead of the parser for a source with high latency, so each read covers more packets.
+MediaContext context = MediaContext.Default with { ReadAheadBytes = 4 &lt;&lt; 20 };
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(&quot;movie.webm&quot;, context, cancellationToken);
+while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+{
+    packet.Dispose();
+    packets++;
+}
 </code></pre><h2 id="trimming">Trimming</h2>
 <p><code>MediaFile.Trim</code> cuts the part of a file from a start up to an end into a new file whose timestamps start at 0. The cut's first
 frame is the first at or after the start, and it ends after the last frame that starts before the end; a time within half a

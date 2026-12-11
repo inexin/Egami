@@ -67911,6 +67911,51 @@ references:
   commentId: N:Egami.Formats.Tiff
   fullName: Egami.Formats.Tiff
   nameWithType: Egami.Formats.Tiff
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck
+  name: CloudOptimizedCheck
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html
+  commentId: T:Egami.Formats.Tiff.CloudOptimizedCheck
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck
+  nameWithType: CloudOptimizedCheck
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.Errors
+  name: Errors
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Errors
+  commentId: P:Egami.Formats.Tiff.CloudOptimizedCheck.Errors
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.Errors
+  nameWithType: CloudOptimizedCheck.Errors
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.Errors*
+  name: Errors
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Errors_
+  commentId: Overload:Egami.Formats.Tiff.CloudOptimizedCheck.Errors
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.Errors
+  nameWithType: CloudOptimizedCheck.Errors
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized
+  name: IsCloudOptimized
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_IsCloudOptimized
+  commentId: P:Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized
+  nameWithType: CloudOptimizedCheck.IsCloudOptimized
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized*
+  name: IsCloudOptimized
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_IsCloudOptimized_
+  commentId: Overload:Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized
+  nameWithType: CloudOptimizedCheck.IsCloudOptimized
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.Warnings
+  name: Warnings
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Warnings
+  commentId: P:Egami.Formats.Tiff.CloudOptimizedCheck.Warnings
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.Warnings
+  nameWithType: CloudOptimizedCheck.Warnings
+- uid: Egami.Formats.Tiff.CloudOptimizedCheck.Warnings*
+  name: Warnings
+  href: api/Egami.Formats.Tiff.CloudOptimizedCheck.html#Egami_Formats_Tiff_CloudOptimizedCheck_Warnings_
+  commentId: Overload:Egami.Formats.Tiff.CloudOptimizedCheck.Warnings
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.CloudOptimizedCheck.Warnings
+  nameWithType: CloudOptimizedCheck.Warnings
 - uid: Egami.Formats.Tiff.TiffBandType
   name: TiffBandType
   href: api/Egami.Formats.Tiff.TiffBandType.html
@@ -68194,6 +68239,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.TiffDetails.InkNames
   nameWithType: TiffDetails.InkNames
+- uid: Egami.Formats.Tiff.TiffDetails.IsCloudOptimized
+  name: IsCloudOptimized
+  href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_IsCloudOptimized
+  commentId: P:Egami.Formats.Tiff.TiffDetails.IsCloudOptimized
+  fullName: Egami.Formats.Tiff.TiffDetails.IsCloudOptimized
+  nameWithType: TiffDetails.IsCloudOptimized
+- uid: Egami.Formats.Tiff.TiffDetails.IsCloudOptimized*
+  name: IsCloudOptimized
+  href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_IsCloudOptimized_
+  commentId: Overload:Egami.Formats.Tiff.TiffDetails.IsCloudOptimized
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffDetails.IsCloudOptimized
+  nameWithType: TiffDetails.IsCloudOptimized
 - uid: Egami.Formats.Tiff.TiffDetails.IsReducedResolution
   name: IsReducedResolution
   href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_IsReducedResolution
@@ -68399,6 +68457,28 @@ references:
   commentId: T:Egami.Formats.Tiff.TiffImage
   fullName: Egami.Formats.Tiff.TiffImage
   nameWithType: TiffImage
+- uid: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream)
+  name: CheckCloudOptimized(Stream)
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_IO_Stream_
+  commentId: M:Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream)
+  fullName: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream)
+  nameWithType: TiffImage.CheckCloudOptimized(Stream)
+- uid: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.String)
+  name: CheckCloudOptimized(string)
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_System_String_
+  commentId: M:Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.String)
+  name.vb: CheckCloudOptimized(String)
+  fullName: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string)
+  fullName.vb: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(String)
+  nameWithType: TiffImage.CheckCloudOptimized(string)
+  nameWithType.vb: TiffImage.CheckCloudOptimized(String)
+- uid: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized*
+  name: CheckCloudOptimized
+  href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_CheckCloudOptimized_
+  commentId: Overload:Egami.Formats.Tiff.TiffImage.CheckCloudOptimized
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffImage.CheckCloudOptimized
+  nameWithType: TiffImage.CheckCloudOptimized
 - uid: Egami.Formats.Tiff.TiffImage.ReadBand(System.IO.Stream,System.Int32,Egami.Formats.ReaderOptions,Egami.EgamiContext)
   name: ReadBand(Stream, int, ReaderOptions?, EgamiContext?)
   href: api/Egami.Formats.Tiff.TiffImage.html#Egami_Formats_Tiff_TiffImage_ReadBand_System_IO_Stream_System_Int32_Egami_Formats_ReaderOptions_Egami_EgamiContext_
@@ -68727,6 +68807,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.TiffWriterOptions.AssociatedAlpha
   nameWithType: TiffWriterOptions.AssociatedAlpha
+- uid: Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized
+  name: CloudOptimized
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_CloudOptimized
+  commentId: P:Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized
+  nameWithType: TiffWriterOptions.CloudOptimized
+- uid: Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized*
+  name: CloudOptimized
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_CloudOptimized_
+  commentId: Overload:Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized
+  nameWithType: TiffWriterOptions.CloudOptimized
 - uid: Egami.Formats.Tiff.TiffWriterOptions.Compression
   name: Compression
   href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_Compression
@@ -68818,6 +68911,32 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.TiffWriterOptions.LzmaPreset
   nameWithType: TiffWriterOptions.LzmaPreset
+- uid: Egami.Formats.Tiff.TiffWriterOptions.OverviewCount
+  name: OverviewCount
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_OverviewCount
+  commentId: P:Egami.Formats.Tiff.TiffWriterOptions.OverviewCount
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.OverviewCount
+  nameWithType: TiffWriterOptions.OverviewCount
+- uid: Egami.Formats.Tiff.TiffWriterOptions.OverviewCount*
+  name: OverviewCount
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_OverviewCount_
+  commentId: Overload:Egami.Formats.Tiff.TiffWriterOptions.OverviewCount
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.OverviewCount
+  nameWithType: TiffWriterOptions.OverviewCount
+- uid: Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter
+  name: OverviewFilter
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_OverviewFilter
+  commentId: P:Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter
+  nameWithType: TiffWriterOptions.OverviewFilter
+- uid: Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter*
+  name: OverviewFilter
+  href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_OverviewFilter_
+  commentId: Overload:Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter
+  nameWithType: TiffWriterOptions.OverviewFilter
 - uid: Egami.Formats.Tiff.TiffWriterOptions.ParallelCompression
   name: ParallelCompression
   href: api/Egami.Formats.Tiff.TiffWriterOptions.html#Egami_Formats_Tiff_TiffWriterOptions_ParallelCompression
@@ -145022,6 +145141,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.IDemuxer.ReadPacket
   nameWithType: IDemuxer.ReadPacket
+- uid: Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationToken)
+  name: ReadPacketAsync(CancellationToken)
+  href: api/Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_ReadPacketAsync_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationToken)
+  nameWithType: IDemuxer.ReadPacketAsync(CancellationToken)
+- uid: Egami.Video.Containers.IDemuxer.ReadPacketAsync*
+  name: ReadPacketAsync
+  href: api/Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_ReadPacketAsync_
+  commentId: Overload:Egami.Video.Containers.IDemuxer.ReadPacketAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.IDemuxer.ReadPacketAsync
+  nameWithType: IDemuxer.ReadPacketAsync
 - uid: Egami.Video.Containers.IDemuxer.Seek(Egami.Video.MediaTime,System.Nullable{System.Int32})
   name: Seek(MediaTime, int?)
   href: api/Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_Seek_Egami_Video_MediaTime_System_Nullable_System_Int32__
@@ -145038,6 +145170,22 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.IDemuxer.Seek
   nameWithType: IDemuxer.Seek
+- uid: Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime,System.Nullable{System.Int32},System.Threading.CancellationToken)
+  name: SeekAsync(MediaTime, int?, CancellationToken)
+  href: api/Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_SeekAsync_Egami_Video_MediaTime_System_Nullable_System_Int32__System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime,System.Nullable{System.Int32},System.Threading.CancellationToken)
+  name.vb: SeekAsync(MediaTime, Integer?, CancellationToken)
+  fullName: Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime, int?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime, Integer?, System.Threading.CancellationToken)
+  nameWithType: IDemuxer.SeekAsync(MediaTime, int?, CancellationToken)
+  nameWithType.vb: IDemuxer.SeekAsync(MediaTime, Integer?, CancellationToken)
+- uid: Egami.Video.Containers.IDemuxer.SeekAsync*
+  name: SeekAsync
+  href: api/Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_SeekAsync_
+  commentId: Overload:Egami.Video.Containers.IDemuxer.SeekAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.IDemuxer.SeekAsync
+  nameWithType: IDemuxer.SeekAsync
 - uid: Egami.Video.Containers.IDemuxer.Tracks
   name: Tracks
   href: api/Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_Tracks
@@ -151516,6 +151664,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.MediaContext.Limits
   nameWithType: MediaContext.Limits
+- uid: Egami.Video.MediaContext.ReadAheadBytes
+  name: ReadAheadBytes
+  href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_ReadAheadBytes
+  commentId: P:Egami.Video.MediaContext.ReadAheadBytes
+  fullName: Egami.Video.MediaContext.ReadAheadBytes
+  nameWithType: MediaContext.ReadAheadBytes
+- uid: Egami.Video.MediaContext.ReadAheadBytes*
+  name: ReadAheadBytes
+  href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_ReadAheadBytes_
+  commentId: Overload:Egami.Video.MediaContext.ReadAheadBytes
+  isSpec: "True"
+  fullName: Egami.Video.MediaContext.ReadAheadBytes
+  nameWithType: MediaContext.ReadAheadBytes
 - uid: Egami.Video.MediaContext.SetDefault(Egami.Video.MediaContext)
   name: SetDefault(MediaContext)
   href: api/Egami.Video.MediaContext.html#Egami_Video_MediaContext_SetDefault_Egami_Video_MediaContext_
