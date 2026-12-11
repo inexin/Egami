@@ -49,7 +49,8 @@ internal static class EgamiTools
 
             // Arguments a command can't run without, though its tree calls them optional (tool review R3).
             Needed = new HashSet<(string, string)> { ("rotate", "angle"), ("flip", "direction"), ("text", "text"), ("overlay", "image") },
-            Checks = new HashSet<string>(StringComparer.Ordinal) { "compare" },
+            // Exit code 1 with no error is a finding: compare found a difference, info's check_cog a file that is not a COG.
+            Checks = new HashSet<string>(StringComparer.Ordinal) { "compare", "info" },
 
             // How an animated SVG input or a drawing is read: every tool reads inputs the same way.
             Shared = new HashSet<string>(StringComparer.Ordinal) { "--animate", "--at", "--page", "--dpi" },

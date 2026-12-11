@@ -169,6 +169,23 @@ if (x >= 0 && y >= 0 && x < dem.Width && y < dem.Height)
 }
 ```
 
+A window of a Cloud Optimized GeoTIFF on a web server, read with HTTP range requests (`HttpRangeStream`, a probe is one
+request, a 512 × 512 window two or three):
+
+```csharp
+// A 512 × 512 window of a COG on a web server, read with HTTP range requests: the header and the tiles under the window,
+// not the whole file. The client is optional; give one for headers, a proxy or timeouts (here its handler answers from
+// memory instead of a server).
+HttpClient client = new(server) { Timeout = TimeSpan.FromSeconds(30) };
+await using HttpRangeStream remote = await HttpRangeStream.OpenAsync(new Uri("https://maps.example/dem-cog.tif"), client);
+ReaderOptions window = new() { Region = new Rect(1024, 1024, 512, 512) };
+using Raster<Gray16> area = await Raster.LoadAsync<Gray16>(remote, options: window);
+Console.WriteLine($"{remote.RequestCount} requests, {remote.BytesReceived:N0} of {remote.Length:N0} bytes");
+
+// MinimumSize picks the smallest overview at least that large, and reads only its tiles.
+using Raster<Gray16> preview = await Raster.LoadAsync<Gray16>(remote, options: new ReaderOptions { MinimumSize = new Size(400, 400) });
+```
+
 ## Common mistakes
 
 - Not disposing rasters. Pixel memory is pooled, so a raster left to the garbage collector holds its memory until then. Put

@@ -430,6 +430,12 @@ public sealed class EgamiInput : IDisposable
         }
 
         CancellationToken.ThrowIfCancellationRequested();
+        if (_stream is Streaming.IRangeSource range)
+        {
+            // A remote file reads at offsets without a seek, and its requests can be canceled.
+            return range.ReadAt(_origin + offset, destination, CancellationToken);
+        }
+
         long saved = _stream.Position;
         try
         {
@@ -440,6 +446,35 @@ public sealed class EgamiInput : IDisposable
         {
             _stream.Position = saved;
         }
+    }
+
+    /// <summary>Gets whether the stream reads at offsets over a network (<see cref="Streaming.HttpRangeStream"/>), where <see cref="Prefetch"/> helps.</summary>
+    internal bool Remote => _stream is Streaming.IRangeSource && _origin >= 0;
+
+    /// <summary>
+    /// Tells a stream that reads at offsets over a network (<see cref="Streaming.HttpRangeStream"/>) which ranges, from the start
+    /// of the image, are about to be read, so it fetches them in as few requests as it can; does nothing for any other stream.
+    /// </summary>
+    internal void Prefetch(ReadOnlySpan<(long Offset, long Length)> ranges)
+    {
+        if (_stream is not Streaming.IRangeSource range || _origin < 0 || ranges.IsEmpty)
+        {
+            return;
+        }
+
+        if (_origin == 0)
+        {
+            range.Prefetch(ranges, CancellationToken);
+            return;
+        }
+
+        (long Offset, long Length)[] moved = ranges.ToArray();
+        for (int i = 0; i < moved.Length; i++)
+        {
+            moved[i].Offset += _origin;
+        }
+
+        range.Prefetch(moved, CancellationToken);
     }
 
     /// <summary>

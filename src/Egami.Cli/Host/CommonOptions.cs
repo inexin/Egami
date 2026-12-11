@@ -118,6 +118,12 @@ internal sealed class ImageOptions
 
     public Option<int?> Denoise { get; } = new("--denoise") { Description = "Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).", HelpName = "0-50" };
 
+    public Option<bool> Cog { get; } = new("--cog")
+    {
+        Description = "Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; "
+            + "--set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).",
+    };
+
     public Option<bool> Strip { get; } = new("--strip") { Description = "Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right." };
 
     public Option<string[]> Set { get; } = new("--set")
@@ -160,6 +166,7 @@ internal sealed class ImageOptions
             command.Options.Add(TargetSize);
             command.Options.Add(GainMapQuality);
             command.Options.Add(Denoise);
+            command.Options.Add(Cog);
             command.Options.Add(Strip);
             command.Options.Add(Set);
         }
@@ -227,6 +234,11 @@ internal sealed class ImageOptions
         if (result.GetValue(Denoise) is { } denoise)
         {
             common["film-grain-denoise"] = denoise.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (result.GetValue(Cog))
+        {
+            common["cloud-optimized"] = "true";
         }
 
         if (result.GetValue(Strip))

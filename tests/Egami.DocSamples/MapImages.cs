@@ -2,6 +2,7 @@ using Egami.Formats;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Streaming;
 
 namespace Egami.DocSamples;
 
@@ -138,6 +139,93 @@ public class MapImages
         using Raster cog = Raster.Load("dem-cog.tif");
         Assert.True(((TiffDetails)cog.Metadata.FormatDetails!).IsCloudOptimized);
         Assert.Equal(dem.Metadata.GeoReference!.Transform, cog.Metadata.GeoReference!.Transform);
+    }
+
+    [Fact]
+    public async Task RemoteWindow()
+    {
+        using SampleFiles files = new();
+        MakeLargeDem();
+        RangeServer server = new(File.ReadAllBytes("dem-cog.tif"));
+
+        #region map-remote-window
+        // A 512 × 512 window of a COG on a web server, read with HTTP range requests: the header and the tiles under the window,
+        // not the whole file. The client is optional; give one for headers, a proxy or timeouts (here its handler answers from
+        // memory instead of a server).
+        HttpClient client = new(server) { Timeout = TimeSpan.FromSeconds(30) };
+        await using HttpRangeStream remote = await HttpRangeStream.OpenAsync(new Uri("https://maps.example/dem-cog.tif"), client);
+        ReaderOptions window = new() { Region = new Rect(1024, 1024, 512, 512) };
+        using Raster<Gray16> area = await Raster.LoadAsync<Gray16>(remote, options: window);
+        Console.WriteLine($"{remote.RequestCount} requests, {remote.BytesReceived:N0} of {remote.Length:N0} bytes");
+
+        // MinimumSize picks the smallest overview at least that large, and reads only its tiles.
+        using Raster<Gray16> preview = await Raster.LoadAsync<Gray16>(remote, options: new ReaderOptions { MinimumSize = new Size(400, 400) });
+        #endregion
+
+        Assert.Equal(512, area.Width);
+        Assert.InRange(remote.RequestCount, 2, 5);
+        Assert.Equal(512, preview.Width);
+    }
+
+    [Fact]
+    public void CheckACog()
+    {
+        using SampleFiles files = new();
+        MakeDem();
+        using (Raster dem = Raster.Load("dem.tif"))
+        {
+            dem.Save("dem-cog.tif", new TiffWriterOptions { CloudOptimized = true });
+        }
+
+        #region map-cog-check
+        // Whether a file is a Cloud Optimized GeoTIFF, as GDAL's validator checks it, and the sizes of its overviews.
+        CloudOptimizedCheck check = TiffImage.CheckCloudOptimized("dem-cog.tif");
+        Console.WriteLine(check.IsCloudOptimized ? "A COG" : "Not a COG");
+        foreach (string error in check.Errors)
+        {
+            Console.WriteLine($"error: {error}");
+        }
+
+        foreach (string warning in check.Warnings)
+        {
+            Console.WriteLine($"warning: {warning}");
+        }
+
+        Console.WriteLine($"overviews: {string.Join(", ", check.Overviews.Select(o => $"{o.Width} × {o.Height}"))}");
+        #endregion
+
+        Assert.True(check.IsCloudOptimized);
+        Assert.Empty(check.Overviews);
+    }
+
+    // 2048 × 2048 pixels of 30 m, saved as a COG with 512-pixel tiles and two overviews.
+    private static void MakeLargeDem()
+    {
+        using Raster<Gray16> elevation = Raster.Create<Gray16>(2048, 2048);
+        for (int y = 0; y < 2048; y++)
+        {
+            Span<Gray16> row = elevation.Row(y);
+            for (int x = 0; x < 2048; x++)
+            {
+                row[x] = new Gray16((ushort)(1000 + (x / 3) + ((y * 7) % 500)));
+            }
+        }
+
+        elevation.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 30, -30), GeoCrs.FromEpsg(32633));
+        elevation.Save("dem-cog.tif", new TiffWriterOptions { CloudOptimized = true });
+    }
+
+    /// <summary>Answers range requests for one file from memory, as a web server does.</summary>
+    private sealed class RangeServer(byte[] file) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            System.Net.Http.Headers.RangeItemHeaderValue range = request.Headers.Range!.Ranges.Single();
+            long from = range.From!.Value, to = Math.Min(range.To!.Value, file.Length - 1);
+            HttpResponseMessage response = new(System.Net.HttpStatusCode.PartialContent) { Content = new ByteArrayContent(file, (int)from, (int)(to - from + 1)) };
+            response.Content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(from, to, file.Length);
+            return Task.FromResult(response);
+        }
     }
 
     // 256 × 256 pixels of 30 m in WGS 84 / UTM zone 33N, as the TIFF guide's elevation model.

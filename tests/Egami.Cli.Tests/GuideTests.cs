@@ -25,6 +25,12 @@ public sealed partial class GuideTests
         tool.Copy("fuzz/dicom-seeds/explicit.dcm", "more/series3/IM1.dcm");
         Directory.CreateDirectory(tool.PathOf("pages"));
         File.WriteAllText(tool.PathOf("pages/index.html"), "<html><body><h1>Fonts for the web</h1></body></html>");
+        using (Raster<Pixels.GrayF32> dem = Raster.Create<Pixels.GrayF32>(700, 600, new Pixels.GrayF32(812.5f)))
+        {
+            dem.Metadata.GeoReference = Metadata.GeoReference.FromTransform(new Metadata.GeoTransform(500000, 6650000, 10, -10), Metadata.GeoCrs.Projected(32633));
+            dem.Save(tool.PathOf("dem.tif"));
+        }
+
         string markdown = File.ReadAllText(Guide).ReplaceLineEndings("\n");
         int count = 0;
         foreach (string line in CommandLines(markdown))

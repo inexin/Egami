@@ -741,6 +741,11 @@ internal static class FormatPipeline
 
     private static async Task<RasterInfo> ProbeAsyncCore(Stream stream, EgamiContext context, ReaderOptions options, CancellationToken cancellationToken)
     {
+        if (stream is Streaming.IRangeSource)
+        {
+            return await Task.Run(() => Probe(stream, context, options, cancellationToken), cancellationToken).ConfigureAwait(false);
+        }
+
         long start = stream.CanSeek ? stream.Position : -1;
         byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
         int length = 0;
@@ -790,6 +795,12 @@ internal static class FormatPipeline
     /// <summary>Runs <paramref name="read"/> on a stream that was read ahead into memory, then puts a seekable stream just past the image.</summary>
     internal static async Task<T> RunBufferedAsync<T>(Stream stream, EgamiContext context, Func<Stream, T> read, CancellationToken cancellationToken)
     {
+        if (stream is Streaming.IRangeSource)
+        {
+            // A remote file is read at offsets, only the bytes the image needs: never all of it first.
+            return await Task.Run(() => read(stream), cancellationToken).ConfigureAwait(false);
+        }
+
         long start = stream.CanSeek ? stream.Position : -1;
         (byte[] buffer, int length) = await ReadAllAsync(stream, context, cancellationToken).ConfigureAwait(false);
         try

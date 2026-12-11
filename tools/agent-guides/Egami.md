@@ -51,6 +51,11 @@ Map images (GeoTIFF): the value under a GPS position:
 
 {{sample MapImages.cs#map-value-at-place}}
 
+A window of a Cloud Optimized GeoTIFF on a web server, read with HTTP range requests (`HttpRangeStream`, a probe is one
+request, a 512 × 512 window two or three):
+
+{{sample MapImages.cs#map-remote-window}}
+
 ## Common mistakes
 
 - Not disposing rasters. Pixel memory is pooled, so a raster left to the garbage collector holds its memory until then. Put

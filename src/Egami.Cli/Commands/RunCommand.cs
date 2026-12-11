@@ -50,6 +50,7 @@ internal static class RunCommand
         ["--effort"] = true,
         ["--bit-depth"] = true,
         ["--strip"] = false,
+        ["--cog"] = false,
         ["--set"] = true,
     };
 
@@ -227,11 +228,12 @@ internal static class RunCommand
                 case "format": format = value; break;
                 case "set": sets.Add(value); break;
                 case "strip": common["strip-metadata"] = value; break;
+                case "cog": common["cloud-optimized"] = value; break;
                 case "quality" or "lossless" or "effort" or "bit-depth":
                     common[key] = value;
                     break;
                 default:
-                    throw new UsageException($"save has no option --{key}; it takes a path, --format, --quality, --lossless, --effort, --bit-depth, --strip and --set.");
+                    throw new UsageException($"save has no option --{key}; it takes a path, --format, --quality, --lossless, --effort, --bit-depth, --strip, --cog and --set.");
             }
         }
 
@@ -407,12 +409,12 @@ internal static class RunCommand
             text.WriteLine($"  {step.Name,-26} {step.Summary}");
         }
 
-        text.WriteLine($"  {"save",-26} Writes the image: save <path> [--format f] [--quality q] [--lossless] [--effort e] [--bit-depth b] [--strip] [--set fmt.key=value].");
+        text.WriteLine($"  {"save",-26} Writes the image: save <path> [--format f] [--quality q] [--lossless] [--effort e] [--bit-depth b] [--strip] [--cog] [--set fmt.key=value].");
     }
 
     private static string Usage(string step)
     {
-        return step == "save" ? "a path, --format, --quality, --lossless, --effort, --bit-depth, --strip and --set"
+        return step == "save" ? "a path, --format, --quality, --lossless, --effort, --bit-depth, --strip, --cog and --set"
             : StepCatalog.Find(step) is { } info ? StepCatalog.Usage(info) : "nothing";
     }
 

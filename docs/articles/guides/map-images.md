@@ -73,6 +73,27 @@ corner as `gdalinfo -json` gives them), `fitted`, `tiePoints`, `bounds`, `corner
 and the centre, or `null`), `noData` (a number, or `"nan"`, `"inf"` or `"-inf"`), `keyCount` and `gdalMetadataCount`.
 `metadata show --json` adds `keys` and `gdalMetadata`. The MCP server's `info` and `metadata_show` tools give the same JSON.
 
+`egami convert --cog` writes a Cloud Optimized GeoTIFF, `--set tiff.*` choosing its tiles, overviews and compression, and
+`egami info` says whether a TIFF is one and lists its overviews (`cloudOptimized` and `overviews` in its JSON).
+`egami info --check-cog` checks the layout as GDAL's validator does, lists each error and warning, and exits with 1 when a
+file is not a COG:
+
+```sh
+egami convert dem.tif -o dem-cog.tif --cog --set tiff.compression=deflate --set tiff.overview-filter=box
+egami info --check-cog dem-cog.tif
+egami convert "tiles/*.tif" -o "cog/{name}.tif" --cog --set tiff.tile-size=256 --set tiff.parallel-compression=true
+```
+
+```text
+dem-cog.tif: TIFF 8000x8000, gray 32-bit float, metadata
+  geo            projected EPSG:32633, pixel is area, GeoTIFF 1.0, 3 keys
+  geo transform  origin 500000, 6600000; pixel 10 x -10
+  geo bounds     x 500000 to 580000, y 6520000 to 6600000
+  lat/long       upper-left (59.538349, 15.000000), lower-right (58.812488, 16.384999)
+  no data        -9999
+  cog            yes, 4 overviews: 4000x4000, 2000x2000, 1000x1000, 500x500
+```
+
 ## Recipes
 
 ### Find the value under a GPS position
@@ -94,6 +115,20 @@ and the centre, or `null`), `noData` (a number, or `"nan"`, `"inf"` or `"-inf"`)
 ### Turn a scanned map with a world file into a GeoTIFF
 
 [!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-scan-world-file)]
+
+### Check whether a file is a COG
+
+[!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-cog-check)]
+
+From the command line, `egami info --check-cog dem-cog.tif` prints the same and exits with 1 when the file is not a COG.
+
+### Read a window of a remote COG
+
+[!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-remote-window)]
+
+`HttpRangeStream` reads the file with HTTP range requests: one for the header and IFDs, then one per row of tiles the window
+touches, so a 512 × 512 window takes two or three; see [Reading a COG over HTTP](../formats/tiff.md#reading-a-cog-over-http)
+for what each read costs. A COG over 268 million pixels needs a higher `SafetyLimits.MaxPixels`.
 
 ### Save a Cloud Optimized GeoTIFF
 

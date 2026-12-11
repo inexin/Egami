@@ -19,6 +19,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.

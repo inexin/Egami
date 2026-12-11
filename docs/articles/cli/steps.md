@@ -105,7 +105,7 @@ Positional values fill the parameters in order; `--name value` sets one by name.
 | [vignette](#vignette) | Darkens (or tints) the image toward its corners, outside an ellipse fitted to the image, with a soft edge: the shape of ImageMagick's -vignette, which blurs a drawn ellipse. |
 | [white-balance](#white-balance) | Applies WhiteBalance: corrects for a light of temperature kelvin. |
 | [zoom-blur](#zoom-blur) | Streaks the image along rays from center, as a zoom during the exposure (Photoshop's radial zoom blur): each pixel averages samples on the ray through it, spanning amount of its distance from the center, half inward and half outward, about one per pixel (at most 256). |
-| [save](#save) | Writes the image: save <path> [--format f] [--quality q] [--lossless] [--effort e] [--bit-depth b] [--strip] [--set fmt.key=value]. |
+| [save](#save) | Writes the image: save <path> [--format f] [--quality q] [--lossless] [--effort e] [--bit-depth b] [--strip] [--cog] [--set fmt.key=value]. |
 
 ## adaptive-threshold
 

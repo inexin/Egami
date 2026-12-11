@@ -137,6 +137,39 @@ public sealed class McpTests : IAsyncDisposable
         Assert.Equal(JsonValueKind.Object, geo.GetProperty("corners").GetProperty("center").ValueKind);
     }
 
+    private static readonly string[] DemTif = ["dem.tif"];
+    private static readonly string[] CogTif = ["cog.tif"];
+
+    [Fact]
+    public async Task ConvertWritesACogAndInfoChecksIt()
+    {
+        using (Raster<Gray16> dem = Raster.Create<Gray16>(600, 300))
+        {
+            dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6650000, 30, -30), GeoCrs.Projected(32633));
+            dem.Save(_tool.PathOf("dem.tif"));
+        }
+
+        McpClient client = await Connect();
+        CallToolResult convert = await client.CallToolAsync(
+            "convert",
+            new Dictionary<string, object?> { ["inputs"] = DemTif, ["output"] = "cog.tif", ["cog"] = true },
+            cancellationToken: Token);
+        Assert.False(convert.IsError, Text(convert));
+        Assert.True(Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(_tool.PathOf("cog.tif")).IsCloudOptimized);
+
+        CallToolResult info = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = CogTif, ["check_cog"] = true }, cancellationToken: Token);
+        Assert.False(info.IsError, Text(info));
+        JsonElement file = info.StructuredContent!.Value.GetProperty("output").GetProperty("files")[0];
+        Assert.True(file.GetProperty("cloudOptimized").GetBoolean());
+        Assert.Equal(300, file.GetProperty("overviews")[0].GetProperty("width").GetInt32());
+
+        // A file that is not a COG is a finding, exit code 1, not a failed call.
+        CallToolResult plain = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = DemTif, ["check_cog"] = true }, cancellationToken: Token);
+        Assert.False(plain.IsError, Text(plain));
+        Assert.Equal(1, plain.StructuredContent!.Value.GetProperty("exitCode").GetInt32());
+        Assert.False(plain.StructuredContent!.Value.GetProperty("output").GetProperty("files")[0].GetProperty("cloudOptimized").GetBoolean());
+    }
+
     [Fact]
     public async Task ResizeWritesWhatTheCommandLineWrites()
     {

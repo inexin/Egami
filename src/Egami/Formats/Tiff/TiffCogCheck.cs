@@ -13,10 +13,11 @@ namespace Egami.Formats.Tiff;
 /// </example>
 public sealed class CloudOptimizedCheck
 {
-    internal CloudOptimizedCheck(List<string> errors, List<string> warnings)
+    internal CloudOptimizedCheck(List<string> errors, List<string> warnings, List<Size> overviews)
     {
         Errors = errors;
         Warnings = warnings;
+        Overviews = overviews;
     }
 
     /// <summary>Gets whether the file is a Cloud Optimized GeoTIFF: no errors were found.</summary>
@@ -27,6 +28,12 @@ public sealed class CloudOptimizedCheck
 
     /// <summary>Gets each way the file keeps the layout but could serve readers better, such as a large image without overviews.</summary>
     public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>
+    /// Gets the sizes of the overviews, the reduced-resolution images in the main chain of IFDs after the full image, in the
+    /// file's order (largest first in a COG); empty when there are none.
+    /// </summary>
+    public IReadOnlyList<Size> Overviews { get; }
 }
 
 /// <summary>
@@ -143,7 +150,7 @@ internal static class TiffCogCheck
         if (levels.Count == 0)
         {
             errors.Add("The file holds no image.");
-            return new CloudOptimizedCheck(errors, warnings);
+            return new CloudOptimizedCheck(errors, warnings, []);
         }
 
         for (int i = 1; i < chain.Count; i++)
@@ -263,7 +270,7 @@ internal static class TiffCogCheck
             }
         }
 
-        return new CloudOptimizedCheck(errors, warnings);
+        return new CloudOptimizedCheck(errors, warnings, [.. levels.Skip(1).Select(l => new Size((int)Math.Min(l.Width, int.MaxValue), (int)Math.Min(l.Height, int.MaxValue)))]);
     }
 
     private static bool LeaderMatches(TiffContainer image, ulong offset, ulong count)

@@ -6,6 +6,7 @@ using Egami.Cli.Host;
 using Egami.Cli.Pipeline;
 using Egami.Cli.Steps;
 using Egami.Formats;
+using Egami.Formats.Tiff;
 using Egami.Metadata;
 
 namespace Egami.Cli.Commands;
@@ -21,27 +22,55 @@ internal static class InfoCommands
         ImageOptions options = new();
         Option<bool> all = new("--all", "-a") { Description = "Also read the metadata: color profile, EXIF, XMP, IPTC, text, resolution." };
         Option<bool> json = new("--json") { Description = $"Write JSON (schema {InfoSchema}, see the command reference) instead of text." };
-        Command command = new("info", "Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.");
+        Option<bool> checkCog = new("--check-cog")
+        {
+            Description = "Check that each file is a Cloud Optimized GeoTIFF, as GDAL's validator does, and list every error and warning; exits with 1 when one is not.",
+        };
+        Command command = new(
+            "info",
+            "Show what images are: format, size, frames, pixel layout, orientation, where a map image lies, whether a TIFF is cloud optimized and its overviews; with --all, their metadata. Pixels are not decoded.");
         options.AddTo(command, write: false, read: false);
         command.Options.Add(all);
         command.Options.Add(json);
+        command.Options.Add(checkCog);
         command.SetAction(result =>
         {
             BatchOptions batch = options.Batch(session, result);
             List<InputFile> inputs = options.ExpandInputs(session, result);
-            bool everything = result.GetValue(all), asJson = result.GetValue(json);
-            List<(InputFile File, RasterInfo? Info, RasterMetadata? Metadata, string? Error)> found = [.. inputs.Select(i => (i, (RasterInfo?)null, (RasterMetadata?)null, (string?)null))];
+            bool everything = result.GetValue(all), asJson = result.GetValue(json), check = result.GetValue(checkCog);
+            List<(InputFile File, RasterInfo? Info, RasterMetadata? Metadata, CloudOptimizedCheck? Cog)> found = [.. inputs.Select(i => (i, (RasterInfo?)null, (RasterMetadata?)null, (CloudOptimizedCheck?)null))];
             int code = Batch.Run(session, inputs, batch with { FailFast = batch.FailFast }, InputSource.Each(input =>
             {
                 RasterInfo info = input.Probe(session);
                 RasterMetadata? metadata = everything ? MetadataReport.Load(session, input) : null;
+                CloudOptimizedCheck? cog = null;
+                if (info.Format == TiffFormat.Info)
+                {
+                    // Reads the IFDs and 8 bytes around each tile; a TIFF the check cannot read is reported as not cloud optimized.
+                    using Stream stream = input.Open(session);
+                    try
+                    {
+                        cog = TiffImage.CheckCloudOptimized(stream);
+                    }
+                    catch (CorruptDataException e) when (!check)
+                    {
+                        session.Info($"{input.File.Display}: the cloud-optimized check could not read the file: {e.Message}");
+                    }
+                }
+
                 lock (found)
                 {
-                    found[input.File.Index] = (input.File, info, metadata, null);
+                    found[input.File.Index] = (input.File, info, metadata, cog);
                 }
 
                 return [];
             }));
+
+            if (check && code == ExitCodes.Success && found.Any(f => f.Info is not null && f.Cog?.IsCloudOptimized != true))
+            {
+                // A check that finds a file is not a COG fails, as compare does when it finds a difference.
+                code = ExitCodes.Failed;
+            }
 
             if (asJson)
             {
@@ -50,11 +79,11 @@ internal static class InfoCommands
                     writer.WriteStartObject();
                     writer.WriteNumber("schema", InfoSchema);
                     writer.WriteStartArray("files");
-                    foreach ((InputFile file, RasterInfo? info, RasterMetadata? metadata, _) in found)
+                    foreach ((InputFile file, RasterInfo? info, RasterMetadata? metadata, CloudOptimizedCheck? cog) in found)
                     {
                         if (info is not null)
                         {
-                            WriteJson(writer, file, info, metadata);
+                            WriteJson(writer, file, info, metadata, cog, check);
                         }
                     }
 
@@ -64,11 +93,11 @@ internal static class InfoCommands
             }
             else
             {
-                foreach ((InputFile file, RasterInfo? info, RasterMetadata? metadata, _) in found)
+                foreach ((InputFile file, RasterInfo? info, RasterMetadata? metadata, CloudOptimizedCheck? cog) in found)
                 {
                     if (info is not null)
                     {
-                        WriteText(session.Console.Text, file, info, metadata);
+                        WriteText(session.Console.Text, file, info, metadata, cog, check);
                     }
                 }
             }
@@ -102,7 +131,7 @@ internal static class InfoCommands
         return command;
     }
 
-    private static void WriteText(TextWriter output, InputFile file, RasterInfo info, RasterMetadata? metadata)
+    private static void WriteText(TextWriter output, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check)
     {
         string frames = info.FrameCount is > 1 ? $", {info.FrameCount} frames" : string.Empty;
         string images = info.ImageCount is > 1 ? $", {info.ImageCount} images" : string.Empty;
@@ -112,6 +141,29 @@ internal static class InfoCommands
         if (info.GeoReference is { } geo)
         {
             GeoReport.WriteText(output, geo, info.Width, info.Height, everything: false);
+        }
+
+        if (cog is not null && (check || cog.IsCloudOptimized || cog.Overviews.Count > 0))
+        {
+            string overviews = cog.Overviews.Count == 0 ? "no overviews"
+                : $"{cog.Overviews.Count} overview{(cog.Overviews.Count == 1 ? string.Empty : "s")}: {string.Join(", ", cog.Overviews.Select(o => $"{o.Width}x{o.Height}"))}";
+            output.WriteLine($"  cog            {(cog.IsCloudOptimized ? "yes" : "no")}, {overviews}");
+            if (check)
+            {
+                foreach (string error in cog.Errors)
+                {
+                    output.WriteLine($"  cog error      {error}");
+                }
+
+                foreach (string warning in cog.Warnings)
+                {
+                    output.WriteLine($"  cog warning    {warning}");
+                }
+            }
+        }
+        else if (check && cog is null)
+        {
+            output.WriteLine($"  cog            no, {info.Format.Name} is not TIFF");
         }
 
         if (metadata is not null)
@@ -125,7 +177,7 @@ internal static class InfoCommands
         }
     }
 
-    private static void WriteJson(Utf8JsonWriter json, InputFile file, RasterInfo info, RasterMetadata? metadata)
+    private static void WriteJson(Utf8JsonWriter json, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check)
     {
         json.WriteStartObject();
         json.WriteString("path", file.Display);
@@ -148,6 +200,43 @@ internal static class InfoCommands
         json.WriteNumber("estimatedBytes", info.EstimatedBytes);
         json.WriteBoolean("streams", info.Access == RasterAccess.Streamed);
         GeoReport.WriteJson(json, info.GeoReference, info.Width, info.Height, everything: false);
+        if (cog is not null || check)
+        {
+            json.WriteBoolean("cloudOptimized", cog?.IsCloudOptimized == true);
+        }
+
+        if (cog is not null)
+        {
+            json.WriteStartArray("overviews");
+            foreach (Size overview in cog.Overviews)
+            {
+                json.WriteStartObject();
+                json.WriteNumber("width", overview.Width);
+                json.WriteNumber("height", overview.Height);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+        }
+
+        if (check)
+        {
+            json.WriteStartArray("cogErrors");
+            foreach (string error in cog?.Errors ?? [$"{info.Format.Name} is not TIFF."])
+            {
+                json.WriteStringValue(error);
+            }
+
+            json.WriteEndArray();
+            json.WriteStartArray("cogWarnings");
+            foreach (string warning in cog?.Warnings ?? [])
+            {
+                json.WriteStringValue(warning);
+            }
+
+            json.WriteEndArray();
+        }
+
         if (metadata is not null)
         {
             MetadataReport.WriteJson(json, metadata, everything: false);
