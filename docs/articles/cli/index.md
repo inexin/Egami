@@ -295,6 +295,9 @@ every command takes many files, globs and folders with `--recursive` as the imag
 - `font convert` writes fonts losslessly: WOFF2 by default, or WOFF, or a WOFF or WOFF2 file back to TTF, OTF or, for a
   collection, TTC, by `-o`'s extension or `--format`. A collection converts to WOFF2 or TTC only. `--no-transform` stores
   WOFF2's glyf, loca and hmtx untransformed; `--metadata` stores an XML file as the WOFF or WOFF2 metadata block.
+  `--loadable` makes a font load on Windows: it adds a Windows Unicode character map, Windows names, OS/2 and post tables where
+  the font has none (Macintosh fonts often have none) and writes TTF, WOFF or WOFF2, from a TTF or a Macintosh `.dfont` or
+  suitcase, whose font `--face` picks.
 - `font subset` keeps the characters of `--text`, `--text-file` (files or globs, read as UTF-8 text, HTML and all) and
   `--unicodes` (CSS unicode-range syntax: `U+0020-007E`, `U+00E5`, `U+4??`), which add up, with the glyphs the shaper draws
   them with: the decomposition of a character the font lacks, and the precomposed form of a base and mark. By default it keeps
@@ -313,6 +316,7 @@ every command takes many files, globs and folders with `--recursive` as the imag
 ```sh
 egami font convert NotoSans-Regular.ttf -o web/
 egami font convert "fonts/*.woff2" -o "ttf/{name}.ttf"
+egami font convert Chicago.dfont --loadable --face 0 -o Chicago.ttf
 egami font subset NotoSans-Regular.ttf --text-file "site/**/*.html" -o web/NotoSans-subset.woff2
 egami font subset NotoSans-Regular.ttf --unicodes U+0020-007E,U+00A0-00FF --no-layout -o latin1.woff2
 egami font subset RobotoFlex.ttf --text "Headline" --variation wght=800 -o headline.woff2

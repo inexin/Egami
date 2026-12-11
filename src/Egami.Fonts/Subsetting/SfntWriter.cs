@@ -115,7 +115,7 @@ internal static class SfntWriter
         foreach ((uint tag, byte[] data) in tables)
         {
             int offset = w.Length;
-            if (tag == Tags.Head.Value)
+            if (tag == Tags.Head.Value && data.Length >= 12)
             {
                 headOffset = offset;
                 BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), 0);
