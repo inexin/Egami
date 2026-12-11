@@ -39,6 +39,7 @@ public sealed partial class Typeface
     private PostTable? _post;
     private StyleAndNames? _style;
     private DecodedFont? _web;
+    private bool _inResourceFork;
     private readonly Lock _lock = new();
 
     private Typeface(ReadOnlyMemory<byte> data, int faceIndex, int faceOffset, TableRecord[] tables, uint sfntVersion, FontLoadOptions options)
@@ -57,7 +58,8 @@ public sealed partial class Typeface
         {
             // A bitmap-only color font has images and no outlines; a font with neither (a subset made for shaping, say) still maps,
             // measures and shapes, its glyphs empty, as HarfBuzz and FreeType load it.
-            bool bitmaps = (HasTable(new FontTag("CBDT")) && HasTable(new FontTag("CBLC"))) || HasTable(new FontTag("sbix"));
+            bool bitmaps = (HasTable(new FontTag("CBDT")) && HasTable(new FontTag("CBLC"))) || HasTable(new FontTag("sbix"))
+                || (HasTable(s_bdat) && HasTable(s_bloc));
             if (!HasTable(Tags.Maxp))
             {
                 throw FontErrors.Corrupt(faceOffset, "The font has no glyph data and no maxp table: neither glyf, CFF, CFF2 nor bitmaps are present.");
@@ -132,10 +134,11 @@ public sealed partial class Typeface
 
     /// <summary>
     /// Gets the container the face was read from: <see cref="FontFileKind.Sfnt"/>, <see cref="FontFileKind.Collection"/>,
-    /// <see cref="FontFileKind.Cff"/>, or <see cref="FontFileKind.Woff"/>, <see cref="FontFileKind.Woff2"/> and <see cref="FontFileKind.Eot"/> for a web font, whose
+    /// <see cref="FontFileKind.Cff"/>, <see cref="FontFileKind.ResourceFork"/> for a face from a .dfont file or a suitcase's resource fork,
+    /// or <see cref="FontFileKind.Woff"/>, <see cref="FontFileKind.Woff2"/> and <see cref="FontFileKind.Eot"/> for a web font, whose
     /// tables <see cref="TryGetTable(FontTag, out ReadOnlyMemory{byte})"/> returns decoded.
     /// </summary>
-    public FontFileKind Container => _web?.Container ?? (IsBareCff ? FontFileKind.Cff : FaceOffset > 0 || IsInCollection ? FontFileKind.Collection : FontFileKind.Sfnt);
+    public FontFileKind Container => _web?.Container ?? (_inResourceFork ? FontFileKind.ResourceFork : IsBareCff ? FontFileKind.Cff : FaceOffset > 0 || IsInCollection ? FontFileKind.Collection : FontFileKind.Sfnt);
 
     /// <summary>Gets whether every glyph has the same advance (post isFixedPitch, or the CFF isFixedPitch entry).</summary>
     public bool IsFixedPitch => IsBareCff ? _cff!.Top.GetNumber(1201, 0) != 0 : Post.IsFixedPitch != 0;
@@ -198,8 +201,9 @@ public sealed partial class Typeface
     /// Loads one face from memory, which is kept, not copied, and must not change afterwards. A WOFF, WOFF2 or EOT file is unwrapped
     /// into an sfnt in new memory once, and the compressed input is not kept.
     /// </summary>
-    /// <param name="data">The font data: an sfnt, a collection, a WOFF, WOFF2 or EOT file, or a bare CFF stream.</param>
-    /// <param name="index">The face to load from a collection; 0 for a single font.</param>
+    /// <param name="data">The font data: an sfnt, a collection, a WOFF, WOFF2 or EOT file, a bare CFF stream, or a Macintosh resource
+    /// fork (a .dfont file or a suitcase's fork) whose 'sfnt' resources are the faces; the face shares the fork's memory.</param>
+    /// <param name="index">The face to load from a collection or resource fork; 0 for a single font.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
     /// <returns>The face.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not a face of the data.</exception>
@@ -228,6 +232,19 @@ public sealed partial class Typeface
             case FontFileKind.Woff2:
             case FontFileKind.Eot:
                 return FromDecoded(WebFontDecoder.Decode(data, options), index, options);
+            case FontFileKind.ResourceFork:
+                {
+                    List<(int Offset, int Length)> fonts = Mac.ResourceFork.FindFonts(data.Span);
+                    if ((uint)index >= (uint)fonts.Count)
+                    {
+                        throw new ArgumentOutOfRangeException(nameof(index), $"The resource fork holds {fonts.Count} fonts.");
+                    }
+
+                    Typeface face = FromSfnt(data.Slice(fonts[index].Offset, fonts[index].Length), 0, options);
+                    face._inResourceFork = true;
+                    return face;
+                }
+
             case FontFileKind.Unknown:
                 throw new UnsupportedFormatException("The data is not a TrueType, OpenType or CFF font.");
         }
@@ -475,6 +492,12 @@ public sealed partial class Typeface
     private HeadTable LoadHead()
     {
         ReadOnlySpan<byte> data = GetTableSpan(Tags.Head, out int offset);
+        if (offset < 0)
+        {
+            // An Apple bitmap-only font names its header bhed; the layout is head's.
+            data = GetTableSpan(s_bhed, out offset);
+        }
+
         HeadTable head;
         if (offset < 0)
         {

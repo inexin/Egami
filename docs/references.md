@@ -177,6 +177,11 @@ Format* (both 2008, w3.org/submissions/EOT and w3.org/submissions/MTX, with the 
 code) are the references. libeot (MPL-2.0) and LibreOffice are not read; PowerPoint runs only as a black box to save decks with
 embedded fonts.
 
+For Macintosh fonts (.dfont files, font suitcases, Apple's bitmap-only sfnts), Apple's *Inside Macintosh: More Macintosh
+Toolbox* ("Resource File Format"), Apple's TrueType Reference Manual (the `bhed`, `bloc` and `bdat` tables, which share the
+layout of `head`, `EBLC` and `EBDT`) and the OpenType specification are the references. The reader is ported from ClassicMac, the
+maintainer's own MIT-licensed project. Apple's fonts are never committed: tests build suitcases and .dfont files from open fonts.
+
 For kashida justification (2.8.3), the W3C Arabic Layout Requirements, Microsoft's public notes on Arabic justification and
 ECMA-376 (Word's three kashida levels) are the references; HarfBuzz gives the safe-to-insert-tatweel flag. LibreOffice
 (MPL-2.0) is not read.

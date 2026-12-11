@@ -393,6 +393,20 @@ public sealed class FontCommandTests : IDisposable
         Assert.Contains("outlines: CFF;", info.Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void InfoReadsAMacintoshResourceForkAndTheOtherCommandsRefuseIt()
+    {
+        _tool.Copy(Path.Combine("..", "images", "fuzz", "dfont-seeds", "suitcase.dfont"), "suitcase.dfont");
+        ToolRun info = _tool.Run("font", "info", "suitcase.dfont");
+        Expect(0, info);
+        Assert.Contains("Macintosh resource fork with 2 fonts", info.Text, StringComparison.Ordinal);
+        Assert.Contains("  font 1:", info.Text, StringComparison.Ordinal);
+
+        ToolRun convert = _tool.Run("font", "convert", "suitcase.dfont", "-o", "out.woff2");
+        Assert.NotEqual(0, convert.Code);
+        Assert.Contains("Macintosh resource fork", convert.Error, StringComparison.Ordinal);
+    }
+
     private void Font(string file, string? name = null) => _tool.Copy(Path.Combine("..", "fonts", file), name ?? Path.GetFileName(file));
 
     private FontProbe Probe(string name) => FontLoader.Probe(File.ReadAllBytes(_tool.PathOf(name)));

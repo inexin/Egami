@@ -1,3 +1,4 @@
+using Egami.Fonts.Mac;
 using Egami.Fonts.Parsing;
 using Egami.Fonts.Tables;
 using Egami.Fonts.Variations;
@@ -244,8 +245,10 @@ internal static class FaceIndexer
 {
     private static readonly FontTag s_cbdt = new("CBDT");
     private static readonly FontTag s_sbix = new("sbix");
+    private static readonly FontTag s_bdat = new("bdat");
 
     private const int MaxNameTable = 1 << 20;
+    private const long MaxResourceMap = 1 << 24;
 
     public static void Index(string path, List<FaceEntry> into, FontLoadOptions options)
     {
@@ -278,16 +281,33 @@ internal static class FaceIndexer
             byte[] offsets = Read(handle, 12, count * 4, length);
             for (int i = 0; i < count; i++)
             {
-                IndexFace(handle, length, BigEndian.UInt32(offsets, i * 4), source, i, into);
+                IndexFace(handle, length, BigEndian.UInt32(offsets, i * 4), 0, source, i, into);
+            }
+        }
+        else if (magic is not (SfntDirectory.TrueTypeVersion or SfntDirectory.OpenTypeVersion or SfntDirectory.AppleTrueVersion)
+            && ResourceFork.TryReadLayout(header[..read], length, out ResourceLayout layout))
+        {
+            // A .dfont file: the faces are its 'sfnt' resources, whose table offsets count from the resource's own start.
+            int face = 0;
+            foreach (ResourceReference reference in ResourceFork.ReadReferences(Read(handle, layout.MapOffset, (int)Math.Min(layout.MapLength, MaxResourceMap), length), layout, ResourceFork.Sfnt))
+            {
+                byte[] resource = Read(handle, reference.Offset, 8, length);
+                long size = BigEndian.UInt32(resource, 0), start = reference.Offset + 4;
+                if (size >= 12 && start + size <= layout.DataOffset + layout.DataLength && ResourceFork.IsSfntVersion(BigEndian.UInt32(resource, 4)))
+                {
+                    IndexFace(handle, length, start, start, source, face++, into);
+                }
             }
         }
         else
         {
-            IndexFace(handle, length, 0, source, 0, into);
+            IndexFace(handle, length, 0, 0, source, 0, into);
         }
     }
 
-    private static void IndexFace(SafeFileHandle handle, long length, long offset, FontFileSource source, int index, List<FaceEntry> into)
+    // offset is where the face's table directory starts; tableBase is what its table offsets count from: the start of the file, or of a
+    // resource in a .dfont file.
+    private static void IndexFace(SafeFileHandle handle, long length, long offset, long tableBase, FontFileSource source, int index, List<FaceEntry> into)
     {
         byte[] head = Read(handle, offset, 12, length);
         uint version = BigEndian.UInt32(head, 0);
@@ -306,7 +326,8 @@ internal static class FaceIndexer
         for (int t = 0; t < tables; t++)
         {
             var tag = new FontTag(BigEndian.UInt32(directory, t * 16));
-            uint at = BigEndian.UInt32(directory, (t * 16) + 8), size = BigEndian.UInt32(directory, (t * 16) + 12);
+            long at = tableBase + BigEndian.UInt32(directory, (t * 16) + 8);
+            uint size = BigEndian.UInt32(directory, (t * 16) + 12);
             if (tag == Tags.Name)
             {
                 name = NameTable.Read(Read(handle, at, (int)Math.Min(size, MaxNameTable), length), at);
@@ -319,7 +340,7 @@ internal static class FaceIndexer
             {
                 macStyle = BigEndian.UInt16(Read(handle, at + 44, 2, length), 0);
             }
-            else if (tag == Tags.Glyf || tag == Tags.Cff || tag == Tags.Cff2 || tag == s_cbdt || tag == s_sbix)
+            else if (tag == Tags.Glyf || tag == Tags.Cff || tag == Tags.Cff2 || tag == s_cbdt || tag == s_sbix || tag == s_bdat)
             {
                 hasGlyphs = true;
             }

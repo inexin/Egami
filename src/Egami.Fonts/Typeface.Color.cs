@@ -15,6 +15,11 @@ public sealed partial class Typeface
     private static readonly FontTag s_cblc = new("CBLC");
     private static readonly FontTag s_ebdt = new("EBDT");
     private static readonly FontTag s_eblc = new("EBLC");
+
+    // Apple's bitmap-only fonts: bhed has head's layout, bloc and bdat the layout of EBLC and EBDT.
+    private static readonly FontTag s_bhed = new("bhed");
+    private static readonly FontTag s_bloc = new("bloc");
+    private static readonly FontTag s_bdat = new("bdat");
     private static readonly FontTag s_svg = new("SVG ");
 
     private Box<ColrTable?>? _colr;
@@ -72,8 +77,18 @@ public sealed partial class Typeface
         return ppem == pixelsPerEm && ppem is > 0 and < 256 && EmbeddedBitmaps is CbdtTables strikes && strikes.HasStrike(ppem) ? strikes.GetEmbedded(glyph, ppem) : null;
     }
 
-    /// <summary>Gets the face's EBLC and EBDT strikes (bit depth 1 to 8), or null when it has none.</summary>
-    internal CbdtTables? EmbeddedBitmaps => Root.LoadOnce(ref Root._embeddedBitmaps, () => TryGetTable(s_eblc, out ReadOnlyMemory<byte> l) && TryGetTable(s_ebdt, out ReadOnlyMemory<byte> d) ? CbdtTables.ReadEmbedded(l, d, TableOffset(s_eblc)) : null, s_eblc, "its glyphs draw as outlines");
+    /// <summary>Gets the face's EBLC and EBDT strikes, or Apple's bloc and bdat, which have the same layout (bit depth 1 to 8), or null when it has none.</summary>
+    internal CbdtTables? EmbeddedBitmaps => Root.LoadOnce(ref Root._embeddedBitmaps, ReadEmbeddedBitmaps, s_eblc, "its glyphs draw as outlines");
+
+    private CbdtTables? ReadEmbeddedBitmaps()
+    {
+        if (TryGetTable(s_eblc, out ReadOnlyMemory<byte> l) && TryGetTable(s_ebdt, out ReadOnlyMemory<byte> d))
+        {
+            return CbdtTables.ReadEmbedded(l, d, TableOffset(s_eblc));
+        }
+
+        return TryGetTable(s_bloc, out l) && TryGetTable(s_bdat, out d) ? CbdtTables.ReadEmbedded(l, d, TableOffset(s_bloc)) : null;
+    }
 
     /// <summary>
     /// Gets a glyph's color description in the first format that has it: COLR version 1, then version 0, then sbix, then CBDT

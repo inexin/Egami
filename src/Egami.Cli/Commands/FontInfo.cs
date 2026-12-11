@@ -123,7 +123,8 @@ internal static class FontInfo
         }
         else
         {
-            byte[] sfnt = probe.Kind is FontFileKind.Woff or FontFileKind.Woff2 ? WebFontReader.ToSfnt(data, session.Context) : data.ToArray();
+            // A resource fork's fonts sit inside it: the tables are not listed.
+            byte[] sfnt = probe.Kind is FontFileKind.Woff or FontFileKind.Woff2 ? WebFontReader.ToSfnt(data, session.Context) : probe.Kind == FontFileKind.ResourceFork ? [] : data.ToArray();
             for (int i = 0; i < probe.FaceCount; i++)
             {
                 faces.Add(Describe(Typeface.FromMemory(data, i, options), i, Tables(sfnt, i)));
@@ -236,6 +237,7 @@ internal static class FontInfo
         FontFileKind.Woff => "WOFF",
         FontFileKind.Woff2 => faces.Count > 1 ? $"WOFF2 collection of {faces.Count} fonts" : "WOFF2",
         FontFileKind.Collection => $"collection of {faces.Count} fonts",
+        FontFileKind.ResourceFork => $"Macintosh resource fork with {faces.Count} {(faces.Count == 1 ? "font" : "fonts")}",
         FontFileKind.Cff => "bare CFF",
         _ => faces.Count > 0 && faces[0].Outlines == "TrueType" ? "TrueType font" : "OpenType font",
     };

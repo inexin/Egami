@@ -29,6 +29,12 @@ public enum FontFileKind
     /// Egami reads from 1.6 on.
     /// </summary>
     Eot,
+
+    /// <summary>
+    /// A Macintosh resource fork holding 'sfnt' font resources: a .dfont file, or the bytes of a font suitcase's resource fork. Each
+    /// resource is one face, in the order the resource map lists them.
+    /// </summary>
+    ResourceFork,
 }
 
 /// <summary>The result of <see cref="FontLoader.Probe(ReadOnlySpan{byte})"/>.</summary>
