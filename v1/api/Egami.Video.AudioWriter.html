@@ -104,7 +104,7 @@ them to what the codec takes. The rate, layout and bit depth come from the optio
   <div class="markdown conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public sealed class AudioWriter : IDisposable</code></pre>
+    <pre><code class="lang-csharp hljs">public sealed class AudioWriter : IDisposable, IAsyncDisposable</code></pre>
   </div>
 
 
@@ -122,6 +122,7 @@ them to what the codec takes. The rate, layout and bit depth come from the optio
     <dt>Implements</dt>
     <dd>
       <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a></div>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iasyncdisposable">IAsyncDisposable</a></div>
     </dd>
   </dl>
 
@@ -175,7 +176,7 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
   <h3 id="Egami_Video_AudioWriter_SampleCount" data-uid="Egami.Video.AudioWriter.SampleCount">
   SampleCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L49"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many samples per channel have been written.</p>
@@ -207,7 +208,7 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
   <h3 id="Egami_Video_AudioWriter_Track" data-uid="Egami.Video.AudioWriter.Track">
   Track
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L55"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the audio track, once the first frame has been written.</p>
@@ -243,7 +244,7 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
   <h3 id="Egami_Video_AudioWriter_Create_System_IO_Stream_System_String_Egami_Video_AudioWriterOptions_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.AudioWriter.Create(System.IO.Stream,System.String,Egami.Video.AudioWriterOptions,Egami.Video.MediaContext,System.Boolean)">
   Create(Stream, string, AudioWriterOptions?, MediaContext?, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a writer to a stream in the named container.</p>
@@ -307,7 +308,7 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
   <h3 id="Egami_Video_AudioWriter_Create_System_String_Egami_Video_AudioWriterOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.AudioWriter.Create(System.String,Egami.Video.AudioWriterOptions,Egami.Video.MediaContext)">
   Create(string, AudioWriterOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L64"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates an audio file, choosing the container by the extension (.wav, .w64, .flac, .mkv, .mka, .mp4, .m4a and so on). An
@@ -373,10 +374,10 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
   <h3 id="Egami_Video_AudioWriter_Dispose" data-uid="Egami.Video.AudioWriter.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L181"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L394"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Finishes the file and closes it.</p>
+  <div class="markdown level1 summary"><p>Finishes the file and closes it; after an asynchronous write failed or was cancelled, only closes it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -396,11 +397,45 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
 
 
+  <a id="Egami_Video_AudioWriter_DisposeAsync_" data-uid="Egami.Video.AudioWriter.DisposeAsync*"></a>
+
+  <h3 id="Egami_Video_AudioWriter_DisposeAsync" data-uid="Egami.Video.AudioWriter.DisposeAsync">
+  DisposeAsync()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L196"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Finishes the file as <a class="xref" href="Egami.Video.AudioWriter.html#Egami_Video_AudioWriter_FinishAsync_System_Threading_CancellationToken_">FinishAsync(CancellationToken)</a> does and closes it, awaiting the container's writes; after an asynchronous
+write failed or was cancelled, only closes it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask DisposeAsync()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the file is closed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Video_AudioWriter_Finish_" data-uid="Egami.Video.AudioWriter.Finish*"></a>
 
   <h3 id="Egami_Video_AudioWriter_Finish" data-uid="Egami.Video.AudioWriter.Finish">
   Finish()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L348"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Flushes the encoder and finishes the file. Called by <a class="xref" href="Egami.Video.AudioWriter.html#Egami_Video_AudioWriter_Dispose">Dispose()</a>.</p>
@@ -423,11 +458,50 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 
 
 
+  <a id="Egami_Video_AudioWriter_FinishAsync_" data-uid="Egami.Video.AudioWriter.FinishAsync*"></a>
+
+  <h3 id="Egami_Video_AudioWriter_FinishAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.AudioWriter.FinishAsync(System.Threading.CancellationToken)">
+  FinishAsync(CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L159"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Flushes the encoder and finishes the file as <a class="xref" href="Egami.Video.AudioWriter.html#Egami_Video_AudioWriter_Finish">Finish()</a> does, awaiting the container's writes. Called by <a class="xref" href="Egami.Video.AudioWriter.html#Egami_Video_AudioWriter_DisposeAsync">DisposeAsync()</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask FinishAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; a cancelled finish leaves the file part-written.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the file is finished.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Video_AudioWriter_Write_" data-uid="Egami.Video.AudioWriter.Write*"></a>
 
   <h3 id="Egami_Video_AudioWriter_Write_Egami_Video_Audio_AudioFrame_" data-uid="Egami.Video.AudioWriter.Write(Egami.Video.Audio.AudioFrame)">
   Write(AudioFrame)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a frame. Its samples follow the ones before; its timestamp is not used.</p>
@@ -445,6 +519,56 @@ using (AudioWriter writer = AudioWriter.Create("tone.wav", new AudioWriterOption
 </dd>
   </dl>
 
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The frame's rate or channel count differs from earlier frames'.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_AudioWriter_WriteAsync_" data-uid="Egami.Video.AudioWriter.WriteAsync*"></a>
+
+  <h3 id="Egami_Video_AudioWriter_WriteAsync_Egami_Video_Audio_AudioFrame_System_Threading_CancellationToken_" data-uid="Egami.Video.AudioWriter.WriteAsync(Egami.Video.Audio.AudioFrame,System.Threading.CancellationToken)">
+  WriteAsync(AudioFrame, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioWriter.cs/#L137"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a frame as <a class="xref" href="Egami.Video.AudioWriter.html#Egami_Video_AudioWriter_Write_Egami_Video_Audio_AudioFrame_">Write(AudioFrame)</a> does, awaiting the container's writes; resampling and encoding stay on the
+calling thread.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteAsync(AudioFrame frame, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>frame</code> <a class="xref" href="Egami.Video.Audio.AudioFrame.html">AudioFrame</a></dt>
+    <dd><p>The frame, in any format. The writer does not keep or dispose it.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output. A cancelled write leaves the file part-written and the
+writer refusing further writes; dispose it.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the frame's packets are written.</p>
+</dd>
+  </dl>
 
 
 

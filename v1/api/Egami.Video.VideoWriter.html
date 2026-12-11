@@ -104,7 +104,7 @@ written alongside with <a class="xref" href="Egami.Video.VideoWriter.html#Egami_
   <div class="markdown conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public sealed class VideoWriter : IDisposable</code></pre>
+    <pre><code class="lang-csharp hljs">public sealed class VideoWriter : IDisposable, IAsyncDisposable</code></pre>
   </div>
 
 
@@ -122,6 +122,7 @@ written alongside with <a class="xref" href="Egami.Video.VideoWriter.html#Egami_
     <dt>Implements</dt>
     <dd>
       <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a></div>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iasyncdisposable">IAsyncDisposable</a></div>
     </dd>
   </dl>
 
@@ -174,7 +175,7 @@ before it returns, so one frame can be written to several writers.</p>
 
   <h3 id="Egami_Video_VideoWriter_AudioTrack" data-uid="Egami.Video.VideoWriter.AudioTrack">
   AudioTrack
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L82"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L92"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the audio track that <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteAudio_Egami_Video_Audio_AudioFrame_">WriteAudio(AudioFrame)</a> encodes, numbered after the video, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> without <a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_AudioCodec">AudioCodec</a>.</p>
@@ -206,7 +207,7 @@ before it returns, so one frame can be written to several writers.</p>
 
   <h3 id="Egami_Video_VideoWriter_FrameCount" data-uid="Egami.Video.VideoWriter.FrameCount">
   FrameCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L94"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L104"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many frames have been written.</p>
@@ -238,7 +239,7 @@ before it returns, so one frame can be written to several writers.</p>
 
   <h3 id="Egami_Video_VideoWriter_Track" data-uid="Egami.Video.VideoWriter.Track">
   Track
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L95"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the video track, once the first frame has been written.</p>
@@ -274,7 +275,7 @@ before it returns, so one frame can be written to several writers.</p>
 
   <h3 id="Egami_Video_VideoWriter_AnalyzeFirstPass_System_Collections_Generic_IEnumerable_Egami_Video_VideoFrame__System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.AnalyzeFirstPass(System.Collections.Generic.IEnumerable{Egami.Video.VideoFrame},System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   AnalyzeFirstPass(IEnumerable&lt;VideoFrame&gt;, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L175"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L185"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs the first pass of a two-pass encode over frames: it learns how hard each one is to code, so the second pass, with
@@ -352,7 +353,7 @@ using (VideoWriter writer = VideoWriter.Create("clip.webm", options))
 
   <h3 id="Egami_Video_VideoWriter_AnalyzeFirstPass_System_String_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.AnalyzeFirstPass(System.String,Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   AnalyzeFirstPass(string, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L200"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L210"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs the first pass of a two-pass encode over a video file's first video track: it reads the file once, decoding every frame.</p>
@@ -425,7 +426,7 @@ using (VideoWriter writer = VideoWriter.Create("clip.webm", options))
 
   <h3 id="Egami_Video_VideoWriter_Create_System_IO_Stream_System_String_Egami_Video_VideoWriterOptions_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.VideoWriter.Create(System.IO.Stream,System.String,Egami.Video.VideoWriterOptions,Egami.Video.MediaContext,System.Boolean)">
   Create(Stream, string, VideoWriterOptions?, MediaContext?, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L146"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L156"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a writer to a stream in the named container.</p>
@@ -494,7 +495,7 @@ using (VideoWriter writer = VideoWriter.Create(mp4, "mp4", options, leaveOpen: t
 
   <h3 id="Egami_Video_VideoWriter_Create_System_String_Egami_Video_VideoWriterOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.VideoWriter.Create(System.String,Egami.Video.VideoWriterOptions,Egami.Video.MediaContext)">
   Create(string, VideoWriterOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L105"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L115"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a video file, choosing the container by the extension. An existing file is replaced.</p>
@@ -563,10 +564,11 @@ using (VideoWriter writer = VideoWriter.Create(mp4, "mp4", options, leaveOpen: t
 
   <h3 id="Egami_Video_VideoWriter_Dispose" data-uid="Egami.Video.VideoWriter.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L333"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L617"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Finishes the file and closes it; after <a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_CancellationToken">CancellationToken</a> is cancelled, only closes it.</p>
+  <div class="markdown level1 summary"><p>Finishes the file and closes it; after <a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_CancellationToken">CancellationToken</a> is cancelled, or an asynchronous
+write failed or was cancelled, only closes it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -586,11 +588,45 @@ using (VideoWriter writer = VideoWriter.Create(mp4, "mp4", options, leaveOpen: t
 
 
 
+  <a id="Egami_Video_VideoWriter_DisposeAsync_" data-uid="Egami.Video.VideoWriter.DisposeAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_DisposeAsync" data-uid="Egami.Video.VideoWriter.DisposeAsync">
+  DisposeAsync()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L644"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Finishes the file as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_FinishAsync_System_Threading_CancellationToken_">FinishAsync(CancellationToken)</a> does and closes it, awaiting the container's writes; after
+<a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_CancellationToken">CancellationToken</a> is cancelled, or an asynchronous write failed, only closes it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask DisposeAsync()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the file is closed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Video_VideoWriter_Finish_" data-uid="Egami.Video.VideoWriter.Finish*"></a>
 
   <h3 id="Egami_Video_VideoWriter_Finish" data-uid="Egami.Video.VideoWriter.Finish">
   Finish()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L304"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L393"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Flushes the encoder and finishes the file. Called by <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_Dispose">Dispose()</a>.</p>
@@ -613,11 +649,50 @@ using (VideoWriter writer = VideoWriter.Create(mp4, "mp4", options, leaveOpen: t
 
 
 
+  <a id="Egami_Video_VideoWriter_FinishAsync_" data-uid="Egami.Video.VideoWriter.FinishAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_FinishAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.FinishAsync(System.Threading.CancellationToken)">
+  FinishAsync(CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L406"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Flushes the encoder and finishes the file as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_Finish">Finish()</a> does, awaiting the container's writes. Called by <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_DisposeAsync">DisposeAsync()</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask FinishAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; a cancelled finish leaves the file part-written.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the file is finished.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Video_VideoWriter_WriteAudio_" data-uid="Egami.Video.VideoWriter.WriteAudio*"></a>
 
   <h3 id="Egami_Video_VideoWriter_WriteAudio_Egami_Video_Audio_AudioFrame_" data-uid="Egami.Video.VideoWriter.WriteAudio(Egami.Video.Audio.AudioFrame)">
   WriteAudio(AudioFrame)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L290"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L300"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes audio into the track <a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_AudioCodec">AudioCodec</a> sets up. Its samples follow the ones before; keep
@@ -666,11 +741,59 @@ using (VideoWriter writer = VideoWriter.Create("clip.mkv", options))
 
 
 
+  <a id="Egami_Video_VideoWriter_WriteAudioAsync_" data-uid="Egami.Video.VideoWriter.WriteAudioAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WriteAudioAsync_Egami_Video_Audio_AudioFrame_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WriteAudioAsync(Egami.Video.Audio.AudioFrame,System.Threading.CancellationToken)">
+  WriteAudioAsync(AudioFrame, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L386"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Encodes audio as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteAudio_Egami_Video_Audio_AudioFrame_">WriteAudio(AudioFrame)</a> does, awaiting the container's writes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteAudioAsync(AudioFrame frame, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>frame</code> <a class="xref" href="Egami.Video.Audio.AudioFrame.html">AudioFrame</a></dt>
+    <dd><p>The audio. The writer does not keep it.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; see <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_">WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the audio's packets are written.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>The options name no audio codec.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Video_VideoWriter_WriteFrame_" data-uid="Egami.Video.VideoWriter.WriteFrame*"></a>
 
   <h3 id="Egami_Video_VideoWriter_WriteFrame_Egami_Video_VideoFrame_" data-uid="Egami.Video.VideoWriter.WriteFrame(Egami.Video.VideoFrame)">
   WriteFrame(VideoFrame)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L265"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a decoded frame at its own timestamp, for example one read from a <a class="xref" href="Egami.Video.VideoReader.html">VideoReader</a>. The frame is copied
@@ -711,7 +834,7 @@ after the last.</p>
 
   <h3 id="Egami_Video_VideoWriter_WriteFrame_Egami_YuvRaster_" data-uid="Egami.Video.VideoWriter.WriteFrame(Egami.YuvRaster)">
   WriteFrame(YuvRaster)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L237"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L247"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a frame given as planes at the next frame time.</p>
@@ -744,7 +867,7 @@ after the last.</p>
 
   <h3 id="Egami_Video_VideoWriter_WriteFrame_Egami_YuvRaster_Egami_Video_MediaTime_" data-uid="Egami.Video.VideoWriter.WriteFrame(Egami.YuvRaster,Egami.Video.MediaTime)">
   WriteFrame(YuvRaster, MediaTime)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L242"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L252"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a frame given as planes at a given time.</p>
@@ -776,11 +899,266 @@ after the last.</p>
 
 
 
+  <a id="Egami_Video_VideoWriter_WriteFrameAsync_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WriteFrameAsync_Egami_Video_VideoFrame_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync(Egami.Video.VideoFrame,System.Threading.CancellationToken)">
+  WriteFrameAsync(VideoFrame, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L364"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a decoded frame at its own timestamp as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrame_Egami_Video_VideoFrame_">WriteFrame(VideoFrame)</a> does, awaiting the container's writes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteFrameAsync(VideoFrame frame, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>frame</code> <a class="xref" href="Egami.Video.VideoFrame.html">VideoFrame</a></dt>
+    <dd><p>The frame. The writer does not keep or dispose it.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; see <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_">WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the frame's packets are written.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_VideoWriter_WriteFrameAsync_Egami_Video_VideoFrame_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Frames from one stream into another: decoding and encoding run on the thread that resumes, and only the packet
+// reads and writes are awaited.
+await using Stream source = File.OpenRead("movie.webm");
+await using VideoReader reader = await VideoReader.OpenAsync(source, cancellationToken: cancellationToken);
+await using VideoWriter writer = VideoWriter.Create(output, "webm", new VideoWriterOptions { Codec = VideoCodecs.Vp9, Effort = 0 }, leaveOpen: true);
+await foreach (YuvVideoFrame frame in reader.ReadFramesAsync(cancellationToken))
+{
+    using (frame)
+    {
+        await writer.WriteFrameAsync(frame, cancellationToken);
+    }
+}
+
+await writer.FinishAsync(cancellationToken);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The frame's size differs from the first frame's, or the codec cannot code its size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>An earlier asynchronous write failed or was cancelled.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_VideoWriter_WriteFrameAsync_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WriteFrameAsync_Egami_YuvRaster_Egami_Video_MediaTime_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync(Egami.YuvRaster,Egami.Video.MediaTime,System.Threading.CancellationToken)">
+  WriteFrameAsync(YuvRaster, MediaTime, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L349"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a frame given as planes at a given time as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrame_Egami_YuvRaster_Egami_Video_MediaTime_">WriteFrame(YuvRaster, MediaTime)</a> does, awaiting the container's writes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteFrameAsync(YuvRaster planes, MediaTime timestamp, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>planes</code> <a class="xref" href="Egami.YuvRaster.html">YuvRaster</a></dt>
+    <dd><p>The planes. The writer does not keep them.</p>
+</dd>
+    <dt><code>timestamp</code> <a class="xref" href="Egami.Video.MediaTime.html">MediaTime</a></dt>
+    <dd><p>When the frame is shown.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; see <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_">WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the frame's packets are written.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_VideoWriter_WriteFrameAsync_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WriteFrameAsync_Egami_YuvRaster_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync(Egami.YuvRaster,System.Threading.CancellationToken)">
+  WriteFrameAsync(YuvRaster, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L342"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a frame given as planes at the next frame time as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrame_Egami_YuvRaster_">WriteFrame(YuvRaster)</a> does, awaiting the container's writes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteFrameAsync(YuvRaster planes, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>planes</code> <a class="xref" href="Egami.YuvRaster.html">YuvRaster</a></dt>
+    <dd><p>The planes. The writer does not keep them.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; see <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_">WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the frame's packets are written.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_VideoWriter_WriteFrameAsync_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__Egami_Video_MediaTime_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync``1(Egami.Raster{``0},Egami.Video.MediaTime,System.Threading.CancellationToken)">
+  WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, MediaTime, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L331"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a frame at a given time as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrame__1_Egami_Raster___0__Egami_Video_MediaTime_">WriteFrame&lt;TPixel&gt;(Raster&lt;TPixel&gt;, MediaTime)</a> does, awaiting the container's writes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt; image, MediaTime timestamp, CancellationToken cancellationToken = default) where TPixel : unmanaged, IPixelType&lt;TPixel&gt;</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>image</code> <a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;TPixel&gt;</dt>
+    <dd><p>The picture. The writer does not keep it.</p>
+</dd>
+    <dt><code>timestamp</code> <a class="xref" href="Egami.Video.MediaTime.html">MediaTime</a></dt>
+    <dd><p>When the frame is shown.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; see <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_">WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the frame's packets are written.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TPixel</code></dt>
+    <dd><p>The pixel type.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_VideoWriter_WriteFrameAsync_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WriteFrameAsync``1(Egami.Raster{``0},System.Threading.CancellationToken)">
+  WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L322"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a frame at the next frame time as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrame__1_Egami_Raster___0__">WriteFrame&lt;TPixel&gt;(Raster&lt;TPixel&gt;)</a> does, awaiting the container's
+writes; encoding stays on the calling thread, or the codec's own threads.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt; image, CancellationToken cancellationToken = default) where TPixel : unmanaged, IPixelType&lt;TPixel&gt;</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>image</code> <a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;TPixel&gt;</dt>
+    <dd><p>The picture. The writer does not keep it.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output. A cancelled write leaves the file part-written and the
+writer refusing further writes; dispose it.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the frame's packets are written.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TPixel</code></dt>
+    <dd><p>The pixel type.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Video_VideoWriter_WriteFrame_" data-uid="Egami.Video.VideoWriter.WriteFrame*"></a>
 
   <h3 id="Egami_Video_VideoWriter_WriteFrame__1_Egami_Raster___0__" data-uid="Egami.Video.VideoWriter.WriteFrame``1(Egami.Raster{``0})">
   WriteFrame&lt;TPixel&gt;(Raster&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L231"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a frame at the next frame time (frame count over the frame rate).</p>
@@ -819,7 +1197,7 @@ after the last.</p>
 
   <h3 id="Egami_Video_VideoWriter_WriteFrame__1_Egami_Raster___0__Egami_Video_MediaTime_" data-uid="Egami.Video.VideoWriter.WriteFrame``1(Egami.Raster{``0},Egami.Video.MediaTime)">
   WriteFrame&lt;TPixel&gt;(Raster&lt;TPixel&gt;, MediaTime)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L228"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L238"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a frame at a given time.</p>
@@ -861,7 +1239,7 @@ after the last.</p>
 
   <h3 id="Egami_Video_VideoWriter_WritePacket_Egami_Video_EncodedPacket_" data-uid="Egami.Video.VideoWriter.WritePacket(Egami.Video.EncodedPacket)">
   WritePacket(EncodedPacket)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L268"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L278"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a packet of one of <a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_OtherTracks">OtherTracks</a>, numbered as there. Keep packets roughly in
@@ -881,6 +1259,54 @@ are copied and held in memory until then, and dropped if no frame is ever writte
 </dd>
   </dl>
 
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The writer has finished.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_VideoWriter_WritePacketAsync_" data-uid="Egami.Video.VideoWriter.WritePacketAsync*"></a>
+
+  <h3 id="Egami_Video_VideoWriter_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken_" data-uid="Egami.Video.VideoWriter.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)">
+  WritePacketAsync(EncodedPacket, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/VideoWriter.cs/#L375"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a packet of one of <a class="xref" href="Egami.Video.VideoWriterOptions.html#Egami_Video_VideoWriterOptions_OtherTracks">OtherTracks</a> as <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WritePacket_Egami_Video_EncodedPacket_">WritePacket(EncodedPacket)</a> does, awaiting the container's writes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WritePacketAsync(EncodedPacket packet, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>packet</code> <a class="xref" href="Egami.Video.EncodedPacket.html">EncodedPacket</a></dt>
+    <dd><p>The packet. The caller keeps ownership.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the wait for the output; see <a class="xref" href="Egami.Video.VideoWriter.html#Egami_Video_VideoWriter_WriteFrameAsync__1_Egami_Raster___0__System_Threading_CancellationToken_">WriteFrameAsync&lt;TPixel&gt;(Raster&lt;TPixel&gt;, CancellationToken)</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the packet is written, or held until the first frame.</p>
+</dd>
+  </dl>
 
 
 

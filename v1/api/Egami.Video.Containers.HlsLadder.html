@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Containers_HlsLadder" data-uid="Egami.Video.Containers.HlsLadder" class="text-break">
-Class HlsLadder  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L29"><i class="bi bi-code-slash"></i></a>
+Class HlsLadder  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L32"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -177,7 +177,7 @@ when it is already in that codec. Text subtitle tracks become WebVTT renditions.
 
   <h3 id="Egami_Video_Containers_HlsLadder__ctor_System_Collections_Generic_IEnumerable_Egami_Video_Containers_HlsRung__" data-uid="Egami.Video.Containers.HlsLadder.#ctor(System.Collections.Generic.IEnumerable{Egami.Video.Containers.HlsRung})">
   HlsLadder(IEnumerable&lt;HlsRung&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L50"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a ladder.</p>
@@ -230,7 +230,7 @@ ladder.Write("movie.webm", "ladder", options, context);</code></pre>
 
   <h3 id="Egami_Video_Containers_HlsLadder_DefaultRungs" data-uid="Egami.Video.Containers.HlsLadder.DefaultRungs">
   DefaultRungs
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L76"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L79"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default rungs: 2160p at 16 Mb/s, 1440p at 10, 1080p at 6, 720p at 3, 480p at 1.2 and 360p at 0.7, loosely after
@@ -263,7 +263,7 @@ Apple's HLS authoring spec for H.264.</p>
 
   <h3 id="Egami_Video_Containers_HlsLadder_Rungs" data-uid="Egami.Video.Containers.HlsLadder.Rungs">
   Rungs
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rungs.</p>
@@ -299,7 +299,7 @@ Apple's HLS authoring spec for H.264.</p>
 
   <h3 id="Egami_Video_Containers_HlsLadder_FromSource_System_Int32_System_Nullable_System_Int32__" data-uid="Egami.Video.Containers.HlsLadder.FromSource(System.Int32,System.Nullable{System.Int32})">
   FromSource(int, int?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L89"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L92"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Builds a ladder for a source: the <a class="xref" href="Egami.Video.Containers.HlsLadder.html#Egami_Video_Containers_HlsLadder_DefaultRungs">DefaultRungs</a> no taller than the source (and than <code class="paramref">maxHeight</code>),
@@ -358,7 +358,7 @@ ladder.Write("movie.webm", "ladder", options, context);</code></pre>
 
   <h3 id="Egami_Video_Containers_HlsLadder_Write_System_String_System_Func_System_String_System_IO_Stream__Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.HlsLadder.Write(System.String,System.Func{System.String,System.IO.Stream},Egami.Video.Containers.HlsLadderOptions,Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   Write(string, Func&lt;string, Stream&gt;, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L151"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L154"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes a file to every rung in one pass and writes it as HLS through a stream function, by each file's path under the
@@ -436,7 +436,7 @@ ladder.Write("movie.webm", "ladder", options, context);</code></pre>
 
   <h3 id="Egami_Video_Containers_HlsLadder_Write_System_String_System_String_Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.HlsLadder.Write(System.String,System.String,Egami.Video.Containers.HlsLadderOptions,Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
   Write(string, string, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L126"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes a file to every rung in one pass and writes it as HLS in a folder: the multivariant playlist at the top and a
@@ -509,11 +509,180 @@ ladder.Write("movie.webm", "ladder", options, context);</code></pre>
 
 
 
+  <a id="Egami_Video_Containers_HlsLadder_WriteAsync_" data-uid="Egami.Video.Containers.HlsLadder.WriteAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsLadder_WriteAsync_System_String_System_Func_System_String_System_IO_Stream__Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.HlsLadder.WriteAsync(System.String,System.Func{System.String,System.IO.Stream},Egami.Video.Containers.HlsLadderOptions,Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
+  WriteAsync(string, Func&lt;string, Stream&gt;, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L205"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Encodes a file to every rung and writes it as HLS through a stream function as
+<a class="xref" href="Egami.Video.Containers.HlsLadder.html#Egami_Video_Containers_HlsLadder_Write_System_String_System_Func_System_String_System_IO_Stream__Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_">Write(string, Func&lt;string, Stream&gt;, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)</a>
+does, awaiting each packet read and the packager's writes: for blob storage from a server, the streams' asynchronous
+members are the ones used.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Task&lt;long&gt; WriteAsync(string inputPath, Func&lt;string, Stream&gt; open, HlsLadderOptions? options = null, MediaContext? context = null, IProgress&lt;MediaProgress&gt;? progress = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>inputPath</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file to encode; its first video track is the source.</p>
+</dd>
+    <dt><code>open</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a>&gt;</dt>
+    <dd><p>Opens a stream to write the named file to.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Video.Containers.HlsLadderOptions.html">HlsLadderOptions</a></dt>
+    <dd><p>The options, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>progress</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iprogress-1">IProgress</a>&lt;<a class="xref" href="Egami.Video.MediaProgress.html">MediaProgress</a>&gt;</dt>
+    <dd><p>Receives <a class="xref" href="Egami.Video.MediaProgress.html">MediaProgress</a> reports, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>; frames count the first rung's.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Stops the job, also during a read or write; the files written stay, and the playlists are not finished.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a>&gt;</dt>
+    <dd><p>How many packets were written, over every rendition.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_HlsLadder_WriteAsync_System_String_System_Func_System_String_System_IO_Stream__Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A ladder written through a stream function, as to blob storage: the packager's writes are awaited, each file through
+// its stream's asynchronous members.
+HlsLadder ladder = new([new HlsRung(120, 400_000), new HlsRung(60, 150_000)]);
+HlsLadderOptions options = new() { Codec = VideoCodecs.Vp9, Effort = 0 };
+await ladder.WriteAsync(
+    "movie.webm",
+    name =&gt;
+    {
+        string path = Path.Combine("blobs", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return File.Create(path); // a blob's write stream
+    },
+    options,
+    cancellationToken: cancellationToken);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The input is not a registered container, or has no video track.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>No codec in the context encodes video that MP4 holds, or one of the tracks cannot be decoded or held.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p>The job was cancelled.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Containers_HlsLadder_WriteAsync_" data-uid="Egami.Video.Containers.HlsLadder.WriteAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsLadder_WriteAsync_System_String_System_String_Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.HlsLadder.WriteAsync(System.String,System.String,Egami.Video.Containers.HlsLadderOptions,Egami.Video.MediaContext,System.IProgress{Egami.Video.MediaProgress},System.Threading.CancellationToken)">
+  WriteAsync(string, string, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L179"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Encodes a file to every rung and writes it as HLS in a folder as
+<a class="xref" href="Egami.Video.Containers.HlsLadder.html#Egami_Video_Containers_HlsLadder_Write_System_String_System_String_Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken_">Write(string, string, HlsLadderOptions?, MediaContext?, IProgress&lt;MediaProgress&gt;?, CancellationToken)</a> does,
+awaiting each packet read and the packager's writes; decoding, scaling and encoding run on the thread that resumes the job.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Task&lt;long&gt; WriteAsync(string inputPath, string folder, HlsLadderOptions? options = null, MediaContext? context = null, IProgress&lt;MediaProgress&gt;? progress = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>inputPath</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file to encode; its first video track is the source.</p>
+</dd>
+    <dt><code>folder</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The folder to write, created when needed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Video.Containers.HlsLadderOptions.html">HlsLadderOptions</a></dt>
+    <dd><p>The options, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>progress</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iprogress-1">IProgress</a>&lt;<a class="xref" href="Egami.Video.MediaProgress.html">MediaProgress</a>&gt;</dt>
+    <dd><p>Receives <a class="xref" href="Egami.Video.MediaProgress.html">MediaProgress</a> reports, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>; frames count the first rung's.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Stops the job, also during a read or write; the files written stay, and the playlists are not finished.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a>&gt;</dt>
+    <dd><p>How many packets were written, over every rendition.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_HlsLadder_WriteAsync_System_String_System_String_Egami_Video_Containers_HlsLadderOptions_Egami_Video_MediaContext_System_IProgress_Egami_Video_MediaProgress__System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A ladder written through a stream function, as to blob storage: the packager's writes are awaited, each file through
+// its stream's asynchronous members.
+HlsLadder ladder = new([new HlsRung(120, 400_000), new HlsRung(60, 150_000)]);
+HlsLadderOptions options = new() { Codec = VideoCodecs.Vp9, Effort = 0 };
+await ladder.WriteAsync(
+    "movie.webm",
+    name =&gt;
+    {
+        string path = Path.Combine("blobs", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return File.Create(path); // a blob's write stream
+    },
+    options,
+    cancellationToken: cancellationToken);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The input is not a registered container, or has no video track.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>No codec in the context encodes video that MP4 holds, or one of the tracks cannot be decoded or held.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p>The job was cancelled.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L29" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsLadder.cs/#L32" class="edit-link">Edit this page</a>
         </div>
 
 

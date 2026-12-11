@@ -140,9 +140,9 @@ the source's display matrix (<code>VideoWriterOptions.Orientation</code>). Other
 <code>LeaveOpen</code> says, and the outputs are left unfinished.</li>
 </ul>
 <p><code>MediaFile.TranscodeAsync</code> opens the input as <code>VideoReader.OpenAsync</code> does, reading only its headers asynchronously, and then
-runs the job on the thread pool:</p>
-<pre><code class="lang-csharp">// A cloud blob's read stream: only the headers are fetched before the job starts, asynchronously, and the job runs on
-// the thread pool.
+awaits each packet read and each output's writes (see <a href="#video-in-servers">Video in servers</a>):</p>
+<pre><code class="lang-csharp">// A cloud blob's read stream: only the headers are fetched before the job starts, asynchronously; then each packet read
+// and each output's writes are awaited.
 await using Stream blob = File.OpenRead(&quot;upload.mp4&quot;);
 TranscodeResult result = await MediaFile.TranscodeAsync(
     blob,
@@ -379,7 +379,82 @@ rate or higher, such as 60 for phone video that varies up to 60 frames a second.
 everywhere. A track MP4 cannot hold throws <code>NotSupportedException</code> at the first <code>WriteFrame</code>, where the writer opens the file.
 To change the codec instead, decode the audio and encode it with <code>VideoWriterOptions.AudioCodec = AudioCodecs.Aac</code> and
 <code>WriteAudio</code> (see <a href="aac-encoding.html">Encoding AAC</a>).</p>
-<h2 id="memory-and-temporary-files">Memory and temporary files</h2>
+<h2 id="video-in-servers">Video in servers</h2>
+<p>In a web server or a queue worker, a job that blocks a thread on a slow network stream holds that thread for as long as the
+transfer takes. The asynchronous members await the bytes instead. Use them when the input or the outputs are network streams,
+such as cloud blobs, HTTP bodies and sockets, and when many jobs run at once. For local files, the synchronous members do the
+same work with less overhead.</p>
+<ul>
+<li><strong>What awaits.</strong> <code>VideoReader.ReadFrameAsync</code>, <code>ReadFramesAsync</code> and <code>SeekAsync</code>, <code>AudioReader</code>'s versions of them,
+<code>VideoWriter.WriteFrameAsync</code>, <code>WritePacketAsync</code>, <code>WriteAudioAsync</code> and <code>FinishAsync</code>, <code>AudioWriter.WriteAsync</code> and
+<code>FinishAsync</code>, and <code>DisposeAsync</code> on all four. The jobs are <code>MediaFile.RemuxAsync</code>, <code>MediaFile.TranscodeAsync</code>,
+<code>HlsLadder.WriteAsync</code>, <code>AudioFilters.NormalizeLoudnessAsync</code> and <code>AudioFilters.ApplyAsync</code>. After the open, they call only
+the streams' asynchronous members, apart from the small seeks and position reads a container makes on a seekable output.
+A writer holds the header the container writes at the first frame and awaits it out with that frame's packets.</li>
+<li><strong>Decoding and encoding stay synchronous.</strong> Only the packet I/O is awaited. Decoding, scaling and encoding run on the thread
+that resumes the call, or on the codec's own threads, as they do in the synchronous calls. A job that is mostly encoding
+gains little; one that copies packets (<code>RemuxAsync</code>) or reads from a slow source gains the most. The output is the same
+either way: an asynchronous call writes the bytes the synchronous one writes.</li>
+<li><strong>Read-ahead.</strong> Readers fetch a window of <code>MediaContext.ReadAheadBytes</code> ahead of the parser, 1 MiB by default, with one
+asynchronous read, except MP4 and QuickTime, which fetch each packet's exact range. Raise the window for a source with a
+high latency per request, so that each read covers more packets:<pre><code class="lang-csharp">// Fetch 4 MiB ahead of the parser for a source with high latency, so each read covers more packets.
+MediaContext context = MediaContext.Default with { ReadAheadBytes = 4 &lt;&lt; 20 };
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(&quot;movie.webm&quot;, context, cancellationToken);
+while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+{
+    packet.Dispose();
+    packets++;
+}
+</code></pre></li>
+<li><strong>Cancellation.</strong> A cancelled read leaves a reader where it was: the next read goes on from there. After a cancelled seek,
+seek again. A cancelled write leaves the file part-written, and the writer then refuses further writes; dispose it, which
+closes the output without finishing it. A cancelled job closes its streams as <code>leaveOpen</code> says; a remux or audio filter
+job deletes the output file it created, and a ladder leaves its playlists unfinished.</li>
+<li><strong>Mixing.</strong> A reader or writer may alternate synchronous and asynchronous calls, and gives the same frames or bytes as with
+either kind alone. Calls must not overlap: await each one before the next, from one task at a time.</li>
+<li><strong>Demuxers and muxers from outside Egami.</strong> <code>IDemuxer</code> and <code>IMuxer</code> give their asynchronous members default
+implementations that call the synchronous ones, which block. A container written outside Egami that implements only the
+synchronous members works with every asynchronous call above, but blocks a thread on its I/O.</li>
+</ul>
+<p>A remux from one blob to another, awaiting every packet:</p>
+<pre><code class="lang-csharp">// From one blob to another in a request handler: every packet read and write is awaited, so no thread waits on the
+// network. The streams here stand for a blob's read and write streams.
+await using Stream source = File.OpenRead(&quot;upload.mp4&quot;);
+await using Stream target = File.Create(&quot;upload.mkv&quot;);
+long packets = await MediaFile.RemuxAsync(source, target, &quot;mkv&quot;, leaveOpen: true, cancellationToken: cancellationToken);
+</code></pre>
+<p>Frames from one stream into another, with the encoding in between:</p>
+<pre><code class="lang-csharp">// Frames from one stream into another: decoding and encoding run on the thread that resumes, and only the packet
+// reads and writes are awaited.
+await using Stream source = File.OpenRead(&quot;movie.webm&quot;);
+await using VideoReader reader = await VideoReader.OpenAsync(source, cancellationToken: cancellationToken);
+await using VideoWriter writer = VideoWriter.Create(output, &quot;webm&quot;, new VideoWriterOptions { Codec = VideoCodecs.Vp9, Effort = 0 }, leaveOpen: true);
+await foreach (YuvVideoFrame frame in reader.ReadFramesAsync(cancellationToken))
+{
+    using (frame)
+    {
+        await writer.WriteFrameAsync(frame, cancellationToken);
+    }
+}
+
+await writer.FinishAsync(cancellationToken);
+</code></pre>
+<p>An HLS ladder written to blob storage through a stream function:</p>
+<pre><code class="lang-csharp">// A ladder written through a stream function, as to blob storage: the packager's writes are awaited, each file through
+// its stream's asynchronous members.
+HlsLadder ladder = new([new HlsRung(120, 400_000), new HlsRung(60, 150_000)]);
+HlsLadderOptions options = new() { Codec = VideoCodecs.Vp9, Effort = 0 };
+await ladder.WriteAsync(
+    &quot;movie.webm&quot;,
+    name =&gt;
+    {
+        string path = Path.Combine(&quot;blobs&quot;, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return File.Create(path); // a blob's write stream
+    },
+    options,
+    cancellationToken: cancellationToken);
+</code></pre><h2 id="memory-and-temporary-files">Memory and temporary files</h2>
 <ul>
 <li>An H.264, HEVC, VP8, VP9 or AV1 encoder in <code>LatencyMode.Quality</code>, the default, looks 25 frames ahead (AV1 with <code>Pyramid</code>, the default, 40) and holds them as 8-bit
 4:2:0 copies: about 3 MB a frame at 1080p, so roughly 80 MB a 1080p writer, plus the few pictures it predicts from. HEVC
