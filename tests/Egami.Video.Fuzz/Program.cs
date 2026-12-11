@@ -1469,7 +1469,7 @@ static void RemuxAsync(Stream stream)
         {
             (byte[]? expected, Type? expectedError) = Remux(seekable ? new MemoryStream(data) : new ForwardOnlyStream(data), new AsyncOutput(seekable), format, async: false);
             (byte[]? actual, Type? actualError) = Remux(new ShortReadStream(data, seekable), new AsyncOutput(seekable) { Strict = true }, format, async: true);
-            if (expectedError == typeof(UnsupportedFormatException) && actualError is null && !seekable)
+            if (expectedError == typeof(UnsupportedFormatException) && actualError != expectedError && !seekable)
             {
                 // The async open reads a forward-only input's headers ahead, so it opens what a forward-only sync open
                 // refuses (an MP4 with its moov after the media): that matches the sync job on a seekable input.
