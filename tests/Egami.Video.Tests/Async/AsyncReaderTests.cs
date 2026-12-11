@@ -250,22 +250,29 @@ public class AsyncReaderTests
     [Fact]
     public async Task AReadAfterASeekCancelledOnTheWayGoesOn()
     {
-        byte[] file = File.ReadAllBytes(Corpus.PathOf("mkv-mjpeg-pcm.mkv"));
+        // One keyframe and 39 frames after it: the first read after a seek to the middle decodes from the keyframe, fetching
+        // packets through the 4 KiB window as it goes, so a cancel on its second fetch always lands on the way. (A clip of
+        // keyframes would not do: the frame the seek needs may already be in what the seek fetched, so the read awaits nothing
+        // and completes, as documented; with Motion JPEG that depends on the decoder's frame threads, and so on the cores.)
+        byte[] file = File.ReadAllBytes(Corpus.PathOf("vp9/p0-altref.ivf"));
+        MediaContext context = SmallReads with { Egami = EgamiContext.Default with { MaxParallelism = 1 } };
         MediaTime time = MediaTime.FromSeconds((MediaFile.Probe(new MemoryStream(file)).Duration ?? MediaTime.FromSeconds(1)).Seconds * 0.5);
         List<string> expected;
-        using (VideoReader reader = VideoReader.Open(new MemoryStream(file)))
+        using (VideoReader reader = VideoReader.Open(new MemoryStream(file), context: context))
         {
             reader.Seek(time);
             expected = Take(reader, 4);
         }
 
         WatchedStream stream = Stream(file, Source.Slow);
-        await using VideoReader async = VideoReader.Open(stream, context: SmallReads);
+        await using VideoReader async = VideoReader.Open(stream, context: context);
         await async.SeekAsync(time, Cancel);
         using (CancellationTokenSource cancel = new())
         {
+            int calls = stream.AsyncCalls;
             stream.CancelOnAsyncCall(cancel, 2);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await async.ReadFrameAsync(cancel.Token));
+            Assert.Equal(2, stream.AsyncCalls - calls);
         }
 
         Assert.Equal(expected, await TakeAsync(async, 4));

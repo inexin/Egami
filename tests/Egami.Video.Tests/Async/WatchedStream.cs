@@ -67,6 +67,9 @@ internal sealed class WatchedStream : Stream
     /// <summary>Forgets a cancel <see cref="CancelOnAsyncCall"/> set that has not happened.</summary>
     public void Disarm() => _cancel = null;
 
+    /// <summary>Gets how many asynchronous calls the stream has had.</summary>
+    public int AsyncCalls { get; private set; }
+
     public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
 
     public override int Read(Span<byte> buffer)
@@ -147,6 +150,7 @@ internal sealed class WatchedStream : Stream
 
     private async ValueTask Async(CancellationToken cancellationToken)
     {
+        AsyncCalls++;
         if (_cancel is not null && --_cancelAfter <= 0)
         {
             await _cancel.CancelAsync();
