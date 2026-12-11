@@ -30,7 +30,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet build Egami.slnx -c Release
+      # The checks job builds with the analyzers and code style; here they would only cost time (about 70 % of the build).
+      - run: dotnet build Egami.slnx -c Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false
       # xUnit's own runner, not dotnet test: see tools/run-tests.py for why. Pull requests leave out the Slow tests; pushes to
       # main, the nightly run and the release workflow run them.
       - run: python3 tools/run-tests.py ${{ github.event_name == 'pull_request' && '-- -trait- Category=Slow' || '' }}
@@ -82,8 +83,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      # Whitespace only: the build below runs the analyzers and code style with warnings as errors, so a full dotnet format
+      # would compile the solution a second time to find nothing more.
       - name: Format
-        run: dotnet format Egami.slnx --verify-no-changes
+        run: dotnet format whitespace Egami.slnx --verify-no-changes
       # The public API baseline (PublicAPI.*.txt) and the analyzers run as part of this build; warnings are errors.
       - name: Build (analyzers and public API baseline)
         run: dotnet build Egami.slnx -c Release
