@@ -103,6 +103,7 @@ public class Vp8StreamEncoderTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void ReferencePlansDecodeAsReconstructed()
     {
         // Hidden alternate frames, golden refreshes, copies, sign biases, partitions, error resilience and a mid-stream key frame.

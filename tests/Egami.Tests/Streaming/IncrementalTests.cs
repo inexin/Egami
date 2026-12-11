@@ -253,6 +253,7 @@ public class PreviewTests
 
     [Theory]
     [MemberData(nameof(Progressive))]
+    [Trait("Category", "Slow")]
     public void AProgressiveJpegPreviewSharpensIntoTheImage(string file)
     {
         byte[] data = StreamingCorpus.Read(file);

@@ -45,6 +45,7 @@ public class YuvConversionTests
 
     [Theory]
     [MemberData(nameof(Colors))]
+    [Trait("Category", "Slow")]
     public void EveryEightBitTripleToRgb(YuvMatrix matrix, YuvRange range)
     {
         // 4096 × 4096 pixels hold every (Y, U, V): Y is the low byte of x, U the high nibble of x and low of y, V the high byte of y.

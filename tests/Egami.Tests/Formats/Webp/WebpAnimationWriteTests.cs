@@ -44,6 +44,7 @@ public class WebpAnimationWriteTests
 
     [Theory]
     [MemberData(nameof(Files))]
+    [Trait("Category", "Slow")]
     public void LossyRoundTripsAreClose(string file)
     {
         using Raster<Rgba8> source = Raster.Load<Rgba8>(AnimCorpus.Read(file));

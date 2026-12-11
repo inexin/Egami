@@ -66,6 +66,7 @@ public class Av1StreamEncoderTests
     [InlineData(4, 8, ChromaFormat.Yuv420)]
     [InlineData(7, 8, ChromaFormat.Yuv420)]
     [InlineData(2, 10, ChromaFormat.Yuv444)]
+    [Trait("Category", "Slow")]
     public void FramesAreTheSameAtAnyThreadCount(int effort, int bitDepth, ChromaFormat chroma)
     {
         // Four superblock rows in one tile: the rows are decided as a wavefront when there are threads.
@@ -214,6 +215,7 @@ public class Av1StreamEncoderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [Trait("Category", "Slow")]
     public void GlobalMotionFollowsPansAndZooms(bool zoom)
     {
         using Av1StreamEncoder encoder = new(new Av1SequenceOptions { Width = 192, Height = 128 });

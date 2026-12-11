@@ -19,6 +19,7 @@ public class JxlThreadingTests
 
     [Theory]
     [MemberData(nameof(Files))]
+    [Trait("Category", "Slow")]
     public void OutputIsTheSameAtEveryThreadCount(string file)
     {
         byte[] data = File.ReadAllBytes(Path.Combine(Corpus, file));
@@ -33,6 +34,7 @@ public class JxlThreadingTests
 
     [Theory]
     [MemberData(nameof(Files))]
+    [Trait("Category", "Slow")]
     public void RegionEqualsACropOfTheWhole(string file)
     {
         byte[] data = File.ReadAllBytes(Path.Combine(Corpus, file));

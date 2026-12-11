@@ -13,6 +13,7 @@ public sealed class UnicodeRobustnessTests
     ];
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void RandomTextPartitionsAndResolves()
     {
         Random random = new(2801);

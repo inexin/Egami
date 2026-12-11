@@ -112,6 +112,7 @@ public class Av1EncoderTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void BitrateLandsWithinFifteenPercent()
     {
         using Clip clip = Clip.Moving(160, 96, 90);

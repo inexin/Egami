@@ -24,6 +24,7 @@ public class JxlAnimationEncodeTests
 
     [Theory]
     [MemberData(nameof(Animations))]
+    [Trait("Category", "Slow")]
     public void LosslessFramesComeBackExactly(string name)
     {
         using Raster<Rgba8> source = Raster.Load<Rgba8>(Path.Combine(Images, name));

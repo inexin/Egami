@@ -80,6 +80,7 @@ public class WebpLossyAlphaTests
     [InlineData(50, 12)]
     [InlineData(70, 16)]
     [InlineData(90, 176)]
+    [Trait("Category", "Slow")]
     public void LowerAlphaQualityReducesTheLevels(int quality, int levels)
     {
         Random random = new(5);

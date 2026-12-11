@@ -132,6 +132,7 @@ public class ZstdDecoderTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void DamageOnlyEverGivesEgamiExceptions()
     {
         // Every fifth bit of a few files flipped in turn: each decode must finish or fail with an EgamiException.
