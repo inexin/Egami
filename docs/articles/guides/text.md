@@ -9,13 +9,17 @@ memory or the installed fonts, or from the opt-in [substitute fonts](#substitute
 
 A `Typeface` is one face, immutable and shared by every thread. `Typeface.FromFile`, `FromStream` and `FromMemory` read TrueType
 (.ttf), OpenType CFF and CFF2 (.otf), collections (.ttc, .otc, with a face index), WOFF and WOFF2 (.woff, .woff2, collections
-too), Embedded OpenType (.eot, and the .fntdata files PowerPoint embeds) and bare CFF; `FromCff` reads a bare CFF stream as PDF
+too), Embedded OpenType (.eot, and the .fntdata files PowerPoint embeds), Macintosh .dfont files and bare CFF; `FromCff` reads a bare CFF stream as PDF
 embeds it, with `CffOptions` for the units per em and widths it lacks. `FontLoader.Probe` tells a `FontProbe` (its `FontFileKind`,
 face count and `FontOutlines`) from the header, and `FontLoader.LoadAll` loads every face of a collection.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#load)]
 
 - The file is read into memory once and every table is a slice of it; tables are parsed when first used.
+- A .dfont file, or the resource fork of a font suitcase that you read yourself (Egami does not unwrap AppleDouble, MacBinary or
+  BinHex), is found by its content: each `sfnt` resource is a face, `FontFileKind.ResourceFork`, picked with the face index,
+  and `FontCollection` indexes `.dfont` files too. Apple's bitmap-only fonts (`bhed`, `bloc`, `bdat`) read through the same
+  embedded-bitmap path as `EBLC` and `EBDT`. FONT and NFNT bitmap fonts are not read.
 - Loading is lenient: a missing or damaged name, OS/2, hhea, hmtx, post or cmap table gets a documented default and a
   `Font.MissingTable` or `Font.BadTable` diagnostic, and a broken glyph draws empty with `Font.BadGlyph`. Only a font with no
   readable glyph data throws `CorruptDataException`. `FontLoadOptions.Strict` throws on the first problem instead.

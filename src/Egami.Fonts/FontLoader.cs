@@ -60,7 +60,7 @@ public static class FontLoader
             return decoded;
         }
 
-        int count = probe.Kind == FontFileKind.Collection ? probe.FaceCount : 1;
+        int count = probe.Kind is FontFileKind.Collection or FontFileKind.ResourceFork ? probe.FaceCount : 1;
         var faces = new Typeface[count];
         for (int i = 0; i < count; i++)
         {

@@ -54,6 +54,17 @@ internal static class SfntDirectory
             return Woff.Eot.Probe(data);
         }
 
+        // A Macintosh resource fork (.dfont, a suitcase's fork) has no magic number: its header's offsets must fit the data and its map
+        // must list an sfnt. Checked after EOT and before bare CFF, whose test a fork's first offset byte cannot pass.
+        if (data.Length >= Mac.ResourceFork.HeaderSize && Mac.ResourceFork.TryReadLayout(data, data.Length, out _))
+        {
+            List<(int Offset, int Length)> fonts = Mac.ResourceFork.FindFonts(data);
+            if (fonts.Count > 0)
+            {
+                return new FontProbe(FontFileKind.ResourceFork, fonts.Count, OutlinesOf(data, fonts[0].Offset));
+            }
+        }
+
         // Bare CFF: major 1, a header size of at least 4 and an offset size of 1 to 4.
         if (data[0] == 1 && data[2] >= 4 && data[3] is >= 1 and <= 4)
         {

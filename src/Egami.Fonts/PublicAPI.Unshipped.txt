@@ -38,3 +38,4 @@ Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.get -> float
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.init -> void
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.get -> string?
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.init -> void
+Egami.Fonts.FontFileKind.ResourceFork = 7 -> Egami.Fonts.FontFileKind

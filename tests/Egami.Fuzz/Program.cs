@@ -217,6 +217,7 @@ static Action<Stream> Target(string name) => name switch
     "subset" => SubsetFont,
     "woff2" => LoadFont,
     "eot" => LoadFont,
+    "dfont" => LoadFont,
     "webfont-write" => WriteWebFont,
     "gvar" => LoadVariable,
     "cff2" => LoadVariable,
@@ -286,7 +287,7 @@ static Action<Stream> Target(string name) => name switch
     "barcode-micropdf417-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MicroPdf417Read(ReadAll(stream)),
     "barcode-maxicode-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MaxiCodeRead(ReadAll(stream)),
     "paragraph" => stream => Egami.Fuzz.ParagraphFuzzTarget.Run(ReadAll(stream), ParagraphFaces(), DrawParagraph),
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, cog, httprange, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, cog, httprange, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, dfont, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
 };
 
 static EgamiContext Context()

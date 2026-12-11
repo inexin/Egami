@@ -142,6 +142,13 @@ changes that break code come only in a new major version.
   subset for `SubsetOptions.Characters` looks up only those characters. Format 4 uses the glyph array where that is smaller,
   and is left out (format 12 or 13 alone) when it cannot fit in 64 KB, where it was written damaged before. The characters a
   subset keeps are unchanged.
+- Macintosh fonts. `Typeface.FromFile`, `FromStream`, `FromMemory`, `FontLoader.Probe` and `FontLoader.LoadAll` read .dfont files
+  and the resource fork of a font suitcase (bytes you pass in, not an HFS fork): each 'sfnt' resource is a face, in the order
+  the resource map lists them, picked with `index`, and shares the fork's memory. `FontLoader.Probe` says
+  `FontFileKind.ResourceFork` (new), which `Typeface.Container` reports for such a face. `FontCollection.AddFile` and
+  `AddDirectory` index .dfont files by extension. Faces that hold only Apple's bitmaps (`bhed`, `bloc` and `bdat`, which have
+  the layout of `head`, `EBLC` and `EBDT`) load without a missing-table diagnostic and read through the embedded-bitmap path.
+  Bitmap fonts (FONT, NFNT) and QuickDraw are not read.
 
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 
