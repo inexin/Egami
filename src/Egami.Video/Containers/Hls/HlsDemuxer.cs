@@ -267,6 +267,17 @@ internal sealed class HlsDemuxer : IDemuxer
             throw new NotSupportedException("A live HLS playlist cannot seek.");
         }
 
+        if (Tracks.Count == 0)
+        {
+            // Every segment was missing: there is nothing to seek in.
+            if (trackNumber is { } none)
+            {
+                throw new ArgumentOutOfRangeException(nameof(trackNumber), none, "There is no such track.");
+            }
+
+            return;
+        }
+
         TrackInfo? track = trackNumber is { } n
             ? Tracks.FirstOrDefault(t => t.Number == n) ?? throw new ArgumentOutOfRangeException(nameof(trackNumber), n, "There is no such track.")
             : Tracks.FirstOrDefault(t => t.Kind == TrackKind.Video) ?? Tracks[0];

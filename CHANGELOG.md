@@ -114,6 +114,8 @@ changes that break code come only in a new major version.
   container in a file or memory stream is opened on the thread pool; in any other stream its headers are read asynchronously).
   Each call's token cancels its pending request or wait at once, and the next read fetches the cancelled segment again. The
   packets are those of the synchronous calls, which are unchanged.
+- Fixed: `Seek` on an HLS playlist none of whose segments gave a track threw `ArgumentOutOfRangeException`; it now does
+  nothing.
 - Fixed: an MP4 or QuickTime file whose Vorbis track gives no sample rate threw `ArgumentOutOfRangeException` from
   `ReadPacket`; its packets keep the durations the file gives.
 - Fixed: the MP4 and QuickTime writers took a video or audio codec on a plain `TrackInfo` and threw
