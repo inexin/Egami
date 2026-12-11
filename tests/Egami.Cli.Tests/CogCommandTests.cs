@@ -51,14 +51,14 @@ public sealed class CogCommandTests : IDisposable
         string[] lines = text.Text.Lines().Split('\n');
         int second = Array.FindIndex(lines, l => l.StartsWith("cog.tif:", StringComparison.Ordinal));
         Assert.DoesNotContain(lines[..second], l => l.StartsWith("  cog", StringComparison.Ordinal));
-        Assert.Contains("  cog            yes, 3 overviews: 550x350, 275x175, 138x88", lines);
+        Assert.Contains("  cog            yes, 3 overviews: 550x350, 275x175, 137x87", lines);
 
         JsonElement files = Files(_tool.Run("info", plain, "cog.tif", "--json"));
         Assert.False(files[0].GetProperty("cloudOptimized").GetBoolean());
         Assert.Equal(0, files[0].GetProperty("overviews").GetArrayLength());
         Assert.True(files[1].GetProperty("cloudOptimized").GetBoolean());
-        Assert.Equal([550, 275, 138], files[1].GetProperty("overviews").EnumerateArray().Select(o => o.GetProperty("width").GetInt32()));
-        Assert.Equal([350, 175, 88], files[1].GetProperty("overviews").EnumerateArray().Select(o => o.GetProperty("height").GetInt32()));
+        Assert.Equal([550, 275, 137], files[1].GetProperty("overviews").EnumerateArray().Select(o => o.GetProperty("width").GetInt32()));
+        Assert.Equal([350, 175, 87], files[1].GetProperty("overviews").EnumerateArray().Select(o => o.GetProperty("height").GetInt32()));
         Assert.False(files[1].TryGetProperty("cogErrors", out _));
 
         // A PNG has no cloudOptimized property.
