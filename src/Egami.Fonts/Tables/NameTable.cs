@@ -1,5 +1,6 @@
 using System.Text;
 
+using Egami.Fonts.Mac;
 using Egami.Fonts.Parsing;
 
 namespace Egami.Fonts.Tables;
@@ -70,7 +71,7 @@ internal sealed class NameTable
                 continue;
             }
 
-            string? value = Decode(platform, encoding, data.Slice(storage + stringOffset, length));
+            string? value = Decode(platform, encoding, language, data.Slice(storage + stringOffset, length));
             if (value is not null)
             {
                 records.Add(new FontNameRecord(nameId, platform, encoding, language, value));
@@ -81,17 +82,21 @@ internal sealed class NameTable
         return new NameTable([.. records]);
     }
 
-    /// <summary>Decodes one name string: UTF-16BE for the Unicode and Windows platforms, Mac Roman for Mac Roman; others are skipped.</summary>
-    private static string? Decode(int platform, int encoding, ReadOnlySpan<byte> bytes)
+    /// <summary>
+    /// Decodes one name string: UTF-16BE for the Unicode and Windows platforms, and for the Macintosh platform the Mac OS encoding of
+    /// its script and language (Roman, Japanese, Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European and the
+    /// Roman and Cyrillic variants); a Macintosh script without a table, and the other platforms, are skipped.
+    /// </summary>
+    private static string? Decode(int platform, int encoding, int language, ReadOnlySpan<byte> bytes)
     {
         if (platform == 0 || (platform == 3 && encoding is 0 or 1 or 10))
         {
             return Encoding.BigEndianUnicode.GetString(bytes[..(bytes.Length & ~1)]);
         }
 
-        if (platform == 1 && encoding == 0)
+        if (platform == 1)
         {
-            return MacRoman.Decode(bytes);
+            return MacScripts.Encoding(encoding, language) is MacEncoding mac ? MacCodeTable.For(mac).Decode(bytes) : null;
         }
 
         return null;

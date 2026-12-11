@@ -19,6 +19,9 @@ face count and `FontOutlines`) from the header, and `FontLoader.LoadAll` loads e
 - Loading is lenient: a missing or damaged name, OS/2, hhea, hmtx, post or cmap table gets a documented default and a
   `Font.MissingTable` or `Font.BadTable` diagnostic, and a broken glyph draws empty with `Font.BadGlyph`. Only a font with no
   readable glyph data throws `CorruptDataException`. `FontLoadOptions.Strict` throws on the first problem instead.
+- Names and character maps of Macintosh fonts read in their script: a Mac name record decodes as Roman, Japanese, Chinese, Korean, Arabic,
+  Hebrew, Greek, Cyrillic, Thai or Central European text (and the Roman and Cyrillic language variants), and a font whose cmap has only
+  Macintosh subtables maps Unicode through that script's one- and two-byte codes.
 - A WOFF or WOFF2 file is unwrapped once into an ordinary font in new memory (zlib, and Brotli through .NET's own decoder, with
   WOFF2's glyf, loca and hmtx transforms); the compressed bytes are not kept. `Container` says where a face came from, and
   `GetWoffMetadata` and `GetWoffPrivateData` return the file's own blocks. Every decoded table equals the reference decoders'.
