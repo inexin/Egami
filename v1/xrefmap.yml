@@ -8975,6 +8975,140 @@ references:
   isSpec: "True"
   fullName: Egami.Colors.YCbCrColor.Y
   nameWithType: YCbCrColor.Y
+- uid: Egami.Compression
+  name: Egami.Compression
+  href: api/Egami.Compression.html
+  commentId: N:Egami.Compression
+  fullName: Egami.Compression
+  nameWithType: Egami.Compression
+- uid: Egami.Compression.DeflateCompressor
+  name: DeflateCompressor
+  href: api/Egami.Compression.DeflateCompressor.html
+  commentId: T:Egami.Compression.DeflateCompressor
+  fullName: Egami.Compression.DeflateCompressor
+  nameWithType: DeflateCompressor
+- uid: Egami.Compression.DeflateCompressor.#ctor(System.Int32)
+  name: DeflateCompressor(int)
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor__ctor_System_Int32_
+  commentId: M:Egami.Compression.DeflateCompressor.#ctor(System.Int32)
+  name.vb: New(Integer)
+  fullName: Egami.Compression.DeflateCompressor.DeflateCompressor(int)
+  fullName.vb: Egami.Compression.DeflateCompressor.New(Integer)
+  nameWithType: DeflateCompressor.DeflateCompressor(int)
+  nameWithType.vb: DeflateCompressor.New(Integer)
+- uid: Egami.Compression.DeflateCompressor.#ctor*
+  name: DeflateCompressor
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor__ctor_
+  commentId: Overload:Egami.Compression.DeflateCompressor.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Compression.DeflateCompressor.DeflateCompressor
+  fullName.vb: Egami.Compression.DeflateCompressor.New
+  nameWithType: DeflateCompressor.DeflateCompressor
+  nameWithType.vb: DeflateCompressor.New
+- uid: Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},Egami.Compression.DeflateFormat)
+  name: Compress(ReadOnlySpan<byte>, Span<byte>, DeflateFormat)
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_Compress_System_ReadOnlySpan_System_Byte__System_Span_System_Byte__Egami_Compression_DeflateFormat_
+  commentId: M:Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},Egami.Compression.DeflateFormat)
+  name.vb: Compress(ReadOnlySpan(Of Byte), Span(Of Byte), DeflateFormat)
+  fullName: Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan<byte>, System.Span<byte>, Egami.Compression.DeflateFormat)
+  fullName.vb: Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan(Of Byte), System.Span(Of Byte), Egami.Compression.DeflateFormat)
+  nameWithType: DeflateCompressor.Compress(ReadOnlySpan<byte>, Span<byte>, DeflateFormat)
+  nameWithType.vb: DeflateCompressor.Compress(ReadOnlySpan(Of Byte), Span(Of Byte), DeflateFormat)
+- uid: Egami.Compression.DeflateCompressor.Compress*
+  name: Compress
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_Compress_
+  commentId: Overload:Egami.Compression.DeflateCompressor.Compress
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateCompressor.Compress
+  nameWithType: DeflateCompressor.Compress
+- uid: Egami.Compression.DeflateCompressor.DefaultLevel
+  name: DefaultLevel
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_DefaultLevel
+  commentId: F:Egami.Compression.DeflateCompressor.DefaultLevel
+  fullName: Egami.Compression.DeflateCompressor.DefaultLevel
+  nameWithType: DeflateCompressor.DefaultLevel
+- uid: Egami.Compression.DeflateCompressor.GetMaxCompressedLength(System.Int32,Egami.Compression.DeflateFormat)
+  name: GetMaxCompressedLength(int, DeflateFormat)
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_GetMaxCompressedLength_System_Int32_Egami_Compression_DeflateFormat_
+  commentId: M:Egami.Compression.DeflateCompressor.GetMaxCompressedLength(System.Int32,Egami.Compression.DeflateFormat)
+  name.vb: GetMaxCompressedLength(Integer, DeflateFormat)
+  fullName: Egami.Compression.DeflateCompressor.GetMaxCompressedLength(int, Egami.Compression.DeflateFormat)
+  fullName.vb: Egami.Compression.DeflateCompressor.GetMaxCompressedLength(Integer, Egami.Compression.DeflateFormat)
+  nameWithType: DeflateCompressor.GetMaxCompressedLength(int, DeflateFormat)
+  nameWithType.vb: DeflateCompressor.GetMaxCompressedLength(Integer, DeflateFormat)
+- uid: Egami.Compression.DeflateCompressor.GetMaxCompressedLength*
+  name: GetMaxCompressedLength
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_GetMaxCompressedLength_
+  commentId: Overload:Egami.Compression.DeflateCompressor.GetMaxCompressedLength
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateCompressor.GetMaxCompressedLength
+  nameWithType: DeflateCompressor.GetMaxCompressedLength
+- uid: Egami.Compression.DeflateCompressor.Level
+  name: Level
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_Level
+  commentId: P:Egami.Compression.DeflateCompressor.Level
+  fullName: Egami.Compression.DeflateCompressor.Level
+  nameWithType: DeflateCompressor.Level
+- uid: Egami.Compression.DeflateCompressor.Level*
+  name: Level
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_Level_
+  commentId: Overload:Egami.Compression.DeflateCompressor.Level
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateCompressor.Level
+  nameWithType: DeflateCompressor.Level
+- uid: Egami.Compression.DeflateCompressor.MaxLevel
+  name: MaxLevel
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_MaxLevel
+  commentId: F:Egami.Compression.DeflateCompressor.MaxLevel
+  fullName: Egami.Compression.DeflateCompressor.MaxLevel
+  nameWithType: DeflateCompressor.MaxLevel
+- uid: Egami.Compression.DeflateCompressor.MinLevel
+  name: MinLevel
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_MinLevel
+  commentId: F:Egami.Compression.DeflateCompressor.MinLevel
+  fullName: Egami.Compression.DeflateCompressor.MinLevel
+  nameWithType: DeflateCompressor.MinLevel
+- uid: Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,Egami.Compression.DeflateFormat)
+  name: TryCompress(ReadOnlySpan<byte>, Span<byte>, out int, DeflateFormat)
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_TryCompress_System_ReadOnlySpan_System_Byte__System_Span_System_Byte__System_Int32__Egami_Compression_DeflateFormat_
+  commentId: M:Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,Egami.Compression.DeflateFormat)
+  name.vb: TryCompress(ReadOnlySpan(Of Byte), Span(Of Byte), Integer, DeflateFormat)
+  fullName: Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan<byte>, System.Span<byte>, out int, Egami.Compression.DeflateFormat)
+  fullName.vb: Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan(Of Byte), System.Span(Of Byte), Integer, Egami.Compression.DeflateFormat)
+  nameWithType: DeflateCompressor.TryCompress(ReadOnlySpan<byte>, Span<byte>, out int, DeflateFormat)
+  nameWithType.vb: DeflateCompressor.TryCompress(ReadOnlySpan(Of Byte), Span(Of Byte), Integer, DeflateFormat)
+- uid: Egami.Compression.DeflateCompressor.TryCompress*
+  name: TryCompress
+  href: api/Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_TryCompress_
+  commentId: Overload:Egami.Compression.DeflateCompressor.TryCompress
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateCompressor.TryCompress
+  nameWithType: DeflateCompressor.TryCompress
+- uid: Egami.Compression.DeflateFormat
+  name: DeflateFormat
+  href: api/Egami.Compression.DeflateFormat.html
+  commentId: T:Egami.Compression.DeflateFormat
+  fullName: Egami.Compression.DeflateFormat
+  nameWithType: DeflateFormat
+- uid: Egami.Compression.DeflateFormat.Gzip
+  name: Gzip
+  href: api/Egami.Compression.DeflateFormat.html#Egami_Compression_DeflateFormat_Gzip
+  commentId: F:Egami.Compression.DeflateFormat.Gzip
+  fullName: Egami.Compression.DeflateFormat.Gzip
+  nameWithType: DeflateFormat.Gzip
+- uid: Egami.Compression.DeflateFormat.Raw
+  name: Raw
+  href: api/Egami.Compression.DeflateFormat.html#Egami_Compression_DeflateFormat_Raw
+  commentId: F:Egami.Compression.DeflateFormat.Raw
+  fullName: Egami.Compression.DeflateFormat.Raw
+  nameWithType: DeflateFormat.Raw
+- uid: Egami.Compression.DeflateFormat.ZLib
+  name: ZLib
+  href: api/Egami.Compression.DeflateFormat.html#Egami_Compression_DeflateFormat_ZLib
+  commentId: F:Egami.Compression.DeflateFormat.ZLib
+  fullName: Egami.Compression.DeflateFormat.ZLib
+  nameWithType: DeflateFormat.ZLib
 - uid: Egami.CorruptDataException
   name: CorruptDataException
   href: api/Egami.CorruptDataException.html

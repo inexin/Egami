@@ -119,6 +119,9 @@ embedded-bitmap path as <code>EBLC</code> and <code>EBDT</code>. FONT and NFNT b
 <li>Loading is lenient: a missing or damaged name, OS/2, hhea, hmtx, post or cmap table gets a documented default and a
 <code>Font.MissingTable</code> or <code>Font.BadTable</code> diagnostic, and a broken glyph draws empty with <code>Font.BadGlyph</code>. Only a font with no
 readable glyph data throws <code>CorruptDataException</code>. <code>FontLoadOptions.Strict</code> throws on the first problem instead.</li>
+<li>Names and character maps of Macintosh fonts read in their script: a Mac name record decodes as Roman, Japanese, Chinese, Korean, Arabic,
+Hebrew, Greek, Cyrillic, Thai or Central European text (and the Roman and Cyrillic language variants), and a font whose cmap has only
+Macintosh subtables maps Unicode through that script's one- and two-byte codes.</li>
 <li>A WOFF or WOFF2 file is unwrapped once into an ordinary font in new memory (zlib, and Brotli through .NET's own decoder, with
 WOFF2's glyf, loca and hmtx transforms); the compressed bytes are not kept. <code>Container</code> says where a face came from, and
 <code>GetWoffMetadata</code> and <code>GetWoffPrivateData</code> return the file's own blocks. Every decoded table equals the reference decoders'.</li>

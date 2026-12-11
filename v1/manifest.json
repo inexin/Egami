@@ -1505,6 +1505,48 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Compression.DeflateCompressor.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Compression.DeflateCompressor.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Compression.DeflateCompressor",
+      "Summary": "<p sourcefile=\"api/Egami.Compression.DeflateCompressor.yml\" sourcestartlinenumber=\"1\">Compresses data with Deflate (RFC 1951), raw or framed as zlib (RFC 1950) or gzip (RFC 1952), in managed code. The output\nis byte for byte what libdeflate 1.27 writes at the same level.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Compression.DeflateFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Compression.DeflateFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Compression.DeflateFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Compression.DeflateFormat.yml\" sourcestartlinenumber=\"1\">The container a <xref href=\"Egami.Compression.DeflateCompressor\" data-throw-if-not-resolved=\"false\"></xref> wraps its DEFLATE stream in.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Compression.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Compression.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Compression",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.CorruptDataException.yml",
       "output": {
         ".html": {
@@ -23706,6 +23748,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/compositing.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/compression.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/compression.html"
         }
       },
       "version": ""

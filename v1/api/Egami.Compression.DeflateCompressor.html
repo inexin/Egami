@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class DeflateCompressor | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class DeflateCompressor | Egami ">
+      
+      <meta name="description" content="Compresses data with Deflate (RFC 1951), raw or framed as zlib (RFC 1950) or gzip (RFC 1952), in managed code. The output is byte for byte what libdeflate 1.27 writes at the same level.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Compression_DeflateCompressor.md&amp;value=---%0Auid%3A%20Egami.Compression.DeflateCompressor%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Compression.DeflateCompressor">
+
+
+
+  <h1 id="Egami_Compression_DeflateCompressor" data-uid="Egami.Compression.DeflateCompressor" class="text-break">
+Class DeflateCompressor  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.RunLength.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Compression.html">Compression</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Compresses data with Deflate (RFC 1951), raw or framed as zlib (RFC 1950) or gzip (RFC 1952), in managed code. The output
+is byte for byte what libdeflate 1.27 writes at the same level.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class DeflateCompressor</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">DeflateCompressor</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Compression_DeflateCompressor_examples">Examples</h2>
+  <pre><code class="lang-csharp">// One compressor per thread, reused for every input: level 9 here, zlib framing as PNG and TIFF use.
+var compressor = new DeflateCompressor(9);
+byte[] packed = new byte[DeflateCompressor.GetMaxCompressedLength(data.Length, DeflateFormat.ZLib)];
+int size = compressor.Compress(data, packed, DeflateFormat.ZLib);
+
+// Any zlib decoder reads it back.
+using var decoder = new ZLibStream(new MemoryStream(packed, 0, size), CompressionMode.Decompress);</code></pre>
+
+
+  <h2 id="Egami_Compression_DeflateCompressor_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+Levels run from 0 (stored blocks only) to 12. Level 1 is the fastest that compresses; levels 2-4 use a greedy parser,
+5-9 a lazy one and 10-12 a near-optimal parser that is several times slower again for a few percent smaller output. The
+default, 6, is a good balance.
+</p>
+<p>
+A compressor keeps its tables (about 0.2 MB at level 1, 0.7 to 0.9 MB at levels 2-9, 9 MB at 10-12) and can be reused
+for any number of inputs, so a warm call allocates nothing. It is not thread-safe: give each thread its own.
+</p>
+<p>The whole input is compressed in one call; the destination must have room for the whole output.</p>
+</div>
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Egami_Compression_DeflateCompressor__ctor_" data-uid="Egami.Compression.DeflateCompressor.#ctor*"></a>
+
+  <h3 id="Egami_Compression_DeflateCompressor__ctor_System_Int32_" data-uid="Egami.Compression.DeflateCompressor.#ctor(System.Int32)">
+  DeflateCompressor(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a compressor at a level from 0 to 12.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public DeflateCompressor(int level = 6)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>level</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The compression level: 0 stores, 1 is fastest, 12 is smallest. 6 is the default.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">level</code> is below 0 or above 12.</p>
+</dd>
+  </dl>
+
+
+
+  <h2 class="section" id="fields">Fields
+</h2>
+
+
+
+  <h3 id="Egami_Compression_DeflateCompressor_DefaultLevel" data-uid="Egami.Compression.DeflateCompressor.DefaultLevel">
+  DefaultLevel
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The default level, as libdeflate's and zlib's.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public const int DefaultLevel = 6</code></pre>
+  </div>
+
+
+
+
+  <h4 class="section">Field Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+  <h3 id="Egami_Compression_DeflateCompressor_MaxLevel" data-uid="Egami.Compression.DeflateCompressor.MaxLevel">
+  MaxLevel
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The highest level: the near-optimal parser at its most thorough.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public const int MaxLevel = 12</code></pre>
+  </div>
+
+
+
+
+  <h4 class="section">Field Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+  <h3 id="Egami_Compression_DeflateCompressor_MinLevel" data-uid="Egami.Compression.DeflateCompressor.MinLevel">
+  MinLevel
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The lowest level: stored (uncompressed) blocks only.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public const int MinLevel = 0</code></pre>
+  </div>
+
+
+
+
+  <h4 class="section">Field Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Compression_DeflateCompressor_Level_" data-uid="Egami.Compression.DeflateCompressor.Level*"></a>
+
+  <h3 id="Egami_Compression_DeflateCompressor_Level" data-uid="Egami.Compression.DeflateCompressor.Level">
+  Level
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L262"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The compression level this compressor was created with.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Level { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Compression_DeflateCompressor_Compress_" data-uid="Egami.Compression.DeflateCompressor.Compress*"></a>
+
+  <h3 id="Egami_Compression_DeflateCompressor_Compress_System_ReadOnlySpan_System_Byte__System_Span_System_Byte__Egami_Compression_DeflateFormat_" data-uid="Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},Egami.Compression.DeflateFormat)">
+  Compress(ReadOnlySpan&lt;byte&gt;, Span&lt;byte&gt;, DeflateFormat)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L317"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Compresses <code class="paramref">source</code> into <code class="paramref">destination</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Compress(ReadOnlySpan&lt;byte&gt; source, Span&lt;byte&gt; destination, DeflateFormat format = DeflateFormat.ZLib)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The data to compress.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.span-1">Span</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>Where the output goes; <a class="xref" href="Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_GetMaxCompressedLength_System_Int32_Egami_Compression_DeflateFormat_">GetMaxCompressedLength(int, DeflateFormat)</a> gives the room that is always enough.</p>
+</dd>
+    <dt><code>format</code> <a class="xref" href="Egami.Compression.DeflateFormat.html">DeflateFormat</a></dt>
+    <dd><p>The framing: raw Deflate, zlib (the default, as PNG and TIFF use) or gzip.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of bytes written.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">destination</code> is too small for the output.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">format</code> is not a <a class="xref" href="Egami.Compression.DeflateFormat.html">DeflateFormat</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Compression_DeflateCompressor_GetMaxCompressedLength_" data-uid="Egami.Compression.DeflateCompressor.GetMaxCompressedLength*"></a>
+
+  <h3 id="Egami_Compression_DeflateCompressor_GetMaxCompressedLength_System_Int32_Egami_Compression_DeflateFormat_" data-uid="Egami.Compression.DeflateCompressor.GetMaxCompressedLength(System.Int32,Egami.Compression.DeflateFormat)">
+  GetMaxCompressedLength(int, DeflateFormat)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L284"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the most bytes <a class="xref" href="Egami.Compression.DeflateCompressor.html#Egami_Compression_DeflateCompressor_Compress_System_ReadOnlySpan_System_Byte__System_Span_System_Byte__Egami_Compression_DeflateFormat_">Compress(ReadOnlySpan&lt;byte&gt;, Span&lt;byte&gt;, DeflateFormat)</a> can write for <code class="paramref">length</code> bytes of input in
+<code class="paramref">format</code>, at any level.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static int GetMaxCompressedLength(int length, DeflateFormat format = DeflateFormat.ZLib)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>length</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of bytes to compress.</p>
+</dd>
+    <dt><code>format</code> <a class="xref" href="Egami.Compression.DeflateFormat.html">DeflateFormat</a></dt>
+    <dd><p>The framing.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The room the output needs.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">length</code> is negative, the result does not fit an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>, or <code class="paramref">format</code> is
+not a <a class="xref" href="Egami.Compression.DeflateFormat.html">DeflateFormat</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Compression_DeflateCompressor_TryCompress_" data-uid="Egami.Compression.DeflateCompressor.TryCompress*"></a>
+
+  <h3 id="Egami_Compression_DeflateCompressor_TryCompress_System_ReadOnlySpan_System_Byte__System_Span_System_Byte__System_Int32__Egami_Compression_DeflateFormat_" data-uid="Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan{System.Byte},System.Span{System.Byte},System.Int32@,Egami.Compression.DeflateFormat)">
+  TryCompress(ReadOnlySpan&lt;byte&gt;, Span&lt;byte&gt;, out int, DeflateFormat)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.cs/#L334"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Compresses <code class="paramref">source</code> into <code class="paramref">destination</code> if the output fits.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryCompress(ReadOnlySpan&lt;byte&gt; source, Span&lt;byte&gt; destination, out int bytesWritten, DeflateFormat format = DeflateFormat.ZLib)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The data to compress.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.span-1">Span</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>Where the output goes.</p>
+</dd>
+    <dt><code>bytesWritten</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of bytes written, or 0 when the output does not fit.</p>
+</dd>
+    <dt><code>format</code> <a class="xref" href="Egami.Compression.DeflateFormat.html">DeflateFormat</a></dt>
+    <dd><p>The framing: raw Deflate, zlib (the default) or gzip.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> when the output fit in <code class="paramref">destination</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">format</code> is not a <a class="xref" href="Egami.Compression.DeflateFormat.html">DeflateFormat</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Compression/Deflate/DeflateCompressor.RunLength.cs/#L12" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
