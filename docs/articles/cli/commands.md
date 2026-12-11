@@ -40,7 +40,7 @@ Options:
   --version                            Show version information
 
 Commands:
-  info <inputs>                     Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.
+  info <inputs>                     Show what images are: format, size, frames, pixel layout, orientation, where a map image lies, whether a TIFF is cloud optimized and its overviews; with --all, their metadata. Pixels are not decoded.
   convert <inputs>                  Convert images to another format, or write them again with other settings.
   resize <inputs>                   Resize images: to a width, a height, a box, a percentage, filling or padding a box.
   thumbnail <inputs>                Make thumbnails for the web: turned upright, shrunk (never enlarged) to fit --size (256 by default), converted to sRGB, metadata left out.
@@ -70,7 +70,7 @@ Commands:
 
 ```text
 Description:
-  Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.
+  Show what images are: format, size, frames, pixel layout, orientation, where a map image lies, whether a TIFF is cloud optimized and its overviews; with --all, their metadata. Pixels are not decoded.
 
 Usage:
   egami info <inputs>... [options]
@@ -84,6 +84,7 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   -a, --all                            Also read the metadata: color profile, EXIF, XMP, IPTC, text, resolution.
   --json                               Write JSON (schema 1, see the command reference) instead of text.
+  --check-cog                          Check that each file is a Cloud Optimized GeoTIFF, as GDAL's validator does, and list every error and warning; exits with 1 when one is not.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -115,6 +116,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -154,6 +156,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -199,6 +202,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -245,6 +249,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -285,6 +290,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -328,6 +334,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -369,6 +376,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   -r, --recursive                      Take every image in folders given as inputs, at any depth.
@@ -663,6 +671,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   -r, --recursive                      Take every image in folders given as inputs, at any depth.
@@ -702,6 +711,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   -r, --recursive                      Take every image in folders given as inputs, at any depth.
@@ -742,6 +752,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   -r, --recursive                      Take every image in folders given as inputs, at any depth.
@@ -786,6 +797,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.
@@ -836,6 +848,7 @@ Options:
   --target-size <bytes>                Search the quality for the largest file not above this many bytes (AVIF).
   --qgain-map <0-100>                  Quality of the gain map from 0 to 100, as avifenc's --qgain-map (AVIF).
   --denoise <0-50>                     Take film grain out before coding and write it as AV1 film grain, 0 to 50 (AVIF).
+  --cog                                Write a Cloud Optimized GeoTIFF: tiled, with overviews, in GDAL's COG layout, for map servers and web maps (TIFF only; --set tiff.tile-size, tiff.overview-filter, tiff.overview-count and tiff.parallel-compression choose more).
   --strip                              Leave out metadata (EXIF, XMP, IPTC, text, resolution) but keep the color profile, so colors stay right.
   --set <fmt.key=value>                Any writer setting as fmt.key=value, such as png.compression-level=9; 'egami formats png' lists the keys.
   --auto-orient                        Turn the image upright from its EXIF orientation first.

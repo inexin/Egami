@@ -30,6 +30,9 @@ public sealed class RasterDecoder : IDisposable
     private EgamiInput? _incremental;
     private Stream? _feed;
     private byte[]? _feedBuffer;
+
+    /// <summary>Whether the decoder reads a remote file at offsets (an <see cref="IRangeSource"/>), its asynchronous reads on the thread pool.</summary>
+    private bool _remote;
     private RowSource? _source;
     private ReadPlan? _plan;
     private RowStage? _stage;
@@ -382,6 +385,19 @@ public sealed class RasterDecoder : IDisposable
             return Task.FromException<RasterDecoder>(new ArgumentNullException(nameof(stream)));
         }
 
+        if (stream is IRangeSource)
+        {
+            // A remote file opens as a seekable one does, reading only the header, on the thread pool; its reads run there too.
+            return Task.Run(
+                () =>
+                {
+                    RasterDecoder decoder = Open(stream, context, options);
+                    decoder._remote = true;
+                    return decoder;
+                },
+                cancellationToken);
+        }
+
         return OpenAsyncCore(stream, context, options, TraceSession.Start(Tracer.Decode, null, incremental: false), cancellationToken);
     }
 
@@ -423,6 +439,11 @@ public sealed class RasterDecoder : IDisposable
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         CheckFeed();
+        if (_remote)
+        {
+            return await Task.Run(() => ReadRows(band), cancellationToken).ConfigureAwait(false);
+        }
+
         while (true)
         {
             int rows = ReadRows(band);
@@ -451,6 +472,11 @@ public sealed class RasterDecoder : IDisposable
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         CheckFeed();
+        if (_remote)
+        {
+            return await Task.Run(() => ReadFrame(target), cancellationToken).ConfigureAwait(false);
+        }
+
         while (true)
         {
             FrameMetadata? frame = ReadFrame(target);
@@ -670,7 +696,7 @@ public sealed class RasterDecoder : IDisposable
     private void CheckFeed()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_feedBuffer is null)
+        if (_feedBuffer is null && !_remote)
         {
             throw new InvalidOperationException("Only a decoder from OpenAsync reads its stream asynchronously.");
         }

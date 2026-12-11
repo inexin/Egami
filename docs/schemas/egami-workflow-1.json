@@ -40,6 +40,7 @@
           "effort": { "type": "integer" },
           "bit-depth": { "type": "integer" },
           "strip": { "description": "Leave out metadata.", "type": "boolean" },
+          "cog": { "description": "Write a Cloud Optimized GeoTIFF (TIFF only): tiled, with overviews, in GDAL's COG layout.", "type": "boolean" },
           "set": {
             "description": "Writer settings as in --set: keys such as png.compression-level, values as text, numbers or true or false.",
             "type": "object",

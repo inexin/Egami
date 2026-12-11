@@ -34,7 +34,7 @@ Options:
   --version                            Show version information
 
 Commands:
-  info <inputs>                     Show what images are: format, size, frames, pixel layout, orientation, where a map image lies; with --all, their metadata. Pixels are not decoded.
+  info <inputs>                     Show what images are: format, size, frames, pixel layout, orientation, where a map image lies, whether a TIFF is cloud optimized and its overviews; with --all, their metadata. Pixels are not decoded.
   convert <inputs>                  Convert images to another format, or write them again with other settings.
   resize <inputs>                   Resize images: to a width, a height, a box, a percentage, filling or padding a box.
   thumbnail <inputs>                Make thumbnails for the web: turned upright, shrunk (never enlarged) to fit --size (256 by default), converted to sRGB, metadata left out.

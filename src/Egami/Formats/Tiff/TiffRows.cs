@@ -185,6 +185,11 @@ internal sealed class TiffRows<TNatural> : RowSource
         int last = (x + destination.Length - 1) / page.UnitWidth;
         if (_whole is null)
         {
+            if (page.File.Source.Remote)
+            {
+                Prefetch(band, first, last);
+            }
+
             for (int col = first; col <= last; col++)
             {
                 if (!_done[col])
@@ -294,6 +299,43 @@ internal sealed class TiffRows<TNatural> : RowSource
 
             MemoryMarshal.AsBytes(_whole.Row(y)[..width]).CopyTo(target.Slice(r * _stride));
         }
+    }
+
+    /// <summary>
+    /// Asks a remote stream for the units of a band's columns <paramref name="first"/> to <paramref name="last"/> not yet
+    /// decoded, every plane, before they are read one by one, so one request fetches a row of tiles.
+    /// </summary>
+    private void Prefetch(int band, int first, int last)
+    {
+        TiffPage page = _page;
+        long perPlane = (long)page.Across * page.Down;
+        int wanted = 0;
+        for (int col = first; col <= last; col++)
+        {
+            wanted += _done[col] ? 0 : page.Planes;
+        }
+
+        if (wanted < 2)
+        {
+            return;
+        }
+
+        (long Offset, long Length)[] ranges = new (long, long)[wanted];
+        int n = 0;
+        for (int col = first; col <= last; col++)
+        {
+            if (_done[col])
+            {
+                continue;
+            }
+
+            for (int p = 0; p < page.Planes; p++)
+            {
+                ranges[n++] = page.Unit(((long)band * page.Across) + col + (p * perPlane));
+            }
+        }
+
+        page.File.Source.Prefetch(ranges);
     }
 
     /// <summary>Decodes one strip (column 0) or tile column of a band, every plane: raw samples, or natural pixels into the band.</summary>

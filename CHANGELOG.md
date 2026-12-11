@@ -27,6 +27,12 @@ changes that break code come only in a new major version.
   2 × 2; edge tiles are padded with zeros; every overview IFD carries GDAL_NODATA; and an overview pixel whose own 2 × 2 is all
   no-data is no-data. LZW COGs come out the size of GDAL's, and the layout gate's 9 misses pass. A reduced read
   (`MinimumSize`) uses overviews sized either way. Plain TIFFs are written as before.
+- Egami: `HttpRangeStream` (Egami.Streaming), a read-only, seekable stream over a file on a web server, read with HTTP range
+  requests through System.Net.Http and an optional `HttpClient`. `Raster.Load`, `Raster.Probe`, their asynchronous forms and
+  `RasterDecoder` read only what they need from it: a probe of a COG takes one request, a 512 × 512 window two or three (the
+  header, then one per row of tiles, a row's tiles joined), and asynchronous loads read it on the thread pool instead of reading
+  the whole stream first. A server that ignores Range is read whole up to 16 MB, else `NotSupportedException`; a file changed on
+  the server (its ETag) is an `IOException`. `CloudOptimizedCheck.Overviews` gives the overview sizes.
 
 - Egami: JBIG2 writing. `Jbig2Encoder` codes bilevel pages losslessly with the MQ arithmetic coder: `Encode(rows, width,
   height)` as one generic region (template 0, typical prediction), 30 to 45 % smaller than CCITT Group 4 on scanned text;
@@ -45,6 +51,16 @@ changes that break code come only in a new major version.
   and, a little, the distance to the target; each larger level weighs them against the fill one level up; and that smallest level
   is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
   wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
+
+## Egami.Cli 1.7.0 (unreleased)
+
+- `egami convert --cog` writes a Cloud Optimized GeoTIFF, as do the other commands that write, the `save` step (`--cog`, `"cog":
+  true` in a workflow file) and `egami mcp`'s tools (`cog`); `--set tiff.tile-size`, `tiff.overview-filter`,
+  `tiff.overview-count` and `tiff.parallel-compression` choose more. `--cog` with an output that is not TIFF is a usage error.
+- `egami info` says whether a TIFF is cloud optimized and lists its overview sizes (a `cog` line, and `cloudOptimized` and
+  `overviews` in `--json`), and `egami info --check-cog` checks each file's COG layout as GDAL's validator does, lists every
+  error and warning (`cogErrors`, `cogWarnings`), and exits with 1 when a file is not a COG; through MCP that is a result, not
+  a failed call.
 
 ## Egami.Video 1.5.0 (unreleased)
 

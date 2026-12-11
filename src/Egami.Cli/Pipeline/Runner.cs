@@ -128,6 +128,10 @@ internal static class Runner
             {
                 values[key] = value;
             }
+            else if (key == "cloud-optimized")
+            {
+                throw new UsageException($"--cog writes TIFF; the output here is {format.Name}. Give the output a .tif name or --format tiff.");
+            }
             else
             {
                 session.Warn($"{format.Name} has no '{key}' setting; --{key} is ignored.");

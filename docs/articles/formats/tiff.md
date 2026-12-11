@@ -234,9 +234,39 @@ Reading a COG needs nothing special: `ReaderOptions.MinimumSize` picks the overv
 down, so GDAL's COGs and older Egami ones alike; a level a pixel short of the reduced size repeats its last column and row) and `ReaderOptions.Region`
 reads only the tiles it touches. `TiffDetails.IsCloudOptimized` says whether a loaded file declared itself a COG and its IFDs
 bear that out, and `TiffImage.CheckCloudOptimized` checks a file's whole layout, every tile's leader and trailer included, as
-GDAL's validate_cloud_optimized_geotiff.py does: `CloudOptimizedCheck` lists the errors and warnings.
+GDAL's validate_cloud_optimized_geotiff.py does: `CloudOptimizedCheck` lists the errors and warnings and the sizes of the
+overviews.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-cog)]
+
+#### Reading a COG over HTTP
+
+`HttpRangeStream` (in `Egami.Streaming`) is a read-only, seekable stream over a file on a web server, read with HTTP range
+requests through `System.Net.Http`; give it an `HttpClient` of your own for headers, a proxy or timeouts. `Raster.Load`,
+`Raster.Probe`, their asynchronous forms and `RasterDecoder` read only the bytes they need from it, so a window or an overview
+of a large COG comes in a few requests:
+
+| Read | Requests | Bytes |
+| --- | --- | --- |
+| `Raster.Probe` | 1 | 64 KB |
+| a 512 × 512 `Region` on tile boundaries | 2 | 64 KB and the one tile |
+| a 512 × 512 `Region` across four tiles | 3 | 64 KB and two rows of two tiles |
+| `MinimumSize` that picks a small overview | 1 or 2 | 64 KB, and its tiles when they lie past it |
+| `MinimumSize` that picks an overview of n rows of tiles | n + 1 | 64 KB and the overview's tiles |
+
+Measured on a 20000 × 20000 RGB COG with Deflate (517 MB, 512-pixel tiles). The first request asks for 64 KB, what Egami reads
+first to tell a file's format: a COG's header, IFDs and tile arrays fit in it up to a few thousand tiles, and the smallest
+overviews often do too; the response's Content-Range gives the file's length. A load asks for all the tiles of a row of tiles
+it needs at once (tiles less than 64 KB apart join), one request per row of tiles; every other read that misses the cache asks
+for at least 16 KB, and a read from start to end (a PNG, say) doubles its requests up to 4 MB. Up to 64 MB of fetched bytes stay
+cached. A server that answers a range request with the whole file is read whole up to 16 MB, else the stream throws
+`NotSupportedException`; a file whose strong ETag changes while it is read gives an `IOException`. `RequestCount` and
+`BytesReceived` say what a read cost.
+
+A COG of more than 268 million pixels, such as 20000 × 20000, breaks the default `SafetyLimits.MaxPixels` even when only a
+window is read, since the limit is checked on the image's size: raise `MaxPixels` in the context for such files.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-remote-window)]
 
 ### What operations do to the placement
 
