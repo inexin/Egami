@@ -371,6 +371,31 @@ public class TiffCogTests
         Assert.Equal(Save(source, Cog), Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, ParallelCompression = true }));
     }
 
+    [Fact]
+    public void ParallelOverviewsAreTheSameWithNoDataAndAlpha()
+    {
+        using Raster<GrayF32> dem = Pattern(611, 397, (x, y) => new GrayF32(Hole(x, y) ? -9999f : Valley(x, y)));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(0, 0, 1, -1), GeoCrs.FromEpsg(4326));
+        dem.Metadata.GeoReference.NoData = -9999;
+        TiffWriterOptions serial = new() { CloudOptimized = true, TileSize = 32 };
+        TiffWriterOptions parallel = new() { CloudOptimized = true, TileSize = 32, ParallelCompression = true };
+        Assert.Equal(Save(dem, serial), Save(dem, parallel));
+        using Raster<GrayF32> twoThreads = Raster.Create<GrayF32>(dem.Width, dem.Height, EgamiContext.Default with { MaxParallelism = 2 });
+        for (int y = 0; y < dem.Height; y++)
+        {
+            dem.Row(y).CopyTo(twoThreads.Row(y));
+        }
+
+        twoThreads.Metadata.GeoReference = dem.Metadata.GeoReference.Copy();
+        Assert.Equal(Save(dem, serial), Save(twoThreads, parallel));
+
+        using Raster<Rgba16> rgba = Pattern(533, 301, (x, y) => new Rgba16((ushort)(x * 97), (ushort)(y * 211), (ushort)(x * y), (ushort)(Hole(x, y) ? 0 : 40000 + x)));
+        Assert.Equal(Save(rgba, serial), Save(rgba, parallel));
+        rgba.Metadata.GeoReference = dem.Metadata.GeoReference.Copy();
+        rgba.Metadata.GeoReference!.NoData = 0;
+        Assert.Equal(Save(rgba, serial), Save(rgba, parallel));
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(false, false, true)]
@@ -498,6 +523,247 @@ public class TiffCogTests
         Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
         using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
         Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(loaded));
+    }
+
+    /// <summary>A DEM of a valley, 1000 to about 1400 m, with no-data in a corner, a band and a disc.</summary>
+    private static bool Hole(int x, int y) => (x < 70 && y < 90) || (y >= 200 && y < 230) || ((x - 220) * (x - 220)) + ((y - 120) * (y - 120)) < 30 * 30;
+
+    private static float Valley(int x, int y) => 1000f + (MathF.Abs(x - 150) * 2f) + (y * 0.5f);
+
+    /// <summary>Asserts that every overview sample is the no-data value or within the valid samples' range.</summary>
+    private static void AssertNoBleeding(IReadOnlyList<Raster> pages, Func<float, bool> isNoData, float low, float high)
+    {
+        Assert.True(pages.Count >= 3);
+        for (int p = 1; p < pages.Count; p++)
+        {
+            Raster page = pages[p];
+            int noData = 0;
+            for (int y = 0; y < page.Height; y++)
+            {
+                for (int x = 0; x < page.Width; x++)
+                {
+                    float v = Read(page, x, y);
+                    if (isNoData(v))
+                    {
+                        noData++;
+                        continue;
+                    }
+
+                    Assert.InRange(v, low, high);
+                }
+            }
+
+            Assert.InRange(noData, 1, (page.Width * page.Height) - 1);
+        }
+    }
+
+    private static float Read(Raster page, int x, int y) => page switch
+    {
+        Raster<GrayF32> f => f.Row(y)[x].L,
+        _ => throw new InvalidOperationException(),
+    };
+
+    [Fact]
+    public void NoDataEdgesDoNotBleedIntoTheOverviews()
+    {
+        using Raster<GrayF32> dem = Pattern(300, 260, (x, y) => new GrayF32(Hole(x, y) ? -9999f : Valley(x, y)));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(500000, 6600000, 10, -10), GeoCrs.FromEpsg(32633));
+        dem.Metadata.GeoReference.NoData = -9999;
+        byte[] file = Save(dem, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Compression = TiffCompression.Lzw, Predictor = TiffPredictor.FloatingPoint });
+        Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(file)).IsCloudOptimized);
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(TiffReference.Bytes(dem), TiffReference.Bytes(pages[0]));
+        AssertNoBleeding(pages, v => v == -9999f, 1000f, 1000f + 300f + 130f);
+
+        // Deep inside the corner hole the overview is no data; next to its edge it is the valley, not pulled toward -9999.
+        Raster<GrayF32> half = (Raster<GrayF32>)pages[1];
+        Assert.Equal(-9999f, half.Row(10)[10].L);
+        Assert.InRange(half.Row(10)[36].L, Valley(72, 20) - 4, Valley(72, 20) + 4);
+        Assert.InRange(half.Row(46)[10].L, Valley(20, 92) - 4, Valley(20, 92) + 4);
+
+        // Away from every hole the weighing is the plain one: the overview matches a save without no-data.
+        dem.Metadata.GeoReference.NoData = null;
+        using RasterList plain = Raster.LoadAll(Save(dem, Cog), options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.Equal(((Raster<GrayF32>)plain[1]).Row(64)[60].L, half.Row(64)[60].L, 0.01f);
+    }
+
+    [Fact]
+    public void IntegerNoDataStaysNoData()
+    {
+        using Raster<Gray16> dem = Pattern(300, 260, (x, y) => new Gray16(Hole(x, y) ? (ushort)0 : (ushort)Valley(x, y)));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(0, 0, 1, -1), GeoCrs.FromEpsg(4326));
+        dem.Metadata.GeoReference.NoData = 0;
+        byte[] file = Save(dem, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, Compression = TiffCompression.Deflate });
+        using RasterList pages = Raster.LoadAll<GrayF32>(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        AssertNoBleeding(pages, v => v == 0, 1000f / 65535, 1430f / 65535);
+
+        // Signed bands, as WriteBands stores them, with the most negative value as no-data.
+        Raster<GrayF32>[] bands = [.. Enumerable.Range(0, 2).Select(b => Pattern(300, 260, (x, y) => new GrayF32(Hole(x + b, y) ? short.MinValue : Valley(x, y) - 1200)))];
+        try
+        {
+            bands[0].Metadata.GeoReference = dem.Metadata.GeoReference.Copy();
+            bands[0].Metadata.GeoReference!.NoData = short.MinValue;
+            using MemoryStream stream = new();
+            TiffImage.WriteBands(stream, bands, TiffBandType.Int16, new TiffWriterOptions { CloudOptimized = true, TileSize = 64 });
+            Assert.True(TiffImage.CheckCloudOptimized(new MemoryStream(stream.ToArray())).IsCloudOptimized);
+            for (int b = 0; b < 2; b++)
+            {
+                Raster<GrayF32>[] levels = [.. Enumerable.Range(0, 3).Select(level =>
+                    TiffImage.ReadBand(new MemoryStream(stream.ToArray()), b, new TiffReaderOptions { IncludeReducedPages = true, Directory = (level, -1) }))];
+                try
+                {
+                    AssertNoBleeding(levels, v => v == short.MinValue, -200f, 230f);
+                }
+                finally
+                {
+                    Array.ForEach(levels, l => l.Dispose());
+                }
+            }
+        }
+        finally
+        {
+            foreach (Raster<GrayF32> band in bands)
+            {
+                band.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public void AllNoDataTilesStayNoData()
+    {
+        using Raster<GrayF32> dem = Pattern(260, 200, (x, y) => new GrayF32(x < 130 ? -32767f : 5f + (x * 0.01f)));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(0, 0, 1, -1), GeoCrs.FromEpsg(4326));
+        dem.Metadata.GeoReference.NoData = -32767;
+        using RasterList pages = Raster.LoadAll(Save(dem, Cog), options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<GrayF32> half = (Raster<GrayF32>)pages[1];
+        for (int y = 0; y < half.Height; y++)
+        {
+            Assert.All(half.Row(y)[..64].ToArray(), p => Assert.Equal(-32767f, p.L));
+            Assert.All(half.Row(y)[66..].ToArray(), p => Assert.InRange(p.L, 6.3f, 7.6f));
+        }
+
+        using Raster<GrayF32> empty = Pattern(200, 150, (_, _) => new GrayF32(-32767f));
+        empty.Metadata.GeoReference = dem.Metadata.GeoReference.Copy();
+        using RasterList none = Raster.LoadAll(Save(empty, Cog), options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.All(none.Skip(1), p => Assert.All(TiffReference.Bytes(p).Chunk(4), b => Assert.Equal(-32767f, BitConverter.ToSingle(b))));
+    }
+
+    [Fact]
+    public void NaNNoDataIsLeftOut()
+    {
+        using Raster<GrayF32> dem = Pattern(300, 260, (x, y) => new GrayF32(Hole(x, y) ? float.NaN : Valley(x, y)));
+        dem.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(0, 0, 1, -1), GeoCrs.FromEpsg(4326));
+        dem.Metadata.GeoReference.NoData = double.NaN;
+        byte[] file = Save(dem, Cog);
+        using RasterList pages = Raster.LoadAll(file, options: new TiffReaderOptions { IncludeReducedPages = true });
+        Assert.True(double.IsNaN(pages[0].Metadata.GeoReference!.NoData!.Value));
+        AssertNoBleeding(pages, float.IsNaN, 1000f, 1000f + 300f + 130f);
+
+        // NaN does not spread: next to the corner hole the overview is the valley.
+        Raster<GrayF32> half = (Raster<GrayF32>)pages[1];
+        Assert.True(float.IsNaN(half.Row(10)[10].L));
+        Assert.InRange(half.Row(10)[36].L, Valley(72, 20) - 4, Valley(72, 20) + 4);
+    }
+
+    [Fact]
+    public void AlphaStillWeighsTheColorsWithNoData()
+    {
+        using Raster<Rgba8> source = Pattern(200, 150, (x, y) => x < 100 ? new Rgba8(0, 0, 0, 255) : new Rgba8(200, 100, 50, (byte)(y < 75 ? 255 : 0)));
+        source.Metadata.GeoReference = GeoReference.FromTransform(new GeoTransform(0, 0, 1, -1), GeoCrs.FromEpsg(4326));
+        source.Metadata.GeoReference.NoData = 0;
+        using RasterList pages = Raster.LoadAll<Rgba8>(Save(source, Cog), options: new TiffReaderOptions { IncludeReducedPages = true });
+        Raster<Rgba8> half = (Raster<Rgba8>)pages[1];
+        Assert.Equal(new Rgba8(0, 0, 0, 255), half.Row(10)[10]);
+        Assert.Equal(new Rgba8(200, 100, 50, 255), half.Row(10)[80]);
+
+        // At the edge the black no-data colors weigh nothing, while alpha, never no-data, is weighed as before.
+        Assert.Equal(new Rgba8(200, 100, 50, 255), half.Row(10)[50]);
+        Assert.Equal(0, half.Row(60)[80].A);
+    }
+
+    [Fact]
+    public void SpilledTilesWriteTheSameFile()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-cog-spill").FullName;
+        try
+        {
+            using Raster<Rgb8> source = Rgb(300, 200);
+            byte[] memory = Save(source, Cog);
+            byte[] spilled = Save(source, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, SpillBytes = 1000, SpillDirectory = folder });
+            Assert.Equal(memory, spilled);
+            Assert.Empty(Directory.GetFiles(folder));
+
+            using MemoryStream forward = new();
+            source.Save(new ForwardOnly(forward), TiffFormat.Info, new TiffWriterOptions { CloudOptimized = true, TileSize = 64, SpillBytes = 0, SpillDirectory = folder, ParallelCompression = true });
+            Assert.Equal(memory, forward.ToArray());
+            Assert.Empty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task TheSpillFileGoesWhenASaveFailsOrIsLeft()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-cog-spill").FullName;
+        try
+        {
+            using Raster<Rgb8> source = Rgb(300, 200);
+            TiffWriterOptions options = new TiffWriterOptions { CloudOptimized = true, TileSize = 64, SpillBytes = 1000, SpillDirectory = folder };
+            Assert.Throws<IOException>(() => source.Save(new Failing(), TiffFormat.Info, options));
+            Assert.Empty(Directory.GetFiles(folder));
+
+            using (RasterEncoder<Rgb8> encoder = RasterEncoder.Create<Rgb8>(new MemoryStream(), TiffFormat.Info, 300, 200, options))
+            {
+                encoder.WriteRows(source, 200 - 1);
+                Assert.Single(Directory.GetFiles(folder));
+            }
+
+            Assert.Empty(Directory.GetFiles(folder));
+
+            using CancellationTokenSource cancel = new();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.SaveAsync(new CancelOnWrite(cancel), TiffFormat.Info, options, cancel.Token));
+            Assert.Empty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>A stream whose writes fail.</summary>
+    private sealed class Failing : MemoryStream
+    {
+        public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("full");
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new IOException("full");
+    }
+
+    /// <summary>A stream that cancels its save at the first write, once every tile is held.</summary>
+    private sealed class CancelOnWrite(CancellationTokenSource cancel) : MemoryStream
+    {
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            cancel.Cancel();
+            cancel.Token.ThrowIfCancellationRequested();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Write(buffer.Span);
+            return ValueTask.CompletedTask;
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            Write(buffer.AsSpan(offset, count));
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>A seekable stream over bytes that counts the bytes read from it.</summary>

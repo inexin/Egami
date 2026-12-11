@@ -100,4 +100,7 @@ and the centre, or `null`), `noData` (a number, or `"nan"`, `"inf"` or `"-inf"`)
 [!code-csharp[](../../../tests/Egami.DocSamples/MapImages.cs#map-cog)]
 
 The file has overviews and GDAL's COG layout, so a map server or a browser library reads any area at any zoom over HTTP; see
-[Cloud Optimized GeoTIFF](../formats/tiff.md#cloud-optimized-geotiff).
+[Cloud Optimized GeoTIFF](../formats/tiff.md#cloud-optimized-geotiff). An elevation model's no-data value stays out of its
+overviews: the edges of the valid area keep their heights at every zoom, and an area with no data stays no data. A large image's
+compressed tiles move to a temporary file past 256 MB, deleted when the save ends; `ParallelCompression` makes the overviews on
+several threads too.

@@ -211,8 +211,9 @@ public sealed class TiffWriterOptions : WriterOptions
     public bool AssociatedAlpha { get; init; }
 
     /// <summary>
-    /// Gets whether strips and tiles are compressed on up to <see cref="EgamiContext.MaxParallelism"/> threads. The file is the same
-    /// either way. Defaults to <see langword="false"/>.
+    /// Gets whether strips and tiles are compressed on up to <see cref="EgamiContext.MaxParallelism"/> threads, and a
+    /// <see cref="CloudOptimized"/> file's overviews filtered on them. The file is the same either way. Defaults to
+    /// <see langword="false"/>.
     /// </summary>
     public bool ParallelCompression { get; init; }
 
@@ -228,8 +229,11 @@ public sealed class TiffWriterOptions : WriterOptions
     /// A COG holds one image: saving more than one throws <see cref="ArgumentException"/>. The compression, predictor and quality
     /// options apply to the overviews too, which have the full image's pixel type and samples. The
     /// <see cref="Metadata.GeoReference"/> and the other metadata go in the full image's IFD only. Overviews are made as rows
-    /// arrive, each from the level above it, so Save, SaveAsync and streamed encodes all work; the compressed tiles are held in
-    /// memory until the image ends, since every offset in the file is known only then.
+    /// arrive, each from the level above it, so Save, SaveAsync and streamed encodes all work; the compressed tiles are held until
+    /// the image ends, since every offset in the file is known only then: in memory up to 256 MB, then in a temporary file in
+    /// <see cref="Path.GetTempPath"/>, deleted when the save ends, fails or is cancelled. The file written is the same either way.
+    /// With a <see cref="Metadata.GeoReference.NoData"/> value, samples equal to it (and NaN) weigh nothing in the overviews:
+    /// the valid samples' weights are renormalised, and an overview sample with no valid source sample is the no-data value.
     /// </para>
     /// <para>
     /// <see cref="TiffImage.CheckCloudOptimized(string)"/> checks a file's layout, and <see cref="TiffDetails.IsCloudOptimized"/>
@@ -263,6 +267,12 @@ public sealed class TiffWriterOptions : WriterOptions
             _overviewCount = value;
         }
     }
+
+    /// <summary>Gets how many bytes of compressed tiles a <see cref="CloudOptimized"/> save holds in memory before it spills to a temporary file.</summary>
+    internal long SpillBytes { get; init; } = 256L << 20;
+
+    /// <summary>Gets the folder of that temporary file, or <see langword="null"/> for <see cref="Path.GetTempPath"/>.</summary>
+    internal string? SpillDirectory { get; init; }
 }
 
 /// <summary>A TIFF compression scheme, by its code in the Compression tag.</summary>

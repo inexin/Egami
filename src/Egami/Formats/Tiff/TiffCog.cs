@@ -59,7 +59,7 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
     private readonly Stream _output;
     private readonly TiffWriterOptions _options;
     private readonly bool _bigEndian;
-    private readonly TiffTileStore _store = new();
+    private readonly TiffTileStore _store;
     private readonly List<TiffPageEncoder<TPixel>> _levels = [];
     private bool _completed;
 
@@ -72,6 +72,7 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
         _output = output;
         _options = start.Options as TiffWriterOptions ?? TiffWriterOptions.Default;
         _bigEndian = TiffPlan.BigEndianFor(start.Metadata, start.Options);
+        _store = new TiffTileStore(_options.SpillBytes, _options.SpillDirectory);
         TiffOutput detached = TiffOutput.Detached(_bigEndian);
         try
         {
@@ -79,13 +80,16 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
             _levels.Add(full);
             TiffPlan stored = full.Plan;
             ResampleFilter filter = _options.OverviewFilter ?? ResampleFilter.Bicubic;
+
+            // With ParallelCompression the overviews are filtered on several threads too, as their tiles are compressed.
+            int parallelism = _options.ParallelCompression ? start.Context.MaxParallelism : 1;
             foreach ((int width, int height) in TiffCog.Overviews(start.Width, start.Height, stored.TileSize, _options.OverviewCount))
             {
                 TiffPageEncoder<TPixel> above = _levels[^1];
                 EncodeStart<TPixel> level = new(width, height, start.Metadata, start.Options, start.Context, null, seekable: false);
                 TiffPageEncoder<TPixel> encoder = new(detached, level, pageIndex: 0, pageCount: 1, ownsFile: false, stored, _store);
                 _levels.Add(encoder);
-                above.Next = new TiffOverviewReducer(stored, above.Width, above.Height, width, height, filter, encoder);
+                above.Next = new TiffOverviewReducer(stored, above.Width, above.Height, width, height, filter, encoder, start.Metadata.GeoReference?.NoData, parallelism);
             }
         }
         catch
@@ -303,23 +307,55 @@ internal sealed class TiffCogEncoder<TPixel> : RowEncoder<TPixel>
 }
 
 /// <summary>
-/// Holds compressed tiles until a Cloud Optimized GeoTIFF's layout is known, packed into large chunks so millions of small tiles
-/// do not each cost an array. A later stage may spill to a temporary file past some size; callers only add and get.
+/// Holds compressed tiles until a Cloud Optimized GeoTIFF's layout is known: packed into large chunks in memory, so millions of
+/// small tiles do not each cost an array, until they pass <c>spillBytes</c>; then every tile moves to a temporary file opened
+/// with <see cref="FileOptions.DeleteOnClose"/>, so it goes when the store is disposed, or when the process ends however it ends.
 /// </summary>
 internal sealed class TiffTileStore : IDisposable
 {
     private const int ChunkBytes = 4 << 20;
+    private readonly long _spillBytes;
+    private readonly string? _directory;
     private readonly List<byte[]> _chunks = [];
-    private readonly List<(int Chunk, int Offset, int Length)> _tiles = [];
+
+    // A tile in memory is at (chunk, offset); one in the file has chunk -1 and its offset in the file.
+    private readonly List<(int Chunk, long Offset, int Length)> _tiles = [];
+    private FileStream? _file;
+    private byte[] _read = [];
+    private bool _unflushed;
     private int _current = -1;
     private int _used;
+
+    /// <summary>Starts a store that spills past <paramref name="spillBytes"/> into a file in <paramref name="directory"/> (the temp folder if null).</summary>
+    public TiffTileStore(long spillBytes = long.MaxValue, string? directory = null)
+    {
+        _spillBytes = spillBytes;
+        _directory = directory;
+    }
 
     /// <summary>Gets the bytes held.</summary>
     public long Bytes { get; private set; }
 
+    /// <summary>Gets whether the tiles are in a temporary file.</summary>
+    public bool Spilled => _file is not null;
+
     /// <summary>Keeps a copy of <paramref name="data"/> and returns its index.</summary>
     public int Add(ReadOnlySpan<byte> data)
     {
+        if (_file is null && Bytes + data.Length > _spillBytes)
+        {
+            Spill();
+        }
+
+        Bytes += data.Length;
+        if (_file is not null)
+        {
+            _tiles.Add((-1, _file.Position, data.Length));
+            _file.Write(data);
+            _unflushed = true;
+            return _tiles.Count - 1;
+        }
+
         int chunk;
         int offset;
         if (data.Length > ChunkBytes / 4)
@@ -343,19 +379,65 @@ internal sealed class TiffTileStore : IDisposable
         }
 
         _tiles.Add((chunk, offset, data.Length));
-        Bytes += data.Length;
         return _tiles.Count - 1;
     }
 
-    /// <summary>Returns tile <paramref name="index"/>'s bytes.</summary>
+    /// <summary>Returns tile <paramref name="index"/>'s bytes, valid until the next call.</summary>
     public ReadOnlySpan<byte> Get(int index)
     {
-        (int chunk, int offset, int length) = _tiles[index];
-        return _chunks[chunk].AsSpan(offset, length);
+        (int chunk, long offset, int length) = _tiles[index];
+        if (chunk >= 0)
+        {
+            return _chunks[chunk].AsSpan((int)offset, length);
+        }
+
+        if (_unflushed)
+        {
+            _file!.Flush();
+            _unflushed = false;
+        }
+
+        if (_read.Length < length)
+        {
+            _read = new byte[Math.Max(length, _read.Length * 2)];
+        }
+
+        Span<byte> target = _read.AsSpan(0, length);
+        for (int done = 0; done < length;)
+        {
+            int read = RandomAccess.Read(_file!.SafeFileHandle, target[done..], offset + done);
+            if (read == 0)
+            {
+                throw new IOException("TIFF: a Cloud Optimized GeoTIFF's temporary tile file ended early.");
+            }
+
+            done += read;
+        }
+
+        return target;
+    }
+
+    /// <summary>Moves every tile held so far to a new temporary file, in the order they came, and lets the chunks go.</summary>
+    private void Spill()
+    {
+        string path = Path.Combine(_directory ?? Path.GetTempPath(), $"egami-cog-{Guid.NewGuid():N}.tmp");
+        _file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+        for (int i = 0; i < _tiles.Count; i++)
+        {
+            (int chunk, long offset, int length) = _tiles[i];
+            _tiles[i] = (-1, _file.Position, length);
+            _file.Write(_chunks[chunk].AsSpan((int)offset, length));
+        }
+
+        _unflushed = true;
+        _chunks.Clear();
+        _current = -1;
     }
 
     public void Dispose()
     {
+        _file?.Dispose();
+        _file = null;
         _chunks.Clear();
         _tiles.Clear();
         _current = -1;
