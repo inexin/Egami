@@ -62,6 +62,10 @@ changes that break code come only in a new major version.
   `InvalidCastException` at `Finish`; they now refuse it with `NotSupportedException` when the muxer is made.
 - Fixed: a packet whose time overflows the container's time base threw `OverflowException` from `WritePacket`; it is now
   refused with `ArgumentException`, and the muxer takes the next packet.
+- Fixed: the AVI writer threw `OverflowException` making a Motion JPEG or uncompressed track whose frame size passes 2 GB,
+  and filled a gap of days in the video timestamps with empty frames until memory ran out. The Motion JPEG size hint is
+  clamped, an uncompressed track that large is refused with `NotSupportedException`, and a packet that leaves a gap of more
+  than 4,194,304 frames is refused with `ArgumentException`.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 

@@ -103,6 +103,12 @@ internal sealed class AviMuxer : SpooledMuxer
         {
             // Constant frame rate: empty "drop" chunks fill gaps in the timestamps, as AVI players expect.
             long frame = stream.FrameIndex(packet.Timestamp);
+            if (frame - stream.Chunks > MaxDropFrames)
+            {
+                // Each frame of a gap is an empty chunk with an index entry: a gap of days would fill memory with them.
+                throw new ArgumentException($"Track {packet.TrackNumber}'s packet at {packet.Timestamp} leaves a gap of {frame - stream.Chunks} frames; AVI fills gaps with empty frames, at most {MaxDropFrames}.", nameof(packet));
+            }
+
             long error = Math.Abs(new MediaTime(frame, stream.TimeBase).Rescale(Rational.Nanosecond).Ticks - packet.Timestamp.Rescale(Rational.Nanosecond).Ticks);
             if (!stream.WarnedVfr && (error > 1_000_000 || frame < stream.Chunks))
             {
@@ -119,6 +125,9 @@ internal sealed class AviMuxer : SpooledMuxer
 
         WriteChunk(stream, data, packet.IsKeyframe);
     }
+
+    /// <summary>The longest gap filled with empty frames: about 19 hours at 60 fps.</summary>
+    private const int MaxDropFrames = 1 << 22;
 
     protected override void Complete()
     {

@@ -110,7 +110,13 @@ internal static class AviCodecs
             BinaryPrimitives.WriteInt16LittleEndian(raw.AsSpan(12), 1);
             BinaryPrimitives.WriteInt16LittleEndian(raw.AsSpan(14), (short)bits);
             BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(16), code);
-            BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(20), checked((int)(Codecs.Raw.RawLayout.FromFourCC(layout)!.FrameSize(track.Width, track.Height))));
+            long frameSize = Codecs.Raw.RawLayout.FromFourCC(layout)!.FrameSize(track.Width, track.Height);
+            if (frameSize is < 0 or > int.MaxValue)
+            {
+                throw new NotSupportedException($"An uncompressed {track.Width}x{track.Height} frame is larger than the 2 GB an AVI frame holds.");
+            }
+
+            BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(20), (int)frameSize);
             return raw;
         }
 
@@ -142,7 +148,8 @@ internal static class AviCodecs
         BinaryPrimitives.WriteInt16LittleEndian(h[12..], 1);
         BinaryPrimitives.WriteInt16LittleEndian(h[14..], 24);
         BinaryPrimitives.WriteUInt32LittleEndian(h[16..], FourCC.Mjpg);
-        BinaryPrimitives.WriteInt32LittleEndian(h[20..], checked(track.Width * track.Height * 3));
+        // biSizeImage is only a hint for compressed frames: a size past 2 GB is written as the largest it holds.
+        BinaryPrimitives.WriteInt32LittleEndian(h[20..], (int)Math.Clamp((long)track.Width * track.Height * 3, 0, int.MaxValue));
         return header;
     }
 
