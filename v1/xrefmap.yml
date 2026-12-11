@@ -144345,6 +144345,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.HlsPackager.Dispose
   nameWithType: HlsPackager.Dispose
+- uid: Egami.Video.Containers.HlsPackager.DisposeAsync
+  name: DisposeAsync()
+  href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_DisposeAsync
+  commentId: M:Egami.Video.Containers.HlsPackager.DisposeAsync
+  fullName: Egami.Video.Containers.HlsPackager.DisposeAsync()
+  nameWithType: HlsPackager.DisposeAsync()
+- uid: Egami.Video.Containers.HlsPackager.DisposeAsync*
+  name: DisposeAsync
+  href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_DisposeAsync_
+  commentId: Overload:Egami.Video.Containers.HlsPackager.DisposeAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsPackager.DisposeAsync
+  nameWithType: HlsPackager.DisposeAsync
 - uid: Egami.Video.Containers.HlsPackager.Finish
   name: Finish()
   href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_Finish
@@ -144358,6 +144371,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.HlsPackager.Finish
   nameWithType: HlsPackager.Finish
+- uid: Egami.Video.Containers.HlsPackager.FinishAsync(System.Threading.CancellationToken)
+  name: FinishAsync(CancellationToken)
+  href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_FinishAsync_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.HlsPackager.FinishAsync(System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.HlsPackager.FinishAsync(System.Threading.CancellationToken)
+  nameWithType: HlsPackager.FinishAsync(CancellationToken)
+- uid: Egami.Video.Containers.HlsPackager.FinishAsync*
+  name: FinishAsync
+  href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_FinishAsync_
+  commentId: Overload:Egami.Video.Containers.HlsPackager.FinishAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsPackager.FinishAsync
+  nameWithType: HlsPackager.FinishAsync
 - uid: Egami.Video.Containers.HlsPackager.Tracks
   name: Tracks
   href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_Tracks
@@ -144384,6 +144410,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.HlsPackager.WritePacket
   nameWithType: HlsPackager.WritePacket
+- uid: Egami.Video.Containers.HlsPackager.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)
+  name: WritePacketAsync(EncodedPacket, CancellationToken)
+  href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.HlsPackager.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.HlsPackager.WritePacketAsync(Egami.Video.EncodedPacket, System.Threading.CancellationToken)
+  nameWithType: HlsPackager.WritePacketAsync(EncodedPacket, CancellationToken)
+- uid: Egami.Video.Containers.HlsPackager.WritePacketAsync*
+  name: WritePacketAsync
+  href: api/Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_WritePacketAsync_
+  commentId: Overload:Egami.Video.Containers.HlsPackager.WritePacketAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.HlsPackager.WritePacketAsync
+  nameWithType: HlsPackager.WritePacketAsync
 - uid: Egami.Video.Containers.HlsPackagerOptions
   name: HlsPackagerOptions
   href: api/Egami.Video.Containers.HlsPackagerOptions.html
@@ -145753,6 +145792,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.IMuxer.Finish
   nameWithType: IMuxer.Finish
+- uid: Egami.Video.Containers.IMuxer.FinishAsync(System.Threading.CancellationToken)
+  name: FinishAsync(CancellationToken)
+  href: api/Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_FinishAsync_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.IMuxer.FinishAsync(System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.IMuxer.FinishAsync(System.Threading.CancellationToken)
+  nameWithType: IMuxer.FinishAsync(CancellationToken)
+- uid: Egami.Video.Containers.IMuxer.FinishAsync*
+  name: FinishAsync
+  href: api/Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_FinishAsync_
+  commentId: Overload:Egami.Video.Containers.IMuxer.FinishAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.IMuxer.FinishAsync
+  nameWithType: IMuxer.FinishAsync
 - uid: Egami.Video.Containers.IMuxer.Tracks
   name: Tracks
   href: api/Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_Tracks
@@ -145779,6 +145831,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.IMuxer.WritePacket
   nameWithType: IMuxer.WritePacket
+- uid: Egami.Video.Containers.IMuxer.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)
+  name: WritePacketAsync(EncodedPacket, CancellationToken)
+  href: api/Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.IMuxer.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.IMuxer.WritePacketAsync(Egami.Video.EncodedPacket, System.Threading.CancellationToken)
+  nameWithType: IMuxer.WritePacketAsync(EncodedPacket, CancellationToken)
+- uid: Egami.Video.Containers.IMuxer.WritePacketAsync*
+  name: WritePacketAsync
+  href: api/Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_WritePacketAsync_
+  commentId: Overload:Egami.Video.Containers.IMuxer.WritePacketAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.IMuxer.WritePacketAsync
+  nameWithType: IMuxer.WritePacketAsync
 - uid: Egami.Video.Containers.IvfFormat
   name: IvfFormat
   href: api/Egami.Video.Containers.IvfFormat.html
@@ -146633,6 +146698,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.Mp4SegmentWriter.Dispose
   nameWithType: Mp4SegmentWriter.Dispose
+- uid: Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync
+  name: DisposeAsync()
+  href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_DisposeAsync
+  commentId: M:Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync
+  fullName: Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync()
+  nameWithType: Mp4SegmentWriter.DisposeAsync()
+- uid: Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync*
+  name: DisposeAsync
+  href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_DisposeAsync_
+  commentId: Overload:Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.Mp4SegmentWriter.DisposeAsync
+  nameWithType: Mp4SegmentWriter.DisposeAsync
 - uid: Egami.Video.Containers.Mp4SegmentWriter.Finish
   name: Finish()
   href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_Finish
@@ -146646,6 +146724,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.Mp4SegmentWriter.Finish
   nameWithType: Mp4SegmentWriter.Finish
+- uid: Egami.Video.Containers.Mp4SegmentWriter.FinishAsync(System.Threading.CancellationToken)
+  name: FinishAsync(CancellationToken)
+  href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_FinishAsync_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.Mp4SegmentWriter.FinishAsync(System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.Mp4SegmentWriter.FinishAsync(System.Threading.CancellationToken)
+  nameWithType: Mp4SegmentWriter.FinishAsync(CancellationToken)
+- uid: Egami.Video.Containers.Mp4SegmentWriter.FinishAsync*
+  name: FinishAsync
+  href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_FinishAsync_
+  commentId: Overload:Egami.Video.Containers.Mp4SegmentWriter.FinishAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.Mp4SegmentWriter.FinishAsync
+  nameWithType: Mp4SegmentWriter.FinishAsync
 - uid: Egami.Video.Containers.Mp4SegmentWriter.Tracks
   name: Tracks
   href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_Tracks
@@ -146672,6 +146763,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.Mp4SegmentWriter.WritePacket
   nameWithType: Mp4SegmentWriter.WritePacket
+- uid: Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)
+  name: WritePacketAsync(EncodedPacket, CancellationToken)
+  href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken_
+  commentId: M:Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)
+  fullName: Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync(Egami.Video.EncodedPacket, System.Threading.CancellationToken)
+  nameWithType: Mp4SegmentWriter.WritePacketAsync(EncodedPacket, CancellationToken)
+- uid: Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync*
+  name: WritePacketAsync
+  href: api/Egami.Video.Containers.Mp4SegmentWriter.html#Egami_Video_Containers_Mp4SegmentWriter_WritePacketAsync_
+  commentId: Overload:Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync
+  isSpec: "True"
+  fullName: Egami.Video.Containers.Mp4SegmentWriter.WritePacketAsync
+  nameWithType: Mp4SegmentWriter.WritePacketAsync
 - uid: Egami.Video.Containers.MpegTsFormat
   name: MpegTsFormat
   href: api/Egami.Video.Containers.MpegTsFormat.html

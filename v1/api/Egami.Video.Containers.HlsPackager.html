@@ -105,7 +105,7 @@ rendition, as from a bitrate ladder (<a class="xref" href="Egami.Video.Container
   <div class="markdown conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public sealed class HlsPackager : IMuxer, IDisposable</code></pre>
+    <pre><code class="lang-csharp hljs">public sealed class HlsPackager : IMuxer, IDisposable, IAsyncDisposable</code></pre>
   </div>
 
 
@@ -124,6 +124,7 @@ rendition, as from a bitrate ladder (<a class="xref" href="Egami.Video.Container
     <dd>
       <div><a class="xref" href="Egami.Video.Containers.IMuxer.html">IMuxer</a></div>
       <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a></div>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iasyncdisposable">IAsyncDisposable</a></div>
     </dd>
   </dl>
 
@@ -197,7 +198,7 @@ video variants should have keyframes at the same times: when their segments star
 
   <h3 id="Egami_Video_Containers_HlsPackager__ctor_System_Func_System_String_System_IO_Stream__System_Collections_Generic_IReadOnlyList_Egami_Video_TrackInfo__Egami_Video_MediaMetadata_Egami_Video_Containers_HlsPackagerOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Containers.HlsPackager.#ctor(System.Func{System.String,System.IO.Stream},System.Collections.Generic.IReadOnlyList{Egami.Video.TrackInfo},Egami.Video.MediaMetadata,Egami.Video.Containers.HlsPackagerOptions,Egami.Video.MediaContext)">
   HlsPackager(Func&lt;string, Stream&gt;, IReadOnlyList&lt;TrackInfo&gt;, MediaMetadata?, HlsPackagerOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L76"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a packager that asks <code class="paramref">open</code> for a stream for each file it writes, by its path under the
@@ -266,7 +267,7 @@ using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
 
   <h3 id="Egami_Video_Containers_HlsPackager__ctor_System_String_System_Collections_Generic_IReadOnlyList_Egami_Video_TrackInfo__Egami_Video_MediaMetadata_Egami_Video_Containers_HlsPackagerOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Containers.HlsPackager.#ctor(System.String,System.Collections.Generic.IReadOnlyList{Egami.Video.TrackInfo},Egami.Video.MediaMetadata,Egami.Video.Containers.HlsPackagerOptions,Egami.Video.MediaContext)">
   HlsPackager(string, IReadOnlyList&lt;TrackInfo&gt;, MediaMetadata?, HlsPackagerOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a packager that puts its files in a folder, and a folder in it for each rendition; files there with the same names are replaced.</p>
@@ -338,7 +339,7 @@ using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
 
   <h3 id="Egami_Video_Containers_HlsPackager_Tracks" data-uid="Egami.Video.Containers.HlsPackager.Tracks">
   Tracks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L192"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L194"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the tracks as the file numbers them, in the order they were given.</p>
@@ -374,7 +375,7 @@ using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
 
   <h3 id="Egami_Video_Containers_HlsPackager_Dispose" data-uid="Egami.Video.Containers.HlsPackager.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L240"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L244"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finishes the files if <a class="xref" href="Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_Finish">Finish()</a> was not called.</p>
@@ -397,11 +398,44 @@ using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
 
 
 
+  <a id="Egami_Video_Containers_HlsPackager_DisposeAsync_" data-uid="Egami.Video.Containers.HlsPackager.DisposeAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsPackager_DisposeAsync" data-uid="Egami.Video.Containers.HlsPackager.DisposeAsync">
+  DisposeAsync()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L335"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Finishes the files as <a class="xref" href="Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_FinishAsync_System_Threading_CancellationToken_">FinishAsync(CancellationToken)</a> does if they were not finished, then releases the packager.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask DisposeAsync()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the packager is released.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
   <a id="Egami_Video_Containers_HlsPackager_Finish_" data-uid="Egami.Video.Containers.HlsPackager.Finish*"></a>
 
   <h3 id="Egami_Video_Containers_HlsPackager_Finish" data-uid="Egami.Video.Containers.HlsPackager.Finish">
   Finish()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L212"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L215"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes each rendition's last segments and playlists, then the multivariant playlist.</p>
@@ -424,11 +458,62 @@ using (HlsPackager packager = new("packaged", demuxer.Tracks, options: options))
 
 
 
+  <a id="Egami_Video_Containers_HlsPackager_FinishAsync_" data-uid="Egami.Video.Containers.HlsPackager.FinishAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsPackager_FinishAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.HlsPackager.FinishAsync(System.Threading.CancellationToken)">
+  FinishAsync(CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L302"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Finishes every rendition and writes the multivariant playlist as <a class="xref" href="Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_Finish">Finish()</a> does, awaiting the streams.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask FinishAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the writes.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the file is finished.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_HlsPackager_FinishAsync_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The default implementation, for muxers outside Egami, calls <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_Finish">Finish()</a>, which blocks.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>An earlier asynchronous call failed or was cancelled.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was cancelled.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Video_Containers_HlsPackager_WritePacket_" data-uid="Egami.Video.Containers.HlsPackager.WritePacket*"></a>
 
   <h3 id="Egami_Video_Containers_HlsPackager_WritePacket_Egami_Video_EncodedPacket_" data-uid="Egami.Video.Containers.HlsPackager.WritePacket(Egami.Video.EncodedPacket)">
   WritePacket(EncodedPacket)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L195"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L197"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a packet. Its <a class="xref" href="Egami.Video.EncodedPacket.html#Egami_Video_EncodedPacket_TrackNumber">TrackNumber</a> is the number of the track as it was given to the muxer;
@@ -462,6 +547,64 @@ the bytes are copied, so the caller keeps ownership of the packet.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
     <dd><p>The muxer was finished.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Containers_HlsPackager_WritePacketAsync_" data-uid="Egami.Video.Containers.HlsPackager.WritePacketAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_HlsPackager_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.HlsPackager.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)">
+  WritePacketAsync(EncodedPacket, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/HlsPackager.cs/#L264"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a packet as <a class="xref" href="Egami.Video.Containers.HlsPackager.html#Egami_Video_Containers_HlsPackager_WritePacket_Egami_Video_EncodedPacket_">WritePacket(EncodedPacket)</a> does; the segments and playlists it completes are written to the streams
+<code>open</code> returns with <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream.writeasync#system-io-stream-writeasync(system-readonlymemory((system-byte))-system-threading-cancellationtoken)">WriteAsync(ReadOnlyMemory&lt;byte&gt;, CancellationToken)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WritePacketAsync(EncodedPacket packet, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>packet</code> <a class="xref" href="Egami.Video.EncodedPacket.html">EncodedPacket</a></dt>
+    <dd><p>The packet.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the writes.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the packet is written to the output.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_HlsPackager_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The default implementation, for muxers outside Egami, calls <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_WritePacket_Egami_Video_EncodedPacket_">WritePacket(EncodedPacket)</a>, which blocks.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The packet's track was not given to the muxer.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>The muxer was finished, or an earlier asynchronous call failed or was cancelled.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was cancelled.</p>
 </dd>
   </dl>
 

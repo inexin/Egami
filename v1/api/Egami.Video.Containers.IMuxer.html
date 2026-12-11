@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Containers_IMuxer" data-uid="Egami.Video.Containers.IMuxer" class="text-break">
-Interface IMuxer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L20"><i class="bi bi-code-slash"></i></a>
+Interface IMuxer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -103,7 +103,7 @@ Interface IMuxer  <a class="header-action link-secondary" title="View source" hr
   <div class="markdown conceptual"></div>
 
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public interface IMuxer : IDisposable</code></pre>
+    <pre><code class="lang-csharp hljs">public interface IMuxer : IDisposable, IAsyncDisposable</code></pre>
   </div>
 
 
@@ -117,6 +117,9 @@ Interface IMuxer  <a class="header-action link-secondary" title="View source" hr
     <dd>
     <div>
       <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable.dispose">IDisposable.Dispose()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iasyncdisposable.disposeasync">IAsyncDisposable.DisposeAsync()</a>
     </div>
   </dd></dl>
 
@@ -132,8 +135,29 @@ while (demuxer.ReadPacket() is { } packet)
 }
 
 muxer.Finish();</code></pre>
+<p>The asynchronous calls write the same file without blocking a thread on the stream:</p>
+<pre><code class="lang-csharp">// Each packet is written into memory and then awaited on the file; the sizes and the index go in at FinishAsync.
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync("movie.webm", cancellationToken: cancellationToken);
+await using IMuxer muxer = MediaFile.CreateMuxer("copy.mkv", demuxer.Tracks);
+while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+{
+    using (packet)
+    {
+        await muxer.WritePacketAsync(packet, cancellationToken);
+    }
+}
+
+await muxer.FinishAsync(cancellationToken);</code></pre>
 
 
+  <h2 id="Egami_Video_Containers_IMuxer_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>Egami's muxers write a packet into memory and then await <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream.writeasync#system-io-stream-writeasync(system-readonlymemory((system-byte))-system-threading-cancellationtoken)">WriteAsync(ReadOnlyMemory&lt;byte&gt;, CancellationToken)</a>
+on the output; the sizes, durations and indexes they patch in place are written by <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_FinishAsync_System_Threading_CancellationToken_">FinishAsync(CancellationToken)</a>, so until then
+the output is written forward only. An MP4 or QuickTime file with moov first is moved forward on the output with
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream.readasync#system-io-stream-readasync(system-memory((system-byte))-system-threading-cancellationtoken)">ReadAsync(Memory&lt;byte&gt;, CancellationToken)</a> and <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream.writeasync#system-io-stream-writeasync(system-readonlymemory((system-byte))-system-threading-cancellationtoken)">WriteAsync(ReadOnlyMemory&lt;byte&gt;, CancellationToken)</a>,
+or copied from its temporary file. A muxer written outside Egami that implements only the synchronous members gets
+asynchronous ones that call them, and block. Calls must not overlap, synchronous or asynchronous; they may alternate.</p>
+</div>
 
 
   <h2 class="section" id="properties">Properties
@@ -144,7 +168,7 @@ muxer.Finish();</code></pre>
 
   <h3 id="Egami_Video_Containers_IMuxer_Tracks" data-uid="Egami.Video.Containers.IMuxer.Tracks">
   Tracks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L23"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L33"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the tracks as the file numbers them, in the order they were given.</p>
@@ -180,7 +204,7 @@ muxer.Finish();</code></pre>
 
   <h3 id="Egami_Video_Containers_IMuxer_Finish" data-uid="Egami.Video.Containers.IMuxer.Finish">
   Finish()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L35"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes the index and patches sizes and durations. Further packets are refused. Called by <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable.dispose">Dispose()</a> when needed.</p>
@@ -203,11 +227,64 @@ muxer.Finish();</code></pre>
 
 
 
+  <a id="Egami_Video_Containers_IMuxer_FinishAsync_" data-uid="Egami.Video.Containers.IMuxer.FinishAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_IMuxer_FinishAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.IMuxer.FinishAsync(System.Threading.CancellationToken)">
+  FinishAsync(CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Finishes the file as <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_Finish">Finish()</a> does, awaiting the output instead of blocking on it: the patches to sizes and
+durations are written here. A call that fails or is cancelled leaves the output part-written and the muxer refusing
+further calls.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">ValueTask FinishAsync(CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the writes.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the file is finished.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_IMuxer_FinishAsync_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The default implementation, for muxers outside Egami, calls <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_Finish">Finish()</a>, which blocks.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>An earlier asynchronous call failed or was cancelled.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was cancelled.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Video_Containers_IMuxer_WritePacket_" data-uid="Egami.Video.Containers.IMuxer.WritePacket*"></a>
 
   <h3 id="Egami_Video_Containers_IMuxer_WritePacket_Egami_Video_EncodedPacket_" data-uid="Egami.Video.Containers.IMuxer.WritePacket(Egami.Video.EncodedPacket)">
   WritePacket(EncodedPacket)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a packet. Its <a class="xref" href="Egami.Video.EncodedPacket.html#Egami_Video_EncodedPacket_TrackNumber">TrackNumber</a> is the number of the track as it was given to the muxer;
@@ -246,11 +323,70 @@ the bytes are copied, so the caller keeps ownership of the packet.</p>
 
 
 
+  <a id="Egami_Video_Containers_IMuxer_WritePacketAsync_" data-uid="Egami.Video.Containers.IMuxer.WritePacketAsync*"></a>
+
+  <h3 id="Egami_Video_Containers_IMuxer_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken_" data-uid="Egami.Video.Containers.IMuxer.WritePacketAsync(Egami.Video.EncodedPacket,System.Threading.CancellationToken)">
+  WritePacketAsync(EncodedPacket, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes a packet as <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_WritePacket_Egami_Video_EncodedPacket_">WritePacket(EncodedPacket)</a> does, awaiting the output instead of blocking on it. A packet the muxer
+refuses (a track it was not given, or a finished muxer) leaves it as it was; a call that fails or is cancelled once
+it has started writing leaves the output part-written, and the muxer then refuses further packets and does not finish.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">ValueTask WritePacketAsync(EncodedPacket packet, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>packet</code> <a class="xref" href="Egami.Video.EncodedPacket.html">EncodedPacket</a></dt>
+    <dd><p>The packet.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the writes.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></dt>
+    <dd><p>A task that completes when the packet is written to the output.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Containers_IMuxer_WritePacketAsync_Egami_Video_EncodedPacket_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The default implementation, for muxers outside Egami, calls <a class="xref" href="Egami.Video.Containers.IMuxer.html#Egami_Video_Containers_IMuxer_WritePacket_Egami_Video_EncodedPacket_">WritePacket(EncodedPacket)</a>, which blocks.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The packet's track was not given to the muxer.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>The muxer was finished, or an earlier asynchronous call failed or was cancelled.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was cancelled.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L20" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Containers/IMuxer.cs/#L30" class="edit-link">Edit this page</a>
         </div>
 
 

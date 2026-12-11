@@ -274,6 +274,26 @@ while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
     packet.Dispose();
     packets++;
 }
+</code></pre>
+<p><code>WritePacketAsync</code> and <code>FinishAsync</code> write the same bytes as <code>WritePacket</code> and <code>Finish</code> without blocking a thread on the output.
+A muxer writes each packet into memory and awaits the output's <code>WriteAsync</code>; the sizes, durations and indexes it fills in
+afterwards are written by <code>FinishAsync</code>, so until then the output is written forward only. MP4 and QuickTime with moov first
+move the media forward with <code>ReadAsync</code> and <code>WriteAsync</code>, or copy it from their temporary file with <code>CopyToAsync</code>.
+<code>Mp4SegmentWriter</code> and <code>HlsPackager</code> write each segment and playlist to the stream their <code>open</code> function returns the same way.
+A call that fails or is cancelled after it started writing leaves the output part-written, and the muxer refuses further
+packets; disposing it then only releases it.</p>
+<pre><code class="lang-csharp">// Each packet is written into memory and then awaited on the file; the sizes and the index go in at FinishAsync.
+await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(&quot;movie.webm&quot;, cancellationToken: cancellationToken);
+await using IMuxer muxer = MediaFile.CreateMuxer(&quot;copy.mkv&quot;, demuxer.Tracks);
+while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+{
+    using (packet)
+    {
+        await muxer.WritePacketAsync(packet, cancellationToken);
+    }
+}
+
+await muxer.FinishAsync(cancellationToken);
 </code></pre><h2 id="trimming">Trimming</h2>
 <p><code>MediaFile.Trim</code> cuts the part of a file from a start up to an end into a new file whose timestamps start at 0. The cut's first
 frame is the first at or after the start, and it ends after the last frame that starts before the end; a time within half a
