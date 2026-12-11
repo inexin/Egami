@@ -58,6 +58,8 @@ changes that break code come only in a new major version.
   ones.
 - Fixed: an MP4 or QuickTime file whose Vorbis track gives no sample rate threw `ArgumentOutOfRangeException` from
   `ReadPacket`; its packets keep the durations the file gives.
+- Fixed: the MP4 and QuickTime writers took a video or audio codec on a plain `TrackInfo` and threw
+  `InvalidCastException` at `Finish`; they now refuse it with `NotSupportedException` when the muxer is made.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 

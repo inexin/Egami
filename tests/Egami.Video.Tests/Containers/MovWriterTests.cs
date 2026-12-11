@@ -800,6 +800,21 @@ public class MovWriterTests
         Assert.Contains(codec, e.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(CodecIds.Aac)]
+    [InlineData(CodecIds.Avc)]
+    public void ATrackWithoutItsKindsInfoIsRefusedWhenTheMuxerIsMade(string codec)
+    {
+        // A demuxer that cannot tell a track's kind gives a plain TrackInfo; writing its sample entry needs the sample rate or
+        // the size, so both writers refuse it up front instead of failing at Finish.
+        TrackInfo track = new() { Number = 1, Kind = TrackKind.Other, CodecId = codec, TimeBase = new Rational(1, 1000) };
+        foreach (ContainerFormat format in (ContainerFormat[])[MovFormat.Instance, Mp4Format.Instance])
+        {
+            NotSupportedException e = Assert.Throws<NotSupportedException>(() => format.CreateMuxer(new MemoryStream(), [track], MediaContext.Default, leaveOpen: false));
+            Assert.Contains("TrackInfo", e.Message, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void UncompressedLayoutsWithoutAQuickTimeTypeAreRefused()
     {
