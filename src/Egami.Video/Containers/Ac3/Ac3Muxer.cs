@@ -1,10 +1,10 @@
 namespace Egami.Video.Containers.Ac3;
 
 /// <summary>Writes raw AC-3 or E-AC-3: the packets' sync frames back to back, with nothing around them.</summary>
-internal sealed class Ac3Muxer : IMuxer
+internal sealed class Ac3Muxer : SpooledMuxer
 {
     private readonly Stream _stream;
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
     private bool _finished;
@@ -28,9 +28,12 @@ internal sealed class Ac3Muxer : IMuxer
         Tracks = [track with { Number = 1 }];
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -46,7 +49,7 @@ internal sealed class Ac3Muxer : IMuxer
         _out.Write(packet.Data.Span);
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (!_finished)
         {
@@ -55,19 +58,12 @@ internal sealed class Ac3Muxer : IMuxer
         }
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 }

@@ -6,9 +6,10 @@ namespace Egami.Video.Containers.Ivf;
 /// Writes IVF from one VP8, VP9 or AV1 track: the 32-byte file header, then each packet behind its 12-byte frame header, with
 /// the timestamp in the track's time base. The frame count is patched at the end when the stream can seek.
 /// </summary>
-internal sealed class IvfMuxer : IMuxer
+internal sealed class IvfMuxer : SpooledMuxer
 {
     private readonly Stream _stream;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
     private readonly Rational _timeBase;
@@ -34,6 +35,7 @@ internal sealed class IvfMuxer : IMuxer
         }
 
         _stream = stream;
+        _out = stream;
         _leaveOpen = leaveOpen;
         _inputNumber = track.Number;
         _timeBase = track.TimeBase;
@@ -49,12 +51,15 @@ internal sealed class IvfMuxer : IMuxer
         BinaryPrimitives.WriteUInt16LittleEndian(header[14..], (ushort)track.Height);
         BinaryPrimitives.WriteUInt32LittleEndian(header[16..], (uint)track.TimeBase.Denominator);
         BinaryPrimitives.WriteUInt32LittleEndian(header[20..], (uint)track.TimeBase.Numerator);
-        _stream.Write(header);
+        _out.Write(header);
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -70,12 +75,12 @@ internal sealed class IvfMuxer : IMuxer
         Span<byte> header = stackalloc byte[IvfDemuxer.FrameHeaderSize];
         BinaryPrimitives.WriteUInt32LittleEndian(header, (uint)packet.Data.Length);
         BinaryPrimitives.WriteInt64LittleEndian(header[4..], packet.Timestamp.Rescale(_timeBase).Ticks);
-        _stream.Write(header);
-        _stream.Write(packet.Data.Span);
+        _out.Write(header);
+        _out.Write(packet.Data.Span);
         _frames++;
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -83,22 +88,21 @@ internal sealed class IvfMuxer : IMuxer
         }
 
         _finished = true;
-        if (_stream.CanSeek)
+        if (_out.CanSeek)
         {
-            long end = _stream.Position;
+            long end = _out.Position;
             Span<byte> count = stackalloc byte[4];
             BinaryPrimitives.WriteUInt32LittleEndian(count, _frames);
-            _stream.Position = _start + 24;
-            _stream.Write(count);
-            _stream.Position = end;
+            _out.Position = _start + 24;
+            _out.Write(count);
+            _out.Position = end;
         }
 
-        _stream.Flush();
+        _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        Finish();
         if (!_leaveOpen)
         {
             _stream.Dispose();

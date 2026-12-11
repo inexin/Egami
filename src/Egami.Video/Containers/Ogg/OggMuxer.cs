@@ -7,11 +7,11 @@ namespace Egami.Video.Containers.Ogg;
 /// then the packets in pages of about 4 KB, each page's granule position the end of the last packet it completes (with the
 /// pre-skip added for Opus), and the last page of each stream marked end-of-stream.
 /// </summary>
-internal sealed class OggMuxer : IMuxer
+internal sealed class OggMuxer : SpooledMuxer
 {
     private const int PageBytes = 4096;
 
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
     private readonly Dictionary<int, Writer> _writers = [];
@@ -76,9 +76,12 @@ internal sealed class OggMuxer : IMuxer
         }
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -115,7 +118,7 @@ internal sealed class OggMuxer : IMuxer
         writer.Pending = (packet.Data.ToArray(), Math.Max(granule, writer.Granule));
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -137,19 +140,12 @@ internal sealed class OggMuxer : IMuxer
         _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

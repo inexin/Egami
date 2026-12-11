@@ -10,9 +10,10 @@ namespace Egami.Video.Containers.Y4m;
 /// Writes YUV4MPEG2 from one uncompressed planar video track. A header read from a YUV4MPEG2 file (kept in the track's
 /// <see cref="TrackInfo.CodecPrivate"/>) is written back as it was, so reading and writing a file gives the same bytes.
 /// </summary>
-internal sealed class Y4mMuxer : IMuxer
+internal sealed class Y4mMuxer : SpooledMuxer
 {
     private readonly Stream _stream;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly int _inputNumber;
     private readonly long _frameSize;
@@ -28,18 +29,22 @@ internal sealed class Y4mMuxer : IMuxer
         }
 
         _stream = stream;
+        _out = stream;
         _leaveOpen = leaveOpen;
         _inputNumber = track.Number;
         _frameSize = layout.FrameSize(track.Width, track.Height);
         Tracks = [track with { Number = 1 }];
         byte[] header = track.CodecPrivate.Span.StartsWith("YUV4MPEG2"u8) ? track.CodecPrivate.ToArray() : Header(track, layout);
-        _stream.Write(header);
-        _stream.WriteByte((byte)'\n');
+        _out.Write(header);
+        _out.WriteByte((byte)'\n');
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -57,19 +62,18 @@ internal sealed class Y4mMuxer : IMuxer
             throw new ArgumentException($"A frame of this track has {_frameSize} bytes, not {packet.Data.Length}.", nameof(packet));
         }
 
-        _stream.Write("FRAME\n"u8);
-        _stream.Write(packet.Data.Span);
+        _out.Write("FRAME\n"u8);
+        _out.Write(packet.Data.Span);
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         _finished = true;
-        _stream.Flush();
+        _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        Finish();
         if (!_leaveOpen)
         {
             _stream.Dispose();

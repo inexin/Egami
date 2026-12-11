@@ -47,6 +47,10 @@ internal static class Mp4SampleEntries
     /// <summary>Returns why MP4 cannot hold a track, or <see langword="null"/> when it can.</summary>
     public static string? Unsupported(TrackInfo track) => track.CodecId switch
     {
+        CodecIds.Av1 or CodecIds.Vp9 or CodecIds.Vp8 or CodecIds.MotionJpeg or CodecIds.Avc or CodecIds.Hevc or CodecIds.Mpeg4Visual
+            or CodecIds.Mpeg1Video or CodecIds.Mpeg2Video when track is not VideoTrackInfo => $"a '{track.CodecId}' track needs a VideoTrackInfo",
+        CodecIds.Alac or CodecIds.Opus or CodecIds.Flac or CodecIds.Aac or CodecIds.Mp3 or CodecIds.Vorbis or CodecIds.Ac3 or CodecIds.EAc3
+            or CodecIds.PcmLittleEndian or CodecIds.PcmBigEndian or CodecIds.PcmFloat when track is not AudioTrackInfo => $"a '{track.CodecId}' track needs an AudioTrackInfo",
         CodecIds.Av1 when track.CodecPrivate.IsEmpty => "an AV1 track needs its av1C configuration in CodecPrivate",
         CodecIds.Av1 or CodecIds.Vp9 or CodecIds.Vp8 or CodecIds.MotionJpeg or CodecIds.Avc or CodecIds.Hevc or CodecIds.Mpeg4Visual => null,
         CodecIds.Mpeg1Video or CodecIds.Mpeg2Video => null,

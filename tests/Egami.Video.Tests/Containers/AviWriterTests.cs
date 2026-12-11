@@ -52,6 +52,32 @@ public class AviWriterTests
     }
 
     [Fact]
+    public void AGapOfDaysIsRefusedAndAHugeMotionJpegSizeIsWritten()
+    {
+        // MJPEG's biSizeImage is a hint: a frame size past 2 GB is clamped rather than overflowing. A gap of millions of frames
+        // would be millions of empty chunks in memory, so its packet is refused and the next one is written.
+        VideoTrackInfo huge = new() { Number = 1, Kind = TrackKind.Video, CodecId = CodecIds.MotionJpeg, TimeBase = new Rational(1, 25), Width = 60000, Height = 60000, FrameRate = new Rational(25, 1) };
+        using (IMuxer muxer = AviFormat.Instance.CreateMuxer(new MemoryStream(), [huge], MediaContext.Default, leaveOpen: false))
+        {
+        }
+
+        VideoTrackInfo track = huge with { Width = 16, Height = 16 };
+        MemoryStream output = new();
+        using (IMuxer muxer = AviFormat.Instance.CreateMuxer(output, [track], MediaContext.Default, leaveOpen: true))
+        {
+            using EncodedPacket first = new(1, new byte[] { 1, 2, 3 }, new MediaTime(0, track.TimeBase)) { IsKeyframe = true };
+            using EncodedPacket far = new(1, new byte[] { 4, 5, 6 }, new MediaTime(25L * 86400 * 7, track.TimeBase)) { IsKeyframe = true };
+            using EncodedPacket next = new(1, new byte[] { 7, 8, 9 }, new MediaTime(1, track.TimeBase)) { IsKeyframe = true };
+            muxer.WritePacket(first);
+            Assert.Throws<ArgumentException>(() => muxer.WritePacket(far));
+            muxer.WritePacket(next);
+        }
+
+        using IDemuxer back = MediaFile.OpenDemuxer(new MemoryStream(output.ToArray()));
+        Assert.Equal(2, Corpus.ReadAll(back).Count);
+    }
+
+    [Fact]
     public void GapsInVideoTimestampsBecomeDropFrames()
     {
         VideoTrackInfo track = new() { Number = 7, Kind = TrackKind.Video, CodecId = CodecIds.MotionJpeg, TimeBase = new Rational(1, 25), Width = 16, Height = 16, FrameRate = new Rational(25, 1) };

@@ -8,9 +8,10 @@ namespace Egami.Video.Containers.Mp4;
 /// samples set the edit lists. On a seekable output the durations (mvhd, tkhd, mehd and the edits') are written back at the
 /// end. Tags, cover art and Nero chapters go in moov; the QuickTime chapter track is left out, since it needs its samples in moov.
 /// </summary>
-internal sealed class Mp4FragmentMuxer : IMuxer
+internal sealed class Mp4FragmentMuxer : SpooledMuxer
 {
     private readonly Stream _stream;
+    private Stream _out;
     private readonly bool _leaveOpen;
     private readonly bool _seekable;
     private readonly long _origin;
@@ -52,6 +53,7 @@ internal sealed class Mp4FragmentMuxer : IMuxer
         _fragmenter = new Mp4Fragmenter(tracks, options.Duration, options.MaxBytes, context.Warnings, WriteFragment);
         Tracks = [.. _fragmenter.Tracks.Select(t => t.Output)];
         _stream = stream;
+        _out = stream;
         _leaveOpen = leaveOpen;
         _seekable = stream.CanSeek;
         _origin = _seekable ? stream.Position : 0;
@@ -67,9 +69,12 @@ internal sealed class Mp4FragmentMuxer : IMuxer
         }
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -85,7 +90,7 @@ internal sealed class Mp4FragmentMuxer : IMuxer
         _fragmenter.Add(track, packet);
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -107,23 +112,16 @@ internal sealed class Mp4FragmentMuxer : IMuxer
             WriteDurations();
         }
 
-        _stream.Flush();
+        _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _fragmenter.Release();
+        _boxes.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _fragmenter.Release();
-            _boxes.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 
@@ -147,7 +145,7 @@ internal sealed class Mp4FragmentMuxer : IMuxer
         _boxes.Clear();
         Mp4FragmentBoxes.Moof(_boxes, _sequence++, _fragmenter.Tracks, _written, _offsets);
         Write(_boxes);
-        Mp4FragmentBoxes.Mdat(_stream, _fragmenter.Tracks);
+        Mp4FragmentBoxes.Mdat(_out, _fragmenter.Tracks);
         foreach (FragmentTrack track in _fragmenter.Tracks)
         {
             _written += track.ReadyBytes;
@@ -156,14 +154,14 @@ internal sealed class Mp4FragmentMuxer : IMuxer
 
     private void Write(BoxWriter boxes)
     {
-        boxes.WriteTo(_stream);
+        boxes.WriteTo(_out);
         _written += boxes.Length;
     }
 
     /// <summary>Writes the durations into moov, now that they are known.</summary>
     private void WriteDurations()
     {
-        long end = _stream.Position;
+        long end = _out.Position;
         long movie = 0;
         foreach (FragmentTrack track in _fragmenter.Tracks)
         {
@@ -184,14 +182,14 @@ internal sealed class Mp4FragmentMuxer : IMuxer
             Patch(_patches.Mehd + 4, (uint)movie);
         }
 
-        _stream.Position = end;
+        _out.Position = end;
     }
 
     private void Patch(long at, uint value)
     {
         Span<byte> b = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(b, value);
-        _stream.Position = _origin + _moovAt + at;
-        _stream.Write(b);
+        _out.Position = _origin + _moovAt + at;
+        _out.Write(b);
     }
 }

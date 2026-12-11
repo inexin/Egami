@@ -40,8 +40,10 @@ public sealed class HlsPackager : IMuxer
     private readonly MediaContext _context;
     private readonly List<Rendition> _renditions = [];
     private readonly Dictionary<int, Rendition> _byTrack = [];
+    private readonly MuxSpools _spools = new(direct: true);
     private bool _masterWritten;
     private bool _finished;
+    private bool _broken;
 
     /// <summary>Creates a packager that puts its files in a folder, and a folder in it for each rendition; files there with the same names are replaced.</summary>
     /// <param name="folder">The folder.</param>
@@ -127,7 +129,7 @@ public sealed class HlsPackager : IMuxer
             throw new NotSupportedException("HLS needs a video or audio track besides the subtitles.");
         }
 
-        _open = open;
+        _open = _spools.Open(open);
         _context = context ?? MediaContext.Default;
         TrackInfo host = media.FirstOrDefault(t => t.Kind == TrackKind.Video) ?? media[0];
         HashSet<string> used = new(StringComparer.OrdinalIgnoreCase) { SubtitleFolder };
@@ -195,6 +197,7 @@ public sealed class HlsPackager : IMuxer
     public void WritePacket(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
+        ThrowIfBroken();
         if (_finished)
         {
             throw new InvalidOperationException("The packager was finished.");
@@ -211,6 +214,7 @@ public sealed class HlsPackager : IMuxer
     /// <summary>Writes each rendition's last segments and playlists, then the multivariant playlist.</summary>
     public void Finish()
     {
+        ThrowIfBroken();
         if (_finished)
         {
             return;
@@ -241,14 +245,128 @@ public sealed class HlsPackager : IMuxer
     {
         try
         {
-            Finish();
+            if (!_broken)
+            {
+                Finish();
+            }
         }
         finally
         {
+            Release();
+        }
+    }
+
+    /// <summary>
+    /// Writes a packet as <see cref="WritePacket"/> does; the segments and playlists it completes are written to the streams
+    /// <c>open</c> returns with <see cref="Stream.WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/>.
+    /// </summary>
+    /// <inheritdoc cref="IMuxer.WritePacketAsync"/>
+    public async ValueTask WritePacketAsync(EncodedPacket packet, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(packet);
+        ThrowIfBroken();
+        if (_finished)
+        {
+            throw new InvalidOperationException("The packager was finished.");
+        }
+
+        if (!_byTrack.TryGetValue(packet.TrackNumber, out Rendition? rendition))
+        {
+            throw new ArgumentException($"Track {packet.TrackNumber} was not given to the packager.", nameof(packet));
+        }
+
+        // A rendition's cut rewrites the multivariant playlist: its stream spools too, and is drained after the packet.
+        _spools.ExitDirect();
+        long written = _spools.Written;
+        try
+        {
+            await rendition.Writer.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
+            await _spools.DrainAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch when (rendition.Writer.Broken || _spools.Written != written)
+        {
+            _broken = true;
+            throw;
+        }
+        finally
+        {
+            if (!_broken)
+            {
+                _spools.EnterDirect();
+            }
+        }
+    }
+
+    /// <summary>Finishes every rendition and writes the multivariant playlist as <see cref="Finish"/> does, awaiting the streams.</summary>
+    /// <inheritdoc cref="IMuxer.FinishAsync"/>
+    public async ValueTask FinishAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfBroken();
+        if (_finished)
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        _finished = true;
+        try
+        {
+            _spools.ExitDirect();
             foreach (Rendition rendition in _renditions)
             {
-                rendition.Writer.Dispose();
+                await rendition.Writer.FinishAsync(cancellationToken).ConfigureAwait(false);
+                await _spools.DrainAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            CheckAlignment();
+            WriteMaster();
+            await _spools.FinishAsync(cancellationToken).ConfigureAwait(false);
+            _spools.EnterDirect();
+        }
+        catch
+        {
+            _broken = true;
+            throw;
+        }
+    }
+
+    /// <summary>Finishes the files as <see cref="FinishAsync"/> does if they were not finished, then releases the packager.</summary>
+    /// <returns>A task that completes when the packager is released.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (!_broken)
+            {
+                await FinishAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Release();
+        }
+    }
+
+    private void Release()
+    {
+        if (_broken)
+        {
+            _spools.Abandon();
+            Abandon();
+            return;
+        }
+
+        foreach (Rendition rendition in _renditions)
+        {
+            rendition.Writer.Dispose();
+        }
+    }
+
+    private void ThrowIfBroken()
+    {
+        if (_broken)
+        {
+            throw new InvalidOperationException("An asynchronous call to the packager failed or was cancelled; the files are part-written.");
         }
     }
 

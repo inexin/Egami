@@ -22,6 +22,10 @@ internal static class MovSampleEntries
     {
         switch (track.CodecId)
         {
+            case CodecIds.Avc or CodecIds.Hevc or CodecIds.MotionJpeg when track is not VideoTrackInfo:
+                return $"a '{track.CodecId}' track needs a VideoTrackInfo";
+            case CodecIds.Aac or CodecIds.Mp3 or CodecIds.Ac3 or CodecIds.EAc3 or CodecIds.Alac when track is not AudioTrackInfo:
+                return $"a '{track.CodecId}' track needs an AudioTrackInfo";
             case CodecIds.Avc or CodecIds.Hevc or CodecIds.MotionJpeg or CodecIds.Aac or CodecIds.Mp3 or CodecIds.MovText or CodecIds.Ac3 or CodecIds.EAc3:
                 return null;
             case CodecIds.Alac:

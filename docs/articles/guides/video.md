@@ -97,6 +97,16 @@ For a source with high latency, a larger window covers more packets per read:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-read-ahead)]
 
+`WritePacketAsync` and `FinishAsync` write the same bytes as `WritePacket` and `Finish` without blocking a thread on the output.
+A muxer writes each packet into memory and awaits the output's `WriteAsync`; the sizes, durations and indexes it fills in
+afterwards are written by `FinishAsync`, so until then the output is written forward only. MP4 and QuickTime with moov first
+move the media forward with `ReadAsync` and `WriteAsync`, or copy it from their temporary file with `CopyToAsync`.
+`Mp4SegmentWriter` and `HlsPackager` write each segment and playlist to the stream their `open` function returns the same way.
+A call that fails or is cancelled after it started writing leaves the output part-written, and the muxer refuses further
+packets; disposing it then only releases it.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-write-packets-async)]
+
 ## Trimming
 
 `MediaFile.Trim` cuts the part of a file from a start up to an end into a new file whose timestamps start at 0. The cut's first

@@ -185,6 +185,30 @@ public class Video
     }
 
     [Fact]
+    public async Task WritePacketsAsync()
+    {
+        using SampleFiles files = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        #region video-write-packets-async
+        // Each packet is written into memory and then awaited on the file; the sizes and the index go in at FinishAsync.
+        await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync("movie.webm", cancellationToken: cancellationToken);
+        await using IMuxer muxer = MediaFile.CreateMuxer("copy.mkv", demuxer.Tracks);
+        while (await demuxer.ReadPacketAsync(cancellationToken) is { } packet)
+        {
+            using (packet)
+            {
+                await muxer.WritePacketAsync(packet, cancellationToken);
+            }
+        }
+
+        await muxer.FinishAsync(cancellationToken);
+        #endregion
+
+        Assert.True(new FileInfo("copy.mkv").Length > 0);
+    }
+
+    [Fact]
     public async Task ReadAhead()
     {
         using SampleFiles files = new();

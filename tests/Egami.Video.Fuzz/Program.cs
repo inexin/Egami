@@ -90,6 +90,7 @@ static Action<Stream> Target(string name) => name switch
     "hls" => Hls,
     "mp4mux" => RemuxMp4,
     "tsmux" => RemuxTs,
+    "muxasync" => MuxAsync,
     "mjpeg" => DecodeMotionJpeg,
     "vp8" => ReadVp8,
     "vp9" => ReadVp9,
@@ -1342,6 +1343,115 @@ static void RemuxMp4(Stream stream)
     finally
     {
         packets.ForEach(p => p.Dispose());
+    }
+}
+
+static void MuxAsync(Stream stream)
+{
+    // The packets of any file Egami reads, written into each container synchronously and asynchronously, on seekable and
+    // forward-only outputs: the same bytes, or the same error, and no synchronous call on the output once the muxer is made.
+    MediaContext context = Context();
+    byte[] data = ReadAll(stream);
+    List<EncodedPacket> packets = [];
+    IReadOnlyList<TrackInfo> tracks;
+    MediaMetadata metadata;
+    try
+    {
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(data), context);
+        tracks = demuxer.Tracks;
+        metadata = demuxer.Info.Metadata;
+        for (int i = 0; i < 200 && demuxer.ReadPacket() is { } packet; i++)
+        {
+            packets.Add(packet);
+        }
+    }
+    catch (EgamiException)
+    {
+        packets.ForEach(p => p.Dispose());
+        return;
+    }
+
+    try
+    {
+        ContainerFormat[] formats =
+        [
+            MatroskaFormat.Instance, Mp4Format.Instance, new Mp4Format { MoovAtEnd = true }, new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile },
+            new Mp4Format { Fragments = new Mp4FragmentOptions { Duration = TimeSpan.FromSeconds(0.2) } }, MovFormat.Instance, AviFormat.Instance,
+            OggFormat.Instance, WavFormat.Instance, AiffFormat.Instance, CafFormat.Instance, FlacFormat.Instance, Mp3Format.Instance,
+            AdtsFormat.Instance, Ac3Format.Instance, IvfFormat.Instance, Y4mFormat.Instance, Av1ObuFormat.Instance,
+        ];
+        foreach (ContainerFormat format in formats)
+        {
+            foreach (bool seekable in (bool[])[true, false])
+            {
+                (byte[]? expected, Type? expectedError, bool made) = Write(format, seekable, async: false);
+                if (!made)
+                {
+                    continue;
+                }
+
+                (byte[]? actual, Type? actualError, _) = Write(format, seekable, async: true);
+                if (expectedError != actualError || (expected is not null && !expected.AsSpan().SequenceEqual(actual)))
+                {
+                    throw new InvalidOperationException($"{format.Name} ({(seekable ? "seekable" : "forward only")}): async output differs, errors {expectedError?.Name} and {actualError?.Name}, {expected?.Length} and {actual?.Length} bytes.");
+                }
+            }
+        }
+    }
+    finally
+    {
+        packets.ForEach(p => p.Dispose());
+    }
+
+    (byte[]? Bytes, Type? Error, bool Made) Write(ContainerFormat format, bool seekable, bool async)
+    {
+        AsyncOutput output = new(seekable);
+        IMuxer muxer;
+        try
+        {
+            muxer = format.CreateMuxer(output, tracks, metadata, context, leaveOpen: true);
+        }
+        catch (Exception e) when (e is NotSupportedException or ArgumentException)
+        {
+            return (null, null, false);
+        }
+
+        output.Strict = async;
+        try
+        {
+            if (async)
+            {
+                Run(muxer).AsTask().GetAwaiter().GetResult();
+            }
+            else
+            {
+                using (muxer)
+                {
+                    packets.ForEach(muxer.WritePacket);
+                    muxer.Finish();
+                }
+            }
+
+            return (output.ToArray(), null, true);
+        }
+        catch (Exception e) when (e is EgamiException or NotSupportedException or ArgumentException)
+        {
+            // A packet the container refuses; the async run must refuse it the same way.
+            return (null, e.GetType(), true);
+        }
+    }
+
+    async ValueTask Run(IMuxer muxer)
+    {
+        await using (muxer)
+        {
+            foreach (EncodedPacket packet in packets)
+            {
+                await muxer.WritePacketAsync(packet);
+            }
+
+            await muxer.FinishAsync();
+        }
     }
 }
 
@@ -2802,4 +2912,74 @@ internal sealed class NoWait : Egami.Video.Containers.Hls.HlsClock
     public static NoWait Instance { get; } = new();
 
     public override void Wait(TimeSpan time, CancellationToken cancellation) => cancellation.ThrowIfCancellationRequested();
+}
+
+/// <summary>A muxer's output in memory; strict, a synchronous write, read or flush fails, and each async write yields first.</summary>
+internal sealed class AsyncOutput(bool seekable) : Stream
+{
+    private readonly MemoryStream _bytes = new();
+
+    public bool Strict { get; set; }
+
+    public override bool CanRead => seekable;
+
+    public override bool CanSeek => seekable;
+
+    public override bool CanWrite => true;
+
+    public override long Length => _bytes.Length;
+
+    public override long Position
+    {
+        get => seekable ? _bytes.Position : throw new NotSupportedException();
+        set => _bytes.Position = seekable ? value : throw new NotSupportedException();
+    }
+
+    public byte[] ToArray() => _bytes.ToArray();
+
+    public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        ThrowIfStrict();
+        _bytes.Write(buffer);
+    }
+
+    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await Task.Yield();
+        _bytes.Write(buffer.Span);
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+    public override int Read(Span<byte> buffer)
+    {
+        ThrowIfStrict();
+        return _bytes.Read(buffer);
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(_bytes.Read(buffer.Span));
+
+    public override void Flush() => ThrowIfStrict();
+
+    public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public override long Seek(long offset, SeekOrigin origin) => seekable ? _bytes.Seek(offset, origin) : throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    private void ThrowIfStrict()
+    {
+        if (Strict)
+        {
+            throw new InvalidOperationException("A synchronous call on an output written asynchronously.");
+        }
+    }
 }

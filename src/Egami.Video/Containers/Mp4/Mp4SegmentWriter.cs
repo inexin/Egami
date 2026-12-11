@@ -27,8 +27,10 @@ public sealed class Mp4SegmentWriter : IMuxer
     private readonly BoxWriter _moof = new();
     private readonly List<long> _offsets = [];
     private readonly HlsStreamWriter? _hls;
+    private readonly MuxSpools _spools = new(direct: true);
     private bool _initialized;
     private bool _finished;
+    private bool _broken;
 
     /// <summary>Creates a writer that puts its files in a folder, which is created when needed; files there with the same names are replaced.</summary>
     /// <param name="folder">The folder.</param>
@@ -116,7 +118,7 @@ public sealed class Mp4SegmentWriter : IMuxer
         }
 
         MediaContext ctx = context ?? MediaContext.Default;
-        _open = open;
+        _open = _spools.Open(open);
         _metadata = metadata ?? MediaMetadata.Empty;
         _fragmenter = new Mp4Fragmenter(media, _options.SegmentDuration, long.MaxValue, ctx.Warnings, WriteSegments);
         foreach (FragmentTrack track in _fragmenter.Tracks)
@@ -139,7 +141,7 @@ public sealed class Mp4SegmentWriter : IMuxer
                 ctx.Warnings?.Invoke(new MediaWarning("segment-subtitles-dash", "The DASH manifest leaves the subtitle tracks out; only the HLS playlists list them.", null));
             }
 
-            _hls = new HlsStreamWriter(open, delete, hls, _fragmenter, numbered, _options.SegmentDuration, ctx) { WritesMaster = master };
+            _hls = new HlsStreamWriter(_open, delete, hls, _fragmenter, numbered, _options.SegmentDuration, ctx) { WritesMaster = master };
         }
 
         Tracks = outputs;
@@ -154,10 +156,14 @@ public sealed class Mp4SegmentWriter : IMuxer
     /// <summary>Gets the HLS writer, when <see cref="Mp4SegmentOptions.Hls"/> is set.</summary>
     internal HlsStreamWriter? HlsWriter => _hls;
 
+    /// <summary>Gets whether an asynchronous call failed or was cancelled after it had started writing.</summary>
+    internal bool Broken => _broken;
+
     /// <inheritdoc/>
     public void WritePacket(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
+        ThrowIfBroken();
         if (_finished)
         {
             throw new InvalidOperationException("The writer was finished.");
@@ -176,9 +182,102 @@ public sealed class Mp4SegmentWriter : IMuxer
         _fragmenter.Add(track, packet);
     }
 
+    /// <summary>
+    /// Writes a packet as <see cref="WritePacket"/> does; a segment the packet completes, and the playlists it changes, are
+    /// written to the streams <c>open</c> returns with <see cref="Stream.WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/>
+    /// and disposed with <see cref="Stream.DisposeAsync"/>.
+    /// </summary>
+    /// <inheritdoc cref="IMuxer.WritePacketAsync"/>
+    public async ValueTask WritePacketAsync(EncodedPacket packet, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(packet);
+        ThrowIfBroken();
+        cancellationToken.ThrowIfCancellationRequested();
+        long written = _spools.Written;
+        _spools.ExitDirect();
+        try
+        {
+            try
+            {
+                WritePacket(packet);
+            }
+            catch when (_spools.Written == written)
+            {
+                throw;
+            }
+            catch
+            {
+                _broken = true;
+                throw;
+            }
+
+            await Drain(_spools.DrainAsync(cancellationToken)).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!_broken)
+            {
+                _spools.EnterDirect();
+            }
+        }
+    }
+
+    /// <summary>Writes the last segments and the playlists as <see cref="Finish"/> does, awaiting the streams.</summary>
+    /// <inheritdoc cref="IMuxer.FinishAsync"/>
+    public async ValueTask FinishAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfBroken();
+        if (_finished)
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        _spools.ExitDirect();
+        try
+        {
+            try
+            {
+                Finish();
+            }
+            catch
+            {
+                _broken = true;
+                throw;
+            }
+
+            await Drain(_spools.FinishAsync(cancellationToken)).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!_broken)
+            {
+                _spools.EnterDirect();
+            }
+        }
+    }
+
+    /// <summary>Finishes the files as <see cref="FinishAsync"/> does if they were not finished, then releases the writer.</summary>
+    /// <returns>A task that completes when the writer is released.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (!_broken)
+            {
+                await FinishAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Release();
+        }
+    }
+
     /// <summary>Writes the last segments, then the playlists <see cref="Mp4SegmentOptions.Playlists"/> asks for.</summary>
     public void Finish()
     {
+        ThrowIfBroken();
         if (_finished)
         {
             return;
@@ -218,14 +317,49 @@ public sealed class Mp4SegmentWriter : IMuxer
     {
         try
         {
-            Finish();
+            if (!_broken)
+            {
+                Finish();
+            }
         }
         finally
         {
-            _fragmenter.Release();
-            _hls?.Dispose();
-            _head.Dispose();
-            _moof.Dispose();
+            Release();
+        }
+    }
+
+    private void Release()
+    {
+        _fragmenter.Release();
+        if (_broken)
+        {
+            // Nothing more is written: the streams still open are closed as they are.
+            _spools.Abandon();
+        }
+
+        _hls?.Dispose();
+        _head.Dispose();
+        _moof.Dispose();
+    }
+
+    private async ValueTask Drain(ValueTask drain)
+    {
+        try
+        {
+            await drain.ConfigureAwait(false);
+        }
+        catch
+        {
+            _broken = true;
+            throw;
+        }
+    }
+
+    private void ThrowIfBroken()
+    {
+        if (_broken)
+        {
+            throw new InvalidOperationException("An asynchronous call to the writer failed or was cancelled; the files are part-written.");
         }
     }
 
@@ -366,7 +500,7 @@ public sealed record Mp4SegmentOptions
 }
 
 /// <summary>Writes a file under a temporary name and moves it over the real one when disposed, so readers never see half of it.</summary>
-internal sealed class ReplacingFileStream : FileStream
+internal sealed class ReplacingFileStream : FileStream, IDiscardableStream
 {
     private readonly string _path;
     private readonly string _temporary;
@@ -384,10 +518,31 @@ internal sealed class ReplacingFileStream : FileStream
         _temporary = temporary;
     }
 
+    public void Discard()
+    {
+        _moved = true;
+        Dispose();
+        File.Delete(_temporary);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync().ConfigureAwait(false);
+        Move();
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && !_moved)
+        if (disposing)
+        {
+            Move();
+        }
+    }
+
+    private void Move()
+    {
+        if (!_moved)
         {
             _moved = true;
             File.Move(_temporary, _path, overwrite: true);

@@ -117,6 +117,25 @@ public class MatroskaWriterTests
     }
 
     [Fact]
+    public void APacketBeyondMatroskasTimesIsRefusedAndTheFileGoesOn()
+    {
+        // A time too large for milliseconds overflowed the rescale: the packet is refused, and the next one is written.
+        using IDemuxer source = MediaFile.OpenDemuxer(Corpus.PathOf("mkv-mjpeg-pcm.mkv"));
+        using EncodedPacket first = source.ReadPacket()!;
+        MemoryStream sink = new();
+        using (IMuxer muxer = MediaFile.CreateMuxer(sink, "mkv", source.Tracks, leaveOpen: true))
+        {
+            using EncodedPacket far = new(first.TrackNumber, first.Data, new MediaTime(long.MaxValue, new Rational(1, 1))) { IsKeyframe = true };
+            Assert.Throws<ArgumentException>(() => muxer.WritePacket(far));
+            muxer.WritePacket(first);
+        }
+
+        using IDemuxer back = MediaFile.OpenDemuxer(new MemoryStream(sink.ToArray()));
+        using EncodedPacket read = back.ReadPacket()!;
+        Assert.True(read.Data.Span.SequenceEqual(first.Data.Span));
+    }
+
+    [Fact]
     public void CuesLetUsSeekInOurOwnFiles()
     {
         byte[] written = AviWriterTests.Remux(Corpus.PathOf("avi-mjpeg-420-pcm.avi"), "mkv");

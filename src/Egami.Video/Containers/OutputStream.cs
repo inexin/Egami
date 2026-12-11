@@ -9,6 +9,9 @@ internal sealed class OutputStream(Stream inner) : Stream
     private readonly BufferedStream _buffer = new(inner, 1 << 16);
     private long _written;
 
+    /// <summary>Gets the stream the buffer writes to.</summary>
+    public Stream Inner => inner;
+
     public override bool CanRead => false;
 
     public override bool CanSeek => inner.CanSeek;
@@ -38,6 +41,8 @@ internal sealed class OutputStream(Stream inner) : Stream
     }
 
     public override void Flush() => _buffer.Flush();
+
+    public override Task FlushAsync(CancellationToken cancellationToken) => _buffer.FlushAsync(cancellationToken);
 
     public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 

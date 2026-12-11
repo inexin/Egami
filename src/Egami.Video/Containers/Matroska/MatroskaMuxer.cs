@@ -11,7 +11,7 @@ namespace Egami.Video.Containers.Matroska;
 /// the Duration and the SeekHead are written at the end into space reserved up front; a non-seekable output gets an
 /// unknown-size Segment with no Cues or Duration.
 /// </summary>
-internal sealed class MatroskaMuxer : IMuxer
+internal sealed class MatroskaMuxer : SpooledMuxer
 {
     private const long TimestampScale = 1_000_000;
     private const int SeekHeadReserve = 160;
@@ -28,7 +28,7 @@ internal sealed class MatroskaMuxer : IMuxer
     private static readonly HashSet<string> WebMCodecs = [CodecIds.Vp8, CodecIds.Vp9, CodecIds.Av1, CodecIds.Opus, CodecIds.Vorbis, CodecIds.WebVtt, CodecIds.WebMWebVtt, "D_WEBVTT/CAPTIONS", "D_WEBVTT/DESCRIPTIONS", "D_WEBVTT/METADATA"];
 
     private readonly Stream _stream;
-    private readonly Stream _output;
+    private Stream _output;
     private readonly bool _leaveOpen;
     private readonly bool _seekable;
     private readonly List<TrackWriter> _tracks = [];
@@ -119,9 +119,12 @@ internal sealed class MatroskaMuxer : IMuxer
         }
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
 
-    public void WritePacket(EncodedPacket packet)
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _output = await spools.AddAsync(_output, cancellationToken).ConfigureAwait(false);
+
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -178,7 +181,7 @@ internal sealed class MatroskaMuxer : IMuxer
             {
                 using (held)
                 {
-                    WritePacket(held);
+                    Write(held);
                 }
             }
 
@@ -347,7 +350,7 @@ internal sealed class MatroskaMuxer : IMuxer
         return samples > 0 && padding > 0 ? padding : 0;
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -372,7 +375,7 @@ internal sealed class MatroskaMuxer : IMuxer
             {
                 using (held)
                 {
-                    WritePacket(held);
+                    Write(held);
                 }
             }
 
@@ -456,20 +459,13 @@ internal sealed class MatroskaMuxer : IMuxer
         _output.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _output.Dispose();
+        _cluster.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _output.Dispose();
-            _cluster.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

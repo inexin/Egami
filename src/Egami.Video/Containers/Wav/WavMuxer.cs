@@ -7,12 +7,12 @@ namespace Egami.Video.Containers.Wav;
 /// Writes WAV (switching to RF64 past 4 GB) or Wave64 from one PCM track: header, a JUNK chunk reserved for ds64, fmt, fact for
 /// float, LIST/INFO, data, then cue points and their labels. Big-endian PCM is turned around on the way in.
 /// </summary>
-internal sealed class WavMuxer : IMuxer
+internal sealed class WavMuxer : SpooledMuxer
 {
     /// <summary>The ds64 chunk body: RIFF size, data size and sample count (8 bytes each) and an empty table (4 bytes).</summary>
     private const int Ds64Size = 28;
 
-    private readonly OutputStream _out;
+    private Stream _out;
     private readonly Stream _stream;
     private readonly bool _leaveOpen;
     private readonly bool _wave64;
@@ -106,12 +106,15 @@ internal sealed class WavMuxer : IMuxer
         _dataStart = _out.Position;
     }
 
-    public IReadOnlyList<TrackInfo> Tracks { get; }
+    public override IReadOnlyList<TrackInfo> Tracks { get; }
+
+    protected override async ValueTask SpoolAsync(MuxSpools spools, CancellationToken cancellationToken) =>
+        _out = await spools.AddAsync(_out, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Gets or sets the size past which a WAV file becomes RF64; lowered only by tests.</summary>
     internal static long Rf64Threshold { get; set; } = uint.MaxValue;
 
-    public void WritePacket(EncodedPacket packet)
+    protected override void Write(EncodedPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         if (_finished)
@@ -158,7 +161,7 @@ internal sealed class WavMuxer : IMuxer
         _dataBytes += data.Length;
     }
 
-    public void Finish()
+    protected override void Complete()
     {
         if (_finished)
         {
@@ -232,19 +235,12 @@ internal sealed class WavMuxer : IMuxer
         _out.Flush();
     }
 
-    public void Dispose()
+    protected override void Close()
     {
-        try
+        _out.Dispose();
+        if (!_leaveOpen)
         {
-            Finish();
-        }
-        finally
-        {
-            _out.Dispose();
-            if (!_leaveOpen)
-            {
-                _stream.Dispose();
-            }
+            _stream.Dispose();
         }
     }
 

@@ -808,7 +808,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
                 // Writers disagree on Vorbis sample durations (FFmpeg's are one packet late), so count them from the packets. A
                 // shorter last one ends the stream early, as Ogg's last granule position does.
                 Vorbis ??= Audio.Codecs.Vorbis.VorbisPacketClock.Create(vorbis.CodecPrivate.Span);
-                if (Vorbis is not null)
+                if (Vorbis is not null && vorbis.SampleRate > 0)
                 {
                     long counted = new MediaTime(Vorbis.Next(packet.Data.Span), new Rational(1, vorbis.SampleRate)).Rescale(timeBase).Ticks;
                     bool last = !fragment && sample.Index == Track.Table.Count - 1;
