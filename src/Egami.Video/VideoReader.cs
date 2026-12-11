@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
 using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Tracing;
@@ -25,7 +28,7 @@ namespace Egami.Video;
 /// }
 /// </code>
 /// </example>
-public sealed class VideoReader : IDisposable
+public sealed class VideoReader : IDisposable, IAsyncDisposable
 {
     private readonly IDemuxer _demuxer;
     private readonly IVideoDecoder _decoder;
@@ -35,6 +38,7 @@ public sealed class VideoReader : IDisposable
     private DiagnosticReporter? _diagnostics;
     private MediaTime? _seekTarget;
     private YuvVideoFrame? _ahead;
+    private YuvVideoFrame? _seekHeld;
     private readonly HashSet<MediaTime> _discard = [];
     private readonly PackageSession? _trace;
     private long _framesRead;
@@ -240,9 +244,45 @@ public sealed class VideoReader : IDisposable
             throw;
         }
 
+        Count(frame);
+        return frame;
+    }
+
+    /// <summary>
+    /// Reads the next frame as <see cref="ReadFrame"/> does, awaiting the container's reads
+    /// (<see cref="IDemuxer.ReadPacketAsync"/>); decoding stays on the calling thread, or the codec's own threads.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes. A cancelled read leaves the reader where it was
+    /// in the file, with the packets read so far given to the decoder: the next read goes on from there.</param>
+    /// <returns>The frame, which the caller must dispose, or <see langword="null"/> at the end.</returns>
+    /// <exception cref="CorruptDataException">A frame cannot be decoded and <see cref="VideoReaderOptions.Errors"/> is <see cref="DecodeErrorMode.Throw"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public async ValueTask<YuvVideoFrame?> ReadFrameAsync(CancellationToken cancellationToken = default)
+    {
+        if (_trace is null)
+        {
+            return await ReadFrameCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        YuvVideoFrame? frame;
+        try
+        {
+            frame = await ReadFrameCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (_trace.Fail(e))
+        {
+            throw;
+        }
+
+        Count(frame);
+        return frame;
+    }
+
+    private void Count(YuvVideoFrame? frame)
+    {
         if (frame is not null)
         {
-            if (_trace.NextEvent(out System.Diagnostics.Activity? activity, out double seconds))
+            if (_trace!.NextEvent(out System.Diagnostics.Activity? activity, out double seconds))
             {
                 activity.AddEvent(new System.Diagnostics.ActivityEvent("egami.frame", tags: new System.Diagnostics.ActivityTagsCollection
                 {
@@ -253,8 +293,6 @@ public sealed class VideoReader : IDisposable
 
             _framesRead++;
         }
-
-        return frame;
     }
 
     private YuvVideoFrame? ReadFrameCore()
@@ -265,52 +303,134 @@ public sealed class VideoReader : IDisposable
             return ahead;
         }
 
-        if (_seekTarget is not { } target)
+        if (_seekTarget is null)
         {
             return DecodeFrame();
         }
 
         // An exact seek: decode from the keyframe and keep the last frame at or before the target.
-        _seekTarget = null;
-        YuvVideoFrame? held = null;
         while (DecodeFrame() is { } frame)
         {
-            if (frame.Timestamp <= target)
+            if (Passes(frame) is { } shown)
             {
-                held?.Dispose();
-                held = frame;
-                continue;
+                return shown;
             }
+        }
 
-            if (held is null)
+        return EndSeek();
+    }
+
+    /// <summary>
+    /// Takes a frame decoded during an exact seek: holds it while it is at or before the target, and returns the frame to hand
+    /// out once one passes it. The frame held is a field, so a read cancelled during the seek goes on with it.
+    /// </summary>
+    private YuvVideoFrame? Passes(YuvVideoFrame frame)
+    {
+        if (frame.Timestamp <= _seekTarget!.Value)
+        {
+            _seekHeld?.Dispose();
+            _seekHeld = frame;
+            return null;
+        }
+
+        _seekTarget = null;
+        if (_seekHeld is not { } held)
+        {
+            // The target is before the first frame: that frame it is.
+            return frame;
+        }
+
+        _seekHeld = null;
+        _ahead = frame;
+        return held;
+    }
+
+    private YuvVideoFrame? EndSeek()
+    {
+        _seekTarget = null;
+        YuvVideoFrame? held = _seekHeld;
+        _seekHeld = null;
+        return held;
+    }
+
+    private async ValueTask<YuvVideoFrame?> ReadFrameCoreAsync(CancellationToken cancellationToken)
+    {
+        if (_ahead is { } ahead)
+        {
+            _ahead = null;
+            return ahead;
+        }
+
+        if (_seekTarget is null)
+        {
+            return await DecodeFrameAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        while (await DecodeFrameAsync(cancellationToken).ConfigureAwait(false) is { } frame)
+        {
+            if (Passes(frame) is { } shown)
             {
-                // The target is before the first frame: that frame it is.
+                return shown;
+            }
+        }
+
+        return EndSeek();
+    }
+
+    private async ValueTask<YuvVideoFrame?> DecodeFrameAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            if (TryDecode(out YuvVideoFrame? frame))
+            {
                 return frame;
             }
 
-            _ahead = frame;
-            break;
-        }
+            if (_endOfStream)
+            {
+                return null;
+            }
 
-        return held;
+            Feed(await _demuxer.ReadPacketAsync(cancellationToken).ConfigureAwait(false));
+        }
     }
 
     private YuvVideoFrame? DecodeFrame()
     {
         while (true)
         {
+            if (TryDecode(out YuvVideoFrame? frame))
+            {
+                return frame;
+            }
+
+            if (_endOfStream)
+            {
+                return null;
+            }
+
+            Feed(_demuxer.ReadPacket());
+        }
+    }
+
+    /// <summary>Takes a decoded frame if the decoder has one, dropping those outside the part the file shows.</summary>
+    private bool TryDecode([NotNullWhen(true)] out YuvVideoFrame? frame)
+    {
+        while (true)
+        {
             try
             {
-                if (_decoder.TryReceive(out YuvVideoFrame? frame))
+                if (_decoder.TryReceive(out YuvVideoFrame? received))
                 {
                     // A frame outside the part the file shows (an MP4 edit list) was decoded only for the frames after it.
-                    if (_discard.Count > 0 && _discard.Remove(frame.Timestamp))
+                    if (_discard.Count > 0 && _discard.Remove(received.Timestamp))
                     {
-                        frame.Dispose();
+                        received.Dispose();
                         continue;
                     }
 
-                    return frame;
+                    frame = received;
+                    return true;
                 }
             }
             catch (CorruptDataException e) when (_options.Errors != DecodeErrorMode.Throw)
@@ -325,30 +445,31 @@ public sealed class VideoReader : IDisposable
                 continue;
             }
 
-            if (_endOfStream)
-            {
-                return null;
-            }
+            frame = null;
+            return false;
+        }
+    }
 
-            EncodedPacket? packet = _demuxer.ReadPacket();
-            if (packet is null)
-            {
-                _endOfStream = true;
-                _decoder.Flush();
-                continue;
-            }
+    /// <summary>Gives the decoder the next packet of the track, or flushes it at the end of the file.</summary>
+    private void Feed(EncodedPacket? packet)
+    {
+        if (packet is null)
+        {
+            _endOfStream = true;
+            _decoder.Flush();
+            return;
+        }
 
-            using (packet)
+        using (packet)
+        {
+            if (packet.TrackNumber == Track.Number)
             {
-                if (packet.TrackNumber == Track.Number)
+                if (packet.IsDiscardable)
                 {
-                    if (packet.IsDiscardable)
-                    {
-                        _discard.Add(packet.Timestamp);
-                    }
-
-                    _decoder.Send(packet);
+                    _discard.Add(packet.Timestamp);
                 }
+
+                _decoder.Send(packet);
             }
         }
     }
@@ -376,18 +497,54 @@ public sealed class VideoReader : IDisposable
         {
             using (frame)
             {
-                Raster<TPixel> raster = frame.ToRaster<TPixel>(_context.Egami);
-                if (_options.AutoOrient && Track.Orientation is not (ImageOrientation.Normal or ImageOrientation.Unknown))
-                {
-                    // Egami's own AutoOrient turns the picture by its EXIF orientation, set here from the track's display matrix.
-                    raster.Metadata.Exif ??= new ExifData();
-                    raster.Metadata.Exif.Orientation = Track.Orientation;
-                    raster.Apply(x => x.AutoOrient());
-                }
-
-                yield return new VideoFrame<TPixel>(raster, frame.Timestamp, frame.Duration, frame.Color) { Hdr = frame.Hdr, Hdr10Plus = frame.Hdr10Plus, RenderSize = frame.RenderSize, FieldOrder = frame.FieldOrder, RepeatFields = frame.RepeatFields };
+                yield return Convert<TPixel>(frame);
             }
         }
+    }
+
+    /// <summary>Reads every remaining frame as <see cref="ReadFrames()"/> does, awaiting the container's reads. Dispose each frame.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes.</param>
+    /// <returns>The frames.</returns>
+    public async IAsyncEnumerable<YuvVideoFrame> ReadFramesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        while (await ReadFrameAsync(cancellationToken).ConfigureAwait(false) is { } frame)
+        {
+            yield return frame;
+        }
+    }
+
+    /// <summary>
+    /// Reads every remaining frame converted to <typeparamref name="TPixel"/> as <see cref="ReadFrames{TPixel}"/> does, awaiting
+    /// the container's reads. Dispose each frame.
+    /// </summary>
+    /// <typeparam name="TPixel">The pixel type.</typeparam>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes.</param>
+    /// <returns>The frames.</returns>
+    public async IAsyncEnumerable<VideoFrame<TPixel>> ReadFramesAsync<TPixel>([EnumeratorCancellation] CancellationToken cancellationToken = default)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        while (await ReadFrameAsync(cancellationToken).ConfigureAwait(false) is { } frame)
+        {
+            using (frame)
+            {
+                yield return Convert<TPixel>(frame);
+            }
+        }
+    }
+
+    private VideoFrame<TPixel> Convert<TPixel>(YuvVideoFrame frame)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> raster = frame.ToRaster<TPixel>(_context.Egami);
+        if (_options.AutoOrient && Track.Orientation is not (ImageOrientation.Normal or ImageOrientation.Unknown))
+        {
+            // Egami's own AutoOrient turns the picture by its EXIF orientation, set here from the track's display matrix.
+            raster.Metadata.Exif ??= new ExifData();
+            raster.Metadata.Exif.Orientation = Track.Orientation;
+            raster.Apply(x => x.AutoOrient());
+        }
+
+        return new VideoFrame<TPixel>(raster, frame.Timestamp, frame.Duration, frame.Color) { Hdr = frame.Hdr, Hdr10Plus = frame.Hdr10Plus, RenderSize = frame.RenderSize, FieldOrder = frame.FieldOrder, RepeatFields = frame.RepeatFields };
     }
 
     /// <summary>
@@ -410,20 +567,68 @@ public sealed class VideoReader : IDisposable
     public void Seek(MediaTime time, SeekMode mode)
     {
         _demuxer.Seek(time, Track.Number);
+        Restart(time, mode);
+    }
+
+    /// <summary>Moves to <paramref name="time"/> as <see cref="Seek(MediaTime)"/> does, awaiting the container's reads.</summary>
+    /// <param name="time">The target time.</param>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes; after a cancel, seek again before reading.</param>
+    /// <returns>A task that completes when the reader has moved.</returns>
+    /// <exception cref="NotSupportedException">The stream is not seekable.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public ValueTask SeekAsync(MediaTime time, CancellationToken cancellationToken = default) => SeekAsync(time, SeekMode.Exact, cancellationToken);
+
+    /// <summary>Moves to <paramref name="time"/> as <see cref="Seek(MediaTime, SeekMode)"/> does, awaiting the container's reads.</summary>
+    /// <param name="time">The target time.</param>
+    /// <param name="mode">How exact the seek is.</param>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes; after a cancel, seek again before reading.</param>
+    /// <returns>A task that completes when the reader has moved.</returns>
+    /// <exception cref="NotSupportedException">The stream is not seekable.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public async ValueTask SeekAsync(MediaTime time, SeekMode mode, CancellationToken cancellationToken = default)
+    {
+        await _demuxer.SeekAsync(time, Track.Number, cancellationToken).ConfigureAwait(false);
+        Restart(time, mode);
+    }
+
+    private void Restart(MediaTime time, SeekMode mode)
+    {
         _decoder.Reset();
         _discard.Clear();
         _endOfStream = false;
         _ahead?.Dispose();
         _ahead = null;
+        _seekHeld?.Dispose();
+        _seekHeld = null;
         _seekTarget = mode == SeekMode.Exact ? time : null;
     }
 
     /// <summary>Closes the file and drops frames in flight.</summary>
     public void Dispose()
     {
-        _ahead?.Dispose();
-        _decoder.Dispose();
+        Release();
         _demuxer.Dispose();
+        End();
+    }
+
+    /// <summary>Closes the file as <see cref="Dispose"/> does, awaiting the demuxer's own release.</summary>
+    /// <returns>A task that completes when the file is closed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        Release();
+        await _demuxer.DisposeAsync().ConfigureAwait(false);
+        End();
+    }
+
+    private void Release()
+    {
+        _ahead?.Dispose();
+        _seekHeld?.Dispose();
+        _decoder.Dispose();
+    }
+
+    private void End()
+    {
         _diagnostics?.Dispose();
         if (_trace is not null)
         {
