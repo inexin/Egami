@@ -21,18 +21,31 @@ internal abstract class SpooledMuxer : IMuxer
         MuxSpools? spools = _spools;
         if (spools is null)
         {
-            Write(packet);
+            Add(packet);
             return;
         }
 
         spools.EnterDirect();
         try
         {
-            Write(packet);
+            Add(packet);
         }
         finally
         {
             spools.ExitDirect();
+        }
+    }
+
+    /// <summary>Writes a packet, refusing one whose time is beyond what the container's time base holds.</summary>
+    private void Add(EncodedPacket packet)
+    {
+        try
+        {
+            Write(packet);
+        }
+        catch (OverflowException e)
+        {
+            throw new ArgumentException($"Track {packet.TrackNumber}'s packet at {packet.Timestamp} is beyond the times the container holds.", nameof(packet), e);
         }
     }
 
@@ -44,7 +57,7 @@ internal abstract class SpooledMuxer : IMuxer
         long written = spools.Written;
         try
         {
-            Write(packet);
+            Add(packet);
         }
         catch when (spools.Written == written)
         {

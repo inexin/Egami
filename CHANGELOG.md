@@ -60,6 +60,8 @@ changes that break code come only in a new major version.
   `ReadPacket`; its packets keep the durations the file gives.
 - Fixed: the MP4 and QuickTime writers took a video or audio codec on a plain `TrackInfo` and threw
   `InvalidCastException` at `Finish`; they now refuse it with `NotSupportedException` when the muxer is made.
+- Fixed: a packet whose time overflows the container's time base threw `OverflowException` from `WritePacket`; it is now
+  refused with `ArgumentException`, and the muxer takes the next packet.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
