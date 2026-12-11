@@ -77,6 +77,7 @@ public class JxlSplineEncodeTests
     [Theory]
     [InlineData(1f)]
     [InlineData(3f)]
+    [Trait("Category", "Slow")]
     public void LineArtIsSmallerWithSplines(float distance)
     {
         using Raster<Rgb8> source = LineArt(320, 240);

@@ -372,6 +372,7 @@ public class InpaintPatchTests
     [InlineData(0, 9)]
     [InlineData(0, 5)]
     [InlineData(20, 7)]
+    [Trait("Category", "Slow")]
     public void TheSameOnOneThreadAsOnAll(int searchRadius, int patchSize)
     {
         using Raster<Rgba8> duck = Load("duck");

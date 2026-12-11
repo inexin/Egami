@@ -69,6 +69,7 @@ public sealed class ArithmeticTests
 
     /// <summary>Stacking 50 inputs holds one row of each per worker, not 50 images.</summary>
     [Fact]
+    [Trait("Category", "Slow")]
     public void FiftyInputsStayWithinTheirRows()
     {
         const int Width = 1000, Height = 600, Count = 50;

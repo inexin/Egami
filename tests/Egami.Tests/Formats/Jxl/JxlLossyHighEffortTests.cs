@@ -17,6 +17,7 @@ public class JxlLossyHighEffortTests
     [InlineData(8)]
     [InlineData(9)]
     [InlineData(10)]
+    [Trait("Category", "Slow")]
     public void ButteraugliRoundsTradeBitsForTheDistance(int effort)
     {
         using Raster<Rgb8> image = Raster.Load<Rgb8>(Path.Combine(Images, "ops", "egret.png"));
@@ -29,6 +30,7 @@ public class JxlLossyHighEffortTests
     [Theory]
     [InlineData(8)]
     [InlineData(10)]
+    [Trait("Category", "Slow")]
     public void HalfSizeFramesComeBackAtFullSize(int effort)
     {
         using Raster<Rgb8> image = Raster.Load<Rgb8>(Path.Combine(Images, "ops", "egret.png"));
@@ -71,6 +73,7 @@ public class JxlLossyHighEffortTests
     [Theory]
     [InlineData(8)]
     [InlineData(10)]
+    [Trait("Category", "Slow")]
     public void ProgressiveFramesDecode(int effort)
     {
         // Found by fuzzing: the encoder's own draft of a progressive frame must be coded in three passes too.

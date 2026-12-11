@@ -17,6 +17,7 @@ public class JxlHighEffortTests
 
     [Theory]
     [MemberData(nameof(Cases))]
+    [Trait("Category", "Slow")]
     public void LosslessIsExact(int effort, string kind)
     {
         using Raster<Rgba16> image = kind switch

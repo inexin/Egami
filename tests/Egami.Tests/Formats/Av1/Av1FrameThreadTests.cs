@@ -78,6 +78,7 @@ public class Av1FrameThreadTests(ITestOutputHelper output)
     [InlineData("forward-keyframes.ivf")]
     [InlineData("switch-frames.ivf")]
     [InlineData("tiles.ivf")]
+    [Trait("Category", "Slow")]
     public void AFrameThatFailsToRebuildComesOutInItsTurn(string clip)
     {
         // Each frame in turn fails as a broken reconstruction would, shown or hidden: on frame threads its error comes out of

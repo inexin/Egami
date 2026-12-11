@@ -28,6 +28,7 @@ public class GifStreamingTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void InterlacedFramesStreamAsLoadDecodesThem()
     {
         int interlaced = 0;

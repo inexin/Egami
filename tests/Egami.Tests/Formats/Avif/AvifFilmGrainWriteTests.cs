@@ -13,6 +13,7 @@ public class AvifFilmGrainWriteTests
     private static readonly string PhotoPath = Path.Combine(AppContext.BaseDirectory, "images", "jpeg", "duck-q100.jpg");
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void GrainLoadedWithoutItIsWrittenBack()
     {
         using Raster clean = Raster.Load(Path.Combine(Corpus, "duck-grain.avif"), options: new AvifReaderOptions { FilmGrain = false });
@@ -30,6 +31,7 @@ public class AvifFilmGrainWriteTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void DenoisingWritesGrainAndASmallerFile()
     {
         using Raster<Rgb8> noisy = Noisy(256, 192, 6);

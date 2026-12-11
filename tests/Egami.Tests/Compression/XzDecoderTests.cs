@@ -93,6 +93,7 @@ public class XzDecoderTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void DamageOnlyEverGivesEgamiExceptions()
     {
         byte[] output = new byte[64 * 1024];

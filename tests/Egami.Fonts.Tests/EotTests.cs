@@ -47,6 +47,7 @@ public class EotTests
     [InlineData("NotoSans-Regular.ttf", false, null)]
     [InlineData("SourceSans3-Regular.otf", true, "https://example.com/")]
     [InlineData("DejaVuSans.ttf", true, "https://a.example/\0https://b.example/")]
+    [Trait("Category", "Slow")]
     public void WrittenFilesReadBack(string file, bool xor, string? root)
     {
         byte[] source = TestFonts.Bytes(file);

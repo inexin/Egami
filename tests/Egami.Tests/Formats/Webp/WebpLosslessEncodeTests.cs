@@ -23,6 +23,7 @@ public class WebpLosslessEncodeTests
 
     [Theory]
     [MemberData(nameof(Cases))]
+    [Trait("Category", "Slow")]
     public void RoundTripsExactly(string name, int effort)
     {
         using Raster<Rgba8> raster = WebpTestImages.Get(name);

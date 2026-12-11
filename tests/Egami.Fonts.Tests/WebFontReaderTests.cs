@@ -53,6 +53,7 @@ public class WebFontReaderTests
     [InlineData("derived/SourceSans3-Regular.woff", 1)]
     [InlineData("derived/SourceSans3-Regular.woff2", 1)]
     [InlineData("derived/NotoSansSerif.woff2", 2)]
+    [Trait("Category", "Slow")]
     public void ReferenceWebFontsUnwrapToFontsThatLoadTheSame(string file, int faces)
     {
         byte[] web = TestFonts.Bytes(file);

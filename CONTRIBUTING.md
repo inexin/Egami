@@ -48,7 +48,8 @@ filtered `dotnet test Egami.slnx`. Pass `--dry-run` to see the `dotnet test` com
 
 Tests that take more than a few seconds on their own (fuzz-style sweeps, whole-suite runs, exhaustive SIMD checks, long video
 clips) carry `[Trait("Category", "Slow")]`. `tools/test.py` leaves them out unless you pass `--slow`; `dotnet test` without a
-filter and CI run them. Mark a new test `Slow` when it takes more than about 5 seconds in a Release build.
+filter runs them. CI leaves them out on pull requests and runs them on pushes to main, in the nightly run and in the release
+workflow, so run `--slow` once before you open a pull request. Mark a new test `Slow` when it takes more than about 5 seconds in a Release build.
 
 Tests that assert how long something takes by the wall clock carry `[Trait("Category", "Timing")]`, because a busy machine
 makes them fail: speed gates (a median under a limit) and hang guards (a hostile input finishes within some seconds).

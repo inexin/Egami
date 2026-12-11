@@ -19,6 +19,7 @@ public class TranscodeOutputsTests
 
     /// <summary>The gate: each output is byte for byte what the hand loop of the transcoding-pipelines guide writes.</summary>
     [Fact]
+    [Trait("Category", "Slow")]
     public void WritesWhatTheHandLoopWrites()
     {
         byte[] file = File.ReadAllBytes(Corpus.PathOf("mp4/mp4-vp9-opus.mp4"));

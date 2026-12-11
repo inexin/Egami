@@ -1,6 +1,6 @@
 name: CI
 
-# Pull requests run the Linux x64 build and tests and the checks. Pushes to main, the nightly run and manual runs add the other
+# Pull requests run the Linux x64 build and tests (without the Slow tests) and the checks. Pushes to main, the nightly run and manual runs add the other
 # platforms, the tests with hardware intrinsics turned off, libpng and the Native AOT smoke app.
 on:
   pull_request:
@@ -31,8 +31,9 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build Egami.slnx -c Release
-      # xUnit's own runner, not dotnet test: see tools/run-tests.py for why.
-      - run: python3 tools/run-tests.py
+      # xUnit's own runner, not dotnet test: see tools/run-tests.py for why. Pull requests leave out the Slow tests; pushes to
+      # main, the nightly run and the release workflow run them.
+      - run: python3 tools/run-tests.py ${{ github.event_name == 'pull_request' && '-- -trait- Category=Slow' || '' }}
 
   build-test:
     name: Build and test (${{ matrix.name }})

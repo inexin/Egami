@@ -100,6 +100,7 @@ public sealed class BidiTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void BidiCharacterTestPasses()
     {
         int cases = 0;

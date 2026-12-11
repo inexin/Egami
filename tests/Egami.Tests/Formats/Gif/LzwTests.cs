@@ -34,6 +34,7 @@ public class LzwTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void DeferredClearKeepsDecodingWithAFullTable()
     {
         // Each code is the entry the decoder is about to make (the KwKwK case), a run of zeros one longer each time, until all

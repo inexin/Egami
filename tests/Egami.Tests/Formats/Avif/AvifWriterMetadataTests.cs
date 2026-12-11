@@ -86,6 +86,7 @@ public class AvifWriterMetadataTests
     [Theory]
     [InlineData("gainmap-sdr-base.avif")]
     [InlineData("gainmap-hdr-base.avif")]
+    [Trait("Category", "Slow")]
     public void GainMapsLoadBack(string name)
     {
         using Raster source = Raster.Load(Path.Combine(Corpus, name));

@@ -126,6 +126,7 @@ public class DeblurTests
 
     [Theory]
     [MemberData(nameof(Restorations))]
+    [Trait("Category", "Slow")]
     public void RichardsonLucyUndoesEgamisOwnBlurs(string blur, double gain)
     {
         // As Wiener's filter, with 30 steps, which sharpen less than Wiener's filter does on these: half its gain at least.
@@ -174,6 +175,7 @@ public class DeblurTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void RichardsonLucyTilesDoNotShow()
     {
         // A streak long enough for the widest margin, so the duck takes two tiles across: the same on one thread and many, and
