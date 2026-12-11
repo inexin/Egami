@@ -423,19 +423,26 @@ internal sealed class MuxSpools
             return spool;
         }
 
+        if (output is HeldStream held)
+        {
+            // The header the muxer wrote as it was made goes out first; then the spool writes to the stream itself.
+            await held.ReleaseAsync(cancellationToken).ConfigureAwait(false);
+            output = held.Inner;
+        }
+
         Stream inner = output;
         long position;
         if (output is OutputStream buffered)
         {
             await buffered.FlushAsync(cancellationToken).ConfigureAwait(false);
             position = buffered.Position;
-            inner = buffered.Inner;
+            inner = await Unhold(buffered.Inner, cancellationToken).ConfigureAwait(false);
         }
         else if (output is BufferedStream bufferedStream)
         {
             await bufferedStream.FlushAsync(cancellationToken).ConfigureAwait(false);
             position = bufferedStream.CanSeek ? bufferedStream.Position : 0;
-            inner = bufferedStream.UnderlyingStream;
+            inner = await Unhold(bufferedStream.UnderlyingStream, cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -445,6 +452,17 @@ internal sealed class MuxSpools
         MuxSpool added = new(inner, position, ownsInner: false, this);
         _spools.Add(added);
         return added;
+    }
+
+    private static async ValueTask<Stream> Unhold(Stream stream, CancellationToken cancellationToken)
+    {
+        if (stream is not HeldStream held)
+        {
+            return stream;
+        }
+
+        await held.ReleaseAsync(cancellationToken).ConfigureAwait(false);
+        return held.Inner;
     }
 
     /// <summary>

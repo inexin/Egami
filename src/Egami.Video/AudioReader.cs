@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 using Egami.Tracing;
 using Egami.Video.Audio;
@@ -16,7 +17,7 @@ namespace Egami.Video;
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Audio.cs" region="audio-read"/>
 /// </example>
-public sealed class AudioReader : IDisposable
+public sealed class AudioReader : IDisposable, IAsyncDisposable
 {
     private readonly IDemuxer _demuxer;
     private readonly IAudioDecoder _decoder;
@@ -208,16 +209,78 @@ public sealed class AudioReader : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Reads the next frame as <see cref="ReadFrame"/> does, awaiting the container's reads
+    /// (<see cref="IDemuxer.ReadPacketAsync"/>); decoding and resampling stay on the calling thread.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes. A cancelled read leaves the reader where it was
+    /// in the file, with the packets read so far given to the decoder: the next read goes on from there.</param>
+    /// <returns>The frame, which the caller must dispose, or <see langword="null"/> at the end.</returns>
+    /// <exception cref="CorruptDataException">A packet cannot be decoded and <see cref="AudioReaderOptions.Errors"/> is <see cref="DecodeErrorMode.Throw"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public async ValueTask<AudioFrame?> ReadFrameAsync(CancellationToken cancellationToken = default)
+    {
+        AudioFrame? frame;
+        try
+        {
+            int step;
+            while ((step = Step(out frame)) < 0)
+            {
+                Feed(await _demuxer.ReadPacketAsync(cancellationToken).ConfigureAwait(false));
+            }
+        }
+        catch (Exception e) when (_trace is not null && _trace.Fail(e))
+        {
+            throw;
+        }
+
+        if (frame is not null && _trace is not null)
+        {
+            _framesRead++;
+        }
+
+        return frame;
+    }
+
+    /// <summary>Reads every remaining frame as <see cref="ReadFrames"/> does, awaiting the container's reads. Dispose each frame.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes.</param>
+    /// <returns>The frames.</returns>
+    public async IAsyncEnumerable<AudioFrame> ReadFramesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        while (await ReadFrameAsync(cancellationToken).ConfigureAwait(false) is { } frame)
+        {
+            yield return frame;
+        }
+    }
+
     private bool TryReadCore([NotNullWhen(true)] out AudioFrame? frame)
+    {
+        int step;
+        while ((step = Step(out frame)) < 0)
+        {
+            Feed(_demuxer.ReadPacket());
+        }
+
+        return step > 0;
+    }
+
+    /// <summary>Hands out a frame (1), finds the end (0), or needs the next packet of the file (-1).</summary>
+    private int Step(out AudioFrame? frame)
     {
         while (true)
         {
             if (_resampler is not null && _resampler.TryReceive(out frame))
             {
-                return true;
+                return 1;
             }
 
-            if (Decoded() is not { } decoded)
+            if (!TryDecoded(out AudioFrame? decoded))
+            {
+                frame = null;
+                return -1;
+            }
+
+            if (decoded is null)
             {
                 if (_resampler is not null && !_flushed)
                 {
@@ -227,13 +290,13 @@ public sealed class AudioReader : IDisposable
                 }
 
                 frame = null;
-                return false;
+                return 0;
             }
 
             if (Convert(decoded) is { } converted)
             {
                 frame = converted;
-                return true;
+                return 1;
             }
         }
     }
@@ -256,9 +319,27 @@ public sealed class AudioReader : IDisposable
     /// <exception cref="NotSupportedException">The stream is not seekable.</exception>
     public void Seek(MediaTime time)
     {
-        // One container tick earlier, so a timestamp rounded up (Matroska's milliseconds) still lands before the target.
-        MediaTime from = (Track.SeekPreRoll is { } preRoll ? time - preRoll : time) - new MediaTime(1, Track.TimeBase);
-        _demuxer.Seek(from, Track.Number);
+        _demuxer.Seek(SeekFrom(time), Track.Number);
+        Restart(time);
+    }
+
+    /// <summary>Moves so that the next frame starts at <paramref name="time"/> as <see cref="Seek"/> does, awaiting the container's reads.</summary>
+    /// <param name="time">The target time.</param>
+    /// <param name="cancellationToken">Cancels the wait for the file's bytes; after a cancel, seek again before reading.</param>
+    /// <returns>A task that completes when the reader has moved.</returns>
+    /// <exception cref="NotSupportedException">The stream is not seekable.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public async ValueTask SeekAsync(MediaTime time, CancellationToken cancellationToken = default)
+    {
+        await _demuxer.SeekAsync(SeekFrom(time), Track.Number, cancellationToken).ConfigureAwait(false);
+        Restart(time);
+    }
+
+    // One container tick earlier, so a timestamp rounded up (Matroska's milliseconds) still lands before the target.
+    private MediaTime SeekFrom(MediaTime time) => (Track.SeekPreRoll is { } preRoll ? time - preRoll : time) - new MediaTime(1, Track.TimeBase);
+
+    private void Restart(MediaTime time)
+    {
         _decoder.Reset();
         _resampler?.Reset();
         _discard.Clear();
@@ -274,6 +355,21 @@ public sealed class AudioReader : IDisposable
         _decoder.Dispose();
         _resampler?.Dispose();
         _demuxer.Dispose();
+        End();
+    }
+
+    /// <summary>Closes the file as <see cref="Dispose"/> does, awaiting the demuxer's own release.</summary>
+    /// <returns>A task that completes when the file is closed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        _decoder.Dispose();
+        _resampler?.Dispose();
+        await _demuxer.DisposeAsync().ConfigureAwait(false);
+        End();
+    }
+
+    private void End()
+    {
         _diagnostics?.Dispose();
         if (_trace is not null)
         {
@@ -295,8 +391,11 @@ public sealed class AudioReader : IDisposable
         }
     }
 
-    /// <summary>The next decoded frame, trimmed for priming, edit lists and the seek target.</summary>
-    private AudioFrame? Decoded()
+    /// <summary>
+    /// Takes the next decoded frame, trimmed for priming, edit lists and the seek target: <see langword="null"/> at the end;
+    /// false when the decoder needs the next packet.
+    /// </summary>
+    private bool TryDecoded(out AudioFrame? decoded)
     {
         while (true)
         {
@@ -318,46 +417,48 @@ public sealed class AudioReader : IDisposable
             {
                 if (Trim(frame))
                 {
-                    return frame;
+                    decoded = frame;
+                    return true;
                 }
 
                 frame.Dispose();
                 continue;
             }
 
-            if (_endOfStream)
+            decoded = null;
+            return _endOfStream;
+        }
+    }
+
+    /// <summary>Gives the decoder the next packet of the track, or flushes it at the end of the file.</summary>
+    private void Feed(EncodedPacket? packet)
+    {
+        if (packet is null)
+        {
+            _endOfStream = true;
+            _decoder.Flush();
+            return;
+        }
+
+        using (packet)
+        {
+            if (packet.TrackNumber != Track.Number)
             {
-                return null;
+                return;
             }
 
-            EncodedPacket? packet = _demuxer.ReadPacket();
-            if (packet is null)
+            if (packet.IsDiscardable && !_options.KeepAllSamples)
             {
-                _endOfStream = true;
-                _decoder.Flush();
-                continue;
+                _discard.Add(packet.Timestamp);
             }
 
-            using (packet)
+            try
             {
-                if (packet.TrackNumber != Track.Number)
-                {
-                    continue;
-                }
-
-                if (packet.IsDiscardable && !_options.KeepAllSamples)
-                {
-                    _discard.Add(packet.Timestamp);
-                }
-
-                try
-                {
-                    _decoder.Send(packet);
-                }
-                catch (CorruptDataException e) when (_options.Errors != DecodeErrorMode.Throw)
-                {
-                    Report("Audio.CorruptPacket", $"A packet cannot be decoded ({e.Message}); it was dropped.");
-                }
+                _decoder.Send(packet);
+            }
+            catch (CorruptDataException e) when (_options.Errors != DecodeErrorMode.Throw)
+            {
+                Report("Audio.CorruptPacket", $"A packet cannot be decoded ({e.Message}); it was dropped.");
             }
         }
     }

@@ -55,8 +55,10 @@ public static partial class MediaFile
 
     /// <summary>
     /// Runs <see cref="Transcode(Stream, IReadOnlyList{TranscodeOutput}, TranscodeOptions?, MediaContext?, bool, CancellationToken)"/>
-    /// on the thread pool, opening the input first as <see cref="VideoReader.OpenAsync(Stream, VideoReaderOptions?, MediaContext?, bool, CancellationToken)"/>
-    /// does: only its headers are read, asynchronously, so a network stream is not read whole into memory.
+    /// awaiting its I/O, opening the input first as <see cref="VideoReader.OpenAsync(Stream, VideoReaderOptions?, MediaContext?, bool, CancellationToken)"/>
+    /// does: only its headers are read, asynchronously, so a network stream is not read whole into memory. Then each packet
+    /// read and each output's writes are awaited; decoding, scaling and encoding run on the thread that resumes the job, so no
+    /// thread waits on the network.
     /// </summary>
     /// <param name="input">The source, read from its current position.</param>
     /// <param name="outputs">What to write, in order; at least one.</param>
@@ -91,6 +93,6 @@ public static partial class MediaFile
             throw;
         }
 
-        return await Task.Run(() => job.Run(demuxer, cancellationToken), CancellationToken.None).ConfigureAwait(false);
+        return await job.RunAsync(demuxer, cancellationToken).ConfigureAwait(false);
     }
 }

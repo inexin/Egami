@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Egami.Video.Containers;
 
 namespace Egami.Video.Audio.Filters;
@@ -47,36 +49,34 @@ public static class AudioFilters
     {
         ArgumentNullException.ThrowIfNull(inputPath);
         ArgumentNullException.ThrowIfNull(outputPath);
-        target ??= LoudnessTarget.EbuR128;
-        context ??= MediaContext.Default;
-        return Task.Run<IReadOnlyList<LoudnessNormalization>>(
-            () =>
-            {
-                Dictionary<int, LoudnessReport> reports = Measure(inputPath, context, cancellationToken);
-                List<LoudnessNormalization> done = [];
-                MediaFile.Filter(
-                    inputPath,
-                    outputPath,
-                    track =>
-                    {
-                        if (!reports.TryGetValue(track.Number, out LoudnessReport? report))
-                        {
-                            return null;
-                        }
+        return Normalize(inputPath, outputPath, target ?? LoudnessTarget.EbuR128, audio, audioLevel, context ?? MediaContext.Default, progress, cancellationToken);
+    }
 
-                        LoudnessNormalizer normalizer = new(target, report);
-                        done.Add(new LoudnessNormalization(track.Number, report, normalizer.Gain, normalizer.Limits));
-                        return normalizer;
-                    },
-                    audio,
-                    audioLevel,
-                    null,
-                    context,
-                    progress,
-                    cancellationToken);
-                return done;
+    private static async Task<IReadOnlyList<LoudnessNormalization>> Normalize(string inputPath, string outputPath, LoudnessTarget target, AudioCodec? audio,
+        int? audioLevel, MediaContext context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+    {
+        Dictionary<int, LoudnessReport> reports = await MeasureAsync(inputPath, context, cancellationToken).ConfigureAwait(false);
+        List<LoudnessNormalization> done = [];
+        await MediaFile.FilterAsync(
+            inputPath,
+            outputPath,
+            track =>
+            {
+                if (!reports.TryGetValue(track.Number, out LoudnessReport? report))
+                {
+                    return null;
+                }
+
+                LoudnessNormalizer normalizer = new(target, report);
+                done.Add(new LoudnessNormalization(track.Number, report, normalizer.Gain, normalizer.Limits));
+                return normalizer;
             },
-            cancellationToken);
+            audio,
+            audioLevel,
+            context,
+            progress,
+            cancellationToken).ConfigureAwait(false);
+        return done;
     }
 
     /// <summary>
@@ -103,12 +103,13 @@ public static class AudioFilters
         ArgumentNullException.ThrowIfNull(outputPath);
         ArgumentNullException.ThrowIfNull(filters);
         context ??= MediaContext.Default;
-        return Task.Run(() => MediaFile.Filter(inputPath, outputPath, filters, audio, audioLevel, null, context, progress, cancellationToken), cancellationToken);
+        return MediaFile.FilterAsync(inputPath, outputPath, filters, audio, audioLevel, context, progress, cancellationToken);
     }
 
-    /// <summary>Measures every audio track Egami.Video decodes, one pass per track.</summary>
-    private static Dictionary<int, LoudnessReport> Measure(string path, MediaContext context, CancellationToken cancellationToken)
+    /// <summary>Measures every audio track Egami.Video decodes, one pass per track, awaiting the packet reads.</summary>
+    private static async Task<Dictionary<int, LoudnessReport>> MeasureAsync(string path, MediaContext context, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         MediaInfo info = MediaFile.Probe(path, context);
         Dictionary<int, LoudnessReport> reports = [];
         foreach (AudioTrackInfo track in info.Tracks.OfType<AudioTrackInfo>())
@@ -118,13 +119,24 @@ public static class AudioFilters
                 continue;
             }
 
-            using AudioReader reader = AudioReader.Open(path, new AudioReaderOptions { TrackNumber = track.Number }, context);
+            FileStream stream = MediaFile.OpenReadAsync(path);
+            AudioReader reader;
+            try
+            {
+                reader = AudioReader.Open(stream, new AudioReaderOptions { TrackNumber = track.Number }, context);
+            }
+            catch
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
+
+            await using ConfiguredAsyncDisposable closing = reader.ConfigureAwait(false);
             LoudnessMeter meter = new();
-            foreach (AudioFrame frame in reader.ReadFrames())
+            await foreach (AudioFrame frame in reader.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
             {
                 using (frame)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
                     meter.Add(frame);
                 }
             }

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Egami.Tracing;
 using Egami.Video.Audio;
 using Egami.Video.Audio.Codecs;
@@ -349,6 +351,68 @@ public static partial class MediaFile
     }
 
     /// <summary>
+    /// Copies the packets of one file into another container as
+    /// <see cref="Remux(string, string, Func{TrackInfo, bool}?, MediaContext?, IProgress{MediaProgress}?, CancellationToken)"/>
+    /// does, awaiting each packet read and write instead of blocking a thread on them; the files are opened for asynchronous
+    /// I/O.
+    /// </summary>
+    /// <param name="inputPath">The source file.</param>
+    /// <param name="outputPath">The file to write; an existing file is replaced.</param>
+    /// <param name="tracks">Which tracks to keep, or <see langword="null"/> for all.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="progress">Receives <see cref="MediaProgress"/> reports between packets, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Stops the job, also during a read or write; the output file is then deleted.</param>
+    /// <returns>How many packets were copied.</returns>
+    /// <exception cref="UnsupportedFormatException">The input is not a registered container, or no container writes the output's extension.</exception>
+    /// <exception cref="NotSupportedException">The output container cannot hold one of the tracks.</exception>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-remux-async"/>
+    /// </example>
+    public static Task<long> RemuxAsync(string inputPath, string outputPath, Func<TrackInfo, bool>? tracks = null, MediaContext? context = null, IProgress<MediaProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(inputPath);
+        ArgumentNullException.ThrowIfNull(outputPath);
+        return RemuxFileAsync(inputPath, outputPath, tracks, context ?? MediaContext.Default, progress, cancellationToken);
+    }
+
+    private static async Task<long> RemuxFileAsync(string inputPath, string outputPath, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await RunJobAsync(OpenReadAsync(inputPath), false, new JobOutput(outputPath, null, null, false), null, null, tracks, context, progress, false, null, async: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Copies the packets of one stream into another container as
+    /// <see cref="Remux(Stream, Stream, string, Func{TrackInfo, bool}?, MediaContext?, bool, IProgress{MediaProgress}?, CancellationToken)"/>
+    /// does, awaiting each packet read and write: for example from one cloud blob to another on a server, without a thread
+    /// blocked on the network. After the opening header reads, the job calls only the streams' asynchronous members, apart
+    /// from the containers' own small seeks and position reads on a seekable output.
+    /// </summary>
+    /// <param name="input">The source, read from its current position.</param>
+    /// <param name="output">Where to write.</param>
+    /// <param name="outputFormat">The output container: "Matroska", ".mkv", "webm" and so on.</param>
+    /// <param name="tracks">Which tracks to keep, or <see langword="null"/> for all.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <param name="leaveOpen">Whether the job leaves both streams open when it ends.</param>
+    /// <param name="progress">Receives <see cref="MediaProgress"/> reports between packets, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Stops the job, also during a read or write; what was written to <paramref name="output"/> stays.</param>
+    /// <returns>How many packets were copied.</returns>
+    /// <exception cref="UnsupportedFormatException">The input is not a registered container, or no container writes <paramref name="outputFormat"/>.</exception>
+    /// <exception cref="NotSupportedException">The output container cannot hold one of the tracks, or needs a seekable output.</exception>
+    /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-remux-async"/>
+    /// </example>
+    public static Task<long> RemuxAsync(Stream input, Stream output, string outputFormat, Func<TrackInfo, bool>? tracks = null, MediaContext? context = null, bool leaveOpen = false, IProgress<MediaProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(outputFormat);
+        return RunJobAsync(input, leaveOpen, new JobOutput(null, output, outputFormat, leaveOpen), null, null, tracks, context ?? MediaContext.Default, progress, false, null, async: true, cancellationToken).AsTask();
+    }
+
+    /// <summary>
     /// Copies a file into another container like <see cref="Remux(string, string, Func{TrackInfo, bool}?, MediaContext?, IProgress{MediaProgress}?, CancellationToken)"/>,
     /// but decodes its audio tracks and encodes them again with <paramref name="audio"/>, at the same rate, layout and bit depth:
     /// for example keeping a WebM's video and turning its audio into FLAC in Matroska. Audio no registered codec decodes is
@@ -418,6 +482,14 @@ public static partial class MediaFile
         return RunJob(OpenRead(inputPath), false, new JobOutput(outputPath, null, null, false), audio, audioLevel, tracks, context, progress, cancellationToken, webM, filters);
     }
 
+    /// <summary>Copies a file as <see cref="Filter"/> does, awaiting each packet read and write.</summary>
+    internal static async Task<long> FilterAsync(string inputPath, string outputPath, Func<AudioTrackInfo, IAudioFilter?> filters, AudioCodec? audio, int? audioLevel, MediaContext context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+    {
+        ThrowIfCannotEncode(audio);
+        bool webM = FormatForPath(outputPath, context) == MatroskaFormat.WebM;
+        return await RunJobAsync(OpenReadAsync(inputPath), false, new JobOutput(outputPath, null, null, false), audio, audioLevel, null, context, progress, webM, filters, async: true, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Picks the codec a filtered track is encoded with: in Matroska and MP4 its own when it encodes, else FLAC; in QuickTime its
     /// own when it encodes and QuickTime holds it, else ALAC; in the other containers their usual codec, or the track's own when
@@ -454,6 +526,23 @@ public static partial class MediaFile
 
     private static FileStream OpenRead(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
 
+    internal static FileStream OpenReadAsync(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
+
+    /// <summary>Opens a file for asynchronous packet reads, as <see cref="OpenDemuxer(string, MediaContext?)"/> does: a file it cannot open as media is closed.</summary>
+    internal static IDemuxer OpenDemuxerAsync(string path, MediaContext context)
+    {
+        FileStream stream = OpenReadAsync(path);
+        try
+        {
+            return OpenDemuxer(stream, context, leaveOpen: false);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>
     /// The remux and transcode loop. Owns <paramref name="input"/> unless <paramref name="leaveInputOpen"/>. Without a handler
     /// and with a token that cannot be cancelled it runs exactly as a plain demux-mux loop: no wrapper, no clock. With
@@ -461,15 +550,26 @@ public static partial class MediaFile
     /// </summary>
     private static long RunJob(Stream input, bool leaveInputOpen, JobOutput target, AudioCodec? audio, int? audioLevel, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken, bool keepWebMAudio = false, Func<AudioTrackInfo, IAudioFilter?>? filters = null)
     {
+        // Synchronous: every await in the job completes at once, so the task is complete when it returns.
+        ValueTask<long> job = RunJobAsync(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, async: false, cancellationToken);
+        return job.IsCompleted ? job.Result : job.AsTask().GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// The remux and transcode job, synchronous or awaiting the packet reads and writes (<paramref name="async"/>): one code
+    /// path, whose awaits complete at once when synchronous. Decoding and encoding stay on the job's thread either way.
+    /// </summary>
+    private static async ValueTask<long> RunJobAsync(Stream input, bool leaveInputOpen, JobOutput target, AudioCodec? audio, int? audioLevel, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, bool keepWebMAudio, Func<AudioTrackInfo, IAudioFilter?>? filters, bool async, CancellationToken cancellationToken)
+    {
         System.Diagnostics.Activity? activity = VideoTracer.Start(audio is null && filters is null ? VideoTracer.Remux : VideoTracer.Transcode);
         if (activity is null)
         {
-            return RunJob(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, null, cancellationToken);
+            return await RunJobAsync(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, null, async, cancellationToken).ConfigureAwait(false);
         }
 
         try
         {
-            return RunJob(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, activity, cancellationToken);
+            return await RunJobAsync(input, leaveInputOpen, target, audio, audioLevel, tracks, context, progress, keepWebMAudio, filters, activity, async, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e) when (PackageTracing.Fail(activity, e))
         {
@@ -481,14 +581,18 @@ public static partial class MediaFile
         }
     }
 
-    private static long RunJob(Stream input, bool leaveInputOpen, JobOutput target, AudioCodec? audio, int? audioLevel, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, bool keepWebMAudio, Func<AudioTrackInfo, IAudioFilter?>? filters, System.Diagnostics.Activity? activity, CancellationToken cancellationToken)
+    private static async ValueTask<long> RunJobAsync(Stream input, bool leaveInputOpen, JobOutput target, AudioCodec? audio, int? audioLevel, Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, bool keepWebMAudio, Func<AudioTrackInfo, IAudioFilter?>? filters, System.Diagnostics.Activity? activity, bool async, CancellationToken cancellationToken)
     {
+        IDemuxer? demuxer = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             long inputLength = progress is not null && input.CanSeek ? Math.Max(0, input.Length - input.Position) : 0;
             JobStream? counted = progress is null ? null : new JobStream(input);
-            using IDemuxer demuxer = OpenDemuxer(counted ?? input, context, leaveOpen: true);
+            Stream source = counted ?? input;
+            demuxer = !async || input is FileStream or MemoryStream
+                ? OpenDemuxer(source, context, leaveOpen: true)
+                : await HeaderPrefetchStream.OpenAsync(source, leaveOpen: true, context, s => OpenDemuxer(s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
             TrackInfo[] kept = [.. demuxer.Tracks.Where(t => tracks?.Invoke(t) ?? true)];
             Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded = audio is null && filters is null ? null : [];
             try
@@ -559,7 +663,7 @@ public static partial class MediaFile
                 }
 
                 Dictionary<int, long>? packets = PackageTracing.Recorded(activity) is null ? null : [];
-                long written = Mux(demuxer, kept, recoded, target, context, progress, counted, inputLength, cancellationToken, packets);
+                long written = await MuxAsync(demuxer, kept, recoded, target, context, progress, counted, inputLength, async, cancellationToken, packets).ConfigureAwait(false);
                 if (PackageTracing.Recorded(activity) is { } recorded)
                 {
                     recorded.SetTag("egami.format", demuxer.Info.FormatName);
@@ -584,43 +688,83 @@ public static partial class MediaFile
         }
         finally
         {
+            if (demuxer is not null)
+            {
+                await Close(demuxer, async).ConfigureAwait(false);
+            }
+
             if (!leaveInputOpen)
             {
-                input.Dispose();
+                await Close(input, async).ConfigureAwait(false);
             }
 
             if (target.Stream is not null && !target.LeaveOpen)
             {
-                target.Stream.Dispose();
+                await Close(target.Stream, async).ConfigureAwait(false);
             }
         }
     }
 
-    private static long Mux(IDemuxer demuxer, TrackInfo[] kept, Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded, JobOutput target, MediaContext context, IProgress<MediaProgress>? progress, JobStream? input, long inputLength, CancellationToken cancellationToken, Dictionary<int, long>? packets = null)
+    /// <summary>Disposes, awaiting the release when the job is asynchronous.</summary>
+    private static ValueTask Close<T>(T disposable, bool async)
+        where T : IDisposable, IAsyncDisposable
+    {
+        if (async)
+        {
+            return disposable.DisposeAsync();
+        }
+
+        disposable.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    private static async ValueTask<long> MuxAsync(IDemuxer demuxer, TrackInfo[] kept, Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded, JobOutput target, MediaContext context, IProgress<MediaProgress>? progress, JobStream? input, long inputLength, bool async, CancellationToken cancellationToken, Dictionary<int, long>? packets = null)
     {
         HashSet<int> numbers = [.. kept.Select(t => t.Number)];
         ContainerFormat format = target.Path is { } path
             ? FormatForPath(path, context)
             : context.FindContainer(target.Format!) is { CanMux: true } found ? found : throw new UnsupportedFormatException($"No registered container writes '{target.Format}'.");
-        FileStream? file = target.Path is null ? null : new FileStream(target.Path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16);
+        FileStream? file = target.Path is null ? null : new FileStream(target.Path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, async ? FileOptions.Asynchronous : FileOptions.None);
         Stream stream = file ?? target.Stream!;
         JobStream? sink = progress is not null || cancellationToken.CanBeCanceled ? new JobStream(stream) : null;
         IMuxer? muxer = null;
+
+        // Asynchronous: the header the muxer writes as it is made is held, and awaited out with the first packets.
+        HeldStream? held = async ? new HeldStream(sink ?? stream) : null;
         try
         {
-            muxer = format.CreateMuxer(sink ?? stream, kept, demuxer.Info.Metadata, context, leaveOpen: true);
+            muxer = format.CreateMuxer(held ?? sink ?? stream, kept, demuxer.Info.Metadata, context, leaveOpen: true);
         }
         catch
         {
-            CloseOutput(target, file, deleteFile: true);
+            await CloseOutput(target, file, deleteFile: true, async).ConfigureAwait(false);
             throw;
         }
 
         ProgressReporter? reporter = progress is null ? null : new ProgressReporter(progress, demuxer.Info.Duration, kept, input, inputLength, sink);
         long count = 0;
-        void Write(IMuxer muxer, EncodedPacket packet)
+        // Synchronous calls go through no async method, so a synchronous job makes no state machine a packet (a class in a
+        // debug build).
+        ValueTask Write(IMuxer muxer, EncodedPacket packet)
         {
+            if (async)
+            {
+                return WriteAsync(muxer, packet);
+            }
+
             muxer.WritePacket(packet);
+            Written(packet);
+            return ValueTask.CompletedTask;
+        }
+
+        async ValueTask WriteAsync(IMuxer muxer, EncodedPacket packet)
+        {
+            await muxer.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
+            Written(packet);
+        }
+
+        void Written(EncodedPacket packet)
+        {
             count++;
             if (packets is not null)
             {
@@ -630,7 +774,7 @@ public static partial class MediaFile
             reporter?.Written(packet);
         }
 
-        void Drain(IMuxer muxer, int number, IAudioDecoder decoder, IAudioEncoder encoder, IAudioFilter? filter)
+        ValueTask Drain(IMuxer muxer, int number, IAudioDecoder decoder, IAudioEncoder encoder, IAudioFilter? filter)
         {
             while (decoder.TryReceive(out AudioFrame? frame))
             {
@@ -653,7 +797,7 @@ public static partial class MediaFile
                 Filtered(filter, encoder);
             }
 
-            Encoded(muxer, number, encoder);
+            return Encoded(muxer, number, encoder);
         }
 
         // The codec's priming delay (samples before time zero, such as AAC's in an MP4 edit list) is dropped, as AudioReader drops
@@ -686,15 +830,34 @@ public static partial class MediaFile
             }
         }
 
-        void Encoded(IMuxer muxer, int number, IAudioEncoder encoder)
+        ValueTask Encoded(IMuxer muxer, int number, IAudioEncoder encoder)
         {
+            if (async)
+            {
+                return EncodedAsync(muxer, number, encoder);
+            }
 
             while (encoder.TryReceive(out EncodedPacket? packet))
             {
                 using (packet)
                 {
                     packet.TrackNumber = number;
-                    Write(muxer, packet);
+                    muxer.WritePacket(packet);
+                    Written(packet);
+                }
+            }
+
+            return ValueTask.CompletedTask;
+        }
+
+        async ValueTask EncodedAsync(IMuxer muxer, int number, IAudioEncoder encoder)
+        {
+            while (encoder.TryReceive(out EncodedPacket? packet))
+            {
+                using (packet)
+                {
+                    packet.TrackNumber = number;
+                    await WriteAsync(muxer, packet).ConfigureAwait(false);
                 }
             }
         }
@@ -702,7 +865,12 @@ public static partial class MediaFile
         try
         {
             reporter?.Start();
-            while (demuxer.ReadPacket() is { } packet)
+            if (held is not null)
+            {
+                await held.ReleaseAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            while ((async ? await demuxer.ReadPacketAsync(cancellationToken).ConfigureAwait(false) : demuxer.ReadPacket()) is { } packet)
             {
                 using (packet)
                 {
@@ -715,11 +883,11 @@ public static partial class MediaFile
                     if (recoded is not null && recoded.TryGetValue(packet.TrackNumber, out var pair))
                     {
                         pair.Decoder.Send(packet);
-                        Drain(muxer, packet.TrackNumber, pair.Decoder, pair.Encoder, pair.Filter);
+                        await Drain(muxer, packet.TrackNumber, pair.Decoder, pair.Encoder, pair.Filter).ConfigureAwait(false);
                     }
                     else
                     {
-                        Write(muxer, packet);
+                        await Write(muxer, packet).ConfigureAwait(false);
                     }
                 }
             }
@@ -728,7 +896,7 @@ public static partial class MediaFile
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 decoder.Flush();
-                Drain(muxer, number, decoder, encoder, filter);
+                await Drain(muxer, number, decoder, encoder, filter).ConfigureAwait(false);
                 if (filter is not null)
                 {
                     filter.Flush();
@@ -736,29 +904,41 @@ public static partial class MediaFile
                 }
 
                 encoder.Flush();
-                Encoded(muxer, number, encoder);
+                await Encoded(muxer, number, encoder).ConfigureAwait(false);
                 if (muxer is ITrackUpdatable updatable)
                 {
                     updatable.UpdateTrack(encoder.Track);
                 }
             }
 
-            muxer.Finish();
+            if (async)
+            {
+                await muxer.FinishAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                muxer.Finish();
+            }
         }
         catch (OperationCanceledException)
         {
             // Stop without finishing the file: the muxer's last writes fail at once, and a file the job created goes.
             sink?.Abandon();
+            held?.Abandon();
             try
             {
-                muxer.Dispose();
+                await Close(muxer, async).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
             }
+            catch (InvalidOperationException) when (async)
+            {
+                // A muxer whose asynchronous write was cancelled refuses to finish.
+            }
 
             muxer = null;
-            CloseOutput(target, file, deleteFile: true);
+            await CloseOutput(target, file, deleteFile: true, async).ConfigureAwait(false);
             throw;
         }
         finally
@@ -767,11 +947,11 @@ public static partial class MediaFile
             {
                 try
                 {
-                    muxer.Dispose();
+                    await Close(muxer, async).ConfigureAwait(false);
                 }
                 finally
                 {
-                    CloseOutput(target, file, deleteFile: false);
+                    await CloseOutput(target, file, deleteFile: false, async).ConfigureAwait(false);
                 }
             }
         }
@@ -782,9 +962,16 @@ public static partial class MediaFile
 
     private static void CloseOutput(JobOutput target, FileStream? file, bool deleteFile)
     {
+        ValueTask closed = CloseOutput(target, file, deleteFile, async: false);
+        Debug.Assert(closed.IsCompleted, "A synchronous close completes at once.");
+        closed.GetAwaiter().GetResult();
+    }
+
+    private static async ValueTask CloseOutput(JobOutput target, FileStream? file, bool deleteFile, bool async)
+    {
         if (file is not null)
         {
-            file.Dispose();
+            await Close(file, async).ConfigureAwait(false);
             if (deleteFile)
             {
                 File.Delete(target.Path!);

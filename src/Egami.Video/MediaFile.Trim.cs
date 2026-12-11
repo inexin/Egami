@@ -96,7 +96,7 @@ public static partial class MediaFile
         }
     }
 
-    /// <summary>The trim job: opens the input, runs <see cref="TrimJob"/> into the output, and handles progress and cancellation as <see cref="Mux"/> does.</summary>
+    /// <summary>The trim job: opens the input, runs <see cref="TrimJob"/> into the output, and handles progress and cancellation as <see cref="MuxAsync"/> does.</summary>
     private static TrimResult RunTrim(Stream input, bool leaveInputOpen, JobOutput target, ContainerFormat format, MediaTime start, MediaTime? end, TrimMode mode,
         Func<TrackInfo, bool>? tracks, MediaContext context, IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
     {

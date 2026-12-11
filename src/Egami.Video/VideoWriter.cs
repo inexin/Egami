@@ -26,7 +26,7 @@ namespace Egami.Video;
 ///     writer.WriteFrame(image);
 /// </code>
 /// </example>
-public sealed class VideoWriter : IDisposable
+public sealed class VideoWriter : IDisposable, IAsyncDisposable
 {
     private readonly Func<VideoWriter, IReadOnlyList<TrackInfo>, IMuxer> _createMuxer;
     private readonly VideoWriterOptions _options;
@@ -49,6 +49,16 @@ public sealed class VideoWriter : IDisposable
     private FieldOrder _fieldOrder;
     private long _frames;
     private bool _finished;
+
+    // During an asynchronous call: the packets the encoders made, copied, which the call then awaits the muxer with.
+    private List<EncodedPacket>? _pending;
+
+    // An asynchronous write failed or was cancelled: the container is part-written and the writer refuses to go on.
+    private bool _broken;
+
+    // The caller's stream, holding the container's header when an asynchronous call made the muxer, until it is awaited out.
+    private HeldStream? _held;
+    private bool _holding;
     private readonly PackageSession? _trace;
     private long _packets;
 
@@ -151,9 +161,9 @@ public sealed class VideoWriter : IDisposable
         options ??= new VideoWriterOptions();
         string? format = context.FindContainer(formatNameOrExtension)?.Name;
         return options.Progress is null
-            ? new VideoWriter((_, tracks) => MediaFile.CreateMuxer(stream, formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), options, context, format)
+            ? new VideoWriter((writer, tracks) => MediaFile.CreateMuxer(writer.Output(stream), formatNameOrExtension, tracks, context, leaveOpen, options.Metadata), options, context, format)
             : new VideoWriter(
-                (writer, tracks) => writer.OpenCounted(stream, closeAfter: !leaveOpen, counted => MediaFile.CreateMuxer(counted, formatNameOrExtension, tracks, context, leaveOpen: true, options.Metadata)),
+                (writer, tracks) => writer.OpenCounted(stream, closeAfter: !leaveOpen, counted => MediaFile.CreateMuxer(writer.Output(counted), formatNameOrExtension, tracks, context, leaveOpen: true, options.Metadata)),
                 options,
                 context,
                 format);
@@ -300,41 +310,315 @@ public sealed class VideoWriter : IDisposable
         DrainAudio();
     }
 
+    /// <summary>
+    /// Writes a frame at the next frame time as <see cref="WriteFrame{TPixel}(Raster{TPixel})"/> does, awaiting the container's
+    /// writes; encoding stays on the calling thread, or the codec's own threads.
+    /// </summary>
+    /// <typeparam name="TPixel">The pixel type.</typeparam>
+    /// <param name="image">The picture. The writer does not keep it.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output. A cancelled write leaves the file part-written and the
+    /// writer refusing further writes; dispose it.</param>
+    /// <returns>A task that completes when the frame's packets are written.</returns>
+    public ValueTask WriteFrameAsync<TPixel>(Raster<TPixel> image, CancellationToken cancellationToken = default)
+        where TPixel : unmanaged, IPixelType<TPixel> => WriteFrameAsync(image, NextTime(), cancellationToken);
+
+    /// <summary>Writes a frame at a given time as <see cref="WriteFrame{TPixel}(Raster{TPixel}, MediaTime)"/> does, awaiting the container's writes.</summary>
+    /// <typeparam name="TPixel">The pixel type.</typeparam>
+    /// <param name="image">The picture. The writer does not keep it.</param>
+    /// <param name="timestamp">When the frame is shown.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
+    /// <returns>A task that completes when the frame's packets are written.</returns>
+    public ValueTask WriteFrameAsync<TPixel>(Raster<TPixel> image, MediaTime timestamp, CancellationToken cancellationToken = default)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return EncodeAsync(new BorrowedFrame(image, null, timestamp), cancellationToken);
+    }
+
+    /// <summary>Writes a frame given as planes at the next frame time as <see cref="WriteFrame(YuvRaster)"/> does, awaiting the container's writes.</summary>
+    /// <param name="planes">The planes. The writer does not keep them.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
+    /// <returns>A task that completes when the frame's packets are written.</returns>
+    public ValueTask WriteFrameAsync(YuvRaster planes, CancellationToken cancellationToken = default) => WriteFrameAsync(planes, NextTime(), cancellationToken);
+
+    /// <summary>Writes a frame given as planes at a given time as <see cref="WriteFrame(YuvRaster, MediaTime)"/> does, awaiting the container's writes.</summary>
+    /// <param name="planes">The planes. The writer does not keep them.</param>
+    /// <param name="timestamp">When the frame is shown.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
+    /// <returns>A task that completes when the frame's packets are written.</returns>
+    public ValueTask WriteFrameAsync(YuvRaster planes, MediaTime timestamp, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(planes);
+        return EncodeAsync(new BorrowedFrame(null, planes, timestamp), cancellationToken);
+    }
+
+    /// <summary>Writes a decoded frame at its own timestamp as <see cref="WriteFrame(VideoFrame)"/> does, awaiting the container's writes.</summary>
+    /// <param name="frame">The frame. The writer does not keep or dispose it.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
+    /// <returns>A task that completes when the frame's packets are written.</returns>
+    /// <exception cref="ArgumentException">The frame's size differs from the first frame's, or the codec cannot code its size.</exception>
+    /// <exception cref="InvalidOperationException">An earlier asynchronous write failed or was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-read-write-async"/>
+    /// </example>
+    public ValueTask WriteFrameAsync(VideoFrame frame, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        return EncodeAsync(frame, cancellationToken);
+    }
+
+    /// <summary>Writes a packet of one of <see cref="VideoWriterOptions.OtherTracks"/> as <see cref="WritePacket"/> does, awaiting the container's writes.</summary>
+    /// <param name="packet">The packet. The caller keeps ownership.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
+    /// <returns>A task that completes when the packet is written, or held until the first frame.</returns>
+    /// <exception cref="ObjectDisposedException">The writer has finished.</exception>
+    public ValueTask WritePacketAsync(EncodedPacket packet, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(packet);
+        return RunAsync(static (writer, packet) => writer.WritePacket(packet), packet, cancellationToken);
+    }
+
+    /// <summary>Encodes audio as <see cref="WriteAudio"/> does, awaiting the container's writes.</summary>
+    /// <param name="frame">The audio. The writer does not keep it.</param>
+    /// <param name="cancellationToken">Cancels the wait for the output; see <see cref="WriteFrameAsync{TPixel}(Raster{TPixel}, CancellationToken)"/>.</param>
+    /// <returns>A task that completes when the audio's packets are written.</returns>
+    /// <exception cref="InvalidOperationException">The options name no audio codec.</exception>
+    public ValueTask WriteAudioAsync(AudioFrame frame, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        return RunAsync(static (writer, frame) => writer.WriteAudio(frame), frame, cancellationToken);
+    }
+
     /// <summary>Flushes the encoder and finishes the file. Called by <see cref="Dispose"/>.</summary>
     public void Finish()
     {
-        if (_finished)
+        if (FlushEncoders())
         {
-            return;
-        }
-
-        _finished = true;
-        if (_muxer is not null)
-        {
-            // A smart render can end on copied packets, with no encoder running.
-            if (_encoder is not null)
-            {
-                _encoder.Flush();
-                Drain();
-            }
-
-            if (_audio is not null)
-            {
-                _audio.Flush();
-                DrainAudio();
-            }
-
-            _muxer.Finish();
+            _held?.Release();
+            _muxer!.Finish();
             _progress?.Finish();
         }
     }
 
-    /// <summary>Finishes the file and closes it; after <see cref="VideoWriterOptions.CancellationToken"/> is cancelled, only closes it.</summary>
+    /// <summary>Flushes the encoder and finishes the file as <see cref="Finish"/> does, awaiting the container's writes. Called by <see cref="DisposeAsync"/>.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the output; a cancelled finish leaves the file part-written.</param>
+    /// <returns>A task that completes when the file is finished.</returns>
+    public async ValueTask FinishAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfBroken();
+        _pending ??= [];
+        bool started;
+        try
+        {
+            started = FlushEncoders();
+        }
+        catch
+        {
+            DropPending();
+            throw;
+        }
+
+        await WritePendingAsync(cancellationToken).ConfigureAwait(false);
+        if (started)
+        {
+            try
+            {
+                await _muxer!.FinishAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                _broken = true;
+                throw;
+            }
+
+            _progress?.Finish();
+        }
+    }
+
+    private ValueTask EncodeAsync(VideoFrame frame, CancellationToken cancellationToken) =>
+        RunAsync(static (writer, frame) => writer.Encode(frame), frame, cancellationToken);
+
+    /// <summary>
+    /// Runs a synchronous write with the packets it makes held, then awaits the muxer with them: the encoders work on the
+    /// calling thread, and only the output is awaited.
+    /// </summary>
+    private async ValueTask RunAsync<T>(Action<VideoWriter, T> work, T state, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfBroken();
+        _pending ??= [];
+        try
+        {
+            work(this, state);
+        }
+        catch
+        {
+            DropPending();
+            throw;
+        }
+
+        await WritePendingAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask WritePendingAsync(CancellationToken cancellationToken)
+    {
+        List<EncodedPacket> pending = _pending!;
+        _pending = _holding ? [] : null;
+        try
+        {
+            if (_held is { Holding: true } held)
+            {
+                try
+                {
+                    await held.ReleaseAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    _broken = true;
+                    throw;
+                }
+            }
+
+            foreach (EncodedPacket packet in pending)
+            {
+                await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
+                Counted(packet);
+            }
+        }
+        finally
+        {
+            pending.ForEach(p => p.Dispose());
+        }
+    }
+
+    /// <summary>
+    /// Holds the packets every synchronous write makes from now on, for <see cref="WriteHeldAsync"/> to write: a job that
+    /// drives the writer synchronously between its own awaits.
+    /// </summary>
+    internal void Hold()
+    {
+        _holding = true;
+        _pending ??= [];
+    }
+
+    /// <summary>Writes the packets held since the last call, awaiting the muxer.</summary>
+    internal ValueTask WriteHeldAsync(CancellationToken cancellationToken) =>
+        _pending is { Count: > 0 } || _held is { Holding: true } ? WritePendingAsync(cancellationToken) : ValueTask.CompletedTask;
+
+    /// <summary>The stream a muxer writes to: during an asynchronous call, one that holds the header the muxer writes as it is made.</summary>
+    private Stream Output(Stream stream) => _pending is null ? stream : _held = new HeldStream(stream);
+
+    private async ValueTask WriteAsync(EncodedPacket packet, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _muxer!.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            _broken = true;
+            throw;
+        }
+    }
+
+    private void ThrowIfBroken()
+    {
+        if (_broken)
+        {
+            throw new InvalidOperationException("An asynchronous write failed or was cancelled; the file is part-written. Dispose the writer.");
+        }
+    }
+
+    /// <summary>Disposes the muxer; after a failed asynchronous write, without letting it write any more or throw.</summary>
+    private void CloseMuxer()
+    {
+        if (!_broken)
+        {
+            _muxer?.Dispose();
+            return;
+        }
+
+        _held?.Abandon();
+        try
+        {
+            _muxer?.Dispose();
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or OperationCanceledException)
+        {
+            // The output is part-written; the write that failed reported it.
+        }
+    }
+
+    private async ValueTask CloseMuxerAsync()
+    {
+        if (_muxer is null)
+        {
+            return;
+        }
+
+        if (!_broken)
+        {
+            await _muxer.DisposeAsync().ConfigureAwait(false);
+            return;
+        }
+
+        _held?.Abandon();
+        try
+        {
+            await _muxer.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or OperationCanceledException)
+        {
+            // The output is part-written; the write that failed reported it.
+        }
+    }
+
+    private void DropPending()
+    {
+        _pending?.ForEach(p => p.Dispose());
+        _pending = null;
+    }
+
+    /// <summary>Marks the writer finished and flushes the encoders into the file; false when the file never started.</summary>
+    private bool FlushEncoders()
+    {
+        if (_finished)
+        {
+            return false;
+        }
+
+        _finished = true;
+        if (_muxer is null)
+        {
+            return false;
+        }
+
+        // A smart render can end on copied packets, with no encoder running.
+        if (_encoder is not null)
+        {
+            _encoder.Flush();
+            Drain();
+        }
+
+        if (_audio is not null)
+        {
+            _audio.Flush();
+            DrainAudio();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Finishes the file and closes it; after <see cref="VideoWriterOptions.CancellationToken"/> is cancelled, or an asynchronous
+    /// write failed or was cancelled, only closes it.
+    /// </summary>
     public void Dispose()
     {
         try
         {
-            if (!_options.CancellationToken.IsCancellationRequested)
+            if (!_options.CancellationToken.IsCancellationRequested && !_broken)
             {
                 Finish();
             }
@@ -345,32 +629,70 @@ public sealed class VideoWriter : IDisposable
         }
         finally
         {
-            if (_trace is not null)
-            {
-                if (Track is { } track)
-                {
-                    VideoTracer.Tag(_trace.Recorded, track);
-                }
-
-                _trace.Tag("egami.frames", _frames);
-            }
-
-            _encoder?.Dispose();
-            _audio?.Dispose();
-            while (_audioWaiting.TryDequeue(out EncodedPacket? packet))
-            {
-                packet.Dispose();
-            }
-
-            while (_packetsWaiting.TryDequeue(out EncodedPacket? packet))
-            {
-                packet.Dispose();
-            }
-
-            _muxer?.Dispose();
+            Release();
+            CloseMuxer();
             _closeAfterMuxer?.Dispose();
             _trace?.End();
         }
+    }
+
+    /// <summary>
+    /// Finishes the file as <see cref="FinishAsync"/> does and closes it, awaiting the container's writes; after
+    /// <see cref="VideoWriterOptions.CancellationToken"/> is cancelled, or an asynchronous write failed, only closes it.
+    /// </summary>
+    /// <returns>A task that completes when the file is closed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (!_options.CancellationToken.IsCancellationRequested && !_broken)
+            {
+                await FinishAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (_trace?.Fail(e) ?? false)
+        {
+            throw;
+        }
+        finally
+        {
+            Release();
+            await CloseMuxerAsync().ConfigureAwait(false);
+
+            if (_closeAfterMuxer is not null)
+            {
+                await _closeAfterMuxer.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _trace?.End();
+        }
+    }
+
+    private void Release()
+    {
+        if (_trace is not null)
+        {
+            if (Track is { } track)
+            {
+                VideoTracer.Tag(_trace.Recorded, track);
+            }
+
+            _trace.Tag("egami.frames", _frames);
+        }
+
+        _encoder?.Dispose();
+        _audio?.Dispose();
+        while (_audioWaiting.TryDequeue(out EncodedPacket? packet))
+        {
+            packet.Dispose();
+        }
+
+        while (_packetsWaiting.TryDequeue(out EncodedPacket? packet))
+        {
+            packet.Dispose();
+        }
+
+        DropPending();
     }
 
     private MediaTime NextTime() => new(_frames, _options.FrameRate.Reciprocal());
@@ -465,7 +787,19 @@ public sealed class VideoWriter : IDisposable
     /// <summary>Writes a packet to the file and counts it for <see cref="VideoWriterOptions.Progress"/>.</summary>
     private void Mux(EncodedPacket packet)
     {
+        if (_pending is { } pending)
+        {
+            // An asynchronous call awaits the muxer with it once the encoders are done.
+            pending.Add(packet.Clone());
+            return;
+        }
+
         _muxer!.WritePacket(packet);
+        Counted(packet);
+    }
+
+    private void Counted(EncodedPacket packet)
+    {
         if (PacketsByTrack is { } counts)
         {
             counts[packet.TrackNumber] = counts.GetValueOrDefault(packet.TrackNumber) + 1;

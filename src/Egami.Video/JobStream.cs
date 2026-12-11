@@ -83,10 +83,26 @@ internal sealed class JobStream(Stream inner) : Stream
         Wrote(1);
     }
 
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        ThrowIfAbandoned();
+        await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        Wrote(buffer.Length);
+    }
+
+    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
     public override void Flush()
     {
         ThrowIfAbandoned();
         inner.Flush();
+    }
+
+    public override Task FlushAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfAbandoned();
+        return inner.FlushAsync(cancellationToken);
     }
 
     public override long Seek(long offset, SeekOrigin origin)

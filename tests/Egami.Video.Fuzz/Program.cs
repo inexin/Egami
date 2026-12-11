@@ -91,6 +91,7 @@ static Action<Stream> Target(string name) => name switch
     "mp4mux" => RemuxMp4,
     "tsmux" => RemuxTs,
     "muxasync" => MuxAsync,
+    "remuxasync" => RemuxAsync,
     "mjpeg" => DecodeMotionJpeg,
     "vp8" => ReadVp8,
     "vp9" => ReadVp9,
@@ -1451,6 +1452,55 @@ static void MuxAsync(Stream stream)
             }
 
             await muxer.FinishAsync();
+        }
+    }
+}
+
+static void RemuxAsync(Stream stream)
+{
+    // Any file remuxed with MediaFile.RemuxAsync from a stream that returns short reads, seekable and forward only, into
+    // Matroska, MP4 and AVI outputs whose synchronous calls fail (forward-only ones too): the same bytes, or the same error,
+    // as MediaFile.Remux.
+    MediaContext context = Context() with { ReadAheadBytes = 1 << 12 };
+    byte[] data = ReadAll(stream);
+    foreach (string format in (string[])["mkv", "mp4", "avi"])
+    {
+        foreach (bool seekable in (bool[])[true, false])
+        {
+            (byte[]? expected, Type? expectedError) = Remux(seekable ? new MemoryStream(data) : new ForwardOnlyStream(data), new AsyncOutput(seekable), format, async: false);
+            (byte[]? actual, Type? actualError) = Remux(new ShortReadStream(data, seekable), new AsyncOutput(seekable) { Strict = true }, format, async: true);
+            if (expectedError == typeof(UnsupportedFormatException) && actualError != expectedError && !seekable)
+            {
+                // The async open reads a forward-only input's headers ahead, so it opens what a forward-only sync open
+                // refuses (an MP4 with its moov after the media): that matches the sync job on a seekable input.
+                (expected, expectedError) = Remux(new MemoryStream(data), new AsyncOutput(seekable), format, async: false);
+            }
+
+            if (expectedError != actualError || (expected is not null && !expected.AsSpan().SequenceEqual(actual)))
+            {
+                throw new InvalidOperationException($"{format} ({(seekable ? "seekable" : "forward only")}): RemuxAsync differs, errors {expectedError?.Name} and {actualError?.Name}, {expected?.Length} and {actual?.Length} bytes.");
+            }
+        }
+    }
+
+    (byte[]? Bytes, Type? Error) Remux(Stream input, AsyncOutput output, string format, bool async)
+    {
+        try
+        {
+            if (async)
+            {
+                MediaFile.RemuxAsync(input, output, format, context: context, leaveOpen: true).GetAwaiter().GetResult();
+            }
+            else
+            {
+                MediaFile.Remux(input, output, format, context: context, leaveOpen: true);
+            }
+
+            return (output.ToArray(), null);
+        }
+        catch (Exception e) when (e is EgamiException or NotSupportedException or ArgumentException or InvalidDataException or EndOfStreamException)
+        {
+            return (null, e.GetType());
         }
     }
 }

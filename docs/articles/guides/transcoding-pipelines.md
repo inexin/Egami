@@ -32,7 +32,7 @@ streams such as cloud blobs, with no local copy of the input or the outputs.
   `LeaveOpen` says, and the outputs are left unfinished.
 
 `MediaFile.TranscodeAsync` opens the input as `VideoReader.OpenAsync` does, reading only its headers asynchronously, and then
-runs the job on the thread pool:
+awaits each packet read and each output's writes (see [Video in servers](#video-in-servers)):
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VideoPipelines.cs#video-transcode-outputs-async)]
 
@@ -103,6 +103,49 @@ MP4 holds AAC, MP3, Opus, FLAC, ALAC, AC-3, E-AC-3, Vorbis and PCM, so most sour
 everywhere. A track MP4 cannot hold throws `NotSupportedException` at the first `WriteFrame`, where the writer opens the file.
 To change the codec instead, decode the audio and encode it with `VideoWriterOptions.AudioCodec = AudioCodecs.Aac` and
 `WriteAudio` (see [Encoding AAC](aac-encoding.md)).
+
+## Video in servers
+
+In a web server or a queue worker, a job that blocks a thread on a slow network stream holds that thread for as long as the
+transfer takes. The asynchronous members await the bytes instead. Use them when the input or the outputs are network streams,
+such as cloud blobs, HTTP bodies and sockets, and when many jobs run at once. For local files, the synchronous members do the
+same work with less overhead.
+
+- **What awaits.** `VideoReader.ReadFrameAsync`, `ReadFramesAsync` and `SeekAsync`, `AudioReader`'s versions of them,
+  `VideoWriter.WriteFrameAsync`, `WritePacketAsync`, `WriteAudioAsync` and `FinishAsync`, `AudioWriter.WriteAsync` and
+  `FinishAsync`, and `DisposeAsync` on all four. The jobs are `MediaFile.RemuxAsync`, `MediaFile.TranscodeAsync`,
+  `HlsLadder.WriteAsync`, `AudioFilters.NormalizeLoudnessAsync` and `AudioFilters.ApplyAsync`. After the open, they call only
+  the streams' asynchronous members, apart from the small seeks and position reads a container makes on a seekable output.
+  A writer holds the header the container writes at the first frame and awaits it out with that frame's packets.
+- **Decoding and encoding stay synchronous.** Only the packet I/O is awaited. Decoding, scaling and encoding run on the thread
+  that resumes the call, or on the codec's own threads, as they do in the synchronous calls. A job that is mostly encoding
+  gains little; one that copies packets (`RemuxAsync`) or reads from a slow source gains the most. The output is the same
+  either way: an asynchronous call writes the bytes the synchronous one writes.
+- **Read-ahead.** Readers fetch a window of `MediaContext.ReadAheadBytes` ahead of the parser, 1 MiB by default, with one
+  asynchronous read, except MP4 and QuickTime, which fetch each packet's exact range. Raise the window for a source with a
+  high latency per request, so that each read covers more packets:
+  [!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-read-ahead)]
+- **Cancellation.** A cancelled read leaves a reader where it was: the next read goes on from there. After a cancelled seek,
+  seek again. A cancelled write leaves the file part-written, and the writer then refuses further writes; dispose it, which
+  closes the output without finishing it. A cancelled job closes its streams as `leaveOpen` says; a remux or audio filter
+  job deletes the output file it created, and a ladder leaves its playlists unfinished.
+- **Mixing.** A reader or writer may alternate synchronous and asynchronous calls, and gives the same frames or bytes as with
+  either kind alone. Calls must not overlap: await each one before the next, from one task at a time.
+- **Demuxers and muxers from outside Egami.** `IDemuxer` and `IMuxer` give their asynchronous members default
+  implementations that call the synchronous ones, which block. A container written outside Egami that implements only the
+  synchronous members works with every asynchronous call above, but blocks a thread on its I/O.
+
+A remux from one blob to another, awaiting every packet:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoPipelines.cs#video-remux-async)]
+
+Frames from one stream into another, with the encoding in between:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoPipelines.cs#video-read-write-async)]
+
+An HLS ladder written to blob storage through a stream function:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VideoPipelines.cs#video-hls-ladder-async)]
 
 ## Memory and temporary files
 
