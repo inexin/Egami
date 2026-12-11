@@ -122,7 +122,7 @@ public sealed unsafe partial class DeflateCompressor
                 }
             }
 
-            c.FinishBlock(os, inBlockBegin, (uint)(lastMatch - inBlockBegin), c._sequences, lastMatch == inEnd);
+            c.FinishBlock(os, inBlockBegin, (uint)(lastMatch - inBlockBegin), c._sequences, lastMatch == inEnd && c._finalChunk);
         }
         while (lastMatch != inEnd && !os->Overflow);
     }

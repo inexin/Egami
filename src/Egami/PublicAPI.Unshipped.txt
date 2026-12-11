@@ -2,6 +2,9 @@
 const Egami.Compression.DeflateCompressor.DefaultLevel = 6 -> int
 const Egami.Compression.DeflateCompressor.MaxLevel = 12 -> int
 const Egami.Compression.DeflateCompressor.MinLevel = 0 -> int
+const Egami.Compression.DeflateWriteStream.DefaultChunkSize = 1048576 -> int
+const Egami.Compression.DeflateWriteStream.MinChunkSize = 65536 -> int
+const Egami.Compression.DeflateWriteStream.WholeStream = 2147483647 -> int
 Egami.Compression.DeflateCompressor
 Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan<byte> source, System.Span<byte> destination, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
 Egami.Compression.DeflateCompressor.DeflateCompressor(int level = 6) -> void
@@ -11,7 +14,8 @@ Egami.Compression.DeflateFormat
 Egami.Compression.DeflateFormat.Gzip = 2 -> Egami.Compression.DeflateFormat
 Egami.Compression.DeflateFormat.Raw = 0 -> Egami.Compression.DeflateFormat
 Egami.Compression.DeflateFormat.ZLib = 1 -> Egami.Compression.DeflateFormat
-static Egami.Compression.DeflateCompressor.GetMaxCompressedLength(int length, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
+Egami.Compression.DeflateWriteStream
+Egami.Compression.DeflateWriteStream.DeflateWriteStream(System.IO.Stream! output, int level = 6, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib, int chunkSize = 1048576, bool leaveOpen = false) -> void
 Egami.Formats.Jbig2.Jbig2Encoder
 Egami.Formats.Jbig2.Jbig2Page
 Egami.Formats.Jbig2.Jbig2Page.Bitmap.get -> System.ReadOnlyMemory<byte>
@@ -52,7 +56,44 @@ Egami.Formats.Tiff.TiffWriterOptions.OverviewCount.get -> int?
 Egami.Formats.Tiff.TiffWriterOptions.OverviewCount.init -> void
 Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter.get -> Egami.Operations.ResampleFilter?
 Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter.init -> void
+Egami.Streaming.HttpRangeStream
+Egami.Streaming.HttpRangeStream.BytesReceived.get -> long
+Egami.Streaming.HttpRangeStream.HttpRangeStream(System.Uri! uri, System.Net.Http.HttpClient? client = null) -> void
+Egami.Streaming.HttpRangeStream.RequestCount.get -> int
+Egami.Streaming.HttpRangeStream.Uri.get -> System.Uri!
+override Egami.Compression.DeflateWriteStream.CanRead.get -> bool
+override Egami.Compression.DeflateWriteStream.CanSeek.get -> bool
+override Egami.Compression.DeflateWriteStream.CanWrite.get -> bool
+override Egami.Compression.DeflateWriteStream.DisposeAsync() -> System.Threading.Tasks.ValueTask
+override Egami.Compression.DeflateWriteStream.Flush() -> void
+override Egami.Compression.DeflateWriteStream.FlushAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override Egami.Compression.DeflateWriteStream.Length.get -> long
+override Egami.Compression.DeflateWriteStream.Position.get -> long
+override Egami.Compression.DeflateWriteStream.Position.set -> void
+override Egami.Compression.DeflateWriteStream.Read(byte[]! buffer, int offset, int count) -> int
+override Egami.Compression.DeflateWriteStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
+override Egami.Compression.DeflateWriteStream.SetLength(long value) -> void
+override Egami.Compression.DeflateWriteStream.Write(byte[]! buffer, int offset, int count) -> void
+override Egami.Compression.DeflateWriteStream.Write(System.ReadOnlySpan<byte> buffer) -> void
+override Egami.Compression.DeflateWriteStream.WriteAsync(byte[]! buffer, int offset, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+override Egami.Compression.DeflateWriteStream.WriteByte(byte value) -> void
 override Egami.Formats.Jbig2.Jbig2Placement.GetHashCode() -> int
+override Egami.Streaming.HttpRangeStream.CanRead.get -> bool
+override Egami.Streaming.HttpRangeStream.CanSeek.get -> bool
+override Egami.Streaming.HttpRangeStream.CanWrite.get -> bool
+override Egami.Streaming.HttpRangeStream.Flush() -> void
+override Egami.Streaming.HttpRangeStream.Length.get -> long
+override Egami.Streaming.HttpRangeStream.Position.get -> long
+override Egami.Streaming.HttpRangeStream.Position.set -> void
+override Egami.Streaming.HttpRangeStream.Read(byte[]! buffer, int offset, int count) -> int
+override Egami.Streaming.HttpRangeStream.Read(System.Span<byte> buffer) -> int
+override Egami.Streaming.HttpRangeStream.ReadAsync(byte[]! buffer, int offset, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+override Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+override Egami.Streaming.HttpRangeStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
+override Egami.Streaming.HttpRangeStream.SetLength(long value) -> void
+override Egami.Streaming.HttpRangeStream.Write(byte[]! buffer, int offset, int count) -> void
+static Egami.Compression.DeflateCompressor.GetMaxCompressedLength(int length, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
 static Egami.Formats.Jbig2.Jbig2Encoder.Encode(Egami.Formats.Jbig2.Jbig2Page! page, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
 static Egami.Formats.Jbig2.Jbig2Encoder.Encode(System.ReadOnlySpan<byte> rows, int width, int height) -> byte[]!
 static Egami.Formats.Jbig2.Jbig2Encoder.EncodeFile(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Page!>! pages, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
@@ -61,25 +102,6 @@ static Egami.Formats.Jbig2.Jbig2Placement.operator !=(Egami.Formats.Jbig2.Jbig2P
 static Egami.Formats.Jbig2.Jbig2Placement.operator ==(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
 static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string! path) -> Egami.Formats.Tiff.CloudOptimizedCheck!
 static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream! stream) -> Egami.Formats.Tiff.CloudOptimizedCheck!
+static Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri! uri, System.Net.Http.HttpClient? client = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Streaming.HttpRangeStream!>!
 ~override Egami.Formats.Jbig2.Jbig2Placement.Equals(object obj) -> bool
 ~override Egami.Formats.Jbig2.Jbig2Placement.ToString() -> string
-Egami.Streaming.HttpRangeStream
-Egami.Streaming.HttpRangeStream.BytesReceived.get -> long
-Egami.Streaming.HttpRangeStream.HttpRangeStream(System.Uri! uri, System.Net.Http.HttpClient? client = null) -> void
-Egami.Streaming.HttpRangeStream.RequestCount.get -> int
-Egami.Streaming.HttpRangeStream.Uri.get -> System.Uri!
-override Egami.Streaming.HttpRangeStream.CanRead.get -> bool
-override Egami.Streaming.HttpRangeStream.CanSeek.get -> bool
-override Egami.Streaming.HttpRangeStream.CanWrite.get -> bool
-override Egami.Streaming.HttpRangeStream.Flush() -> void
-override Egami.Streaming.HttpRangeStream.Length.get -> long
-override Egami.Streaming.HttpRangeStream.Position.get -> long
-override Egami.Streaming.HttpRangeStream.Position.set -> void
-override Egami.Streaming.HttpRangeStream.Read(System.Span<byte> buffer) -> int
-override Egami.Streaming.HttpRangeStream.Read(byte[]! buffer, int offset, int count) -> int
-override Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
-override Egami.Streaming.HttpRangeStream.ReadAsync(byte[]! buffer, int offset, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
-override Egami.Streaming.HttpRangeStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
-override Egami.Streaming.HttpRangeStream.SetLength(long value) -> void
-override Egami.Streaming.HttpRangeStream.Write(byte[]! buffer, int offset, int count) -> void
-static Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri! uri, System.Net.Http.HttpClient? client = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Streaming.HttpRangeStream!>!
