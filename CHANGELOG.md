@@ -28,6 +28,11 @@ changes that break code come only in a new major version.
   subsampling and, for JPEG and JPEG 2000 layers, their own bytes (`DjVuLayerImage`), the hidden text, metadata, page title
   and hyperlinks (`DjVuLink`, `DjVuLinkShape`); and the document's bookmarks (`DjVuBookmark`). Painting the parts gives the
   page `Raster.Load` gives, bit for bit, on every corpus page; links, bookmarks and titles match `djvused`.
+- Egami: `InpaintMethod.Patch` no longer copies a far-off fragment into a hole that only fits at its edge, such as a balloon into
+  the sky or a face into foliage. On its smallest level the match also weighs the copied pixels against a smooth fill of the hole
+  and, a little, the distance to the target; each larger level weighs them against the fill one level up; and that smallest level
+  is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
+  wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
 
 ## Egami.Video 1.5.0 (unreleased)
 
