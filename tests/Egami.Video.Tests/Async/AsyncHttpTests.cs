@@ -263,6 +263,57 @@ public class AsyncHttpTests
         }
     }
 
+    public static TheoryData<string, bool> FailedStreamOpens => new()
+    {
+        { "cancelled", false }, { "cancelled", true },
+        { "cancelled-after-detect", false }, { "cancelled-after-detect", true },
+        { "not-media", false }, { "not-media", true },
+        { "corrupt", false }, { "corrupt", true },
+        { "corrupt-hls", false }, { "corrupt-hls", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailedStreamOpens))]
+    public async Task AFailedStreamOpenClosesTheStreamUnlessLeftOpen(string kind, bool leaveOpen)
+    {
+        byte[] mkv = File.ReadAllBytes(Path.Combine(Corpus.Directory, "mkv-mjpeg-pcm.mkv"));
+        byte[] data = kind switch
+        {
+            "not-media" => System.Text.Encoding.ASCII.GetBytes(new string('x', 10_000)),
+            "corrupt" => [.. mkv.AsSpan(0, 64), .. Enumerable.Repeat((byte)0xFF, 4000)],
+            "corrupt-hls" => System.Text.Encoding.ASCII.GetBytes("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=x\n"),
+            _ => mkv,
+        };
+        using CancellationTokenSource cancel = new();
+        if (kind == "cancelled")
+        {
+            await cancel.CancelAsync();
+        }
+
+        foreach (bool file in (bool[])[false, true])
+        {
+            string path = Path.Combine(Path.GetTempPath(), "egami-open-" + Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(path, data);
+            try
+            {
+                // The token is cancelled by detection's read, so it stops the open after the container is found.
+                Stream stream = kind == "cancelled-after-detect"
+                    ? new CancellingStream(data, cancel)
+                    : file ? File.OpenRead(path) : new MemoryStream(data);
+                await Assert.ThrowsAnyAsync<Exception>(async () =>
+                {
+                    await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(stream, leaveOpen: leaveOpen, cancellationToken: cancel.Token);
+                });
+                Assert.Equal(leaveOpen, stream.CanRead);
+                await stream.DisposeAsync();
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
     [Fact]
     public void ACancelledSegmentRequestIsMadeAgainByTheNextRead()
     {
@@ -602,5 +653,16 @@ public class AsyncHttpTests
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>A memory stream whose first asynchronous read cancels a token after it has read.</summary>
+    private sealed class CancellingStream(byte[] data, CancellationTokenSource cancel) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int read = await base.ReadAsync(buffer, cancellationToken);
+            await cancel.CancelAsync();
+            return read;
+        }
     }
 }

@@ -314,9 +314,22 @@ public static partial class MediaFile
             throw;
         }
 
-        return format is HlsFormat hls
-            ? await hls.OpenDemuxerAsync(stream, context, leaveOpen, cancellationToken, keepToken: true).ConfigureAwait(false)
-            : await Task.Run(() => OpenDemuxer(stream, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+        if (format is HlsFormat hls)
+        {
+            // Closes a stream it owns, whether the open succeeds or fails.
+            return await hls.OpenDemuxerAsync(stream, context, leaveOpen, cancellationToken, keepToken: true).ConfigureAwait(false);
+        }
+
+        try
+        {
+            return await Task.Run(() => OpenDemuxer(stream, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+        }
+        catch when (!leaveOpen)
+        {
+            // Also when the token stopped the work item before it ran.
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>
