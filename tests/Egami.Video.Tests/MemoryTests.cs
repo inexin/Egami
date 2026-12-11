@@ -192,16 +192,28 @@ public class MemoryTests
             {
                 EncodedPacket packet = packets[i % 30];
                 packet.Timestamp = new MediaTime(i, track.TimeBase);
+                muxer.WritePacket(packet);
+                if (i % 60 == 59)
+                {
+                    peak = Math.Max(peak, GC.GetTotalMemory(forceFullCollection: true) - baseline);
+                }
+            }
+        }
+
+        // The allocations are counted in a run of their own, without the full collections above: each one lets the shared
+        // ArrayPool trim the fragment chunks it holds when the machine's memory load is high, and the next fragment then
+        // allocates the chunks again, which is the pool giving memory back, not the muxer allocating.
+        using (IMuxer muxer = Mp4Format.Instance.CreateMuxer(new CountingStream(), [track], MediaContext.Default, leaveOpen: true))
+        {
+            for (int i = 0; i < Frames; i++)
+            {
+                EncodedPacket packet = packets[i % 30];
+                packet.Timestamp = new MediaTime(i, track.TimeBase);
                 long start = GC.GetAllocatedBytesForCurrentThread();
                 muxer.WritePacket(packet);
                 if (i >= 300)
                 {
                     allocated += GC.GetAllocatedBytesForCurrentThread() - start;
-                }
-
-                if (i % 60 == 59)
-                {
-                    peak = Math.Max(peak, GC.GetTotalMemory(forceFullCollection: true) - baseline);
                 }
             }
         }
