@@ -275,14 +275,25 @@ public sealed class HlsPackager : IMuxer
             throw new ArgumentException($"Track {packet.TrackNumber} was not given to the packager.", nameof(packet));
         }
 
+        // A rendition's cut rewrites the multivariant playlist: its stream spools too, and is drained after the packet.
+        _spools.ExitDirect();
+        long written = _spools.Written;
         try
         {
             await rendition.Writer.WritePacketAsync(packet, cancellationToken).ConfigureAwait(false);
+            await _spools.DrainAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch when (rendition.Writer.Broken)
+        catch when (rendition.Writer.Broken || _spools.Written != written)
         {
             _broken = true;
             throw;
+        }
+        finally
+        {
+            if (!_broken)
+            {
+                _spools.EnterDirect();
+            }
         }
     }
 
@@ -300,13 +311,14 @@ public sealed class HlsPackager : IMuxer
         _finished = true;
         try
         {
+            _spools.ExitDirect();
             foreach (Rendition rendition in _renditions)
             {
                 await rendition.Writer.FinishAsync(cancellationToken).ConfigureAwait(false);
+                await _spools.DrainAsync(cancellationToken).ConfigureAwait(false);
             }
 
             CheckAlignment();
-            _spools.ExitDirect();
             WriteMaster();
             await _spools.FinishAsync(cancellationToken).ConfigureAwait(false);
             _spools.EnterDirect();

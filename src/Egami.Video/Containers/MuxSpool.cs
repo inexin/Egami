@@ -10,7 +10,9 @@ namespace Egami.Video.Containers;
 /// </summary>
 internal sealed class MuxSpool : Stream
 {
-    private readonly Stream _inner;
+    private Stream? _opened;
+    private readonly Func<Stream>? _open;
+    private readonly bool _canSeek;
     private readonly bool _ownsInner;
     private readonly MuxSpools _group;
     private byte[] _buffer = [];
@@ -22,9 +24,11 @@ internal sealed class MuxSpool : Stream
     private bool _closeWanted;
     private bool _direct;
 
-    public MuxSpool(Stream inner, long position, bool ownsInner, MuxSpools group, bool direct = false)
+    public MuxSpool(Stream inner, long position, bool ownsInner, MuxSpools group, bool direct = false, string? name = null)
     {
-        _inner = inner;
+        _opened = inner;
+        _canSeek = inner.CanSeek;
+        Name = name;
         _ownsInner = ownsInner;
         _group = group;
         _bufferStart = position;
@@ -32,30 +36,51 @@ internal sealed class MuxSpool : Stream
         _direct = direct;
     }
 
+    /// <summary>
+    /// Starts a spool for a file whose earlier stream of the same name is not closed yet: the file is opened only once that
+    /// stream is, when the spool is first drained or a synchronous call reaches it, so the two are never open at once.
+    /// </summary>
+    public MuxSpool(Func<Stream> open, bool canSeek, MuxSpools group, string name)
+    {
+        _open = open;
+        _canSeek = canSeek;
+        Name = name;
+        _ownsInner = true;
+        _group = group;
+    }
+
+    /// <summary>Gets the name the stream was opened by, for a stream the spools opened.</summary>
+    public string? Name { get; }
+
     /// <summary>Gets whether the spool was disposed and has nothing left to drain: its output is closed.</summary>
     public bool Closed { get; private set; }
 
-    public override bool CanRead => _inner.CanRead;
+    /// <summary>Gets whether the stream is closed or to be closed once the spool is drained.</summary>
+    public bool Closing => _closeWanted;
 
-    public override bool CanSeek => _inner.CanSeek;
+    public override bool CanRead => _opened?.CanRead ?? false;
+
+    public override bool CanSeek => _canSeek;
 
     public override bool CanWrite => true;
 
-    public override long Length => _direct ? _inner.Length : Math.Max(_inner.CanSeek ? _inner.Length : 0, _bufferStart + _length);
+    public override long Length => _direct ? Output.Length : Math.Max(_canSeek && _opened is not null ? _opened.Length : 0, _bufferStart + _length);
+
+    private Stream Output => _opened ??= _open!();
 
     public override long Position
     {
-        get => _direct && _inner.CanSeek ? _inner.Position : _position;
+        get => _direct && Output.CanSeek ? Output.Position : _position;
         set
         {
-            if (!_inner.CanSeek)
+            if (!_canSeek)
             {
                 throw new NotSupportedException("The output cannot seek.");
             }
 
             if (_direct)
             {
-                _inner.Position = value;
+                Output.Position = value;
             }
             else
             {
@@ -75,7 +100,7 @@ internal sealed class MuxSpool : Stream
 
         if (_length > 0)
         {
-            _inner.Write(_buffer, 0, _length);
+            Output.Write(_buffer, 0, _length);
             _bufferStart += _length;
             _length = 0;
         }
@@ -84,22 +109,22 @@ internal sealed class MuxSpool : Stream
         {
             foreach ((long at, byte[] bytes) in _patches)
             {
-                _inner.Position = at;
-                _inner.Write(bytes);
+                Output.Position = at;
+                Output.Write(bytes);
             }
 
             _patches.Clear();
         }
 
-        if (_inner.CanSeek && _inner.Position != _position)
+        if (Output.CanSeek && Output.Position != _position)
         {
-            _inner.Position = _position;
+            Output.Position = _position;
         }
 
         if (_flushWanted)
         {
             _flushWanted = false;
-            _inner.Flush();
+            Output.Flush();
         }
 
         if (_closeWanted)
@@ -120,9 +145,9 @@ internal sealed class MuxSpool : Stream
         }
 
         _direct = false;
-        if (_inner.CanSeek && !Closed)
+        if (Output.CanSeek && !Closed)
         {
-            _position = _inner.Position;
+            _position = Output.Position;
         }
 
         _bufferStart = _position;
@@ -133,7 +158,7 @@ internal sealed class MuxSpool : Stream
     {
         if (_length > 0)
         {
-            await _inner.WriteAsync(_buffer.AsMemory(0, _length), cancellationToken).ConfigureAwait(false);
+            await Output.WriteAsync(_buffer.AsMemory(0, _length), cancellationToken).ConfigureAwait(false);
             _bufferStart += _length;
             _length = 0;
         }
@@ -145,7 +170,7 @@ internal sealed class MuxSpool : Stream
         else if (_flushWanted)
         {
             _flushWanted = false;
-            await _inner.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await Output.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -159,7 +184,7 @@ internal sealed class MuxSpool : Stream
 
         if (_length > 0)
         {
-            await _inner.WriteAsync(_buffer.AsMemory(0, _length), cancellationToken).ConfigureAwait(false);
+            await Output.WriteAsync(_buffer.AsMemory(0, _length), cancellationToken).ConfigureAwait(false);
             _bufferStart += _length;
             _length = 0;
         }
@@ -168,28 +193,28 @@ internal sealed class MuxSpool : Stream
         {
             foreach ((long at, byte[] bytes) in _patches)
             {
-                _inner.Position = at;
-                await _inner.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+                Output.Position = at;
+                await Output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
             }
 
             _patches.Clear();
         }
 
-        if (_inner.CanSeek && _inner.Position != _position)
+        if (Output.CanSeek && Output.Position != _position)
         {
-            _inner.Position = _position;
+            Output.Position = _position;
         }
 
         if (_flushWanted)
         {
             _flushWanted = false;
-            await _inner.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await Output.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (_closeWanted)
         {
             Closed = true;
-            await _inner.DisposeAsync().ConfigureAwait(false);
+            await Output.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -201,8 +226,8 @@ internal sealed class MuxSpool : Stream
     {
         if (_direct)
         {
-            _inner.Write(buffer);
-            if (!_inner.CanSeek)
+            Output.Write(buffer);
+            if (!Output.CanSeek)
             {
                 _position += buffer.Length;
             }
@@ -258,7 +283,7 @@ internal sealed class MuxSpool : Stream
     {
         if (_direct)
         {
-            return _inner.Read(buffer);
+            return Output.Read(buffer);
         }
 
         // Only what is still in the spool; reading the output back needs its own asynchronous path.
@@ -278,7 +303,7 @@ internal sealed class MuxSpool : Stream
     {
         if (_direct)
         {
-            _inner.Flush();
+            Output.Flush();
         }
         else
         {
@@ -296,7 +321,7 @@ internal sealed class MuxSpool : Stream
     {
         if (_direct)
         {
-            return _inner.Seek(offset, origin);
+            return Output.Seek(offset, origin);
         }
 
         Position = origin switch
@@ -315,7 +340,7 @@ internal sealed class MuxSpool : Stream
             throw new NotSupportedException("The output is written asynchronously; its length cannot be set.");
         }
 
-        _inner.SetLength(value);
+        Output.SetLength(value);
     }
 
     protected override void Dispose(bool disposing)
@@ -343,6 +368,12 @@ internal sealed class MuxSpool : Stream
         if (_ownsInner && !Closed)
         {
             _closeWanted = true;
+            if (_opened is null)
+            {
+                Closed = true;
+                return;
+            }
+
             CloseInner();
         }
     }
@@ -351,7 +382,7 @@ internal sealed class MuxSpool : Stream
     {
         _direct = false;
         Closed = true;
-        _inner.Dispose();
+        Output.Dispose();
     }
 }
 
@@ -411,9 +442,21 @@ internal sealed class MuxSpools
     /// </summary>
     public Func<string, Stream> Open(Func<string, Stream> open) => name =>
     {
-        Stream stream = open(name);
         _spools.RemoveAll(s => s.Closed);
-        MuxSpool spool = new(stream, stream.CanSeek ? stream.Position : 0, ownsInner: true, this, _direct);
+        MuxSpool spool;
+        if (!_direct && _spools.FindLast(s => s.Name == name) is { Closing: true } earlier)
+        {
+            // The same file again (a playlist rewritten, a subtitle segment written once more at the end) while the earlier
+            // stream waits for its bytes to be drained: opening it now would find the file still open. The spools drain in
+            // order, so the earlier one is closed by the time this one opens.
+            spool = new MuxSpool(() => open(name), earlier.CanSeek, this, name);
+        }
+        else
+        {
+            Stream stream = open(name);
+            spool = new MuxSpool(stream, stream.CanSeek ? stream.Position : 0, ownsInner: true, this, _direct, name);
+        }
+
         _spools.Add(spool);
         return spool;
     };

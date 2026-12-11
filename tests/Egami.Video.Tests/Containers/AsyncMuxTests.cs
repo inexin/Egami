@@ -317,6 +317,125 @@ public class AsyncMuxTests
         Assert.All(files.Opened, s => Assert.True(s.Disposed));
     }
 
+    [Theory]
+    [InlineData("vp8/v0-keyframes.webm", HlsPlaylistType.Event, false, false, false)]
+    [InlineData("vp8/v0-keyframes.webm", HlsPlaylistType.None, false, false, false)]
+    [InlineData("vp8/v0-keyframes.webm", HlsPlaylistType.Event, false, false, true)]
+    [InlineData("mp4/mp4-movtext.mp4", HlsPlaylistType.Vod, true, false, false)]
+    [InlineData("mp4/mp4-movtext.mp4", HlsPlaylistType.Event, true, true, false)]
+    [InlineData("mp4/mp4-movtext.mp4", HlsPlaylistType.Vod, true, true, true)]
+    public async Task SegmentFilesWrittenAgainAreClosedBeforeTheyAreOpenedAgain(string source, HlsPlaylistType type, bool overrun, bool gap, bool packager)
+    {
+        // A playlist rewritten as Finish closes it, a WebVTT segment written again for cues that run past the last segment, and
+        // a packet that cuts several segments at once: each opens a file whose earlier stream an asynchronous call has not
+        // closed yet. Opened at once, the folder's FileShare.None stream refuses the second open.
+        using Packets packets = Packets.Read(source);
+        List<EncodedPacket> all = [.. packets.All];
+        if (gap)
+        {
+            // A second and a half without packets in the middle: the packet after it ends several segments.
+            MediaTime middle = all[all.Count / 2].Timestamp;
+            for (int i = all.Count / 2; i < all.Count; i++)
+            {
+                EncodedPacket p = all[i];
+                EncodedPacket moved = new(p.TrackNumber, p.Data.ToArray(), p.Timestamp + MediaTime.FromSeconds(1.5))
+                {
+                    IsKeyframe = p.IsKeyframe,
+                    Duration = p.Duration,
+                    DecodeTimestamp = p.DecodeTimestamp is { } dts ? dts + MediaTime.FromSeconds(1.5) : null,
+                };
+                all[i] = moved;
+            }
+
+            Assert.True(middle.Ticks >= 0);
+        }
+
+        if (overrun)
+        {
+            // A cue that starts in the last segment and runs two seconds past the end.
+            TrackInfo text = packets.Tracks.First(t => t.Kind == TrackKind.Subtitle);
+            MediaTime last = all.Max(p => p.Timestamp.Rescale(text.TimeBase));
+            all.Add(new EncodedPacket(text.Number, (byte[])[0, 3, (byte)'e', (byte)'n', (byte)'d'], last) { IsKeyframe = true, Duration = MediaTime.FromSeconds(2).Rescale(text.TimeBase) });
+        }
+
+        HlsWriteOptions hls = new() { PlaylistType = type, IFramePlaylists = true };
+        HlsPackagerOptions packaged = new() { SegmentDuration = TimeSpan.FromSeconds(0.1), Hls = hls };
+        Mp4SegmentOptions segmented = new() { SegmentDuration = TimeSpan.FromSeconds(0.1), Hls = hls, Playlists = SegmentPlaylists.Hls };
+        IMuxer Create(Func<string, Stream> open) => packager
+            ? new HlsPackager(open, packets.Tracks, packets.Metadata, packaged)
+            : new Mp4SegmentWriter(open, packets.Tracks, packets.Metadata, segmented);
+        IMuxer CreateIn(string folder) => packager
+            ? new HlsPackager(folder, packets.Tracks, packets.Metadata, packaged)
+            : new Mp4SegmentWriter(folder, packets.Tracks, packets.Metadata, segmented);
+
+        Files sync = new() { Exclusive = true };
+        using (IMuxer muxer = Create(sync.Open))
+        {
+            all.ForEach(muxer.WritePacket);
+        }
+
+        Files files = new() { Watch = true, Exclusive = true };
+        await using (IMuxer muxer = Create(files.Open))
+        {
+            foreach (EncodedPacket packet in all)
+            {
+                await muxer.WritePacketAsync(packet, TestContext.Current.CancellationToken);
+            }
+
+            await muxer.FinishAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(0, files.SyncCalls);
+        Assert.True(files.Reopened > 0, "no file was written twice");
+        Assert.Equal(sync.Written.Keys.Order(), files.Written.Keys.Order());
+        foreach ((string name, byte[] bytes) in sync.Written)
+        {
+            Assert.True(bytes.AsSpan().SequenceEqual(files.Written[name]), name);
+        }
+
+        // The same through the folder writer, whose files refuse a second open.
+        string root = Path.Combine(Path.GetTempPath(), "egami-async-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (IMuxer muxer = CreateIn(Path.Combine(root, "sync")))
+            {
+                all.ForEach(muxer.WritePacket);
+            }
+
+            await using (IMuxer muxer = CreateIn(Path.Combine(root, "async")))
+            {
+                foreach (EncodedPacket packet in all)
+                {
+                    await muxer.WritePacketAsync(packet, TestContext.Current.CancellationToken);
+                }
+
+                await muxer.FinishAsync(TestContext.Current.CancellationToken);
+            }
+
+            string[] names = [.. Directory.GetFiles(Path.Combine(root, "sync"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Path.Combine(root, "sync"), f)).Order(StringComparer.Ordinal)];
+            Assert.Equal(names, Directory.GetFiles(Path.Combine(root, "async"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Path.Combine(root, "async"), f)).Order(StringComparer.Ordinal));
+            Assert.True(names.Length > 3);
+            foreach (string name in names)
+            {
+                Assert.True(File.ReadAllBytes(Path.Combine(root, "sync", name)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(root, "async", name))), name);
+            }
+        }
+        finally
+        {
+            for (int i = gap ? all.Count / 2 : all.Count; i < all.Count; i++)
+            {
+                all[i].Dispose();
+            }
+
+            if (overrun)
+            {
+                all[^1].Dispose();
+            }
+
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ACancelledSegmentWriteLeavesTheWriterRefusingAndClosesItsFiles()
     {
@@ -432,8 +551,25 @@ public class AsyncMuxTests
 
         public void CancelOnAsyncWrite(CancellationTokenSource cancel, int after) => _cancel = (cancel, after);
 
+        /// <summary>Gets or sets whether a name still open cannot be opened again, as a file opened with FileShare.None.</summary>
+        public bool Exclusive { get; set; }
+
+        /// <summary>Gets how many opens were of a name opened before.</summary>
+        public int Reopened { get; private set; }
+
+        private readonly Dictionary<string, TestOutput> _open = [];
+
         public TestOutput Open(string name)
         {
+            if (_open.TryGetValue(name, out TestOutput? earlier))
+            {
+                Reopened++;
+                if (Exclusive && !earlier.Disposed)
+                {
+                    throw new IOException($"{name} is still open.");
+                }
+            }
+
             TestOutput stream = new(seekable: false)
             {
                 Watch = Watch,
@@ -447,6 +583,7 @@ public class AsyncMuxTests
                 },
             };
             Opened.Add(stream);
+            _open[name] = stream;
             return stream;
         }
     }
