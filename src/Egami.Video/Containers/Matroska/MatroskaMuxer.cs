@@ -181,7 +181,7 @@ internal sealed class MatroskaMuxer : SpooledMuxer
             {
                 using (held)
                 {
-                    WritePacket(held);
+                    Write(held);
                 }
             }
 
@@ -375,7 +375,7 @@ internal sealed class MatroskaMuxer : SpooledMuxer
             {
                 using (held)
                 {
-                    WritePacket(held);
+                    Write(held);
                 }
             }
 

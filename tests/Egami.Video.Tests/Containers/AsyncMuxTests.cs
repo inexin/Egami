@@ -17,6 +17,8 @@ public class AsyncMuxTests
         ["webm"] = ("webm-vp8-opus.webm", () => MatroskaFormat.WebM),
         ["mp4"] = ("mp4/mp4-h264-aac.mp4", () => Mp4Format.Instance),
         ["mp4-chapters"] = ("mp4/mp4box-chapqt.mp4", () => Mp4Format.Instance),
+        // An MPEG-TS H.264 track, with no configuration: the muxer holds packets until it has the parameter sets, then writes them all at once.
+        ["mkv-held-h264"] = ("hls/discontinuity/p0/seg0.ts", () => MatroskaFormat.Instance),
         ["mp4-moov-end"] = ("mp4/mp4-h264-aac.mp4", () => new Mp4Format { MoovAtEnd = true }),
         ["mp4-temporary-file"] = ("mp4/mp4-metadata.mp4", () => new Mp4Format { NonSeekable = Mp4NonSeekableLayout.TempFile }),
         ["mp4-fragments"] = ("mp4/mp4-h264-aac.mp4", () => new Mp4Format { Fragments = new Mp4FragmentOptions { Duration = TimeSpan.FromSeconds(0.5) } }),
