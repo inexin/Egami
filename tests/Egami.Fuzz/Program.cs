@@ -2515,6 +2515,10 @@ static void LoadFont(Stream stream)
             try
             {
                 ExerciseFace(face);
+                if (!strict && !face.IsBareCff)
+                {
+                    _ = Egami.Fonts.LoadableFont.Make(face);
+                }
             }
             catch (EgamiException) when (strict)
             {

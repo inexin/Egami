@@ -492,6 +492,26 @@ public class Text
     }
 
     [Fact]
+    public void MakeLoadable()
+    {
+        // A face from a Macintosh .dfont or suitcase, or any font a Windows loader refuses for the tables it lacks.
+        Typeface face = Typeface.FromFile(FontFile);
+
+        #region loadable
+        // Adds a Windows cmap, Windows names, OS/2 and post where the face has none, and writes a plain TrueType or OpenType font.
+        LoadableFontResult loadable = LoadableFont.Make(face);
+        foreach (string change in loadable.Added)
+        {
+            Console.WriteLine($"added {change}");
+        }
+
+        byte[] file = loadable.Data.ToArray();
+        #endregion
+
+        Assert.Equal(face.GlyphCount, Typeface.FromMemory(file).GlyphCount);
+    }
+
+    [Fact]
     public void WebFont()
     {
         Typeface face = Typeface.FromFile(FontFile);

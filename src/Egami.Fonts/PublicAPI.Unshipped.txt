@@ -39,3 +39,8 @@ Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.init -> void
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.get -> string?
 Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.init -> void
 Egami.Fonts.FontFileKind.ResourceFork = 7 -> Egami.Fonts.FontFileKind
+Egami.Fonts.LoadableFont
+Egami.Fonts.LoadableFontResult
+Egami.Fonts.LoadableFontResult.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Fonts.LoadableFontResult.Data.get -> System.ReadOnlyMemory<byte>
+static Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface! face) -> Egami.Fonts.LoadableFontResult!

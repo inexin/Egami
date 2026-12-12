@@ -62,6 +62,8 @@ changes that break code come only in a new major version.
 
 ## Egami.Cli 1.7.0 (unreleased)
 
+- `egami font convert --loadable` writes a face made loadable as TTF, WOFF or WOFF2 (TTF by default), from a TTF or a
+  Macintosh `.dfont` or suitcase; `--face` picks the font of a collection or resource fork, and the command says what it added.
 - `egami convert --cog` writes a Cloud Optimized GeoTIFF, as do the other commands that write, the `save` step (`--cog`, `"cog":
   true` in a workflow file) and `egami mcp`'s tools (`cog`); `--set tiff.tile-size`, `tiff.overview-filter`,
   `tiff.overview-count` and `tiff.parallel-compression` choose more. `--cog` with an output that is not TIFF is a usage error.
@@ -139,6 +141,13 @@ changes that break code come only in a new major version.
   only Macintosh subtables of those scripts maps Unicode through the script's codes, one- and two-byte (format 0 and format 2), and
   prefers a script's own subtable to Roman. The tables are .NET's Mac code pages with Apple's mapping where the two differ.
   `CharacterMap` still gives the subtable's own codes.
+- Egami.Fonts: `LoadableFont.Make` makes a face load on Windows and in other strict loaders. It adds what the face lacks, from what
+  it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual Plane), Windows name
+  records for the family, style, unique, full, version and PostScript names, an OS/2 table (version 1) and a post table (version 3),
+  and sets the sfnt version of a TrueType font to 0x00010000 (Mac fonts often say `true`); an Apple bitmap-only font's `bhed`,
+  `bloc` and `bdat` become `head`, `EBLC` and `EBDT`. Every table the face has is kept, and `LoadableFontResult.Added` lists what
+  was made. A Macintosh-only font that Windows' GDI refused (`AddFontResourceEx` adds 0 fonts) loads after it (adds 1). It writes
+  one plain font from a collection, a `.dfont` file, a suitcase or a WOFF file too.
 - East Asian line breaking and spacing, after CSS Text 4: `LineBreakOptions.NoBreakBefore` and `NoBreakAfter` replace the
   kinsoku rules for wide characters with custom lists, as word processors keep them (an empty list turns the rule off);
   `ParagraphStyle.HangingPunctuation` lets a stop or comma hang past a line's end (`AllowEnd`, `ForceEnd`), with
