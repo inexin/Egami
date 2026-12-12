@@ -36079,6 +36079,57 @@ references:
   commentId: F:Egami.Fonts.Layout.WritingMode.VerticalRl
   fullName: Egami.Fonts.Layout.WritingMode.VerticalRl
   nameWithType: WritingMode.VerticalRl
+- uid: Egami.Fonts.LoadableFont
+  name: LoadableFont
+  href: api/Egami.Fonts.LoadableFont.html
+  commentId: T:Egami.Fonts.LoadableFont
+  fullName: Egami.Fonts.LoadableFont
+  nameWithType: LoadableFont
+- uid: Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface)
+  name: Make(Typeface)
+  href: api/Egami.Fonts.LoadableFont.html#Egami_Fonts_LoadableFont_Make_Egami_Fonts_Typeface_
+  commentId: M:Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface)
+  fullName: Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface)
+  nameWithType: LoadableFont.Make(Typeface)
+- uid: Egami.Fonts.LoadableFont.Make*
+  name: Make
+  href: api/Egami.Fonts.LoadableFont.html#Egami_Fonts_LoadableFont_Make_
+  commentId: Overload:Egami.Fonts.LoadableFont.Make
+  isSpec: "True"
+  fullName: Egami.Fonts.LoadableFont.Make
+  nameWithType: LoadableFont.Make
+- uid: Egami.Fonts.LoadableFontResult
+  name: LoadableFontResult
+  href: api/Egami.Fonts.LoadableFontResult.html
+  commentId: T:Egami.Fonts.LoadableFontResult
+  fullName: Egami.Fonts.LoadableFontResult
+  nameWithType: LoadableFontResult
+- uid: Egami.Fonts.LoadableFontResult.Added
+  name: Added
+  href: api/Egami.Fonts.LoadableFontResult.html#Egami_Fonts_LoadableFontResult_Added
+  commentId: P:Egami.Fonts.LoadableFontResult.Added
+  fullName: Egami.Fonts.LoadableFontResult.Added
+  nameWithType: LoadableFontResult.Added
+- uid: Egami.Fonts.LoadableFontResult.Added*
+  name: Added
+  href: api/Egami.Fonts.LoadableFontResult.html#Egami_Fonts_LoadableFontResult_Added_
+  commentId: Overload:Egami.Fonts.LoadableFontResult.Added
+  isSpec: "True"
+  fullName: Egami.Fonts.LoadableFontResult.Added
+  nameWithType: LoadableFontResult.Added
+- uid: Egami.Fonts.LoadableFontResult.Data
+  name: Data
+  href: api/Egami.Fonts.LoadableFontResult.html#Egami_Fonts_LoadableFontResult_Data
+  commentId: P:Egami.Fonts.LoadableFontResult.Data
+  fullName: Egami.Fonts.LoadableFontResult.Data
+  nameWithType: LoadableFontResult.Data
+- uid: Egami.Fonts.LoadableFontResult.Data*
+  name: Data
+  href: api/Egami.Fonts.LoadableFontResult.html#Egami_Fonts_LoadableFontResult_Data_
+  commentId: Overload:Egami.Fonts.LoadableFontResult.Data
+  isSpec: "True"
+  fullName: Egami.Fonts.LoadableFontResult.Data
+  nameWithType: LoadableFontResult.Data
 - uid: Egami.Fonts.MathConstants
   name: MathConstants
   href: api/Egami.Fonts.MathConstants.html

@@ -375,7 +375,10 @@ every command takes many files, globs and folders with <code>--recursive</code> 
 <ul>
 <li><code>font convert</code> writes fonts losslessly: WOFF2 by default, or WOFF, or a WOFF or WOFF2 file back to TTF, OTF or, for a
 collection, TTC, by <code>-o</code>'s extension or <code>--format</code>. A collection converts to WOFF2 or TTC only. <code>--no-transform</code> stores
-WOFF2's glyf, loca and hmtx untransformed; <code>--metadata</code> stores an XML file as the WOFF or WOFF2 metadata block.</li>
+WOFF2's glyf, loca and hmtx untransformed; <code>--metadata</code> stores an XML file as the WOFF or WOFF2 metadata block.
+<code>--loadable</code> makes a font load on Windows: it adds a Windows Unicode character map, Windows names, OS/2 and post tables where
+the font has none (Macintosh fonts often have none) and writes TTF, WOFF or WOFF2, from a TTF or a Macintosh <code>.dfont</code> or
+suitcase, whose font <code>--face</code> picks.</li>
 <li><code>font subset</code> keeps the characters of <code>--text</code>, <code>--text-file</code> (files or globs, read as UTF-8 text, HTML and all) and
 <code>--unicodes</code> (CSS unicode-range syntax: <code>U+0020-007E</code>, <code>U+00E5</code>, <code>U+4??</code>), which add up, with the glyphs the shaper draws
 them with: the decomposition of a character the font lacks, and the precomposed form of a base and mark. By default it keeps
@@ -393,6 +396,7 @@ tables and the Unicode blocks it covers; <code>--json</code> adds every name and
 </ul>
 <pre><code class="lang-sh">egami font convert NotoSans-Regular.ttf -o web/
 egami font convert &quot;fonts/*.woff2&quot; -o &quot;ttf/{name}.ttf&quot;
+egami font convert Chicago.dfont --loadable --face 0 -o Chicago.ttf
 egami font subset NotoSans-Regular.ttf --text-file &quot;site/**/*.html&quot; -o web/NotoSans-subset.woff2
 egami font subset NotoSans-Regular.ttf --unicodes U+0020-007E,U+00A0-00FF --no-layout -o latin1.woff2
 egami font subset RobotoFlex.ttf --text &quot;Headline&quot; --variation wght=800 -o headline.woff2

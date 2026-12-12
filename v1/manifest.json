@@ -5859,6 +5859,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.LoadableFont.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.LoadableFont.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.LoadableFont",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.LoadableFont.yml\" sourcestartlinenumber=\"1\">Makes a Macintosh font, or any font that lacks tables Windows and other loaders insist on, load there: it adds what the font has\nno table for, from what the font does have, as the OpenType specification describes the tables, and writes every other table\nas it is.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.LoadableFontResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.LoadableFontResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.LoadableFontResult",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.LoadableFontResult.yml\" sourcestartlinenumber=\"1\">A font made loadable by <xref href=\"Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.MathConstants.yml",
       "output": {
         ".html": {

@@ -744,6 +744,22 @@ all of this from a shell.</p>
 <pre><code class="lang-csharp">// Back from WOFF2 to a TrueType font a desktop app installs: glyf, loca and hmtx rebuilt, every other table as it was.
 byte[] ttf = WebFontReader.ToSfnt(woff2File);
 Typeface installed = Typeface.FromMemory(ttf);
+</code></pre><h3 id="making-a-font-load-on-windows">Making a font load on Windows</h3>
+<p>Macintosh TrueType fonts (read from a <code>.dfont</code> file or a suitcase) often have a Macintosh character map and Macintosh names only,
+no OS/2 or post table, and <code>true</code> as their sfnt version: Windows and other loaders refuse them. <code>LoadableFont.Make</code> adds what a
+face lacks, from what it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual
+Plane), Windows name records, an OS/2 table (version 1) and a post table (version 3), and sets the sfnt version to 0x00010000. An
+Apple bitmap-only font's <code>bhed</code>, <code>bloc</code> and <code>bdat</code> become <code>head</code>, <code>EBLC</code> and <code>EBDT</code>. Every table the face has is kept as it is, and
+<code>Added</code> says what was made. The result is one plain font, whichever container the face came from; <code>egami font convert --loadable</code>
+does it from a shell.</p>
+<pre><code class="lang-csharp">// Adds a Windows cmap, Windows names, OS/2 and post where the face has none, and writes a plain TrueType or OpenType font.
+LoadableFontResult loadable = LoadableFont.Make(face);
+foreach (string change in loadable.Added)
+{
+    Console.WriteLine($&quot;added {change}&quot;);
+}
+
+byte[] file = loadable.Data.ToArray();
 </code></pre><h2 id="font-data-for-pdf">Font data for PDF</h2>
 <p>A PDF font reaches its glyphs in ways a text layout never does: by glyph name, by CID, through one particular cmap subtable or
 through the font program's own encoding. <code>Typeface</code> gives each as FreeType does, so a PDF reader built on Egami finds the glyphs
