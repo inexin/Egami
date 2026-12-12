@@ -406,12 +406,12 @@ public sealed partial class EmfCanvas : Canvas
         if (!Invertible(m))
         {
             // A degenerate transform maps the clip to nothing: an intersection clips everything away.
-            if (op == ClipOp.Intersect)
+            if (op != ClipOp.Intersect)
             {
-                WriteClip(Path.Empty, new RectF(0, 0, 0, 0), op, antialias);
+                return;
             }
 
-            return;
+            (path, m) = (Path.Empty, Matrix3x2.Identity);
         }
 
         if (path.IsEmpty)

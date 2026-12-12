@@ -85,6 +85,7 @@ changes that break code come only in a new major version.
   one point. Repeated copies of its contours are dropped, groups of contours apart from each other are made overlap-free one
   by one, and a path still past a budget of work is filled as an image in the EMF+ part and as vectors in the GDI part, with a
   `Metafile.FallbackImage` warning. A clip past the budget is written as it is, with its winding flag.
+- `EmfCanvas` no longer overflows the stack on a clip made under a transform with no inverse, such as a scale by zero.
 
 ## Egami.Heic 1.7.0 (unreleased)
 

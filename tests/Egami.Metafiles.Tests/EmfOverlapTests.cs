@@ -20,6 +20,31 @@ public class EmfOverlapTests(ITestOutputHelper output)
 
     private static readonly Rgba8 Ink = new(20, 30, 120, 255);
 
+    [Theory]
+    [InlineData(MetafileKind.EmfPlusDual)]
+    [InlineData(MetafileKind.EmfPlusOnly)]
+    [InlineData(MetafileKind.Emf)]
+    public void AClipUnderAFlatTransformClipsEverything(MetafileKind kind)
+    {
+        byte[] file = EmfCanvasTests.Write(
+            c =>
+            {
+                c.Save();
+                c.Scale(0, 1);
+                c.ClipRect(new RectF(0, 0, 10, 10));
+                c.Restore();
+                c.Save();
+                c.Scale(1, 0);
+                c.ClipPath(Path.Circle(new Vector2(20, 20), 10));
+                c.Scale(1, 0);
+                c.Restore();
+                c.Scale(0, 0);
+                c.ClipRect(new RectF(0, 0, 10, 10), ClipOp.Difference);
+            },
+            new() { Kind = kind });
+        Metafile.Load(file);
+    }
+
     [Fact]
     public void CopiesOfAGlyphRunAreDropped()
     {
