@@ -5,6 +5,8 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami.Drawing: `Path.Simplify`, `Op` and `Combine` no longer slow down on curves that lie on top of each other, such as a
+  contour drawn many times at one place (100 copies took half a minute), and no longer leave such curves cut into many pieces.
 - Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.
   Before, a JPEG XL or Radiance XYZE file with the white on an edge or a corner threw `InvalidOperationException` (found by
   fuzzing, #579). Readers now treat such primaries as they do a flat triangle, and `ColorProfile.Create` throws its
