@@ -11,6 +11,11 @@ public class EmfResaveTests(ITestOutputHelper output)
 {
     public static TheoryData<string> Files => [.. TestFiles.Synthetic()];
 
+    /// <summary>The emf-resave fuzz seed of a GDI path of 100 circles at one place, which took half a minute to write again.</summary>
+    [Fact]
+    public void TheSamePlaceSeedIsWrittenAgain()
+        => Egami.Fuzz.MetafileFuzzTarget.RunResave(File.ReadAllBytes(System.IO.Path.Combine(TestFiles.Root, "tests", "images", "fuzz", "emf-resave-seeds", "same-place.emf")));
+
     [Theory]
     [MemberData(nameof(Files))]
     public void CorpusFilesRoundTrip(string name)
