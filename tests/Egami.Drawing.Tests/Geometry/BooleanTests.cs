@@ -188,6 +188,73 @@ public class BooleanTests
         }
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(10)]
+    [InlineData(100)]
+    public void AContourDrawnAgainCountsAgain(int count)
+    {
+        Path one = Petal(), many = Copies(one, count), back = Copies(one.Reverse(), count);
+        string whole = one.Simplify().ToSvg(Exact);
+        Assert.Equal(whole, many.Simplify().ToSvg(Exact));
+        Assert.Equal(Area(one), Area(back.Simplify()), 1e-3);
+
+        // Nonzero: copies drawn backwards cancel, one for one.
+        Assert.True(Join(many, back).Simplify().IsEmpty);
+        Assert.Equal(whole, Join(many, one, back).Simplify().ToSvg(Exact));
+
+        // Even-odd: an even number of copies covers nothing, whichever way round.
+        Assert.True(many.WithFillRule(FillRule.EvenOdd).Simplify().IsEmpty);
+        Assert.True(Join(many, back).WithFillRule(FillRule.EvenOdd).Simplify().IsEmpty);
+        Assert.Equal(Area(one), Area(Join(many, one).WithFillRule(FillRule.EvenOdd).Simplify()), 1e-3);
+
+        // What crosses the copies still cuts them.
+        Path bar = Path.Rect(new RectF(30, 0, 10, 90));
+        Assert.Equal(Area(one.Union(bar)), Area(Join(many, bar).Simplify()), 1e-3);
+    }
+
+    [Fact]
+    public void APathCombinedWithItselfIsItself()
+    {
+        Path one = Petal(), moved = one.Transform(Matrix3x2.CreateTranslation(1e-4f, 0));
+        foreach (Path other in (Path[])[one, one.Reverse(), moved])
+        {
+            Assert.Equal(Area(one), Area(one.Union(other)), 1e-2);
+            Assert.Equal(Area(one), Area(one.Intersect(other)), 1e-2);
+            Assert.Single(one.Union(other).Contours);
+            Assert.True(one.Difference(other).IsEmpty);
+            Assert.True(one.Xor(other).IsEmpty);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void CopiesOnOneAnotherAreQuick()
+    {
+        // Intersecting every pair of 200 copies took two minutes.
+        Path many = Copies(Petal(), 200);
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        many.Simplify();
+        Assert.True(watch.Elapsed.TotalSeconds < 5);
+    }
+
+    /// <summary>A line and a cubic back to its start.</summary>
+    private static Path Petal()
+        => new PathBuilder().MoveTo(10, 10).LineTo(70, 10).CubicTo(new Vector2(70, 60), new Vector2(20, 80), new Vector2(10, 10)).Close().ToPath();
+
+    private static Path Copies(Path path, int count) => Join([.. Enumerable.Repeat(path, count)]);
+
+    private static Path Join(params Path[] paths)
+    {
+        PathBuilder b = new();
+        foreach (Path path in paths)
+        {
+            b.AddPath(path);
+        }
+
+        return b.ToPath();
+    }
+
     private static void CheckIdentities(Path a, Path b, string what, double slack = 1e-3)
     {
         double sa = Area(a.Simplify()), sb = Area(b.Simplify());
