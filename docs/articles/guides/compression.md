@@ -41,5 +41,5 @@ would cost compression.
 
 PNG, TIFF (strips, tiles and Cloud Optimized GeoTIFF), EXR ZIP, KTX 2 zlib, DNG, DICOM Deflated Transfer Syntax and WOFF 1 are
 written with this encoder, not the runtime's zlib. `PngWriterOptions.CompressionLevel` and `TiffWriterOptions.CompressionLevel`
-run from 0 to 12 and default to 6; `PngWriterOptions.CompressionChunkSize` sets the PNG stream's chunk size. Decoding stays on
+run from 0 to 12 and default to 6 (1-bit TIFF pages: 7); `PngWriterOptions.CompressionChunkSize` sets the PNG stream's chunk size. Decoding stays on
 the runtime's `ZLibStream` and `DeflateStream`.

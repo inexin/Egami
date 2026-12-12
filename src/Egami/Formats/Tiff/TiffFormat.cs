@@ -56,7 +56,10 @@ public sealed record TiffReaderOptions : ReaderOptions
 /// </example>
 public sealed class TiffWriterOptions : WriterOptions
 {
-    private readonly int _compressionLevel = DeflateCompressor.DefaultLevel;
+    // What GDAL's (libtiff's) default level 6 is in libdeflate; 1-bit pages at 6 come out about 9% larger than GDAL's.
+    private const int BilevelCompressionLevel = 7;
+
+    private readonly int? _compressionLevel;
     private readonly int _zstdLevel = 9;
     private readonly int _lzmaPreset = 6;
     private readonly int _quality = 75;
@@ -78,12 +81,13 @@ public sealed class TiffWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the Deflate level, 0 (stored) to 12 (smallest, slowest), written by Egami's own encoder, a port of libdeflate.
-    /// Defaults to 6, as PNG's and as GDAL's.
+    /// Defaults to 6, as PNG's. Left unset, 1-bit pages are written at 7, which is what GDAL's default level 6 is in libdeflate:
+    /// at 6 they are noticeably larger than GDAL's. A level that is set applies to every page.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 to 12.</exception>
     public int CompressionLevel
     {
-        get => _compressionLevel;
+        get => _compressionLevel ?? DeflateCompressor.DefaultLevel;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
@@ -91,6 +95,9 @@ public sealed class TiffWriterOptions : WriterOptions
             _compressionLevel = value;
         }
     }
+
+    /// <summary>The Deflate level for a page of <paramref name="bits"/> bits a sample: the set one, else the default for that depth.</summary>
+    internal int DeflateLevelFor(int bits) => _compressionLevel ?? (bits == 1 ? BilevelCompressionLevel : DeflateCompressor.DefaultLevel);
 
     /// <summary>
     /// Gets the Zstandard level, 1 (fastest) to 22 (smallest), for <see cref="TiffCompression.Zstd"/>. Defaults to 9, as libtiff's

@@ -433,7 +433,6 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         }
 
         byte[][] results = new byte[_pending.Count][];
-        int level = _options.CompressionLevel;
         Parallel.For(0, _pending.Count, new ParallelOptions { MaxDegreeOfParallelism = _start.Context.MaxParallelism }, i =>
         {
             (byte[] data, int length, int rowLength, int rows, int unitWidth) = _pending[i];
@@ -530,7 +529,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
             case TiffCodes.Deflate:
                 deflate!.SetLength(DeflateCompressor.GetMaxCompressedLength(unit.Length));
                 byte[] room = deflate.GetBuffer();
-                packed = room.AsSpan(0, DeflateEncoder.Compress(unit, room, _options.CompressionLevel));
+                packed = room.AsSpan(0, DeflateEncoder.Compress(unit, room, _options.DeflateLevelFor(plan.Bits)));
                 break;
             default:
                 packed = unit;

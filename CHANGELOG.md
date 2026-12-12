@@ -21,6 +21,8 @@ changes that break code come only in a new major version.
   usually smaller at the same level: photographs about 1% smaller at about the same speed, flat images such as screenshots
   about 15% smaller but up to 3 times as slow to save, and some noisy images a few percent larger.
   `Ktx2WriterOptions.CompressionLevel` takes zlib levels up to 12.
+- Egami: 1-bit TIFF and COG pages are written at Deflate level 7 when `TiffWriterOptions.CompressionLevel` is not set (what
+  GDAL's level 6 is in libdeflate), so they are about the size of GDAL's. A set level applies as given.
 - Egami: `SafetyLimits.MaxPixels` limits the pixels a load decodes rather than the image's size. A `Region` or `MinimumSize`
   read of a tiled or stripped TIFF decodes only the tiles or strips it touches, in the overview it reads, and counts only
   those, so a 512 × 512 window or an overview of a 20000 × 20000 Cloud Optimized GeoTIFF loads with the default limits;
