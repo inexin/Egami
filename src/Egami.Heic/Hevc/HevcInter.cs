@@ -147,7 +147,7 @@ internal sealed partial class HevcInter
 
                 if (direct)
                 {
-                    Interpolate<T, T, PlaneWriter<T>>(reference, c, x0, y0, w, h, mvx, mvy, bitDepth, ref PlaneAt<T>(picture, c, x0, y0), picture.Strides[c],
+                    Interpolate<T, T, PlaneWriter<T>>(reference, c, x0, y0, w, h, mvx, mvy, bitDepth, ref PlaneAt<T>(picture, c, x0, y0), picture.Widths[c],
                         new PlaneWriter<T>(bitDepth));
                 }
                 else if (vectors)
@@ -171,7 +171,7 @@ internal sealed partial class HevcInter
             }
 
             ref T out0 = ref PlaneAt<T>(picture, c, x0, y0);
-            int stride = picture.Strides[c];
+            int stride = picture.Widths[c];
             if (weighted)
             {
                 Explicit(ref out0, stride, w, h, predFlags, refIdx0, refIdx1, c, bitDepth, slice.Weights!);
@@ -219,10 +219,10 @@ internal sealed partial class HevcInter
         }
 
         T[] src = reference.Plane<T>(c), dst = picture.Plane<T>(c);
-        int from = reference.Origins[c], fromStride = reference.Strides[c], to = picture.Origins[c], stride = picture.Strides[c];
+        int fromStride = reference.Widths[c], stride = picture.Widths[c];
         for (int r = 0; r < h; r++)
         {
-            src.AsSpan(from + ((y + r) * fromStride) + x, w).CopyTo(dst.AsSpan(to + ((y0 + r) * stride) + x0, w));
+            src.AsSpan(((y + r) * fromStride) + x, w).CopyTo(dst.AsSpan(((y0 + r) * stride) + x0, w));
         }
 
         return true;
@@ -326,7 +326,7 @@ internal sealed partial class HevcInter
         int width = reference.Widths[c], height = reference.Heights[c];
         if (x >= 0 && y >= 0 && x + cols <= width && y + rows <= height)
         {
-            stride = reference.Strides[c];
+            stride = reference.Widths[c];
             return ref Unsafe.As<ushort, short>(ref Unsafe.Add(ref reference.Samples<ushort>(c), (y * stride) + x));
         }
 
@@ -338,7 +338,7 @@ internal sealed partial class HevcInter
     private ref short Edge(HevcPicture reference, int c, int x, int y, int cols, int rows)
     {
         ushort[] plane = reference.Planes[c];
-        int width = reference.Widths[c], height = reference.Heights[c], stride = reference.Strides[c];
+        int width = reference.Widths[c], height = reference.Heights[c], stride = reference.Widths[c];
 
         // Columns left of the picture repeat its first sample, columns right of it its last.
         int left = Math.Clamp(-x, 0, cols), right = Math.Clamp(x + cols - width, 0, cols - left), inside = cols - left - right;
@@ -605,7 +605,7 @@ internal sealed partial class HevcInter
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ref T PlaneAt<T>(HevcPicture picture, int c, int x, int y)
         where T : unmanaged =>
-        ref Unsafe.Add(ref picture.Samples<T>(c), (y * picture.Strides[c]) + x);
+        ref Unsafe.Add(ref picture.Samples<T>(c), (y * picture.Widths[c]) + x);
 
     /// <summary>Where the filters put their output: 16 values, or the first <c>count</c> (2, 4, 6, 8 or more) of 8.</summary>
     private interface IWriter<TDst>
@@ -882,7 +882,7 @@ internal sealed partial class HevcInter
         where T : unmanaged
     {
         ref T src = ref reference.Samples<T>(0);
-        int width = reference.Widths[0], height = reference.Heights[0], stride = reference.Strides[0];
+        int width = reference.Widths[0], height = reference.Heights[0], stride = reference.Widths[0];
         int xFrac = mvx & 3, yFrac = mvy & 3, xInt = x0 + (mvx >> 2), yInt = y0 + (mvy >> 2);
         int shift1 = bitDepth - 8, shift3 = 14 - bitDepth;
         int[] fx = LumaFilter[xFrac], fy = LumaFilter[yFrac];
@@ -974,7 +974,7 @@ internal sealed partial class HevcInter
         where T : unmanaged
     {
         ref T src = ref reference.Samples<T>(c);
-        int width = reference.Widths[c], height = reference.Heights[c], stride = reference.Strides[c];
+        int width = reference.Widths[c], height = reference.Heights[c], stride = reference.Widths[c];
         int xFrac = mvx & 7, yFrac = mvy & 7, xInt = x0 + (mvx >> 3), yInt = y0 + (mvy >> 3);
         int shift1 = bitDepth - 8, shift3 = 14 - bitDepth;
         int[] fx = ChromaFilter[xFrac], fy = ChromaFilter[yFrac];

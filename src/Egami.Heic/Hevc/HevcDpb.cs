@@ -407,17 +407,13 @@ internal sealed class HevcDpb
     private HevcDpbPicture Generate(HevcPicture current, int poc, int marking)
     {
         HevcSps sps = current.Sps;
-        HevcPicture picture = new(sps, current.Pps, decoder: true, reference: true);
+        HevcPicture picture = new(sps, current.Pps, decoder: true);
         for (int c = 0; c < picture.Components; c++)
         {
             int gray = 1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1);
-            for (int y = 0; y < picture.Heights[c]; y++)
-            {
-                picture.Fill(c, 0, y, picture.Widths[c], gray);
-            }
+            picture.Fill(c, 0, 0, picture.Widths[c] * picture.Heights[c], gray);
         }
 
-        picture.ExtendEdges(0, sps.Height);
         HevcDpbPicture generated = new(picture, poc, _nextId++) { Marking = marking, Generated = true };
         _buffer.Insert(generated, poc, needsOutput: false);
         return generated;

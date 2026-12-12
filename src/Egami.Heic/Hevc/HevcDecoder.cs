@@ -204,8 +204,8 @@ internal static class HevcDecoder
         {
             int bitDepth = c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma;
             byte[] actual = picture.Narrow
-                ? hash.Compute<byte>(picture.Bytes[c].AsSpan(picture.Origins[c]), picture.Strides[c], picture.Widths[c], picture.Heights[c], bitDepth)
-                : hash.Compute<ushort>(picture.Planes[c].AsSpan(), picture.Strides[c], picture.Widths[c], picture.Heights[c], bitDepth);
+                ? hash.Compute<byte>(picture.Bytes[c].AsSpan(), picture.Widths[c], picture.Widths[c], picture.Heights[c], bitDepth)
+                : hash.Compute<ushort>(picture.Planes[c].AsSpan(), picture.Widths[c], picture.Widths[c], picture.Heights[c], bitDepth);
             if (!actual.AsSpan().SequenceEqual(hash.Values[c]))
             {
                 return false;

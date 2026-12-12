@@ -205,7 +205,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             _pool.RemoveAll(p => !p.Fits(sps, pps));
         }
 
-        return new HevcPicture(sps, pps, decoder: true, reference: true);
+        return new HevcPicture(sps, pps, decoder: true);
     }
 
     /// <summary>Completes the last picture and outputs every picture still waiting, at the end of the stream.</summary>
@@ -310,9 +310,6 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         finally
         {
             _segments.Clear();
-
-            // Whatever the picture holds: a later picture may refer to one that failed part of the way.
-            picture.ExtendEdges(0, picture.Sps.Height);
         }
 
         _dpb.Finish(current, _picOutput, output);

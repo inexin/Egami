@@ -24,7 +24,6 @@ internal sealed class HevcFrameJob : FrameWork
     private int _filteredRows;
     private int _finalRows;
     private int _copiedLines;
-    private int _extendedLines;
 
     /// <summary>Gets or sets what runs on the worker after it publishes rows of final samples; for tests.</summary>
     internal Action<HevcPicture, int>? RowsPublished { get; set; }
@@ -56,7 +55,7 @@ internal sealed class HevcFrameJob : FrameWork
         }
 
         _rowCtbs.AsSpan(0, sps.HeightInCtbs).Clear();
-        _decodedRows = _filteredRows = _finalRows = _copiedLines = _extendedLines = 0;
+        _decodedRows = _filteredRows = _finalRows = _copiedLines = 0;
         _sao = false;
         if (sps.SaoEnabled)
         {
@@ -151,7 +150,6 @@ internal sealed class HevcFrameJob : FrameWork
         }
 
         _finalRows = rows;
-        picture.ExtendEdges(_extendedLines, sps.Height);
         picture.Progress!.Release();
     }
 
@@ -159,7 +157,6 @@ internal sealed class HevcFrameJob : FrameWork
     protected override void OnFailed()
     {
         Current.Error ??= Error;
-        _picture.ExtendEdges(_extendedLines, _picture.Sps.Height);
         _picture.Progress?.Release();
     }
 
@@ -225,12 +222,6 @@ internal sealed class HevcFrameJob : FrameWork
     /// <summary>Publishes the first <paramref name="rows"/> luma rows of samples as final.</summary>
     private void PublishRows(int rows)
     {
-        if (rows > _extendedLines)
-        {
-            _picture.ExtendEdges(_extendedLines, rows);
-            _extendedLines = rows;
-        }
-
         _picture.Progress!.Publish(0, rows);
         RowsPublished?.Invoke(_picture, rows);
     }
@@ -278,9 +269,9 @@ internal sealed class HevcFrameJob : FrameWork
 
         for (int c = 0; c < picture.Components; c++)
         {
-            int sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Strides[c], origin = picture.Origins[c];
+            int sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Widths[c];
             int from = _copiedLines / sy * stride, to = Math.Min(picture.Heights[c], (lines + sy - 1) / sy) * stride;
-            Array.Copy(picture.Raw(c), origin + from, _deblocked[c], origin + from, to - from);
+            Array.Copy(picture.Raw(c), from, _deblocked[c], from, to - from);
         }
 
         _copiedLines = lines;

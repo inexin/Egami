@@ -36,7 +36,7 @@ internal sealed class HevcIntra
     internal void Predict(HevcPicture picture, int c, int x0, int y0, int log2, int mode, bool disableBoundaryFilter)
     {
         Gather(picture, c, x0, y0, log2);
-        int stride = picture.Strides[c], at = picture.Origins[c] + (y0 * stride) + x0;
+        int stride = picture.Widths[c], at = (y0 * stride) + x0;
         if (picture.Narrow)
         {
             PredictGathered(picture.Sps, mode, disableBoundaryFilter, picture.Bytes[c], at, stride);
@@ -69,7 +69,7 @@ internal sealed class HevcIntra
         HevcSps sps = picture.Sps;
         int n = 1 << log2;
         int bitDepth = c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma;
-        int stride = picture.Strides[c];
+        int stride = picture.Widths[c];
         int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
         int corner = 2 * n;
         (_c, _log2, _bitDepth, _filteredReady) = (c, log2, bitDepth, false);

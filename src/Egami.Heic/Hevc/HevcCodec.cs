@@ -122,7 +122,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             int width = sps.OutputWidth / sx, height = sps.OutputHeight / sy;
             if (picture.Narrow)
             {
-                samples[c] = Widen(picture.Bytes[c], picture.Origins[c] + (top * picture.Strides[c]) + left, picture.Strides[c], width, height);
+                samples[c] = Widen(picture.Bytes[c], (top * picture.Widths[c]) + left, picture.Widths[c], width, height);
                 strides[c] = width;
                 continue;
             }

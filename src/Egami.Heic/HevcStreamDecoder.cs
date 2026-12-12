@@ -287,10 +287,10 @@ public sealed class HevcStreamDecoder : IDisposable
             {
                 int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
                 int left = sps.Conformance.Left / sx, top = sps.Conformance.Top / sy, width = info.Width / sx, height = info.Height / sy;
-                int stride = picture.Strides[c], origin = picture.Origins[c];
+                int stride = picture.Widths[c];
                 if (picture.Narrow)
                 {
-                    Copy8(picture.Bytes[c], origin + (top * stride) + left, stride, width, height, destination, c);
+                    Copy8(picture.Bytes[c], (top * stride) + left, stride, width, height, destination, c);
                     continue;
                 }
 

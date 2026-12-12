@@ -167,7 +167,7 @@ internal static class HevcLoopFilter
         HevcPps pps = picture.Pps;
         int w4 = picture.Width4;
         ref T plane = ref picture.Samples<T>(0);
-        int stride = picture.Strides[0];
+        int stride = picture.Widths[0];
         int bitDepth = sps.BitDepthLuma;
         bool chromaPairs = sps.ChromaArrayType == 1 && sps.BitDepthChroma <= 10;
         byte[] flags = picture.Flags;
@@ -433,7 +433,7 @@ internal static class HevcLoopFilter
     private static void ChromaPair<T>(HevcPicture picture, int xc, int yc, bool vertical, int tcCb0, int tcCb1, int tcCr0, int tcCr1, int keep0, int keep1)
         where T : unmanaged
     {
-        int stride = picture.Strides[1];
+        int stride = picture.Widths[1];
         ref T cb = ref Unsafe.Add(ref picture.Samples<T>(1), (yc * stride) + xc);
         ref T cr = ref Unsafe.Add(ref picture.Samples<T>(2), (yc * stride) + xc);
         Vector128<short> p1, p0, q0, q1;
@@ -635,7 +635,7 @@ internal static class HevcLoopFilter
         }
 
         ref T plane = ref picture.Samples<T>(0);
-        int stride = picture.Strides[0];
+        int stride = picture.Widths[0];
 
         // Along the edge (step) and across it (offset).
         int step = vertical ? stride : 1, offset = vertical ? 1 : stride;
@@ -729,7 +729,7 @@ internal static class HevcLoopFilter
         }
 
         ref T plane = ref picture.Samples<T>(c);
-        int stride = picture.Strides[c];
+        int stride = picture.Widths[c];
         int xc = x / sps.SubWidthC, yc = y / sps.SubHeightC;
         int lines = 4 / (vertical ? sps.SubHeightC : sps.SubWidthC);
         int step = vertical ? stride : 1, offset = vertical ? 1 : stride;
@@ -798,7 +798,7 @@ internal static class HevcLoopFilter
         // Each CTB reads deblocked samples of its own and of one sample around it, and writes only its own. The lines a CTB
         // row reads of the rows above and below it are saved before any row changes them; the rest is read as it goes.
         T[] plane = picture.Plane<T>(c);
-        int width = picture.Widths[c], height = picture.Heights[c], stride = picture.Strides[c], origin = picture.Origins[c];
+        int width = picture.Widths[c], height = picture.Heights[c], stride = picture.Widths[c];
         int rowHeight = (1 << sps.CtbLog2Size) / (c == 0 ? 1 : sps.SubHeightC);
         T[] lines = ArrayPool<T>.Shared.Rent(2 * width * sps.HeightInCtbs);
         for (int row = 0; row < sps.HeightInCtbs; row++)
@@ -806,12 +806,12 @@ internal static class HevcLoopFilter
             int above = (row * rowHeight) - 1, below = (row + 1) * rowHeight;
             if (above >= 0)
             {
-                plane.AsSpan(origin + (above * stride), width).CopyTo(lines.AsSpan(2 * row * width));
+                plane.AsSpan(above * stride, width).CopyTo(lines.AsSpan(2 * row * width));
             }
 
             if (below < height)
             {
-                plane.AsSpan(origin + (below * stride), width).CopyTo(lines.AsSpan(((2 * row) + 1) * width));
+                plane.AsSpan(below * stride, width).CopyTo(lines.AsSpan(((2 * row) + 1) * width));
             }
         }
 
@@ -844,7 +844,7 @@ internal static class HevcLoopFilter
         int y0 = row * ctbHeight, h = Math.Min(ctbHeight, height - y0);
         bool checkFlags = sps.PcmLoopFilterDisabled || picture.Pps.TransquantBypassEnabled;
         T[] plane = picture.Plane<T>(c);
-        int stride = picture.Strides[c], origin = picture.Origins[c];
+        int stride = picture.Widths[c];
 
         // The block's rows -1 to h, then the saved column.
         const int blockLength = SaoBlockStride * (64 + 2);
@@ -865,8 +865,8 @@ internal static class HevcLoopFilter
             int x0 = i * ctbWidth, w = Math.Min(ctbWidth, width - x0);
             if (sao.Type(c) == 1 && !checkFlags)
             {
-                SaveColumn(plane, stride, origin, x0 + w - 1, y0, left[..h]);
-                SaoCtb(picture, c, ctb, sao, ref plane[origin + (y0 * stride) + x0], stride);
+                SaveColumn(plane, stride, x0 + w - 1, y0, left[..h]);
+                SaoCtb(picture, c, ctb, sao, ref plane[(y0 * stride) + x0], stride);
             }
             else
             {
@@ -878,7 +878,7 @@ internal static class HevcLoopFilter
 
                 for (int y = 0; y < h; y++)
                 {
-                    plane.AsSpan(origin + ((y0 + y) * stride) + from, count).CopyTo(block.AsSpan(((y + 1) * SaoBlockStride) + to));
+                    plane.AsSpan(((y0 + y) * stride) + from, count).CopyTo(block.AsSpan(((y + 1) * SaoBlockStride) + to));
                 }
 
                 if (y0 + h < height)
@@ -894,7 +894,7 @@ internal static class HevcLoopFilter
                     }
                 }
 
-                SaveColumn(plane, stride, origin, x0 + w - 1, y0, left[..h]);
+                SaveColumn(plane, stride, x0 + w - 1, y0, left[..h]);
                 SaoCtb(picture, c, ctb, sao, ref block[SaoBlockStride + 1], SaoBlockStride);
             }
 
@@ -904,11 +904,11 @@ internal static class HevcLoopFilter
         ArrayPool<T>.Shared.Return(block);
     }
 
-    private static void SaveColumn<T>(T[] plane, int stride, int origin, int x, int y0, Span<T> column)
+    private static void SaveColumn<T>(T[] plane, int stride, int x, int y0, Span<T> column)
     {
         for (int y = 0; y < column.Length; y++)
         {
-            column[y] = plane[origin + ((y0 + y) * stride) + x];
+            column[y] = plane[((y0 + y) * stride) + x];
         }
     }
 
@@ -950,10 +950,10 @@ internal static class HevcLoopFilter
             HevcSaoParameters sao = picture.Sao[ctb];
             if (sao.Type(component) != 0)
             {
-                int ctbSize = 1 << sps.CtbLog2Size, stride = picture.Strides[component];
+                int ctbSize = 1 << sps.CtbLog2Size, stride = picture.Widths[component];
                 int x0 = (ctb % sps.WidthInCtbs) * ctbSize / (component == 0 ? 1 : sps.SubWidthC);
                 int y0 = row * ctbSize / (component == 0 ? 1 : sps.SubHeightC);
-                SaoCtb(picture, component, ctb, sao, ref deblocked[picture.Origins[component] + (y0 * stride) + x0], stride);
+                SaoCtb(picture, component, ctb, sao, ref deblocked[(y0 * stride) + x0], stride);
             }
         }
     }
@@ -974,7 +974,7 @@ internal static class HevcLoopFilter
         int bitDepth = c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma;
         int max = (1 << bitDepth) - 1;
         ref T plane = ref picture.Samples<T>(c);
-        int planeStride = picture.Strides[c];
+        int planeStride = picture.Widths[c];
         HevcSaoParameters.OffsetSet offsets = sao.Offsets(c);
         bool checkFlags = sps.PcmLoopFilterDisabled || picture.Pps.TransquantBypassEnabled;
         if (HevcInter.UseVectors && w >= 8)

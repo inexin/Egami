@@ -566,7 +566,7 @@ internal sealed partial class HevcSliceDecoder
     /// <summary>Adds the block's residual to the predicted samples of component <paramref name="c"/> at (x, y).</summary>
     private void AddResidual(int c, int x, int y, int log2, int bitDepth)
     {
-        int stride = _picture.Strides[c], at = _picture.Origins[c] + (y * stride) + x;
+        int stride = _picture.Widths[c], at = (y * stride) + x;
         if (_picture.Narrow)
         {
             HevcTransform.Add(_picture.Bytes[c], at, stride, _residual, log2, bitDepth);

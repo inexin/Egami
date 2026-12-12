@@ -69,16 +69,15 @@ internal sealed partial class HevcInter
     }
 
     /// <summary>
-    /// Gets the reference samples from (x, y), cols by rows of them: in the plane itself when they lie inside it or its
-    /// margins, else copied into the edge buffer with the picture's edge samples repeated (8-228 to 8-231).
+    /// Gets the reference samples from (x, y), cols by rows of them: in the plane itself when they lie inside it, else copied into the edge buffer with the picture's edge samples repeated (8-228 to 8-231).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ref byte Source8(HevcPicture reference, int c, int x, int y, int cols, int rows, out int stride)
     {
-        int width = reference.Widths[c], height = reference.Heights[c], padX = reference.PadX[c], padY = reference.PadY[c];
-        if (x >= -padX && y >= -padY && x + cols <= width + padX && y + rows <= height + padY)
+        int width = reference.Widths[c], height = reference.Heights[c];
+        if (x >= 0 && y >= 0 && x + cols <= width && y + rows <= height)
         {
-            stride = reference.Strides[c];
+            stride = width;
             return ref Unsafe.Add(ref reference.Samples<byte>(c), (y * stride) + x);
         }
 
@@ -90,11 +89,11 @@ internal sealed partial class HevcInter
     private ref byte Edge8(HevcPicture reference, int c, int x, int y, int cols, int rows)
     {
         byte[] plane = reference.Bytes[c];
-        int width = reference.Widths[c], height = reference.Heights[c], stride = reference.Strides[c], origin = reference.Origins[c];
+        int width = reference.Widths[c], height = reference.Heights[c], stride = width;
         int left = Math.Clamp(-x, 0, cols), right = Math.Clamp(x + cols - width, 0, cols - left), inside = cols - left - right;
         for (int r = 0; r < rows; r++)
         {
-            int row = origin + (Math.Clamp(y + r, 0, height - 1) * stride);
+            int row = Math.Clamp(y + r, 0, height - 1) * stride;
             Span<byte> line = _edge8.AsSpan(r * EdgeStride, cols);
             line[..left].Fill(plane[row]);
             if (inside > 0)
