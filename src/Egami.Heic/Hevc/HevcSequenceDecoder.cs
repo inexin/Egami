@@ -41,6 +41,9 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     /// <summary>Gets or sets what runs when a picture starts, after its reference picture set; for tests.</summary>
     internal Action<HevcDpbPicture>? PictureStarted { get; set; }
 
+    /// <summary>Gets or sets what runs on a frame worker after it publishes a picture's rows of final samples; for tests.</summary>
+    internal Action<HevcPicture, int>? RowsPublished { get; set; }
+
     /// <summary>Gets or sets whether damaged slice data leaves the picture as far as it decoded instead of throwing.</summary>
     internal bool ConcealErrors { get; set; }
 
@@ -334,6 +337,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
 
         current.Error = null;
         HevcFrameJob job = _spareJobs.TryPop(out HevcFrameJob? spare) ? spare : new HevcFrameJob();
+        job.RowsPublished = RowsPublished;
         _segments = job.Prepare(current, _segments);
         _inFlight.Add(job);
         PeakInFlight = Math.Max(PeakInFlight, _inFlight.Count);

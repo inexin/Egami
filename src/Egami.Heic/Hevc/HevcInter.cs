@@ -70,6 +70,13 @@ internal sealed class HevcInter
     internal static bool Wide => Avx2.IsSupported && UseAvx2;
 
     /// <summary>
+    /// The luma rows of a reference that must be final before a block at yPb of height nPbH reads it through vector mv: the
+    /// rows the vector reaches, with the 8-tap filter's four rows below (chroma's filters reach less far) and a margin. A
+    /// vector that points above the picture still reads the top row, repeated, so it waits for the first rows too.
+    /// </summary>
+    private static int ReferenceRows(int yPb, int nPbH, int mv) => Math.Max(0, yPb + nPbH + ((mv >> 16) >> 2)) + 8;
+
+    /// <summary>
     /// Predicts one prediction block (8.5.3.3) at (xPb, yPb), nPbW by nPbH luma samples, from its motion (predFlags with
     /// predFlagL0 in bit 0 and predFlagL1 in bit 1, the reference indices and the packed vectors), into every component of the
     /// picture.
@@ -77,16 +84,15 @@ internal sealed class HevcInter
     internal void Predict(HevcPicture picture, HevcSliceRefs refs, HevcSliceHeader slice, int xPb, int yPb, int nPbW, int nPbH,
         int predFlags, int refIdx0, int refIdx1, int mv0, int mv1)
     {
-        // With frame threads the references may still be decoding: wait for the rows the vectors reach, with the 8-tap
-        // filter's four rows below (chroma's filters reach less far) and a margin.
+        // With frame threads the references may still be decoding: wait for the rows the vectors reach.
         if ((predFlags & 1) != 0)
         {
-            refs.Lists[0][refIdx0].Picture.WaitRows(yPb + nPbH + ((mv0 >> 16) >> 2) + 8);
+            refs.Lists[0][refIdx0].Picture.WaitRows(ReferenceRows(yPb, nPbH, mv0));
         }
 
         if ((predFlags & 2) != 0)
         {
-            refs.Lists[1][refIdx1].Picture.WaitRows(yPb + nPbH + ((mv1 >> 16) >> 2) + 8);
+            refs.Lists[1][refIdx1].Picture.WaitRows(ReferenceRows(yPb, nPbH, mv1));
         }
 
         HevcSps sps = picture.Sps;
