@@ -300,6 +300,17 @@ public class RadianceTests
             (a[0, 0] * ((a[1, 1] * a[2, 2]) - (a[1, 2] * a[2, 1]))) - (a[0, 1] * ((a[1, 0] * a[2, 2]) - (a[1, 2] * a[2, 0]))) + (a[0, 2] * ((a[1, 0] * a[2, 1]) - (a[1, 1] * a[2, 0])));
     }
 
+    [Theory]
+    [InlineData("32-bit_rle_xyze")]
+    [InlineData("32-bit_rle_rgbe")]
+    public void PrimariesThatCannotFormAColorSpaceAreNotUsed(string format)
+    {
+        // The white is on the red primary, which would make the matrix to XYZ singular.
+        byte[] data = [.. Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT={format}\nPRIMARIES=0.64 0.33 0.29 0.6 0.15 0.06 0.64 0.33\n\n-Y 1 +X 1\n"), 128, 128, 128, 129];
+        using Raster raster = Raster.Load(data);
+        Assert.Equal(format.EndsWith("xyze", StringComparison.Ordinal) ? RadianceReader.StandardPrimaries : null, raster.Metadata.Primaries);
+    }
+
     [Fact]
     public void EightPixelsAtATimeEncodeAsOneAtATime()
     {

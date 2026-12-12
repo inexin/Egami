@@ -5,6 +5,10 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.
+  Before, a JPEG XL or Radiance XYZE file with the white on an edge or a corner threw `InvalidOperationException` (found by
+  fuzzing, #579). Readers now treat such primaries as they do a flat triangle, and `ColorProfile.Create` throws its
+  `ArgumentException` for them.
 - Egami: `DeflateCompressor`, a managed Deflate encoder ported from libdeflate 1.27, whose output it matches byte for byte at
   every level from 0 (stored) to 12 (near-optimal), raw or framed as zlib or gzip (`DeflateFormat`). A compressor is reused
   across inputs and allocates nothing after it is made. Egami's PNG and TIFF writers do not use it yet.

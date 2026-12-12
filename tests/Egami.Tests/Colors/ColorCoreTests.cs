@@ -156,6 +156,25 @@ public class ColorCoreTests
         Assert.Throws<ArgumentException>(() => TransferFunction.Table([0.5f, 0.2f]));
     }
 
+    [Theory]
+    [InlineData(0.64, 0.33)] // on the red primary
+    [InlineData(0.47, 0.465)] // on the red to green edge
+    [InlineData(0.20, 0.70)] // outside the triangle
+    public void PrimariesNeedTheWhiteInsideTheTriangle(double x, double y)
+    {
+        ColorPrimaries primaries = ColorPrimaries.Rec709 with { White = new(x, y) };
+        Assert.False(primaries.IsValid);
+        Assert.Throws<ArgumentException>(() => ColorProfile.Create(primaries, TransferFunction.Srgb));
+    }
+
+    [Fact]
+    public void BuiltInPrimariesAreValid()
+    {
+        Assert.All(
+            [ColorPrimaries.Rec709, ColorPrimaries.DisplayP3, ColorPrimaries.Rec2020, ColorPrimaries.AdobeRgb, ColorPrimaries.ProPhoto],
+            p => Assert.True(p.IsValid));
+    }
+
     private static TransferFunction Curve(string name) => name switch
     {
         "Srgb" => TransferFunction.Srgb,

@@ -70,11 +70,11 @@ internal sealed class RadianceReader : IFormatReader
             metadata.ColorSpace = ColorSpaceHint.Linear;
             if (details.PixelFormat == RadiancePixelFormat.Xyze)
             {
-                metadata.Primaries = details.Primaries ?? StandardPrimaries;
+                metadata.Primaries = Usable(details.Primaries) ?? StandardPrimaries;
             }
-            else if (details.Primaries is not null)
+            else
             {
-                metadata.Primaries = details.Primaries;
+                metadata.Primaries = Usable(details.Primaries);
             }
 
             float peak = Decode(input, header, details, raster, options.Recovery == RecoveryMode.Strict);
@@ -91,6 +91,9 @@ internal sealed class RadianceReader : IFormatReader
             throw;
         }
     }
+
+    /// <summary>The header's primaries if they can form a color space; the details keep them either way.</summary>
+    private static ColorPrimaries? Usable(ColorPrimaries? primaries) => primaries is { IsValid: true } ? primaries : null;
 
     /// <summary>Reads the header and the resolution line, leaving the input at the first scanline.</summary>
     private static Header ReadHeader(EgamiInput input, RadianceDetails? details)
@@ -211,7 +214,7 @@ internal sealed class RadianceReader : IFormatReader
         int scans = header.ScanCount;
         bool direct = typeof(TPixel) == typeof(RgbF32) && !header.Columns && header.MinorForward;
         bool xyze = header.Format == RadiancePixelFormat.Xyze;
-        Matrix3x3f toRgb = xyze ? Matrix3x3f.From(((details.Primaries ?? StandardPrimaries).ToXyz()).Inverse()) : default;
+        Matrix3x3f toRgb = xyze ? Matrix3x3f.From((Usable(details.Primaries) ?? StandardPrimaries).ToXyz().Inverse()) : default;
 
         // Column-major files are decoded into a whole RGB image first, then turned into rows.
         RgbF32[]? whole = header.Columns ? ArrayPool<RgbF32>.Shared.Rent(checked(header.Width * header.Height)) : null;
