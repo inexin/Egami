@@ -27,17 +27,31 @@ public class EmfOverlapTests(ITestOutputHelper output)
         Path many = Copies(once, 2001);
         Assert.False(PathOverlaps.Fits(many));
 
-        byte[] file = EmfCanvasTests.Write(c => c.FillPath(many, Ink));
-        byte[] single = EmfCanvasTests.Write(c => c.FillPath(once, Ink));
-        Assert.Equal(PathObject(Metafile.Load(single)), PathObject(Metafile.Load(file)));
-        using Raster<Rgba8> direct = EmfCanvasTests.Direct(c => c.FillPath(once, Ink)), played = EmfCanvasTests.Play(file);
+        // Both parts hold one copy: the file is the single copy's.
+        foreach (MetafileKind kind in (MetafileKind[])[MetafileKind.EmfPlusDual, MetafileKind.Emf])
+        {
+            EmfWriteOptions options = new() { Kind = kind };
+            Assert.Equal(EmfCanvasTests.Write(c => c.FillPath(once, Ink), options), EmfCanvasTests.Write(c => c.FillPath(many, Ink), options));
+        }
+
+        using Raster<Rgba8> direct = EmfCanvasTests.Direct(c => c.FillPath(once, Ink)), played = EmfCanvasTests.Play(EmfCanvasTests.Write(c => c.FillPath(many, Ink)));
         Assert.True(EmfCanvasTests.Difference(direct, played).Mean < 0.3);
+    }
+
+    [Fact]
+    public void CopiesStillPastTheBudgetAreAnImageAndOneCopyInGdi()
+    {
+        Path once = Squares(2000, 40);
+        byte[] single = EmfCanvasTests.Write(c => c.FillPath(once, Ink));
+        byte[] file = EmfCanvasTests.Write(c => c.FillPath(Copies(once, 5), Ink));
+        Assert.Single(Metafile.Load(file).Content.PlusRecords, r => r.Type == 0x401A);
+        Assert.InRange(file.Length, single.Length / 2, single.Length * 11 / 10); // the images' edges differ a little
     }
 
     [Fact]
     public void CopiesThatCancelKeepTheHole()
     {
-        Path resolved = PathOverlaps.Resolve(Rings(outer: 1001, hole: 1001), 0.05f)!;
+        Path resolved = PathOverlaps.Resolve(Rings(outer: 1001, hole: 1001), 0.05f, out _)!;
         Assert.True(resolved.Contains(new Vector2(20, 20)));
         Assert.False(resolved.Contains(new Vector2(50, 50)));
     }
@@ -52,7 +66,7 @@ public class EmfOverlapTests(ITestOutputHelper output)
         Path path = b.ToPath();
         Assert.False(PathOverlaps.Fits(path));
 
-        Path resolved = PathOverlaps.Resolve(path, 0.05f)!;
+        Path resolved = PathOverlaps.Resolve(path, 0.05f, out _)!;
         Assert.True(resolved.Contains(new Vector2(50, 50)));
         Assert.True(resolved.Contains(new Vector2(20, 20)));
     }
@@ -64,7 +78,7 @@ public class EmfOverlapTests(ITestOutputHelper output)
         Assert.False(PathOverlaps.Fits(clusters));
         Assert.True(PathOverlaps.Fits(Clusters(1)));
 
-        Path resolved = PathOverlaps.Resolve(clusters, 0.05f)!;
+        Path resolved = PathOverlaps.Resolve(clusters, 0.05f, out _)!;
         using Raster<Rgba8> whole = EmfCanvasTests.Direct(c => c.FillPath(clusters.Simplify(), Ink), 500, 500);
         using Raster<Rgba8> grouped = EmfCanvasTests.Direct(c => c.FillPath(resolved.WithFillRule(FillRule.EvenOdd), Ink), 500, 500);
         Assert.Equal(0, EmfCanvasTests.Difference(whole, grouped).Max);

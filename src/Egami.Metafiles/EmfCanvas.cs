@@ -50,6 +50,9 @@ public sealed partial class EmfCanvas : Canvas
     /// <summary>In <see cref="Simplified"/>, a path past the work budget of <see cref="PathOverlaps"/>.</summary>
     private static readonly Path PastBudget = new PathBuilder().ToPath();
 
+    /// <summary>One of each contour of paths past the work budget that hold every contour several times.</summary>
+    private static readonly ConditionalWeakTable<Path, Path> Once = new();
+
     /// <summary>What a warning calls a path past the work budget.</summary>
     private const string TooTangled = "a path with too many overlapping parts";
     private readonly bool _plus, _gdi;
@@ -454,7 +457,7 @@ public sealed partial class EmfCanvas : Canvas
 
                 _w.Gdi(75, b.Span); // EMR_EXTSELECTCLIPRGN
             }
-            else if (WriteGdiPath(path.IsEmpty ? Path.Rect(new RectF(0, 0, 0, 0)) : path, m))
+            else if (WriteGdiPath(path.IsEmpty ? Path.Rect(new RectF(0, 0, 0, 0)) : ForGdi(path), m))
             {
                 SetFillMode(path.FillRule);
                 _w.Gdi(67, _w.Data().I32(mode).Span); // EMR_SELECTCLIPPATH
@@ -483,7 +486,13 @@ public sealed partial class EmfCanvas : Canvas
         {
             try
             {
-                return PathOverlaps.Resolve(p, SimplifyTolerance) ?? PastBudget;
+                Path? simplified = PathOverlaps.Resolve(p, SimplifyTolerance, out Path once);
+                if (once != p)
+                {
+                    Once.AddOrUpdate(p, once);
+                }
+
+                return simplified ?? PastBudget;
             }
             catch (ArgumentException)
             {
@@ -497,6 +506,20 @@ public sealed partial class EmfCanvas : Canvas
 
         result = resolved;
         return true;
+    }
+
+    /// <summary>
+    /// The path to give GDI for a fill or a clip: the path itself, but for one past the work budget whose contours are copies,
+    /// one of each, which GDI's winding fill mode fills alike.
+    /// </summary>
+    private Path ForGdi(Path path)
+    {
+        if (_plus)
+        {
+            return Once.TryGetValue(path, out Path? once) ? once : path; // found by TryEvenOdd, which the EMF+ part calls first
+        }
+
+        return path.FillRule == FillRule.EvenOdd || path.IsConvex || PathOverlaps.Fits(path) ? path : PathOverlaps.WithoutCopies(path);
     }
 
     private static bool Invertible(Matrix3x2 m)

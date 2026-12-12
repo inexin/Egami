@@ -32,26 +32,26 @@ internal static class PathOverlaps
 
     private const long CrossingLines = 40, Curved = 20, AlikeCurves = 400, SameCurves = 8000;
 
-    /// <summary>Returns the path simplified as <see cref="Path.Simplify"/> does, or null when that is past the budget.</summary>
-    internal static Path? Resolve(Path path, float tolerance)
+    /// <summary>
+    /// Returns the path simplified as <see cref="Path.Simplify"/> does, or null when that is past the budget.
+    /// <paramref name="once"/> is the path, but for one past the budget whose contours are copies, one of each
+    /// (<see cref="WithoutCopies(Path)"/>).
+    /// </summary>
+    internal static Path? Resolve(Path path, float tolerance, out Path once)
     {
+        once = path;
         if (Fits(path))
         {
             return path.Simplify(tolerance);
         }
 
-        IReadOnlyList<Path> contours = path.Contours;
-        IReadOnlyList<Path> distinct = WithoutCopies(contours);
-        if (distinct.Count < contours.Count)
+        once = WithoutCopies(path);
+        if (once != path && Fits(once))
         {
-            Path once = Join(distinct, path.FillRule);
-            if (Fits(once))
-            {
-                return once.Simplify(tolerance);
-            }
+            return once.Simplify(tolerance);
         }
 
-        List<List<Path>> islands = Islands(distinct, tolerance);
+        List<List<Path>> islands = Islands(once.Contours, tolerance);
         if (islands.Count < 2)
         {
             return null;
@@ -91,11 +91,12 @@ internal static class PathOverlaps
     }
 
     /// <summary>
-    /// One of each contour when every distinct one appears the same number of times k, which divides every winding number by k
-    /// and so keeps what is nonzero; otherwise the contours as they are.
+    /// One of each contour of a nonzero path when every distinct one appears the same number of times k, which divides every
+    /// winding number by k and so keeps what is nonzero; otherwise the path itself.
     /// </summary>
-    private static IReadOnlyList<Path> WithoutCopies(IReadOnlyList<Path> contours)
+    internal static Path WithoutCopies(Path path)
     {
+        IReadOnlyList<Path> contours = path.Contours;
         Dictionary<Path, int> counts = new(SameOutline.Instance);
         List<Path> first = [];
         foreach (Path contour in contours)
@@ -110,7 +111,7 @@ internal static class PathOverlaps
 
         if (first.Count == contours.Count)
         {
-            return contours;
+            return path;
         }
 
         int k = counts[first[0]];
@@ -118,11 +119,11 @@ internal static class PathOverlaps
         {
             if (counts[contour] != k)
             {
-                return contours;
+                return path;
             }
         }
 
-        return first;
+        return Join(first, path.FillRule);
     }
 
     /// <summary>

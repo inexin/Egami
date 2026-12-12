@@ -213,7 +213,7 @@ public sealed partial class EmfCanvas
         {
             if (plan.Gradient is GdiGradient gradient)
             {
-                WriteGdiGradient(fill, m, gradient);
+                WriteGdiGradient(ForGdi(fill), m, gradient);
             }
             else
             {
@@ -227,7 +227,7 @@ public sealed partial class EmfCanvas
     private static Path StrokeOutline(Stroke stroke, Path path, float scale)
     {
         Path outline = stroke.ToPath(path, scale);
-        return PathOverlaps.Resolve(outline, SimplifyTolerance / scale) ?? outline;
+        return PathOverlaps.Resolve(outline, SimplifyTolerance / scale, out _) ?? outline;
     }
 
     /// <summary>Why a paint has no vector form in EMF (its blend mode or blur), or null when it may have one.</summary>
@@ -358,6 +358,11 @@ public sealed partial class EmfCanvas
     private void WriteGdiShape(Path path, Stroke? stroke, Rgba8 color, float scale)
     {
         Matrix3x2 m = Matrix;
+        if (stroke is null)
+        {
+            path = ForGdi(path);
+        }
+
         if (!WriteGdiPath(path, m))
         {
             return;
