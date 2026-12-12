@@ -1533,6 +1533,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Compression.DeflateWriteStream.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Compression.DeflateWriteStream.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Compression.DeflateWriteStream",
+      "Summary": "<p sourcefile=\"api/Egami.Compression.DeflateWriteStream.yml\" sourcestartlinenumber=\"1\">A write-only stream that compresses what is written to it with Deflate (RFC 1951), raw or framed as zlib (RFC 1950) or gzip\n(RFC 1952), and writes the result to another stream, in managed code.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Compression.yml",
       "output": {
         ".html": {

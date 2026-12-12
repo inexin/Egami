@@ -296,8 +296,8 @@ photo.Save(&quot;photo.tif&quot;, new TiffWriterOptions { Compression = TiffComp
 </tr>
 <tr>
 <td><code>CompressionLevel</code></td>
-<td>5</td>
-<td>Deflate level, 0 to 9</td>
+<td>6 (1-bit: 7)</td>
+<td>Deflate level, 0 to 12, written by Egami's own encoder (a libdeflate port). Left unset, 1-bit pages use 7, which is what GDAL's default level 6 is in libdeflate: at 6 they come out noticeably larger than GDAL's</td>
 </tr>
 <tr>
 <td><code>ZstdLevel</code></td>

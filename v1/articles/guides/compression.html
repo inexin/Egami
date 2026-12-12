@@ -103,6 +103,60 @@ using var decoder = new ZLibStream(new MemoryStream(packed, 0, size), Compressio
 calls after the first allocate nothing. <code>GetMaxCompressedLength</code> gives a destination size that always fits; <code>TryCompress</code>
 reports a destination that is too small instead of throwing. <code>DeflateFormat</code> picks the framing: <code>Raw</code> for ZIP entries, <code>ZLib</code>
 for PNG and TIFF, <code>Gzip</code> for <code>.gz</code> files. Any DEFLATE decoder, .NET's <code>ZLibStream</code> among them, reads the output.</p>
+<h2 id="streams">Streams</h2>
+<p><code>DeflateWriteStream</code> is a write-only stream that compresses what is written to it and passes the result to another stream. It
+is what Egami's PNG, DICOM and word-dictionary writers use, and what you want when the data does not arrive as one buffer.</p>
+<pre><code class="lang-csharp">// Level 6 (the default), a gzip file, chunks of 1 MiB; the data may arrive in any pieces.
+using (var gzip = new DeflateWriteStream(file, level: 6, DeflateFormat.Gzip, DeflateWriteStream.DefaultChunkSize, leaveOpen: true))
+{
+    gzip.Write(data.AsSpan(0, 1000));
+    gzip.Write(data.AsSpan(1000));
+}
+
+// Any gzip decoder reads it back.
+file.Position = 0;
+using var decoder = new GZipStream(file, CompressionMode.Decompress);
+</code></pre>
+<p>Dispose the stream (or <code>await using</code> it) to compress the last chunk and write the end of the stream and its checksum. The
+constructor takes the level, the framing and a chunk size.</p>
+<p>The stream collects the data into chunks and compresses each with the 32 KiB before it as history, so matches reach across
+chunk edges, and the blocks of one chunk carry on from the bits of the one before, so there is no padding between chunks. This
+is the one thing the stream adds to libdeflate, which compresses a whole buffer at a time. The chunk size sets how much is held
+at once:</p>
+<table>
+<thead>
+<tr>
+<th>Chunk size</th>
+<th>Memory</th>
+<th>Size of the output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DeflateWriteStream.DefaultChunkSize</code>, 1 MiB</td>
+<td>about 2 MiB</td>
+<td>well under 1% above the whole-stream size</td>
+</tr>
+<tr>
+<td><code>DeflateWriteStream.MinChunkSize</code>, 64 KiB</td>
+<td>about 200 KiB</td>
+<td>a little more, since each chunk ends its blocks</td>
+</tr>
+<tr>
+<td><code>DeflateWriteStream.WholeStream</code></td>
+<td>all the data and its compressed form</td>
+<td>exactly libdeflate's, at any size</td>
+</tr>
+</tbody>
+</table>
+<p>A stream of no more than one chunk is byte for byte what <code>DeflateCompressor.Compress</code> writes for the same data, and the output
+never depends on how the data was cut into writes. <code>Flush</code> flushes the output stream only: a block is not ended early, as that
+would cost compression.</p>
+<h2 id="where-egami-uses-it">Where Egami uses it</h2>
+<p>PNG, TIFF (strips, tiles and Cloud Optimized GeoTIFF), EXR ZIP, KTX 2 zlib, DNG, DICOM Deflated Transfer Syntax and WOFF 1 are
+written with this encoder, not the runtime's zlib. <code>PngWriterOptions.CompressionLevel</code> and <code>TiffWriterOptions.CompressionLevel</code>
+run from 0 to 12 and default to 6 (1-bit TIFF pages: 7); <code>PngWriterOptions.CompressionChunkSize</code> sets the PNG stream's chunk size. Decoding stays on
+the runtime's <code>ZLibStream</code> and <code>DeflateStream</code>.</p>
 
 </article>
 

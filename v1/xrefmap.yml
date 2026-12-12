@@ -9109,6 +9109,283 @@ references:
   commentId: F:Egami.Compression.DeflateFormat.ZLib
   fullName: Egami.Compression.DeflateFormat.ZLib
   nameWithType: DeflateFormat.ZLib
+- uid: Egami.Compression.DeflateWriteStream
+  name: DeflateWriteStream
+  href: api/Egami.Compression.DeflateWriteStream.html
+  commentId: T:Egami.Compression.DeflateWriteStream
+  fullName: Egami.Compression.DeflateWriteStream
+  nameWithType: DeflateWriteStream
+- uid: Egami.Compression.DeflateWriteStream.#ctor(System.IO.Stream,System.Int32,Egami.Compression.DeflateFormat,System.Int32,System.Boolean)
+  name: DeflateWriteStream(Stream, int, DeflateFormat, int, bool)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream__ctor_System_IO_Stream_System_Int32_Egami_Compression_DeflateFormat_System_Int32_System_Boolean_
+  commentId: M:Egami.Compression.DeflateWriteStream.#ctor(System.IO.Stream,System.Int32,Egami.Compression.DeflateFormat,System.Int32,System.Boolean)
+  name.vb: New(Stream, Integer, DeflateFormat, Integer, Boolean)
+  fullName: Egami.Compression.DeflateWriteStream.DeflateWriteStream(System.IO.Stream, int, Egami.Compression.DeflateFormat, int, bool)
+  fullName.vb: Egami.Compression.DeflateWriteStream.New(System.IO.Stream, Integer, Egami.Compression.DeflateFormat, Integer, Boolean)
+  nameWithType: DeflateWriteStream.DeflateWriteStream(Stream, int, DeflateFormat, int, bool)
+  nameWithType.vb: DeflateWriteStream.New(Stream, Integer, DeflateFormat, Integer, Boolean)
+- uid: Egami.Compression.DeflateWriteStream.#ctor*
+  name: DeflateWriteStream
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream__ctor_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Compression.DeflateWriteStream.DeflateWriteStream
+  fullName.vb: Egami.Compression.DeflateWriteStream.New
+  nameWithType: DeflateWriteStream.DeflateWriteStream
+  nameWithType.vb: DeflateWriteStream.New
+- uid: Egami.Compression.DeflateWriteStream.CanRead
+  name: CanRead
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_CanRead
+  commentId: P:Egami.Compression.DeflateWriteStream.CanRead
+  fullName: Egami.Compression.DeflateWriteStream.CanRead
+  nameWithType: DeflateWriteStream.CanRead
+- uid: Egami.Compression.DeflateWriteStream.CanRead*
+  name: CanRead
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_CanRead_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.CanRead
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.CanRead
+  nameWithType: DeflateWriteStream.CanRead
+- uid: Egami.Compression.DeflateWriteStream.CanSeek
+  name: CanSeek
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_CanSeek
+  commentId: P:Egami.Compression.DeflateWriteStream.CanSeek
+  fullName: Egami.Compression.DeflateWriteStream.CanSeek
+  nameWithType: DeflateWriteStream.CanSeek
+- uid: Egami.Compression.DeflateWriteStream.CanSeek*
+  name: CanSeek
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_CanSeek_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.CanSeek
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.CanSeek
+  nameWithType: DeflateWriteStream.CanSeek
+- uid: Egami.Compression.DeflateWriteStream.CanWrite
+  name: CanWrite
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_CanWrite
+  commentId: P:Egami.Compression.DeflateWriteStream.CanWrite
+  fullName: Egami.Compression.DeflateWriteStream.CanWrite
+  nameWithType: DeflateWriteStream.CanWrite
+- uid: Egami.Compression.DeflateWriteStream.CanWrite*
+  name: CanWrite
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_CanWrite_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.CanWrite
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.CanWrite
+  nameWithType: DeflateWriteStream.CanWrite
+- uid: Egami.Compression.DeflateWriteStream.DefaultChunkSize
+  name: DefaultChunkSize
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_DefaultChunkSize
+  commentId: F:Egami.Compression.DeflateWriteStream.DefaultChunkSize
+  fullName: Egami.Compression.DeflateWriteStream.DefaultChunkSize
+  nameWithType: DeflateWriteStream.DefaultChunkSize
+- uid: Egami.Compression.DeflateWriteStream.Dispose(System.Boolean)
+  name: Dispose(bool)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Dispose_System_Boolean_
+  commentId: M:Egami.Compression.DeflateWriteStream.Dispose(System.Boolean)
+  name.vb: Dispose(Boolean)
+  fullName: Egami.Compression.DeflateWriteStream.Dispose(bool)
+  fullName.vb: Egami.Compression.DeflateWriteStream.Dispose(Boolean)
+  nameWithType: DeflateWriteStream.Dispose(bool)
+  nameWithType.vb: DeflateWriteStream.Dispose(Boolean)
+- uid: Egami.Compression.DeflateWriteStream.Dispose*
+  name: Dispose
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Dispose_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Dispose
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Dispose
+  nameWithType: DeflateWriteStream.Dispose
+- uid: Egami.Compression.DeflateWriteStream.DisposeAsync
+  name: DisposeAsync()
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_DisposeAsync
+  commentId: M:Egami.Compression.DeflateWriteStream.DisposeAsync
+  fullName: Egami.Compression.DeflateWriteStream.DisposeAsync()
+  nameWithType: DeflateWriteStream.DisposeAsync()
+- uid: Egami.Compression.DeflateWriteStream.DisposeAsync*
+  name: DisposeAsync
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_DisposeAsync_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.DisposeAsync
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.DisposeAsync
+  nameWithType: DeflateWriteStream.DisposeAsync
+- uid: Egami.Compression.DeflateWriteStream.Flush
+  name: Flush()
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Flush
+  commentId: M:Egami.Compression.DeflateWriteStream.Flush
+  fullName: Egami.Compression.DeflateWriteStream.Flush()
+  nameWithType: DeflateWriteStream.Flush()
+- uid: Egami.Compression.DeflateWriteStream.Flush*
+  name: Flush
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Flush_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Flush
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Flush
+  nameWithType: DeflateWriteStream.Flush
+- uid: Egami.Compression.DeflateWriteStream.FlushAsync(System.Threading.CancellationToken)
+  name: FlushAsync(CancellationToken)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_FlushAsync_System_Threading_CancellationToken_
+  commentId: M:Egami.Compression.DeflateWriteStream.FlushAsync(System.Threading.CancellationToken)
+  fullName: Egami.Compression.DeflateWriteStream.FlushAsync(System.Threading.CancellationToken)
+  nameWithType: DeflateWriteStream.FlushAsync(CancellationToken)
+- uid: Egami.Compression.DeflateWriteStream.FlushAsync*
+  name: FlushAsync
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_FlushAsync_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.FlushAsync
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.FlushAsync
+  nameWithType: DeflateWriteStream.FlushAsync
+- uid: Egami.Compression.DeflateWriteStream.Length
+  name: Length
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Length
+  commentId: P:Egami.Compression.DeflateWriteStream.Length
+  fullName: Egami.Compression.DeflateWriteStream.Length
+  nameWithType: DeflateWriteStream.Length
+- uid: Egami.Compression.DeflateWriteStream.Length*
+  name: Length
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Length_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Length
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Length
+  nameWithType: DeflateWriteStream.Length
+- uid: Egami.Compression.DeflateWriteStream.MinChunkSize
+  name: MinChunkSize
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_MinChunkSize
+  commentId: F:Egami.Compression.DeflateWriteStream.MinChunkSize
+  fullName: Egami.Compression.DeflateWriteStream.MinChunkSize
+  nameWithType: DeflateWriteStream.MinChunkSize
+- uid: Egami.Compression.DeflateWriteStream.Position
+  name: Position
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Position
+  commentId: P:Egami.Compression.DeflateWriteStream.Position
+  fullName: Egami.Compression.DeflateWriteStream.Position
+  nameWithType: DeflateWriteStream.Position
+- uid: Egami.Compression.DeflateWriteStream.Position*
+  name: Position
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Position_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Position
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Position
+  nameWithType: DeflateWriteStream.Position
+- uid: Egami.Compression.DeflateWriteStream.Read(System.Byte[],System.Int32,System.Int32)
+  name: Read(byte[], int, int)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Read_System_Byte___System_Int32_System_Int32_
+  commentId: M:Egami.Compression.DeflateWriteStream.Read(System.Byte[],System.Int32,System.Int32)
+  name.vb: Read(Byte(), Integer, Integer)
+  fullName: Egami.Compression.DeflateWriteStream.Read(byte[], int, int)
+  fullName.vb: Egami.Compression.DeflateWriteStream.Read(Byte(), Integer, Integer)
+  nameWithType: DeflateWriteStream.Read(byte[], int, int)
+  nameWithType.vb: DeflateWriteStream.Read(Byte(), Integer, Integer)
+- uid: Egami.Compression.DeflateWriteStream.Read*
+  name: Read
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Read_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Read
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Read
+  nameWithType: DeflateWriteStream.Read
+- uid: Egami.Compression.DeflateWriteStream.Seek(System.Int64,System.IO.SeekOrigin)
+  name: Seek(long, SeekOrigin)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Seek_System_Int64_System_IO_SeekOrigin_
+  commentId: M:Egami.Compression.DeflateWriteStream.Seek(System.Int64,System.IO.SeekOrigin)
+  name.vb: Seek(Long, SeekOrigin)
+  fullName: Egami.Compression.DeflateWriteStream.Seek(long, System.IO.SeekOrigin)
+  fullName.vb: Egami.Compression.DeflateWriteStream.Seek(Long, System.IO.SeekOrigin)
+  nameWithType: DeflateWriteStream.Seek(long, SeekOrigin)
+  nameWithType.vb: DeflateWriteStream.Seek(Long, SeekOrigin)
+- uid: Egami.Compression.DeflateWriteStream.Seek*
+  name: Seek
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Seek_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Seek
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Seek
+  nameWithType: DeflateWriteStream.Seek
+- uid: Egami.Compression.DeflateWriteStream.SetLength(System.Int64)
+  name: SetLength(long)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_SetLength_System_Int64_
+  commentId: M:Egami.Compression.DeflateWriteStream.SetLength(System.Int64)
+  name.vb: SetLength(Long)
+  fullName: Egami.Compression.DeflateWriteStream.SetLength(long)
+  fullName.vb: Egami.Compression.DeflateWriteStream.SetLength(Long)
+  nameWithType: DeflateWriteStream.SetLength(long)
+  nameWithType.vb: DeflateWriteStream.SetLength(Long)
+- uid: Egami.Compression.DeflateWriteStream.SetLength*
+  name: SetLength
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_SetLength_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.SetLength
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.SetLength
+  nameWithType: DeflateWriteStream.SetLength
+- uid: Egami.Compression.DeflateWriteStream.WholeStream
+  name: WholeStream
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_WholeStream
+  commentId: F:Egami.Compression.DeflateWriteStream.WholeStream
+  fullName: Egami.Compression.DeflateWriteStream.WholeStream
+  nameWithType: DeflateWriteStream.WholeStream
+- uid: Egami.Compression.DeflateWriteStream.Write(System.Byte[],System.Int32,System.Int32)
+  name: Write(byte[], int, int)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Write_System_Byte___System_Int32_System_Int32_
+  commentId: M:Egami.Compression.DeflateWriteStream.Write(System.Byte[],System.Int32,System.Int32)
+  name.vb: Write(Byte(), Integer, Integer)
+  fullName: Egami.Compression.DeflateWriteStream.Write(byte[], int, int)
+  fullName.vb: Egami.Compression.DeflateWriteStream.Write(Byte(), Integer, Integer)
+  nameWithType: DeflateWriteStream.Write(byte[], int, int)
+  nameWithType.vb: DeflateWriteStream.Write(Byte(), Integer, Integer)
+- uid: Egami.Compression.DeflateWriteStream.Write(System.ReadOnlySpan{System.Byte})
+  name: Write(ReadOnlySpan<byte>)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Write_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Compression.DeflateWriteStream.Write(System.ReadOnlySpan{System.Byte})
+  name.vb: Write(ReadOnlySpan(Of Byte))
+  fullName: Egami.Compression.DeflateWriteStream.Write(System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Compression.DeflateWriteStream.Write(System.ReadOnlySpan(Of Byte))
+  nameWithType: DeflateWriteStream.Write(ReadOnlySpan<byte>)
+  nameWithType.vb: DeflateWriteStream.Write(ReadOnlySpan(Of Byte))
+- uid: Egami.Compression.DeflateWriteStream.Write*
+  name: Write
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_Write_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.Write
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.Write
+  nameWithType: DeflateWriteStream.Write
+- uid: Egami.Compression.DeflateWriteStream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)
+  name: WriteAsync(byte[], int, int, CancellationToken)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_WriteAsync_System_Byte___System_Int32_System_Int32_System_Threading_CancellationToken_
+  commentId: M:Egami.Compression.DeflateWriteStream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)
+  name.vb: WriteAsync(Byte(), Integer, Integer, CancellationToken)
+  fullName: Egami.Compression.DeflateWriteStream.WriteAsync(byte[], int, int, System.Threading.CancellationToken)
+  fullName.vb: Egami.Compression.DeflateWriteStream.WriteAsync(Byte(), Integer, Integer, System.Threading.CancellationToken)
+  nameWithType: DeflateWriteStream.WriteAsync(byte[], int, int, CancellationToken)
+  nameWithType.vb: DeflateWriteStream.WriteAsync(Byte(), Integer, Integer, CancellationToken)
+- uid: Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)
+  name: WriteAsync(ReadOnlyMemory<byte>, CancellationToken)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_WriteAsync_System_ReadOnlyMemory_System_Byte__System_Threading_CancellationToken_
+  commentId: M:Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)
+  name.vb: WriteAsync(ReadOnlyMemory(Of Byte), CancellationToken)
+  fullName: Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory<byte>, System.Threading.CancellationToken)
+  fullName.vb: Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory(Of Byte), System.Threading.CancellationToken)
+  nameWithType: DeflateWriteStream.WriteAsync(ReadOnlyMemory<byte>, CancellationToken)
+  nameWithType.vb: DeflateWriteStream.WriteAsync(ReadOnlyMemory(Of Byte), CancellationToken)
+- uid: Egami.Compression.DeflateWriteStream.WriteAsync*
+  name: WriteAsync
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_WriteAsync_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.WriteAsync
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.WriteAsync
+  nameWithType: DeflateWriteStream.WriteAsync
+- uid: Egami.Compression.DeflateWriteStream.WriteByte(System.Byte)
+  name: WriteByte(byte)
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_WriteByte_System_Byte_
+  commentId: M:Egami.Compression.DeflateWriteStream.WriteByte(System.Byte)
+  name.vb: WriteByte(Byte)
+  fullName: Egami.Compression.DeflateWriteStream.WriteByte(byte)
+  fullName.vb: Egami.Compression.DeflateWriteStream.WriteByte(Byte)
+  nameWithType: DeflateWriteStream.WriteByte(byte)
+  nameWithType.vb: DeflateWriteStream.WriteByte(Byte)
+- uid: Egami.Compression.DeflateWriteStream.WriteByte*
+  name: WriteByte
+  href: api/Egami.Compression.DeflateWriteStream.html#Egami_Compression_DeflateWriteStream_WriteByte_
+  commentId: Overload:Egami.Compression.DeflateWriteStream.WriteByte
+  isSpec: "True"
+  fullName: Egami.Compression.DeflateWriteStream.WriteByte
+  nameWithType: DeflateWriteStream.WriteByte
 - uid: Egami.CorruptDataException
   name: CorruptDataException
   href: api/Egami.CorruptDataException.html
@@ -65254,6 +65531,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Png.PngWriterOptions.ColorType
   nameWithType: PngWriterOptions.ColorType
+- uid: Egami.Formats.Png.PngWriterOptions.CompressionChunkSize
+  name: CompressionChunkSize
+  href: api/Egami.Formats.Png.PngWriterOptions.html#Egami_Formats_Png_PngWriterOptions_CompressionChunkSize
+  commentId: P:Egami.Formats.Png.PngWriterOptions.CompressionChunkSize
+  fullName: Egami.Formats.Png.PngWriterOptions.CompressionChunkSize
+  nameWithType: PngWriterOptions.CompressionChunkSize
+- uid: Egami.Formats.Png.PngWriterOptions.CompressionChunkSize*
+  name: CompressionChunkSize
+  href: api/Egami.Formats.Png.PngWriterOptions.html#Egami_Formats_Png_PngWriterOptions_CompressionChunkSize_
+  commentId: Overload:Egami.Formats.Png.PngWriterOptions.CompressionChunkSize
+  isSpec: "True"
+  fullName: Egami.Formats.Png.PngWriterOptions.CompressionChunkSize
+  nameWithType: PngWriterOptions.CompressionChunkSize
 - uid: Egami.Formats.Png.PngWriterOptions.CompressionLevel
   name: CompressionLevel
   href: api/Egami.Formats.Png.PngWriterOptions.html#Egami_Formats_Png_PngWriterOptions_CompressionLevel

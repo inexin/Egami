@@ -90,7 +90,7 @@
 
 
   <h1 id="Egami_Formats_Png_PngCompressionStrategy" data-uid="Egami.Formats.Png.PngCompressionStrategy" class="text-break">
-Enum PngCompressionStrategy  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Png/PngWriterOptions.cs/#L35"><i class="bi bi-code-slash"></i></a>
+Enum PngCompressionStrategy  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Png/PngWriterOptions.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -119,24 +119,24 @@ Enum PngCompressionStrategy  <a class="header-action link-secondary" title="View
   <dl class="parameters">
     <dt id="Egami_Formats_Png_PngCompressionStrategy_Auto"><code>Auto = 0</code></dt>
   
-  <dd><p>The strategy Egami picks. Currently <a class="xref" href="Egami.Formats.Png.PngCompressionStrategy.html#Egami_Formats_Png_PngCompressionStrategy_Standard">Standard</a>: in Egami's benchmarks with the runtime's zlib, <a class="xref" href="Egami.Formats.Png.PngCompressionStrategy.html#Egami_Formats_Png_PngCompressionStrategy_Filtered">Filtered</a>
-was never smaller and was larger at level 9.</p>
+  <dd><p>The strategy Egami picks. Currently <a class="xref" href="Egami.Formats.Png.PngCompressionStrategy.html#Egami_Formats_Png_PngCompressionStrategy_Standard">Standard</a>.</p>
 </dd>
     <dt id="Egami_Formats_Png_PngCompressionStrategy_Filtered"><code>Filtered = 2</code></dt>
   
-  <dd><p>Tuned for filtered data: favors Huffman coding over string matching.</p>
+  <dd><p>The same as <a class="xref" href="Egami.Formats.Png.PngCompressionStrategy.html#Egami_Formats_Png_PngCompressionStrategy_Standard">Standard</a>: libdeflate's parsers are already tuned for filtered data, and zlib's separate strategy
+was never smaller in Egami's benchmarks.</p>
 </dd>
     <dt id="Egami_Formats_Png_PngCompressionStrategy_HuffmanOnly"><code>HuffmanOnly = 3</code></dt>
   
-  <dd><p>Huffman coding only, no string matching. Fast.</p>
+  <dd><p>Huffman coding only, no string matching, in one pass over the data. Fast, and the level does not apply.</p>
 </dd>
     <dt id="Egami_Formats_Png_PngCompressionStrategy_RunLengthEncoding"><code>RunLengthEncoding = 4</code></dt>
   
-  <dd><p>Only matches of the previous byte. Good for images with long runs.</p>
+  <dd><p>Only runs of one byte, found at 5 equal bytes, as fdeflate's run-length mode does: much faster than level 1, and close to it on filtered rows. The level does not apply.</p>
 </dd>
     <dt id="Egami_Formats_Png_PngCompressionStrategy_Standard"><code>Standard = 1</code></dt>
   
-  <dd><p>zlib's default strategy.</p>
+  <dd><p>The level's own parser, which finds matches of any distance.</p>
 </dd>
   </dl>
 
@@ -156,7 +156,7 @@ image.Save("duck-palette.png", new PngWriterOptions
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Png/PngWriterOptions.cs/#L35" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Png/PngWriterOptions.cs/#L37" class="edit-link">Edit this page</a>
         </div>
 
 

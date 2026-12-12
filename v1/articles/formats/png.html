@@ -128,8 +128,13 @@ image.Save(output, PngFormat.Info, new PngWriterOptions
 </tr>
 <tr>
 <td><code>CompressionLevel</code></td>
-<td>5</td>
-<td>zlib level, 0 to 9</td>
+<td>6</td>
+<td>Deflate level, 0 to 12, written by Egami's own encoder (a libdeflate port); 10 to 12 are the slow, small near-optimal levels</td>
+</tr>
+<tr>
+<td><code>CompressionChunkSize</code></td>
+<td>1 MiB</td>
+<td>How much image data is compressed at once, 64 KiB up to <code>DeflateWriteStream.WholeStream</code>; each chunk sees the 32 KiB before it, so only memory and a few bytes depend on it</td>
 </tr>
 <tr>
 <td><code>Filter</code></td>
@@ -155,7 +160,7 @@ image.Save(output, PngFormat.Info, new PngWriterOptions
 </table>
 <p><code>Interlace</code> is never taken from the source: an interlaced PNG is written plain unless you set it. With <code>ParallelCompression</code>,
 the image data is cut into fixed bands of 1 MiB that compress on up to <code>EgamiContext.MaxParallelism</code> threads. The file is the
-same on any machine and at any thread count, and in Egami's tests it was 0.1% to 0.3% larger; a 24-megapixel photo saved
+same on any machine and at any thread count, and in Egami's tests its size was within 0.01% of the one-thread file; a 24-megapixel photo saved
 8 times as fast on 12 cores. Smaller images are written exactly as with the option off.</p>
 <pre><code class="lang-csharp">image.Save(&quot;duck-large.png&quot;, new PngWriterOptions
 {
@@ -165,7 +170,7 @@ same on any machine and at any thread count, and in Egami's tests it was 0.1% to
 </code></pre>
 <p>Kept for round trips in <code>PngDetails</code>: gamma, chromaticities, sRGB intent, cICP, the ICC profile name, and every chunk Egami does
 not read itself.</p>
-<p>The writer also takes a palette you force, a fixed filter and a zlib strategy, and writes chunks you add to <code>PngDetails</code>:</p>
+<p>The writer also takes a palette you force, a fixed filter and a Deflate strategy (<code>Standard</code>, <code>HuffmanOnly</code>, which writes literals only, and <code>RunLengthEncoding</code>, which finds only runs of one byte and is much faster than level 1), and writes chunks you add to <code>PngDetails</code>:</p>
 <pre><code class="lang-csharp">// Force a palette, choose a filter and a zlib strategy, and keep a private chunk.
 ((PngDetails)image.Metadata.FormatDetails!).OtherChunks.Add(
     new PngChunk(&quot;prVt&quot;, &quot;hello&quot;u8.ToArray(), PngChunkPosition.AfterImageData));
