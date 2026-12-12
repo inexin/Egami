@@ -60,6 +60,12 @@ changes that break code come only in a new major version.
   is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
   wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
 
+## Egami.Heic 1.7.0 (unreleased)
+
+- Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
+  give wrong frames, different from run to run, where a block's motion vector pointed above its reference picture: the block
+  did not wait for that picture's top rows. One thread was not affected, nor were HEIC images.
+
 ## Egami.Cli 1.7.0 (unreleased)
 
 - `egami font convert --loadable` writes a face made loadable as TTF, WOFF or WOFF2 (TTF by default), from a TTF or a
