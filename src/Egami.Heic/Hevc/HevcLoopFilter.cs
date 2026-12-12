@@ -758,19 +758,120 @@ internal static class HevcLoopFilter
         int components = picture.Planes.Length;
         for (int c = 0; c < components; c++)
         {
-            // Each CTB reads the deblocked samples and writes only its own.
+            // Each CTB reads deblocked samples of its own and of one sample around it, and writes only its own. The lines a CTB
+            // row reads of the rows above and below it are saved before any row changes them; the rest is read as it goes.
             ushort[] plane = picture.Planes[c];
-            ushort[] deblocked = ArrayPool<ushort>.Shared.Rent(plane.Length);
-            plane.AsSpan().CopyTo(deblocked);
+            int width = picture.Widths[c], height = picture.Heights[c];
+            int rowHeight = (1 << sps.CtbLog2Size) / (c == 0 ? 1 : sps.SubHeightC);
+            ushort[] lines = ArrayPool<ushort>.Shared.Rent(2 * width * sps.HeightInCtbs);
+            for (int row = 0; row < sps.HeightInCtbs; row++)
+            {
+                int above = (row * rowHeight) - 1, below = (row + 1) * rowHeight;
+                if (above >= 0)
+                {
+                    plane.AsSpan(above * width, width).CopyTo(lines.AsSpan(2 * row * width));
+                }
+
+                if (below < height)
+                {
+                    plane.AsSpan(below * width, width).CopyTo(lines.AsSpan(((2 * row) + 1) * width));
+                }
+            }
+
             int component = c;
             try
             {
-                HevcThreads.For(sps.HeightInCtbs, parallelism, row => SaoRow(picture, component, row, deblocked), cancellationToken);
+                HevcThreads.For(sps.HeightInCtbs, parallelism, row => SaoRowInPlace(picture, component, row, lines), cancellationToken);
             }
             finally
             {
-                ArrayPool<ushort>.Shared.Return(deblocked);
+                ArrayPool<ushort>.Shared.Return(lines);
             }
+        }
+    }
+
+    /// <summary>The row stride of the copy of one CTB and the samples around it that <see cref="SaoRowInPlace"/> filters from.</summary>
+    private const int SaoBlockStride = 80;
+
+    /// <summary>
+    /// SAO of one CTB row of a plane whose other rows may be filtered at the same time. CTBs go left to right: each is copied,
+    /// with one sample around it, into a small block and filtered from there into the plane. The line above and the line below
+    /// come from <paramref name="lines"/>, the column to the left from what the CTB before saved of itself. A band offset reads
+    /// only the sample it writes, so it needs no copy.
+    /// </summary>
+    private static void SaoRowInPlace(HevcPicture picture, int c, int row, ushort[] lines)
+    {
+        HevcSps sps = picture.Sps;
+        int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
+        int ctbWidth = (1 << sps.CtbLog2Size) / sx, ctbHeight = (1 << sps.CtbLog2Size) / sy;
+        int width = picture.Widths[c], height = picture.Heights[c];
+        int y0 = row * ctbHeight, h = Math.Min(ctbHeight, height - y0);
+        bool checkFlags = sps.PcmLoopFilterDisabled || picture.Pps.TransquantBypassEnabled;
+        ushort[] plane = picture.Planes[c];
+
+        // The block's rows -1 to h, then the saved column.
+        const int blockLength = SaoBlockStride * (64 + 2);
+        ushort[] block = ArrayPool<ushort>.Shared.Rent(blockLength + 64);
+        Span<ushort> left = block.AsSpan(blockLength, 64);
+        bool saved = false;
+        for (int i = 0; i < sps.WidthInCtbs; i++)
+        {
+            int ctb = (row * sps.WidthInCtbs) + i;
+            HevcSliceHeader? slice = picture.CtbSliceHeader[ctb];
+            if (slice is null || (c == 0 ? !slice.SaoLuma : !slice.SaoChroma) || picture.Sao[ctb].Type(c) == 0)
+            {
+                saved = false;
+                continue;
+            }
+
+            HevcSaoParameters sao = picture.Sao[ctb];
+            int x0 = i * ctbWidth, w = Math.Min(ctbWidth, width - x0);
+            if (sao.Type(c) == 1 && !checkFlags)
+            {
+                SaveColumn(plane, width, x0 + w - 1, y0, left[..h]);
+                SaoCtb(picture, c, ctb, sao, plane, width, (y0 * width) + x0);
+            }
+            else
+            {
+                int from = Math.Max(x0 - 1, 0), count = Math.Min(x0 + w + 1, width) - from, to = from - x0 + 1;
+                if (y0 > 0)
+                {
+                    lines.AsSpan((2 * row * width) + from, count).CopyTo(block.AsSpan(to));
+                }
+
+                for (int y = 0; y < h; y++)
+                {
+                    plane.AsSpan(((y0 + y) * width) + from, count).CopyTo(block.AsSpan(((y + 1) * SaoBlockStride) + to));
+                }
+
+                if (y0 + h < height)
+                {
+                    lines.AsSpan((((2 * row) + 1) * width) + from, count).CopyTo(block.AsSpan(((h + 1) * SaoBlockStride) + to));
+                }
+
+                if (saved)
+                {
+                    for (int y = 0; y < h; y++)
+                    {
+                        block[(y + 1) * SaoBlockStride] = left[y];
+                    }
+                }
+
+                SaveColumn(plane, width, x0 + w - 1, y0, left[..h]);
+                SaoCtb(picture, c, ctb, sao, block, SaoBlockStride, SaoBlockStride + 1);
+            }
+
+            saved = true;
+        }
+
+        ArrayPool<ushort>.Shared.Return(block);
+    }
+
+    private static void SaveColumn(ushort[] plane, int width, int x, int y0, Span<ushort> column)
+    {
+        for (int y = 0; y < column.Length; y++)
+        {
+            column[y] = plane[((y0 + y) * width) + x];
         }
     }
 
@@ -804,12 +905,19 @@ internal static class HevcLoopFilter
             HevcSaoParameters sao = picture.Sao[ctb];
             if (sao.Type(component) != 0)
             {
-                SaoCtb(picture, component, ctb, sao, deblocked);
+                int ctbSize = 1 << sps.CtbLog2Size, width = picture.Widths[component];
+                int x0 = (ctb % sps.WidthInCtbs) * ctbSize / (component == 0 ? 1 : sps.SubWidthC);
+                int y0 = row * ctbSize / (component == 0 ? 1 : sps.SubHeightC);
+                SaoCtb(picture, component, ctb, sao, deblocked, width, (y0 * width) + x0);
             }
         }
     }
 
-    private static void SaoCtb(HevcPicture picture, int c, int ctb, HevcSaoParameters sao, ushort[] deblocked)
+    /// <summary>
+    /// SAO of one CTB of a plane. The deblocked samples are read from <paramref name="deblocked"/>, where the CTB's first is at
+    /// <paramref name="origin"/> and rows are <paramref name="stride"/> apart, with the samples around it that are in the picture.
+    /// </summary>
+    private static void SaoCtb(HevcPicture picture, int c, int ctb, HevcSaoParameters sao, ushort[] deblocked, int stride, int origin)
     {
         HevcSps sps = picture.Sps;
         int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
@@ -826,11 +934,11 @@ internal static class HevcLoopFilter
         {
             if (sao.Type(c) == 1)
             {
-                BandVectors(plane, deblocked, width, x0, y0, w, h, sao.Class(c), bitDepth, offsets);
+                BandVectors(plane, deblocked, stride, origin, width, x0, y0, w, h, sao.Class(c), bitDepth, offsets);
             }
             else
             {
-                EdgeVectors(picture, plane, deblocked, width, height, x0, y0, w, h, sao.Class(c), sx, sy, max, offsets, ctb);
+                EdgeVectors(picture, plane, deblocked, stride, origin, width, height, x0, y0, w, h, sao.Class(c), sx, sy, max, offsets, ctb);
             }
 
             if (checkFlags)
@@ -842,7 +950,7 @@ internal static class HevcLoopFilter
                     {
                         if (Skip(picture, x * sx, y * sy))
                         {
-                            plane[(y * width) + x] = deblocked[(y * width) + x];
+                            plane[(y * width) + x] = deblocked[origin + ((y - y0) * stride) + x - x0];
                         }
                     }
                 }
@@ -853,7 +961,8 @@ internal static class HevcLoopFilter
 
         if (sao.Type(c) == 1)
         {
-            Span<int> table = stackalloc int[32];
+            HevcBuffer32<int> bands = default;
+            Span<int> table = bands;
             table.Clear();
             int position = sao.Class(c);
             for (int k = 0; k < 4; k++)
@@ -871,11 +980,11 @@ internal static class HevcLoopFilter
                         continue;
                     }
 
-                    int i = (y * width) + x;
-                    int band = table[deblocked[i] >> shift];
+                    int value = deblocked[origin + ((y - y0) * stride) + x - x0];
+                    int band = table[value >> shift];
                     if (band != 0)
                     {
-                        plane[i] = (ushort)Math.Clamp(deblocked[i] + offsets[band - 1], 0, max);
+                        plane[(y * width) + x] = (ushort)Math.Clamp(value + offsets[band - 1], 0, max);
                     }
                 }
             }
@@ -905,13 +1014,14 @@ internal static class HevcLoopFilter
                     continue;
                 }
 
-                int i = (y * width) + x;
+                int i = origin + ((y - y0) * stride) + x - x0;
                 int value = deblocked[i];
-                int edge = 2 + Math.Sign(value - deblocked[(ay * width) + ax]) + Math.Sign(value - deblocked[(by * width) + bx]);
+                int edge = 2 + Math.Sign(value - deblocked[i + (direction[1] * stride) + direction[0]])
+                    + Math.Sign(value - deblocked[i + (direction[3] * stride) + direction[2]]);
                 int index = edge switch { 0 => 1, 1 => 2, 2 => 0, _ => edge };
                 if (index != 0)
                 {
-                    plane[i] = (ushort)Math.Clamp(value + offsets[index - 1], 0, max);
+                    plane[(y * width) + x] = (ushort)Math.Clamp(value + offsets[index - 1], 0, max);
                 }
             }
         }
@@ -920,10 +1030,11 @@ internal static class HevcLoopFilter
     /// <summary>
     /// Band offset (8.7.3.2) with AVX2 or 128-bit vectors for a CTB at least 8 samples wide: the band k = (sample &gt;&gt; (bitDepth - 5)) -
     /// sao_band_position, mod 32, picks offset k when k is below 4. A row whose width is not a multiple of the vector ends with a
-    /// vector that overlaps the one before, which only writes the same values again, as every vector reads the deblocked copy.
+    /// vector that overlaps the one before: it is computed before the row is written and stored last, so
+    /// <paramref name="deblocked"/> may be the plane itself.
     /// </summary>
-    private static void BandVectors(ushort[] plane, ushort[] deblocked, int width, int x0, int y0, int w, int h, int position, int bitDepth,
-        HevcSaoParameters.OffsetSet offsets)
+    private static void BandVectors(ushort[] plane, ushort[] deblocked, int stride, int origin, int width, int x0, int y0, int w, int h,
+        int position, int bitDepth, HevcSaoParameters.OffsetSet offsets)
     {
         Vector256<short> table = Vector256.Create(Vector128.Create((short)offsets[0], (short)offsets[1], (short)offsets[2], (short)offsets[3], 0, 0, 0, 0));
         Vector256<short> pos = Vector256.Create((short)position), mask31 = Vector256.Create((short)31), four = Vector256.Create((short)4);
@@ -932,32 +1043,47 @@ internal static class HevcLoopFilter
         bool wide = HevcInter.Wide;
         ref short src = ref Unsafe.As<ushort, short>(ref MemoryMarshal.GetArrayDataReference(deblocked));
         ref short dst = ref Unsafe.As<ushort, short>(ref MemoryMarshal.GetArrayDataReference(plane));
-        for (int y = y0; y < y0 + h; y++)
+        Vector128<short> table128 = table.GetLower(), pos128 = pos.GetLower(), mask128 = mask31.GetLower(), four128 = four.GetLower();
+        Vector128<short> max128 = max.GetLower(), pick128 = pick.GetLower(), high128 = high.GetLower();
+        for (int y = 0; y < h; y++)
         {
-            int row = (y * width) + x0;
+            int at = origin + (y * stride), to = ((y0 + y) * width) + x0;
             if (wide && w >= 16)
             {
-                for (int x = 0; x < w; x += 16)
+                Vector256<short> last = Band(Vector256.LoadUnsafe(ref src, (nuint)(at + w - 16)));
+                for (int x = 0; x < w - 16; x += 16)
                 {
-                    int at = row + Math.Min(x, w - 16);
-                    Vector256<short> v = Vector256.LoadUnsafe(ref src, (nuint)at);
-                    Vector256<short> k = ((v >> shift) - pos) & mask31;
-                    Vector256<short> offset = Avx2.Shuffle(table.AsByte(), ((k * pick) + high).AsByte()).AsInt16() & Vector256.LessThan(k, four);
-                    Vector256.Min(Vector256.Max(v + offset, Vector256<short>.Zero), max).StoreUnsafe(ref dst, (nuint)at);
+                    Band(Vector256.LoadUnsafe(ref src, (nuint)(at + x))).StoreUnsafe(ref dst, (nuint)(to + x));
                 }
+
+                last.StoreUnsafe(ref dst, (nuint)(to + w - 16));
             }
             else
             {
-                for (int x = 0; x < w; x += 8)
+                Vector128<short> last = Band128(Vector128.LoadUnsafe(ref src, (nuint)(at + w - 8)));
+                for (int x = 0; x < w - 8; x += 8)
                 {
-                    int at = row + Math.Min(x, w - 8);
-                    Vector128<short> v = Vector128.LoadUnsafe(ref src, (nuint)at);
-                    Vector128<short> k = ((v >> shift) - pos.GetLower()) & mask31.GetLower();
-                    Vector128<short> offset = Simd128.Shuffle(table.GetLower().AsByte(), ((k * pick.GetLower()) + high.GetLower()).AsByte()).AsInt16()
-                        & Vector128.LessThan(k, four.GetLower());
-                    Vector128.Min(Vector128.Max(v + offset, Vector128<short>.Zero), max.GetLower()).StoreUnsafe(ref dst, (nuint)at);
+                    Band128(Vector128.LoadUnsafe(ref src, (nuint)(at + x))).StoreUnsafe(ref dst, (nuint)(to + x));
                 }
+
+                last.StoreUnsafe(ref dst, (nuint)(to + w - 8));
             }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        Vector256<short> Band(Vector256<short> v)
+        {
+            Vector256<short> k = ((v >> shift) - pos) & mask31;
+            Vector256<short> offset = Avx2.Shuffle(table.AsByte(), ((k * pick) + high).AsByte()).AsInt16() & Vector256.LessThan(k, four);
+            return Vector256.Min(Vector256.Max(v + offset, Vector256<short>.Zero), max);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        Vector128<short> Band128(Vector128<short> v)
+        {
+            Vector128<short> k = ((v >> shift) - pos128) & mask128;
+            Vector128<short> offset = Simd128.Shuffle(table128.AsByte(), ((k * pick128) + high128).AsByte()).AsInt16() & Vector128.LessThan(k, four128);
+            return Vector128.Min(Vector128.Max(v + offset, Vector128<short>.Zero), max128);
         }
     }
 
@@ -965,8 +1091,8 @@ internal static class HevcLoopFilter
     /// Edge offset (8.7.3.2) with AVX2 or 128-bit vectors for a CTB at least 8 samples wide. Samples whose neighbours lie outside the picture are
     /// left out; at the edges of the CTB, samples whose neighbour CTB may not be used get their deblocked values back afterwards.
     /// </summary>
-    private static void EdgeVectors(HevcPicture picture, ushort[] plane, ushort[] deblocked, int width, int height, int x0, int y0, int w, int h,
-        int edgeClass, int sx, int sy, int max, HevcSaoParameters.OffsetSet offsets, int ctb)
+    private static void EdgeVectors(HevcPicture picture, ushort[] plane, ushort[] deblocked, int stride, int origin, int width, int height, int x0,
+        int y0, int w, int h, int edgeClass, int sx, int sy, int max, HevcSaoParameters.OffsetSet offsets, int ctb)
     {
         int[] direction = EdgeOffsets[edgeClass];
         int xs = x0, xe = x0 + w, ys = y0, ye = y0 + h;
@@ -983,7 +1109,7 @@ internal static class HevcLoopFilter
         }
 
         int n = xe - xs;
-        int offA = (direction[1] * width) + direction[0], offB = (direction[3] * width) + direction[2];
+        int offA = (direction[1] * stride) + direction[0], offB = (direction[3] * stride) + direction[2];
         if (n >= 8)
         {
             // edgeIdx 2 + Sign(v - a) + Sign(v - b) is 0 to 4 and picks offset 1, 2, none, 3 or 4: a table of shorts for a byte
@@ -995,29 +1121,29 @@ internal static class HevcLoopFilter
             bool wide = HevcInter.Wide;
             for (int y = ys; y < ye; y++)
             {
-                int row = (y * width) + xs;
+                int from = origin + ((y - y0) * stride) + xs - x0, row = (y * width) + xs;
                 if (wide && n >= 16)
                 {
                     for (int x = 0; x < n; x += 16)
                     {
-                        int at = row + Math.Min(x, n - 16);
+                        int i = Math.Min(x, n - 16), at = from + i;
                         Vector256<short> v = Vector256.LoadUnsafe(ref src, (nuint)at);
                         Vector256<short> a = Vector256.LoadUnsafe(ref src, (nuint)(at + offA)), b = Vector256.LoadUnsafe(ref src, (nuint)(at + offB));
                         Vector256<short> e = Vector256.GreaterThan(a, v) - Vector256.GreaterThan(v, a) + Vector256.GreaterThan(b, v) - Vector256.GreaterThan(v, b);
                         Vector256<short> offset = Avx2.Shuffle(table.AsByte(), ((e * pick) + two).AsByte()).AsInt16();
-                        Vector256.Min(Vector256.Max(v + offset, Vector256<short>.Zero), vmax).StoreUnsafe(ref dst, (nuint)at);
+                        Vector256.Min(Vector256.Max(v + offset, Vector256<short>.Zero), vmax).StoreUnsafe(ref dst, (nuint)(row + i));
                     }
                 }
                 else
                 {
                     for (int x = 0; x < n; x += 8)
                     {
-                        int at = row + Math.Min(x, n - 8);
+                        int i = Math.Min(x, n - 8), at = from + i;
                         Vector128<short> v = Vector128.LoadUnsafe(ref src, (nuint)at);
                         Vector128<short> a = Vector128.LoadUnsafe(ref src, (nuint)(at + offA)), b = Vector128.LoadUnsafe(ref src, (nuint)(at + offB));
                         Vector128<short> e = Vector128.GreaterThan(a, v) - Vector128.GreaterThan(v, a) + Vector128.GreaterThan(b, v) - Vector128.GreaterThan(v, b);
                         Vector128<short> offset = Simd128.Shuffle(table.GetLower().AsByte(), ((e * pick.GetLower()) + two.GetLower()).AsByte()).AsInt16();
-                        Vector128.Min(Vector128.Max(v + offset, Vector128<short>.Zero), vmax.GetLower()).StoreUnsafe(ref dst, (nuint)at);
+                        Vector128.Min(Vector128.Max(v + offset, Vector128<short>.Zero), vmax.GetLower()).StoreUnsafe(ref dst, (nuint)(row + i));
                     }
                 }
             }
@@ -1028,13 +1154,13 @@ internal static class HevcLoopFilter
             {
                 for (int x = xs; x < xe; x++)
                 {
-                    int i = (y * width) + x;
+                    int i = origin + ((y - y0) * stride) + x - x0;
                     int value = deblocked[i];
                     int edge = 2 + Math.Sign(value - deblocked[i + offA]) + Math.Sign(value - deblocked[i + offB]);
                     int index = edge switch { 0 => 1, 1 => 2, 2 => 0, _ => edge };
                     if (index != 0)
                     {
-                        plane[i] = (ushort)Math.Clamp(value + offsets[index - 1], 0, max);
+                        plane[(y * width) + x] = (ushort)Math.Clamp(value + offsets[index - 1], 0, max);
                     }
                 }
             }
@@ -1060,7 +1186,7 @@ internal static class HevcLoopFilter
                 int ax = x + direction[0], ay = y + direction[1], bx = x + direction[2], by = y + direction[3];
                 if (!NeighbourAllowed(picture, layout, x * sx, y * sy, ax * sx, ay * sy) || !NeighbourAllowed(picture, layout, x * sx, y * sy, bx * sx, by * sy))
                 {
-                    plane[(y * width) + x] = deblocked[(y * width) + x];
+                    plane[(y * width) + x] = deblocked[origin + ((y - y0) * stride) + x - x0];
                 }
             }
         }

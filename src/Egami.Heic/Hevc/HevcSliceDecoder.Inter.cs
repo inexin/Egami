@@ -193,9 +193,7 @@ internal sealed partial class HevcSliceDecoder
             }
 
             motion = default;
-            Span<int> mvd = stackalloc int[2];
-            Span<int> mvpFlag = stackalloc int[2];
-            Span<int> refIdx = stackalloc int[2];
+            HevcBuffer2<int> mvd = default, mvpFlag = default, refIdx = default;
             for (int list = 0; list < 2; list++)
             {
                 if (interPredIdc == (list == 0 ? 1 : 0))
@@ -333,20 +331,77 @@ internal sealed partial class HevcSliceDecoder
     /// <summary>Stores a prediction block's motion for the blocks that follow, the deblocking filter and later pictures.</summary>
     private void StoreMotion(int xPb, int yPb, int nPbW, int nPbH, in Candidate motion, HevcSliceRefs refs)
     {
+        // The common widths have their own compiled copy, where each row is a few stores without a test of the width.
+        switch (nPbW >> 2)
+        {
+            case 2:
+                StoreMotionRows<Width2>(xPb, yPb, nPbW, nPbH, motion, refs);
+                break;
+            case 4:
+                StoreMotionRows<Width4>(xPb, yPb, nPbW, nPbH, motion, refs);
+                break;
+            case 8:
+                StoreMotionRows<Width8>(xPb, yPb, nPbW, nPbH, motion, refs);
+                break;
+            case 16:
+                StoreMotionRows<Width16>(xPb, yPb, nPbW, nPbH, motion, refs);
+                break;
+            default:
+                StoreMotionRows<AnyWidth>(xPb, yPb, nPbW, nPbH, motion, refs);
+                break;
+        }
+    }
+
+    private void StoreMotionRows<TWidth>(int xPb, int yPb, int nPbW, int nPbH, in Candidate motion, HevcSliceRefs refs)
+        where TWidth : struct, IMotionWidth
+    {
         int id0 = (motion.Flags & 1) != 0 ? refs.Lists[0][motion.RefIdx0].Id : -1;
         int id1 = (motion.Flags & 2) != 0 ? refs.Lists[1][motion.RefIdx1].Id : -1;
-        int x4 = xPb >> 2, y4 = yPb >> 2, w4 = nPbW >> 2, h4 = nPbH >> 2, stride = _picture.Width4;
-        for (int y = 0; y < h4; y++)
+        int w4 = TWidth.Blocks == 0 ? nPbW >> 2 : TWidth.Blocks, h4 = nPbH >> 2, stride = _picture.Width4;
+        byte flags = (byte)motion.Flags, ref0 = (byte)motion.RefIdx0, ref1 = (byte)motion.RefIdx1;
+        int mv0 = motion.Mv0, mv1 = motion.Mv1;
+        int at = ((yPb >> 2) * stride) + (xPb >> 2);
+        for (int y = 0; y < h4; y++, at += stride)
         {
-            int at = ((y4 + y) * stride) + x4;
-            HevcFill.Bytes(ref HevcFill.At(_picture.PredFlags, at), w4, (byte)motion.Flags);
-            HevcFill.Bytes(ref HevcFill.At(Unsafe.As<byte[]>(_picture.RefIdx[0]), at), w4, (byte)motion.RefIdx0);
-            HevcFill.Bytes(ref HevcFill.At(Unsafe.As<byte[]>(_picture.RefIdx[1]), at), w4, (byte)motion.RefIdx1);
-            HevcFill.Ints(ref HevcFill.At(_picture.Mv[0], at), w4, motion.Mv0);
-            HevcFill.Ints(ref HevcFill.At(_picture.Mv[1], at), w4, motion.Mv1);
+            HevcFill.Bytes(ref HevcFill.At(_picture.PredFlags, at), w4, flags);
+            HevcFill.Bytes(ref HevcFill.At(Unsafe.As<byte[]>(_picture.RefIdx[0]), at), w4, ref0);
+            HevcFill.Bytes(ref HevcFill.At(Unsafe.As<byte[]>(_picture.RefIdx[1]), at), w4, ref1);
+            HevcFill.Ints(ref HevcFill.At(_picture.Mv[0], at), w4, mv0);
+            HevcFill.Ints(ref HevcFill.At(_picture.Mv[1], at), w4, mv1);
             HevcFill.Ints(ref HevcFill.At(_picture.RefId[0], at), w4, id0);
             HevcFill.Ints(ref HevcFill.At(_picture.RefId[1], at), w4, id1);
         }
+    }
+
+    /// <summary>The width of a prediction block in 4x4 blocks, as a type; 0 for any.</summary>
+    private interface IMotionWidth
+    {
+        static abstract int Blocks { get; }
+    }
+
+    private readonly struct AnyWidth : IMotionWidth
+    {
+        public static int Blocks => 0;
+    }
+
+    private readonly struct Width2 : IMotionWidth
+    {
+        public static int Blocks => 2;
+    }
+
+    private readonly struct Width4 : IMotionWidth
+    {
+        public static int Blocks => 4;
+    }
+
+    private readonly struct Width8 : IMotionWidth
+    {
+        public static int Blocks => 8;
+    }
+
+    private readonly struct Width16 : IMotionWidth
+    {
+        public static int Blocks => 16;
     }
 
     /// <summary>The motion of the block covering (x, y), which must lie in the picture.</summary>
@@ -397,7 +452,8 @@ internal sealed partial class HevcSliceDecoder
             (xPb, yPb, nPbW, nPbH, partIdx) = (xCb, yCb, nCbS, nCbS, 0);
         }
 
-        Span<Candidate> list = stackalloc Candidate[5];
+        HevcBuffer5<Candidate> candidates = default;
+        Span<Candidate> list = candidates;
         int count = 0;
         int level = _pps.Log2ParMrgLevel;
         bool singleMcl = _pps.Log2ParMrgLevel > 2 && nCbS == 8;
@@ -596,7 +652,7 @@ internal sealed partial class HevcSliceDecoder
         // B0, B1 and B2.
         Span<int> xB = [xPb + nPbW, xPb + nPbW - 1, xPb - 1];
         int yB = yPb - 1;
-        Span<bool> availableBk = stackalloc bool[3];
+        HevcBuffer3<bool> availableBk = default;
         for (int k = 0; k < 3; k++)
         {
             availableBk[k] = PbAvailable(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, xB[k], yB);
@@ -631,7 +687,7 @@ internal sealed partial class HevcSliceDecoder
         }
 
         // The list (8.5.3.2.6): A, B unless equal to A, then the temporal candidate, then zeros.
-        Span<int> mvp = stackalloc int[2];
+        HevcBuffer2<int> mvp = default;
         int count = 0;
         if (availableA)
         {

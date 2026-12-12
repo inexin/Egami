@@ -81,6 +81,9 @@ changes that break code come only in a new major version.
 
 ## Egami.Heic 1.7.0 (unreleased)
 
+- HEVC decoding, for HEIC files and `HevcStreamDecoder`, is a little faster on one thread. Sample adaptive offset no longer
+  copies each plane, the parser's and transform's local buffers no longer keep those methods out of the runtime's
+  profile-guided compilation, and prediction blocks store their motion in fewer steps. The output is unchanged.
 - Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
   give wrong frames, different from run to run, where a block's motion vector pointed above its reference picture: the block
   did not wait for that picture's top rows. One thread was not affected, nor were HEIC images.
@@ -101,6 +104,7 @@ changes that break code come only in a new major version.
 
 ## Egami.Video 1.5.0 (unreleased)
 
+- Egami.Video.Hevc decodes a little faster on one thread, with unchanged output (the changes of Egami.Heic 1.7.0).
 - Asynchronous packet reading. `IDemuxer.ReadPacketAsync` and `IDemuxer.SeekAsync` read the same packets as `ReadPacket` and
   `Seek`, awaiting the stream instead of blocking a thread on it, and `IDemuxer` is now `IAsyncDisposable`. MP4 and QuickTime
   fetch each packet's exact range from their sample tables; every other container reads ahead by a window of

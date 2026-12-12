@@ -161,8 +161,9 @@ internal static class HevcTransform
             return;
         }
 
-        Span<int> inputs = stackalloc int[16];
-        Span<int> rows = stackalloc int[16];
+        HevcBuffer16<int> inputBuffer = default, rowBuffer = default;
+        Span<int> inputs = inputBuffer;
+        Span<int> rows = rowBuffer;
 
         // First stage: column x of the coefficients gives column x of the intermediate block, stored as scratch row x.
         ref int c0 = ref MemoryMarshal.GetArrayDataReference(coefficients);
@@ -393,9 +394,10 @@ internal static class HevcTransform
         int n = 1 << log2;
         int[] matrix = dst ? DstMatrix : Matrices[log2];
         int bdShift = 20 - bitDepth;
-        Span<int> sum = stackalloc int[32];
-        sum = sum[..n];
-        Span<int> scratch = stackalloc int[32 * 32];
+        HevcBuffer32<int> sumBuffer = default;
+        Span<int> sum = sumBuffer[..n];
+        HevcBuffer1024<int> scratchBuffer = default;
+        Span<int> scratch = scratchBuffer;
 
         // First stage: column x of the coefficients gives column x of the intermediate block, stored as scratch row x.
         for (int x = 0; x <= lastColumn; x++)
