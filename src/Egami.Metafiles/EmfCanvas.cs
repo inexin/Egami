@@ -35,6 +35,9 @@ public sealed partial class EmfCanvas : Canvas
     /// <summary>GDI coordinates are integers: they are written in sixteenths, with a world transform that scales them back, as GDI+ does.</summary>
     private const float Fixed = 16;
 
+    /// <summary>The default tolerance of <see cref="Path.Simplify"/>.</summary>
+    private const float SimplifyTolerance = 0.05f;
+
     private const uint BlackPen = 0x80000007, WhiteBrush = 0x80000000, NullPen = 0x80000008, NullBrush = 0x80000005;
 
     private readonly Stream _stream;
@@ -43,6 +46,15 @@ public sealed partial class EmfCanvas : Canvas
 
     /// <summary>Nonzero paths already made into contours that do not overlap, while the path lives.</summary>
     private static readonly ConditionalWeakTable<Path, Path> Simplified = new();
+
+    /// <summary>In <see cref="Simplified"/>, a path past the work budget of <see cref="PathOverlaps"/>.</summary>
+    private static readonly Path PastBudget = new PathBuilder().ToPath();
+
+    /// <summary>One of each contour of paths past the work budget that hold every contour several times.</summary>
+    private static readonly ConditionalWeakTable<Path, Path> Once = new();
+
+    /// <summary>What a warning calls a path past the work budget.</summary>
+    private const string TooTangled = "a path with too many overlapping parts";
     private readonly bool _plus, _gdi;
     private readonly List<EgamiDiagnostic> _warnings = [];
     private readonly HashSet<string> _warned = [];
@@ -418,7 +430,9 @@ public sealed partial class EmfCanvas : Canvas
             }
             else
             {
-                int id = _w.PlusObject(3, Egami.GdiPlus.GdiPlusData.WritePath(EvenOdd(path)));
+                // A clip cannot be an image: a path past the budget goes as it is, with its winding flag, which GDI+ reads.
+                TryEvenOdd(path, out Path clip);
+                int id = _w.PlusObject(3, Egami.GdiPlus.GdiPlusData.WritePath(clip));
                 _w.Plus(0x4033, (ushort)((mode << 8) | id), []);
             }
         }
@@ -443,7 +457,7 @@ public sealed partial class EmfCanvas : Canvas
 
                 _w.Gdi(75, b.Span); // EMR_EXTSELECTCLIPRGN
             }
-            else if (WriteGdiPath(path.IsEmpty ? Path.Rect(new RectF(0, 0, 0, 0)) : path, m))
+            else if (WriteGdiPath(path.IsEmpty ? Path.Rect(new RectF(0, 0, 0, 0)) : ForGdi(path), m))
             {
                 SetFillMode(path.FillRule);
                 _w.Gdi(67, _w.Data().I32(mode).Span); // EMR_SELECTCLIPPATH
@@ -457,26 +471,55 @@ public sealed partial class EmfCanvas : Canvas
     /// The path to give EMF+: a nonzero path that may overlap itself becomes contours that do not, which both fill rules fill
     /// alike. GDI+ reads a winding flag on EMF+ paths (0x2000, which <see cref="GdiPlus.GdiPlusData.WritePath"/> writes), but other
     /// readers, LibreOffice among them, fill every EMF+ path even-odd. A path drawn again, such as a symbol at many places, is
-    /// simplified once.
+    /// simplified once. False for a path with too many overlapping parts to resolve (<see cref="PathOverlaps"/>), which
+    /// <paramref name="result"/> then is.
     /// </summary>
-    private static Path EvenOdd(Path path)
+    private static bool TryEvenOdd(Path path, out Path result)
     {
+        result = path;
         if (path.FillRule == FillRule.EvenOdd || path.IsConvex)
         {
-            return path;
+            return true;
         }
 
-        return Simplified.GetValue(path, static p =>
+        Path resolved = Simplified.GetValue(path, static p =>
         {
             try
             {
-                return p.Simplify();
+                Path? simplified = PathOverlaps.Resolve(p, SimplifyTolerance, out Path once);
+                if (once != p)
+                {
+                    Once.AddOrUpdate(p, once);
+                }
+
+                return simplified ?? PastBudget;
             }
             catch (ArgumentException)
             {
                 return p;
             }
         });
+        if (resolved == PastBudget)
+        {
+            return false;
+        }
+
+        result = resolved;
+        return true;
+    }
+
+    /// <summary>
+    /// The path to give GDI for a fill or a clip: the path itself, but for one past the work budget whose contours are copies,
+    /// one of each, which GDI's winding fill mode fills alike.
+    /// </summary>
+    private Path ForGdi(Path path)
+    {
+        if (_plus)
+        {
+            return Once.TryGetValue(path, out Path? once) ? once : path; // found by TryEvenOdd, which the EMF+ part calls first
+        }
+
+        return path.FillRule == FillRule.EvenOdd || path.IsConvex || PathOverlaps.Fits(path) ? path : PathOverlaps.WithoutCopies(path);
     }
 
     private static bool Invertible(Matrix3x2 m)

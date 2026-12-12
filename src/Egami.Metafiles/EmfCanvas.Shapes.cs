@@ -145,9 +145,9 @@ public sealed partial class EmfCanvas
             }
 
             Touch(local, outset);
-            if (_plus)
+            if (_plus && !WritePlusShape(kind, path, rect, stroke, color, paint.Antialias, scale))
             {
-                WritePlusShape(kind, path, rect, stroke, color, paint.Antialias, scale);
+                Fallback(local, outset, Draw, TooTangled, gdi: false);
             }
 
             if (_gdi)
@@ -162,7 +162,7 @@ public sealed partial class EmfCanvas
         Path? fill;
         try
         {
-            fill = stroke is null ? Geometry() : stroke.IsHairline ? null : stroke.ToPath(Geometry(), MathF.Max(scale, 1e-3f), simplify: true);
+            fill = stroke is null ? Geometry() : stroke.IsHairline ? null : StrokeOutline(stroke, Geometry(), MathF.Max(scale, 1e-3f));
         }
         catch (ArgumentException)
         {
@@ -194,19 +194,26 @@ public sealed partial class EmfCanvas
         Touch(local, outset);
         if (_plus)
         {
-            SetPlusWorld(m);
-            SetSmooth(paint.Antialias);
-            SetInterpolation(plan.Interpolation);
-            int brush = _w.PlusObject(1, plan.Brush);
-            int shape = _w.PlusObject(3, GdiPlusData.WritePath(EvenOdd(fill)));
-            _w.Plus(0x4014, (ushort)shape, _w.Data().U32((uint)brush).Span); // FillPath with a brush object
+            if (TryEvenOdd(fill, out Path resolved))
+            {
+                SetPlusWorld(m);
+                SetSmooth(paint.Antialias);
+                SetInterpolation(plan.Interpolation);
+                int brush = _w.PlusObject(1, plan.Brush);
+                int shape = _w.PlusObject(3, GdiPlusData.WritePath(resolved));
+                _w.Plus(0x4014, (ushort)shape, _w.Data().U32((uint)brush).Span); // FillPath with a brush object
+            }
+            else
+            {
+                Fallback(local, outset, Draw, TooTangled, gdi: false);
+            }
         }
 
         if (_gdi)
         {
             if (plan.Gradient is GdiGradient gradient)
             {
-                WriteGdiGradient(fill, m, gradient);
+                WriteGdiGradient(ForGdi(fill), m, gradient);
             }
             else
             {
@@ -214,6 +221,13 @@ public sealed partial class EmfCanvas
                 Fallback(local, outset, Draw, reason ?? $"a {paint.GetType().Name}", plus: false);
             }
         }
+    }
+
+    /// <summary>A stroke's outline without overlaps, or with them when there are too many to resolve.</summary>
+    private static Path StrokeOutline(Stroke stroke, Path path, float scale)
+    {
+        Path outline = stroke.ToPath(path, scale);
+        return PathOverlaps.Resolve(outline, SimplifyTolerance / scale, out _) ?? outline;
     }
 
     /// <summary>Why a paint has no vector form in EMF (its blend mode or blur), or null when it may have one.</summary>
@@ -234,8 +248,15 @@ public sealed partial class EmfCanvas
 
     // ---- EMF+ ----
 
-    private void WritePlusShape(ShapeKind kind, Path? path, RectF rect, Stroke? stroke, Rgba8 color, bool antialias, float scale)
+    /// <summary>Writes a shape in one color. False, with nothing drawn, for a fill of a path past the work budget.</summary>
+    private bool WritePlusShape(ShapeKind kind, Path? path, RectF rect, Stroke? stroke, Rgba8 color, bool antialias, float scale)
     {
+        Path? filled = null;
+        if (stroke is null && kind == ShapeKind.Path && !TryEvenOdd(path!, out filled))
+        {
+            return false;
+        }
+
         SetPlusWorld(Matrix);
         SetSmooth(antialias);
         uint argb = Argb(color);
@@ -251,13 +272,13 @@ public sealed partial class EmfCanvas
                     break;
                 default:
                     {
-                        int id = _w.PlusObject(3, GdiPlusData.WritePath(EvenOdd(path!)));
+                        int id = _w.PlusObject(3, GdiPlusData.WritePath(filled!));
                         _w.Plus(0x4014, (ushort)(0x8000 | id), _w.Data().U32(argb).Span); // FillPath, the color in BrushId
                         break;
                     }
             }
 
-            return;
+            return true;
         }
 
         int pen = _w.PlusObject(2, PlusPen(stroke, argb, scale));
@@ -274,11 +295,12 @@ public sealed partial class EmfCanvas
                 _w.Plus(0x400F, (ushort)pen, b.F32(rect.X).F32(rect.Y).F32(rect.Width).F32(rect.Height).Span); // DrawEllipse
             }
 
-            return;
+            return true;
         }
 
         int shape = _w.PlusObject(3, GdiPlusData.WritePath(path ?? (kind == ShapeKind.Oval ? Path.Oval(rect) : Path.Rect(rect))));
         _w.Plus(0x4015, (ushort)shape, _w.Data().U32((uint)pen).Span); // DrawPath
+        return true;
     }
 
     /// <summary>
@@ -336,6 +358,11 @@ public sealed partial class EmfCanvas
     private void WriteGdiShape(Path path, Stroke? stroke, Rgba8 color, float scale)
     {
         Matrix3x2 m = Matrix;
+        if (stroke is null)
+        {
+            path = ForGdi(path);
+        }
+
         if (!WriteGdiPath(path, m))
         {
             return;

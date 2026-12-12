@@ -79,6 +79,13 @@ changes that break code come only in a new major version.
   is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
   wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
 
+## Egami.Metafiles 1.1.1 (unreleased)
+
+- `EmfCanvas` no longer stalls on a nonzero path with many overlapping parts, such as a glyph run drawn thousands of times at
+  one point. Repeated copies of its contours are dropped, groups of contours apart from each other are made overlap-free one
+  by one, and a path still past a budget of work is filled as an image in the EMF+ part and as vectors in the GDI part, with a
+  `Metafile.FallbackImage` warning. A clip past the budget is written as it is, with its winding flag.
+
 ## Egami.Heic 1.7.0 (unreleased)
 
 - HEVC decoding, for HEIC files and `HevcStreamDecoder`, is a little faster on one thread. Sample adaptive offset no longer
