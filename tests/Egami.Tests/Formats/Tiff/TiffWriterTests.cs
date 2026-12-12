@@ -168,7 +168,9 @@ public class TiffWriterTests
                 options = new() { Compression = compression, Reduce = bits == 1, Predictor = TiffPredictor.None, CompressionLevel = set };
             }
 
-            return Save(source, options);
+            using MemoryStream file = new();
+            source.Save(file, TiffFormat.Info, options);
+            return file.ToArray();
         }
 
         static List<byte[]> Strips(byte[] file)
@@ -190,7 +192,7 @@ public class TiffWriterTests
         for (int i = 0; i < raw.Count; i++)
         {
             byte[] buffer = new byte[DeflateCompressor.GetMaxCompressedLength(raw[i].Length, DeflateFormat.ZLib)];
-            Assert.Equal(buffer.AsSpan(0, compressor.Compress(raw[i], buffer)), written[i]);
+            Assert.Equal(buffer.AsSpan(0, compressor.Compress(raw[i], buffer)).ToArray(), written[i]);
             differs |= !buffer.AsSpan(0, other.Compress(raw[i], buffer)).SequenceEqual(written[i]);
         }
 

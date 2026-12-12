@@ -260,7 +260,7 @@ public sealed class EverydayCommandTests : IDisposable
         ToolRun list = _tool.Run("formats");
         Assert.Contains("PNG", list.Text, StringComparison.Ordinal);
         ToolRun png = _tool.Run("formats", "png");
-        Assert.Contains("png.compression-level <int>  default 5", png.Text, StringComparison.Ordinal);
+        Assert.Contains("png.compression-level <int>  default 6", png.Text, StringComparison.Ordinal);
         Assert.Contains("png.palette.max-colors", png.Text, StringComparison.Ordinal);
         ToolRun json = _tool.Run("formats", "jpg", "--json");
         using JsonDocument document = JsonDocument.Parse(json.Text);
