@@ -206,7 +206,7 @@ public sealed partial class EmfCanvas
     /// on what is beneath it (a blend mode other than source-over, a backdrop filter) is drawn over everything drawn before it,
     /// replayed, and the image replaces those pixels (EMF+ CompositingModeSourceCopy).
     /// </summary>
-    private void Fallback(RectF? localBounds, float outset, Action<Canvas> draw, string what, bool plus = true, bool backdrop = false)
+    private void Fallback(RectF? localBounds, float outset, Action<Canvas> draw, string what, bool plus = true, bool backdrop = false, bool gdi = true)
     {
         if (!plus && !_gdi)
         {
@@ -263,7 +263,7 @@ public sealed partial class EmfCanvas
 
         using (image.Image)
         {
-            WriteImage(image.Image, image.DeviceBounds, plus && _plus, backdrop);
+            WriteImage(image.Image, image.DeviceBounds, plus && _plus, gdi && _gdi, backdrop);
         }
 
         // A warning when a reader of the file gets the image: always but when only the GDI copy of an exact EMF+ drawing is one.
@@ -276,7 +276,7 @@ public sealed partial class EmfCanvas
     /// <summary>
     /// Writes an image at a device rectangle: an EMF+ image object (PNG) drawn by DrawImage, and a GDI AlphaBlend of a 32-bit DIB.
     /// </summary>
-    private void WriteImage(Raster<RgbaF32> image, RectF device, bool plus, bool replace = false)
+    private void WriteImage(Raster<RgbaF32> image, RectF device, bool plus, bool gdi, bool replace = false)
     {
         using Raster<Rgba8> rgba = image.As<Rgba8>();
         if (plus)
@@ -298,7 +298,7 @@ public sealed partial class EmfCanvas
             }
         }
 
-        if (_gdi)
+        if (gdi)
         {
             WriteAlphaBlend(rgba, new RectF(0, 0, rgba.Width, rgba.Height), device, Matrix3x2.Identity, 1);
         }

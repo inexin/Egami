@@ -111,6 +111,11 @@ as an image at `FallbackScale` times the resolution and placed in the file, with
 `Warnings` for each kind. A call that blends with what is beneath it (a blend mode, a backdrop filter) is drawn over
 everything drawn before it, and its image replaces those pixels.
 
+EMF+ readers may fill every path even-odd, so a nonzero path that overlaps itself is written as contours that do not. A path
+with very many parts on one another, such as thousands of shapes in one small area, is too much work to take apart: its
+EMF+ fill is an image, with the same warning, while the GDI copy keeps it as vectors. A clip like that is written as it is,
+which GDI+ and Egami clip correctly and a reader that fills even-odd does not.
+
 Images are written as EMF+ images drawn with their source rectangle and sampling, and in the GDI copy as `AlphaBlend`
 bitmaps of the pixels they use. A PNG, or a baseline or progressive JPEG, drawn as an `EncodedImage` keeps its bytes as they
 are; other images are written as PNG. A paint's opacity is baked into the image. GDI cannot turn or mirror a bitmap, so a
