@@ -89,6 +89,7 @@ public sealed partial class EmfCanvas
     /// <inheritdoc/>
     protected override void OnDrawImageMask(Raster mask, RectF destination, Paint paint, SamplingOptions sampling)
     {
+        NoteBlur(paint);
         if (Recording())
         {
             _recorder!.DrawImageMask(mask, destination, paint, sampling);
@@ -104,6 +105,7 @@ public sealed partial class EmfCanvas
     /// <inheritdoc/>
     protected override void OnDrawMesh(Mesh mesh, Paint paint, BlendMode colorBlend, ReadOnlySpan<GradientStop> valueStops)
     {
+        NoteBlur(paint);
         GradientStop[] stops = valueStops.ToArray();
         if (Recording())
         {
@@ -245,7 +247,7 @@ public sealed partial class EmfCanvas
             image = RasterizeFallback(
                 !backdrop ? call : c =>
                 {
-                    PlayHistory(c, before);
+                    DrawBackdrop(c, before);
                     call(c);
                 },
                 Options.FallbackScale);

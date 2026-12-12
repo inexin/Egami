@@ -3,6 +3,13 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Egami.Metafiles 1.1.1 (unreleased)
+
+- `EmfCanvas` is much faster with many calls that blend with what is beneath them, such as shapes with the Multiply blend mode:
+  from the second one on, what was drawn before them is kept as pixels instead of being drawn again for each. This takes up
+  to 256 MiB for a picture of 16 million pixels at `FallbackScale`; larger pictures, and ones with mask blurs at a scale
+  other than 1, are written as before.
+
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
 - Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.

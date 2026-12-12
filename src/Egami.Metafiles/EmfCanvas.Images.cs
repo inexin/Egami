@@ -20,6 +20,7 @@ public sealed partial class EmfCanvas
     /// <inheritdoc/>
     protected override void OnDrawImage(Raster image, RectF source, RectF destination, SamplingOptions sampling, Paint? paint)
     {
+        NoteBlur(paint);
         if (Recording())
         {
             _recorder!.DrawImage(image, source, destination, sampling, paint);
@@ -34,6 +35,7 @@ public sealed partial class EmfCanvas
     /// <inheritdoc/>
     protected override void OnDrawEncodedImage(EncodedImage image, RectF source, RectF destination, SamplingOptions sampling, Paint? paint)
     {
+        NoteBlur(paint);
         if (Recording())
         {
             _recorder!.DrawImage(image, source, destination, sampling, paint);
@@ -93,6 +95,7 @@ public sealed partial class EmfCanvas
             emfPlusSource = new RectF(emfPlusSource.X + ((clipped.X - source.X) * px), emfPlusSource.Y + ((clipped.Y - source.Y) * py), clipped.Width * px, clipped.Height * py);
         }
 
+        NoteBlur(paint);
         SamplingOptions how = sampling ?? new SamplingOptions();
         if (Recording())
         {

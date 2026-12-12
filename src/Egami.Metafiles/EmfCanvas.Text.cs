@@ -20,6 +20,7 @@ public sealed partial class EmfCanvas
     /// <inheritdoc/>
     protected override void OnDrawGlyphRun(GlyphRun run, Vector2 origin, Paint paint)
     {
+        NoteBlur(paint);
         if (Options.Text != EmfText.Glyphs || _recorder is not null || _quiet > 0)
         {
             base.OnDrawGlyphRun(run, origin, paint);
