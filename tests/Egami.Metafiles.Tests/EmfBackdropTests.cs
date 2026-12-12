@@ -28,7 +28,8 @@ public class EmfBackdropTests(ITestOutputHelper output)
     public void TheKeptBackdropDrawsWhatAReplayDraws(string scene, MetafileKind kind, float scale)
     {
         EmfWriteOptions options = new() { Kind = kind, FallbackScale = scale };
-        byte[] replayed = Write(Scene(scene), options, limit: 0), kept = Write(Scene(scene), options);
+        byte[] replayed = Write(Scene(scene), options, limit: 0);
+        byte[] kept = Write(Scene(scene), options, before: 0, inspect: c => Assert.Equal(scene != "blur" || scale == 1, c.KeepsBackdrop));
         foreach (int zoom in (int[])[1, 2])
         {
             using Raster<Rgba8> a = EmfCanvasTests.Play(replayed, w: W * zoom, h: H * zoom), b = EmfCanvasTests.Play(kept, w: W * zoom, h: H * zoom);
@@ -40,6 +41,29 @@ public class EmfBackdropTests(ITestOutputHelper output)
         }
 
         Assert.Equal(Images(replayed), Images(kept));
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(20, false)]
+    [InlineData(200, true)]
+    public void TheBackdropIsKeptOnlyWhenReplayingCostsMore(int calls, bool keeps)
+        => Write(Multiplied(calls), new(), inspect: c => Assert.Equal(keeps, c.KeepsBackdrop));
+
+    [Fact]
+    public void TwoBlendedCallsOnALargePictureKeepNoBackdrop()
+    {
+        // 1,900 by 1,900 at the default scale of 2 is 14 million pixels, within the limit.
+        using MemoryStream stream = new();
+        using EmfCanvas c = new(stream, 1900, 1900);
+        for (int i = 0; i < 3000; i++)
+        {
+            c.FillRect(new RectF(i % 100, i / 100, 2, 2), new Rgba8(10, 20, 30, 255));
+        }
+
+        c.FillRect(new RectF(500, 300, 40, 30), Blend(200, 180, 90));
+        c.FillRect(new RectF(520, 310, 40, 30), Blend(90, 180, 200));
+        Assert.False(c.KeepsBackdrop);
     }
 
     [Fact]
@@ -72,15 +96,14 @@ public class EmfBackdropTests(ITestOutputHelper output)
     {
         // 4,000 by 3,000 at the default scale of 2 is 48 million pixels.
         using MemoryStream stream = new();
-        long before = GC.GetAllocatedBytesForCurrentThread();
         using (EmfCanvas c = new(stream, 4000, 3000))
         {
+            c.ReplaysBeforeBackdrop = 0;
             c.FillRect(new RectF(500, 300, 400, 300), Blend(200, 180, 90));
             c.FillRect(new RectF(700, 400, 400, 300), Blend(90, 180, 200));
+            Assert.False(c.KeepsBackdrop);
         }
 
-        // The kept raster alone would be 768 million bytes.
-        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 200_000_000);
         using Raster<Rgba8> played = EmfCanvasTests.Play(stream.ToArray(), w: 400, h: 300);
         Assert.NotEqual(default, played.Row(50)[80]);
     }
@@ -104,13 +127,15 @@ public class EmfBackdropTests(ITestOutputHelper output)
         return count;
     }
 
-    private static byte[] Write(Action<Canvas> draw, EmfWriteOptions options, long? limit = null)
+    private static byte[] Write(Action<Canvas> draw, EmfWriteOptions options, long? limit = null, long? before = null, Action<EmfCanvas>? inspect = null)
     {
         using MemoryStream stream = new();
         using (EmfCanvas c = new(stream, W, H, options))
         {
             c.MaxBackdropPixels = limit ?? c.MaxBackdropPixels;
+            c.ReplaysBeforeBackdrop = before;
             draw(c);
+            inspect?.Invoke(c);
         }
 
         return stream.ToArray();

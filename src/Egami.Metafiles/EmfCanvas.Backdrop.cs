@@ -16,12 +16,12 @@ public sealed partial class EmfCanvas
     /// </summary>
     private readonly List<Action<Canvas, Matrix3x2>> _history = [];
 
-    // From the second call that blends on, the history is drawn once onto a raster of the whole picture, kept for the calls that
-    // follow: the first _backdropApplied calls remembered are on it.
+    // Once replaying has cost enough, the history is drawn once onto a raster of the whole picture, kept for the calls that blend
+    // after that: the first _backdropApplied calls remembered are on it.
     private Raster<RgbaF32>? _backdrop;
     private RasterCanvas<RgbaF32>? _backdropCanvas;
     private int _backdropApplied;
-    private int _backdropCalls;
+    private long _replayed;
     private bool _blurs;
 
     /// <summary>
@@ -29,6 +29,20 @@ public sealed partial class EmfCanvas
     /// (16 bytes a pixel). A larger picture replays its history for every call that blends.
     /// </summary>
     internal long MaxBackdropPixels { get; set; } = 1 << 24;
+
+    /// <summary>
+    /// Gets or sets how many remembered calls are replayed, summed over the calls that blend, before the backdrop raster is made;
+    /// <see langword="null"/> takes 2,000, or a 128th of the raster's pixels if that is more.
+    /// </summary>
+    /// <remarks>
+    /// A replayed small shape costs about 0.8 microseconds and 600 bytes of garbage; the raster costs 16 bytes a pixel and, at
+    /// 14 million pixels, about 55 milliseconds to make. So a picture with a few calls that blend replays them, allocating what it
+    /// would without the raster, and one with hundreds keeps it.
+    /// </remarks>
+    internal long? ReplaysBeforeBackdrop { get; set; }
+
+    /// <summary>Gets a value indicating whether a backdrop raster is kept now.</summary>
+    internal bool KeepsBackdrop => _backdrop is not null;
 
     /// <summary>Remembers a call made under the current transform.</summary>
     private void Remember(Action<Canvas> draw)
@@ -73,8 +87,7 @@ public sealed partial class EmfCanvas
         float scale = Options.FallbackScale;
         double width = Math.Ceiling((double)(Width * scale)), height = Math.Ceiling((double)(Height * scale));
 
-        // The first call that blends replays: a picture with only one needs no raster of the whole of it.
-        if (_backdropCalls++ == 0 || (_blurs && scale != 1) || !(width * height <= MaxBackdropPixels))
+        if ((_blurs && scale != 1) || !(width * height <= MaxBackdropPixels))
         {
             ReleaseBackdrop();
             return null;
@@ -82,6 +95,12 @@ public sealed partial class EmfCanvas
 
         if (_backdrop is null)
         {
+            if (_replayed < (ReplaysBeforeBackdrop ?? Math.Max(2000, (long)(width * height) / 128)))
+            {
+                _replayed += count;
+                return null;
+            }
+
             _backdrop = Raster.Create<RgbaF32>((int)width, (int)height);
             _backdropCanvas = new RasterCanvas<RgbaF32>(_backdrop);
             _backdropApplied = 0;

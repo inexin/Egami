@@ -6,7 +6,7 @@ changes that break code come only in a new major version.
 ## Egami.Metafiles 1.1.1 (unreleased)
 
 - `EmfCanvas` is much faster with many calls that blend with what is beneath them, such as shapes with the Multiply blend mode:
-  from the second one on, what was drawn before them is kept as pixels instead of being drawn again for each. This takes up
+  once drawing what came before again for each has cost enough, it is kept as pixels instead. This takes up
   to 256 MiB for a picture of 16 million pixels at `FallbackScale`; larger pictures, and ones with mask blurs at a scale
   other than 1, are written as before.
 
