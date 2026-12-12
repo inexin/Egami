@@ -1,0 +1,81 @@
+using Egami.Formats;
+
+namespace Egami.Metadata;
+
+/// <summary>The kinds of metadata a lossless edit can change.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/MetadataEditing.cs" region="options"/>
+/// </example>
+[Flags]
+public enum MetadataBlocks
+{
+    /// <summary>Nothing.</summary>
+    None = 0,
+
+    /// <summary><see cref="RasterMetadata.Exif"/>.</summary>
+    Exif = 1,
+
+    /// <summary><see cref="RasterMetadata.Xmp"/>.</summary>
+    Xmp = 2,
+
+    /// <summary><see cref="RasterMetadata.Iptc"/>.</summary>
+    Iptc = 4,
+
+    /// <summary><see cref="RasterMetadata.IccProfile"/>.</summary>
+    Icc = 8,
+
+    /// <summary><see cref="RasterMetadata.Text"/>: comments and text chunks.</summary>
+    Text = 16,
+
+    /// <summary><see cref="RasterMetadata.Resolution"/>, wherever the format keeps it.</summary>
+    Resolution = 32,
+
+    /// <summary>All of them.</summary>
+    All = Exif | Xmp | Iptc | Icc | Text | Resolution,
+}
+
+/// <summary>How <see cref="Raster.EditMetadata(string, Action{RasterMetadata}, MetadataEditOptions?, EgamiContext?)"/> edits a file.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/MetadataEditing.cs" region="options"/>
+/// </example>
+public sealed record MetadataEditOptions
+{
+    /// <summary>Gets the blocks that may change; the others keep their bytes whatever the edit does. Defaults to <see cref="MetadataBlocks.All"/>.</summary>
+    public MetadataBlocks Blocks { get; init; } = MetadataBlocks.All;
+
+    /// <summary>Gets whether the EXIF thumbnail is kept. Defaults to <see langword="true"/>.</summary>
+    public bool KeepExifThumbnail { get; init; } = true;
+
+    /// <summary>Gets how a damaged file is handled. Defaults to <see cref="RecoveryMode.Lenient"/>.</summary>
+    public RecoveryMode Recovery { get; init; } = RecoveryMode.Lenient;
+}
+
+/// <summary>What a lossless metadata edit did.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/MetadataEditing.cs" region="result"/>
+/// </example>
+public sealed class MetadataEditResult
+{
+    internal MetadataEditResult(MetadataBlocks changed, long before, long after, IReadOnlyList<EgamiDiagnostic> warnings)
+    {
+        ChangedBlocks = changed;
+        BytesBefore = before;
+        BytesAfter = after;
+        Warnings = warnings;
+    }
+
+    /// <summary>Gets the blocks that were rewritten or removed. <see cref="MetadataBlocks.None"/> means nothing changed.</summary>
+    public MetadataBlocks ChangedBlocks { get; }
+
+    /// <summary>Gets the source file's size in bytes.</summary>
+    public long BytesBefore { get; }
+
+    /// <summary>Gets the written file's size in bytes.</summary>
+    public long BytesAfter { get; }
+
+    /// <summary>
+    /// Gets what the caller should know: damage found in the source, values the format could not hold, and data that no longer
+    /// matches the file, such as Content Credentials.
+    /// </summary>
+    public IReadOnlyList<EgamiDiagnostic> Warnings { get; }
+}

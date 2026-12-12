@@ -10,7 +10,7 @@ namespace Egami.Formats.Gif;
 /// Reads GIF87a and GIF89a files, written from the GIF89a specification. Frames are LZW-decoded into a pooled index buffer and
 /// drawn onto a shared <see cref="AnimationCanvas{TCanvas}"/>, which every kept frame is copied out of at full size.
 /// </summary>
-internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader
+internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader
 {
     internal static readonly GifReader Instance = new();
 
@@ -67,6 +67,20 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
     public Raster Read(EgamiInput input, ReaderOptions options)
     {
         return Read<Rgba8>(input, options);
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        Decoding<Rgba8> state = new(input, options, probe: true);
+        try
+        {
+            state.Run();
+            return state.Metadata;
+        }
+        finally
+        {
+            state.Dispose();
+        }
     }
 
     /// <summary>One read of a file: the block walk, and for a full read the frames decoded so far.</summary>

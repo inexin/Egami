@@ -108,7 +108,7 @@ public abstract class FormatDetails
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/AnimationAndMetadata.cs" region="metadata"/>
 /// </example>
-public sealed class RasterMetadata
+public sealed partial class RasterMetadata
 {
     private ParsedProfile? _parsed;
     private IptcData? _iptc;

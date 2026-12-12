@@ -1,3 +1,4 @@
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Formats.Extended;
@@ -6,11 +7,17 @@ namespace Egami.Formats.Extended;
 /// A reader of a format in this package: <see cref="Open"/> reads the header and returns the open image, and the whole-image
 /// reads read every row of it, so a load and a streaming decode take the same path.
 /// </summary>
-internal abstract class ExtendedReader : IFormatReader, IRowFormatReader
+internal abstract class ExtendedReader : IFormatReader, IRowFormatReader, IMetadataReader
 {
     public abstract RasterInfo ReadInfo(EgamiInput input, ReaderOptions options);
 
     public abstract RowReader Open(EgamiInput input, ReaderOptions options);
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        using RowReader rows = Open(input, options);
+        return rows.Metadata;
+    }
 
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>

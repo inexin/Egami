@@ -16,7 +16,7 @@ namespace Egami.Formats.Ico;
 /// only pixel code here is the AND mask, which marks transparent pixels: it applies to entries below 32 bits, and to 32-bit
 /// entries whose alpha is 0 everywhere (old writers left it so), as Windows does.
 /// </summary>
-internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageReader
+internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly IcoReader Icon = new(IcoDirectory.IconType);
     internal static readonly IcoReader Cursor = new(IcoDirectory.CursorType);
@@ -29,6 +29,44 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
     }
 
     private FormatInfo Format => _type == IcoDirectory.IconType ? IcoFormat.Info : CurFormat.Info;
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return Run(input, options, (directory, data) =>
+        {
+            IcoDirectory.Entry entry = directory.Candidates(options)[0];
+            RasterMetadata metadata = entry.Encoding == IcoEntryEncoding.Png
+                ? WithInput(input, data.Slice(entry.Offset, entry.Size), sub => PngReader.Instance.ReadMetadata(sub, Inner(options)))
+                : BmpMetadata(data.Span.Slice(entry.Offset, entry.Size));
+            metadata.FormatDetails = new IcoDetails
+            {
+                Index = entry.Index,
+                Encoding = entry.Encoding,
+                BitsPerPixel = entry.Bits,
+                Hotspot = entry.Hotspot,
+                Entries = [.. directory.Entries.Select(e => e.Public)],
+            };
+            metadata.WarningList.Prepend(directory.Warnings);
+            return metadata;
+        });
+    }
+
+    /// <summary>The resolution in a BMP entry's header.</summary>
+    private static RasterMetadata BmpMetadata(ReadOnlySpan<byte> entry)
+    {
+        RasterMetadata metadata = new();
+        if (entry.Length >= 32)
+        {
+            int xppm = BinaryPrimitives.ReadInt32LittleEndian(entry[24..]);
+            int yppm = BinaryPrimitives.ReadInt32LittleEndian(entry[28..]);
+            if (xppm > 0 && yppm > 0)
+            {
+                metadata.Resolution = new Resolution(xppm, yppm, ResolutionUnit.PerMeter);
+            }
+        }
+
+        return metadata;
+    }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {

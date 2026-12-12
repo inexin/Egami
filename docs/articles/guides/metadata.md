@@ -18,6 +18,9 @@ operation makes it wrong, and is written back by every format that can carry it.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/AnimationAndMetadata.cs#metadata)]
 
+To change a file's metadata without decoding and re-encoding its pixels, see
+[Editing metadata without re-encoding](metadata-editing.md).
+
 ## EXIF
 
 [!code-csharp[](../../../tests/Egami.DocSamples/AnimationAndMetadata.cs#exif)]

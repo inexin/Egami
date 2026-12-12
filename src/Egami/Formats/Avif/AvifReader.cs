@@ -16,7 +16,7 @@ namespace Egami.Formats.Avif;
 /// question 9). Rows are converted as they are read, after the in-loop filters; a Region decodes only the grid cells it touches
 /// (design question 11). Image sequences are read here.
 /// </summary>
-internal sealed partial class AvifReader : IFormatReader, IYuvFormatReader, IRowSourceReader
+internal sealed partial class AvifReader : IFormatReader, IYuvFormatReader, IRowSourceReader, IMetadataReader
 {
     internal static readonly AvifReader Instance = new();
 
@@ -29,10 +29,14 @@ internal sealed partial class AvifReader : IFormatReader, IYuvFormatReader, IRow
         Describe = (file, codec, metadata) =>
         {
             AvifDetails details = AvifDetails.From((AvifFile)file);
-            details.FilmGrain = ((AvifCodec)codec).FilmGrain;
-            details.GrainApplied = ((AvifCodec)codec).AppliesGrain;
-            details.Lossless = ((AvifCodec)codec).Lossless;
-            details.Layers = ((AvifCodec)codec).Layers;
+            if (codec is AvifCodec av1)
+            {
+                details.FilmGrain = av1.FilmGrain;
+                details.GrainApplied = av1.AppliesGrain;
+                details.Lossless = av1.Lossless;
+                details.Layers = av1.Layers;
+            }
+
             metadata.FormatDetails = details;
         },
     };
@@ -46,6 +50,15 @@ internal sealed partial class AvifReader : IFormatReader, IYuvFormatReader, IRow
         }
 
         return Still.Info(AvifFile.Open(heif, SampleTransforms(options)), input, options);
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        HeifFile heif = HeifFile.Read(input);
+
+        return AvifSequence.Find(heif) is AvifSequence sequence
+            ? SequenceMetadata(sequence, (AvifCodec)Codec(options))
+            : Still.ReadMetadata(input, AvifFile.Open(heif, SampleTransforms(options)));
     }
 
     public Raster Read(EgamiInput input, ReaderOptions options)

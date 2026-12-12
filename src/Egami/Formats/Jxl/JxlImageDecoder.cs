@@ -911,8 +911,16 @@ internal static class JxlImageDecoder
         }
     }
 
+    /// <summary>The metadata a load gives, from the headers and boxes alone.</summary>
+    internal static RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        JxlFile file = JxlFile.Read(input, allBoxes: true);
+        file.Output = JxlOutput.For(file, options is JxlReaderOptions { LinearOutput: true }, input.Context);
+        return Metadata(input, file);
+    }
+
     /// <summary>Gets the raster metadata: ICC, Exif, XMP, orientation and the container's warnings.</summary>
-    private static RasterMetadata Metadata(EgamiInput input, JxlFile file)
+    internal static RasterMetadata Metadata(EgamiInput input, JxlFile file)
     {
         JxlImageHeader h = file.Header;
         RasterMetadata metadata = new()

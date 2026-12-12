@@ -10,9 +10,19 @@ namespace Egami.Formats.Jpeg2000;
 /// Reads JPEG 2000, written from ITU-T T.800 (Part 1), T.801's JPX boxes and the PDF specification's JPXDecode filter, and
 /// checked against OpenJPEG's decodes and the ISO/IEC 15444-4 conformance codestreams.
 /// </summary>
-internal sealed partial class Jpeg2000Reader : IFormatReader
+internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
 {
     internal static readonly Jpeg2000Reader Instance = new();
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return Run(input, options, headerOnly: true, (file, stream) =>
+        {
+            RasterMetadata metadata = new();
+            Describe(metadata, file, stream, options);
+            return metadata;
+        });
+    }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {

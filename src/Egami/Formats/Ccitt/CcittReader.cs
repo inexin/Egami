@@ -13,12 +13,14 @@ namespace Egami.Formats.Ccitt;
 /// white 255. With <see cref="CcittFaxParameters.Rows"/> given, Probe reads no data and rows stream one at a time; with Rows 0
 /// the rows are counted first.
 /// </summary>
-internal sealed class CcittReader : IFormatReader, IRowSourceReader
+internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataReader
 {
     internal static readonly CcittReader Instance = new();
 
     /// <summary>Each byte of packed bits as the eight gray bytes it expands to, little-endian: a 1 bit (black) to 0, a 0 bit to 255.</summary>
     private static readonly ulong[] GrayBytes = BuildGrayBytes();
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options) => new();
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {

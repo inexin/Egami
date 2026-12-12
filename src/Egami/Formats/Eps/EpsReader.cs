@@ -13,7 +13,7 @@ namespace Egami.Formats.Eps;
 /// reader, its metafile preview through whatever format the context has registered for metafiles, or the EPSI hex bitmap, decoded
 /// here. PostScript is never run.
 /// </summary>
-internal sealed partial class EpsReader : IFormatReader
+internal sealed partial class EpsReader : IFormatReader, IMetadataReader
 {
     internal static readonly EpsReader Instance = new();
 
@@ -25,6 +25,17 @@ internal sealed partial class EpsReader : IFormatReader
 
     private EpsReader()
     {
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return Run(input, options, file =>
+        {
+            RasterMetadata metadata = new();
+            Describe(metadata, file, Choose(input, file, photoshop: true, out _), options, input.Limits.MaxMetadataBytes);
+            metadata.WarningList.Prepend(file.WarningList);
+            return metadata;
+        });
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)

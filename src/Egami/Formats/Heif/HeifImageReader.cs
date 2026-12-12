@@ -21,7 +21,7 @@ namespace Egami.Formats.Heif;
 internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagnosticIds ids, Func<ReaderOptions, IHeifCodec> createCodec)
 {
     /// <summary>Gets or sets what adds the format's own details to the metadata after decoding.</summary>
-    internal Action<HeifImage, IHeifCodec, RasterMetadata>? Describe { get; init; }
+    internal Action<HeifImage, IHeifCodec?, RasterMetadata>? Describe { get; init; }
 
     /// <summary>
     /// Gets or sets what converts planes (color, alpha, whether premultiplied, code points) to RGB; libavif's conversion
@@ -66,6 +66,14 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             Access = RasterAccess.Streamed,
             WorkingBytes = WorkingBytes(file),
         };
+    }
+
+    /// <summary>Gets a still image's metadata without decoding it: what a load gives, the gain map aside.</summary>
+    internal RasterMetadata ReadMetadata(EgamiInput input, HeifImage file)
+    {
+        RasterMetadata metadata = Metadata(file, null, input, file.CodePoints);
+        metadata.CodePoints = RasterCodePoints(file.CodePoints, metadata.IccProfile);
+        return metadata;
     }
 
     /// <summary>Reads the still image into its natural pixel type.</summary>
@@ -936,7 +944,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     }
 
     /// <summary>Gathers the metadata: ICC, code points, HDR, Exif, XMP, the orientation, the details, and the container's warnings.</summary>
-    private RasterMetadata Metadata(HeifImage file, IHeifCodec codec, EgamiInput input, ColorCodePoints points)
+    private RasterMetadata Metadata(HeifImage file, IHeifCodec? codec, EgamiInput input, ColorCodePoints points)
     {
         RasterMetadata metadata = new() { FormatName = format().Name };
         metadata.IccProfile = file.Icc;

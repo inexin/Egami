@@ -41,6 +41,25 @@ internal static class Pfm
         };
     }
 
+    internal static RasterMetadata ReadMetadata(EgamiInput input)
+    {
+        RasterMetadata metadata = new();
+        Describe(metadata, ReadHeader(input));
+        return metadata;
+    }
+
+    private static void Describe(RasterMetadata metadata, Header header)
+    {
+        metadata.FormatDetails = new PnmDetails
+        {
+            Kind = PnmKind.FloatMap,
+            Scale = Math.Abs(header.Scale),
+            LittleEndian = header.Scale < 0,
+            TupleType = header.Color ? "RGB" : "GRAYSCALE",
+        };
+        metadata.ColorSpace = ColorSpaceHint.Linear;
+    }
+
     internal static Raster Read(EgamiInput input, ReaderOptions options)
     {
         Header header = ReadHeader(input);
@@ -144,14 +163,7 @@ internal static class Pfm
         Raster<TPixel> raster = input.CreateRaster<TPixel>(header.Width, header.Height);
         try
         {
-            raster.Metadata.FormatDetails = new PnmDetails
-            {
-                Kind = PnmKind.FloatMap,
-                Scale = Math.Abs(header.Scale),
-                LittleEndian = header.Scale < 0,
-                TupleType = header.Color ? "RGB" : "GRAYSCALE",
-            };
-            raster.Metadata.ColorSpace = ColorSpaceHint.Linear;
+            Describe(raster.Metadata, header);
             Decode(input, header, raster, options.Recovery == RecoveryMode.Strict);
             return raster;
         }

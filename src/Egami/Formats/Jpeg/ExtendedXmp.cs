@@ -1,0 +1,122 @@
+using System.Security.Cryptography;
+using System.Text;
+
+using Egami.Metadata;
+
+namespace Egami.Formats.Jpeg;
+
+/// <summary>
+/// Splits an XMP packet too big for one JPEG APP1 segment into the standard and extended portions of the XMP specification,
+/// part 3, section 1.1.3.
+/// </summary>
+internal static class ExtendedXmp
+{
+    internal const string NoteNamespace = "http://ns.adobe.com/xmp/note/";
+    internal const string LinkName = "HasExtendedXMP";
+
+    /// <summary>The longest standard packet one APP1 segment holds.</summary>
+    internal const int MaxStandard = 65502;
+
+    /// <summary>
+    /// Returns the packet to write in the standard segment and, when <paramref name="packet"/> is too big for it, the extended
+    /// serialization to write behind it (else empty) with its GUID.
+    /// </summary>
+    internal static (ReadOnlyMemory<byte> Standard, ReadOnlyMemory<byte> Extended, string Guid) Split(ReadOnlyMemory<byte> packet)
+    {
+        if (packet.Length <= MaxStandard)
+        {
+            return (packet, default, string.Empty);
+        }
+
+        XmpData main = XmpData.Parse(packet.Span);
+        if (main.IsDamaged)
+        {
+            throw new InvalidOperationException(
+                $"The XMP packet is {packet.Length:N0} bytes, more than a JPEG segment holds, and cannot be split because it is not readable XMP.");
+        }
+
+        // Without whitespace and padding it may fit whole.
+        byte[] compact = XmpWriter.Write(main, compact: true);
+        if (compact.Length <= MaxStandard)
+        {
+            return (compact, default, string.Empty);
+        }
+
+        XmpData extended = new();
+        foreach ((string ns, string prefix) in main.Prefixes)
+        {
+            extended.Prefixes[ns] = prefix;
+        }
+
+        // The XMP form of a thumbnail is large and JPEG has its own, so the specification drops it first.
+        main.Fields.RemoveAll(f => f.Name == new XmpName(XmpNamespaces.XmpBasic, "Thumbnails"));
+        main.Set(new XmpName(NoteNamespace, LinkName), new string('0', 32));
+        int length = XmpWriter.Write(main, compact: true).Length;
+
+        // Then Camera Raw settings, the edit history, and whatever else is largest.
+        Move(main, extended, f => f.Name.Namespace == XmpNamespaces.CameraRaw, ref length);
+        if (length > MaxStandard)
+        {
+            Move(main, extended, f => f.Name == new XmpName(XmpNamespaces.Photoshop, "History"), ref length);
+        }
+
+        if (length > MaxStandard)
+        {
+            int empty = XmpWriter.Write(new XmpData(), compact: true).Length;
+            List<(XmpField Field, int Size)> sized = [];
+            foreach (XmpField field in main.Fields)
+            {
+                if (field.Name.Namespace != NoteNamespace)
+                {
+                    XmpData single = new();
+                    single.AddParsed(field.Name, XmpValues.Copy(field.Value), field.Qualifiers);
+                    sized.Add((field, XmpWriter.Write(single, compact: true).Length - empty));
+                }
+            }
+
+            int estimate = length;
+            foreach ((XmpField field, int size) in sized.OrderByDescending(s => s.Size))
+            {
+                main.Fields.Remove(field);
+                extended.AddParsed(field.Name, field.Value, field.Qualifiers);
+                estimate -= size;
+
+                // Sizes are estimates, so the packet is written again once they say it fits.
+                if (estimate <= MaxStandard && (estimate = XmpWriter.Write(main, compact: true).Length) <= MaxStandard)
+                {
+                    break;
+                }
+            }
+        }
+
+        byte[] rest = XmpWriter.Write(extended, compact: true, wrapper: false);
+#pragma warning disable CA5351 // The XMP specification names MD5 for this identifier; it is not used for security.
+        string guid = Convert.ToHexString(MD5.HashData(rest));
+#pragma warning restore CA5351
+        main.Set(new XmpName(NoteNamespace, LinkName), guid);
+        byte[] standard = XmpWriter.Write(main, compact: true);
+        return standard.Length <= MaxStandard
+            ? (standard, rest, guid)
+            : throw new InvalidOperationException("The XMP packet cannot be split into JPEG segments.");
+    }
+
+    /// <summary>Returns whether a packet's bytes hold <paramref name="text"/>.</summary>
+    internal static bool Contains(ReadOnlySpan<byte> packet, string text) => packet.IndexOf(Encoding.UTF8.GetBytes(text)) >= 0;
+
+    private static void Move(XmpData from, XmpData to, Predicate<XmpField> which, ref int length)
+    {
+        List<XmpField> moved = from.Fields.FindAll(which);
+        if (moved.Count == 0)
+        {
+            return;
+        }
+
+        foreach (XmpField field in moved)
+        {
+            to.AddParsed(field.Name, field.Value, field.Qualifiers);
+        }
+
+        from.Fields.RemoveAll(which);
+        length = XmpWriter.Write(from, compact: true).Length;
+    }
+}

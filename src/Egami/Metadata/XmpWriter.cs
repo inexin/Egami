@@ -14,7 +14,7 @@ internal static class XmpWriter
     private const string PacketId = "W5M0MpCehiHzreSzNTczkc9d";
     private const int PaddingLines = 20;
 
-    public static byte[] Write(XmpData data)
+    public static byte[] Write(XmpData data, bool compact = false, bool wrapper = true)
     {
         Dictionary<string, string> prefixes = Prefixes(data);
         using MemoryStream stream = new();
@@ -22,14 +22,18 @@ internal static class XmpWriter
         {
             Encoding = new UTF8Encoding(false),
             OmitXmlDeclaration = true,
-            Indent = true,
+            Indent = !compact,
             IndentChars = " ",
             NewLineChars = "\n",
             ConformanceLevel = ConformanceLevel.Document,
         };
         using (XmlWriter xml = XmlWriter.Create(stream, settings))
         {
-            xml.WriteProcessingInstruction("xpacket", $"begin=\"﻿\" id=\"{PacketId}\"");
+            if (wrapper)
+            {
+                xml.WriteProcessingInstruction("xpacket", $"begin=\"﻿\" id=\"{PacketId}\"");
+            }
+
             xml.WriteStartElement("x", "xmpmeta", MetaNamespace);
             xml.WriteAttributeString("x", "xmptk", MetaNamespace, data.Toolkit ?? "Egami");
             xml.WriteStartElement("rdf", "RDF", XmpNamespaces.Rdf);
@@ -50,9 +54,14 @@ internal static class XmpWriter
             xml.WriteEndElement();
         }
 
+        if (!wrapper)
+        {
+            return stream.ToArray();
+        }
+
         // Padding, then the trailer; written by hand, since the XML writer would indent it.
         StringBuilder tail = new("\n");
-        for (int i = 0; i < PaddingLines; i++)
+        for (int i = 0; !compact && i < PaddingLines; i++)
         {
             tail.Append(' ', 100).Append('\n');
         }

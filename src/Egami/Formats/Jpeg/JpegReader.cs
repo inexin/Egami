@@ -7,7 +7,7 @@ namespace Egami.Formats.Jpeg;
 /// Reads JPEG files: baseline, extended and progressive, Huffman or arithmetic-coded, 8 or 12-bit, and lossless at 2 to 16 bits;
 /// gray, YCbCr, RGB, CMYK and YCCK. Hierarchical files are refused.
 /// </summary>
-internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScaling, IMultiImageReader
+internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScaling, IMultiImageReader, IMetadataReader, IMetadataEditor
 {
     internal static JpegReader Instance { get; } = new();
 
@@ -19,6 +19,8 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
     {
         return header.Length >= 3 && header[0] == 0xFF && header[1] == JpegMarker.Soi && header[2] == 0xFF;
     }
+
+    public MetadataRewrite OpenForEdit(EgamiInput input, ReaderOptions options) => JpegRewrite.Open(input, options);
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
@@ -38,6 +40,14 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
             Access = RasterAccess.Streamed,
             WorkingBytes = WorkingBytes(header, options, scale),
         };
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        RasterMetadata metadata = new();
+        CopyMetadata(JpegSegmentReader.ReadHeader(input, options), metadata);
+        metadata.MergeExtendedXmp();
+        return metadata;
     }
 
     /// <summary>Lists the primary image and every other JPEG image of the file's MPF index (HDR Design question 13).</summary>
@@ -215,7 +225,7 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
         }
     }
 
-    private static void CopyMetadata(JpegHeader header, RasterMetadata target)
+    internal static void CopyMetadata(JpegHeader header, RasterMetadata target)
     {
         RasterMetadata source = header.Metadata;
         target.FormatName = JpegFormat.Info.Name;

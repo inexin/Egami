@@ -12,7 +12,7 @@ namespace Egami.Formats.Qoi;
 /// Reads QOI, written from the QOI specification 1.0. Chunks decode into packed RGBA words, straight into the frame for
 /// <see cref="Rgba8"/> targets and through one pooled row otherwise.
 /// </summary>
-internal sealed partial class QoiReader : IFormatReader
+internal sealed partial class QoiReader : IFormatReader, IMetadataReader
 {
     internal static readonly QoiReader Instance = new();
 
@@ -45,6 +45,11 @@ internal sealed partial class QoiReader : IFormatReader
         ulong v = px;
         ulong spread = ((v & 0xFF00FF00) << 32) | (v & 0x00FF00FF);
         return (int)((spread * 0x0300_0700_0005_000BUL) >> 56) & 63;
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return new RasterMetadata { ColorSpace = ReadHeader(input).Linear ? ColorSpaceHint.Linear : ColorSpaceHint.Srgb };
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)

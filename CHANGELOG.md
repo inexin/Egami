@@ -5,6 +5,11 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
+- Egami: `Raster.EditMetadata` changes a JPEG's EXIF, XMP, IPTC, ICC profile, comments and resolution without re-encoding its
+  pixels, replacing a file in one step or copying a stream. `MetadataEditOptions` limits what may change.
+- Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
+  `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
 - Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.
   Before, a JPEG XL or Radiance XYZE file with the white on an edge or a corner threw `InvalidOperationException` (found by
   fuzzing, #579). Readers now treat such primaries as they do a flat triangle, and `ColorProfile.Create` throws its

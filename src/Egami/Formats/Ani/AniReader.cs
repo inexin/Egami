@@ -17,7 +17,7 @@ namespace Egami.Formats.Ani;
 /// <see cref="ReaderOptions.MinimumSize"/> the smallest big enough. A stored frame without that size is resized from its nearest
 /// larger entry.
 /// </summary>
-internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageReader
+internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly AniReader Instance = new();
 
@@ -26,6 +26,45 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
     private AniReader()
     {
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return Run(input, options, file =>
+        {
+            RasterMetadata metadata = new();
+            Describe(metadata, file);
+            metadata.WarningList.Prepend(file.Warnings);
+            return metadata;
+        });
+    }
+
+    /// <summary>Puts what the animation says about itself into <paramref name="metadata"/>.</summary>
+    private static void Describe(RasterMetadata metadata, AniFile file)
+    {
+        metadata.FormatName = AniFormat.Info.Name;
+        metadata.LoopCount = 0;
+        metadata.FormatDetails = new AniDetails
+        {
+            Title = file.Title,
+            Artist = file.Artist,
+            DefaultDelay = Jiffies(file.DefaultRate),
+            StoredFrames = file.Pictures.Count,
+            Steps = [.. file.Sequence],
+            Sizes = file.Sizes(),
+            RawBitmaps = file.RawBitmaps,
+        };
+
+        // The keys PNG and TGA use, so the title and artist carry over when the cursor is saved in another format.
+        if (file.Title is not null)
+        {
+            metadata.Text.Add(new TextEntry("Title", file.Title));
+        }
+
+        if (file.Artist is not null)
+        {
+            metadata.Text.Add(new TextEntry("Author", file.Artist));
+        }
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
@@ -177,29 +216,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
                 throw input.Corrupt(-1, "No frame of the animation could be decoded.");
             }
 
-            raster.Metadata.FormatName = AniFormat.Info.Name;
-            raster.Metadata.LoopCount = 0;
-            raster.Metadata.FormatDetails = new AniDetails
-            {
-                Title = file.Title,
-                Artist = file.Artist,
-                DefaultDelay = Jiffies(file.DefaultRate),
-                StoredFrames = file.Pictures.Count,
-                Steps = [.. file.Sequence],
-                Sizes = file.Sizes(),
-                RawBitmaps = file.RawBitmaps,
-            };
-
-            // The keys PNG and TGA use, so the title and artist carry over when the cursor is saved in another format.
-            if (file.Title is not null)
-            {
-                raster.Metadata.Text.Add(new TextEntry("Title", file.Title));
-            }
-
-            if (file.Artist is not null)
-            {
-                raster.Metadata.Text.Add(new TextEntry("Author", file.Artist));
-            }
+            Describe(raster.Metadata, file);
 
             raster.Metadata.WarningList.Prepend(file.Warnings);
             raster.Metadata.WarningList.AddRange(warnings);

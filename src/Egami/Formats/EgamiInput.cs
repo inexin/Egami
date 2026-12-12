@@ -378,6 +378,17 @@ public sealed class EgamiInput : IDisposable
         return raster;
     }
 
+    /// <summary>As <see cref="Watch{TRaster}(TRaster)"/>, for metadata read without a raster.</summary>
+    internal RasterMetadata Watch(RasterMetadata metadata)
+    {
+        if (Context.Diagnostics is Action<EgamiDiagnostic> handler && metadata.BindWarnings(handler))
+        {
+            Diagnostics.Track(metadata);
+        }
+
+        return metadata;
+    }
+
     /// <summary>
     /// Ends the load's reporting once the input is disposed: sends the Warnings of the raster <see cref="Watch"/> was given and the
     /// summaries of capped ids. A handler that throws fails the load, and <paramref name="result"/> is disposed first.

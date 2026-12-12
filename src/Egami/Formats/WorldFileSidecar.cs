@@ -65,7 +65,7 @@ internal static class WorldFileSidecar
         world.Write(WorldFile.SidecarPath(path));
     }
 
-    private static void Attach(string path, RasterMetadata metadata, EgamiContext? context, ReaderOptions? options)
+    internal static void Attach(string path, RasterMetadata metadata, EgamiContext? context, ReaderOptions? options)
     {
         if (options?.ReadWorldFile != true || metadata.GeoReference is not null || WorldFile.FindSidecar(path) is not string sidecar)
         {
