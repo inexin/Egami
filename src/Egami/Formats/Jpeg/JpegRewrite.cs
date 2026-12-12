@@ -58,6 +58,7 @@ internal sealed class JpegRewrite : MetadataRewrite
     private readonly TextEntry[] _text;
     private readonly bool _hadGps;
     private readonly bool _damagedExif;
+    private readonly bool _hadExif;
     private readonly bool _hadGainMapXmp;
 
     private JpegRewrite(EgamiInput input, List<Segment> segments, RasterMetadata metadata)
@@ -72,6 +73,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         _comments = [.. _text.Where(t => t.Key == "Comment").Select(t => t.Value)];
         _hadGps = HasGps(metadata);
         _damagedExif = metadata.Exif is { IsDamaged: true };
+        _hadExif = metadata.Exif is not null;
         _hadGainMapXmp = ExtendedXmp.Contains(metadata.Xmp.Span, "http://ns.adobe.com/hdr-gain-map/1.0/");
     }
 
@@ -168,7 +170,15 @@ internal sealed class JpegRewrite : MetadataRewrite
 
         if (rewriteExif)
         {
-            WriteExif(output, exif, warnings);
+            // Exif requires YCbCrPositioning in a JPEG's IFD0: a block this file did not have says it, as JFIF does (centered).
+            ExifKey positioning = new(0x0213, ExifIfd.Primary);
+            if (!_hadExif && exif is { Entries.Count: > 0 } && !exif.TryGet(positioning, out _))
+            {
+                exif = exif.Copy();
+                exif.Set(positioning, (ushort)1);
+            }
+
+            WriteExif(output, exif);
         }
 
         if (Has(MetadataBlocks.Xmp))
@@ -360,18 +370,13 @@ internal sealed class JpegRewrite : MetadataRewrite
         return Math.Abs(value - whole) < 1e-9 ? new ExifFraction(whole, 1) : new ExifFraction((long)Math.Round(value * 10_000), 10_000);
     }
 
-    private static void WriteExif(List<Segment> output, ExifData? exif, WarningList warnings)
+    private static void WriteExif(List<Segment> output, ExifData? exif)
     {
         ReadOnlySpan<byte> tiff = MetadataSnapshot.ExifBytes(exif).Span;
         if (tiff.Length > MaxPayload - ExifId.Length)
         {
             throw new InvalidOperationException(
                 $"The EXIF block is {tiff.Length:N0} bytes; a JPEG APP1 segment holds at most {MaxPayload - ExifId.Length:N0}. Remove the thumbnail or large tags.");
-        }
-
-        if (exif is not null && exif.Warnings.Any(w => w.Contains("maker note had to move", StringComparison.Ordinal)))
-        {
-            warnings.Add("Metadata.MakerNoteMoved", "The maker note had to move when the EXIF block was rebuilt; offsets inside it may no longer be right.");
         }
 
         Replace(output, Kind.Exif, tiff.IsEmpty ? [] : [Make(Kind.Exif, JpegMarker.App1, ExifId, tiff)]);

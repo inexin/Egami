@@ -10,6 +10,10 @@ changes that break code come only in a new major version.
   pixels, replacing a file in one step or copying a stream. `MetadataEditOptions` limits what may change.
 - Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
   `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
+- Egami: XMP packets padded with zero bytes, as Fujifilm cameras write them, are read. Before, they were reported damaged and
+  their properties were not available.
+- Egami: an edited EXIF block keeps the maker note at its old offset and lays the rest out around it, so offsets inside the
+  note stay right. Before, the note moved once the values before it grew past it.
 - Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.
   Before, a JPEG XL or Radiance XYZE file with the white on an edge or a corner threw `InvalidOperationException` (found by
   fuzzing, #579). Readers now treat such primaries as they do a flat triangle, and `ColorProfile.Create` throws its

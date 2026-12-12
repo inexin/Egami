@@ -31,7 +31,11 @@ internal static class XmpParser
         Node root;
         try
         {
-            using MemoryStream stream = new(packet, writable: false);
+            // Cameras pad a UTF-8 packet with zero bytes to the size they reserved for it; XML allows none. A zero among the
+            // first two bytes means UTF-16 or UTF-32, whose last character ends in them.
+            bool utf8 = packet is [not (0 or 0xFF or 0xFE), not 0, ..];
+            int length = utf8 ? packet.AsSpan().TrimEnd((byte)0).Length : packet.Length;
+            using MemoryStream stream = new(packet, 0, length, writable: false);
             using XmlReader reader = XmlReader.Create(stream, Settings);
             root = ReadTree(reader, data.Prefixes) ?? throw new XmlException("The packet has no XML element.");
         }

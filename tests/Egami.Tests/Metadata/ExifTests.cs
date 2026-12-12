@@ -137,7 +137,7 @@ public class ExifTests
     }
 
     [Fact]
-    public void TheMakerNoteKeepsItsOffsetWhenItCan()
+    public void TheMakerNoteKeepsItsOffset()
     {
         // The sample block puts its maker note after everything else, so dropping the GPS IFD leaves room before it.
         ExifData exif = ExifData.Parse(SampleBlock(bigEndian: false));
@@ -150,12 +150,18 @@ public class ExifTests
         Assert.Equal(note.RawValue.ToArray(), kept.RawValue.ToArray());
         Assert.Empty(exif.Warnings);
 
-        // A long new value pushes past it: the note moves, with a warning.
-        exif.Set(ExifKey.ImageDescription, new string('x', 400));
+        // A long new value no longer fits before it: the value goes after the note, which stays.
+        string text = new('x', 400);
+        exif.Set(ExifKey.ImageDescription, text);
         ExifData larger = ExifData.Parse(exif.ToBytes().Span);
-        Assert.True(larger.TryGet(ExifKey.MakerNote, out ExifEntry? moved));
-        Assert.NotEqual(offset, moved.Offset);
-        Assert.Single(exif.Warnings);
+        Assert.True(larger.TryGet(ExifKey.MakerNote, out ExifEntry? stays));
+        Assert.Equal(offset, stays.Offset);
+        Assert.Equal(note.RawValue.ToArray(), stays.RawValue.ToArray());
+        Assert.True(larger.TryGet(ExifKey.ImageDescription, out ExifEntry? description));
+        Assert.Equal(text, description.AsString());
+        Assert.True(description.Offset >= offset + note.RawValue.Length);
+        Assert.False(larger.IsDamaged);
+        Assert.Empty(exif.Warnings);
     }
 
     [Fact]

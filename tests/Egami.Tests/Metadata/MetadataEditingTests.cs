@@ -181,6 +181,32 @@ public class MetadataEditingTests
     }
 
     [Fact]
+    public void ANewExifBlockSaysWhereTheChromaSits()
+    {
+        (byte[] output, _) = Edit(Jpeg(m => m.Exif = null), m => m.SetCopyright("Ada"));
+
+        RasterMetadata read = Raster.ReadMetadata(output);
+
+        Assert.True(read.Exif!.TryGet(new ExifKey(0x0213, ExifIfd.Primary), out ExifEntry? positioning));
+        Assert.Equal(1, positioning.AsInteger());
+    }
+
+    [Fact]
+    public void XmpPaddedWithZeroBytesKeepsItsPropertiesThroughAnEdit()
+    {
+        // As Fujifilm cameras write it: the packet fills the reserved size with zero bytes.
+        XmpData rated = new() { Rating = 3 };
+        byte[] padded = [.. rated.ToBytes().Span, 0, 0];
+        byte[] jpeg = Jpeg(m => m.Xmp = padded);
+
+        (byte[] output, MetadataEditResult result) = Edit(jpeg, m => m.SetCopyright("Ada"));
+
+        Assert.Equal(3, Raster.ReadMetadata(jpeg).XmpData!.Rating);
+        Assert.Equal(3, Raster.ReadMetadata(output).XmpData!.Rating);
+        Assert.DoesNotContain(result.Warnings, w => w.Id is "Xmp.Damaged" or "Metadata.XmpReplaced");
+    }
+
+    [Fact]
     public void XmpTooBigForOneSegmentIsSplitAndReadBackWhole()
     {
         string[] keywords = [.. Enumerable.Range(0, 5000).Select(i => $"keyword number {i}")];

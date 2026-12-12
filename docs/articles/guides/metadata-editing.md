@@ -20,8 +20,8 @@ other vector formats are not read this way.
 The file is never changed in place. Egami writes a new file beside it and then puts that file in its place in one step, so a
 crash or an exception leaves the original as it was. When nothing changes, the file is not touched.
 
-Blocks you leave alone keep their exact bytes. A block you set to `null` or empty is removed. Edited EXIF is laid out again; a
-maker note that has to move is reported as `Metadata.MakerNoteMoved`.
+Blocks you leave alone keep their exact bytes. A block you set to `null` or empty is removed. Edited EXIF is laid out again, with
+the camera's maker note at its old offset, so the offsets inside it stay right.
 
 ## Setting a value everywhere it belongs
 
