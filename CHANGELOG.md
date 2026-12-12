@@ -65,6 +65,8 @@ changes that break code come only in a new major version.
 - Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
   give wrong frames, different from run to run, where a block's motion vector pointed above its reference picture: the block
   did not wait for that picture's top rows. One thread was not affected, nor were HEIC images.
+- Fixed: the same could happen without SAO where the last row of coding tree blocks is shorter than the others, as at 1080
+  lines: a picture's last lines were passed to later pictures before deblocking had finished with them.
 
 ## Egami.Cli 1.7.0 (unreleased)
 
