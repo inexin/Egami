@@ -60,7 +60,8 @@ internal sealed class HevcIntra
         int xCurr = x0 * sx, yCurr = y0 * sy;
         int zCurr = picture.ZScan[((yCurr >> 2) * picture.Width4) + (xCurr >> 2)];
         int rows = 4 / sy, columns = 4 / sx, leftUnits = 2 * n / rows, units = leftUnits + 1 + (2 * n / columns);
-        Span<bool> available = stackalloc bool[units];
+        HevcBuffer64<bool> availableUnits = default;
+        Span<bool> available = availableUnits[..units];
         ref int r = ref MemoryMarshal.GetArrayDataReference(_ref);
         ref ushort samples = ref MemoryMarshal.GetArrayDataReference(plane);
         int found = 0;

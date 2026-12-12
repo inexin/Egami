@@ -60,6 +60,12 @@ changes that break code come only in a new major version.
   is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
   wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
 
+## Egami.Heic 1.7.0 (unreleased)
+
+- HEVC decoding, for HEIC files and `HevcStreamDecoder`, is a little faster on one thread. Sample adaptive offset no longer
+  copies each plane, the parser's and transform's local buffers no longer keep those methods out of the runtime's
+  profile-guided compilation, and prediction blocks store their motion in fewer steps. The output is unchanged.
+
 ## Egami.Cli 1.7.0 (unreleased)
 
 - `egami convert --cog` writes a Cloud Optimized GeoTIFF, as do the other commands that write, the `save` step (`--cog`, `"cog":
@@ -72,6 +78,7 @@ changes that break code come only in a new major version.
 
 ## Egami.Video 1.5.0 (unreleased)
 
+- Egami.Video.Hevc decodes a little faster on one thread, with unchanged output (the changes of Egami.Heic 1.7.0).
 - Asynchronous packet reading. `IDemuxer.ReadPacketAsync` and `IDemuxer.SeekAsync` read the same packets as `ReadPacket` and
   `Seek`, awaiting the stream instead of blocking a thread on it, and `IDemuxer` is now `IAsyncDisposable`. MP4 and QuickTime
   fetch each packet's exact range from their sample tables; every other container reads ahead by a window of

@@ -123,8 +123,10 @@ internal sealed partial class HevcSliceDecoder
         bool transformSkipContext = _sps.TransformSkipContext && (transformSkip || _cuBypass);
         int sbType = (c == 0 ? 2 : 0) + (transformSkip || _cuBypass ? 1 : 0);
         int greater1State = 1;
-        Span<int> positions = stackalloc int[16];
-        Span<int> levels = stackalloc int[16];
+        Unsafe.SkipInit(out HevcBuffer16<int> positionBuffer);
+        Unsafe.SkipInit(out HevcBuffer16<int> levelBuffer);
+        Span<int> positions = positionBuffer;
+        Span<int> levels = levelBuffer;
         for (int i = lastSubBlock; i >= 0; i--)
         {
             int xS = outer[2 * i], yS = outer[(2 * i) + 1];

@@ -339,7 +339,7 @@ internal sealed partial class HevcSliceDecoder
         }
 
         sao = default;
-        Span<int> abs = stackalloc int[4];
+        HevcBuffer4<int> abs = default;
         int components = _sps.ChromaArrayType != 0 ? 3 : 1;
         for (int c = 0; c < components; c++)
         {
@@ -593,8 +593,9 @@ internal sealed partial class HevcSliceDecoder
     {
         int parts = _intraSplit ? 4 : 1;
         int pbSize = _intraSplit ? 1 << (log2CbSize - 1) : 1 << log2CbSize;
-        Span<bool> prev = stackalloc bool[4];
-        Span<int> mpm = stackalloc int[3];
+        HevcBuffer4<bool> prev = default;
+        HevcBuffer3<int> mpmBuffer = default;
+        Span<int> mpm = mpmBuffer;
         for (int i = 0; i < parts; i++)
         {
             prev[i] = _cabac.Decode(ref _contexts[HevcContexts.PrevIntraLumaPred]) == 1;
