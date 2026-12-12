@@ -120,7 +120,7 @@ public class ReferenceTests
         }
 
         var actual = new SortedDictionary<int, int>();
-        if (font.Cmap.Kind == Tables.CmapKind.MacRoman)
+        if (font.Cmap.Kind == Tables.CmapKind.Mac)
         {
             // fontTools keeps Mac Roman codes; compare through the translation.
             foreach ((int code, int glyph) in expected)

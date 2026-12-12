@@ -1,4 +1,17 @@
 #nullable enable
+const Egami.Compression.DeflateCompressor.DefaultLevel = 6 -> int
+const Egami.Compression.DeflateCompressor.MaxLevel = 12 -> int
+const Egami.Compression.DeflateCompressor.MinLevel = 0 -> int
+Egami.Compression.DeflateCompressor
+Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan<byte> source, System.Span<byte> destination, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
+Egami.Compression.DeflateCompressor.DeflateCompressor(int level = 6) -> void
+Egami.Compression.DeflateCompressor.Level.get -> int
+Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan<byte> source, System.Span<byte> destination, out int bytesWritten, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> bool
+Egami.Compression.DeflateFormat
+Egami.Compression.DeflateFormat.Gzip = 2 -> Egami.Compression.DeflateFormat
+Egami.Compression.DeflateFormat.Raw = 0 -> Egami.Compression.DeflateFormat
+Egami.Compression.DeflateFormat.ZLib = 1 -> Egami.Compression.DeflateFormat
+static Egami.Compression.DeflateCompressor.GetMaxCompressedLength(int length, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
 Egami.Formats.Jbig2.Jbig2Encoder
 Egami.Formats.Jbig2.Jbig2Page
 Egami.Formats.Jbig2.Jbig2Page.Bitmap.get -> System.ReadOnlyMemory<byte>

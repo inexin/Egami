@@ -1869,3 +1869,73 @@ The Burmese word list comes from github.com/kanyawtech/myanmar-karen-word-lists 
     SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 <!-- end of word dictionaries -->
+
+## libdeflate
+
+Egami's Deflate encoder (`src/Egami/Compression/Deflate`: `DeflateCompressor` and its matchfinders and tables) is translated
+from libdeflate 1.27 by Eric Biggers (commit d168ceba9e89e6db03f463dfb0b05e1cf5dd2cf3): `lib/deflate_compress.c` whole (block
+writing, Huffman code construction, block splitting, the fastest, greedy, lazy, lazy2 and near-optimal parsers),
+`lib/deflate_constants.h`, `lib/matchfinder_common.h`, `lib/ht_matchfinder.h`, `lib/hc_matchfinder.h`, `lib/bt_matchfinder.h`,
+`lib/find_min_cost_path_template.h`, the x86 SIMD of `lib/x86/matchfinder_impl.h` and `lib/x86/find_min_cost_path.h` (as .NET
+vectors), `lib/zlib_compress.c` and `lib/gzip_compress.c`.
+
+```
+Copyright 2016 Eric Biggers
+Copyright 2024 Google LLC
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software,
+and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## fdeflate
+
+The Deflate encoder's run-length parser (`src/Egami/Compression/Deflate/DeflateCompressor.RunLength.cs`) is translated from
+fdeflate by the image-rs developers (commit a13ea986916ce0a887893efab3ca85f739b32b55): `src/compress/parse/rle.rs`, the parts of
+`src/compress/parse/mod.rs` it uses and `rle_match` in `src/compress/matchfinder/mod.rs`. fdeflate is licensed MIT OR
+Apache-2.0 and is used under MIT; its LICENSE-MIT names no holder, and Cargo.toml gives the authors as "The image-rs
+Developers".
+
+```
+MIT License
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```

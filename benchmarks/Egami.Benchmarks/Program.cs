@@ -94,6 +94,14 @@ if (args is ["--time-zstd", string zstdFolder, .. string[] zstdOnly])
     return;
 }
 
+// Time Deflate encoding against libdeflate 1.27: -- --time-deflate .cache/deflate-bench [level...]
+// (tools/make-deflate-references.py --native .cache/deflate-bench times libdeflate first)
+if (args is ["--time-deflate", string deflateFolder, .. string[] deflateLevels])
+{
+    DeflateTiming.Run(deflateFolder, deflateLevels);
+    return;
+}
+
 // Time Zstandard encoding against zstd -b (TIFF ZSTD task 2): -- --time-zstd-encode .cache/zstd [input-level...]
 if (args is ["--time-zstd-encode", string zstdEncodeFolder, .. string[] zstdEncodeOnly])
 {

@@ -5,6 +5,9 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `DeflateCompressor`, a managed Deflate encoder ported from libdeflate 1.27, whose output it matches byte for byte at
+  every level from 0 (stored) to 12 (near-optimal), raw or framed as zlib or gzip (`DeflateFormat`). A compressor is reused
+  across inputs and allocates nothing after it is made. Egami's PNG and TIFF writers do not use it yet.
 - Egami: `SafetyLimits.MaxPixels` limits the pixels a load decodes rather than the image's size. A `Region` or `MinimumSize`
   read of a tiled or stripped TIFF decodes only the tiles or strips it touches, in the overview it reads, and counts only
   those, so a 512 × 512 window or an overview of a 20000 × 20000 Cloud Optimized GeoTIFF loads with the default limits;
@@ -131,6 +134,13 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: Macintosh script names and character maps. A name record on the Macintosh platform decodes in its script's Mac OS
+  encoding (Japanese, Traditional and Simplified Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European, and the
+  Roman and Cyrillic variants that the record's language picks: Icelandic, Turkish, Croatian, Romanian, Ukrainian), where it was
+  skipped unless Roman; so `FamilyName`, `FullName` and `GetNames` of a Japanese or Korean Mac font are their own names. A cmap with
+  only Macintosh subtables of those scripts maps Unicode through the script's codes, one- and two-byte (format 0 and format 2), and
+  prefers a script's own subtable to Roman. The tables are .NET's Mac code pages with Apple's mapping where the two differ.
+  `CharacterMap` still gives the subtable's own codes.
 - Egami.Fonts: `LoadableFont.Make` makes a face load on Windows and in other strict loaders. It adds what the face lacks, from what
   it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual Plane), Windows name
   records for the family, style, unique, full, version and PostScript names, an OS/2 table (version 1) and a post table (version 3),

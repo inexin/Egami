@@ -1,16 +1,20 @@
 using System.Buffers.Binary;
 
+using Egami.Fonts.Mac;
 using Egami.Fonts.Parsing;
 
 namespace Egami.Fonts.Tables;
 
 /// <summary>
 /// The character to glyph map ('cmap'): the one Unicode subtable chosen by preference, the format 14 variation subtable, and the
-/// symbol and Mac Roman translations.
+/// symbol and Macintosh script translations.
 /// </summary>
 internal sealed class CmapTable
 {
     public static readonly CmapTable Empty = new(null, CmapKind.Unicode, null, 0, 0);
+
+    // The Macintosh subtable's codes, for a Mac kind: Roman, or the script's one- and two-byte codes.
+    private readonly MacCodeTable? _mac;
 
     private readonly CmapSubtable? _primary;
     private readonly VariationSubtable? _variations;
@@ -21,8 +25,9 @@ internal sealed class CmapTable
 
     private int[]? _latin;
 
-    private CmapTable(CmapSubtable? primary, CmapKind kind, VariationSubtable? variations, int platform, int encoding, Func<int, int>? symbolRemap = null)
+    private CmapTable(CmapSubtable? primary, CmapKind kind, VariationSubtable? variations, int platform, int encoding, Func<int, int>? symbolRemap = null, MacCodeTable? mac = null)
     {
+        _mac = mac;
         _primary = primary;
         Kind = kind;
         _variations = variations;
@@ -57,8 +62,8 @@ internal sealed class CmapTable
                 }
 
                 return glyph;
-            case CmapKind.MacRoman:
-                int b = MacRoman.FromCodePoint(codePoint);
+            case CmapKind.Mac:
+                int b = _mac!.CodeOf(codePoint);
                 return b < 0 ? 0 : _primary.Map(b);
             default:
                 return (uint)codePoint < LatinCount ? Latin()[codePoint] : _primary.Map(codePoint);
@@ -100,10 +105,10 @@ internal sealed class CmapTable
             return 0;
         }
 
-        if (Kind == CmapKind.MacRoman)
+        if (Kind == CmapKind.Mac)
         {
-            int b = MacRoman.FromCodePoint(codePoint);
-            return b < 0 || MacRoman.ToChar((byte)b) != codePoint ? 0 : _primary.MapStored(b);
+            int b = _mac!.CodeOf(codePoint);
+            return b < 0 ? 0 : _primary.MapStored(b);
         }
 
         return _primary.MapStored(codePoint);
@@ -120,7 +125,7 @@ internal sealed class CmapTable
             return;
         }
 
-        if (Kind == CmapKind.MacRoman)
+        if (Kind == CmapKind.Mac)
         {
             Enumerate((code, glyph) => action(code, code, glyph, false));
             return;
@@ -154,14 +159,16 @@ internal sealed class CmapTable
             return;
         }
 
-        if (Kind == CmapKind.MacRoman)
+        if (Kind == CmapKind.Mac)
         {
+            // A code that stands for no single character is left out, and so is a second code for one: the lowest wins.
             var pairs = new List<(int, int)>();
             _primary.Enumerate((code, glyph) =>
             {
-                if (code <= 0xFF)
+                int codePoint = _mac!.CodePointOf(code);
+                if (codePoint >= 0 && _mac.CodeOf(codePoint) == code)
                 {
-                    pairs.Add((MacRoman.ToChar((byte)code), glyph));
+                    pairs.Add((codePoint, glyph));
                 }
             });
             pairs.Sort();
@@ -178,7 +185,8 @@ internal sealed class CmapTable
 
     /// <summary>
     /// Reads the cmap, choosing the subtable HarfBuzz does: (3,0) symbol first, then (3,10), (0,6), (0,4), (3,1), (0,3), (0,2),
-    /// (0,1), (0,0) and (1,0) Mac Roman. A symbol subtable also maps U+0000 to U+00FF through U+F000 to U+F0FF, or, in a Windows 3.1
+    /// (0,1), (0,0), then a Macintosh subtable: a script's own (Japanese, Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai,
+    /// Central European) before Roman (1,0), whose Roman and Cyrillic variants the subtable's language picks. A symbol subtable also maps U+0000 to U+00FF through U+F000 to U+F0FF, or, in a Windows 3.1
     /// Simplified or Traditional Arabic font page, Unicode Arabic through the font's private use characters.
     /// </summary>
     /// <param name="data">The cmap table.</param>
@@ -190,6 +198,7 @@ internal sealed class CmapTable
         r.Skip(2);
         int count = r.ReadUInt16();
         int bestRank = int.MaxValue, bestOffset = -1, bestPlatform = 0, bestEncoding = 0, variationOffset = -1;
+        MacEncoding? bestMac = null;
         for (int i = 0; i < count; i++)
         {
             int platform = r.ReadUInt16();
@@ -222,15 +231,30 @@ internal sealed class CmapTable
                 (0, 2) => 6,
                 (0, 1) => 7,
                 (0, 0) => 8,
-                (1, 0) => 9,
+                (1, 0) => 10,
+                (1, _) => 9,
                 _ => int.MaxValue,
             };
-            if (rank < bestRank && format is 0 or 4 or 6 or 10 or 12 or 13)
+
+            // A Macintosh subtable counts only when its script has a table, and format 2 (high-byte mapping) only for those.
+            MacEncoding? mac = null;
+            if (platform == 1)
+            {
+                int language = subtableOffset + 6 <= data.Length ? BigEndian.UInt16(data, subtableOffset + 4) : 0;
+                mac = MacScripts.Encoding(encoding, language > 0 ? language - 1 : 0);
+                if (mac is null)
+                {
+                    rank = int.MaxValue;
+                }
+            }
+
+            if (rank < bestRank && (format is 0 or 4 or 6 or 10 or 12 or 13 || (format == 2 && mac is not null)))
             {
                 bestRank = rank;
                 bestOffset = subtableOffset;
                 bestPlatform = platform;
                 bestEncoding = encoding;
+                bestMac = mac;
             }
         }
 
@@ -239,7 +263,7 @@ internal sealed class CmapTable
         CmapKind kind = bestRank switch
         {
             0 => CmapKind.Symbol,
-            9 => CmapKind.MacRoman,
+            9 or 10 => CmapKind.Mac,
             _ => CmapKind.Unicode,
         };
         Func<int, int>? remap = kind != CmapKind.Symbol ? null : fontPage switch
@@ -249,7 +273,7 @@ internal sealed class CmapTable
             0xB300 => Shaping.ArabicTables.TraditionalArabicPua,
             _ => null,
         };
-        return new CmapTable(primary, kind, variations, bestPlatform, bestEncoding, remap);
+        return new CmapTable(primary, kind, variations, bestPlatform, bestEncoding, remap, kind == CmapKind.Mac ? MacCodeTable.For(bestMac ?? MacEncoding.Roman) : null);
     }
 }
 
@@ -257,7 +281,9 @@ internal enum CmapKind
 {
     Unicode,
     Symbol,
-    MacRoman,
+
+    /// <summary>A Macintosh subtable (platform 1): its codes are those of the script's Mac OS encoding.</summary>
+    Mac,
 }
 
 /// <summary>One cmap subtable, decoded into arrays so lookups never touch the bytes again.</summary>
