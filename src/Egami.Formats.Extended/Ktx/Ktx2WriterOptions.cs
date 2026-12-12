@@ -323,7 +323,7 @@ public sealed class Ktx2WriterOptions : WriterOptions
     public KtxSupercompression Supercompression { get; init; }
 
     /// <summary>
-    /// Gets the Zstandard (1 to 22) or zlib (1 to 9) level, or 0 (the default) for the scheme's default: Zstandard
+    /// Gets the Zstandard (1 to 22) or zlib (1 to 12) level, or 0 (the default) for the scheme's default: Zstandard
     /// <see cref="Compression.Zstandard.DefaultLevel"/>, zlib 6.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 to 22.</exception>

@@ -44,7 +44,8 @@ using DrawingPath = Egami.Drawing.Path;
 // decode back exactly. The xz target (TIFF LZMA task 5) decodes xz streams as zstd does Zstandard frames, and xz-write (task 6)
 // encodes its bytes at the preset and delta distance its first byte picks, which must decode back exactly. The deflate-write
 // target (Deflate encoder stage A) compresses its bytes at the level (0-12, or the run-length parser) and framing its first byte
-// picks, into the room GetMaxCompressedLength gives, and .NET's decoder must give them back exactly.
+// picks, into the room GetMaxCompressedLength gives, and .NET's decoder must give them back exactly; it then streams the bytes tiled
+// past three chunks through DeflateWriteStream (pieces and chunk size from its next bytes), which must decode back as well.
 // The ico target (Phase 2.3.3) loads ICO and CUR files every way (each entry, the
 // best one, MinimumSize, rows) and writes the entries back, which must read again to the same pixels; icoentry wraps its input
 // as the one entry of an icon, so mutations reach the BMP and PNG entry decoders and the AND mask directly. The psdfile target
@@ -1028,6 +1029,42 @@ static void EncodeDeflate(Stream stream)
     if (!back.AsSpan().SequenceEqual(input))
     {
         throw new InvalidOperationException($"A {format} stream written at level {level} does not decode to its input.");
+    }
+
+    // The stream: the input tiled past three 64 KiB chunks (each tile's bytes shifted, so the tiles are alike but not equal and
+    // matches cross the chunk edges), written in pieces of the size the second byte picks, in the chunk size it picks too.
+    if (input.Length == 0 || level == 13)
+    {
+        return;
+    }
+
+    byte[] big = new byte[Math.Max(3 * 65_536 + 123, input.Length)];
+    for (int i = 0; i < big.Length; i++)
+    {
+        big[i] = (byte)(input[i % input.Length] + (i / input.Length % 3));
+    }
+
+    int piece = 1 + (data.Length > 1 ? data[1] * data[1] : 1000);
+    int chunk = data.Length > 2 && data[2] % 2 == 1 ? Egami.Compression.DeflateWriteStream.WholeStream : Egami.Compression.DeflateWriteStream.MinChunkSize;
+    using var packedStream = new MemoryStream();
+    using (var writer = new Egami.Compression.DeflateWriteStream(packedStream, level, format, chunk, leaveOpen: true))
+    {
+        for (int at = 0; at < big.Length; at += piece)
+        {
+            writer.Write(big, at, Math.Min(piece, big.Length - at));
+        }
+    }
+
+    packedStream.Position = 0;
+    using Stream streamDecoder = format switch
+    {
+        Egami.Compression.DeflateFormat.Raw => new System.IO.Compression.DeflateStream(packedStream, System.IO.Compression.CompressionMode.Decompress),
+        Egami.Compression.DeflateFormat.ZLib => new System.IO.Compression.ZLibStream(packedStream, System.IO.Compression.CompressionMode.Decompress),
+        _ => new System.IO.Compression.GZipStream(packedStream, System.IO.Compression.CompressionMode.Decompress),
+    };
+    if (!ReadAll(streamDecoder).AsSpan().SequenceEqual(big))
+    {
+        throw new InvalidOperationException($"A {format} stream written in chunks at level {level} does not decode to its input.");
     }
 }
 
@@ -2515,6 +2552,10 @@ static void LoadFont(Stream stream)
             try
             {
                 ExerciseFace(face);
+                if (!strict && !face.IsBareCff)
+                {
+                    _ = Egami.Fonts.LoadableFont.Make(face);
+                }
             }
             catch (EgamiException) when (strict)
             {

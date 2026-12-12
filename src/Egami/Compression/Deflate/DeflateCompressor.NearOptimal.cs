@@ -793,6 +793,15 @@ public sealed unsafe partial class DeflateCompressor
         DeflateBtMatchfinder.Init(mf);
         c.NearOptimalInitStats();
 
+        byte* chunkStart = @in;
+        bool isFinalChunk = c._finalChunk;
+        if (c._historyLength != 0)
+        {
+            LoadHistoryBt(c, mf, ref inCurBase, ref inNextSlide, ref inNext, inEnd, c._historyLength, ref maxLen, ref niceLen,
+                nextHashes);
+            inBlockBegin = inNext;
+        }
+
         do
         {
             // Starting a new DEFLATE block
@@ -931,7 +940,7 @@ public sealed unsafe partial class DeflateCompressor
                 LzMatch* origCachePtr = cachePtr;
                 byte* inBlockEnd = prevEndBlockCheck;
                 uint blockLength = (uint)(inBlockEnd - inBlockBegin);
-                bool isFirst = inBlockBegin == @in;
+                bool isFirst = inBlockBegin == chunkStart;
                 bool isFinal = false;
                 uint numBytesToRewind = (uint)(inNext - inBlockEnd);
                 nint cacheLenRewound;
@@ -960,8 +969,8 @@ public sealed unsafe partial class DeflateCompressor
             {
                 // The block ends for another reason: end it at the current position, without rewinding.
                 uint blockLength = (uint)(inNext - inBlockBegin);
-                bool isFirst = inBlockBegin == @in;
-                bool isFinal = inNext == inEnd;
+                bool isFirst = inBlockBegin == chunkStart;
+                bool isFinal = inNext == inEnd && isFinalChunk;
 
                 c.NearOptimalMergeStats();
                 c.OptimizeAndFlushBlock(os, inBlockBegin, blockLength, cachePtr, isFirst, isFinal,

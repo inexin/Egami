@@ -1,3 +1,5 @@
+using Egami.Compression;
+
 namespace Egami.Formats.Png;
 
 /// <summary>How the PNG writer filters scanlines before compression (PNG specification, section 12.7).</summary>
@@ -34,22 +36,22 @@ public enum PngFilterMode
 /// </example>
 public enum PngCompressionStrategy
 {
-    /// <summary>
-    /// The strategy Egami picks. Currently <see cref="Standard"/>: in Egami's benchmarks with the runtime's zlib, <see cref="Filtered"/>
-    /// was never smaller and was larger at level 9.
-    /// </summary>
+    /// <summary>The strategy Egami picks. Currently <see cref="Standard"/>.</summary>
     Auto,
 
-    /// <summary>zlib's default strategy.</summary>
+    /// <summary>The level's own parser, which finds matches of any distance.</summary>
     Standard,
 
-    /// <summary>Tuned for filtered data: favors Huffman coding over string matching.</summary>
+    /// <summary>
+    /// The same as <see cref="Standard"/>: libdeflate's parsers are already tuned for filtered data, and zlib's separate strategy
+    /// was never smaller in Egami's benchmarks.
+    /// </summary>
     Filtered,
 
-    /// <summary>Huffman coding only, no string matching. Fast.</summary>
+    /// <summary>Huffman coding only, no string matching, in one pass over the data. Fast, and the level does not apply.</summary>
     HuffmanOnly,
 
-    /// <summary>Only matches of the previous byte. Good for images with long runs.</summary>
+    /// <summary>Only runs of one byte, found at 5 equal bytes, as fdeflate's run-length mode does: much faster than level 1, and close to it on filtered rows. The level does not apply.</summary>
     RunLengthEncoding,
 }
 
@@ -62,7 +64,8 @@ public sealed class PngWriterOptions : WriterOptions
     private readonly int? _bitDepth;
     private readonly int? _frameCount;
 
-    private readonly int _compressionLevel = 5;
+    private readonly int _compressionLevel = DeflateCompressor.DefaultLevel;
+    private readonly int _compressionChunkSize = DeflateWriteStream.DefaultChunkSize;
     private readonly int _maxIdatSize = 64 * 1024;
 
     /// <summary>Gets the default options.</summary>
@@ -122,18 +125,38 @@ public sealed class PngWriterOptions : WriterOptions
     public PngFilterMode Filter { get; init; }
 
     /// <summary>
-    /// Gets the zlib compression level, 0 (none, fastest) to 9 (smallest). Defaults to 5, which on photos compressed over twice as
-    /// fast as level 6 for files about 5% larger.
+    /// Gets the Deflate compression level, 0 (stored, fastest) to 12 (smallest, slowest), written by Egami's own encoder, a port
+    /// of libdeflate. Defaults to 6, which is 2.5% smaller and faster than the runtime's zlib at level 5, the default before 1.6.
+    /// Levels 10 to 12 search for the smallest output and write several times slower. Ignored for
+    /// <see cref="PngCompressionStrategy.HuffmanOnly"/> and <see cref="PngCompressionStrategy.RunLengthEncoding"/>.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 to 9.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 to 12.</exception>
     public int CompressionLevel
     {
         get => _compressionLevel;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 9);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, DeflateCompressor.MaxLevel);
             _compressionLevel = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets how many bytes of image data are compressed at once, from <see cref="DeflateWriteStream.MinChunkSize"/> (64 KiB) up to
+    /// <see cref="DeflateWriteStream.WholeStream"/>. Each chunk sees the 32 KiB before it as history, so a larger chunk only
+    /// finds a few more matches, at the cost of more memory; <see cref="DeflateWriteStream.WholeStream"/> holds all the image data
+    /// until the end and compresses it in one go, to exactly what libdeflate would write. Defaults to 1 MiB. With
+    /// <see cref="ParallelCompression"/> the bands are 1 MiB whatever this is.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is below 64 KiB.</exception>
+    public int CompressionChunkSize
+    {
+        get => _compressionChunkSize;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, DeflateWriteStream.MinChunkSize);
+            _compressionChunkSize = value;
         }
     }
 
@@ -160,7 +183,7 @@ public sealed class PngWriterOptions : WriterOptions
     internal long ParallelThreshold { get; init; } = 4 * 1024 * 1024;
 
     /// <summary>Gets the uncompressed size of a band for <see cref="ParallelCompression"/>, in bytes. For tests.</summary>
-    internal int ParallelBandSize { get; init; } = ParallelZLibWriter.BandSize;
+    internal int ParallelBandSize { get; init; } = ParallelDeflateWriter.BandSize;
 
     /// <summary>Gets the largest IDAT chunk, in bytes. Defaults to 65,536.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>

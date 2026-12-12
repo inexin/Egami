@@ -28,7 +28,10 @@ public sealed record ColorPrimaries(Chromaticity Red, Chromaticity Green, Chroma
     /// <summary>Gets the ProPhoto RGB (ROMM RGB) primaries with D50 white.</summary>
     public static ColorPrimaries ProPhoto { get; } = new(new(0.734699, 0.265301), new(0.159597, 0.840403), new(0.036598, 0.000105), Chromaticity.D50);
 
-    /// <summary>Gets a value indicating whether the primaries can form a color space: every point valid and the triangle not flat.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the primaries can form a color space: every point valid, the triangle not flat and the
+    /// white inside it (not on an edge or a corner), with positive Bradford cone responses.
+    /// </summary>
     public bool IsValid
     {
         get
@@ -42,7 +45,26 @@ public sealed record ColorPrimaries(Chromaticity Red, Chromaticity Green, Chroma
             }
 
             double area = ((Green.X - Red.X) * (Blue.Y - Red.Y)) - ((Blue.X - Red.X) * (Green.Y - Red.Y));
-            return Math.Abs(area) > 1e-6;
+            if (Math.Abs(area) <= 1e-6)
+            {
+                return false;
+            }
+
+            // The white's barycentric coordinates. One at 0 makes the matrix to XYZ singular, one below 0 takes a negative amount
+            // of a primary to make white.
+            if (!(Cross(Green, Blue) / area > 1e-6) || !(Cross(Blue, Red) / area > 1e-6) || !(Cross(Red, Green) / area > 1e-6))
+            {
+                return false;
+            }
+
+            // Chromatic adaptation divides by the white's cone responses (the rows of the Bradford matrix).
+            double x = White.X, y = White.Y, z = 1 - x - y;
+            return (0.8951 * x) + (0.2664 * y) - (0.1614 * z) > 1e-6
+                && (-0.7502 * x) + (1.7135 * y) + (0.0367 * z) > 1e-6
+                && (0.0389 * x) - (0.0685 * y) + (1.0296 * z) > 1e-6;
+
+            // Twice the signed area of the triangle white, a, b.
+            double Cross(Chromaticity a, Chromaticity b) => ((a.X - White.X) * (b.Y - White.Y)) - ((b.X - White.X) * (a.Y - White.Y));
         }
     }
 

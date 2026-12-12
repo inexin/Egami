@@ -46,6 +46,13 @@ public sealed unsafe partial class DeflateCompressor
 
     private delegate*<DeflateCompressor, byte*, nint, OutputBitstream*, void> _impl;
     private readonly int _compressionLevel;
+    private readonly DeflateStrategy _kind;
+
+    // The bytes of the window before the chunk being compressed, which the matchfinder takes in first without parsing them,
+    // and whether the chunk ends the stream (so its last block is final); see DeflateCompressor.History.cs. A whole-buffer
+    // call has no history and is final.
+    private nint _historyLength;
+    private bool _finalChunk = true;
     private readonly long _maxPassthroughSize;
     private readonly uint _maxSearchDepth;
     private readonly uint _niceMatchLength;
@@ -93,12 +100,14 @@ public sealed unsafe partial class DeflateCompressor
     /// <param name="level">The compression level: 0 stores, 1 is fastest, 12 is smallest. 6 is the default.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is below 0 or above 12.</exception>
     public DeflateCompressor(int level = DefaultLevel)
-        : this(level, runLength: false)
+        : this(level, DeflateStrategy.Standard)
     {
     }
 
-    private DeflateCompressor(int level, bool runLength)
+    private DeflateCompressor(int level, DeflateStrategy kind)
     {
+        bool runLength = kind != DeflateStrategy.Standard;
+        _kind = kind;
         ArgumentOutOfRangeException.ThrowIfLessThan(level, MinLevel);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(level, MaxLevel);
 
@@ -163,9 +172,14 @@ public sealed unsafe partial class DeflateCompressor
         _sequences = sequences >= 0 ? (DeflateSequence*)(@base + sequences) : null;
         _matchfinder = matchfinder >= 0 ? (short*)(@base + matchfinder) : null;
 
-        if (runLength)
+        if (kind == DeflateStrategy.RunLength)
         {
             _impl = &CompressRunLength;
+            _niceMatchLength = MaxMatchLen;
+        }
+        else if (kind == DeflateStrategy.HuffmanOnly)
+        {
+            _impl = &CompressHuffmanOnly;
             _niceMatchLength = MaxMatchLen;
         }
         else
@@ -267,7 +281,16 @@ public sealed unsafe partial class DeflateCompressor
     /// </summary>
     internal static DeflateCompressor CreateRunLength()
     {
-        return new DeflateCompressor(1, runLength: true);
+        return new DeflateCompressor(1, DeflateStrategy.RunLength);
+    }
+
+    /// <summary>
+    /// Creates a compressor that finds no matches at all and writes only literals, in blocks of the fastest level's size: zlib's
+    /// Huffman-only strategy, with libdeflate's block writer choosing each block's codes.
+    /// </summary>
+    internal static DeflateCompressor CreateHuffmanOnly()
+    {
+        return new DeflateCompressor(1, DeflateStrategy.HuffmanOnly);
     }
 
     /// <summary>
@@ -510,7 +533,7 @@ public sealed unsafe partial class DeflateCompressor
     /// <summary>
     /// deflate_compress_none, level 0: stored blocks only. An empty input still needs one block for a valid stream.
     /// </summary>
-    private static nint CompressNone(byte* @in, nint inNbytes, byte* @out, nint outNbytesAvail)
+    private static nint CompressNone(byte* @in, nint inNbytes, byte* @out, nint outNbytesAvail, bool isFinal = true)
     {
         byte* inNext = @in;
         byte* inEnd;
@@ -525,7 +548,7 @@ public sealed unsafe partial class DeflateCompressor
             }
 
             // BFINAL and BTYPE
-            *outNext++ = 1 | (BlockTypeUncompressed << 1);
+            *outNext++ = (byte)((isFinal ? 1 : 0) | (BlockTypeUncompressed << 1));
 
             // LEN and NLEN
             BinaryPrimitives.WriteUInt32LittleEndian(new Span<byte>(outNext, 4), 0xFFFF0000);
@@ -541,7 +564,7 @@ public sealed unsafe partial class DeflateCompressor
 
             if (inEnd - inNext <= ushort.MaxValue)
             {
-                bfinal = 1;
+                bfinal = isFinal ? (byte)1 : (byte)0;
                 len = (nint)(inEnd - inNext);
             }
 

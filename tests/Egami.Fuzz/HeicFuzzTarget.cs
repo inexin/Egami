@@ -88,19 +88,19 @@ internal static class HeicFuzzTarget
     }
 
     /// <summary>
-    /// Phase 2.9.10: an Annex B stream through <see cref="Egami.Heic.HevcStreamDecoder"/>, inter pictures included, on one thread
-    /// and on four, which must give the same frames; then again with errors concealed, which must never throw for slice data.
+    /// Phase 2.9.10: an Annex B stream through <see cref="Egami.Heic.HevcStreamDecoder"/>, inter pictures included, on one thread,
+    /// on four and on four frame threads, which must give the same frames.
     /// </summary>
     public static void DecodeHevcStream(byte[] data, EgamiContext context)
     {
         EgamiContext small = context with { Limits = context.Limits with { MaxPixels = 1 << 20 } };
         List<byte[]>? one = null;
-        foreach (int threads in (ReadOnlySpan<int>)[1, 4])
+        foreach ((int threads, bool frameThreads) in (ReadOnlySpan<(int, bool)>)[(1, false), (4, false), (4, true)])
         {
             List<byte[]> frames = [];
             try
             {
-                using Egami.Heic.HevcStreamDecoder decoder = new(context: small with { MaxParallelism = threads });
+                using Egami.Heic.HevcStreamDecoder decoder = new(new Egami.Heic.HevcDecoderOptions { FrameThreads = frameThreads }, small with { MaxParallelism = threads });
                 decoder.Send(data);
                 decoder.Flush();
                 while (decoder.NextFrame is { } info && frames.Count < 64)
@@ -123,7 +123,7 @@ internal static class HeicFuzzTarget
             }
             else if (one.Count != frames.Count || one.Zip(frames).Any(p => !p.First.AsSpan().SequenceEqual(p.Second)))
             {
-                throw new InvalidOperationException("The frames differ on one thread and on four.");
+                throw new InvalidOperationException($"The frames differ on one thread and on {threads}{(frameThreads ? " frame threads" : "")}.");
             }
         }
     }

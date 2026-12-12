@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 using Egami.Colors;
+using Egami.Compression;
 using Egami.Formats.Extended.Dds;
 using Egami.Formats.Extended.Textures;
 using Egami.Formats.Extended.Textures.Blocks;
@@ -141,9 +142,9 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
             throw new ArgumentOutOfRangeException(nameof(ktx), scheme, "The KTX 2 supercompression scheme is not defined.");
         }
 
-        if (scheme == KtxSupercompression.Zlib && ktx.CompressionLevel > 9)
+        if (scheme == KtxSupercompression.Zlib && ktx.CompressionLevel > DeflateCompressor.MaxLevel)
         {
-            throw new ArgumentException($"KTX 2: zlib levels run 1 to 9; {ktx.CompressionLevel} was given.", nameof(ktx));
+            throw new ArgumentException($"KTX 2: zlib levels run 1 to 12; {ktx.CompressionLevel} was given.", nameof(ktx));
         }
 
         bool premultiplied = ktx.PremultipliedAlpha;
@@ -517,13 +518,7 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
 
     private static byte[] Zlib(byte[] level, int compressionLevel)
     {
-        using MemoryStream compressed = new();
-        using (ZLibStream zlib = new(compressed, new ZLibCompressionOptions { CompressionLevel = compressionLevel }))
-        {
-            zlib.Write(level);
-        }
-
-        return compressed.ToArray();
+        return DeflateEncoder.CompressToArray(level, compressionLevel);
     }
 
     /// <summary>The key/value data: KTXorientation (rows top-down, columns left to right, slices front to back) and KTXwriter, sorted by key.</summary>

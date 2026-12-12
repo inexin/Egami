@@ -5,9 +5,28 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.
+  Before, a JPEG XL or Radiance XYZE file with the white on an edge or a corner threw `InvalidOperationException` (found by
+  fuzzing, #579). Readers now treat such primaries as they do a flat triangle, and `ColorProfile.Create` throws its
+  `ArgumentException` for them.
 - Egami: `DeflateCompressor`, a managed Deflate encoder ported from libdeflate 1.27, whose output it matches byte for byte at
   every level from 0 (stored) to 12 (near-optimal), raw or framed as zlib or gzip (`DeflateFormat`). A compressor is reused
-  across inputs and allocates nothing after it is made. Egami's PNG and TIFF writers do not use it yet.
+  across inputs and allocates nothing after it is made.
+- Egami: `DeflateWriteStream`, a write-only stream that compresses into another stream with `DeflateCompressor`, raw, zlib or
+  gzip. It compresses chunks (64 KiB up to `DeflateWriteStream.WholeStream`, 1 MiB by default), each with the 32 KiB before it
+  as history so matches cross chunk edges, and chunks join without padding. A stream of at most one chunk, or one at
+  `WholeStream`, is byte for byte libdeflate's output; the bytes never depend on how the data was cut into writes.
+- Egami: the PNG and TIFF writers, and the EXR ZIP, KTX 2 zlib, DNG, DICOM Deflated, WOFF 1 and word-dictionary writers, compress
+  with this encoder instead of the runtime's zlib. `PngWriterOptions.CompressionLevel` and `TiffWriterOptions.CompressionLevel`
+  run from 0 to 12 (they stopped at 9) and default to 6 (they were 5); `PngWriterOptions.CompressionChunkSize` sets how much
+  PNG image data is compressed at once. The `HuffmanOnly` and `RunLengthEncoding` PNG strategies are Egami's own parsers (the
+  second after fdeflate's run-length mode); `Auto`, `Standard` and `Filtered` use the level's parser. With
+  `ParallelCompression` each band now sees the 32 KiB before it as history. Files written are different bytes from 1.6's, and
+  usually smaller at the same level: photographs about 1% smaller at about the same speed, flat images such as screenshots
+  about 15% smaller but up to 3 times as slow to save, and some noisy images a few percent larger.
+  `Ktx2WriterOptions.CompressionLevel` takes zlib levels up to 12.
+- Egami: 1-bit TIFF and COG pages are written at Deflate level 7 when `TiffWriterOptions.CompressionLevel` is not set (what
+  GDAL's level 6 is in libdeflate), so they are about the size of GDAL's. A set level applies as given.
 - Egami: `SafetyLimits.MaxPixels` limits the pixels a load decodes rather than the image's size. A `Region` or `MinimumSize`
   read of a tiled or stripped TIFF decodes only the tiles or strips it touches, in the overview it reads, and counts only
   those, so a 512 × 512 window or an overview of a 20000 × 20000 Cloud Optimized GeoTIFF loads with the default limits;
@@ -65,9 +84,16 @@ changes that break code come only in a new major version.
 - HEVC decoding, for HEIC files and `HevcStreamDecoder`, is a little faster on one thread. Sample adaptive offset no longer
   copies each plane, the parser's and transform's local buffers no longer keep those methods out of the runtime's
   profile-guided compilation, and prediction blocks store their motion in fewer steps. The output is unchanged.
+- Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
+  give wrong frames, different from run to run, where a block's motion vector pointed above its reference picture: the block
+  did not wait for that picture's top rows. One thread was not affected, nor were HEIC images.
+- Fixed: the same could happen without SAO where the last row of coding tree blocks is shorter than the others, as at 1080
+  lines: a picture's last lines were passed to later pictures before deblocking had finished with them.
 
 ## Egami.Cli 1.7.0 (unreleased)
 
+- `egami font convert --loadable` writes a face made loadable as TTF, WOFF or WOFF2 (TTF by default), from a TTF or a
+  Macintosh `.dfont` or suitcase; `--face` picks the font of a collection or resource fork, and the command says what it added.
 - `egami convert --cog` writes a Cloud Optimized GeoTIFF, as do the other commands that write, the `save` step (`--cog`, `"cog":
   true` in a workflow file) and `egami mcp`'s tools (`cog`); `--set tiff.tile-size`, `tiff.overview-filter`,
   `tiff.overview-count` and `tiff.parallel-compression` choose more. `--cog` with an output that is not TIFF is a usage error.
@@ -146,6 +172,13 @@ changes that break code come only in a new major version.
   only Macintosh subtables of those scripts maps Unicode through the script's codes, one- and two-byte (format 0 and format 2), and
   prefers a script's own subtable to Roman. The tables are .NET's Mac code pages with Apple's mapping where the two differ.
   `CharacterMap` still gives the subtable's own codes.
+- Egami.Fonts: `LoadableFont.Make` makes a face load on Windows and in other strict loaders. It adds what the face lacks, from what
+  it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual Plane), Windows name
+  records for the family, style, unique, full, version and PostScript names, an OS/2 table (version 1) and a post table (version 3),
+  and sets the sfnt version of a TrueType font to 0x00010000 (Mac fonts often say `true`); an Apple bitmap-only font's `bhed`,
+  `bloc` and `bdat` become `head`, `EBLC` and `EBDT`. Every table the face has is kept, and `LoadableFontResult.Added` lists what
+  was made. A Macintosh-only font that Windows' GDI refused (`AddFontResourceEx` adds 0 fonts) loads after it (adds 1). It writes
+  one plain font from a collection, a `.dfont` file, a suitcase or a WOFF file too.
 - East Asian line breaking and spacing, after CSS Text 4: `LineBreakOptions.NoBreakBefore` and `NoBreakAfter` replace the
   kinsoku rules for wide characters with custom lists, as word processors keep them (an empty list turns the rule off);
   `ParagraphStyle.HangingPunctuation` lets a stop or comma hang past a line's end (`AllowEnd`, `ForceEnd`), with

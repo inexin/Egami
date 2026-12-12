@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 
+using Egami.Compression;
+
 namespace Egami.Fonts.Layout.WordBreaking;
 
 /// <summary>
@@ -220,7 +222,7 @@ internal sealed class WordGraph
     {
         output.Write(Signature);
         output.WriteByte(Version);
-        using DeflateStream deflate = new(output, CompressionLevel.SmallestSize, leaveOpen: true);
+        using DeflateWriteStream deflate = new(output, 9, DeflateFormat.Raw, leaveOpen: true);
         WriteVarint(deflate, Count);
         WriteVarint(deflate, MaxLength);
         WriteVarint(deflate, _alphabet.Length);

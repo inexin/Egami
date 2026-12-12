@@ -407,6 +407,36 @@ public sealed class FontCommandTests : IDisposable
         Assert.Contains("Macintosh resource fork", convert.Error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void LoadableConvertWritesOneFontOfAResourceForkAsPlainTrueType()
+    {
+        _tool.Copy(Path.Combine("..", "images", "fuzz", "dfont-seeds", "suitcase.dfont"), "suitcase.dfont");
+
+        // The suitcase holds two fonts: one is picked, and TrueType is the default.
+        ToolRun both = _tool.Run("font", "convert", "suitcase.dfont", "--loadable", "-o", "x.ttf");
+        Assert.NotEqual(0, both.Code);
+        Assert.Contains("2 fonts; --face picks one", both.Error, StringComparison.Ordinal);
+
+        Expect(0, _tool.Run("font", "convert", "suitcase.dfont", "--loadable", "--face", "1", "-o", "out/"));
+        Assert.Equal(FontFileKind.Sfnt, Probe("out/suitcase.ttf").Kind);
+        Assert.True(Typeface.FromFile(_tool.PathOf("out/suitcase.ttf")).GlyphCount > 5);
+
+        Expect(0, _tool.Run("font", "convert", "suitcase.dfont", "--loadable", "--face", "0", "-o", "w.woff2"));
+        Assert.Equal(FontFileKind.Woff2, Probe("w.woff2").Kind);
+
+        Assert.NotEqual(0, _tool.Run("font", "convert", "suitcase.dfont", "--loadable", "--face", "5", "-o", "y.ttf").Code);
+        Assert.NotEqual(0, _tool.Run("font", "convert", "suitcase.dfont", "--loadable", "--face", "0", "-o", "z.otf").Code);
+        Assert.NotEqual(0, _tool.Run("font", "convert", "suitcase.dfont", "--face", "0", "-o", "z.woff2").Code);
+    }
+
+    [Fact]
+    public void LoadableConvertTakesAPlainFontToo()
+    {
+        Font("NotoSans-Regular.ttf");
+        Expect(0, _tool.Run("font", "convert", "NotoSans-Regular.ttf", "--loadable", "-o", "out/"));
+        Assert.Equal(FontFileKind.Sfnt, Probe("out/NotoSans-Regular.ttf").Kind);
+    }
+
     private void Font(string file, string? name = null) => _tool.Copy(Path.Combine("..", "fonts", file), name ?? Path.GetFileName(file));
 
     private FontProbe Probe(string name) => FontLoader.Probe(File.ReadAllBytes(_tool.PathOf(name)));

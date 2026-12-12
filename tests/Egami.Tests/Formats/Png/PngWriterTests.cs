@@ -81,6 +81,8 @@ public class PngWriterTests
     [InlineData(1)]
     [InlineData(6)]
     [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(12)]
     public void EveryCompressionLevelAndStrategyRoundTrips(int level)
     {
         using Raster<Rgba8> original = Random<Rgba8>(64, 48, seed: level);
@@ -142,10 +144,11 @@ public class PngWriterTests
     }
 
     [Fact]
-    public void DefaultCompressionLevelIsFive()
+    public void DefaultCompressionLevelIsSix()
     {
-        Assert.Equal(5, new PngWriterOptions().CompressionLevel);
-        Assert.Equal(5, PngWriterOptions.Default.CompressionLevel);
+        Assert.Equal(6, new PngWriterOptions().CompressionLevel);
+        Assert.Equal(6, PngWriterOptions.Default.CompressionLevel);
+        Assert.Equal(1 << 20, new PngWriterOptions().CompressionChunkSize);
     }
 
     [Fact]
@@ -165,7 +168,9 @@ public class PngWriterTests
         using Raster<Rgba8> raster = Random<Rgba8>(20, 20, seed: 3);
         Assert.Throws<ArgumentException>(() => Save(raster, new PngWriterOptions { ColorType = PngColorType.Rgb, BitDepth = 4 }));
         Assert.Throws<ArgumentException>(() => Save(raster, new PngWriterOptions { BitDepth = 2 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PngWriterOptions { CompressionLevel = 10 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PngWriterOptions { CompressionLevel = 13 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PngWriterOptions { CompressionLevel = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PngWriterOptions { CompressionChunkSize = 65_535 });
         Assert.Throws<ArgumentOutOfRangeException>(() => new PngWriterOptions { MaxIdatSize = 0 });
     }
 

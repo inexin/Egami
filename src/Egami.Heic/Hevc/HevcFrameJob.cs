@@ -25,6 +25,9 @@ internal sealed class HevcFrameJob : FrameWork
     private int _finalRows;
     private int _copiedLines;
 
+    /// <summary>Gets or sets what runs on the worker after it publishes rows of final samples; for tests.</summary>
+    internal Action<HevcPicture, int>? RowsPublished { get; set; }
+
     /// <summary>Gets the picture's slice segments, in order.</summary>
     internal List<HevcSegment> Segments { get; private set; } = [];
 
@@ -192,9 +195,9 @@ internal sealed class HevcFrameJob : FrameWork
             FilterRow(_filteredRows);
         }
 
-        // The rows above the last one filtered are final but for SAO; the last one but for its last 12 lines, which the
-        // filtering of the next row still changes. The last line of the picture is published only when the job ends: until
-        // then the picture is not complete, so it is neither output nor used again.
+        // The rows above the last one filtered are final but for SAO; the last one but for the lines from 4 above where its
+        // first pass ended (its last 12), which filtering still changes. The last line of the picture is published only when
+        // the job ends: until then the picture is not complete, so it is neither output nor used again.
         int final = _filteredRows - 1;
         if (_sao)
         {
@@ -204,14 +207,22 @@ internal sealed class HevcFrameJob : FrameWork
                 CopyDeblocked((final << log2) + 1);
                 HevcLoopFilter.SaoRows(picture, _deblocked, _finalRows, final);
                 _finalRows = final;
-                progress.Publish(0, final << log2);
+                PublishRows(final << log2);
             }
         }
         else
         {
             _finalRows = final;
-            progress.Publish(0, Math.Min((_filteredRows << log2) - 12, sps.Height - 1));
+            // A short last row of the picture ends its first pass before the row's height would say.
+            PublishRows((FirstPassEnd(_filteredRows - 1) << 2) - 4);
         }
+    }
+
+    /// <summary>Publishes the first <paramref name="rows"/> luma rows of samples as final.</summary>
+    private void PublishRows(int rows)
+    {
+        _picture.Progress!.Publish(0, rows);
+        RowsPublished?.Invoke(_picture, rows);
     }
 
     /// <summary>

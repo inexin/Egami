@@ -164,6 +164,7 @@ public class MapImages
 
         Assert.Equal(512, area.Width);
         Assert.InRange(remote.RequestCount, 2, 5);
+        Assert.True(remote.BytesReceived < remote.Length, $"Read {remote.BytesReceived} of {remote.Length} bytes.");
         Assert.Equal(512, preview.Width);
     }
 
@@ -202,12 +203,13 @@ public class MapImages
     private static void MakeLargeDem()
     {
         using Raster<Gray16> elevation = Raster.Create<Gray16>(2048, 2048);
+        Random random = new(1);
         for (int y = 0; y < 2048; y++)
         {
             Span<Gray16> row = elevation.Row(y);
             for (int x = 0; x < 2048; x++)
             {
-                row[x] = new Gray16((ushort)(1000 + (x / 3) + ((y * 7) % 500)));
+                row[x] = new Gray16((ushort)(1000 + (x / 3) + ((y * 7) % 500) + random.Next(8)));
             }
         }
 

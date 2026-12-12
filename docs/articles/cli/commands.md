@@ -962,7 +962,7 @@ Options:
   --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
-  convert <inputs>  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only.
+  convert <inputs>  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.
   subset <inputs>   Subset fonts to the characters a page uses and write WOFF2 (the default), WOFF, TTF or OTF. By default the subset keeps every glyph the layout tables can substitute and those tables cut down to the kept glyphs, renumbered from 0, so it shapes the text as the full font does; prints the glyphs kept, the characters the font lacks and the sizes.
   info <inputs>     Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered.
 ```
@@ -971,7 +971,7 @@ Commands:
 
 ```text
 Description:
-  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only.
+  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.
 
 Usage:
   egami font convert <inputs>... [options]
@@ -984,6 +984,8 @@ Options:
   -f, --format <format>                The output format, when -o's extension does not say: woff2 (the default), woff, ttf, otf or ttc.
   --no-transform                       Store WOFF2's glyf, loca and hmtx as they are, without the transforms that make TrueType outlines smaller.
   --metadata <file>                    An XML file to store as the WOFF or WOFF2 extended metadata block, replacing the source's.
+  --loadable                           Make the font loadable by Windows and other loaders: add a Windows Unicode character map, Windows names, OS/2 and post tables where the font lacks them (Macintosh fonts often do), and write TTF, WOFF or WOFF2 (TTF by default). Reads Macintosh .dfont files and suitcases too.
+  --face <index>                       With --loadable, which font of a collection or a .dfont file or suitcase to write, from 0; needed when the input has more than one. [default: -1]
   -r, --recursive                      Take every font in folders given as inputs, at any depth.
   -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
   --in-place                           Allow outputs to replace their inputs; without -o, each input is written over in its own format.

@@ -38,6 +38,12 @@ public sealed unsafe partial class DeflateCompressor
         ref byte lengthSlots = ref MemoryMarshal.GetReference(LengthSlot);
 
         DeflateHtMatchfinder.Init(mf);
+        if (c._historyLength != 0)
+        {
+            inNext = LoadHistoryHt(mf, ref inCurBase, inNext, inEnd, c._historyLength, ref nextHash);
+        }
+
+        bool isFinalChunk = c._finalChunk;
 
         do
         {
@@ -114,7 +120,7 @@ public sealed unsafe partial class DeflateCompressor
             }
 
             seq->LitrunlenAndLength = litrunlen;
-            c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd);
+            c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd && isFinalChunk);
         }
         while (inNext != inEnd && !os->Overflow);
     }
@@ -273,6 +279,12 @@ public sealed unsafe partial class DeflateCompressor
         short* mf = c._matchfinder;
 
         DeflateHcMatchfinder.Init(mf, GreedyMultiHop);
+        if (c._historyLength != 0)
+        {
+            inNext = LoadHistoryHc<SingleHopLinks>(mf, ref inCurBase, inNext, inEnd, c._historyLength, nextHashes);
+        }
+
+        bool isFinalChunk = c._finalChunk;
 
         do
         {
@@ -312,7 +324,7 @@ public sealed unsafe partial class DeflateCompressor
             while (inNext < inMaxBlockEnd && seq < &c._sequences[SeqStoreLength] &&
                    !c.ShouldEndBlock(inBlockBegin, inNext, inEnd));
 
-            c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd);
+            c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd && isFinalChunk);
         }
         while (inNext != inEnd && !os->Overflow);
     }
@@ -347,6 +359,12 @@ public sealed unsafe partial class DeflateCompressor
         uint maxSearchDepth = c._maxSearchDepth;
 
         DeflateHcMatchfinder.Init(mf, LazyMultiHop);
+        if (c._historyLength != 0)
+        {
+            inNext = LoadHistoryHc<MultiHopLinks>(mf, ref inCurBase, inNext, inEnd, c._historyLength, nextHashes);
+        }
+
+        bool isFinalChunk = c._finalChunk;
 
         do
         {
@@ -450,7 +468,7 @@ public sealed unsafe partial class DeflateCompressor
             while (inNext < inMaxBlockEnd && seq < &c._sequences[SeqStoreLength] &&
                    !c.ShouldEndBlock(inBlockBegin, inNext, inEnd));
 
-            c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd);
+            c.FinishBlock(os, inBlockBegin, (uint)(inNext - inBlockBegin), c._sequences, inNext == inEnd && isFinalChunk);
         }
         while (inNext != inEnd && !os->Overflow);
     }

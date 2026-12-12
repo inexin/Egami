@@ -443,6 +443,18 @@ all of this from a shell.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#webfont-unwrap)]
 
+### Making a font load on Windows
+
+Macintosh TrueType fonts (read from a `.dfont` file or a suitcase) often have a Macintosh character map and Macintosh names only,
+no OS/2 or post table, and `true` as their sfnt version: Windows and other loaders refuse them. `LoadableFont.Make` adds what a
+face lacks, from what it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual
+Plane), Windows name records, an OS/2 table (version 1) and a post table (version 3), and sets the sfnt version to 0x00010000. An
+Apple bitmap-only font's `bhed`, `bloc` and `bdat` become `head`, `EBLC` and `EBDT`. Every table the face has is kept as it is, and
+`Added` says what was made. The result is one plain font, whichever container the face came from; `egami font convert --loadable`
+does it from a shell.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#loadable)]
+
 ## Font data for PDF
 
 A PDF font reaches its glyphs in ways a text layout never does: by glyph name, by CID, through one particular cmap subtable or

@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+
+using Egami.Compression;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -99,6 +102,101 @@ public class TiffWriterTests
         Assert.Equal(tile == 0 ? null : tile, details.TileWidth);
         byte[] expected = source is Raster<Bgra8> bgra ? TiffReference.Bytes(bgra.As<Rgba8>()) : TiffReference.Bytes(source);
         Assert.Equal(expected, TiffReference.Bytes(back));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 16)]
+    [InlineData(1, 0)]
+    [InlineData(6, 16)]
+    [InlineData(9, 0)]
+    [InlineData(10, 16)]
+    [InlineData(12, 0)]
+    public void DeflateLevelsZeroToTwelveRoundTrip(int level, int tile)
+    {
+        using Raster<Rgb8> source = Pattern<Rgb8>(200, 150);
+        using MemoryStream file = new();
+        source.Save(file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.Deflate, CompressionLevel = level, TileSize = tile });
+        using Raster<Rgb8> back = Raster.Load<Rgb8>(file.ToArray());
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(back));
+    }
+
+    [Fact]
+    public void DeflateDefaultLevelIsSixAndHigherLevelsAreNotLarger()
+    {
+        Assert.Equal(6, new TiffWriterOptions().CompressionLevel);
+        using Raster<Rgb8> source = Pattern<Rgb8>(256, 256);
+        long Size(int level)
+        {
+            using MemoryStream file = new();
+            source.Save(file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.Deflate, CompressionLevel = level });
+            return file.Length;
+        }
+
+        Assert.True(Size(12) <= Size(6));
+        Assert.True(Size(6) <= Size(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiffWriterOptions { CompressionLevel = 13 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiffWriterOptions { CompressionLevel = -1 });
+    }
+
+    [Theory]
+    [InlineData(null, 1, 7)]
+    [InlineData(6, 1, 6)]
+    [InlineData(9, 1, 9)]
+    [InlineData(null, 8, 6)]
+    public void UnsetDeflateLevelIsSevenForOneBitAndSixElsewhere(int? level, int bits, int expected)
+    {
+        // Short runs of black and white, so the levels choose different matches.
+        using Raster<Gray8> source = Raster.Create<Gray8>(1024, 1024);
+        Random random = new(1);
+        for (int y = 0; y < source.Height; y++)
+        {
+            Span<byte> row = System.Runtime.InteropServices.MemoryMarshal.AsBytes(source.Row(y));
+            for (int x = 0; x < row.Length;)
+            {
+                int run = Math.Min(random.Next(1, 24), row.Length - x);
+                row.Slice(x, run).Fill(random.Next(2) == 0 ? (byte)0 : (byte)255);
+                x += run;
+            }
+        }
+
+        byte[] Write(TiffCompression compression)
+        {
+            TiffWriterOptions options = new() { Compression = compression, Reduce = bits == 1, Predictor = TiffPredictor.None };
+            if (level is int set)
+            {
+                options = new() { Compression = compression, Reduce = bits == 1, Predictor = TiffPredictor.None, CompressionLevel = set };
+            }
+
+            using MemoryStream file = new();
+            source.Save(file, TiffFormat.Info, options);
+            return file.ToArray();
+        }
+
+        static List<byte[]> Strips(byte[] file)
+        {
+            Dictionary<int, (int Type, long Count, byte[] Value)> tags = GeoTiffFiles.Tags(file);
+            long[] Values(int tag) => [.. Enumerable.Range(0, (int)tags[tag].Count).Select(i => tags[tag].Type == 3
+                ? BinaryPrimitives.ReadUInt16LittleEndian(tags[tag].Value.AsSpan(i * 2))
+                : (long)BinaryPrimitives.ReadUInt32LittleEndian(tags[tag].Value.AsSpan(i * 4)))];
+            long[] counts = Values(279);
+            return [.. Values(273).Select((offset, i) => file.AsSpan((int)offset, (int)counts[i]).ToArray())];
+        }
+
+        List<byte[]> raw = Strips(Write(TiffCompression.None));
+        List<byte[]> written = Strips(Write(TiffCompression.Deflate));
+        Assert.Equal(raw.Count, written.Count);
+        DeflateCompressor compressor = new(expected);
+        DeflateCompressor other = new(expected == 6 ? 7 : 6);
+        bool differs = false;
+        for (int i = 0; i < raw.Count; i++)
+        {
+            byte[] buffer = new byte[DeflateCompressor.GetMaxCompressedLength(raw[i].Length, DeflateFormat.ZLib)];
+            Assert.Equal(buffer.AsSpan(0, compressor.Compress(raw[i], buffer)).ToArray(), written[i]);
+            differs |= !buffer.AsSpan(0, other.Compress(raw[i], buffer)).SequenceEqual(written[i]);
+        }
+
+        Assert.True(differs, "The data must tell the levels apart.");
     }
 
     [Theory]
