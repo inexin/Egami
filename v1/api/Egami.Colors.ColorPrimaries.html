@@ -350,10 +350,11 @@ ColorPrimaries custom = new(new(0.68, 0.32), new(0.265, 0.69), new(0.15, 0.06), 
 
   <h3 id="Egami_Colors_ColorPrimaries_IsValid" data-uid="Egami.Colors.ColorPrimaries.IsValid">
   IsValid
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorPrimaries.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorPrimaries.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets a value indicating whether the primaries can form a color space: every point valid and the triangle not flat.</p>
+  <div class="markdown level1 summary"><p>Gets a value indicating whether the primaries can form a color space: every point valid, the triangle not flat and the
+white inside it (not on an edge or a corner), with positive Bradford cone responses.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -546,7 +547,7 @@ ColorPrimaries custom = new(new(0.68, 0.32), new(0.265, 0.69), new(0.15, 0.06), 
 
   <h3 id="Egami_Colors_ColorPrimaries_IsCloseTo_Egami_Colors_ColorPrimaries_System_Double_" data-uid="Egami.Colors.ColorPrimaries.IsCloseTo(Egami.Colors.ColorPrimaries,System.Double)">
   IsCloseTo(ColorPrimaries, double)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorPrimaries.cs/#L53"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorPrimaries.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns whether two sets of primaries are the same within <code class="paramref">tolerance</code> in x and y.</p>
