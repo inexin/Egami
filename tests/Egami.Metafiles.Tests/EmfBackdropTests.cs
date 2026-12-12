@@ -131,86 +131,91 @@ public class EmfBackdropTests(ITestOutputHelper output)
 
     private static Action<Canvas> Scene(string name) => name switch
     {
-        "mixed" => c =>
-        {
-            c.FillRect(new RectF(5, 5, 60, 50), new Rgba8(40, 160, 200, 255));
-            c.FillOval(new RectF(20, 20, 50, 40), Blend(250, 120, 30, 200));
-            c.FillRect(new RectF(30, 10, 50, 30), new Rgba8(20, 200, 80, 180));
-            c.FillOval(new RectF(10, 30, 60, 40), Blend(90, 90, 220, 160, BlendMode.Screen));
-            c.DrawLine(new Vector2(0, 0), new Vector2(90, 60), new Stroke(5), new Rgba8(0, 0, 0, 128));
-            c.FillRect(new RectF(25.3f, 15.7f, 40.4f, 30.2f), Blend(255, 40, 40, 140, BlendMode.Difference));
-            c.FillRect(new RectF(0, 0, 45, 45), Blend(40, 255, 40, 90, BlendMode.Source));
-            c.FillOval(new RectF(15, 15, 40, 40), Blend(200, 200, 40, 220, BlendMode.Overlay));
-        }
-        ,
-        "clips" => c =>
-        {
-            c.FillRect(new RectF(0, 0, 100, 80), new Rgba8(230, 230, 210, 255));
-            c.FillRect(new RectF(10, 10, 30, 30), Blend(250, 120, 30));
-            c.Save();
-            c.Translate(40, 30);
-            c.Rotate(20);
-            c.ClipPath(Path.Circle(new Vector2(10, 10), 22));
-            c.FillRect(new RectF(-20, -20, 60, 60), Blend(40, 90, 220, 200));
-            c.Save();
-            c.ClipRect(new RectF(0, 0, 20, 20), ClipOp.Difference);
-            c.FillRect(new RectF(-20, -20, 60, 60), new Rgba8(200, 30, 90, 150));
-            c.FillOval(new RectF(-10, -10, 40, 40), Blend(90, 200, 90, 180, BlendMode.Screen));
-            c.Clear(new RgbaF32(0.5f, 0.5f, 0.1f, 0.4f));
-            c.Restore();
-            c.FillRect(new RectF(5, 5, 30, 8), Blend(255, 0, 255, 120));
-            c.Restore();
-            c.FillRect(new RectF(5, 40, 80, 20), Blend(120, 220, 250, 210, BlendMode.Darken));
-        }
-        ,
-        "layers" => c =>
-        {
-            c.FillRect(new RectF(0, 0, 70, 60), new Rgba8(60, 130, 190, 255));
-            c.SaveLayer(new LayerOptions { BlendMode = BlendMode.Multiply });
-            c.FillOval(new RectF(10, 10, 40, 40), new Rgba8(250, 200, 40, 220));
-            c.FillRect(new RectF(30, 20, 30, 20), new Rgba8(30, 200, 140, 180));
-            c.Restore();
-            c.SaveLayer(new LayerOptions { Opacity = 0.5f });
-            c.FillRect(new RectF(20, 5, 40, 40), new Rgba8(200, 30, 30, 255));
-            c.FillRect(new RectF(35, 25, 40, 30), new Rgba8(30, 30, 200, 255));
-            c.Restore();
-            c.FillRect(new RectF(0, 30, 90, 20), Blend(180, 180, 180, 255, BlendMode.Difference));
-            c.SaveLayer(new LayerOptions { Bounds = new RectF(15, 15, 50, 40) });
-            c.FillRect(new RectF(0, 0, 100, 80), Blend(120, 250, 120, 130));
-            c.Restore();
-            c.SaveLayer(new LayerOptions { BlendMode = BlendMode.Screen });
-            c.FillOval(new RectF(30, 20, 45, 35), new Rgba8(90, 20, 120, 200));
-            c.Restore();
-        }
-        ,
-        "others" => c =>
-        {
-            using Raster<Rgba8> image = Raster.Create<Rgba8>(4, 4);
-            for (int y = 0; y < 4; y++)
-            {
-                for (int x = 0; x < 4; x++)
-                {
-                    image.Row(y)[x] = new Rgba8((byte)(x * 80), (byte)(y * 80), 120, 230);
-                }
-            }
-
-            Font font = new(EmfImageTextTests.Noto, 24);
-            c.FillRect(new RectF(0, 0, 80, 60), new Rgba8(200, 220, 240, 255));
-            c.DrawImage(image, new RectF(5, 5, 40, 40), new SamplingOptions(), Blend(0, 0, 0));
-            c.DrawText("Figure", new Vector2(10, 40), font, Blend(250, 40, 40, 200));
-            c.DrawText("Text", new Vector2(20, 55), font, new SolidPaint(new Rgba8(0, 0, 0, 255)));
-            c.DrawImage(image, new RectF(30, 10, 40, 40), new SamplingOptions(), Blend(0, 0, 0, 255, BlendMode.Screen));
-            c.FillRect(new RectF(0, 20, 90, 25), Blend(250, 250, 90, 255, BlendMode.Difference));
-        }
-        ,
-        _ => c =>
-        {
-            c.FillRect(new RectF(5, 5, 70, 50), new Rgba8(40, 160, 200, 255));
-            c.FillRect(new RectF(20, 20, 30, 30), Blend(250, 120, 30));
-            c.FillOval(new RectF(30, 10, 40, 40), new SolidPaint(new Rgba8(200, 20, 60, 255)) { Blur = new MaskBlur(3) });
-            c.FillRect(new RectF(10, 15, 60, 20), Blend(90, 220, 90, 200));
-            c.FillRect(new RectF(35, 25, 40, 30), Blend(90, 90, 220, 200, BlendMode.Screen));
-        }
-        ,
+        "mixed" => Mixed,
+        "clips" => Clips,
+        "layers" => Layers,
+        "others" => Others,
+        _ => Blur,
     };
+
+    private static void Mixed(Canvas c)
+    {
+        c.FillRect(new RectF(5, 5, 60, 50), new Rgba8(40, 160, 200, 255));
+        c.FillOval(new RectF(20, 20, 50, 40), Blend(250, 120, 30, 200));
+        c.FillRect(new RectF(30, 10, 50, 30), new Rgba8(20, 200, 80, 180));
+        c.FillOval(new RectF(10, 30, 60, 40), Blend(90, 90, 220, 160, BlendMode.Screen));
+        c.DrawLine(new Vector2(0, 0), new Vector2(90, 60), new Stroke(5), new Rgba8(0, 0, 0, 128));
+        c.FillRect(new RectF(25.3f, 15.7f, 40.4f, 30.2f), Blend(255, 40, 40, 140, BlendMode.Difference));
+        c.FillRect(new RectF(0, 0, 45, 45), Blend(40, 255, 40, 90, BlendMode.Source));
+        c.FillOval(new RectF(15, 15, 40, 40), Blend(200, 200, 40, 220, BlendMode.Overlay));
+    }
+
+    private static void Clips(Canvas c)
+    {
+        c.FillRect(new RectF(0, 0, 100, 80), new Rgba8(230, 230, 210, 255));
+        c.FillRect(new RectF(10, 10, 30, 30), Blend(250, 120, 30));
+        c.Save();
+        c.Translate(40, 30);
+        c.Rotate(20);
+        c.ClipPath(Path.Circle(new Vector2(10, 10), 22));
+        c.FillRect(new RectF(-20, -20, 60, 60), Blend(40, 90, 220, 200));
+        c.Save();
+        c.ClipRect(new RectF(0, 0, 20, 20), ClipOp.Difference);
+        c.FillRect(new RectF(-20, -20, 60, 60), new Rgba8(200, 30, 90, 150));
+        c.FillOval(new RectF(-10, -10, 40, 40), Blend(90, 200, 90, 180, BlendMode.Screen));
+        c.Clear(new RgbaF32(0.5f, 0.5f, 0.1f, 0.4f));
+        c.Restore();
+        c.FillRect(new RectF(5, 5, 30, 8), Blend(255, 0, 255, 120));
+        c.Restore();
+        c.FillRect(new RectF(5, 40, 80, 20), Blend(120, 220, 250, 210, BlendMode.Darken));
+    }
+
+    private static void Layers(Canvas c)
+    {
+        c.FillRect(new RectF(0, 0, 70, 60), new Rgba8(60, 130, 190, 255));
+        c.SaveLayer(new LayerOptions { BlendMode = BlendMode.Multiply });
+        c.FillOval(new RectF(10, 10, 40, 40), new Rgba8(250, 200, 40, 220));
+        c.FillRect(new RectF(30, 20, 30, 20), new Rgba8(30, 200, 140, 180));
+        c.Restore();
+        c.SaveLayer(new LayerOptions { Opacity = 0.5f });
+        c.FillRect(new RectF(20, 5, 40, 40), new Rgba8(200, 30, 30, 255));
+        c.FillRect(new RectF(35, 25, 40, 30), new Rgba8(30, 30, 200, 255));
+        c.Restore();
+        c.FillRect(new RectF(0, 30, 90, 20), Blend(180, 180, 180, 255, BlendMode.Difference));
+        c.SaveLayer(new LayerOptions { Bounds = new RectF(15, 15, 50, 40) });
+        c.FillRect(new RectF(0, 0, 100, 80), Blend(120, 250, 120, 130));
+        c.Restore();
+        c.SaveLayer(new LayerOptions { BlendMode = BlendMode.Screen });
+        c.FillOval(new RectF(30, 20, 45, 35), new Rgba8(90, 20, 120, 200));
+        c.Restore();
+    }
+
+    private static void Others(Canvas c)
+    {
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(4, 4);
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                image.Row(y)[x] = new Rgba8((byte)(x * 80), (byte)(y * 80), 120, 230);
+            }
+        }
+
+        Font font = new(EmfImageTextTests.Noto, 24);
+        c.FillRect(new RectF(0, 0, 80, 60), new Rgba8(200, 220, 240, 255));
+        c.DrawImage(image, new RectF(5, 5, 40, 40), new SamplingOptions(), Blend(0, 0, 0));
+        c.DrawText("Figure", new Vector2(10, 40), font, Blend(250, 40, 40, 200));
+        c.DrawText("Text", new Vector2(20, 55), font, new SolidPaint(new Rgba8(0, 0, 0, 255)));
+        c.DrawImage(image, new RectF(30, 10, 40, 40), new SamplingOptions(), Blend(0, 0, 0, 255, BlendMode.Screen));
+        c.FillRect(new RectF(0, 20, 90, 25), Blend(250, 250, 90, 255, BlendMode.Difference));
+    }
+
+    private static void Blur(Canvas c)
+    {
+        c.FillRect(new RectF(5, 5, 70, 50), new Rgba8(40, 160, 200, 255));
+        c.FillRect(new RectF(20, 20, 30, 30), Blend(250, 120, 30));
+        c.FillOval(new RectF(30, 10, 40, 40), new SolidPaint(new Rgba8(200, 20, 60, 255)) { Blur = new MaskBlur(3) });
+        c.FillRect(new RectF(10, 15, 60, 20), Blend(90, 220, 90, 200));
+        c.FillRect(new RectF(35, 25, 40, 30), Blend(90, 90, 220, 200, BlendMode.Screen));
+    }
 }
