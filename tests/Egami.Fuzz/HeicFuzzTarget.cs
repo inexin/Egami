@@ -74,9 +74,9 @@ internal static class HeicFuzzTarget
             SafetyLimits limits = context.Limits with { MaxPixels = 1 << 20 };
             HevcPicture one = HevcDecoder.Decode(nals, limits, out _, 1);
             HevcPicture four = HevcDecoder.Decode(nals, limits, out _, 4);
-            for (int c = 0; c < one.Planes.Length; c++)
+            for (int c = 0; c < one.Components; c++)
             {
-                if (!one.Planes[c].AsSpan().SequenceEqual(four.Planes[c]))
+                if (!one.Copy(c).AsSpan().SequenceEqual(four.Copy(c)))
                 {
                     throw new InvalidOperationException($"Plane {c} differs on one thread and on four.");
                 }
@@ -234,11 +234,12 @@ internal static class HeicFuzzTarget
         for (int plane = 0; plane < planes; plane++)
         {
             int w = strides[plane], h = samples[plane].Length / w;
+            ushort[] output = decoded.Copy(plane), coded = reconstructed.Copy(plane);
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    int got = decoded.Planes[plane][(y * decoded.Widths[plane]) + x], want = reconstructed.Planes[plane][(y * reconstructed.Widths[plane]) + x];
+                    int got = output[(y * decoded.Widths[plane]) + x], want = coded[(y * reconstructed.Widths[plane]) + x];
                     if (got != want || (lossless && got != samples[plane][(y * w) + x]))
                     {
                         throw new InvalidOperationException($"The {(lossless ? "lossless" : "lossy")} HEVC round trip differs in plane {plane} at {x}, {y}: decoded {got}, reconstructed {want}, source {samples[plane][(y * w) + x]} ({width} x {height}, {bitDepth} bits, chroma {chroma}, QP {qp}, effort {effort}, adaptive {adaptive}).");

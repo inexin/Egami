@@ -12,7 +12,7 @@ namespace Egami.Heic.Hevc;
 /// </summary>
 internal sealed class HevcFrameJob : FrameWork
 {
-    private readonly ushort[][] _deblocked = [[], [], []];
+    private readonly Array[] _deblocked = [Array.Empty<ushort>(), Array.Empty<ushort>(), Array.Empty<ushort>()];
     private int[] _rowCtbs = [];
     private Action<int>? _ctbDecoded;
     private HevcPicture _picture = null!;
@@ -24,6 +24,7 @@ internal sealed class HevcFrameJob : FrameWork
     private int _filteredRows;
     private int _finalRows;
     private int _copiedLines;
+    private int _extendedLines;
 
     /// <summary>Gets or sets what runs on the worker after it publishes rows of final samples; for tests.</summary>
     internal Action<HevcPicture, int>? RowsPublished { get; set; }
@@ -55,7 +56,7 @@ internal sealed class HevcFrameJob : FrameWork
         }
 
         _rowCtbs.AsSpan(0, sps.HeightInCtbs).Clear();
-        _decodedRows = _filteredRows = _finalRows = _copiedLines = 0;
+        _decodedRows = _filteredRows = _finalRows = _copiedLines = _extendedLines = 0;
         _sao = false;
         if (sps.SaoEnabled)
         {
@@ -67,11 +68,12 @@ internal sealed class HevcFrameJob : FrameWork
 
         if (_sao)
         {
-            for (int c = 0; c < _picture.Planes.Length; c++)
+            for (int c = 0; c < _picture.Components; c++)
             {
-                if (_deblocked[c].Length != _picture.Planes[c].Length)
+                int length = _picture.Raw(c).Length;
+                if (_deblocked[c].Length != length || (_deblocked[c] is byte[]) != _picture.Narrow)
                 {
-                    _deblocked[c] = new ushort[_picture.Planes[c].Length];
+                    _deblocked[c] = _picture.Narrow ? new byte[length] : new ushort[length];
                 }
             }
         }
@@ -149,6 +151,7 @@ internal sealed class HevcFrameJob : FrameWork
         }
 
         _finalRows = rows;
+        picture.ExtendEdges(_extendedLines, sps.Height);
         picture.Progress!.Release();
     }
 
@@ -156,6 +159,7 @@ internal sealed class HevcFrameJob : FrameWork
     protected override void OnFailed()
     {
         Current.Error ??= Error;
+        _picture.ExtendEdges(_extendedLines, _picture.Sps.Height);
         _picture.Progress?.Release();
     }
 
@@ -221,6 +225,12 @@ internal sealed class HevcFrameJob : FrameWork
     /// <summary>Publishes the first <paramref name="rows"/> luma rows of samples as final.</summary>
     private void PublishRows(int rows)
     {
+        if (rows > _extendedLines)
+        {
+            _picture.ExtendEdges(_extendedLines, rows);
+            _extendedLines = rows;
+        }
+
         _picture.Progress!.Publish(0, rows);
         RowsPublished?.Invoke(_picture, rows);
     }
@@ -266,11 +276,11 @@ internal sealed class HevcFrameJob : FrameWork
             return;
         }
 
-        for (int c = 0; c < picture.Planes.Length; c++)
+        for (int c = 0; c < picture.Components; c++)
         {
-            int sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Widths[c];
+            int sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Strides[c], origin = picture.Origins[c];
             int from = _copiedLines / sy * stride, to = Math.Min(picture.Heights[c], (lines + sy - 1) / sy) * stride;
-            picture.Planes[c].AsSpan(from, to - from).CopyTo(_deblocked[c].AsSpan(from));
+            Array.Copy(picture.Raw(c), origin + from, _deblocked[c], origin + from, to - from);
         }
 
         _copiedLines = lines;

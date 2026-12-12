@@ -563,6 +563,20 @@ internal sealed partial class HevcSliceDecoder
         _lastQpY = _qpY;
     }
 
+    /// <summary>Adds the block's residual to the predicted samples of component <paramref name="c"/> at (x, y).</summary>
+    private void AddResidual(int c, int x, int y, int log2, int bitDepth)
+    {
+        int stride = _picture.Strides[c], at = _picture.Origins[c] + (y * stride) + x;
+        if (_picture.Narrow)
+        {
+            HevcTransform.Add(_picture.Bytes[c], at, stride, _residual, log2, bitDepth);
+        }
+        else
+        {
+            HevcTransform.Add(_picture.Planes[c], at, stride, _residual, log2, bitDepth);
+        }
+    }
+
     private void PcmSample(int x0, int y0, int log2CbSize)
     {
         CabacEngine.RawReader raw = new(_data, _cabac.Position);
@@ -574,13 +588,11 @@ internal sealed partial class HevcSliceDecoder
             int xc = c == 0 ? x0 : x0 / _sps.SubWidthC, yc = c == 0 ? y0 : y0 / _sps.SubHeightC;
             int pcmDepth = c == 0 ? _sps.PcmBitDepthLuma : _sps.PcmBitDepthChroma;
             int depth = c == 0 ? _sps.BitDepthLuma : _sps.BitDepthChroma;
-            ushort[] plane = _picture.Planes[c];
-            int stride = _picture.Widths[c];
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    plane[((yc + y) * stride) + xc + x] = (ushort)(raw.Read(pcmDepth) << (depth - pcmDepth));
+                    _picture.Fill(c, xc + x, yc + y, 1, (int)raw.Read(pcmDepth) << (depth - pcmDepth));
                 }
             }
         }
@@ -880,7 +892,7 @@ internal sealed partial class HevcSliceDecoder
             // Cross-component prediction adds the scaled luma residual even when the chroma block codes none.
             Array.Clear(_residual, 0, 1 << (2 * log2C));
             AddCrossComponent(log2C, resScale);
-            HevcTransform.Add(_picture.Planes[c], (yC * _picture.Widths[c]) + xC, _picture.Widths[c], _residual, log2C, _sps.BitDepthChroma);
+            AddResidual(c, xC, yC, log2C, _sps.BitDepthChroma);
         }
     }
 

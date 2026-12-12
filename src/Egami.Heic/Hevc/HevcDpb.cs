@@ -328,7 +328,7 @@ internal sealed class HevcDpb
             HevcDpbPicture? found = null;
             foreach (HevcDpbPicture p in _buffer.Pictures())
             {
-                if (p.IsReference && (msbCycle < 0 ? (p.Poc & (maxLsb - 1)) == ltPoc : p.Poc == ltPoc))
+                if (p.IsReference && p.Picture.Narrow == current.Narrow && (msbCycle < 0 ? (p.Poc & (maxLsb - 1)) == ltPoc : p.Poc == ltPoc))
                 {
                     found = p;
                     break;
@@ -355,7 +355,7 @@ internal sealed class HevcDpb
             HevcDpbPicture? found = null;
             foreach (HevcDpbPicture p in _buffer.Pictures())
             {
-                if (p.Marking == HevcDpbPicture.ShortTerm && p.Poc == stPoc && !_keep.Contains(p))
+                if (p.Marking == HevcDpbPicture.ShortTerm && p.Poc == stPoc && !_keep.Contains(p) && p.Picture.Narrow == current.Narrow)
                 {
                     found = p;
                     break;
@@ -407,12 +407,17 @@ internal sealed class HevcDpb
     private HevcDpbPicture Generate(HevcPicture current, int poc, int marking)
     {
         HevcSps sps = current.Sps;
-        HevcPicture picture = new(sps, current.Pps);
-        for (int c = 0; c < picture.Planes.Length; c++)
+        HevcPicture picture = new(sps, current.Pps, decoder: true, reference: true);
+        for (int c = 0; c < picture.Components; c++)
         {
-            Array.Fill(picture.Planes[c], (ushort)(1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1)));
+            int gray = 1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1);
+            for (int y = 0; y < picture.Heights[c]; y++)
+            {
+                picture.Fill(c, 0, y, picture.Widths[c], gray);
+            }
         }
 
+        picture.ExtendEdges(0, sps.Height);
         HevcDpbPicture generated = new(picture, poc, _nextId++) { Marking = marking, Generated = true };
         _buffer.Insert(generated, poc, needsOutput: false);
         return generated;

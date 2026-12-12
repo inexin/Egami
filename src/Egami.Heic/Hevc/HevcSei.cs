@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 using Egami.Nal;
@@ -34,8 +35,10 @@ internal sealed class HevcPictureHash
     /// Computes this hash type over a decoded component (D.3.19): the samples row by row, one byte each up to 8 bits and two
     /// bytes (little-endian) above.
     /// </summary>
-    internal byte[] Compute(ushort[] plane, int stride, int width, int height, int bitDepth)
+    internal byte[] Compute<T>(ReadOnlySpan<T> plane, int stride, int width, int height, int bitDepth)
+        where T : unmanaged
     {
+        ref T first = ref MemoryMarshal.GetReference(plane);
         int bytes = bitDepth > 8 ? 2 : 1;
         switch (Type)
         {
@@ -47,7 +50,7 @@ internal sealed class HevcPictureHash
                     {
                         for (int x = 0; x < width; x++)
                         {
-                            ushort v = plane[(y * stride) + x];
+                            ushort v = (ushort)HevcSamples.Get(ref first, (y * stride) + x);
                             row[x * bytes] = (byte)v;
                             if (bytes == 2)
                             {
@@ -69,7 +72,7 @@ internal sealed class HevcPictureHash
                     {
                         for (int x = 0; x < width; x++)
                         {
-                            ushort v = plane[(y * stride) + x];
+                            ushort v = (ushort)HevcSamples.Get(ref first, (y * stride) + x);
                             for (int k = 0; k < bytes; k++)
                             {
                                 int data = (v >> (8 * k)) & 0xFF;
@@ -100,7 +103,7 @@ internal sealed class HevcPictureHash
                         for (int x = 0; x < width; x++)
                         {
                             uint mask = (uint)((x & 0xFF) ^ (y & 0xFF) ^ (x >> 8) ^ (y >> 8));
-                            ushort v = plane[(y * stride) + x];
+                            ushort v = (ushort)HevcSamples.Get(ref first, (y * stride) + x);
                             sum += ((v & 0xFFu) ^ mask) & 0xFF;
                             if (bytes == 2)
                             {

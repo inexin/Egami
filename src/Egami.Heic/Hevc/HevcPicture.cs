@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using Egami.FrameThreads;
 
@@ -19,20 +20,45 @@ internal sealed class HevcPicture
     internal const byte TransformLeft = 32;
     internal const byte TransformTop = 64;
 
-    internal HevcPicture(HevcSps sps, HevcPps pps)
+    /// <summary>
+    /// Makes a picture of the parameter sets' size. A <paramref name="decoder"/>'s pictures of 8-bit streams hold bytes; every
+    /// other picture, the encoders' included, holds ushorts.
+    /// </summary>
+    internal HevcPicture(HevcSps sps, HevcPps pps, bool decoder = false, bool reference = false)
     {
         Sps = sps;
         Pps = pps;
         Layout = new HevcLayout(sps, pps);
-        int components = sps.ChromaFormatIdc == 0 ? 1 : 3;
-        Planes = new ushort[components][];
-        Widths = new int[components];
-        Heights = new int[components];
-        for (int c = 0; c < components; c++)
+        Components = sps.ChromaFormatIdc == 0 ? 1 : 3;
+        Narrow = decoder && EightBit(sps);
+        Planes = Narrow ? null! : new ushort[Components][];
+        _bytes = Narrow ? new byte[Components][] : null;
+        Widths = new int[Components];
+        Heights = new int[Components];
+        Strides = new int[Components];
+        Origins = new int[Components];
+        PadX = new int[Components];
+        PadY = new int[Components];
+        for (int c = 0; c < Components; c++)
         {
             Widths[c] = c == 0 ? sps.Width : sps.Width / sps.SubWidthC;
             Heights[c] = c == 0 ? sps.Height : sps.Height / sps.SubHeightC;
-            Planes[c] = new ushort[Widths[c] * Heights[c]];
+            if (Narrow && reference)
+            {
+                PadX[c] = c == 0 ? LumaMargin : LumaMargin / sps.SubWidthC;
+                PadY[c] = c == 0 ? LumaMargin : LumaMargin / sps.SubHeightC;
+            }
+
+            Strides[c] = Widths[c] + (2 * PadX[c]);
+            Origins[c] = (PadY[c] * Strides[c]) + PadX[c];
+            if (Narrow)
+            {
+                _bytes![c] = new byte[Strides[c] * (Heights[c] + (2 * PadY[c]))];
+            }
+            else
+            {
+                Planes[c] = new ushort[Strides[c] * Heights[c]];
+            }
         }
 
         Width4 = (sps.Width + 3) >> 2;
@@ -84,7 +110,8 @@ internal sealed class HevcPicture
     /// sizes and tiles, as when a stream sends its parameter sets again.
     /// </summary>
     internal bool Fits(HevcSps sps, HevcPps pps) =>
-        (sps == Sps || (sps.Width == Sps.Width && sps.Height == Sps.Height && sps.ChromaFormatIdc == Sps.ChromaFormatIdc
+        (!Narrow || EightBit(sps))
+        && (sps == Sps || (sps.Width == Sps.Width && sps.Height == Sps.Height && sps.ChromaFormatIdc == Sps.ChromaFormatIdc
             && sps.CtbLog2Size == Sps.CtbLog2Size && sps.MinCbLog2Size == Sps.MinCbLog2Size && sps.MinTbLog2Size == Sps.MinTbLog2Size))
         && (pps == Pps || (pps.TilesEnabled == Pps.TilesEnabled && pps.ColumnWidths.AsSpan().SequenceEqual(Pps.ColumnWidths)
             && pps.RowHeights.AsSpan().SequenceEqual(Pps.RowHeights) && pps.TileColumns == Pps.TileColumns && pps.TileRows == Pps.TileRows));
@@ -107,10 +134,143 @@ internal sealed class HevcPicture
 
     internal HevcLayout Layout { get; }
 
-    /// <summary>Gets the sample planes, Y then Cb and Cr, each row after row.</summary>
+    /// <summary>Gets the number of components: 1 for monochrome, else 3.</summary>
+    internal int Components { get; }
+
+    /// <summary>Gets whether the samples are bytes: <see cref="Bytes"/> holds them, and <see cref="Planes"/> is null.</summary>
+    internal bool Narrow { get; }
+
+    /// <summary>Gets the sample planes of a picture of ushorts, Y then Cb and Cr, each row after row; null when <see cref="Narrow"/>.</summary>
     internal ushort[][] Planes { get; }
 
-    /// <summary>Gets each plane's width (its stride).</summary>
+    private readonly byte[][]? _bytes;
+
+    /// <summary>Gets the sample planes of a <see cref="Narrow"/> picture.</summary>
+    internal byte[][] Bytes => _bytes!;
+
+    /// <summary>Gets how far apart each plane's rows are, in samples.</summary>
+    internal int[] Strides { get; }
+
+    /// <summary>Gets where each plane's sample (0, 0) is in its array.</summary>
+    internal int[] Origins { get; }
+
+    /// <summary>
+    /// How far past each edge a reference picture of bytes repeats its edge samples, in luma samples: a block whose vector
+    /// points that little outside the picture is read from the plane itself.
+    /// </summary>
+    private const int LumaMargin = 80;
+
+    /// <summary>Gets how many columns each plane has left of and right of the picture.</summary>
+    internal int[] PadX { get; }
+
+    /// <summary>Gets how many rows each plane has above and below the picture.</summary>
+    internal int[] PadY { get; }
+
+    /// <summary>
+    /// Repeats the edge samples into the margins beside luma rows <paramref name="from"/> to <paramref name="to"/>, whose
+    /// samples are final; above the picture too when they include its first row, and below it when they include its last.
+    /// </summary>
+    internal void ExtendEdges(int from, int to)
+    {
+        for (int c = 0; c < Components; c++)
+        {
+            int padX = PadX[c], padY = PadY[c];
+            if (padX == 0)
+            {
+                continue;
+            }
+
+            int sy = c == 0 ? 1 : Sps.SubHeightC;
+            int width = Widths[c], height = Heights[c], stride = Strides[c], origin = Origins[c];
+            int first = from / sy, end = to >= Sps.Height ? height : to / sy;
+            if (end <= first)
+            {
+                continue;
+            }
+
+            byte[] plane = _bytes![c];
+            for (int y = first; y < end; y++)
+            {
+                int at = origin + (y * stride);
+                plane.AsSpan(at - padX, padX).Fill(plane[at]);
+                plane.AsSpan(at + width, padX).Fill(plane[at + width - 1]);
+            }
+
+            if (first == 0)
+            {
+                for (int y = 1; y <= padY; y++)
+                {
+                    plane.AsSpan(origin - padX, stride).CopyTo(plane.AsSpan(origin - (y * stride) - padX));
+                }
+            }
+
+            if (end == height)
+            {
+                int last = origin + ((height - 1) * stride) - padX;
+                for (int y = 1; y <= padY; y++)
+                {
+                    plane.AsSpan(last, stride).CopyTo(plane.AsSpan(last + (y * stride)));
+                }
+            }
+        }
+    }
+
+    /// <summary>Gets a component's array, of the picture's own sample type.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal T[] Plane<T>(int c)
+        where T : unmanaged =>
+        typeof(T) == typeof(byte) ? Unsafe.As<T[]>(_bytes![c]) : Unsafe.As<T[]>(Planes[c]);
+
+    /// <summary>Gets sample (0, 0) of a component; sample (x, y) is y * <see cref="Strides"/> + x from it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref T Samples<T>(int c)
+        where T : unmanaged =>
+        ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(Plane<T>(c)), Origins[c]);
+
+    /// <summary>Gets a component's array, of either type.</summary>
+    internal System.Array Raw(int c) => Narrow ? _bytes![c] : Planes[c];
+
+    /// <summary>Gets sample (x, y) of a component.</summary>
+    internal int Sample(int c, int x, int y)
+    {
+        int at = Origins[c] + (y * Strides[c]) + x;
+        return Narrow ? _bytes![c][at] : Planes[c][at];
+    }
+
+    /// <summary>Sets <paramref name="count"/> samples of row <paramref name="y"/> from column <paramref name="x"/> to one value.</summary>
+    internal void Fill(int c, int x, int y, int count, int value)
+    {
+        int at = Origins[c] + (y * Strides[c]) + x;
+        if (Narrow)
+        {
+            _bytes![c].AsSpan(at, count).Fill((byte)value);
+        }
+        else
+        {
+            Planes[c].AsSpan(at, count).Fill((ushort)value);
+        }
+    }
+
+    /// <summary>Gets a copy of a component as ushorts, rows of <see cref="Widths"/> one after another.</summary>
+    internal ushort[] Copy(int c)
+    {
+        int width = Widths[c], height = Heights[c];
+        ushort[] copy = new ushort[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                copy[(y * width) + x] = (ushort)Sample(c, x, y);
+            }
+        }
+
+        return copy;
+    }
+
+    /// <summary>Gets whether every component of the parameter sets has 8-bit samples.</summary>
+    internal static bool EightBit(HevcSps sps) => sps.BitDepthLuma == 8 && (sps.ChromaFormatIdc == 0 || sps.BitDepthChroma == 8);
+
+    /// <summary>Gets each plane's width.</summary>
     internal int[] Widths { get; }
 
     /// <summary>Gets each plane's height.</summary>

@@ -196,8 +196,9 @@ public class HevcSequenceTests
                     using FileStream file = File.Create(dump);
                     foreach ((HevcDpbPicture picture, _) in output)
                     {
-                        foreach (ushort[] plane in picture.Picture.Planes)
+                        for (int c = 0; c < picture.Picture.Components; c++)
                         {
+                            ushort[] plane = picture.Picture.Copy(c);
                             file.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(plane.AsSpan()));
                         }
                     }

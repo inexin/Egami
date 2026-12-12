@@ -527,23 +527,24 @@ internal static class HevcTransform
     }
 
     /// <summary>Adds a residual to the predicted samples in the plane, clipping to the bit depth.</summary>
-    internal static void Add(ushort[] plane, int at, int stride, int[] residual, int log2, int bitDepth)
+    internal static void Add<T>(T[] plane, int at, int stride, int[] residual, int log2, int bitDepth)
+        where T : unmanaged
     {
         int n = 1 << log2;
         ref int r0 = ref MemoryMarshal.GetArrayDataReference(residual);
         if (n >= 8 && Avx2.IsSupported)
         {
             Vector256<int> max8 = Vector256.Create((1 << bitDepth) - 1);
-            ref ushort p8 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
+            ref T p8 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
             for (int y = 0; y < n; y++)
             {
-                ref ushort row = ref Unsafe.Add(ref p8, y * stride);
+                ref T row = ref Unsafe.Add(ref p8, y * stride);
                 for (int x = 0; x < n; x += 8)
                 {
-                    Vector256<int> predicted = Avx2.ConvertToVector256Int32(Vector128.LoadUnsafe(ref row, (nuint)x));
+                    Vector256<int> predicted = Avx2.ConvertToVector256Int32(HevcSamples.Load8(ref row, x));
                     // The pack clips below at 0; above, the bit depth's maximum.
                     Vector256<int> sum = Vector256.Min(predicted + Vector256.LoadUnsafe(ref r0, (nuint)((y * n) + x)), max8);
-                    Sse41.PackUnsignedSaturate(sum.GetLower(), sum.GetUpper()).StoreUnsafe(ref row, (nuint)x);
+                    HevcSamples.Store8(ref row, x, Sse41.PackUnsignedSaturate(sum.GetLower(), sum.GetUpper()).AsInt16());
                 }
             }
 
@@ -553,14 +554,13 @@ internal static class HevcTransform
         Vector128<int> max = Vector128.Create((1 << bitDepth) - 1);
         for (int y = 0; y < n; y++)
         {
-            Span<ushort> row = plane.AsSpan(at + (y * stride), n);
-            ref ushort p0 = ref MemoryMarshal.GetReference(row);
+            Span<T> row = plane.AsSpan(at + (y * stride), n);
+            ref T p0 = ref MemoryMarshal.GetReference(row);
             for (int x = 0; x < n; x += 4)
             {
-                Vector128<int> predicted = Vector128.WidenLower(Vector64.LoadUnsafe(ref p0, (nuint)x).ToVector128Unsafe()).AsInt32();
+                Vector128<int> predicted = Vector128.WidenLower(HevcSamples.Load4(ref p0, x).AsUInt16()).AsInt32();
                 Vector128<int> sum = Vector128.Min(Vector128.Max(predicted + Vector128.LoadUnsafe(ref r0, (nuint)((y * n) + x)), Vector128<int>.Zero), max);
-                Vector64<ushort> narrow = Vector128.Narrow(sum.AsUInt32(), sum.AsUInt32()).GetLower();
-                narrow.StoreUnsafe(ref p0, (nuint)x);
+                HevcSamples.Store4(ref p0, x, Vector128.Narrow(sum.AsUInt32(), sum.AsUInt32()).AsInt16());
             }
         }
     }

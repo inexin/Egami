@@ -182,8 +182,9 @@ public class HevcDecodeTests
     {
         HevcSps sps = picture.Sps;
         using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-        for (int c = 0; c < picture.Planes.Length; c++)
+        for (int c = 0; c < picture.Components; c++)
         {
+            ushort[] plane = picture.Copy(c);
             int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
             int left = sps.Conformance.Left / sx, top = sps.Conformance.Top / sy;
             int width = sps.OutputWidth / sx, height = sps.OutputHeight / sy;
@@ -193,7 +194,7 @@ public class HevcDecodeTests
             {
                 for (int x = 0; x < width; x++)
                 {
-                    ushort v = picture.Planes[c][((top + y) * picture.Widths[c]) + left + x];
+                    ushort v = plane[((top + y) * picture.Widths[c]) + left + x];
                     row[x * bytes] = (byte)v;
                     if (bytes == 2)
                     {

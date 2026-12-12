@@ -504,9 +504,7 @@ internal sealed partial class HevcSliceDecoder
             AddCrossComponent(log2, resScale);
         }
 
-        ushort[] plane = _picture.Planes[c];
-        int stride = _picture.Widths[c];
-        HevcTransform.Add(plane, (y0 * stride) + x0, stride, _residual, log2, bitDepth);
+        AddResidual(c, x0, y0, log2, bitDepth);
 
         // Leave the coefficients all zeros for the next block: the levels lie in rows 0 to maxRow and columns 0 to maxColumn,
         // anywhere after a rotation.
