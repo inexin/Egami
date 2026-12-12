@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Egami.Drawing.Geometry;
 
 /// <summary>
@@ -213,6 +215,11 @@ internal static class PathBoolean
         private int _edgesUsed;
         private readonly List<Piece> _pieces = [];
         private readonly List<Segment> _sources = [];
+
+        // How many times the current input draws each source curve, its copies drawn backwards counting against it, and where
+        // the source of each curve is, its ends in order so that a copy either way round finds it.
+        private readonly List<int> _copies = [];
+        private readonly Dictionary<Segment, int> _sourceOf = [];
         private readonly List<Edge> _edges = [];
         private readonly List<D2> _vertices = [];
 
@@ -257,6 +264,8 @@ internal static class PathBoolean
             (_inputs, _op, _tolerance, _merge) = (inputs, op, tolerance, tolerance * 0.1);
             _pieces.Clear();
             _sources.Clear();
+            _copies.Clear();
+            _sourceOf.Clear();
             _edges.Clear();
             _vertices.Clear();
             _vertexCells.Clear();
@@ -340,6 +349,7 @@ internal static class PathBoolean
         private void AddInput(int input)
         {
             double[] cuts = new double[6];
+            _sourceOf.Clear();
             Segment.ReadContours(_inputs[input], true, (segments, _, _, _) =>
             {
                 foreach (Segment raw in segments)
@@ -352,8 +362,20 @@ internal static class PathBoolean
                         continue;
                     }
 
-                    int source = _sources.Count;
+                    // A curve drawn again is the same edges again: it is counted, not intersected once more with every other copy.
+                    // Curves lying on one another still count as running together, as two copies intersected would be.
+                    bool backwards = s.End.X < s.P0.X || (s.End.X == s.P0.X && s.End.Y < s.P0.Y);
+                    ref int known = ref CollectionsMarshal.GetValueRefOrAddDefault(_sourceOf, backwards ? s.Reversed() : s, out bool again);
+                    if (again)
+                    {
+                        _copies[known] += _sources[known].P0 == s.P0 ? 1 : -1;
+                        _together |= s.Kind != PathVerb.Line;
+                        continue;
+                    }
+
+                    int source = known = _sources.Count;
                     _sources.Add(s);
+                    _copies.Add(1);
                     int n = MonotoneCuts(s, cuts);
                     double previous = 0;
                     for (int i = 0; i <= n; i++)
@@ -548,6 +570,12 @@ internal static class PathBoolean
                     found.Add((t, s));
                 }
             }
+            else if (SameCurve(a, b))
+            {
+                // One curve twice, as two inputs may draw it: their ends meet and they run together, which is all that cutting
+                // them into ever smaller pieces would find of use.
+                _together = true;
+            }
             else if (a.Kind == PathVerb.Line)
             {
                 LineCurve(a, b, found, swap: true);
@@ -561,6 +589,29 @@ internal static class PathBoolean
                 _budget = SubdivisionBudget;
                 Subdivide(a, b, a, b, 0, 1, 0, 1, 0, found);
             }
+        }
+
+        /// <summary>
+        /// Whether two curves of one degree have the same control points, in the same or the opposite order, within half the merge
+        /// distance, so that neither strays further than that from the other.
+        /// </summary>
+        private bool SameCurve(Segment a, Segment b)
+        {
+            if (a.Kind != b.Kind)
+            {
+                return false;
+            }
+
+            double limit = _merge * 0.5;
+            int degree = a.Degree;
+            bool along = true, against = true;
+            for (int i = 0; i <= degree && (along || against); i++)
+            {
+                along = along && D2.Distance(a[i], b[i]) <= limit;
+                against = against && D2.Distance(a[i], b[degree - i]) <= limit;
+            }
+
+            return along || against;
         }
 
         private static void LineLineParams(D2 a0, D2 a1, D2 b0, D2 b1, out double t, out double s, out double denominator)
@@ -1041,7 +1092,7 @@ internal static class PathBoolean
             double s1 = t1 == 1 ? piece.T1 : piece.T0 + ((piece.T1 - piece.T0) * t1);
             Segment curve = t0 == 0 && t1 == 1 ? piece.Curve : _sources[piece.Source].Sub(s0, s1);
             Edge edge = NewEdge(curve, piece.Source, s0, s1);
-            edge.AddRun(piece.Input, 1);
+            edge.AddRun(piece.Input, _copies[piece.Source]);
             _edges.Add(edge);
         }
 
