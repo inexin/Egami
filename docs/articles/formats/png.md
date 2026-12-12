@@ -28,7 +28,7 @@ ignored, and when the image data ends early the rows not decoded are transparent
 
 `Interlace` is never taken from the source: an interlaced PNG is written plain unless you set it. With `ParallelCompression`,
 the image data is cut into fixed bands of 1 MiB that compress on up to `EgamiContext.MaxParallelism` threads. The file is the
-same on any machine and at any thread count, and in Egami's tests it was 0.1% to 0.3% larger; a 24-megapixel photo saved
+same on any machine and at any thread count, and in Egami's tests its size was within 0.01% of the one-thread file; a 24-megapixel photo saved
 8 times as fast on 12 cores. Smaller images are written exactly as with the option off.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Formats.cs#png-large)]
