@@ -105,6 +105,16 @@ internal sealed class HevcPicture
         && (pps == Pps || (pps.TilesEnabled == Pps.TilesEnabled && pps.ColumnWidths.AsSpan().SequenceEqual(Pps.ColumnWidths)
             && pps.RowHeights.AsSpan().SequenceEqual(Pps.RowHeights) && pps.TileColumns == Pps.TileColumns && pps.TileRows == Pps.TileRows));
 
+    /// <summary>
+    /// Gets whether this picture can be predicted from <paramref name="reference"/>: the same size, chroma format, bit depths
+    /// and sample type. A conforming stream changes none of them without an IRAP picture, so a picture of another format is a
+    /// broken stream's, and counts as missing.
+    /// </summary>
+    internal bool CanPredictFrom(HevcPicture reference) =>
+        reference.Narrow == Narrow && reference.Sps.Width == Sps.Width && reference.Sps.Height == Sps.Height
+        && reference.Sps.ChromaFormatIdc == Sps.ChromaFormatIdc && reference.Sps.BitDepthLuma == Sps.BitDepthLuma
+        && reference.Sps.BitDepthChroma == Sps.BitDepthChroma;
+
     /// <summary>Makes a recycled picture ready for the next one: its parameter sets, and the block maps a picture fills only where it is decoded.</summary>
     internal void Clear(HevcSps sps, HevcPps pps)
     {

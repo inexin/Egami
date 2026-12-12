@@ -97,6 +97,8 @@ changes that break code come only in a new major version.
 - `HevcStreamDecoder` holds the pictures of 8-bit streams in bytes and interpolates them with byte vector kernels: they take
   about 8 to 20 % less time a frame on one thread on top of the change above, and less memory. 10- and 12-bit streams and
   HEIC images decode as before, and the output is unchanged.
+- Fixed: a damaged HEVC stream whose pictures change size, chroma format or bit depth without starting a new sequence
+  could throw `IndexOutOfRangeException`. Such a reference picture now counts as missing.
 - Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
   give wrong frames, different from run to run, where a block's motion vector pointed above its reference picture: the block
   did not wait for that picture's top rows. One thread was not affected, nor were HEIC images.

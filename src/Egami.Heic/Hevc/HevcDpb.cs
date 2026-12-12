@@ -328,7 +328,7 @@ internal sealed class HevcDpb
             HevcDpbPicture? found = null;
             foreach (HevcDpbPicture p in _buffer.Pictures())
             {
-                if (p.IsReference && p.Picture.Narrow == current.Narrow && (msbCycle < 0 ? (p.Poc & (maxLsb - 1)) == ltPoc : p.Poc == ltPoc))
+                if (p.IsReference && current.CanPredictFrom(p.Picture) && (msbCycle < 0 ? (p.Poc & (maxLsb - 1)) == ltPoc : p.Poc == ltPoc))
                 {
                     found = p;
                     break;
@@ -355,7 +355,7 @@ internal sealed class HevcDpb
             HevcDpbPicture? found = null;
             foreach (HevcDpbPicture p in _buffer.Pictures())
             {
-                if (p.Marking == HevcDpbPicture.ShortTerm && p.Poc == stPoc && !_keep.Contains(p) && p.Picture.Narrow == current.Narrow)
+                if (p.Marking == HevcDpbPicture.ShortTerm && p.Poc == stPoc && !_keep.Contains(p) && current.CanPredictFrom(p.Picture))
                 {
                     found = p;
                     break;
