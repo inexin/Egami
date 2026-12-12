@@ -94,9 +94,9 @@ changes that break code come only in a new major version.
 - HEVC decoding, for HEIC files and `HevcStreamDecoder`, is a little faster on one thread. Sample adaptive offset no longer
   copies each plane, the parser's and transform's local buffers no longer keep those methods out of the runtime's
   profile-guided compilation, and prediction blocks store their motion in fewer steps. The output is unchanged.
-- HEVC decoding of 8-bit video and still images holds pictures in bytes and interpolates them with byte vector kernels:
-  8-bit streams take about 8 to 19 % less time a frame on one thread on top of the change above, and less memory. 10- and
-  12-bit decoding is as before, and the output is unchanged.
+- `HevcStreamDecoder` holds the pictures of 8-bit streams in bytes and interpolates them with byte vector kernels: they take
+  about 8 to 20 % less time a frame on one thread on top of the change above, and less memory. 10- and 12-bit streams and
+  HEIC images decode as before, and the output is unchanged.
 - Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
   give wrong frames, different from run to run, where a block's motion vector pointed above its reference picture: the block
   did not wait for that picture's top rows. One thread was not affected, nor were HEIC images.

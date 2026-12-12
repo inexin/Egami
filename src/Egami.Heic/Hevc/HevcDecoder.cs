@@ -57,7 +57,7 @@ internal static class HevcDecoder
                 (HevcSps sps, HevcPps pps) = store.Active(header.PpsId);
                 sps.CheckSupported();
                 limits.CheckFrameSize(sps.Width, sps.Height);
-                picture = new HevcPicture(sps, pps, decoder: true);
+                picture = new HevcPicture(sps, pps);
             }
 
             if (!header.Dependent)

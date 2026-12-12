@@ -1,5 +1,3 @@
-using System.Runtime.Intrinsics;
-
 using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Heic;
@@ -83,31 +81,6 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
         }
     }
 
-    /// <summary>A window of a plane of bytes, its first row at <paramref name="at"/>, as ushorts.</summary>
-    private static ushort[] Widen(byte[] plane, int at, int stride, int width, int height)
-    {
-        ushort[] samples = new ushort[width * height];
-        for (int y = 0; y < height; y++)
-        {
-            ReadOnlySpan<byte> row = plane.AsSpan(at + (y * stride), width);
-            Span<ushort> target = samples.AsSpan(y * width, width);
-            int x = 0;
-            for (; x <= width - 16; x += 16)
-            {
-                (Vector128<ushort> low, Vector128<ushort> high) = Vector128.Widen(Vector128.Create(row.Slice(x, 16)));
-                low.CopyTo(target[x..]);
-                high.CopyTo(target[(x + 8)..]);
-            }
-
-            for (; x < width; x++)
-            {
-                target[x] = row[x];
-            }
-        }
-
-        return samples;
-    }
-
     /// <summary>The planes inside the conformance window, as HM writes them.</summary>
     private static HeifPlanes Planes(HevcPicture picture)
     {
@@ -120,13 +93,6 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
             int left = sps.Conformance.Left / sx, top = sps.Conformance.Top / sy;
             int width = sps.OutputWidth / sx, height = sps.OutputHeight / sy;
-            if (picture.Narrow)
-            {
-                samples[c] = Widen(picture.Bytes[c], (top * picture.Widths[c]) + left, picture.Widths[c], width, height);
-                strides[c] = width;
-                continue;
-            }
-
             ushort[] source = picture.Planes[c];
             int stride = picture.Widths[c];
             if (left == 0 && top == 0 && width == stride && height == picture.Heights[c])
@@ -164,7 +130,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             _codec = codec;
             _config = config;
             _input = input;
-            _decoder = new HevcSequenceDecoder(input.Limits, parallelism);
+            _decoder = new HevcSequenceDecoder(input.Limits, parallelism) { BytePlanes = false };
             foreach (ReadOnlyMemory<byte> unit in config.NalUnits)
             {
                 _decoder.Send(HevcNal.Parse(unit.Span), _output, input.CancellationToken);

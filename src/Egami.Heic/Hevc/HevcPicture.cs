@@ -21,16 +21,16 @@ internal sealed class HevcPicture
     internal const byte TransformTop = 64;
 
     /// <summary>
-    /// Makes a picture of the parameter sets' size. A <paramref name="decoder"/>'s pictures of 8-bit streams hold bytes; every
-    /// other picture, the encoders' included, holds ushorts.
+    /// Makes a picture of the parameter sets' size. With <paramref name="bytePlanes"/> a picture of an 8-bit stream holds bytes;
+    /// every other picture, the still images' and the encoders' included, holds ushorts.
     /// </summary>
-    internal HevcPicture(HevcSps sps, HevcPps pps, bool decoder = false)
+    internal HevcPicture(HevcSps sps, HevcPps pps, bool bytePlanes = false)
     {
         Sps = sps;
         Pps = pps;
         Layout = new HevcLayout(sps, pps);
         Components = sps.ChromaFormatIdc == 0 ? 1 : 3;
-        Narrow = decoder && EightBit(sps);
+        Narrow = bytePlanes && EightBit(sps);
         Planes = Narrow ? null! : new ushort[Components][];
         _bytes = Narrow ? new byte[Components][] : null;
         Widths = new int[Components];

@@ -407,7 +407,7 @@ internal sealed class HevcDpb
     private HevcDpbPicture Generate(HevcPicture current, int poc, int marking)
     {
         HevcSps sps = current.Sps;
-        HevcPicture picture = new(sps, current.Pps, decoder: true);
+        HevcPicture picture = new(sps, current.Pps, bytePlanes: current.Narrow);
         for (int c = 0; c < picture.Components; c++)
         {
             int gray = 1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1);
