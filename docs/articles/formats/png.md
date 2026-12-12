@@ -19,7 +19,8 @@ ignored, and when the image data ends early the rows not decoded are transparent
 | `ColorType`, `BitDepth` | The pixel type's own | Force a layout, such as `PngColorType.Palette` |
 | `Reduce` | `false` | Scan the image and write the smallest exact form |
 | `Palette` | 256 colors, Floyd–Steinberg | How a palette is built when `ColorType` is `Palette` and the image has more colors |
-| `CompressionLevel` | 5 | zlib level, 0 to 9 |
+| `CompressionLevel` | 6 | Deflate level, 0 to 12, written by Egami's own encoder (a libdeflate port); 10 to 12 are the slow, small near-optimal levels |
+| `CompressionChunkSize` | 1 MiB | How much image data is compressed at once, 64 KiB up to `DeflateWriteStream.WholeStream`; each chunk sees the 32 KiB before it, so only memory and a few bytes depend on it |
 | `Filter` | `Adaptive` | Row filter, or one fixed filter |
 | `FirstFrameOnly` | `false` | Write a still PNG from an animation |
 | `Interlace` | `false` | Write Adam7, so a viewer can show a coarse image early; files are usually larger |
@@ -27,7 +28,7 @@ ignored, and when the image data ends early the rows not decoded are transparent
 
 `Interlace` is never taken from the source: an interlaced PNG is written plain unless you set it. With `ParallelCompression`,
 the image data is cut into fixed bands of 1 MiB that compress on up to `EgamiContext.MaxParallelism` threads. The file is the
-same on any machine and at any thread count, and in Egami's tests it was 0.1% to 0.3% larger; a 24-megapixel photo saved
+same on any machine and at any thread count, and in Egami's tests its size was within 0.01% of the one-thread file; a 24-megapixel photo saved
 8 times as fast on 12 cores. Smaller images are written exactly as with the option off.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Formats.cs#png-large)]
@@ -35,7 +36,7 @@ same on any machine and at any thread count, and in Egami's tests it was 0.1% to
 Kept for round trips in `PngDetails`: gamma, chromaticities, sRGB intent, cICP, the ICC profile name, and every chunk Egami does
 not read itself.
 
-The writer also takes a palette you force, a fixed filter and a zlib strategy, and writes chunks you add to `PngDetails`:
+The writer also takes a palette you force, a fixed filter and a Deflate strategy (`Standard`, `HuffmanOnly`, which writes literals only, and `RunLengthEncoding`, which finds only runs of one byte and is much faster than level 1), and writes chunks you add to `PngDetails`:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ApiExamples.cs#png-writer)]
 

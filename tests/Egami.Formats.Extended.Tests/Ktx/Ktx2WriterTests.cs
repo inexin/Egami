@@ -198,6 +198,7 @@ public class Ktx2WriterTests
     [InlineData(KtxSupercompression.Zstandard, 19)]
     [InlineData(KtxSupercompression.Zlib, 0)]
     [InlineData(KtxSupercompression.Zlib, 9)]
+    [InlineData(KtxSupercompression.Zlib, 12)]
     public void Supercompresses(KtxSupercompression scheme, int level)
     {
         using Raster<Rgba8> photo = Photo();
@@ -216,7 +217,7 @@ public class Ktx2WriterTests
             }
         }
 
-        Assert.Throws<ArgumentException>(() => Save(photo, new Ktx2WriterOptions { Supercompression = KtxSupercompression.Zlib, CompressionLevel = 12 }));
+        Assert.Throws<ArgumentException>(() => Save(photo, new Ktx2WriterOptions { Supercompression = KtxSupercompression.Zlib, CompressionLevel = 13 }));
     }
 
     [Fact]

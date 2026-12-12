@@ -11,7 +11,22 @@ changes that break code come only in a new major version.
   `ArgumentException` for them.
 - Egami: `DeflateCompressor`, a managed Deflate encoder ported from libdeflate 1.27, whose output it matches byte for byte at
   every level from 0 (stored) to 12 (near-optimal), raw or framed as zlib or gzip (`DeflateFormat`). A compressor is reused
-  across inputs and allocates nothing after it is made. Egami's PNG and TIFF writers do not use it yet.
+  across inputs and allocates nothing after it is made.
+- Egami: `DeflateWriteStream`, a write-only stream that compresses into another stream with `DeflateCompressor`, raw, zlib or
+  gzip. It compresses chunks (64 KiB up to `DeflateWriteStream.WholeStream`, 1 MiB by default), each with the 32 KiB before it
+  as history so matches cross chunk edges, and chunks join without padding. A stream of at most one chunk, or one at
+  `WholeStream`, is byte for byte libdeflate's output; the bytes never depend on how the data was cut into writes.
+- Egami: the PNG and TIFF writers, and the EXR ZIP, KTX 2 zlib, DNG, DICOM Deflated, WOFF 1 and word-dictionary writers, compress
+  with this encoder instead of the runtime's zlib. `PngWriterOptions.CompressionLevel` and `TiffWriterOptions.CompressionLevel`
+  run from 0 to 12 (they stopped at 9) and default to 6 (they were 5); `PngWriterOptions.CompressionChunkSize` sets how much
+  PNG image data is compressed at once. The `HuffmanOnly` and `RunLengthEncoding` PNG strategies are Egami's own parsers (the
+  second after fdeflate's run-length mode); `Auto`, `Standard` and `Filtered` use the level's parser. With
+  `ParallelCompression` each band now sees the 32 KiB before it as history. Files written are different bytes from 1.6's, and
+  usually smaller at the same level: photographs about 1% smaller at about the same speed, flat images such as screenshots
+  about 15% smaller but up to 3 times as slow to save, and some noisy images a few percent larger.
+  `Ktx2WriterOptions.CompressionLevel` takes zlib levels up to 12.
+- Egami: 1-bit TIFF and COG pages are written at Deflate level 7 when `TiffWriterOptions.CompressionLevel` is not set (what
+  GDAL's level 6 is in libdeflate), so they are about the size of GDAL's. A set level applies as given.
 - Egami: `SafetyLimits.MaxPixels` limits the pixels a load decodes rather than the image's size. A `Region` or `MinimumSize`
   read of a tiled or stripped TIFF decodes only the tiles or strips it touches, in the overview it reads, and counts only
   those, so a 512 × 512 window or an overview of a 20000 × 20000 Cloud Optimized GeoTIFF loads with the default limits;

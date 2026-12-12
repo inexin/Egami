@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 using Egami.Colors;
+using Egami.Compression;
 using Egami.Formats.Jpeg;
 using Egami.Formats.Jxl;
 using Egami.Metadata;
@@ -827,13 +828,7 @@ internal static class DngWriter
 
     private static byte[] Deflate(byte[] bytes)
     {
-        using MemoryStream stream = new();
-        using (ZLibStream zlib = new(stream, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            zlib.Write(bytes);
-        }
-
-        return stream.ToArray();
+        return DeflateEncoder.CompressToArray(bytes, DeflateCompressor.DefaultLevel);
     }
 
     private static int Max(RawPixels pixels)

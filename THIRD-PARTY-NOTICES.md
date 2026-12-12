@@ -1879,6 +1879,13 @@ writing, Huffman code construction, block splitting, the fastest, greedy, lazy, 
 `lib/find_min_cost_path_template.h`, the x86 SIMD of `lib/x86/matchfinder_impl.h` and `lib/x86/find_min_cost_path.h` (as .NET
 vectors), `lib/zlib_compress.c` and `lib/gzip_compress.c`.
 
+libdeflate compresses a whole buffer in one call and has no streaming or history support. Egami's `DeflateWriteStream` and the
+PNG writer's bands add one thing of their own, in `src/Egami/Compression/Deflate/DeflateCompressor.History.cs` (`CompressChunk`
+and the `LoadHistory...` methods): before parsing a chunk they feed the 32 KiB before it to the matchfinder with the same skip
+functions the parsers use over a match, and the bit writer carries its pending bits from chunk to chunk. The parsers themselves
+are libdeflate's. The same file holds the literals-only parser (`CompressHuffmanOnly`), written for Egami's PNG Huffman-only
+strategy.
+
 ```
 Copyright 2016 Eric Biggers
 Copyright 2024 Google LLC
