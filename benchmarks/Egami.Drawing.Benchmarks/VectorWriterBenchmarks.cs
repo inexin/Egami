@@ -2,6 +2,7 @@ using System.Numerics;
 
 using BenchmarkDotNet.Attributes;
 
+using Egami.Fonts;
 using Egami.Metafiles;
 using Egami.Pixels;
 using Egami.Svg;
@@ -20,6 +21,63 @@ public class VectorWriterBenchmarks
     private readonly (int Kind, RectF Box, Rgba8 Color)[] _shapes = Shapes(10_000);
     private readonly Path _star = Star();
     private readonly Stroke _stroke = new(1.5f);
+    private readonly Path _word = Word();
+    private readonly int _dense = 2000;
+
+    /// <summary>One path of a word's outlines 2,001 times at one place, as a glyph run of characters on one another is drawn.</summary>
+    [Benchmark]
+    public long EmfSamePlaceText() => WritePath(SamePlace());
+
+    /// <summary>One path of 2,000 squares on one another, too many overlapping parts to resolve.</summary>
+    [Benchmark]
+    public long EmfDenseSquares() => WritePath(DenseSquares(_dense));
+
+    private static long WritePath(Path path)
+    {
+        using MemoryStream stream = new();
+        using (EmfCanvas c = new(stream, Width, Height))
+        {
+            c.FillPath(path, new Rgba8(20, 30, 120, 255));
+        }
+
+        return stream.Length;
+    }
+
+    /// <summary>Built anew for each write, so that no outline is remembered from the one before.</summary>
+    private Path SamePlace()
+    {
+        PathBuilder b = new();
+        for (int i = 0; i < 2001; i++)
+        {
+            b.AddPath(_word);
+        }
+
+        return b.ToPath();
+    }
+
+    private static Path DenseSquares(int count)
+    {
+        Random random = new(3);
+        PathBuilder b = new();
+        for (int i = 0; i < count; i++)
+        {
+            b.AddRect(new RectF(random.NextSingle() * 40, random.NextSingle() * 40, 5, 5));
+        }
+
+        return b.ToPath();
+    }
+
+    private static Path Word()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(System.IO.Path.Combine(root, "Egami.slnx")))
+        {
+            root = System.IO.Path.GetDirectoryName(root.TrimEnd(System.IO.Path.DirectorySeparatorChar))!;
+        }
+
+        Typeface face = Typeface.FromFile(System.IO.Path.Combine(root, "tests", "fonts", "NotoSans-Regular.ttf"));
+        return new Font(face, 40).GetTextPath("Figure", new Vector2(10, 60));
+    }
 
     [Benchmark(Baseline = true)]
     public long Svg() => Write(s => new SvgCanvas(s, Width, Height), fresh: false);
