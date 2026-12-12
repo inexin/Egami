@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 
 using Egami.Colors;
+using Egami.Compression;
 
 namespace Egami.Formats.Tiff;
 
@@ -128,15 +129,7 @@ internal static class InkTiff
             case TiffCompression.PackBits:
                 return packed.AsSpan(0, PackBits.Encode(data, packed));
             default:
-                using (MemoryStream memory = new())
-                {
-                    using (ZLibStream zlib = new(memory, CompressionLevel.Optimal, leaveOpen: true))
-                    {
-                        zlib.Write(data);
-                    }
-
-                    return memory.ToArray();
-                }
+                return DeflateEncoder.CompressToArray(data, DeflateCompressor.DefaultLevel);
         }
     }
 

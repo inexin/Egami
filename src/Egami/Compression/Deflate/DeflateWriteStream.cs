@@ -257,6 +257,7 @@ public sealed class DeflateWriteStream : Stream
                 }
 
                 await _output.WriteAsync(FinalChunk()).ConfigureAwait(false);
+                await _output.WriteAsync(Trailer()).ConfigureAwait(false);
             }
             finally
             {
@@ -282,6 +283,7 @@ public sealed class DeflateWriteStream : Stream
 
         _finished = true;
         _output.Write(FinalChunk().Span);
+        _output.Write(Trailer().Span);
     }
 
     private void WritePacked(ReadOnlyMemory<byte> packed)
@@ -299,7 +301,7 @@ public sealed class DeflateWriteStream : Stream
     {
         _headerWritten = true;
         byte[] header = new byte[10];
-        int n = _compressor.WriteFrameHeader(_format, header);
+        int n = DeflateCompressor.WriteFrameHeader(_format, _compressor.Level, header);
         return header.AsMemory(0, n);
     }
 
@@ -357,43 +359,35 @@ public sealed class DeflateWriteStream : Stream
         return _packed.AsMemory(0, written);
     }
 
-    /// <summary>The last chunk, then the trailer of the frame.</summary>
+    /// <summary>The last chunk, with its last block final.</summary>
     private ReadOnlyMemory<byte> FinalChunk()
     {
-        ReadOnlyMemory<byte> data;
         if (_totalIn == 0)
         {
             // An empty stream is a single empty stored block, as libdeflate writes it.
-            byte[] empty = new byte[5];
-            data = empty;
-            empty[0] = 1;
-            empty[3] = 0xFF;
-            empty[4] = 0xFF;
-        }
-        else
-        {
-            data = CompressChunk(isFinal: true);
+            return new byte[] { 1, 0, 0, 0xFF, 0xFF };
         }
 
-        int trailer = _format switch { DeflateFormat.ZLib => 4, DeflateFormat.Gzip => 8, _ => 0 };
-        if (trailer == 0)
-        {
-            return data;
-        }
+        return CompressChunk(isFinal: true);
+    }
 
-        byte[] all = new byte[data.Length + trailer];
-        data.CopyTo(all);
-        if (_format == DeflateFormat.ZLib)
+    /// <summary>The frame's trailer: the Adler-32 for zlib, the CRC-32 and length for gzip, nothing for raw.</summary>
+    private ReadOnlyMemory<byte> Trailer()
+    {
+        switch (_format)
         {
-            BinaryPrimitives.WriteUInt32BigEndian(all.AsSpan(data.Length), _checksum);
+            case DeflateFormat.ZLib:
+                byte[] adler = new byte[4];
+                BinaryPrimitives.WriteUInt32BigEndian(adler, _checksum);
+                return adler;
+            case DeflateFormat.Gzip:
+                byte[] crc = new byte[8];
+                BinaryPrimitives.WriteUInt32LittleEndian(crc, _checksum);
+                BinaryPrimitives.WriteUInt32LittleEndian(crc.AsSpan(4), (uint)_totalIn);
+                return crc;
+            default:
+                return default;
         }
-        else
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(all.AsSpan(data.Length), _checksum);
-            BinaryPrimitives.WriteUInt32LittleEndian(all.AsSpan(data.Length + 4), (uint)_totalIn);
-        }
-
-        return all;
     }
 
     private void Release()

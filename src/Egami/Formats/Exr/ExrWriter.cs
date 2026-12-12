@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 using Egami.Colors;
+using Egami.Compression;
 using Egami.Pixels;
 using Egami.Streaming;
 
@@ -18,6 +19,9 @@ namespace Egami.Formats.Exr;
 /// </summary>
 internal sealed class ExrWriter : IFormatWriter
 {
+    /// <summary>The Deflate level of the ZIP and ZIPS compressions.</summary>
+    private const int ZipLevel = 4;
+
     internal static readonly ExrWriter Instance = new();
 
     public void Write<TPixel>(Raster<TPixel> raster, Stream output, WriterOptions options)
@@ -257,13 +261,7 @@ internal sealed class ExrWriter : IFormatWriter
         try
         {
             ExrCodec.Predict(raw, t.AsSpan(0, raw.Length));
-            using MemoryStream packed = new();
-            using (ZLibStream zlib = new(packed, new ZLibCompressionOptions { CompressionLevel = 4 }, leaveOpen: true))
-            {
-                zlib.Write(t, 0, raw.Length);
-            }
-
-            return packed.ToArray();
+            return DeflateEncoder.CompressToArray(t.AsSpan(0, raw.Length), ZipLevel);
         }
         finally
         {

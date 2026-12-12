@@ -1,3 +1,4 @@
+using Egami.Compression;
 using Egami.Metadata;
 using Egami.Operations;
 
@@ -55,7 +56,7 @@ public sealed record TiffReaderOptions : ReaderOptions
 /// </example>
 public sealed class TiffWriterOptions : WriterOptions
 {
-    private readonly int _compressionLevel = 5;
+    private readonly int _compressionLevel = DeflateCompressor.DefaultLevel;
     private readonly int _zstdLevel = 9;
     private readonly int _lzmaPreset = 6;
     private readonly int _quality = 75;
@@ -75,15 +76,18 @@ public sealed class TiffWriterOptions : WriterOptions
     /// </summary>
     public TiffCompression? Compression { get; init; }
 
-    /// <summary>Gets the Deflate level, 0 (fastest) to 9 (smallest). Defaults to 5, as PNG's.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 to 9.</exception>
+    /// <summary>
+    /// Gets the Deflate level, 0 (stored) to 12 (smallest, slowest), written by Egami's own encoder, a port of libdeflate.
+    /// Defaults to 6, as PNG's and as GDAL's.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 to 12.</exception>
     public int CompressionLevel
     {
         get => _compressionLevel;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 9);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, DeflateCompressor.MaxLevel);
             _compressionLevel = value;
         }
     }

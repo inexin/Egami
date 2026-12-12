@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 
+using Egami.Compression;
+
 namespace Egami.Formats.Extended.Dicom;
 
 /// <summary>
@@ -62,7 +64,7 @@ internal sealed class DicomStreamWriter
 
         if (syntax.IsDeflated)
         {
-            using DeflateStream deflate = new(output, CompressionLevel.Optimal, leaveOpen: true);
+            using DeflateWriteStream deflate = new(output, DeflateCompressor.DefaultLevel, DeflateFormat.Raw, leaveOpen: true);
             WriteDataset(deflate, dataset, syntax.IsExplicitVR);
         }
         else

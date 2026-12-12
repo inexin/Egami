@@ -102,6 +102,41 @@ public class TiffWriterTests
     }
 
     [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 16)]
+    [InlineData(1, 0)]
+    [InlineData(6, 16)]
+    [InlineData(9, 0)]
+    [InlineData(10, 16)]
+    [InlineData(12, 0)]
+    public void DeflateLevelsZeroToTwelveRoundTrip(int level, int tile)
+    {
+        using Raster<Rgb8> source = Pattern<Rgb8>(200, 150);
+        using MemoryStream file = new();
+        source.Save(file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.Deflate, CompressionLevel = level, TileSize = tile });
+        using Raster<Rgb8> back = Raster.Load<Rgb8>(file.ToArray());
+        Assert.Equal(TiffReference.Bytes(source), TiffReference.Bytes(back));
+    }
+
+    [Fact]
+    public void DeflateDefaultLevelIsSixAndHigherLevelsAreNotLarger()
+    {
+        Assert.Equal(6, new TiffWriterOptions().CompressionLevel);
+        using Raster<Rgb8> source = Pattern<Rgb8>(256, 256);
+        long Size(int level)
+        {
+            using MemoryStream file = new();
+            source.Save(file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.Deflate, CompressionLevel = level });
+            return file.Length;
+        }
+
+        Assert.True(Size(12) <= Size(6));
+        Assert.True(Size(6) <= Size(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiffWriterOptions { CompressionLevel = 13 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiffWriterOptions { CompressionLevel = -1 });
+    }
+
+    [Theory]
     [InlineData(TiffLayout.Big)]
     [InlineData(TiffLayout.Classic)]
     public void BigTiffRoundTrips(TiffLayout layout)

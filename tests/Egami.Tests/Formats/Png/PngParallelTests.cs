@@ -1,8 +1,10 @@
 using System.IO.Compression;
 
+using Egami.Compression;
 using Egami.Formats;
 using Egami.Formats.Png;
 using Egami.Pixels;
+using Egami.Tests.Compression;
 
 namespace Egami.Tests.Formats.Png;
 
@@ -23,32 +25,85 @@ public class PngParallelTests
         byte[] data = new byte[300_000];
         random.NextBytes(data.AsSpan(0, 100_000));
         data.AsSpan(200_000, 50_000).Fill(7);
-        foreach (int level in new[] { 0, 1, 5, 9 })
+        for (int i = 150_000; i < 200_000; i++)
         {
+            data[i] = data[i - 12_345];
+        }
+
+        foreach (int level in new[] { 0, 1, 5, 6, 9, 12 })
+        {
+            // Bands of odd sizes, some shorter than the history, so a band's bits start at every offset in a byte.
             using MemoryStream stream = new();
-            using (ParallelZLibWriter writer = new(stream, new ZLibCompressionOptions { CompressionLevel = level }, threads))
+            using (ParallelDeflateWriter writer = new(stream, level, DeflateStrategy.Standard, threads))
             {
-                for (int at = 0; at < data.Length; at += 40_000)
+                int at = 0;
+                for (int piece = 0; at < data.Length; piece++)
                 {
                     int start = at;
-                    int length = Math.Min(40_000, data.Length - at);
+                    int length = Math.Min(piece % 5 == 0 ? 40_001 : piece % 5 == 1 ? 977 : piece % 5 == 2 ? 70_003 : piece % 5 == 3 ? 1 + (piece % 61) : 3, data.Length - at);
                     writer.Add(length, buffer =>
                     {
                         data.AsSpan(start, length).CopyTo(buffer);
                         return length;
                     });
+                    at += length;
                 }
 
                 writer.Finish();
             }
 
             byte[] compressed = stream.ToArray();
-            Assert.Equal(ParallelZLibWriter.Header(new ZLibCompressionOptions { CompressionLevel = level }), compressed[..2]);
+            Assert.Equal(data, DeflateStreamChecker.CheckZLib(compressed).Data);
             using ZLibStream inflate = new(new MemoryStream(compressed), CompressionMode.Decompress);
             using MemoryStream inflated = new();
             inflate.CopyTo(inflated);
             Assert.Equal(data, inflated.ToArray());
         }
+    }
+
+    [Fact]
+    public void BandsReachBackIntoTheBandBefore()
+    {
+        // The second band repeats the first: with history it is a few matches, without it as large as the first.
+        Random random = new(5);
+        byte[] one = new byte[30_000];
+        random.NextBytes(one);
+        foreach (int threads in new[] { 1, 3 })
+        {
+            using MemoryStream stream = new();
+            using (ParallelDeflateWriter writer = new(stream, 6, DeflateStrategy.Standard, threads))
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    writer.Add(one.Length, buffer =>
+                    {
+                        one.CopyTo(buffer);
+                        return one.Length;
+                    });
+                }
+
+                writer.Finish();
+            }
+
+            Assert.InRange(stream.Length, 30_000, 31_000);
+            Assert.Equal([.. one, .. one], DeflateStreamChecker.CheckZLib(stream.ToArray()).Data);
+        }
+    }
+
+    [Fact]
+    public void BandThatFailsToFillFailsTheStream()
+    {
+        using MemoryStream stream = new();
+        using ParallelDeflateWriter writer = new(stream, 6, DeflateStrategy.Standard, 3);
+        writer.Add(10, buffer => 10);
+        writer.Add(10, _ => throw new InvalidOperationException("fill"));
+        writer.Add(10, buffer => 10);
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            writer.Add(10, buffer => 10);
+            writer.Add(10, buffer => 10);
+            writer.Finish();
+        });
     }
 
     [Fact]

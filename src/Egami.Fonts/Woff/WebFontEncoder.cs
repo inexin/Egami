@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
+using Egami.Compression;
 using Egami.Fonts.Parsing;
 using Egami.Fonts.Subsetting;
 
@@ -79,19 +80,21 @@ internal static class WebFontEncoder
         var tables = face.Tables.OrderBy(t => t.Tag.Value).Select(t => source.Tables[t.Body]).ToArray();
         int count = tables.Length;
         var stored = new byte[count][];
+        DeflateCompressor thorough = new(12);
+        DeflateCompressor lazy = new(9);
         long totalSfntSize = 12 + (16L * count);
         long size = WoffHeaderSize + (20L * count);
         for (int i = 0; i < count; i++)
         {
             ReadOnlySpan<byte> body = tables[i].Data.Span;
-            byte[] compressed = Deflate(body);
+            byte[] compressed = Deflate(body, thorough, lazy);
             stored[i] = compressed.Length < body.Length ? compressed : body.ToArray();
             totalSfntSize += WebFontDecoder.Pad4(body.Length);
             size += WebFontDecoder.Pad4(stored[i].Length);
             WebFontDecoder.CheckLimit(size, limit);
         }
 
-        byte[]? packedMetadata = metadata is null ? null : Deflate(metadata);
+        byte[]? packedMetadata = metadata is null ? null : Deflate(metadata, thorough, lazy);
         long metaOffset = 0, privOffset = 0;
         if (packedMetadata is not null)
         {
@@ -494,30 +497,19 @@ internal static class WebFontEncoder
         }
     }
 
-    // zlib at levels 9 and 8, each with the default and the filtered strategy, keeping the smallest: .NET's zlib-ng gives up to
-    // 1 % more than classic zlib's level 9 on font tables with any one of them, and within 0.4 % with the best of the four.
-    private static byte[] Deflate(ReadOnlySpan<byte> data)
+    // libdeflate's near-optimal parser (level 12) and its lazy parser at level 9, keeping the smaller: tables are small, and the
+    // font is written once.
+    private static byte[] Deflate(ReadOnlySpan<byte> data, DeflateCompressor thorough, DeflateCompressor lazy)
     {
-        byte[]? best = null;
-        using var output = new MemoryStream((data.Length / 2) + 64);
-        foreach (ZLibCompressionStrategy strategy in (ReadOnlySpan<ZLibCompressionStrategy>)[ZLibCompressionStrategy.Default, ZLibCompressionStrategy.Filtered])
-        {
-            for (int level = 9; level >= 8; level--)
-            {
-                output.SetLength(0);
-                using (var zlib = new ZLibStream(output, new ZLibCompressionOptions { CompressionLevel = level, CompressionStrategy = strategy }, leaveOpen: true))
-                {
-                    zlib.Write(data);
-                }
+        byte[] best = Pack(data, thorough);
+        byte[] other = Pack(data, lazy);
+        return other.Length < best.Length ? other : best;
+    }
 
-                if (best is null || output.Length < best.Length)
-                {
-                    best = output.ToArray();
-                }
-            }
-        }
-
-        return best!;
+    private static byte[] Pack(ReadOnlySpan<byte> data, DeflateCompressor compressor)
+    {
+        byte[] buffer = new byte[DeflateCompressor.GetMaxCompressedLength(data.Length)];
+        return buffer[..compressor.Compress(data, buffer)];
     }
 
     private static byte[] Brotli(ReadOnlySpan<byte> data)

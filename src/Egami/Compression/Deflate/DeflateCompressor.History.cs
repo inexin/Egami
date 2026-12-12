@@ -16,7 +16,7 @@ public sealed unsafe partial class DeflateCompressor
 
     /// <summary>
     /// The shortest chunk that loads history. The matchfinders' skip functions stop short of the last bytes of their input,
-    /// which are only ever literals, so a final chunk shorter than this is compressed without history.
+    /// which are only ever literals, so a chunk shorter than this is compressed without history.
     /// </summary>
     private const int MinChunkForHistory = 8;
 
@@ -84,7 +84,7 @@ public sealed unsafe partial class DeflateCompressor
 
             // Only the matchfinders use history; a chunk too short to load it, or a parser that has no matchfinder, starts
             // at the chunk.
-            if (hist != 0 && (_kind != DeflateStrategy.Standard || _compressionLevel == 0 || (isFinal && chunkLength < MinChunkForHistory)))
+            if (hist != 0 && (_kind != DeflateStrategy.Standard || _compressionLevel == 0 || chunkLength < MinChunkForHistory))
             {
                 @in += hist;
                 length -= hist;
@@ -149,12 +149,12 @@ public sealed unsafe partial class DeflateCompressor
     /// Writes the header <see cref="Compress"/> puts before the Deflate data in <paramref name="format"/>: 2 bytes for zlib, 10
     /// for gzip, none for raw.
     /// </summary>
-    internal int WriteFrameHeader(DeflateFormat format, Span<byte> destination)
+    internal static int WriteFrameHeader(DeflateFormat format, int level, Span<byte> destination)
     {
         switch (format)
         {
             case DeflateFormat.ZLib:
-                uint hint = _compressionLevel < 2 ? 0u : _compressionLevel < 6 ? 1u : _compressionLevel < 8 ? 2u : 3u;
+                uint hint = level < 2 ? 0u : level < 6 ? 1u : level < 8 ? 2u : 3u;
                 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(destination, ZlibHeader(hint));
                 return 2;
             case DeflateFormat.Gzip:
@@ -162,7 +162,7 @@ public sealed unsafe partial class DeflateCompressor
                 destination[0] = 0x1F;
                 destination[1] = 0x8B;
                 destination[2] = 8;
-                destination[8] = _compressionLevel < 2 ? (byte)0x04 : _compressionLevel >= 8 ? (byte)0x02 : (byte)0;
+                destination[8] = level < 2 ? (byte)0x04 : level >= 8 ? (byte)0x02 : (byte)0;
                 destination[9] = 255;
                 return 10;
             default:

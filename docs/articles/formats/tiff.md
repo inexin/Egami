@@ -83,7 +83,7 @@ unsigned. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` writes the off
 | Option | Default | Does |
 | --- | --- | --- |
 | `Compression` | the TIFF source's, else `Deflate` | `None`, `Lzw`, `Deflate`, `Zstd`, `Lzma`, `PackBits`, `CcittGroup3` and `CcittGroup4` (1-bit), `Jpeg` (8-bit gray, RGB and CMYK; lossless JPEG at `Quality` 100, 8 and 16-bit), `Webp` (lossless at `Quality` 100, else lossy), `JpegXl` (gray, RGB and RGBA at 8 or 16 bits or float; lossless unless `JxlDistance` is set) |
-| `CompressionLevel` | 5 | Deflate level, 0 to 9 |
+| `CompressionLevel` | 6 | Deflate level, 0 to 12, written by Egami's own encoder (a libdeflate port), as GDAL writes level 6 |
 | `ZstdLevel` | 9 | Zstandard level, 1 to 22, as libtiff's `ZSTD_LEVEL` |
 | `LzmaPreset` | 6 | LZMA preset, 0 to 9, with xz's meanings, as libtiff's `LZMA_PRESET` |
 | `Predictor` | the source's, else `Horizontal` for integers and `FloatingPoint` for floats | For LZW, Deflate, Zstd and LZMA; `None` turns it off |

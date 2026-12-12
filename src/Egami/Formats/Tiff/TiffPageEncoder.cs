@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 
+using Egami.Compression;
 using Egami.Compression.Lzma;
 using Egami.Compression.Zstd;
 using Egami.Metadata;
@@ -527,13 +528,9 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
                 packed = TiffUnitWriter.JpegXl(unit, unitWidth, rows, plan.Store, plan.Lossless, _options.JxlDistance ?? 1f, _options.JxlEffort, context);
                 break;
             case TiffCodes.Deflate:
-                deflate!.SetLength(0);
-                using (ZLibStream zlib = new(deflate, new ZLibCompressionOptions { CompressionLevel = _options.CompressionLevel }, leaveOpen: true))
-                {
-                    zlib.Write(unit);
-                }
-
-                packed = deflate.GetBuffer().AsSpan(0, (int)deflate.Length);
+                deflate!.SetLength(DeflateCompressor.GetMaxCompressedLength(unit.Length));
+                byte[] room = deflate.GetBuffer();
+                packed = room.AsSpan(0, DeflateEncoder.Compress(unit, room, _options.CompressionLevel));
                 break;
             default:
                 packed = unit;

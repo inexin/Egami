@@ -43,6 +43,8 @@ Egami.Formats.Jbig2.Jbig2Symbol.Height.get -> int
 Egami.Formats.Jbig2.Jbig2Symbol.Jbig2Symbol(int width, int height, System.ReadOnlyMemory<byte> rows) -> void
 Egami.Formats.Jbig2.Jbig2Symbol.Rows.get -> System.ReadOnlyMemory<byte>
 Egami.Formats.Jbig2.Jbig2Symbol.Width.get -> int
+Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.get -> int
+Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.init -> void
 Egami.Formats.Tiff.CloudOptimizedCheck
 Egami.Formats.Tiff.CloudOptimizedCheck.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized.get -> bool

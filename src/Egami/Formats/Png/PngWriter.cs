@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Egami.Compression;
 using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Streaming;
@@ -706,18 +706,15 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
         data.Finish();
     }
 
-    /// <summary>Returns the zlib level and strategy the options ask for.</summary>
-    private static ZLibCompressionOptions Compression(PngWriterOptions options)
+    /// <summary>Returns the Deflate parser the strategy option asks for; the level applies to the standard one only.</summary>
+    private static DeflateStrategy Strategy(PngWriterOptions options)
     {
-        ZLibCompressionStrategy strategy = options.CompressionStrategy switch
+        return options.CompressionStrategy switch
         {
-            PngCompressionStrategy.Auto => ZLibCompressionStrategy.Default,
-            PngCompressionStrategy.Filtered => ZLibCompressionStrategy.Filtered,
-            PngCompressionStrategy.HuffmanOnly => ZLibCompressionStrategy.HuffmanOnly,
-            PngCompressionStrategy.RunLengthEncoding => ZLibCompressionStrategy.RunLengthEncoding,
-            _ => ZLibCompressionStrategy.Default,
+            PngCompressionStrategy.HuffmanOnly => DeflateStrategy.HuffmanOnly,
+            PngCompressionStrategy.RunLengthEncoding => DeflateStrategy.RunLength,
+            _ => DeflateStrategy.Standard,
         };
-        return new ZLibCompressionOptions { CompressionLevel = options.CompressionLevel, CompressionStrategy = strategy };
     }
 
     /// <summary>Returns the size of the filtered image data: every row of every pass with its filter byte.</summary>
@@ -777,7 +774,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
     /// <summary>
     /// One image's rows being filtered and compressed into IDAT or fdAT chunks, a row at a time, pass by pass for Adam7. With
     /// <see cref="PngWriterOptions.ParallelCompression"/> and enough data, packed rows collect into bands of a fixed size that
-    /// are filtered and compressed on other threads (<see cref="ParallelZLibWriter"/>); a band starts with a copy of the row
+    /// are filtered and compressed on other threads (<see cref="ParallelDeflateWriter"/>); a band starts with a copy of the row
     /// above it, and a new pass starts a new band, so every band filters on its own.
     /// </summary>
     private sealed class ImageData<TPixel> : IDisposable
@@ -792,8 +789,8 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
         private readonly int _bandSize;
         private readonly byte[] _filtered;
         private readonly RowPacker<TPixel> _packer;
-        private readonly ZLibStream? _zlib;
-        private readonly ParallelZLibWriter? _bands;
+        private readonly DeflateWriteStream? _zlib;
+        private readonly ParallelDeflateWriter? _bands;
         private int _rowBytes;
         private byte[] _current;
         private byte[] _previous;
@@ -817,14 +814,14 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
             _previous = ArrayPool<byte>.Shared.Rent(rowBytes);
             _filtered = ArrayPool<byte>.Shared.Rent(rowBytes * _candidates);
             _packer = new(header, plan);
-            ZLibCompressionOptions compression = Compression(options);
+            DeflateStrategy strategy = Strategy(options);
             if (options.ParallelCompression && FilteredBytes(header) > options.ParallelThreshold)
             {
-                _bands = new(idat, compression, parallelism);
+                _bands = new(idat, options.CompressionLevel, strategy, parallelism);
             }
             else
             {
-                _zlib = new(idat, compression, leaveOpen: true);
+                _zlib = new(idat, options.CompressionLevel, strategy, DeflateFormat.ZLib, options.CompressionChunkSize, leaveOpen: true);
             }
 
             Pass(header.Width);
@@ -939,7 +936,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
                     {
                         int at = i * (rowBytes + 1);
                         filtered[at] = FilterRow(mode, band.AsSpan((i + 1) * rowBytes, rowBytes), band.AsSpan(i * rowBytes, rowBytes), stride, scratch, out Span<byte> chosen);
-                        chosen.CopyTo(filtered.AsSpan(at + 1));
+                        chosen.CopyTo(filtered[(at + 1)..]);
                     }
 
                     return length;
@@ -1168,15 +1165,10 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
         output.Write(crc);
     }
 
+    /// <summary>Compresses a text or profile chunk's data: small, so the thorough level costs next to nothing.</summary>
     private static byte[] Compress(ReadOnlySpan<byte> data)
     {
-        using MemoryStream compressed = new();
-        using (ZLibStream zlib = new(compressed, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            zlib.Write(data);
-        }
-
-        return compressed.ToArray();
+        return DeflateEncoder.CompressToArray(data, 9);
     }
 
     /// <summary>Keywords are 1 to 79 Latin-1 printable characters, without leading, trailing or consecutive spaces (section 11.3.3.2).</summary>
