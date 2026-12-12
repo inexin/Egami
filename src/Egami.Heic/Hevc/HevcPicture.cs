@@ -95,10 +95,11 @@ internal sealed class HevcPicture
 
     /// <summary>
     /// Gets whether the picture's arrays and layout fit pictures of these parameter sets: the same size, chroma format, block
-    /// sizes and tiles, as when a stream sends its parameter sets again.
+    /// sizes and tiles, as when a stream sends its parameter sets again, and whether its samples are of the type a new picture's
+    /// would be: bytes for an 8-bit stream with <paramref name="bytePlanes"/>, else ushorts.
     /// </summary>
-    internal bool Fits(HevcSps sps, HevcPps pps) =>
-        (!Narrow || EightBit(sps))
+    internal bool Fits(HevcSps sps, HevcPps pps, bool bytePlanes) =>
+        Narrow == (bytePlanes && EightBit(sps))
         && (sps == Sps || (sps.Width == Sps.Width && sps.Height == Sps.Height && sps.ChromaFormatIdc == Sps.ChromaFormatIdc
             && sps.CtbLog2Size == Sps.CtbLog2Size && sps.MinCbLog2Size == Sps.MinCbLog2Size && sps.MinTbLog2Size == Sps.MinTbLog2Size))
         && (pps == Pps || (pps.TilesEnabled == Pps.TilesEnabled && pps.ColumnWidths.AsSpan().SequenceEqual(Pps.ColumnWidths)

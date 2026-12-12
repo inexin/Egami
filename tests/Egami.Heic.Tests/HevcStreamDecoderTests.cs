@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -147,6 +148,73 @@ public class HevcStreamDecoderTests
         Assert.Equal(0, next.Value.Poc);
         YuvRaster<byte> wrong = YuvRaster.Create(64, 64, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
         Assert.Throws<ArgumentException>(() => decoder.TryReceiveFrame(wrong, out _));
+    }
+
+    [Theory]
+    [InlineData("main10", "b", false)]
+    [InlineData("main10", "b", true)]
+    [InlineData("b", "main10", false)]
+    [InlineData("b", "main10", true)]
+    public void AChangeOfBitDepthAtTheSameSizeDecodesAsEachStreamAlone(string first, string second, bool frameThreads)
+    {
+        // Both clips are 176 x 144 4:2:0 with the same block sizes, so a picture of one could be taken again for the other,
+        // and 8-bit pictures hold bytes where 10-bit ones hold ushorts.
+        byte[] one = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "video", "corpus", "hevc", first + ".h265"));
+        byte[] two = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "video", "corpus", "hevc", second + ".h265"));
+        HevcDecoderOptions options = new() { FrameThreads = frameThreads };
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = frameThreads ? 8 : 1 };
+
+        Assert.Equal([.. Alone(one), .. Alone(two)], Alone([.. one, .. two]));
+
+        List<string> Alone(byte[] stream)
+        {
+            using HevcStreamDecoder decoder = new(options, context);
+            List<string> frames = [];
+            foreach (byte[] unit in Units(stream))
+            {
+                decoder.Send(unit);
+                ReceiveAnyDepth(decoder, frames);
+            }
+
+            decoder.Flush();
+            ReceiveAnyDepth(decoder, frames);
+            Assert.NotEmpty(frames);
+            return frames;
+        }
+    }
+
+    private static void ReceiveAnyDepth(HevcStreamDecoder decoder, List<string> frames)
+    {
+        while (decoder.NextFrame is { } info)
+        {
+            if (info.BitDepth == 8)
+            {
+                YuvRaster<byte> bytes = YuvRaster.Create(info.Width, info.Height, info.Chroma, YuvColor.Bt709Limited);
+                Assert.True(decoder.TryReceiveFrame(bytes, out _));
+                frames.Add(Hash(bytes.Y, bytes.U, bytes.V));
+            }
+            else
+            {
+                YuvRaster<ushort> words = YuvRaster.Create(info.Width, info.Height, info.Chroma, info.BitDepth, YuvColor.Bt709Limited);
+                Assert.True(decoder.TryReceiveFrame(words, out _));
+                frames.Add(Hash(words.Y, words.U, words.V));
+            }
+        }
+    }
+
+    private static string Hash<T>(params YuvPlane<T>?[] planes)
+        where T : unmanaged
+    {
+        using IncrementalHash md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+        foreach (YuvPlane<T>? plane in planes)
+        {
+            for (int y = 0; plane is not null && y < plane.Height; y++)
+            {
+                md5.AppendData(MemoryMarshal.AsBytes(plane.Row(y)));
+            }
+        }
+
+        return Convert.ToHexString(md5.GetHashAndReset());
     }
 
     private static void Receive(HevcStreamDecoder decoder, List<string> frames)

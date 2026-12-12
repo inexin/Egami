@@ -196,7 +196,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         for (int i = 0; i < _pool.Count; i++)
         {
             HevcPicture recycled = _pool[i];
-            if (recycled.Fits(sps, pps))
+            if (recycled.Fits(sps, pps, BytePlanes))
             {
                 _pool.RemoveAt(i);
                 recycled.Clear(sps, pps);
@@ -208,7 +208,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         {
             // Pictures of parameter sets no longer used. With frame threads many pictures of the same ones may be free at
             // once, and stay for the next ones.
-            _pool.RemoveAll(p => !p.Fits(sps, pps));
+            _pool.RemoveAll(p => !p.Fits(sps, pps, BytePlanes));
         }
 
         return new HevcPicture(sps, pps, BytePlanes);
