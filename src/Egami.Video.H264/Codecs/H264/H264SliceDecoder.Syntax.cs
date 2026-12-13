@@ -435,26 +435,46 @@ internal sealed partial class H264SliceDecoder
         return _mo.RefIdx[list][Block(bx, by)] > 0;
     }
 
-    /// <summary>Reads one mvd_lX component for the partition whose top-left 4x4 block is (bx, by).</summary>
-    private int ReadMvd(int list, int bx, int by, int component)
+    /// <summary>Reads both mvd_lX components of the partition whose top-left 4x4 block is (bx, by).</summary>
+    private void ReadMvd(int list, int bx, int by, out int x, out int y)
     {
         if (!_cabac)
         {
-            return _bits.Se();
+            x = _bits.Se();
+            y = _bits.Se();
+            return;
         }
 
         // The neighbours' absolute mvds: the block to the left is two bytes back and the one above a row of blocks back, inside
         // the macroblock or in its neighbours, whose availability Begin found.
         byte[] mvds = _mb.Mvd[list];
-        int at = (Block(bx, by) * 2) + component;
+        int at = Block(bx, by) * 2;
         int left = bx > 0 || (_neighbors & NeighborA) != 0 ? at - 2 : -1, top = by > 0 || (_neighbors & NeighborB) != 0 ? at - (2 * _w4) : -1;
-        int sum = (left >= 0 ? mvds[left] : 0) + (top >= 0 ? mvds[top] : 0);
-        ref byte ctx = ref _ctx[component == 0 ? 46 : 53];
-        ctx = ref Unsafe.Subtract(ref ctx, 6);
+        int sumX = 0, sumY = 0;
+        if (left >= 0)
+        {
+            sumX = mvds[left];
+            sumY = mvds[left + 1];
+        }
+
+        if (top >= 0)
+        {
+            sumX += mvds[top];
+            sumY += mvds[top + 1];
+        }
+
         CabacEngine.State e = _engine.Save();
+        x = DecodeMvd(ref e, ref _ctx[40], sumX);
+        y = DecodeMvd(ref e, ref _ctx[47], sumY);
+        _engine.Restore(e);
+    }
+
+    /// <summary>One CABAC mvd component (9.3.2.3) with its seven contexts and the neighbours' sum for the first bin.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int DecodeMvd(ref CabacEngine.State e, ref byte ctx, int sum)
+    {
         if (_engine.Decode(ref e, ref Unsafe.Add(ref ctx, sum < 3 ? 0 : sum > 32 ? 2 : 1)) == 0)
         {
-            _engine.Restore(e);
             return 0;
         }
 
@@ -471,28 +491,30 @@ internal sealed partial class H264SliceDecoder
 
         if (prefix < 9)
         {
-            int sign = _engine.Bypass(ref e);
-            _engine.Restore(e);
-            return sign != 0 ? -prefix : prefix;
+            return _engine.Bypass(ref e) != 0 ? -prefix : prefix;
         }
 
         _engine.Restore(e);
-        int value = prefix;
-        {
-            // UEG3 suffix.
-            int k = 3;
-            while (_engine.Bypass() != 0)
-            {
-                value += 1 << k;
-                if (++k > 24)
-                {
-                    throw H264Errors.Corrupt("An mvd suffix is too long.");
-                }
-            }
+        int value = DecodeMvdSuffix(prefix);
+        e = _engine.Save();
+        return value;
+    }
 
-            value += (int)_engine.Bypass(k);
+    /// <summary>The UEG3 suffix and sign of an mvd of 9 or more, which few are.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int DecodeMvdSuffix(int value)
+    {
+        int k = 3;
+        while (_engine.Bypass() != 0)
+        {
+            value += 1 << k;
+            if (++k > 24)
+            {
+                throw H264Errors.Corrupt("An mvd suffix is too long.");
+            }
         }
 
+        value += (int)_engine.Bypass(k);
         return _engine.Bypass() != 0 ? -value : value;
     }
 }
