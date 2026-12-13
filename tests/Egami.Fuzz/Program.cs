@@ -225,6 +225,7 @@ static Action<Stream> Target(string name) => name switch
     "webfont-write" => WriteWebFont,
     "gvar" => LoadVariable,
     "cff2" => LoadVariable,
+    "tfm" => LoadTfm,
     "colr" => LoadColor,
     "instance" => InstanceFont,
     "svgpath" => ParseSvgPath,
@@ -2530,6 +2531,31 @@ static byte[] ReadAll(Stream stream)
 
 // Fonts (Phase 2.7.1): every face of the data loaded leniently and strictly, every name, metric and table read, the first glyphs'
 // outlines and extents, kerning among them, and text shaped and measured. Only EgamiExceptions may escape.
+// The tfm target (TeX fonts stage A) loads TeX font metrics leniently and strictly, reads every character and runs the
+// ligature and kern program over the file's own bytes as a word.
+static void LoadTfm(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    foreach (bool strict in new[] { false, true })
+    {
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = Context() };
+        try
+        {
+            var font = Egami.Fonts.TeX.TexFontMetrics.Load(data, options);
+            for (int code = 0; code < 256; code++)
+            {
+                font.TryGetCharacter((byte)code, out _);
+            }
+
+            _ = (font.CodingScheme, font.FamilyName, font.MathSymbols, font.MathExtension, font.Quad);
+            font.Shape(data.AsSpan(0, Math.Min(data.Length, 512)));
+        }
+        catch (EgamiException)
+        {
+        }
+    }
+}
+
 static void LoadFont(Stream stream)
 {
     byte[] data = ReadAll(stream);

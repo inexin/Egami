@@ -366,3 +366,7 @@ fuzz/fits-seeds/
 fuzz/jpegls-seeds/
   The seeds of the jpegls fuzz target: small JPEG-LS files Egami wrote from generated samples, some patched by hand to reach
   other paths (a palette, an LSE size, a DNL height), and inputs the fuzzer found (regress-*). Public domain.
+
+fuzz/tfm-seeds/
+  Small TeX font metric files for the tfm fuzz target, written with the tests' own builder
+  (tests/Egami.Fonts.Tests/TeX/TfmBuilder.cs) from made-up values for this repository. No font's data. Public domain (CC0).

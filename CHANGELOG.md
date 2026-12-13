@@ -202,6 +202,10 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: TeX font metrics. `TexFontMetrics.Load` (namespace `Egami.Fonts.TeX`) reads TFM files with the checks and repairs of
+  Knuth's TFtoPL: header, character sizes, lists and extensible recipes, font parameters (math symbol and extension ones named),
+  and the ligature and kern program. `Shape` applies that program to a word as TeX does, with all eight ligature kinds and both
+  boundary characters.
 - Egami.Fonts: Macintosh script names and character maps. A name record on the Macintosh platform decodes in its script's Mac OS
   encoding (Japanese, Traditional and Simplified Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European, and the
   Roman and Cyrillic variants that the record's language picks: Icelandic, Turkish, Croatian, Romanian, Ukrainian), where it was
