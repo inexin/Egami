@@ -597,6 +597,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
             if (options.ReadMetadata)
             {
                 ReadTags(metadata);
+                ReadColorInfo(metadata, Mode(options) == JpegXrComponents.Raw);
             }
         }
 
@@ -617,6 +618,30 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
             {
                 metadata.Resolution = new Resolution(across, down, ResolutionUnit.PerMeter);
             }
+        }
+
+        /// <summary>
+        /// Reads PTM_COLOR_INFO (T.832 A.7.21): the H.273 code points of the color, which leave the samples as they are. An ICC
+        /// profile says more and takes their place, and A.7.21 rules the tag out for the other color formats and depths.
+        /// </summary>
+        private void ReadColorInfo(RasterMetadata metadata, bool raw)
+        {
+            if (!metadata.IccProfile.IsEmpty || Container.Ifd is not { } ifd || !ifd.TryGet(JpegXrContainer.TagColorInfo, out TiffEntry entry)
+                || entry.ValueAt < 0 || entry.ByteCount != 4
+                || Header.OutputColor is JpegXrOutputColor.Cmyk or JpegXrOutputColor.CmykDirect or JpegXrOutputColor.NComponent or JpegXrOutputColor.Rgbe
+                || Header.Depth is not (JpegXrOutputDepth.Bd8 or JpegXrOutputDepth.Bd10 or JpegXrOutputDepth.Bd16 or JpegXrOutputDepth.Bd16S))
+            {
+                return;
+            }
+
+            ReadOnlySpan<byte> codes = Container.File!.LittleEndianBytes(entry);
+            bool fullRange = (codes[3] & 1) != 0;
+            bool ycc = Header.OutputColor is JpegXrOutputColor.Yuv420 or JpegXrOutputColor.Yuv422 or JpegXrOutputColor.Yuv444;
+
+            // The raster of a YCC file is RGB unless its stored components were asked for.
+            metadata.CodePoints = ycc && raw
+                ? new Colors.ColorCodePoints(codes[0], codes[1], codes[2], fullRange)
+                : new Colors.ColorCodePoints(codes[0], codes[1], 0, ycc || fullRange);
         }
 
         private void ReadTags(RasterMetadata metadata)

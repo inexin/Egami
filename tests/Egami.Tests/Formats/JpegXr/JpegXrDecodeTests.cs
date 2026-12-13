@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.JpegXr;
 using Egami.Metadata;
@@ -205,6 +206,34 @@ public class JpegXrDecodeTests
         Assert.Equal(300, raster.Metadata.Resolution?.X);
         Assert.Equal(ImageOrientation.Rotate90, Raster.Probe(data).Orientation);
         Assert.Equal(xmp, Raster.ReadMetadata(data).Xmp.ToArray());
+    }
+
+    [Fact]
+    public void ColorInfoBecomesCodePointsAndLeavesTheSamples()
+    {
+        byte[] plain = Read("rgb24-444-tiles");
+        byte[] data = WithTags(plain, (0xBC05, 1, 4, [9, 16, 0, 1]));
+
+        using Raster expected = Raster.Load(plain);
+        using Raster raster = Raster.Load(data);
+
+        AssertSamePixels(expected, raster);
+        Assert.Equal(new ColorCodePoints(9, 16, 0, true), raster.Metadata.CodePoints);
+        Assert.Equal(new ColorCodePoints(9, 16, 0, true), Raster.ReadMetadata(data).CodePoints);
+        Assert.Null(expected.Metadata.CodePoints);
+    }
+
+    [Fact]
+    public void ColorInfoGivesWayToAProfileAndToTheRules()
+    {
+        (ushort, ushort, int, byte[]) color = (0xBC05, 1, 4, [1, 13, 0, 1]);
+        using Raster profiled = Raster.Load(WithTags(Read("rgb24-444-tiles"), color, (0x8773, 7, 6, [1, 2, 3, 4, 5, 6])));
+        using Raster shared = Raster.Load(WithTags(Read("rgbe"), color));
+        using Raster shortened = Raster.Load(WithTags(Read("rgb24-444-tiles"), (0xBC05, 1, 3, [1, 13, 0])));
+
+        Assert.Null(profiled.Metadata.CodePoints);
+        Assert.Null(shared.Metadata.CodePoints);
+        Assert.Null(shortened.Metadata.CodePoints);
     }
 
     [Theory]

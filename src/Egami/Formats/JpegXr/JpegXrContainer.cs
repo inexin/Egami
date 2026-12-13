@@ -16,6 +16,7 @@ internal sealed class JpegXrContainer
 {
     private const int TagPixelFormat = 0xBC01;
     private const int TagTransformation = 0xBC02;
+    public const int TagColorInfo = 0xBC05;
     private const int TagImageWidth = 0xBC80;
     private const int TagImageHeight = 0xBC81;
     private const int TagWidthResolution = 0xBC82;
@@ -168,6 +169,6 @@ internal sealed class JpegXrContainer
     }
 
     /// <summary>Gets whether a tag is one of the container's own, which names no metadata.</summary>
-    public static bool IsLayout(int tag) => tag is TagPixelFormat or TagTransformation or TagImageWidth or TagImageHeight or TagWidthResolution
+    public static bool IsLayout(int tag) => tag is TagPixelFormat or TagTransformation or TagColorInfo or TagImageWidth or TagImageHeight or TagWidthResolution
         or TagHeightResolution or TagImageOffset or TagImageByteCount or TagAlphaOffset or TagAlphaByteCount;
 }
