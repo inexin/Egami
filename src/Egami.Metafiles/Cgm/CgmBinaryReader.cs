@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Egami.Metafiles.Cgm;
 
@@ -57,8 +58,10 @@ internal sealed class CgmBinaryReader : CgmReader
         _base = baseOffset;
     }
 
-    /// <summary>Gets where the next command starts.</summary>
-    public int Position => _position;
+    private int _bits;
+    private int _bitAt;
+
+    public override int Position => _position;
 
     /// <summary>Gets the precisions now in force.</summary>
     public CgmPrecisions Precisions => _precisions;
@@ -77,13 +80,52 @@ internal sealed class CgmBinaryReader : CgmReader
         return length is 0 or 31 || data[2] == length - 1;
     }
 
-    /// <summary>Makes the command at <paramref name="position"/> the next one.</summary>
-    public void Seek(int position) => _position = Math.Clamp(position, 0, _data.Length);
+    public override void Seek(int position) => _position = Math.Clamp(position, 0, _data.Length);
+
+    public override CgmReader Fork() => new CgmBinaryReader(_data, _precisions with { }, _position, _base);
+
+    public override CgmReader OpenRecord(ReadOnlySpan<byte> record) =>
+        new CgmBinaryReader(default, _precisions with { }, 0, Offset) { _parameters = record.ToArray() };
+
+    public override int ReadLocalPrecision()
+    {
+        _bits = 0;
+        int bits = Signed(_precisions.Integer);
+        return bits switch
+        {
+            0 => 0,
+            1 or 2 or 4 or 8 or 16 or 24 => (1 << bits) - 1,
+            32 => int.MaxValue,
+            _ => throw new CorruptDataException("CGM", Offset, $"{Element} asks for a colour precision of {bits} bits."),
+        };
+    }
+
+    public override uint ReadCellValue(int largest, bool index)
+    {
+        int bits = largest == 0 ? index ? _precisions.ColourIndex : _precisions.Colour
+            : largest == int.MaxValue ? 32 : BitOperations.Log2((uint)largest) + 1;
+        if (bits is 8 or 16 or 24 or 32)
+        {
+            _bits = 0;
+            return Unsigned(bits);
+        }
+
+        // Narrower cells are packed, the first in the high bits.
+        if (_bits == 0)
+        {
+            _bitAt = Take(1)[0];
+            _bits = 8;
+        }
+
+        _bits -= bits;
+        return (uint)(_bitAt >> _bits) & ((1u << bits) - 1);
+    }
 
     public override bool MoveNext()
     {
         ReadOnlySpan<byte> data = _data.Span;
         _at = 0;
+        _bits = 0;
         _parameters = default;
         _pooled = false;
         if (_position + 2 > data.Length)
