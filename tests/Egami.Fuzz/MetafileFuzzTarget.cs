@@ -5,7 +5,7 @@ using Egami.Pixels;
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The wmf, emf and emfplus fuzz targets (Phase 2.3.7 task 17). wmf and emf take a file; emfplus takes a stream of EMF+
+/// The wmf, emf, cgm and emfplus fuzz targets (Phase 2.3.7 task 17). wmf, emf and cgm take a file; emfplus takes a stream of EMF+
 /// records and wraps it in EMF comments, so the EMF+ reader and player get the mutations. The file is loaded under small
 /// limits (only an <see cref="EgamiException"/> may come out of the load), probed through MetafileFormat, and drawn at no more
 /// than 128 pixels both ways a dual file plays, aliased and antialiased, and onto a box; drawing never throws.
@@ -38,6 +38,18 @@ internal static class MetafileFuzzTarget
             // Probe goes through the same load; a limit may stop it.
         }
 
+        try
+        {
+            Draw(metafile);
+        }
+        catch (LimitExceededException) when (metafile.Kind == MetafileKind.Cgm)
+        {
+            // A CGM's cell arrays and tiles are counted against MaxPixels as they are drawn.
+        }
+    }
+
+    private static void Draw(Metafile metafile)
+    {
         // At most 128 pixels a side whatever the picture's size, keeping its aspect ratio roughly.
         float w = Math.Max(1, metafile.Size.X), h = Math.Max(1, metafile.Size.Y), fit = 128 / Math.Max(w, h);
         int width = Math.Clamp((int)(w * fit), 1, 128), height = Math.Clamp((int)(h * fit), 1, 128);

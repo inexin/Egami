@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+cellarray 20 180 180 20 180 180 3 2 0 (255 0 0, 255 0 0, 0 0 255) (0 0 0);
+ENDPIC;
+ENDMF;

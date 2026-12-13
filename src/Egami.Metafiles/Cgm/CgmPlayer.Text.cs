@@ -20,7 +20,7 @@ internal sealed partial class CgmPlayer
 
     /// <summary>A part of a string, with the values in force when it was given.</summary>
     private readonly record struct TextPart(
-        string Text, int Font, double Expansion, double Spacing, CgmColour Colour, double? Height, int Score, bool Symbol);
+        string Text, int Font, double Expansion, double Spacing, CgmColour Colour, double? Height, int Score, bool Symbol, bool Hidden);
 
     /// <summary>A string not yet drawn: where it goes, how it is turned and aligned, and its parts.</summary>
     private sealed record PendingText(CgmPoint Position, CgmAttributes Placement, (double Width, double Height)? Box)
@@ -84,7 +84,8 @@ internal sealed partial class CgmPlayer
             found && IsBundled(10) ? bundle.Colour : _a.TextColour,
             _a.CharacterHeight,
             _a.Score,
-            set.Tail is "*:"));
+            set.Tail is "*:",
+            _veiled is not null));
     }
 
     /// <summary>The characters of a graphical string in its character set: UTF-8, UTF-16 or Latin-1.</summary>
@@ -173,10 +174,28 @@ internal sealed partial class CgmPlayer
         }
 
         _pending = null;
-        if (_canvas is null)
+
+        // A structure that is not visible may hold only some parts of a string: the others are still drawn.
+        Canvas? canvas = _canvas ?? _veiled;
+        if (canvas is null || text.Parts.TrueForAll(static p => p.Hidden))
         {
             return;
         }
+
+        Canvas? held = _canvas;
+        _canvas = canvas;
+        try
+        {
+            DrawText(text);
+        }
+        finally
+        {
+            _canvas = held;
+        }
+    }
+
+    private void DrawText(PendingText text)
+    {
 
         CgmAttributes place = text.Placement;
 
@@ -345,7 +364,7 @@ internal sealed partial class CgmPlayer
         }
 
         EnsureClip();
-        int saved = _canvas.Save();
+        int saved = _canvas!.Save();
         try
         {
             _canvas.Concat(toFrame);
@@ -445,6 +464,11 @@ internal sealed partial class CgmPlayer
         foreach (PlacedGlyph g in glyphs)
         {
             (int from, Font font, float stretch, _, _, _, _) = fonts[g.Part];
+            if (text.Parts[from].Hidden)
+            {
+                continue;
+            }
+
             float anchor = at.Fraction * g.Advance;
             float s = (at.Fraction * total) + ((g.X + anchor - at.AlignX) * at.FitX);
             int segment = Array.BinarySearch(lengths, s);
@@ -521,6 +545,11 @@ internal sealed partial class CgmPlayer
             }
 
             (int from, Font font, float stretch, _, float ascent, _, _) = fonts[part];
+            if (text.Parts[from].Hidden)
+            {
+                continue;
+            }
+
             ushort[] ids = new ushort[end - start];
             Vector2[] positions = new Vector2[end - start];
             float left = float.MaxValue, right = float.MinValue;

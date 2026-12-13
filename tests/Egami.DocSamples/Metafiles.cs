@@ -163,6 +163,66 @@ public class Metafiles
         Assert.Equal(2, pictures.Count);
     }
 
+    // A CGM in the clear text encoding: a layer holding one part with a link, and a layer that is switched off.
+    private static readonly byte[] s_drawing = System.Text.Encoding.Latin1.GetBytes(
+        """
+        BEGMF 'pump'; mfversion 4; BEGPIC 'sheet 1'; colrmode direct; vdcext (0,0) (200,200); BEGPICBODY; intstyle solid;
+        BEGAPS 'parts' 'layer' STLIST; APSATTR 'layername' "14 1 'Parts'"; BEGAPSBODY;
+        BEGAPS 'p7' 'grobject' STLIST; APSATTR 'name' "14 1 'Pump'"; APSATTR 'linkuri' "14 3 'parts.html#p7' 'Pump' '_blank'";
+        APSATTR 'region' "11 1 1 16 4 20 20 80 80"; BEGAPSBODY; fillcolr 0 102 204; rect (20,20) (80,80); ENDAPS; ENDAPS;
+        BEGAPS 'notes' 'layer' STLIST; APSATTR 'layername' "14 1 'Notes'"; APSATTR 'visibility' "14 1 'off'"; BEGAPSBODY;
+        fillcolr 255 0 0; circle (140,140) 30; ENDAPS;
+        ENDPIC; ENDMF;
+        """);
+
+    [Fact]
+    public void ReadTheObjectsOfACgm()
+    {
+        byte[] bytes = s_drawing;
+        #region metafile-objects
+        // A CGM's application structures, as WebCGM uses them: hotspots with their links, and layers.
+        Metafile picture = Metafile.Load(bytes);
+        foreach (MetafileObject part in picture.Objects)
+        {
+            Console.WriteLine($"{part.Type} {part.Id}, layer {part.LayerName}, visible {part.IsVisible}");
+            foreach (MetafileLink link in part.Links)
+            {
+                // The area is in the frame's points; without a region the object's area is what it draws.
+                Console.WriteLine($"  {link.Uri} at {part.Region?.Bounds}");
+            }
+        }
+        #endregion
+        Assert.Equal(["parts", "p7", "notes"], picture.Objects.Select(o => o.Id));
+        Assert.Equal("Parts", picture.Objects[1].LayerName);
+        Assert.False(picture.Objects[2].IsVisible);
+        Assert.Equal(new RectF(15, 90, 45, 45), picture.Objects[1].Region!.Bounds);
+    }
+
+    [Fact]
+    public void LoadACgmThroughRasterLoad()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"egami-doc-{Guid.NewGuid():N}.cgm");
+        File.WriteAllBytes(path, s_drawing);
+        try
+        {
+            #region metafile-cgm
+            // The same registration as for WMF and EMF; .cgm files of either encoding are detected by their first element.
+            EgamiContext context = EgamiContext.Default.WithFormat(MetafileFormat.Info);
+            using Raster<Rgba8> sheet = Raster.Load<Rgba8>(path, context);
+
+            // What a hidden layer holds is not drawn.
+            Console.WriteLine($"{sheet.Width} by {sheet.Height}");
+            #endregion
+            Assert.Equal((200, 200), (sheet.Width, sheet.Height));
+            Assert.Equal(new Rgba8(0, 102, 204, 255), sheet.GetPixel(50, 150));
+            Assert.Equal(0, sheet.GetPixel(140, 60).A);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void PlayTheGdiPart()
     {

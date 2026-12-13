@@ -1,16 +1,18 @@
 using System.IO.Compression;
 
 using Egami.Formats;
+using Egami.Metafiles.Cgm;
 using Egami.Metafiles.Reading;
 using Egami.Pixels;
 
 namespace Egami.Metafiles;
 
 /// <summary>
-/// WMF, EMF and EMF+ (and WMZ, EMZ) as an Egami format: registered with
+/// WMF, EMF and EMF+ (and WMZ, EMZ) and CGM as an Egami format: registered with
 /// <see cref="EgamiContext.WithFormat"/>, <c>Raster.Load</c> draws a metafile at its own size at 96 DPI (or
 /// <see cref="MetafileDecodeOptions.Dpi"/>) onto a transparent <see cref="Rgba8"/> raster, and <c>Raster.Probe</c> gives that
-/// size from the header without drawing. Text uses the installed fonts. For your own fonts, a target size, a background or the
+/// size from the header without drawing (a CGM has no size header, so its first picture is read; of several pictures the
+/// first is loaded). Text uses the installed fonts. For your own fonts, a target size, a background or the
 /// GDI part of a dual file, load a <see cref="Metafile"/> and call <see cref="Metafile.Rasterize{TPixel}(MetafileRenderOptions?)"/>.
 /// </summary>
 /// <example>
@@ -21,12 +23,15 @@ public static class MetafileFormat
     /// <summary>How many leading bytes detection looks at: an EMF header is 44 bytes in; gzip needs more to inflate that much.</summary>
     private const int HeaderLength = 512;
 
-    /// <summary>Gets the metafile format: detected by the placeable WMF key, a META_HEADER, an EMF header, or gzip data whose start is one of them.</summary>
+    /// <summary>
+    /// Gets the metafile format: detected by the placeable WMF key, a META_HEADER, an EMF header, a CGM's BEGIN METAFILE in
+    /// the binary or clear text encoding, or gzip data whose start is one of them.
+    /// </summary>
     public static FormatInfo Info { get; } = new()
     {
         Name = "Metafile",
-        MimeTypes = ["image/wmf", "image/x-wmf", "image/emf", "image/x-emf", "application/x-msmetafile"],
-        Extensions = ["wmf", "emf", "wmz", "emz"],
+        MimeTypes = ["image/wmf", "image/x-wmf", "image/emf", "image/x-emf", "application/x-msmetafile", "image/cgm"],
+        Extensions = ["wmf", "emf", "wmz", "emz", "cgm"],
         SignatureLength = HeaderLength,
         Matches = Matches,
         Reader = new MetafileFormatReader(),
@@ -37,7 +42,7 @@ public static class MetafileFormat
     {
         if (!MetafileReader.IsGzip(header))
         {
-            return MetafileReader.LooksLikeMetafile(header);
+            return MetafileReader.LooksLikeMetafile(header) || CgmFile.IsCgm(header);
         }
 
         using GZipStream inflate = new(new MemoryStream(header.ToArray(), writable: false), CompressionMode.Decompress);
@@ -56,7 +61,7 @@ public static class MetafileFormat
             // The header ends inside the stream: what inflated so far is enough.
         }
 
-        return MetafileReader.LooksLikeMetafile(start.AsSpan(0, total));
+        return MetafileReader.LooksLikeMetafile(start.AsSpan(0, total)) || CgmFile.IsCgm(start.AsSpan(0, total));
     }
 
     /// <summary>Reads metafiles through Egami.Metafiles: the file is loaded from the input and drawn at its size.</summary>
