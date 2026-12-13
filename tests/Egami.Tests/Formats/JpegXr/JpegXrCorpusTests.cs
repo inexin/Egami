@@ -1,9 +1,9 @@
-using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 
+using Egami.Formats;
 using Egami.Formats.JpegXr;
-using Egami.Pixels;
+
+using static Egami.Tests.Formats.JpegXr.JpegXrReference;
 
 namespace Egami.Tests.Formats.JpegXr;
 
@@ -26,7 +26,35 @@ public class JpegXrCorpusTests
     {
         string root = Root("t834");
         Compare(Directory.GetFiles(Path.Combine(root, "jxr"), "*.jxr", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(Path.Combine(root, "jxr"), "*.jpx", SearchOption.AllDirectories))
             .Select(file => (file, Path.Combine(root, Path.GetFileName(Path.GetDirectoryName(file))!, Path.GetFileName(file).Split('.')[0] + ".tif"))));
+    }
+
+    [Fact]
+    public void InterleavedChannelAlphaMatchesPlanar()
+    {
+        string root = Path.Combine(Root("t834"), "jxr");
+        string[] interleaved = [.. Directory.GetFiles(root, "*channel*_alpha_Interleaved*.jxr", SearchOption.AllDirectories)];
+        Assert.NotEmpty(interleaved);
+        List<string> failures = [];
+        foreach (string file in interleaved)
+        {
+            SampleImage a = SampleImage.Load(File.ReadAllBytes(file));
+            SampleImage b = SampleImage.Load(File.ReadAllBytes(file.Replace("_Interleaved", "", StringComparison.Ordinal)));
+            int n = a.Components.Count;
+            int different = 0;
+            for (int i = n - 1; i < a.Samples.Length; i += n)
+            {
+                different += a.Samples.Span[i] == b.Samples.Span[i] ? 0 : 1;
+            }
+
+            if (different != 0)
+            {
+                failures.Add($"{Path.GetFileName(file)}: {different} alpha samples differ");
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join('\n', failures));
     }
 
     private static string Root(string set)
@@ -43,34 +71,73 @@ public class JpegXrCorpusTests
     private static void Compare(IEnumerable<(string File, string Reference)> cases)
     {
         ConcurrentBag<string> failures = [];
-        ConcurrentDictionary<string, int> skipped = [];
+        ConcurrentDictionary<string, int> partial = [];
+        ConcurrentBag<string> withoutReference = [];
+        ConcurrentBag<string> refused = [];
         int same = 0;
-        int withoutReference = 0;
         Parallel.ForEach(cases, new ParallelOptions { MaxDegreeOfParallelism = 2 }, one =>
         {
             string name = Path.GetFileName(one.File);
-            if (!File.Exists(one.Reference))
-            {
-                Interlocked.Increment(ref withoutReference);
-                return;
-            }
-
             try
             {
-                using Raster decoded = Raster.Load(File.ReadAllBytes(one.File));
-                string? difference = Difference(decoded, one.Reference);
-                if (difference is null)
+                byte[] data = File.ReadAllBytes(one.File);
+                using Raster decoded = Raster.Load(data);
+                if (!File.Exists(one.Reference))
                 {
-                    Interlocked.Increment(ref same);
+                    withoutReference.Add(name);
+                    return;
+                }
+
+                JpegXrReference reference = JpegXrReference.Read(File.ReadAllBytes(one.Reference));
+                JpegXrDetails details = (JpegXrDetails)decoded.Metadata.FormatDetails!;
+
+                // For a luma-only codestream of RGBE pixels, jxrlib writes the red byte only, biased as for BD8.
+                if (details.PixelFormat == "32bppRGBE" && details.ColorCoding == JpegXrInternalColor.YOnly)
+                {
+                    withoutReference.Add(name);
+                    return;
+                }
+
+                // With interleaved alpha beside n channels, JxrDecApp leaves the alpha samples unwritten.
+                if (details.PixelFormat.EndsWith("ChannelsAlpha", StringComparison.Ordinal) && details.AlphaStorage == JpegXrAlphaStorage.Interleaved)
+                {
+                    reference = reference.First(reference.Channels - 1);
+                }
+
+                // JxrDecApp writes CMYKDIRECT's first coded channel only, which T.832 makes black (Table 187).
+                if (details.PixelFormat.Contains("CMYKDIRECT", StringComparison.Ordinal))
+                {
+                    string? black = DirectBlack(data, reference);
+                    if (black is null)
+                    {
+                        partial.AddOrUpdate(details.PixelFormat, 1, (_, n) => n + 1);
+                    }
+                    else
+                    {
+                        failures.Add($"{name} ({details.PixelFormat}): {black}");
+                    }
+
+                    return;
+                }
+
+                string? difference = JpegXrReference.Compare(decoded, reference, details, out int compared, out int channels)
+                    ?? Samples(data, reference);
+                if (difference is not null)
+                {
+                    failures.Add($"{name} ({details.PixelFormat}): {difference}");
+                }
+                else if (compared < channels)
+                {
+                    partial.AddOrUpdate(details.PixelFormat, 1, (_, n) => n + 1);
                 }
                 else
                 {
-                    failures.Add($"{name}: {difference}");
+                    Interlocked.Increment(ref same);
                 }
             }
             catch (UnsupportedFormatException e)
             {
-                skipped.AddOrUpdate(e.Message, 1, (_, n) => n + 1);
+                refused.Add($"{name}: {e.Message}");
             }
             catch (Exception e)
             {
@@ -78,149 +145,75 @@ public class JpegXrCorpusTests
             }
         });
 
-        TestContext.Current.TestOutputHelper!.WriteLine($"{same} identical, {failures.Count} different, {withoutReference} without a reference.");
-        foreach ((string reason, int count) in skipped.OrderByDescending(s => s.Value))
+        ITestOutputHelper output = TestContext.Current.TestOutputHelper!;
+        output.WriteLine($"{same} identical, {failures.Count} different, {partial.Values.Sum()} identical in the channels the reference has, {withoutReference.Count} decoded without a reference, {refused.Count} refused.");
+        foreach ((string format, int count) in partial.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
-            TestContext.Current.TestOutputHelper!.WriteLine($"{count} skipped: {reason}");
+            output.WriteLine($"partial: {count} {format}");
+        }
+
+        foreach (string line in withoutReference.Order(StringComparer.Ordinal).Take(50))
+        {
+            output.WriteLine($"no reference: {line}");
+        }
+
+        foreach (string line in refused.Order(StringComparer.Ordinal).Take(50))
+        {
+            output.WriteLine($"refused: {line}");
         }
 
         Assert.True(failures.IsEmpty, $"{same} identical, {failures.Count} different:\n{string.Join('\n', failures.Order(StringComparer.Ordinal).Take(400))}");
     }
 
-    private static string? Difference(Raster decoded, string reference) => decoded switch
+    private static string? DirectBlack(byte[] data, JpegXrReference reference)
     {
-        Raster<Gray8> raster => Difference(raster, reference),
-        Raster<Gray16> raster => Difference(raster, reference),
-        Raster<Rgb8> raster => Difference(raster, reference),
-        Raster<Rgba8> raster => Difference(raster, reference),
-        Raster<Rgb16> raster => Difference(raster, reference),
-        Raster<Rgba16> raster => Difference(raster, reference),
-        _ => $"decoded as {decoded.GetType().GenericTypeArguments[0].Name}",
-    };
-
-    // For 32bppBGR, JxrDecApp writes four bytes a pixel (blue, green, red, padding) but says the TIFF has three samples.
-    private static Raster<TPixel> Reference<TPixel>(byte[] tiff)
-        where TPixel : unmanaged, IPixelType<TPixel>
-    {
-        int ifd = BinaryPrimitives.ReadInt32LittleEndian(tiff.AsSpan(4));
-        Dictionary<int, int> tags = [];
-        for (int i = 0; i < BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(ifd)); i++)
+        SampleImage image = SampleImage.Load(data);
+        ReadOnlySpan<int> samples = image.Samples.Span;
+        for (int i = 0; i < image.Width * image.Height; i++)
         {
-            ReadOnlySpan<byte> entry = tiff.AsSpan(ifd + 2 + (12 * i), 12);
-            tags[BinaryPrimitives.ReadUInt16LittleEndian(entry)] = BinaryPrimitives.ReadInt32LittleEndian(entry[8..]);
-        }
-
-        int width = tags[256];
-        int height = tags[257];
-        if (tags.TryGetValue(338, out int extra) && (extra & 0xFFFF) == 1)
-        {
-            return Straight<TPixel>(tiff, ifd);
-        }
-
-        if ((tags[277] & 0xFFFF) != 3 || tags[279] != width * height * 4)
-        {
-            return Raster.Load<TPixel>(tiff);
-        }
-
-        Raster<TPixel> raster = Raster.Create<TPixel>(width, height);
-        Rgb8[] pixels = new Rgb8[width];
-        for (int y = 0; y < height; y++)
-        {
-            ReadOnlySpan<byte> row = tiff.AsSpan(tags[273] + (y * width * 4), width * 4);
-            for (int x = 0; x < width; x++)
+            int actual = samples[(i * image.Components.Count) + 3];
+            if (actual != reference.Samples[i * reference.Channels])
             {
-                pixels[x] = new Rgb8(row[(x * 4) + 2], row[(x * 4) + 1], row[x * 4]);
+                return $"black at {i % image.Width},{i / image.Width}: {actual} for {reference.Samples[i * reference.Channels]}";
             }
-
-            PixelConvert.Convert<Rgb8, TPixel>(pixels, raster.Row(y));
         }
 
-        return raster;
+        return null;
     }
 
-    // JxrDecApp keeps premultiplied pixels as stored. Egami's TIFF reader and its JPEG XR reader round a tie differently
-    // when they divide by alpha, so the division here is the JPEG XR reader's: half up.
-    private static Raster<TPixel> Straight<TPixel>(byte[] tiff, int ifd)
-        where TPixel : unmanaged, IPixelType<TPixel>
+    // The stored samples of integer formats, channel for channel as far as the reference has them.
+    private static string? Samples(byte[] data, JpegXrReference reference)
     {
-        for (int i = 0; i < BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(ifd)); i++)
+        SampleImage image;
+        try
         {
-            Span<byte> entry = tiff.AsSpan(ifd + 2 + (12 * i), 12);
-            if (BinaryPrimitives.ReadUInt16LittleEndian(entry) == 338)
-            {
-                entry[8] = 2;
-            }
+            image = SampleImage.Load(data);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
         }
 
-        Raster<TPixel> raster = Raster.Load<TPixel>(tiff);
-        for (int y = 0; y < raster.Height; y++)
+        if ((image.Width, image.Height) != (reference.Width, reference.Height))
         {
-            if (typeof(TPixel) == typeof(Rgba8))
+            return $"samples are {image.Width}x{image.Height}";
+        }
+
+        int channels = image.Components.Count;
+        int shared = Math.Min(channels, reference.Channels);
+        ReadOnlySpan<int> samples = image.Samples.Span;
+        for (int i = 0; i < image.Width * image.Height; i++)
+        {
+            for (int c = 0; c < shared; c++)
             {
-                Span<byte> row = MemoryMarshal.AsBytes(raster.Row(y));
-                for (int x = 0; x < row.Length; x += 4)
+                int expected = (int)reference.Samples[(i * reference.Channels) + c];
+                if (samples[(i * channels) + c] != expected)
                 {
-                    int a = row[x + 3];
-                    for (int c = x; c < x + 3; c++)
-                    {
-                        row[c] = (byte)(a == 0 ? 0 : Math.Min(255, ((row[c] * 510) + a) / (2 * a)));
-                    }
-                }
-            }
-            else
-            {
-                Span<ushort> row = MemoryMarshal.Cast<TPixel, ushort>(raster.Row(y));
-                for (int x = 0; x < row.Length; x += 4)
-                {
-                    long a = row[x + 3];
-                    for (int c = x; c < x + 3; c++)
-                    {
-                        row[c] = (ushort)(a == 0 ? 0 : Math.Min(65535, ((row[c] * 131070L) + a) / (2 * a)));
-                    }
+                    return $"stored sample {c} at {i % image.Width},{i / image.Width}: {samples[(i * channels) + c]} for {expected}";
                 }
             }
         }
 
-        return raster;
-    }
-
-    private static string? Difference<TPixel>(Raster<TPixel> decoded, string reference)
-        where TPixel : unmanaged, IPixelType<TPixel>
-    {
-        // JxrDecApp ignores the container's rotation, as Egami does, but writes no orientation either.
-        using Raster<TPixel> expected = Reference<TPixel>(File.ReadAllBytes(reference));
-        if ((expected.Width, expected.Height) != (decoded.Width, decoded.Height))
-        {
-            return $"size {decoded.Width}x{decoded.Height}, expected {expected.Width}x{expected.Height}";
-        }
-
-        int count = 0;
-        string first = "";
-        int most = 0;
-        for (int y = 0; y < decoded.Height; y++)
-        {
-            ReadOnlySpan<byte> a = MemoryMarshal.AsBytes(decoded.Row(y));
-            ReadOnlySpan<byte> b = MemoryMarshal.AsBytes(expected.Row(y));
-            if (a.SequenceEqual(b))
-            {
-                continue;
-            }
-
-            for (int i = 0; i < a.Length; i++)
-            {
-                if (a[i] != b[i])
-                {
-                    if (count++ == 0)
-                    {
-                        int size = a.Length / decoded.Width;
-                        first = $"first at {i / size},{y} byte {i % size}: {a[i]} for {b[i]}";
-                    }
-
-                    most = Math.Max(most, Math.Abs(a[i] - b[i]));
-                }
-            }
-        }
-
-        return count == 0 ? null : $"{typeof(TPixel).Name}: {count} bytes differ by up to {most}, {first}";
+        return null;
     }
 }

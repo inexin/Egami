@@ -4,7 +4,7 @@ namespace Egami.Formats.JpegXr;
 
 /// <summary>
 /// The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in <see cref="EgamiContext.Default"/>: JXR, WDP and HDP
-/// files.
+/// files, HD Photo 1.0 streams among them, and JPX files holding JPEG XR (ITU-T T.834).
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../../tests/Egami.DocSamples/JpegXr.cs" region="jpegxr-load"/>
@@ -17,10 +17,43 @@ public static class JpegXrFormat
         Name = "JPEG XR",
         MimeTypes = ["image/jxr", "image/vnd.ms-photo"],
         Extensions = ["jxr", "wdp", "hdp"],
-        SignatureLength = 4,
-        Matches = JpegXrContainer.Matches,
+        SignatureLength = 64,
+        Matches = header => JpegXrContainer.Matches(header) || JpegXrContainer.MatchesBoxed(header),
         Reader = JpegXrReader.Instance,
     };
+}
+
+/// <summary>Options for reading JPEG XR.</summary>
+/// <example>
+/// <code language="csharp" source="../../../../tests/Egami.DocSamples/JpegXr.cs" region="jpegxr-options"/>
+/// </example>
+public sealed record JpegXrReaderOptions : ReaderOptions
+{
+    /// <summary>
+    /// Gets what the pixels are: <see cref="JpegXrComponents.Color"/> (the default) makes gray, RGB or CMYK pixels;
+    /// <see cref="JpegXrComponents.Raw"/> returns the image's channels as stored.
+    /// </summary>
+    public JpegXrComponents Components { get; init; }
+}
+
+/// <summary>What a JPEG XR image's pixels are made from.</summary>
+/// <example>
+/// <code language="csharp" source="../../../../tests/Egami.DocSamples/JpegXr.cs" region="jpegxr-options"/>
+/// </example>
+public enum JpegXrComponents
+{
+    /// <summary>
+    /// Color: gray, RGB or CMYK, with alpha where the pixel type has room for it. YCC images are converted to RGB, images of
+    /// four to eight channels give their first four as CMYK, and premultiplied alpha is divided out.
+    /// </summary>
+    Color,
+
+    /// <summary>
+    /// The image's channels as stored: 1 as gray, 3 as RGB (Y, Cb and Cr for a YCC image), 3 and alpha as RGBA and 4 as CMYK.
+    /// Premultiplied color stays premultiplied. An image of more channels than a pixel type holds, such as CMYK with alpha,
+    /// loads only with <see cref="SampleImage.Load(Stream, EgamiContext?, ReaderOptions?)"/>.
+    /// </summary>
+    Raw,
 }
 
 /// <summary>How a JPEG XR image plane's samples are coded (T.832's INTERNAL_CLR_FMT).</summary>

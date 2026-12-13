@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Text;
 
 using Egami.Formats;
 using Egami.Formats.JpegXr;
@@ -11,13 +12,11 @@ namespace Egami.Tests.Formats.JpegXr;
 /// <summary>Decodes of the small files tools/make-jpegxr-references.py makes, against JxrDecApp's.</summary>
 public class JpegXrDecodeTests
 {
-    private const string Frequency = "rgb24-frequency";
-
     private static readonly string Images = Path.Combine(AppContext.BaseDirectory, "images", "jpegxr");
     private static readonly string References = Path.Combine(AppContext.BaseDirectory, "reference", "jpegxr");
 
     public static TheoryData<string> Decodable() =>
-        [.. Directory.EnumerateFiles(Images, "*.jxr").Select(f => Path.GetFileNameWithoutExtension(f)).Where(n => n != Frequency).Order()];
+        [.. Directory.EnumerateFiles(Images, "*.jxr").Select(f => Path.GetFileNameWithoutExtension(f)).Order()];
 
     [Theory]
     [MemberData(nameof(Decodable))]
@@ -25,12 +24,11 @@ public class JpegXrDecodeTests
     {
         byte[] data = Read(name);
         using Raster loaded = Raster.Load(data);
-        using Raster expected = Reference(name, loaded.Layout);
         using RasterDecoder decoder = RasterDecoder.Open(data);
         using Raster rows = decoder.ReadAll();
 
-        AssertSamePixels(expected, loaded);
-        AssertSamePixels(expected, rows);
+        AssertMatchesReference(name, loaded);
+        AssertMatchesReference(name, rows);
         Assert.Empty(loaded.Metadata.Warnings);
     }
 
@@ -38,12 +36,12 @@ public class JpegXrDecodeTests
     [MemberData(nameof(Decodable))]
     public void ProbeGivesTheSizeAndLayout(string name)
     {
-        RasterInfo info = Raster.Probe(Read(name));
-        using Raster expected = Reference(name, info.Layout);
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        using Raster loaded = Raster.Load(data);
 
         Assert.Same(JpegXrFormat.Info, info.Format);
-        Assert.Equal((expected.Width, expected.Height), (info.Width, info.Height));
-        Assert.Equal(expected.Layout, info.Layout);
+        Assert.Equal((loaded.Width, loaded.Height, loaded.Layout), (info.Width, info.Height, info.Layout));
     }
 
     [Fact]
@@ -91,14 +89,109 @@ public class JpegXrDecodeTests
         Assert.Equal(xmp, Raster.ReadMetadata(data).Xmp.ToArray());
     }
 
-    [Fact]
-    public void FrequencyOrderIsRefusedByNameButProbes()
+    [Theory]
+    [InlineData("bw", "BlackWhite", typeof(Gray8))]
+    [InlineData("gray16fixed", "16bppGrayFixedPoint", typeof(GrayF32))]
+    [InlineData("gray16half", "16bppGrayHalf", typeof(GrayF32))]
+    [InlineData("gray32fixed", "32bppGrayFixedPoint", typeof(GrayF32))]
+    [InlineData("gray32float", "32bppGrayFloat", typeof(GrayF32))]
+    [InlineData("rgb555", "16bppBGR555", typeof(Bgr555))]
+    [InlineData("rgb565", "16bppBGR565", typeof(Bgr565))]
+    [InlineData("rgb101010", "32bppRGB101010", typeof(Rgb10A2))]
+    [InlineData("rgb48fixed", "48bppRGBFixedPoint", typeof(RgbF32))]
+    [InlineData("rgb48half", "48bppRGBHalf", typeof(RgbaF16))]
+    [InlineData("rgb96fixed", "96bppRGBFixedPoint", typeof(RgbF32))]
+    [InlineData("rgb128float", "128bppRGBFloat", typeof(RgbF32))]
+    [InlineData("rgbe", "32bppRGBE", typeof(RgbF32))]
+    [InlineData("rgba64fixed", "64bppRGBAFixedPoint", typeof(RgbaF32))]
+    [InlineData("rgba64half", "64bppRGBAHalf", typeof(RgbaF16))]
+    [InlineData("rgba128fixed", "128bppRGBAFixedPoint", typeof(RgbaF32))]
+    [InlineData("rgba128float", "128bppRGBAFloat", typeof(RgbaF32))]
+    [InlineData("cmyka32", "40bppCMYKAlpha", typeof(Cmyk8))]
+    public void LoadsAsThePixelTypeOfItsFormat(string name, string format, Type pixel)
     {
-        byte[] data = Read(Frequency);
+        using Raster raster = Raster.Load(Read(name));
 
-        Assert.Equal(16, Raster.Probe(data).Width);
-        UnsupportedFormatException error = Assert.Throws<UnsupportedFormatException>(() => Raster.Load(data));
-        Assert.Contains("24bppRGB", error.Message);
+        Assert.Equal(format, Assert.IsType<JpegXrDetails>(raster.Metadata.FormatDetails).PixelFormat);
+        Assert.Equal(pixel, raster.GetType().GenericTypeArguments[0]);
+        bool linear = pixel == typeof(GrayF32) || pixel == typeof(RgbF32) || pixel == typeof(RgbaF32) || pixel == typeof(RgbaF16);
+        Assert.Equal(linear, raster.Metadata.ColorSpace == ColorSpaceHint.Linear);
+    }
+
+    [Fact]
+    public void RawComponentsKeepWhatColorDrops()
+    {
+        byte[] data = Read("cmyka32");
+        JpegXrReaderOptions raw = new() { Components = JpegXrComponents.Raw };
+
+        NotSupportedException error = Assert.Throws<NotSupportedException>(() => Raster.Load(data, options: raw));
+        SampleImage samples = SampleImage.Load(data);
+
+        Assert.Contains("SampleImage.Load", error.Message);
+        Assert.Equal(5, samples.Components.Count);
+    }
+
+    [Fact]
+    public void StoredSamplesKeepFixedPointAndRefuseFloats()
+    {
+        SampleImage samples = SampleImage.Load(Read("rgb48fixed"));
+
+        Assert.All(samples.Components, c => Assert.Equal((16, true), (c.Precision, c.IsSigned)));
+        Assert.Throws<NotSupportedException>(() => SampleImage.Load(Read("rgb128float")));
+    }
+
+    [Fact]
+    public void YccConvertsToRgbUnlessRawIsAsked()
+    {
+        // No encoder here writes YCC files: an RGB one is relabelled, which leaves its Y, Cb and Cr as they are.
+        byte[] data = AsYcc444(Read("rgb24-444-tiles"));
+        using Raster<Rgb8> stored = Raster.Load<Rgb8>(data, options: new JpegXrReaderOptions { Components = JpegXrComponents.Raw });
+        using Raster<Rgb8> color = Raster.Load<Rgb8>(data);
+
+        Assert.Equal(SampleColor.YCbCr, SampleImage.Load(data).Color);
+        for (int y = 0; y < color.Height; y++)
+        {
+            for (int x = 0; x < color.Width; x++)
+            {
+                (double luma, double cb, double cr) = (stored.Row(y)[x].R, stored.Row(y)[x].G - 128, stored.Row(y)[x].B - 128);
+                Assert.InRange(color.Row(y)[x].R - Math.Clamp(luma + (1.402 * cr), 0, 255), -1, 1);
+                Assert.InRange(color.Row(y)[x].G - Math.Clamp(luma - (0.344136 * cb) - (0.714136 * cr), 0, 255), -1, 1);
+                Assert.InRange(color.Row(y)[x].B - Math.Clamp(luma + (1.772 * cb), 0, 255), -1, 1);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("rgb24-444-tiles")]
+    [InlineData("bgra32-planar")]
+    public void AJpxFileHoldsTheSamePixels(string name)
+    {
+        byte[] xmp = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>"u8.ToArray();
+        byte[] data = Jpx(Read(name), xmp);
+
+        using Raster loaded = Raster.Load(data);
+
+        AssertMatchesReference(name, loaded);
+        Assert.Same(JpegXrFormat.Info, Raster.Probe(data).Format);
+        Assert.Equal(xmp, loaded.Metadata.Xmp.ToArray());
+        Assert.Equal(name == "bgra32-planar" ? "32bppRGBA" : "24bppRGB", Assert.IsType<JpegXrDetails>(loaded.Metadata.FormatDetails).PixelFormat);
+    }
+
+    [Fact]
+    public void ABadJpxFileLoadsOrFailsCleanly()
+    {
+        byte[] data = Jpx(Read("bgra32-planar"), []);
+        for (int length = 0; length < data.Length; length += 7)
+        {
+            LoadOrFail(data.AsSpan(0, length).ToArray());
+        }
+
+        for (int i = 0; i < 160; i++)
+        {
+            byte[] changed = [.. data];
+            changed[i] ^= 0x41;
+            LoadOrFail(changed);
+        }
     }
 
     [Theory]
@@ -159,6 +252,28 @@ public class JpegXrDecodeTests
         // 96 times the pixels: the planes, lines and raster are pooled, so only the headers and objects are left.
         Assert.True(large < small + 1_000, $"{large:N0} bytes for the large image, {small:N0} for the small one.");
         Assert.True(large < 12_000, $"{large:N0} bytes, over the budget of 12,000.");
+    }
+
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void AWarmLoadOfEveryFormatStaysInBudget()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        foreach (string file in Directory.EnumerateFiles(Images, "*.jxr").Order())
+        {
+            byte[] data = File.ReadAllBytes(file);
+            Raster.Load(data).Dispose();
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 5; i++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                Raster.Load(data).Dispose();
+                fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+
+            TestContext.Current.TestOutputHelper?.WriteLine($"{Path.GetFileNameWithoutExtension(file)}: {fewest:N0} bytes");
+            Assert.True(fewest < 20_000, $"{Path.GetFileName(file)}: {fewest:N0} bytes, over the budget of 20,000.");
+        }
     }
 
     private static long Allocated(byte[] data)
@@ -234,6 +349,75 @@ public class JpegXrDecodeTests
         byte[] bytes = [.. result];
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), moved);
         return bytes;
+    }
+
+    private static void AssertMatchesReference(string name, Raster actual)
+    {
+        string tiff = Path.Combine(References, name + ".tif");
+        if (File.Exists(tiff))
+        {
+            JpegXrReference reference = JpegXrReference.Read(File.ReadAllBytes(tiff));
+            JpegXrDetails details = (JpegXrDetails)actual.Metadata.FormatDetails!;
+            Assert.Null(JpegXrReference.Compare(actual, reference, details, out int compared, out int channels));
+            Assert.Equal(channels, compared);
+            return;
+        }
+
+        using Raster expected = Reference(name, actual.Layout);
+        AssertSamePixels(expected, actual);
+    }
+
+    // The image's codestreams in the boxes of a JPX file that says it holds JPEG XR.
+    private static byte[] Jpx(byte[] jxr, byte[] xmp)
+    {
+        int directory = BinaryPrimitives.ReadInt32LittleEndian(jxr.AsSpan(4));
+        Dictionary<int, int> tags = [];
+        for (int i = 0; i < BinaryPrimitives.ReadUInt16LittleEndian(jxr.AsSpan(directory)); i++)
+        {
+            ReadOnlySpan<byte> entry = jxr.AsSpan(directory + 2 + (12 * i), 12);
+            tags[BinaryPrimitives.ReadUInt16LittleEndian(entry)] = BinaryPrimitives.ReadInt32LittleEndian(entry[8..]);
+        }
+
+        static byte[] Box(string type, byte[] body)
+        {
+            byte[] box = new byte[8 + body.Length];
+            BinaryPrimitives.WriteInt32BigEndian(box, box.Length);
+            Encoding.ASCII.GetBytes(type, box.AsSpan(4));
+            body.CopyTo(box, 8);
+            return box;
+        }
+
+        List<byte> result = [0, 0, 0, 12, .. "jP  "u8, 0x0D, 0x0A, 0x87, 0x0A];
+        result.AddRange(Box("ftyp", [.. "jpx "u8, 0, 0, 0, 0, .. "jxrc"u8]));
+        result.AddRange(Box("abcd", [1, 2, 3]));
+        Guid xmpId = new("be7acfcb-97a9-42e8-9c71-999491e3afac");
+        if (xmp.Length > 0)
+        {
+            result.AddRange(Box("uuid", [.. xmpId.ToByteArray(bigEndian: true), .. xmp]));
+        }
+
+        result.AddRange(Box("jp2c", jxr[tags[0xBCC0]..Math.Min(jxr.Length, tags[0xBCC0] + tags[0xBCC1])]));
+        if (tags.TryGetValue(0xBCC2, out int alpha))
+        {
+            result.AddRange(Box("jp2c", jxr[alpha..Math.Min(jxr.Length, alpha + tags[0xBCC3])]));
+        }
+
+        return [.. result];
+    }
+
+    // Says the file's pixels are 24bppYCC444: the pixel format's last byte and the codestream's output color format.
+    private static byte[] AsYcc444(byte[] jxr)
+    {
+        byte[] data = [.. jxr];
+        int format = data.AsSpan().IndexOf(new Guid("6fddc324-4e03-4bfe-b185-3d77768dc90d").ToByteArray());
+        data[format + 15] = 0x48;
+        int stream = data.AsSpan().IndexOf("WMPHOTO\0"u8);
+
+        // OUTPUT_CLR_FMT and OUTPUT_BITDEPTH share the byte after the eight bytes of flags: RGB (7) becomes YUV 4:4:4 (3).
+        int color = stream + 11;
+        Assert.Equal(0x71, data[color]);
+        data[color] = 0x31;
+        return data;
     }
 
     // Egami loads a 16-bit color PNG as Rgba16, so a reference without alpha is asked for as Rgb16.
