@@ -168,10 +168,9 @@ internal sealed partial class HevcSliceDecoder
                 for (int p = startPos; p > 0; p--)
                 {
                     int ctxInc = transformSkipContext ? fixedCtx : Unsafe.Add(ref corner, Unsafe.Add(ref offsets, p));
-                    if (_cabac.Decode(ref e, ref Unsafe.Add(ref sig, ctxInc)) != 0)
-                    {
-                        Unsafe.Add(ref found, count16++) = p;
-                    }
+                    // Written always and counted when the flag is 1: at most 15 entries come before this one.
+                    Unsafe.Add(ref found, count16) = p;
+                    count16 += _cabac.DecodeEven(ref e, ref Unsafe.Add(ref sig, ctxInc));
                 }
 
                 if (startPos >= 0)
@@ -284,22 +283,19 @@ internal sealed partial class HevcSliceDecoder
                 int xC = (xS << 2) + inner[2 * p], yC = (yS << 2) + inner[(2 * p) + 1];
                 int level = levels[k];
                 sum += level;
+                // The next sign bit, or for the hidden sign the parity of the sum, negates without a branch.
+                int negate;
                 if (k == count16 - 1 && signHidden)
                 {
-                    if ((sum & 1) != 0)
-                    {
-                        level = -level;
-                    }
+                    negate = -(sum & 1);
                 }
                 else
                 {
-                    if ((int)signs < 0)
-                    {
-                        level = -level;
-                    }
-
+                    negate = (int)signs >> 31;
                     signs <<= 1;
                 }
+
+                level = (level ^ negate) - negate;
 
                 if (scale != 0)
                 {

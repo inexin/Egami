@@ -491,7 +491,7 @@ internal sealed partial class H264SliceDecoder
 
         if (prefix < 9)
         {
-            return _engine.Bypass(ref e) != 0 ? -prefix : prefix;
+            return _engine.BypassSigned(ref e, prefix);
         }
 
         _engine.Restore(e);
