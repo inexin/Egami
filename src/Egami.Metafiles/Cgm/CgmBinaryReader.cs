@@ -104,21 +104,56 @@ internal sealed class CgmBinaryReader : CgmReader
     {
         int bits = largest == 0 ? index ? _precisions.ColourIndex : _precisions.Colour
             : largest == int.MaxValue ? 32 : BitOperations.Log2((uint)largest) + 1;
-        if (bits is 8 or 16 or 24 or 32)
+        return ReadBits(bits);
+    }
+
+    public override bool ReadRunLengthMode() => Signed(16) == 0;
+
+    /// <summary>A row of cells starts on a word boundary (ISO/IEC 8632-3, CELL ARRAY).</summary>
+    public override void AlignRow()
+    {
+        _bits = 0;
+        _at += _at & 1;
+    }
+
+    /// <summary>A run length is an integer that may stand in the middle of an octet, after narrow cells.</summary>
+    public override int ReadRunCount()
+    {
+        int shift = 32 - _precisions.Integer;
+        return (int)(ReadBits(_precisions.Integer) << shift) >> shift;
+    }
+
+    public override ReadOnlyMemory<byte> ReadBitstream()
+    {
+        ReadOnlyMemory<byte> rest = _parameters[Math.Min(_at, _parameters.Length)..];
+        _at = _parameters.Length;
+        return rest;
+    }
+
+    /// <summary>Up to 32 bits, the first in the high bits; whole octets are read as such.</summary>
+    private uint ReadBits(int bits)
+    {
+        if (_bits == 0 && (bits & 7) == 0)
         {
-            _bits = 0;
             return Unsigned(bits);
         }
 
-        // Narrower cells are packed, the first in the high bits.
-        if (_bits == 0)
+        uint value = 0;
+        while (bits > 0)
         {
-            _bitAt = Take(1)[0];
-            _bits = 8;
+            if (_bits == 0)
+            {
+                _bitAt = Take(1)[0];
+                _bits = 8;
+            }
+
+            int take = Math.Min(_bits, bits);
+            _bits -= take;
+            value = (value << take) | ((uint)(_bitAt >> _bits) & ((1u << take) - 1));
+            bits -= take;
         }
 
-        _bits -= bits;
-        return (uint)(_bitAt >> _bits) & ((1u << bits) - 1);
+        return value;
     }
 
     public override bool MoveNext()

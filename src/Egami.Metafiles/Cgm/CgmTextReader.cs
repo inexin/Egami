@@ -216,6 +216,44 @@ internal sealed class CgmTextReader : CgmReader
         return text;
     }
 
+    /// <summary>A bit stream is written as hexadecimal digits, two to an octet, blanks between them allowed.</summary>
+    public override ReadOnlyMemory<byte> ReadBitstream()
+    {
+        SkipSeparators();
+        TakeParameter();
+        ReadOnlySpan<byte> rest = _data.Span[_at.._end];
+        _at = _end;
+        byte[] octets = new byte[(rest.Length + 1) / 2];
+        int digits = 0;
+        for (int i = 0; i < rest.Length; i++)
+        {
+            byte b = rest[i];
+            int digit = b switch
+            {
+                >= (byte)'0' and <= (byte)'9' => b - '0',
+                >= (byte)'A' and <= (byte)'F' => b - 'A' + 10,
+                >= (byte)'a' and <= (byte)'f' => b - 'a' + 10,
+                _ => -1,
+            };
+            if (digit >= 0)
+            {
+                octets[digits >> 1] |= (byte)(digit << ((digits & 1) == 0 ? 4 : 0));
+                digits++;
+            }
+            else if (b == (byte)'%')
+            {
+                int close = rest[(i + 1)..].IndexOf((byte)'%');
+                i = close < 0 ? rest.Length : i + close + 1;
+            }
+            else if (b is not ((byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or (byte)'\v' or (byte)'\f' or 0 or (byte)',' or (byte)'_' or (byte)'$' or (byte)'\'' or (byte)'"'))
+            {
+                throw Broken("a bit stream is not hexadecimal");
+            }
+        }
+
+        return octets.AsMemory(0, (digits + 1) / 2);
+    }
+
     public override int ReadLocalPrecision() => ReadInt();
 
     public override uint ReadCellValue(int largest, bool index) => ReadColourComponent();

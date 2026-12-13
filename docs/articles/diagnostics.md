@@ -456,7 +456,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles) |
 | `Metafile.CgmApplicationData` | Warning | A CGM holds application data, which draws nothing (Egami.Metafiles) |
 | `Metafile.CgmCorruptElement` | Warning | A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles) |
-| `Metafile.CgmElementNotDrawn` | Warning | A CGM element this version does not draw or apply, such as a cell array, a spline or a tile array; it is left out, and the warning names it once (Egami.Metafiles) |
+| `Metafile.CgmElementNotDrawn` | Warning | A CGM element this version does not draw or apply, such as a symbol of a library or a generalized drawing primitive; it is left out, and the warning names it once (Egami.Metafiles) |
 | `Metafile.CgmEscape` | Warning | A CGM ESCAPE element, private to a device or a registry, is not applied; the message gives its number (Egami.Metafiles) |
 | `Metafile.CgmMessage` | Warning | A CGM holds a MESSAGE element; the warning quotes it (Egami.Metafiles) |
 | `Metafile.CgmPictureCount` | Warning | A CGM holds several pictures and `Metafile.Load` read the first; `Metafile.LoadAll` reads them all (Egami.Metafiles) |

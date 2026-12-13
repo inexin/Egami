@@ -212,12 +212,13 @@ internal sealed partial class CgmPlayer
         {
             // Not disposed: a recording canvas may keep the paint that reads it.
             Raster<Rgba8> image = Raster.Create<Rgba8>(table.Columns, table.Rows);
+            CellColours colours = new(this);
             for (int y = 0; y < table.Rows; y++)
             {
                 Span<Rgba8> row = image.Row(y);
                 for (int x = 0; x < table.Columns; x++)
                 {
-                    row[x] = Resolve(table.Cells[(y * table.Columns) + x]).ToRgba8();
+                    row[x] = colours.Of(table.Cells[(y * table.Columns) + x]);
                 }
             }
 

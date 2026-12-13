@@ -29,9 +29,11 @@ internal sealed partial class CgmPlayer
     private bool _inPicture;
     private bool _inBody;
     private bool _bodyStarted;
+    private readonly EgamiContext? _context;
 
-    private CgmPlayer(ReadOnlyMemory<byte> data, MetafileReport report, Canvas? canvas, MetafileRenderOptions? options)
+    private CgmPlayer(ReadOnlyMemory<byte> data, MetafileReport report, Canvas? canvas, MetafileRenderOptions? options, EgamiContext? context)
     {
+        _context = context;
         _data = data;
         _report = report;
         _canvas = canvas;
@@ -45,9 +47,11 @@ internal sealed partial class CgmPlayer
     /// <summary>
     /// Plays the picture whose BEGIN PICTURE starts at <paramref name="start"/>.
     /// </summary>
-    public static CgmPlayer Play(ReadOnlyMemory<byte> data, int start, MetafileReport report, Canvas? canvas = null, MetafileRenderOptions? options = null)
+    public static CgmPlayer Play(
+        ReadOnlyMemory<byte> data, int start, MetafileReport report, Canvas? canvas = null, MetafileRenderOptions? options = null,
+        EgamiContext? context = null)
     {
-        CgmPlayer player = new(data, report, canvas, options);
+        CgmPlayer player = new(data, report, canvas, options, context);
         player.Run(start);
         return player;
     }
@@ -282,12 +286,18 @@ internal sealed partial class CgmPlayer
                 EndCompoundLine();
                 break;
             case 17: // BEGIN COMPOUND TEXT PATH
-                NotDrawn(element);
-                SkipTo(18);
+                BeginBody();
+                BeginCompoundTextPath();
                 break;
-            case 19: // BEGIN TILE ARRAY
-                NotDrawn(element);
-                SkipTo(20);
+            case 18:
+                EndCompoundLine();
+                break;
+            case 19:
+                BeginBody();
+                BeginTileArray();
+                break;
+            case 20:
+                EndTileArray();
                 break;
             case 21: // BEGIN APPLICATION STRUCTURE
                 {

@@ -297,8 +297,8 @@ public class CgmTests
     {
         byte[] file = Body(b =>
         {
-            b.P(0, 0).Command(4, 9);
-            b.P(0, 0).Command(4, 9);
+            b.P(0, 0).Command(4, 10);
+            b.P(0, 0).Command(4, 10);
             b.Command(4, 99);
             b.E(3).Command(5, 22);
             b.P(0, 0).P(100, 100).Command(4, 11);

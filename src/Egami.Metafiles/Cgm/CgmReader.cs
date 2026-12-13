@@ -87,6 +87,20 @@ internal abstract class CgmReader
 
     /// <summary>Whether clear text closes the row of cells here, so that the last cell repeats to its end.</summary>
     public virtual bool RowClosed() => false;
+
+    /// <summary>Whether a cell array's colours are given as runs; clear text has no such form.</summary>
+    public virtual bool ReadRunLengthMode() => false;
+
+    /// <summary>Steps to where a row of a cell array starts.</summary>
+    public virtual void AlignRow()
+    {
+    }
+
+    /// <summary>The length of a run of cells.</summary>
+    public virtual int ReadRunCount() => ReadInt();
+
+    /// <summary>A bit stream (BS): the element's remaining parameters as octets.</summary>
+    public abstract ReadOnlyMemory<byte> ReadBitstream();
 }
 
 /// <summary>A point or vector in virtual device coordinates.</summary>
