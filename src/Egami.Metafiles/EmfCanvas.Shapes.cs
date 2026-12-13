@@ -68,6 +68,7 @@ public sealed partial class EmfCanvas
 
     private void DrawShape(ShapeKind kind, Path? path, RectF rect, Stroke? stroke, Paint paint)
     {
+        NoteBlur(paint);
         Matrix3x2 m = Matrix;
         RectF local = path?.Bounds ?? rect;
         float scale = MathF.Sqrt(MathF.Abs(m.GetDeterminant()));

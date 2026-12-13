@@ -207,6 +207,7 @@ public sealed partial class EmfCanvas : Canvas
     protected override void Dispose(bool disposing)
     {
         _finished = true;
+        ReleaseBackdrop();
         if (_plus)
         {
             _w.Plus(0x4002, 0, []); // EmfPlusEndOfFile

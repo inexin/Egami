@@ -88,6 +88,10 @@ changes that break code come only in a new major version.
   by one, and a path still past a budget of work is filled as an image in the EMF+ part and as vectors in the GDI part, with a
   `Metafile.FallbackImage` warning. A clip past the budget is written as it is, with its winding flag.
 - `EmfCanvas` no longer overflows the stack on a clip made under a transform with no inverse, such as a scale by zero.
+- `EmfCanvas` is much faster with many calls that blend with what is beneath them, such as shapes with the Multiply blend mode:
+  once drawing what came before again for each has cost enough, it is kept as pixels instead. This takes up
+  to 256 MiB for a picture of 16 million pixels at `FallbackScale`; larger pictures, and ones with mask blurs at a scale
+  other than 1, are written as before.
 
 ## Egami.Heic 1.7.0 (unreleased)
 

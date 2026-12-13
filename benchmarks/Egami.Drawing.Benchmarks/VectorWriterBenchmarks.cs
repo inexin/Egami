@@ -4,6 +4,7 @@ using BenchmarkDotNet.Attributes;
 
 using Egami.Fonts;
 using Egami.Metafiles;
+using Egami.Operations;
 using Egami.Pixels;
 using Egami.Svg;
 
@@ -23,6 +24,8 @@ public class VectorWriterBenchmarks
     private readonly Stroke _stroke = new(1.5f);
     private readonly Path _word = Word();
     private readonly int _dense = 2000;
+    private readonly RectF[] _multiplied = Multiplied(1000);
+    private readonly SolidPaint _multiply = new(new Rgba8(200, 180, 90, 120)) { BlendMode = BlendMode.Multiply };
 
     /// <summary>One path of a word's outlines 2,001 times at one place, as a glyph run of characters on one another is drawn.</summary>
     [Benchmark]
@@ -31,6 +34,34 @@ public class VectorWriterBenchmarks
     /// <summary>One path of 2,000 squares on one another, too many overlapping parts to resolve.</summary>
     [Benchmark]
     public long EmfDenseSquares() => WritePath(DenseSquares(_dense));
+
+    /// <summary>1,000 rectangles that multiply with what is below them, each of which is written as a picture.</summary>
+    [Benchmark]
+    public long EmfMultiplyRects()
+    {
+        using MemoryStream stream = new();
+        using (EmfCanvas c = new(stream, 200, 150))
+        {
+            foreach (RectF box in _multiplied)
+            {
+                c.FillRect(box, _multiply);
+            }
+        }
+
+        return stream.Length;
+    }
+
+    private static RectF[] Multiplied(int count)
+    {
+        Random random = new(7);
+        RectF[] boxes = new RectF[count];
+        for (int i = 0; i < count; i++)
+        {
+            boxes[i] = new RectF(random.NextSingle() * 180, random.NextSingle() * 130, 4 + (random.NextSingle() * 16), 4 + (random.NextSingle() * 16));
+        }
+
+        return boxes;
+    }
 
     private static long WritePath(Path path)
     {
