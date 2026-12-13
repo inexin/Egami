@@ -248,6 +248,26 @@ public class MetadataEditingTiffTests
     }
 
     [Fact]
+    public void ExifIfdsThatPointAtEachOtherAreDroppedOnce()
+    {
+        // The EXIF IFD points at an interoperability IFD, which points back: a corrupt file must not send the edit round forever.
+        byte[] dng = Dng(out int exifValue);
+        int exifAt = 8 + 2 + (11 * 12) + 4 + 2;
+        int a = dng.Length;
+        int b = a + 40;
+        Array.Resize(ref dng, b + 20);
+        Table(dng, a, [(0x9003, 2, 20, exifValue), (0xA005, 4, 1, b)]);
+        Table(dng, b, [(0xA005, 4, 1, a)]);
+        BinaryPrimitives.WriteUInt32LittleEndian(dng.AsSpan(8 + 2 + (9 * 12) + 8), (uint)a);
+        Assert.Equal(TiffTags.ExifIfd, BinaryPrimitives.ReadUInt16LittleEndian(dng.AsSpan(8 + 2 + (9 * 12))));
+        Assert.True(exifAt < a);
+        Assert.Equal("2026:12:13 12:00:00", Text(Raster.ReadMetadata(dng), ExifKey.DateTimeOriginal));
+
+        (byte[] output, _) = Edit(dng, m => m.Exif = null);
+        Assert.Null(Raster.ReadMetadata(output).Exif);
+    }
+
+    [Fact]
     public void AFourByteExifPointerInABigEndianBigTiffStaysReadable()
     {
         // A BigTIFF may hold a 4-byte LONG pointer in its 8-byte field: the 4 bytes are the first ones, in either byte order.

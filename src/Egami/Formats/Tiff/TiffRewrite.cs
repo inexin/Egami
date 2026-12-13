@@ -60,6 +60,11 @@ internal sealed class TiffRewrite : RangeRewrite
         if (!image.Chain[0].Has(DngVersionTag))
         {
             (int index, int sub) = image.PageToLoad(options);
+            if (sub >= 0)
+            {
+                throw new UnsupportedFormatException("Editing the metadata of a SubIFD without re-encoding is not supported; edit the page that holds it.");
+            }
+
             return new TiffRewrite(input, image, index, image.Metadata(image.Page(index, sub), options), dng: false);
         }
 
@@ -607,14 +612,21 @@ internal sealed class TiffRewrite : RangeRewrite
             Replaced(child, dead);
         }
 
+        HashSet<long> visited = [];
         foreach (Table dropped in edit.Dropped)
         {
-            Dropped(dropped, dead);
+            Dropped(dropped, dead, visited);
         }
     }
 
-    private void Dropped(Table table, Ranges dead)
+    // IFDs that point at each other are visited once.
+    private void Dropped(Table table, Ranges dead, HashSet<long> visited)
     {
+        if (!visited.Add(table.Offset))
+        {
+            return;
+        }
+
         dead.Add(table.Offset, table.Length);
         foreach (Entry entry in table.Entries)
         {
@@ -626,7 +638,7 @@ internal sealed class TiffRewrite : RangeRewrite
 
         if (SubTable(table, TiffTags.InteroperabilityIfd) is Table interop && interop.Offset != table.Offset)
         {
-            Dropped(interop, dead);
+            Dropped(interop, dead, visited);
         }
     }
 
