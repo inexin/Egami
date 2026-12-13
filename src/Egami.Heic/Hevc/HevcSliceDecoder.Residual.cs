@@ -284,22 +284,19 @@ internal sealed partial class HevcSliceDecoder
                 int xC = (xS << 2) + inner[2 * p], yC = (yS << 2) + inner[(2 * p) + 1];
                 int level = levels[k];
                 sum += level;
+                // The next sign bit, or for the hidden sign the parity of the sum, negates without a branch.
+                int negate;
                 if (k == count16 - 1 && signHidden)
                 {
-                    if ((sum & 1) != 0)
-                    {
-                        level = -level;
-                    }
+                    negate = -(sum & 1);
                 }
                 else
                 {
-                    if ((int)signs < 0)
-                    {
-                        level = -level;
-                    }
-
+                    negate = (int)signs >> 31;
                     signs <<= 1;
                 }
+
+                level = (level ^ negate) - negate;
 
                 if (scale != 0)
                 {

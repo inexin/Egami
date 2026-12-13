@@ -124,6 +124,27 @@ public class CabacEngineTests
     }
 
     [Fact]
+    public void NegatesByBypassBins()
+    {
+        Encoder encoder = new();
+        int[] signs = [0, 1, 1, 0, 1, 0, 0, 1];
+        foreach (int sign in signs)
+        {
+            encoder.Bypass(sign);
+        }
+
+        encoder.Terminate(1);
+        byte[] coded = encoder.Finish(out _);
+        CabacEngine engine = new();
+        engine.Start(coded, 0, coded.Length);
+        CabacEngine.State state = engine.Save();
+        foreach (int sign in signs)
+        {
+            Assert.Equal(sign != 0 ? -7 : 7, engine.BypassSigned(ref state, 7));
+        }
+    }
+
+    [Fact]
     public void ReadsRawBitsAfterATerminatingBin()
     {
         // pcm_flag: a terminating 1, then the samples from the next byte-aligned byte.

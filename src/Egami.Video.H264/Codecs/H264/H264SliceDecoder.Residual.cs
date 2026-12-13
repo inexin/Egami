@@ -703,7 +703,7 @@ internal sealed partial class H264SliceDecoder
                 gt1++;
             }
 
-            Unsafe.Add(ref level, Unsafe.Add(ref significant, k)) = engine.Bypass(ref st) != 0 ? -value : value;
+            Unsafe.Add(ref level, Unsafe.Add(ref significant, k)) = engine.BypassSigned(ref st, value);
         }
 
         engine.Restore(st);

@@ -246,7 +246,10 @@ internal sealed class CabacEngine
         return (s & 1) ^ 1;
     }
 
-    /// <summary><see cref="Bypass()"/> on a saved state.</summary>
+    /// <summary>
+    /// <see cref="Bypass()"/> on a saved state, without a branch on the bin: bypass bins are even odds, which a branch predictor
+    /// cannot guess.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int Bypass(ref State e)
     {
@@ -258,13 +261,17 @@ internal sealed class CabacEngine
         }
 
         uint scaledRange = e.Range << 7;
-        if (e.Value >= scaledRange)
-        {
-            e.Value -= scaledRange;
-            return 1;
-        }
+        int bin = Unsafe.BitCast<bool, byte>(e.Value >= scaledRange);
+        e.Value -= scaledRange & (uint)-bin;
+        return bin;
+    }
 
-        return 0;
+    /// <summary>A value, or its negation when the next bypass bin is 1 (coeff_sign_flag, mvd_sign_flag), without a branch.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal int BypassSigned(ref State e, int value)
+    {
+        int negate = -Bypass(ref e);
+        return (value ^ negate) - negate;
     }
 
     /// <summary>
