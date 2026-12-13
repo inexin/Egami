@@ -1,5 +1,7 @@
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Egami.Formats.JpegXr;
 
@@ -134,7 +136,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
             _alpha = new JpegXrPlane(header, alpha, (int)view.Bands, _scale);
         }
 
-        _lines = ArrayPool<int>.Shared.Rent((_primary.Channels + 1) * _samples * _lineWidth);
+        _lines = ArrayPool<int>.Shared.Rent(ChromaAt + (10 * ((header.MbWidth * 8) + 1)));
 
         // Tiles are decoded on their own, so decoding starts with the tile row that holds the first row needed.
         while (_tileRow + 1 < header.TileRows.Length && header.TileRows[_tileRow + 1] <= _firstRow)
@@ -157,6 +159,9 @@ internal sealed partial class JpegXrDecoder : IDisposable
             StartParallel(parsers, view.Bands);
         }
     }
+
+    // Where the 4:2:0 chroma is held for interpolation: after the lines.
+    private int ChromaAt => (_primary.Channels + 1) * _samples * _lineWidth;
 
     /// <summary>Gets the number of color channels of <see cref="ReadValues"/>.</summary>
     public int Channels { get; }
@@ -199,7 +204,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
         int channels = header.Primary.Channels + (header.Alpha is null ? 0 : 1);
         int held = Parsers(header, (long)header.Width * header.Height, parallelism, force: false) == 0 ? 2 : RingRows;
         long rows = (long)held * channels * (header.MbWidth + 2L) * 256;
-        long lines = (header.Primary.Channels + 1L) * 16 * 16 * header.MbWidth;
+        long lines = ((header.Primary.Channels + 1L) * 16 * 16 * header.MbWidth) + (10 * ((header.MbWidth * 8L) + 1));
         long values = (header.Primary.Channels + 4L) * header.Width;
         long predictions = 2L * channels * header.MbWidth * 36;
         long tiles = (long)header.TileColumns.Length * 2048;
@@ -551,33 +556,104 @@ internal sealed partial class JpegXrDecoder : IDisposable
         InterpolateColumns(target);
     }
 
-    // 8x8 to a macroblock. The rows are interpolated first, the last one with the first of the macroblock row below.
+    // 8x8 to a macroblock. The rows are interpolated first, the last one with the first of the macroblock row below, then the
+    // columns.
     private void Upsample420(int[] source, int[]? below, Span<int> target)
     {
-        int width = _lineWidth;
+        // The row's chroma as it is stored, eight lines and the one below, with a sample past the end to interpolate with.
+        int across = (_header.MbWidth * 8) + 1;
+        Span<int> chroma = _lines.AsSpan(ChromaAt, 10 * across);
+        Span<int> between = chroma[(9 * across)..];
         for (int mb = _firstColumn; mb <= _lastColumn; mb++)
         {
-            int at = (mb + 1) * 64;
-            for (int x = 0; x < 8; x++)
+            for (int block = 0; block < 4; block++)
             {
-                int column = (mb * 16) + (x * 2);
-                int offset = at + ((x >> 2) << 5);
-                for (int y = 0; y < 8; y++)
-                {
-                    target[(y * 2 * width) + column] = source[offset + ((y >> 2) << 4) + Within[((y & 3) << 2) | (x & 3)]];
-                }
+                Span<int> samples = source.AsSpan(((mb + 1) * 64) + ((block >> 1) * 32) + ((block & 1) * 16), 16);
+                int at = ((block & 1) * 4 * across) + (mb * 8) + ((block >> 1) * 4);
+                Row(chroma.Slice(at, 4), samples[0], samples[1], samples[5], samples[4]);
+                Row(chroma.Slice(at + across, 4), samples[2], samples[3], samples[7], samples[6]);
+                Row(chroma.Slice(at + (2 * across), 4), samples[10], samples[11], samples[15], samples[14]);
+                Row(chroma.Slice(at + (3 * across), 4), samples[8], samples[9], samples[13], samples[12]);
+            }
 
-                for (int y = 1; y < 15; y += 2)
-                {
-                    target[(y * width) + column] = (target[((y - 1) * width) + column] + target[((y + 1) * width) + column] + 1) >> 1;
-                }
-
-                int above = target[(14 * width) + column];
-                target[(15 * width) + column] = below is null ? above : (below[offset + Within[x & 3]] + above + 1) >> 1;
+            Span<int> last = chroma.Slice((8 * across) + (mb * 8), 8);
+            if (below is null)
+            {
+                chroma.Slice((7 * across) + (mb * 8), 8).CopyTo(last);
+            }
+            else
+            {
+                int at = (mb + 1) * 64;
+                Row(last[..4], below[at], below[at + 1], below[at + 5], below[at + 4]);
+                Row(last[4..], below[at + 32], below[at + 33], below[at + 37], below[at + 36]);
             }
         }
 
-        InterpolateColumns(target);
+        int first = _firstColumn * 8;
+        int count = (_lastColumn + 1 - _firstColumn) * 8;
+        for (int y = 0; y < 9; y++)
+        {
+            chroma[(y * across) + first + count] = chroma[(y * across) + first + count - 1];
+        }
+
+        int width = _lineWidth;
+        for (int y = 0; y < 8; y++)
+        {
+            Span<int> line = chroma.Slice((y * across) + first, count + 1);
+            Spread(line, target.Slice((2 * y * width) + (2 * first), 2 * count));
+            Average(line, chroma.Slice(((y + 1) * across) + first, count + 1), between);
+            Spread(between[..(count + 1)], target.Slice((((2 * y) + 1) * width) + (2 * first), 2 * count));
+        }
+
+        static void Row(Span<int> line, int a, int b, int c, int d)
+        {
+            line[3] = d;
+            line[0] = a;
+            line[1] = b;
+            line[2] = c;
+        }
+    }
+
+    // The average of two lines, rounded up.
+    private static void Average(ReadOnlySpan<int> a, ReadOnlySpan<int> b, Span<int> target)
+    {
+        int x = 0;
+        for (; x <= a.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector.ShiftRightArithmetic(new Vector<int>(a[x..]) + new Vector<int>(b[x..]) + Vector<int>.One, 1).CopyTo(target[x..]);
+        }
+
+        for (; x < a.Length; x++)
+        {
+            target[x] = (a[x] + b[x] + 1) >> 1;
+        }
+    }
+
+    // Each sample and, after it, its average with the next one. The source has one sample more than half the target.
+    private static void Spread(ReadOnlySpan<int> source, Span<int> target)
+    {
+        int count = target.Length / 2;
+        int x = 0;
+        if (Vector128.IsHardwareAccelerated)
+        {
+            ref int from = ref MemoryMarshal.GetReference(source);
+            ref int to = ref MemoryMarshal.GetReference(target);
+            for (; x + 4 <= count; x += 4)
+            {
+                Vector128<int> even = Vector128.LoadUnsafe(ref from, (nuint)x);
+                Vector128<uint> odd = ((even + Vector128.LoadUnsafe(ref from, (nuint)x + 1) + Vector128<int>.One) >> 1).AsUInt32();
+
+                // Two 32-bit samples side by side are the halves of a 64-bit one.
+                (Vector128.WidenLower(even.AsUInt32()) | (Vector128.WidenLower(odd) << 32)).AsInt32().StoreUnsafe(ref to, (nuint)(2 * x));
+                (Vector128.WidenUpper(even.AsUInt32()) | (Vector128.WidenUpper(odd) << 32)).AsInt32().StoreUnsafe(ref to, (nuint)((2 * x) + 4));
+            }
+        }
+
+        for (; x < count; x++)
+        {
+            target[2 * x] = source[x];
+            target[(2 * x) + 1] = (source[x] + source[x + 1] + 1) >> 1;
+        }
     }
 
     // The reduced chroma of 4:2:2: the DC of each chroma block, every other column interpolated, as jxrlib does it.

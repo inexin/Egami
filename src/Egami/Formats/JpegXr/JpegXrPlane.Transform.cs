@@ -191,20 +191,12 @@ internal sealed partial class JpegXrPlane
         // First level inverse transform.
         if (!top)
         {
-            for (int j = left ? 32 : -96; j < (right ? 32 : 160); j += 64)
-            {
-                FirstStage(p0, at + j);
-                FirstStage(p0, at + j + 16);
-            }
+            FirstStagePairs(p0, at, left ? 32 : -96, right ? 32 : 160);
         }
 
         if (!bottom)
         {
-            for (int j = left ? 0 : -128; j < (right ? 0 : 128); j += 64)
-            {
-                FirstStage(p1, at + j);
-                FirstStage(p1, at + j + 16);
-            }
+            FirstStagePairs(p1, at, left ? 0 : -128, right ? 0 : 128);
         }
 
         if (overlap == 0)
@@ -287,6 +279,22 @@ internal sealed partial class JpegXrPlane
                     Post4x4FirstStage(p1, at + j, p1, at + j + 16, 0);
                 }
             }
+        }
+    }
+
+    // Two neighboring blocks at every 64th coefficient from "from" up to "to": four at a time where the edges allow.
+    private static void FirstStagePairs(int[] p, int at, int from, int to)
+    {
+        int j = from;
+        for (; j + 64 < to; j += 128)
+        {
+            FirstStages(p, at + j, at + j + 16, at + j + 64, at + j + 80);
+        }
+
+        if (j < to)
+        {
+            FirstStage(p, at + j);
+            FirstStage(p, at + j + 16);
         }
     }
 

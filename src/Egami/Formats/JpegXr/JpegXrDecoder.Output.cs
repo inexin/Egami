@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Egami.Formats.JpegXr;
@@ -68,7 +70,7 @@ internal sealed partial class JpegXrDecoder
                     Span<int> red = values[..width];
                     Span<int> green = values.Slice(width, width);
                     Span<int> blue = values.Slice(2 * width, width);
-                    for (int x = 0; x < width; x++)
+                    for (int x = gray ? 0 : YCoCgToRgb(luma, u, v, bias, red, green, blue); x < width; x++)
                     {
                         int g = luma[x] + bias;
                         int r = g;
@@ -180,6 +182,27 @@ internal sealed partial class JpegXrDecoder
         }
 
         Scale(alpha, shift, false);
+    }
+
+    // The color transform on whole vectors; returns how many samples it took.
+    private static int YCoCgToRgb(ReadOnlySpan<int> luma, ReadOnlySpan<int> u, ReadOnlySpan<int> v, int bias, Span<int> red, Span<int> green, Span<int> blue)
+    {
+        int x = 0;
+        Vector<int> offset = new(bias);
+        for (; x <= luma.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> g = new Vector<int>(luma[x..]) + offset;
+            Vector<int> r = -new Vector<int>(u[x..]);
+            Vector<int> b = new(v[x..]);
+            g -= Vector.ShiftRightArithmetic(r, 1);
+            r -= Vector.ShiftRightArithmetic(b + Vector<int>.One, 1) - g;
+            b += r;
+            r.CopyTo(red[x..]);
+            g.CopyTo(green[x..]);
+            b.CopyTo(blue[x..]);
+        }
+
+        return x;
     }
 
     // The samples of a quarter or sixteenth size line, which jxrlib makes from the lowpass coefficients as its thumbnails: a
@@ -447,7 +470,16 @@ internal sealed partial class JpegXrDecoder
 
     private static void Clip(Span<int> values, int shift, int length, int low, int high)
     {
-        for (int x = 0; x < values.Length; x++)
+        int x = 0;
+        Vector<int> least = new(low);
+        Vector<int> most = new(high);
+        for (; x <= values.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> value = Vector.ShiftLeft(Vector.ShiftRightArithmetic(new Vector<int>(values[x..]), shift), length);
+            Vector.Min(Vector.Max(value, least), most).CopyTo(values[x..]);
+        }
+
+        for (; x < values.Length; x++)
         {
             values[x] = Math.Clamp((values[x] >> shift) << length, low, high);
         }
@@ -573,24 +605,16 @@ internal sealed partial class JpegXrDecoder
                 break;
 
             case JpegXrNatural.Rgb8:
-                Bytes(values, row, 3, 3);
+                Rgb(values, row);
                 break;
 
             case JpegXrNatural.Rgba8:
-                Bytes(values, row, 4, 3);
-                if (!HasAlpha)
+                ReadOnlySpan<int> coverage = HasAlpha ? values.Slice(Channels * width, width) : default;
+                Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(row)[..width];
+                for (int x = 0; x < pixels.Length; x++)
                 {
-                    for (int x = 0; x < width; x++)
-                    {
-                        row[(x * 4) + 3] = 255;
-                    }
-                }
-                else
-                {
-                    for (int x = 0; x < width; x++)
-                    {
-                        row[(x * 4) + 3] = (byte)values[(Channels * width) + x];
-                    }
+                    uint alpha = coverage.IsEmpty ? 255u : (byte)coverage[x];
+                    pixels[x] = Rgb(values, x) | (alpha << 24);
                 }
 
                 break;
@@ -620,6 +644,23 @@ internal sealed partial class JpegXrDecoder
                 Floats(values, row, _natural == JpegXrNatural.RgbaF32 ? 4 : 3);
                 break;
         }
+    }
+
+    // The first three channels of one pixel as the low bytes of a little-endian word.
+    private uint Rgb(ReadOnlySpan<int> values, int x) => (byte)values[x] | ((uint)(byte)values[_width + x] << 8) | ((uint)(byte)values[(2 * _width) + x] << 16);
+
+    // Three bytes to a pixel, written four at a time: the fourth is the next pixel's to overwrite.
+    private void Rgb(ReadOnlySpan<int> values, Span<byte> row)
+    {
+        int width = _width;
+        for (int x = 0; x < width - 1; x++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(row[(x * 3)..], Rgb(values, x));
+        }
+
+        uint last = Rgb(values, width - 1);
+        Span<byte> end = row.Slice((width - 1) * 3, 3);
+        (end[0], end[1], end[2]) = ((byte)last, (byte)(last >> 8), (byte)(last >> 16));
     }
 
     // The first channels of each pixel, as bytes.

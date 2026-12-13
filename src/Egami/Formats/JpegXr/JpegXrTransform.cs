@@ -1,3 +1,5 @@
+using System.Runtime.Intrinsics;
+
 namespace Egami.Formats.JpegXr;
 
 /// <summary>
@@ -214,6 +216,12 @@ internal static partial class JpegXrTransform
         Span<int> b = p0.AsSpan(at0 + 72 - offset, 4);
         Span<int> c = p1.AsSpan(at1 + 4, 4);
         Span<int> d = p1.AsSpan(at1 + 64 - offset, 4);
+        if (Vector128.IsHardwareAccelerated)
+        {
+            Post4x4Vectorized(ref a[0], ref b[0], ref c[0], ref d[0]);
+            return;
+        }
+
         for (int i = 0; i < 4; i++)
         {
             Butterfly(ref a[i], ref b[i], ref c[i], ref d[i]);
