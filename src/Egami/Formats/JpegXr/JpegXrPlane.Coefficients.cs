@@ -384,7 +384,7 @@ internal sealed partial class JpegXrPlane
     }
 
     /// <summary>Reads MB_HP_FLEX for every block of the macroblock into the current row, dequantized.</summary>
-    private void DecodeHighpass(JpegXrBitReader bits, JpegXrContext context, int mbX, JpegXrTileSteps steps)
+    private void DecodeHighpass(JpegXrBitReader bits, JpegXrBitReader? flexbits, JpegXrContext context, int mbX, JpegXrTileSteps steps)
     {
         bool subsampled = Color is JpegXrInternalColor.Yuv420 or JpegXrInternalColor.Yuv422;
         int planes = subsampled ? 1 : Channels;
@@ -394,7 +394,7 @@ internal sealed partial class JpegXrPlane
         int luma = 0;
         int chroma = 0;
         int[] quantizer = steps.Highpass[_qpHighpass];
-        bool flexbits = _plane.Bands == 0;
+        bool refine = _plane.Bands == 0 && flexbits is not null;
         for (int plane = 0; plane < planes; plane++)
         {
             long pattern = _cbp[plane];
@@ -442,10 +442,10 @@ internal sealed partial class JpegXrPlane
                         count = DecodeHighpassBlock(bits, context, isChroma ? 1 : 0, step << modelBits, target, scan);
                     }
 
-                    int flex = flexbits ? modelBits - context.TrimFlexbits : 0;
+                    int flex = refine ? modelBits - context.TrimFlexbits : 0;
                     if (flex > 0)
                     {
-                        RefineBlock(bits, target, flex, step << context.TrimFlexbits);
+                        RefineBlock(flexbits!, target, flex, step << context.TrimFlexbits);
                     }
 
                     if (isChroma)

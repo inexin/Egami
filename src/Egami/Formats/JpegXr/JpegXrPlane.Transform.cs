@@ -37,6 +37,12 @@ internal sealed partial class JpegXrPlane
         _rowBoundary = false;
         _oneLeftOfBoundary = false;
         _oneRightOfBoundary = false;
+        if (_header.SubVersion == 0)
+        {
+            InverseTransformLegacy(column, row);
+            return;
+        }
+
         if (_header.SubVersion == 9)
         {
             // Hard tiles: the overlap filters stop at tile edges as at the image's edges.

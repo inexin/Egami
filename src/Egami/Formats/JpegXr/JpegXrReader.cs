@@ -1,6 +1,7 @@
-using System.Buffers;
+﻿using System.Buffers;
 using System.Runtime.InteropServices;
 
+using Egami.Formats.Jpeg2000;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -10,7 +11,7 @@ namespace Egami.Formats.JpegXr;
 /// <summary>
 /// Reads JPEG XR, written from ITU-T T.832 and Microsoft's jxrlib (BSD-2-Clause), and checked against jxrlib's decodes.
 /// </summary>
-internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatReader
+internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatReader, ISampleFormatReader
 {
     internal static readonly JpegXrReader Instance = new();
 
@@ -26,7 +27,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
     {
         using JpegXrFile file = JpegXrFile.Open(input, headersOnly: true);
         JpegXrImageHeader header = file.Header;
-        PixelLayoutInfo layout = Layout(file.Container.PixelFormat);
+        PixelLayoutInfo layout = Layout(file.Container.PixelFormat, Mode(options));
         return new RasterInfo
         {
             Format = JpegXrFormat.Info,
@@ -43,6 +44,75 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         };
     }
 
+    public SampleImage ReadSamples(EgamiInput input, ReaderOptions options)
+    {
+        using JpegXrFile file = JpegXrFile.Open(input, headersOnly: false);
+        JpegXrPixelFormat format = file.Container.PixelFormat;
+        Validate(file);
+        if (format.Numeric is not (JpegXrNumeric.Unsigned or JpegXrNumeric.Fixed) || format is { Numeric: JpegXrNumeric.Fixed, Bits: 32 })
+        {
+            throw new NotSupportedException($"JPEG XR images in the {format.Name} pixel format have floating-point or 32-bit samples; load them with Raster.Load.");
+        }
+
+        JpegXrImageHeader header = file.Header;
+        int width = header.Width;
+        int height = header.Height;
+        bool hasAlpha = format.HasAlpha && (header.Alpha is not null || file.Alpha is not null);
+        int colors = JpegXrDecoder.ColorChannels(header);
+        int count = colors + (hasAlpha ? 1 : 0);
+        int[] samples = SampleImage.Allocate(input, width, height, count);
+        SampleComponent[] components = new SampleComponent[count];
+        for (int c = 0; c < count; c++)
+        {
+            int bits = format.Depth == JpegXrOutputDepth.Bd565 ? (c == 1 ? 6 : 5) : format.Bits;
+            components[c] = new SampleComponent(bits, format.Numeric == JpegXrNumeric.Fixed);
+        }
+
+        int[] row = ArrayPool<int>.Shared.Rent((colors + 1) * width);
+        try
+        {
+            // The pixels asked of the decoder do not matter: only its samples are read.
+            using JpegXrDecoder decoder = file.CreateDecoder(JpegXrNatural.Gray8, raw: true);
+            for (int y = 0; y < height; y++)
+            {
+                decoder.ReadValues(y, row.AsSpan(0, (colors + 1) * width), input.CancellationToken);
+                for (int c = 0; c < count; c++)
+                {
+                    for (int x = 0; x < width; x++)
+                    {
+                        samples[(((y * width) + x) * count) + c] = row[(c * width) + x];
+                    }
+                }
+            }
+
+            RasterMetadata metadata = new();
+            file.Describe(metadata, options);
+            metadata.FormatName = JpegXrFormat.Info.Name;
+            if (decoder.Truncated)
+            {
+                Truncated(input, options);
+                input.Warn(metadata, "JpegXr.Truncated", TruncatedMessage);
+            }
+
+            SampleColor color = format.Family switch
+            {
+                JpegXrFamily.Gray => SampleColor.Gray,
+                JpegXrFamily.Rgb => SampleColor.Rgb,
+                JpegXrFamily.Ycc => SampleColor.YCbCr,
+                _ => SampleColor.Unknown,
+            };
+            return new SampleImage(width, height, components, color, samples, metadata);
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
+        {
+            throw file.Corrupt(e.Message);
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(row);
+        }
+    }
+
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -53,14 +123,23 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
     public Raster Read(EgamiInput input, ReaderOptions options)
     {
         using JpegXrFile file = JpegXrFile.Open(input, headersOnly: false);
-        return Natural(file) switch
+        return Natural(file, Mode(options)) switch
         {
             JpegXrNatural.Gray8 => Decode<Gray8>(input, file, options),
             JpegXrNatural.Gray16 => Decode<Gray16>(input, file, options),
+            JpegXrNatural.GrayF32 => Decode<GrayF32>(input, file, options),
+            JpegXrNatural.Bgr555 => Decode<Bgr555>(input, file, options),
+            JpegXrNatural.Bgr565 => Decode<Bgr565>(input, file, options),
+            JpegXrNatural.Rgb10A2 => Decode<Rgb10A2>(input, file, options),
             JpegXrNatural.Rgb8 => Decode<Rgb8>(input, file, options),
             JpegXrNatural.Rgba8 => Decode<Rgba8>(input, file, options),
             JpegXrNatural.Rgb16 => Decode<Rgb16>(input, file, options),
-            _ => (Raster)Decode<Rgba16>(input, file, options),
+            JpegXrNatural.Rgba16 => Decode<Rgba16>(input, file, options),
+            JpegXrNatural.RgbaF16 => Decode<RgbaF16>(input, file, options),
+            JpegXrNatural.RgbF32 => Decode<RgbF32>(input, file, options),
+            JpegXrNatural.RgbaF32 => Decode<RgbaF32>(input, file, options),
+            JpegXrNatural.Cmyk8 => Decode<Cmyk8>(input, file, options),
+            _ => (Raster)Decode<Cmyk16>(input, file, options),
         };
     }
 
@@ -69,14 +148,23 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         JpegXrFile file = JpegXrFile.Open(input, headersOnly: false);
         try
         {
-            return Natural(file) switch
+            return Natural(file, Mode(options)) switch
             {
                 JpegXrNatural.Gray8 => new Rows<Gray8>(input, file, options),
                 JpegXrNatural.Gray16 => new Rows<Gray16>(input, file, options),
+                JpegXrNatural.GrayF32 => new Rows<GrayF32>(input, file, options),
+                JpegXrNatural.Bgr555 => new Rows<Bgr555>(input, file, options),
+                JpegXrNatural.Bgr565 => new Rows<Bgr565>(input, file, options),
+                JpegXrNatural.Rgb10A2 => new Rows<Rgb10A2>(input, file, options),
                 JpegXrNatural.Rgb8 => new Rows<Rgb8>(input, file, options),
                 JpegXrNatural.Rgba8 => new Rows<Rgba8>(input, file, options),
                 JpegXrNatural.Rgb16 => new Rows<Rgb16>(input, file, options),
-                _ => new Rows<Rgba16>(input, file, options),
+                JpegXrNatural.Rgba16 => new Rows<Rgba16>(input, file, options),
+                JpegXrNatural.RgbaF16 => new Rows<RgbaF16>(input, file, options),
+                JpegXrNatural.RgbF32 => new Rows<RgbF32>(input, file, options),
+                JpegXrNatural.RgbaF32 => new Rows<RgbaF32>(input, file, options),
+                JpegXrNatural.Cmyk8 => new Rows<Cmyk8>(input, file, options),
+                _ => new Rows<Cmyk16>(input, file, options),
             };
         }
         catch
@@ -86,94 +174,130 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         }
     }
 
+    private static JpegXrComponents Mode(ReaderOptions options) => options is JpegXrReaderOptions xr ? xr.Components : JpegXrComponents.Color;
+
     // What the image decodes to, or an exception that says why it does not.
-    private static JpegXrNatural Natural(JpegXrFile file)
+    private static JpegXrNatural Natural(JpegXrFile file, JpegXrComponents mode)
     {
+        Validate(file);
         JpegXrPixelFormat format = file.Container.PixelFormat;
-        if (format.Natural is not { } natural)
-        {
-            throw new UnsupportedFormatException($"JPEG XR images in the {format.Name} pixel format cannot be decoded yet.");
-        }
-
-        bool gray = natural is JpegXrNatural.Gray8 or JpegXrNatural.Gray16;
-        JpegXrOutputDepth depth = natural is JpegXrNatural.Gray8 or JpegXrNatural.Rgb8 or JpegXrNatural.Rgba8 ? JpegXrOutputDepth.Bd8 : JpegXrOutputDepth.Bd16;
-        Check(file, file.Header, gray ? JpegXrOutputColor.YOnly : JpegXrOutputColor.Rgb, depth, format);
-        if (file.Alpha is { } alpha)
-        {
-            Check(file, alpha, JpegXrOutputColor.YOnly, depth, format);
-            if (alpha.Width != file.Header.Width || alpha.Height != file.Header.Height)
-            {
-                throw file.Corrupt("The alpha image is not the size of the image.");
-            }
-        }
-
-        return natural;
+        return Natural(format, mode)
+            ?? throw new NotSupportedException($"A {format.Name} image has more channels than a pixel holds; load its stored samples with SampleImage.Load.");
     }
 
-    private static void Check(JpegXrFile file, JpegXrImageHeader header, JpegXrOutputColor color, JpegXrOutputDepth depth, JpegXrPixelFormat format)
+    // The pixels of a format, or null when its channels as stored fit no pixel type.
+    private static JpegXrNatural? Natural(JpegXrPixelFormat format, JpegXrComponents mode)
     {
-        if (header.SubVersion == 0)
+        bool alpha = format.HasAlpha;
+        bool wide = format.Bits > 8;
+        if (format.Family is JpegXrFamily.Cmyk or JpegXrFamily.Channels)
         {
-            throw new UnsupportedFormatException($"This {format.Name} image is in HD Photo's form from before T.832, which cannot be decoded yet.");
+            if (format.Family == JpegXrFamily.Channels && format.Channels == 3)
+            {
+                return alpha ? (wide ? JpegXrNatural.Rgba16 : JpegXrNatural.Rgba8) : wide ? JpegXrNatural.Rgb16 : JpegXrNatural.Rgb8;
+            }
+
+            if (mode == JpegXrComponents.Raw && (alpha || format.Channels > 4))
+            {
+                return null;
+            }
+
+            return wide ? JpegXrNatural.Cmyk16 : JpegXrNatural.Cmyk8;
         }
 
-        if (header.Frequency)
+        if (format.Family == JpegXrFamily.Gray)
         {
-            throw new UnsupportedFormatException($"This {format.Name} image is in frequency order, which cannot be decoded yet.");
+            return format.Numeric != JpegXrNumeric.Unsigned ? JpegXrNatural.GrayF32 : wide ? JpegXrNatural.Gray16 : JpegXrNatural.Gray8;
         }
 
-        if (header.OutputColor != color || header.Depth != depth
-            || header.Primary.Color is not (JpegXrInternalColor.YOnly or JpegXrInternalColor.Yuv420 or JpegXrInternalColor.Yuv422 or JpegXrInternalColor.Yuv444))
+        return format.Numeric switch
+        {
+            JpegXrNumeric.Half => JpegXrNatural.RgbaF16,
+            JpegXrNumeric.Fixed or JpegXrNumeric.Float or JpegXrNumeric.Rgbe => alpha ? JpegXrNatural.RgbaF32 : JpegXrNatural.RgbF32,
+            _ => format.Depth switch
+            {
+                JpegXrOutputDepth.Bd5 => JpegXrNatural.Bgr555,
+                JpegXrOutputDepth.Bd565 => JpegXrNatural.Bgr565,
+                JpegXrOutputDepth.Bd10 when format.Family == JpegXrFamily.Rgb => JpegXrNatural.Rgb10A2,
+                _ => alpha ? (wide ? JpegXrNatural.Rgba16 : JpegXrNatural.Rgba8) : wide ? JpegXrNatural.Rgb16 : JpegXrNatural.Rgb8,
+            },
+        };
+    }
+
+    // Checks that the codestreams hold what the file's pixel format says.
+    private static void Validate(JpegXrFile file)
+    {
+        JpegXrPixelFormat format = file.Container.PixelFormat;
+        JpegXrImageHeader header = file.Header;
+        Check(file, header, format.OutputColor, format);
+        bool fits = header.OutputColor switch
+        {
+            JpegXrOutputColor.YOnly => header.Primary.Color == JpegXrInternalColor.YOnly,
+            JpegXrOutputColor.Cmyk or JpegXrOutputColor.CmykDirect => header.Primary.Color == JpegXrInternalColor.YuvK,
+            JpegXrOutputColor.NComponent => header.Primary.Color == JpegXrInternalColor.NComponent && header.Primary.Channels == format.Channels,
+            _ => header.Primary.Color is JpegXrInternalColor.YOnly or JpegXrInternalColor.Yuv420 or JpegXrInternalColor.Yuv422 or JpegXrInternalColor.Yuv444,
+        };
+        if (!fits)
+        {
+            throw file.Corrupt($"The codestream does not hold the {format.Name} pixels the file says it does.");
+        }
+
+        if (file.Alpha is { } alpha)
+        {
+            Check(file, alpha, JpegXrOutputColor.YOnly, format);
+            if (alpha.Primary.Color != JpegXrInternalColor.YOnly || alpha.Width != header.Width || alpha.Height != header.Height)
+            {
+                throw file.Corrupt("The alpha image is not a gray image of the image's size.");
+            }
+        }
+    }
+
+    private static void Check(JpegXrFile file, JpegXrImageHeader header, JpegXrOutputColor color, JpegXrPixelFormat format)
+    {
+        bool depth = header.Depth == format.Depth
+            || (format.Depth == JpegXrOutputDepth.Bd1White1 && header.Depth == JpegXrOutputDepth.Bd1Black1);
+        if (header.OutputColor != color || !depth)
         {
             throw file.Corrupt($"The codestream does not hold the {format.Name} pixels the file says it does.");
         }
     }
 
-    private static PixelLayoutInfo Layout(JpegXrPixelFormat format)
+    private static PixelLayoutInfo Layout(JpegXrPixelFormat format, JpegXrComponents mode) => Natural(format, mode) switch
     {
-        bool alpha = format.HasAlpha;
-        bool wide = format.Bits > 8;
-        if (format.Natural is { } natural)
-        {
-            return natural switch
-            {
-                JpegXrNatural.Gray8 => Gray8.Layout,
-                JpegXrNatural.Gray16 => Gray16.Layout,
-                JpegXrNatural.Rgb8 => Rgb8.Layout,
-                JpegXrNatural.Rgba8 => Rgba8.Layout,
-                JpegXrNatural.Rgb16 => Rgb16.Layout,
-                _ => Rgba16.Layout,
-            };
-        }
+        JpegXrNatural.Gray8 => Gray8.Layout,
+        JpegXrNatural.Gray16 => Gray16.Layout,
+        JpegXrNatural.GrayF32 => GrayF32.Layout,
+        JpegXrNatural.Bgr555 => Bgr555.Layout,
+        JpegXrNatural.Bgr565 => Bgr565.Layout,
+        JpegXrNatural.Rgb10A2 => Rgb10A2.Layout,
+        JpegXrNatural.Rgb8 => Rgb8.Layout,
+        JpegXrNatural.Rgba8 => Rgba8.Layout,
+        JpegXrNatural.Rgb16 => Rgb16.Layout,
+        JpegXrNatural.Rgba16 => Rgba16.Layout,
+        JpegXrNatural.RgbaF16 => RgbaF16.Layout,
+        JpegXrNatural.RgbF32 => RgbF32.Layout,
+        JpegXrNatural.RgbaF32 => RgbaF32.Layout,
+        JpegXrNatural.Cmyk8 => Cmyk8.Layout,
+        JpegXrNatural.Cmyk16 => Cmyk16.Layout,
 
-        // The nearest type to a format that is not decoded yet.
-        if (format.Numeric != JpegXrNumeric.Unsigned)
-        {
-            return format.Family == JpegXrFamily.Gray ? GrayF32.Layout : alpha ? RgbaF32.Layout : RgbF32.Layout;
-        }
-
-        return format.Family switch
-        {
-            JpegXrFamily.Gray => wide ? Gray16.Layout : Gray8.Layout,
-            JpegXrFamily.Cmyk => wide ? Cmyk16.Layout : Cmyk8.Layout,
-            _ when alpha => wide ? Rgba16.Layout : Rgba8.Layout,
-            _ => wide ? Rgb16.Layout : Rgb8.Layout,
-        };
-    }
+        // Channels no pixel holds: the nearest type, for Identify.
+        _ => format.Bits > 8 ? Cmyk16.Layout : Cmyk8.Layout,
+    };
 
     private static Raster<TPixel> Decode<TPixel>(EgamiInput input, JpegXrFile file, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        JpegXrNatural natural = Natural(file);
+        JpegXrComponents mode = Mode(options);
+        JpegXrNatural natural = Natural(file, mode);
         JpegXrImageHeader header = file.Header;
-        PixelLayoutInfo layout = Layout(file.Container.PixelFormat);
+        PixelLayoutInfo layout = Layout(file.Container.PixelFormat, mode);
         input.CheckFrameSize(header.Width, header.Height);
         input.CheckMemory(file.WorkingBytes + ((long)header.Width * header.Height * layout.BytesPerPixel));
         Raster<TPixel> raster = input.CreateRaster<TPixel>(header.Width, header.Height);
         byte[]? buffer = null;
         try
         {
-            using JpegXrDecoder decoder = file.CreateDecoder(natural);
+            using JpegXrDecoder decoder = file.CreateDecoder(natural, mode == JpegXrComponents.Raw);
             bool direct = TPixel.Layout == layout;
             int bytes = header.Width * layout.BytesPerPixel;
             buffer = direct ? null : ArrayPool<byte>.Shared.Rent(bytes);
@@ -235,10 +359,19 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         {
             case JpegXrNatural.Gray8: PixelConvert.Convert(MemoryMarshal.Cast<byte, Gray8>(source), target); break;
             case JpegXrNatural.Gray16: PixelConvert.Convert(MemoryMarshal.Cast<byte, Gray16>(source), target); break;
+            case JpegXrNatural.GrayF32: PixelConvert.Convert(MemoryMarshal.Cast<byte, GrayF32>(source), target); break;
+            case JpegXrNatural.Bgr555: PixelConvert.Convert(MemoryMarshal.Cast<byte, Bgr555>(source), target); break;
+            case JpegXrNatural.Bgr565: PixelConvert.Convert(MemoryMarshal.Cast<byte, Bgr565>(source), target); break;
+            case JpegXrNatural.Rgb10A2: PixelConvert.Convert(MemoryMarshal.Cast<byte, Rgb10A2>(source), target); break;
             case JpegXrNatural.Rgb8: PixelConvert.Convert(MemoryMarshal.Cast<byte, Rgb8>(source), target); break;
             case JpegXrNatural.Rgba8: PixelConvert.Convert(MemoryMarshal.Cast<byte, Rgba8>(source), target); break;
             case JpegXrNatural.Rgb16: PixelConvert.Convert(MemoryMarshal.Cast<byte, Rgb16>(source), target); break;
-            default: PixelConvert.Convert(MemoryMarshal.Cast<byte, Rgba16>(source), target); break;
+            case JpegXrNatural.Rgba16: PixelConvert.Convert(MemoryMarshal.Cast<byte, Rgba16>(source), target); break;
+            case JpegXrNatural.RgbaF16: PixelConvert.Convert(MemoryMarshal.Cast<byte, RgbaF16>(source), target); break;
+            case JpegXrNatural.RgbF32: PixelConvert.Convert(MemoryMarshal.Cast<byte, RgbF32>(source), target); break;
+            case JpegXrNatural.RgbaF32: PixelConvert.Convert(MemoryMarshal.Cast<byte, RgbaF32>(source), target); break;
+            case JpegXrNatural.Cmyk8: PixelConvert.Convert(MemoryMarshal.Cast<byte, Cmyk8>(source), target); break;
+            default: PixelConvert.Convert(MemoryMarshal.Cast<byte, Cmyk16>(source), target); break;
         }
     }
 
@@ -265,7 +398,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
             input.CheckMemory(file.WorkingBytes);
             file.Describe(_metadata, options);
             _row = new TNatural[header.Width];
-            _decoder = file.CreateDecoder(Natural(file));
+            _decoder = file.CreateDecoder(Natural(file, Mode(options)), Mode(options) == JpegXrComponents.Raw);
         }
 
         public override int Width => _file.Header.Width;
@@ -350,7 +483,9 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
 
         public ImageOrientation Orientation => JpegXrContainer.Orientation(Container.Transform ?? Header.Orientation);
 
-        public bool HasMetadata => Container.Ifd.Entries.Keys.Any(tag => !JpegXrContainer.IsLayout(tag));
+        public bool HasMetadata => Container.Boxes is { } boxes
+            ? !boxes.Xmp.IsEmpty || !boxes.Icc.IsEmpty || boxes.Capture is not null || boxes.Display is not null
+            : Container.Ifd!.Entries.Keys.Any(tag => !JpegXrContainer.IsLayout(tag));
 
         public long WorkingBytes => _length + JpegXrDecoder.WorkingBytes(Header) + (Alpha is null ? 0 : JpegXrDecoder.WorkingBytes(Alpha));
 
@@ -365,6 +500,14 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
                 if (file.Container.AlphaOffset != 0 && file.Header.Alpha is null)
                 {
                     file.Alpha = JpegXrImageHeader.Read(data, file.Container.AlphaOffset, length, headersOnly);
+                }
+
+                if (file.Container.Boxes is { } boxes)
+                {
+                    bool alpha = file.Alpha is not null || file.Header.Alpha is not null;
+                    bool premultiplied = file.Header.Premultiplied || (boxes.Channels?.Any(channel => channel.Type == 2) ?? false);
+                    file.Container.PixelFormat = JpegXrPixelFormat.For(file.Header, alpha, premultiplied)
+                        ?? throw new UnsupportedFormatException("No JPEG XR pixel format describes the image in this JPX file.");
                 }
 
                 return file;
@@ -384,14 +527,15 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         public CorruptDataException Corrupt(string problem, bool truncated = false) =>
             truncated ? new CorruptDataException(_input.FormatName, -1, problem) { IsTruncation = true } : _input.Corrupt(-1, problem);
 
-        public JpegXrDecoder CreateDecoder(JpegXrNatural natural)
+        public JpegXrDecoder CreateDecoder(JpegXrNatural natural, bool raw)
         {
             byte[] data = _data!;
-            bool premultiplied = Container.PixelFormat.Premultiplied || Header.Premultiplied;
-            JpegXrDecoder? alpha = Alpha is not null && natural is JpegXrNatural.Rgba8 or JpegXrNatural.Rgba16
-                ? new JpegXrDecoder(data, _length, Alpha, natural == JpegXrNatural.Rgba8 ? JpegXrNatural.Gray8 : JpegXrNatural.Gray16, false, null)
+            JpegXrPixelFormat format = Container.PixelFormat;
+            bool premultiplied = !raw && (format.Premultiplied || Header.Premultiplied);
+            JpegXrDecoder? alpha = Alpha is not null && format.HasAlpha
+                ? new JpegXrDecoder(data, _length, Alpha, JpegXrNatural.Gray8, false, false, raw, null)
                 : null;
-            return new JpegXrDecoder(data, _length, Header, natural, premultiplied, alpha);
+            return new JpegXrDecoder(data, _length, Header, natural, format.HasAlpha, premultiplied, raw, alpha);
         }
 
         public void Describe(RasterMetadata metadata, ReaderOptions options)
@@ -413,15 +557,45 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
                 IsPremultiplied = format.Premultiplied || Header.Premultiplied,
             };
             metadata.SetOrientation(Orientation);
+            if (format.Numeric != JpegXrNumeric.Unsigned)
+            {
+                metadata.ColorSpace = ColorSpaceHint.Linear;
+            }
+
             if (options.ReadMetadata)
             {
                 ReadTags(metadata);
             }
         }
 
+        private void ReadBoxes(RasterMetadata metadata, Jp2File boxes)
+        {
+            _input.CheckMetadataBytes((long)boxes.Icc.Length + boxes.Xmp.Length);
+            if (boxes.ColorMethod is 2 or 3)
+            {
+                metadata.IccProfile = boxes.Icc.ToArray();
+            }
+
+            if (!boxes.Xmp.IsEmpty)
+            {
+                metadata.Xmp = boxes.Xmp.ToArray();
+            }
+
+            if ((boxes.Display ?? boxes.Capture) is (double down, double across))
+            {
+                metadata.Resolution = new Resolution(across, down, ResolutionUnit.PerMeter);
+            }
+        }
+
         private void ReadTags(RasterMetadata metadata)
         {
-            TiffFile file = Container.File;
+            if (Container.Boxes is { } boxes)
+            {
+                ReadBoxes(metadata, boxes);
+                return;
+            }
+
+            TiffFile file = Container.File!;
             double horizontal = Container.HorizontalResolution;
             double vertical = Container.VerticalResolution;
             if (horizontal > 0 && vertical > 0)
@@ -433,7 +607,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
             ExifData exif = new();
             bool any = false;
             ReadOnlyMemory<byte> photoshop = default;
-            foreach (TiffEntry entry in Container.Ifd.Entries.Values.OrderBy(e => e.Tag))
+            foreach (TiffEntry entry in Container.Ifd!.Entries.Values.OrderBy(e => e.Tag))
             {
                 if (entry.ValueAt < 0 || entry.Type > 12 || JpegXrContainer.IsLayout(entry.Tag) || entry.Tag is TiffTags.ExifIfd or TiffTags.GpsIfd)
                 {

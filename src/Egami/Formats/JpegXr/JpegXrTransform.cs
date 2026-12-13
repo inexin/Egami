@@ -4,7 +4,7 @@ namespace Egami.Formats.JpegXr;
 /// T.832's inverse core transform (IPCT, clause 9.9.6) and overlap post filters (IPOT, clause 9.9.7), as lifting steps on
 /// integers. Buffers hold macroblocks in the transform's own order.
 /// </summary>
-internal static class JpegXrTransform
+internal static partial class JpegXrTransform
 {
     private static void Butterfly(ref int a, ref int b, ref int c, ref int d)
     {
