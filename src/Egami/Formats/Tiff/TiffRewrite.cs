@@ -776,9 +776,16 @@ internal sealed class TiffRewrite : RangeRewrite
         foreach ((int tag, IfdEdit child) in edit.Children)
         {
             byte[] offset = new byte[offsetSize];
-            Put(offset, (ulong)Append(stream, at, child));
+            ulong where = (ulong)Append(stream, at, child);
             int held = edit.Old?.Find(tag)?.Type ?? 0;
             int type = held is 4 or 13 or 16 or 18 ? held : _file.Big ? 18 : 4;
+            if (type is 4 or 13 && where > uint.MaxValue)
+            {
+                type = 18;
+            }
+
+            // The pointer is as wide as its type, at the start of the field, so a 4-byte one in a BigTIFF has its own 4 bytes.
+            Put(offset.AsSpan(0, TiffEntry.Size(type)), where);
             records[tag] = Record(tag, type, 1, offset);
         }
 

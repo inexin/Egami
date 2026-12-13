@@ -248,6 +248,40 @@ public class MetadataEditingTiffTests
     }
 
     [Fact]
+    public void AFourByteExifPointerInABigEndianBigTiffStaysReadable()
+    {
+        // A BigTIFF may hold a 4-byte LONG pointer in its 8-byte field: the 4 bytes are the first ones, in either byte order.
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, "tiff", "pages3-bigtiff-be.tif"));
+        (byte[] made, _) = Edit(file, m =>
+        {
+            m.Exif ??= new ExifData();
+            m.Exif.Set(ExifKey.DateTimeOriginal, "2020:01:02 03:04:05");
+        });
+
+        int ifd = (int)BinaryPrimitives.ReadUInt64BigEndian(made.AsSpan(8));
+        int count = (int)BinaryPrimitives.ReadUInt64BigEndian(made.AsSpan(ifd));
+        int record = -1;
+        for (int i = 0; i < count; i++)
+        {
+            int at = ifd + 8 + (i * 20);
+            if (BinaryPrimitives.ReadUInt16BigEndian(made.AsSpan(at)) == 0x8769)
+            {
+                record = at;
+            }
+        }
+
+        Assert.True(record > 0);
+        ulong pointer = BinaryPrimitives.ReadUInt64BigEndian(made.AsSpan(record + 12));
+        BinaryPrimitives.WriteUInt16BigEndian(made.AsSpan(record + 2), 4);
+        BinaryPrimitives.WriteUInt32BigEndian(made.AsSpan(record + 12), (uint)pointer);
+        BinaryPrimitives.WriteUInt32BigEndian(made.AsSpan(record + 16), 0);
+        Assert.Equal("2020:01:02 03:04:05", Text(Raster.ReadMetadata(made), ExifKey.DateTimeOriginal));
+
+        (byte[] output, _) = Edit(made, m => m.Exif!.Set(ExifKey.DateTimeOriginal, "2021:01:02 03:04:05"));
+        Assert.Equal("2021:01:02 03:04:05", Text(Raster.ReadMetadata(output), ExifKey.DateTimeOriginal));
+    }
+
+    [Fact]
     public void IptcStoredAsLongStaysLong()
     {
         byte[] file = File.ReadAllBytes(Path.Combine(Images, "tiff", "meta-exif.tif"));
