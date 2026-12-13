@@ -226,6 +226,7 @@ static Action<Stream> Target(string name) => name switch
     "gvar" => LoadVariable,
     "cff2" => LoadVariable,
     "tfm" => LoadTfm,
+    "dvi" => ReadDvi,
     "colr" => LoadColor,
     "instance" => InstanceFont,
     "svgpath" => ParseSvgPath,
@@ -2531,6 +2532,26 @@ static byte[] ReadAll(Stream stream)
 
 // Fonts (Phase 2.7.1): every face of the data loaded leniently and strictly, every name, metric and table read, the first glyphs'
 // outlines and extents, kerning among them, and text shaped and measured. Only EgamiExceptions may escape.
+// The dvi target (TeX fonts stage B) reads every command of the input and every property of each.
+static void ReadDvi(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    try
+    {
+        var reader = new Egami.Fonts.TeX.DviCommandReader(data);
+        while (reader.TryRead(out var command))
+        {
+            _ = (command.Value, command.HasDistance, command.Height, command.Width, command.Target, command.Identification);
+            _ = (command.Numerator, command.Denominator, command.Magnification, command.MaxPageHeight, command.MaxPageWidth);
+            _ = (command.MaxStackDepth, command.PageCount, command.Checksum, command.Scale, command.DesignSize, command.AreaLength);
+            _ = (command.Data.Length, command.GetCount(9), command.Length);
+        }
+    }
+    catch (EgamiException)
+    {
+    }
+}
+
 // The tfm target (TeX fonts stage A) loads TeX font metrics leniently and strictly, reads every character and runs the
 // ligature and kern program over the file's own bytes as a word.
 static void LoadTfm(Stream stream)

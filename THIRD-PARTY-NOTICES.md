@@ -1950,8 +1950,8 @@ DEALINGS IN THE SOFTWARE.
 ## TFtoPL and TeX (D. E. Knuth)
 
 Egami.Fonts' TeX font metrics (`src/Egami.Fonts/TeX`) restate in C# the checks, repairs and property-list output of TFtoPL
-(`tftopl.web`, version 3.3) and the ligature and kern loop of TeX (`tex.web`, sections 1032 to 1040). Neither file is part of
-Egami. Their notices:
+(`tftopl.web`, version 3.3) and the ligature and kern loop of TeX (`tex.web`, sections 1032 to 1040); `DviCommandReader`
+follows the DVI format as `tex.web` sections 583 to 591 describe it. Neither file is part of Egami. Their notices:
 
 ```
 This program by D. E. Knuth is not copyrighted and can be used freely.

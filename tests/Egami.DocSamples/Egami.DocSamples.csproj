@@ -124,6 +124,7 @@
   <!-- The samples' TeX font is built here: no font files of TeX's are committed. -->
   <ItemGroup>
     <Compile Include="../Egami.Fonts.Tests/TeX/TfmBuilder.cs" Link="TfmBuilder.cs" />
+    <Compile Include="../Egami.Fonts.Tests/TeX/DviBuilder.cs" Link="DviBuilder.cs" />
   </ItemGroup>
 
   <ItemGroup>

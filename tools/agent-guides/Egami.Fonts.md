@@ -27,6 +27,7 @@ draw.
   `SubsetOptions.LayoutFeatures` names the features it keeps (default: the shaper's defaults); `SubsetOptions.Characters`
   limits the cmap to the text's characters.
 - `TeX.TexFontMetrics.Load(stream)`: a TeX font's TFM metrics; `Shape(bytes)` applies its ligatures and kerns to one word.
+- `new TeX.DviCommandReader(bytes)`: the commands of a DVI file, with `TryRead(out DviCommand)`.
 - Egami.Fonts.Substitutes: bundled metric-compatible stand-ins for Arial, Times New Roman, Courier New, Calibri and Cambria.
 
 ## Samples

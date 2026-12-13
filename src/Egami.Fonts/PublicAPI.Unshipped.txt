@@ -43,6 +43,60 @@ Egami.Fonts.LoadableFont
 Egami.Fonts.LoadableFontResult
 Egami.Fonts.LoadableFontResult.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Egami.Fonts.LoadableFontResult.Data.get -> System.ReadOnlyMemory<byte>
+Egami.Fonts.TeX.DviCommand
+Egami.Fonts.TeX.DviCommand.AreaLength.get -> int
+Egami.Fonts.TeX.DviCommand.Checksum.get -> uint
+Egami.Fonts.TeX.DviCommand.Data.get -> System.ReadOnlySpan<byte>
+Egami.Fonts.TeX.DviCommand.Denominator.get -> int
+Egami.Fonts.TeX.DviCommand.DesignSize.get -> int
+Egami.Fonts.TeX.DviCommand.DviCommand() -> void
+Egami.Fonts.TeX.DviCommand.GetCount(int index) -> int
+Egami.Fonts.TeX.DviCommand.HasDistance.get -> bool
+Egami.Fonts.TeX.DviCommand.Height.get -> int
+Egami.Fonts.TeX.DviCommand.Identification.get -> int
+Egami.Fonts.TeX.DviCommand.Kind.get -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommand.Length.get -> int
+Egami.Fonts.TeX.DviCommand.Magnification.get -> int
+Egami.Fonts.TeX.DviCommand.MaxPageHeight.get -> int
+Egami.Fonts.TeX.DviCommand.MaxPageWidth.get -> int
+Egami.Fonts.TeX.DviCommand.MaxStackDepth.get -> int
+Egami.Fonts.TeX.DviCommand.Numerator.get -> int
+Egami.Fonts.TeX.DviCommand.Offset.get -> int
+Egami.Fonts.TeX.DviCommand.Opcode.get -> byte
+Egami.Fonts.TeX.DviCommand.PageCount.get -> int
+Egami.Fonts.TeX.DviCommand.Scale.get -> int
+Egami.Fonts.TeX.DviCommand.Target.get -> int
+Egami.Fonts.TeX.DviCommand.Value.get -> int
+Egami.Fonts.TeX.DviCommand.Width.get -> int
+Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.BeginPage = 6 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Down = 13 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.EndPage = 7 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.FontDefinition = 18 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.MoveW = 11 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.MoveX = 12 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.MoveY = 14 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.MoveZ = 15 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Nop = 5 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Pop = 9 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Postamble = 20 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.PostPostamble = 21 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Preamble = 19 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Push = 8 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.PutCharacter = 2 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.PutRule = 4 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Right = 10 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.SelectFont = 16 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.SetCharacter = 1 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.SetRule = 3 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Special = 17 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandKind.Undefined = 0 -> Egami.Fonts.TeX.DviCommandKind
+Egami.Fonts.TeX.DviCommandReader
+Egami.Fonts.TeX.DviCommandReader.DviCommandReader() -> void
+Egami.Fonts.TeX.DviCommandReader.DviCommandReader(System.ReadOnlySpan<byte> data) -> void
+Egami.Fonts.TeX.DviCommandReader.Position.get -> int
+Egami.Fonts.TeX.DviCommandReader.Position.set -> void
+Egami.Fonts.TeX.DviCommandReader.TryRead(out Egami.Fonts.TeX.DviCommand command) -> bool
 Egami.Fonts.TeX.TexBoundaries
 Egami.Fonts.TeX.TexBoundaries.Both = Egami.Fonts.TeX.TexBoundaries.Left | Egami.Fonts.TeX.TexBoundaries.Right -> Egami.Fonts.TeX.TexBoundaries
 Egami.Fonts.TeX.TexBoundaries.Left = 1 -> Egami.Fonts.TeX.TexBoundaries

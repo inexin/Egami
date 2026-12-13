@@ -1094,6 +1094,39 @@ public class Text
         Assert.Equal(10.0, x);
     }
 
+    [Fact]
+    public void TexDviCommands()
+    {
+        byte[] dvi = Egami.Fonts.Tests.TeX.DviBuilder.Sample();
+
+        #region dvi-commands
+        // The commands of a DVI file, one by one. The reader keeps no page state.
+        int pages = 0;
+        var specials = new List<string>();
+        var reader = new DviCommandReader(dvi);
+        while (reader.TryRead(out DviCommand command))
+        {
+            switch (command.Kind)
+            {
+                case DviCommandKind.BeginPage:
+                    pages++;
+                    Console.WriteLine($"page {command.GetCount(0)}");
+                    break;
+                case DviCommandKind.FontDefinition:
+                    string name = System.Text.Encoding.ASCII.GetString(command.Data);
+                    Console.WriteLine($"font {command.Value} is {name}");
+                    break;
+                case DviCommandKind.Special:
+                    specials.Add(System.Text.Encoding.UTF8.GetString(command.Data));
+                    break;
+            }
+        }
+        #endregion
+
+        Assert.Equal(1, pages);
+        Assert.Equal("hello", Assert.Single(specials));
+    }
+
     // A made-up font of two letters and a ligature.
     private static byte[] SampleTfm()
     {

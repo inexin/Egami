@@ -516,6 +516,15 @@ so shape each word alone. A code the font has no character for is left out and c
 Loading checks what Knuth's TFtoPL checks. A damaged field is repaired as TFtoPL repairs it, with a `Font.BadTfm` warning, or
 throws with `FontLoadOptions.Strict`. A file whose sizes do not add up, or whose ligatures never end, is refused either way.
 
+## TeX DVI files
+
+`DviCommandReader` reads the commands of a DVI file, TeX's output, one at a time and without allocating. Each `DviCommand`
+has a `DviCommandKind` and the operands that kind has: a character or font number, a distance, a rule's sides, a special's
+bytes, a font definition, or a field of the preamble and postamble. The reader does not follow the position on the page and
+draws nothing. Opcodes 250 to 255, which DVI leaves undefined and some engines use, come back as `Undefined`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#dvi-commands)]
+
 ## Recipes
 
 Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.
