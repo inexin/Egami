@@ -219,6 +219,9 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: the fonts of a TeX installation. `TexFontLibrary` finds TeX Live and MiKTeX trees and resolves a TFM name to
+  a `TexFont` with its outline, virtual or bitmap font; `TexFontMap` reads pdftex, dvips and dvipdfm maps and `TexEncoding`
+  `.enc` files (`Font.BadTexMap` and `Font.BadTexEncoding` warnings).
 - Egami.Fonts: Type 1 fonts. PFB and PFA files load as a `Typeface` (converted to CFF), and `Type1Font` reads them and the
   charstrings a PostScript interpreter holds (`Font.BadType1` warnings).
 - Egami.Fonts: `DviCommandReader` (namespace `Egami.Fonts.TeX`) reads the commands of a DVI file without allocating.

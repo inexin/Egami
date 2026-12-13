@@ -371,6 +371,8 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Font.BadGf` | Warning | A TeX GF font file breaks a rule GFtype checks (a pointer, bound, locator or ending byte); its characters are still read (Egami.Fonts) |
 | `Font.BadGlyph` | Warning | A glyph's data cannot be read; it draws empty (Egami.Fonts) |
 | `Font.BadPk` | Warning | A TeX PK font file does not end as it should; its characters are still read (Egami.Fonts) |
+| `Font.BadTexEncoding` | Warning | A TeX encoding file does not list 256 names; it is filled with .notdef or cut (Egami.Fonts) |
+| `Font.BadTexMap` | Warning | A font map line cannot be read, or has a slant or extension out of range (Egami.Fonts) |
 | `Font.BadTfm` | Warning | A TeX font metrics file has a field TFtoPL calls bad (a size, index, character or ligature step that is wrong); it is repaired as TFtoPL repairs it (Egami.Fonts) |
 | `Font.BadTable` | Warning | A font table is damaged; its documented default is used (Egami.Fonts) |
 | `Font.BadType1` | Warning | A Type 1 font has a damaged charstring, matrix or encoding, or no .notdef glyph; a glyph keeps what it drew before the fault (Egami.Fonts) |

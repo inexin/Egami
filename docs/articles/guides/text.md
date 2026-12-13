@@ -543,6 +543,20 @@ file as Knuth's VFtoVP does: a damaged part is repaired with a `Font.BadVf` warn
 
 The readers draw one glyph at a time; setting a DVI page with them is left to the caller.
 
+## TeX font maps and installed fonts
+
+`TexFontMap` reads `pdftex.map`, `psfonts.map` and dvipdfm maps: each `TexFontMapEntry` ties a TFM name to its font file,
+encoding file, `Slant`, `Extend` and `TexFontEmbedding`. `TexEncoding` reads a `.enc` file's 256 glyph names.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-map)]
+
+`TexFontLibrary` finds the trees of an installed TeX Live or MiKTeX (and any folders of your `TexFontLibraryOptions`) and
+resolves a TFM name to a `TexFont`: its metrics, and by `TexFontKind` a virtual font, the map's outline font as a `Typeface`, or
+a PK or GF bitmap at the resolution for its size. `FindFile` looks up one file by its `TexFileKind`. Egami bundles no TeX fonts
+and runs no TeX program.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-library)]
+
 ## Type 1 fonts
 
 PFB and PFA files load as a `Typeface` with `FromFile`, `FromMemory` and `FontLoader`; `Container` is
