@@ -143,7 +143,7 @@ public class CgmTests
         Assert.Equal(600, Metafile.Load(file).Description!.Length);
     }
 
-    private static readonly Dictionary<string, Action<CgmBytes>> s_primitives = new()
+    internal static readonly Dictionary<string, Action<CgmBytes>> s_primitives = new()
     {
         ["polyline"] = b => b.P(20, 20).P(100, 180).P(180, 20).Command(4, 1),
         ["disjoint"] = b => b.P(20, 20).P(100, 180).P(180, 20).P(40, 40).Command(4, 2),

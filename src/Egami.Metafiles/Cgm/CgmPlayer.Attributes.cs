@@ -181,12 +181,25 @@ internal sealed partial class CgmPlayer
                         "LINETYPE", "LINEWIDTH", "LINECOLR", "MARKERTYPE", "MARKERSIZE", "MARKERCOLR", "TEXTFONTINDEX", "TEXTPREC",
                         "CHAREXPAN", "CHARSPACE", "TEXTCOLR", "INTSTYLE", "FILLCOLR", "HATCHINDEX", "PATINDEX", "EDGETYPE",
                         "EDGEWIDTH", "EDGECOLR",
+
+                        // The clear text encoding's short names for several aspects at once.
+                        "ALL", "ALLLINE", "ALLMARKER", "ALLTEXT", "ALLFILL", "ALLEDGE",
                     ]);
                     bool bundled = _reader.ReadEnum(["INDIV", "BUNDLED"]) == 1;
-                    if (aspect is >= 0 and < 18 && (_ignoredAspects & (1 << aspect)) == 0)
+                    int aspects = aspect switch
                     {
-                        _a.Bundled = bundled ? _a.Bundled | (1 << aspect) : _a.Bundled & ~(1 << aspect);
-                    }
+                        >= 0 and < 18 => 1 << aspect,
+                        _ when _reader is CgmBinaryReader => 0,
+                        18 => 0x3FFFF,
+                        19 => 7,
+                        20 => 7 << 3,
+                        21 => 31 << 6,
+                        22 => 15 << 11,
+                        23 => 7 << 15,
+                        _ => 0,
+                    };
+                    aspects &= ~_ignoredAspects;
+                    _a.Bundled = bundled ? _a.Bundled | aspects : _a.Bundled & ~aspects;
                 }
 
                 break;

@@ -164,6 +164,153 @@ public class CgmStageBTests
         Assert.Contains("FROBNICATE", metafile.Warnings[0].Message, StringComparison.Ordinal);
     }
 
+    private static readonly Dictionary<string, string> s_clearPrimitives = new()
+    {
+        ["polyline"] = "line 20 20 100 180 180 20;",
+        ["disjoint"] = "disjtline 20 20 100 180 180 20 40 40;",
+        ["markers"] = "marker 20 20 100 180;",
+        ["polygon"] = "polygon 20 20 100 180 180 20;",
+        ["polygon set"] = "polygonset 20 20 vis 100 180 vis 180 20 closevis 50 50 vis 90 90 invis 150 60 closeinvis;",
+        ["rectangle"] = "rect 20 20 180 100;",
+        ["circle"] = "circle 100 100 70;",
+        ["arc 3 point"] = "arc3pt 20 100 100 180 180 100;",
+        ["arc 3 point close"] = "arc3ptclose 20 100 100 180 180 100 chord;",
+        ["arc centre"] = "arcctr 100 100 80 0 0 80 80;",
+        ["arc centre close"] = "arcctrclose 100 100 80 0 0 80 80 pie;",
+        ["arc centre reversed"] = "arcctrrev 100 100 80 0 0 80 80;",
+        ["ellipse"] = "ellipse 100 100 180 100 100 140;",
+        ["elliptical arc"] = "elliparc 100 100 180 100 100 140 1 0 0 1;",
+        ["elliptical arc close"] = "elliparcclose 100 100 180 100 100 140 1 0 0 1 pie;",
+        ["text"] = "charheight 30; text 20 100 final 'Egami';",
+        ["restricted text"] = "restrtext 150 40 20 100 final 'Egami';",
+        ["appended text"] = "charheight 30; text 20 100 notfinal 'Ega'; apndtext final 'mi';",
+    };
+
+    public static TheoryData<string> Primitives => [.. CgmTests.s_primitives.Keys];
+
+    [Theory]
+    [MemberData(nameof(Primitives))]
+    public void EveryPrimitiveDrawsAlikeInBothEncodings(string name)
+    {
+        byte[] binary = Binary(b =>
+        {
+            b.R(3).Command(5, 7);
+            b.E(0).Command(2, 2);
+            CgmTests.s_primitives[name](b);
+        }, metafile: m => m.S("Noto Sans").Command(1, 13));
+        byte[] text = Text($"markersize 3; colrmode indexed; {s_clearPrimitives[name]}", metafile: "fontlist 'Noto Sans'; ");
+        using Raster<Rgba8> raster = Alike(binary, text);
+    }
+
+    [Fact]
+    public void BundlesRepresentationsTablesAndFlagsDrawAlike()
+    {
+        byte[] binary = Binary(
+            b =>
+            {
+                b.Ci(2).Rgb(0, 128, 0).Rgb(200, 0, 200).Command(5, 34);
+                b.E(0).E(1).E(1).E(1).E(2).E(1).Command(5, 35);
+                b.Ix(2).Command(5, 1);
+                b.P(10, 190).P(190, 190).Command(4, 1);
+                b.Ix(2).Command(5, 5);
+                b.P(100, 150).Command(4, 3);
+                b.Ix(2).Command(5, 21);
+                b.Ix(2).Command(5, 26);
+                Square(b, 20, 20, 60);
+                for (int i = 0; i < 18; i++)
+                {
+                    b.E(i).E(0);
+                }
+
+                b.Command(5, 35);
+                b.Ix(3).Command(5, 6);
+                b.V(12).Command(5, 7);
+                b.Ci(3).Command(5, 8);
+                b.P(150, 150).Command(4, 3);
+                b.Ci(2).Command(3, 3);
+                b.E(0).Command(3, 4);
+                b.Ix(2).Command(5, 2);
+                b.V(6).Command(5, 3);
+                b.P(10, 120).P(190, 120).Command(4, 1);
+                b.Ix(2).Command(5, 9);
+                b.Ix(1).Command(5, 10);
+                b.E(2).Command(5, 11);
+                b.R(1.5).Command(5, 12);
+                b.R(0.25).Command(5, 13);
+                b.Ci(3).Command(5, 14);
+                b.V(16).Command(5, 15);
+                b.E(1).Command(5, 17);
+                b.Ix(1).Command(5, 19);
+                b.Ix(1).Command(5, 20);
+                b.Ix(1).Command(5, 25);
+                b.I(7).Command(5, 36);
+                b.Ix(2).Command(5, 42);
+                b.P(150, 60).E(1).S("Eg").Command(4, 4);
+                b.P(100, 0).P(200, 100).Command(3, 5);
+                b.E(1).Command(3, 6);
+                Square(b, 90, 10, 60);
+            },
+            d =>
+            {
+                d.E(0).Command(2, 2);
+                d.E(0).Command(2, 3);
+                d.E(0).Command(2, 4);
+                d.E(0).Command(2, 5);
+                d.Ci(0).Command(2, 7);
+                d.Ix(2).Ix(1).V(5).Ci(2).Command(2, 11);
+                d.Ix(2).Ix(4).V(20).Ci(3).Command(2, 12);
+                d.Ix(2).Ix(1).E(2).R(1).R(0).Ci(2).Command(2, 13);
+                d.Ix(2).E(1).Ci(3).Ix(1).Ix(1).Command(2, 14);
+                d.Ix(2).Ix(1).V(3).Ci(2).E(1).Command(2, 15);
+            },
+            m =>
+            {
+                m.Ci(63).Command(1, 9);
+                m.S("Noto Sans").Command(1, 13);
+            });
+        byte[] text = Text(
+            "colrtable 2 0 128 0 200 0 200; asf allline bundled; lineindex 2; line 10 190 190 190; markerindex 2; marker 100 150; " +
+            "fillindex 2; edgeindex 2; rect 20 20 80 80; asf all indiv; markertype 3; markersize 12; markercolr 3; marker 150 150; " +
+            "auxcolr 2; transparency off; linetype 2; linewidth 6; line 10 120 190 120; textindex 2; textfontindex 1; " +
+            "textprec stroke; charexpan 1.5; charspace 0.25; textcolr 3; charheight 16; textpath left; charsetindex 1; " +
+            "altcharsetindex 1; patindex 1; pickid 7; restrtexttype 2; text 150 60 final 'Eg'; cliprect 100 0 200 100; clip on; " +
+            "rect 90 10 150 70;",
+            "colrmode indexed; linewidthmode abs; markersizemode abs; edgewidthmode abs; backcolr 255 255 255; " +
+            "linerep 2 1 5 2; markerrep 2 4 20 3; textrep 2 1 stroke 1 0 2; fillrep 2 solid 3 1 1; edgerep 2 1 3 2 on; ",
+            "maxcolrindex 63; fontlist 'Noto Sans'; ");
+
+        // BACKGROUND COLOUR is a direct colour in the binary file whatever the colour selection mode.
+        using Raster<Rgba8> raster = Render(text, out Metafile metafile);
+        Assert.Empty(metafile.Warnings);
+        using Raster<Rgba8> other = Render(binary, out _);
+        AssertSame(other, raster);
+    }
+
+    [Fact]
+    public void EveryDescriptorElementIsReadFromClearText()
+    {
+        byte[] file = Encoding.Latin1.GetBytes(
+            "BEGMF 'all'; MFVERSION 4; MFDESC 'made by hand'; VDCTYPE real; INTEGERPREC -32768, 32767; REALPREC -511.0, 511.0, 7; " +
+            "INDEXPREC 0, 127; NAMEPREC -32768 32767; COLRPREC 1023; COLRINDEXPREC 255; MAXCOLRINDEX 63; " +
+            "COLRVALUEEXT 0 0 0, 1023 1023 1023; MFELEMLIST 'DRAWINGPLUS'; FONTLIST 'Noto Sans', 'other'; " +
+            "CHARSETLIST std94 'B', std96 'A'; CHARCODING basic8bit; MAXVDCEXT 0 0 300 300; SEGPRIEXT 0 255; COLRMODEL 1; " +
+            "BEGPIC 'p'; SCALEMODE metric 0.5; COLRMODE direct; LINEWIDTHMODE scaled; MARKERSIZEMODE fractional; " +
+            "EDGEWIDTHMODE mm; INTSTYLEMODE abs; VDCEXT (0.0,0.0) (100.0,50.0); BACKCOLR 1023 1023 0; DEVVP 0 0 1 1; " +
+            "DEVVPMODE fraction 1.0; DEVVPMAP notforced left bottom; BEGPICBODY; VDCREALPREC -511.0 511.0 7; " +
+            "VDCINTEGERPREC -32768 32767; MITRELIMIT 4.0; TRANSPCELLCOLR off 0 0 0; GENTEXTPATHMODE off; " +
+            "intstyle solid; fillcolr 0 0 1023; rect 0 0 50 50; ENDPIC; ENDMF;");
+        using Raster<Rgba8> raster = Render(file, out Metafile metafile);
+        Assert.Equal(
+            ["DEVICE VIEWPORT", "DEVICE VIEWPORT SPECIFICATION MODE", "DEVICE VIEWPORT MAPPING"],
+            metafile.Warnings.Select(w => w.Message[..w.Message.IndexOf(" is not", StringComparison.Ordinal)]));
+        Assert.Equal("made by hand", metafile.Description);
+
+        // 100 by 50 units of half a millimetre.
+        Assert.Equal((189, 95), (raster.Width, raster.Height));
+        Assert.Equal(s_blue, raster.GetPixel(10, 80));
+        Assert.Equal(new Rgba8(255, 255, 0, 255), raster.GetPixel(180, 10));
+    }
+
     // ---- Lines ----
 
     [Fact]
