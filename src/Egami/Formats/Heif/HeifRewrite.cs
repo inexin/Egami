@@ -475,8 +475,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         {
             foreach (HeifAssociation association in item.Associations)
             {
-                HeifProperty property = _heif.Properties[association.Index - 1];
-                if (property.Type == AvifProperties.Colr && _heif.Content(property) is [(byte)'p', (byte)'r', (byte)'o', (byte)'f', ..] or [(byte)'r', (byte)'I', (byte)'C', (byte)'C', ..])
+                if (IsColorType(association.Index, "prof"u8) || IsColorType(association.Index, "rICC"u8))
                 {
                     old.Add(association.Index);
                 }
@@ -507,18 +506,59 @@ internal sealed class HeifRewrite : MetadataRewrite
                 associations.RemoveAll(a => old.Contains(a.Index));
             }
         }
-        else if (old.Count == 0)
+        else
+        {
+            Describe(properties, items, colr, old);
+        }
+    }
+
+    // Gives the primary item the new profile where the reader would not otherwise find it: it takes a grid's or overlay's
+    // color from the first cell only when the primary item has none of its own.
+    private void Describe(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, byte[] colr, HashSet<int> old)
+    {
+        HeifItem primary = _image!.Primary;
+        bool described = primary.Associations.Any(a => IsColorType(a.Index, "nclx"u8));
+        if (primary.Associations.Any(a => old.Contains(a.Index)) || (old.Count > 0 && !described))
+        {
+            return;
+        }
+
+        int index = old.Count > 0 ? old.First() : 0;
+        if (index == 0)
         {
             properties.Add(colr);
-            if (!items.TryGetValue(_image.Primary.Id, out List<HeifAssociation>? primary))
-            {
-                items[_image.Primary.Id] = primary = [];
-            }
-
-            // Descriptive properties come before the transforms (23008-12 6.5.1).
-            int at = primary.FindIndex(a => IsTransform(properties[a.Index - 1]));
-            primary.Insert(at < 0 ? primary.Count : at, new HeifAssociation(properties.Count, false));
+            index = properties.Count;
         }
+
+        if (!items.TryGetValue(primary.Id, out List<HeifAssociation>? associations))
+        {
+            items[primary.Id] = associations = [];
+        }
+
+        // Descriptive properties come before the transforms (23008-12 6.5.1).
+        int at = associations.FindIndex(a => IsTransform(properties[a.Index - 1]));
+        at = at < 0 ? associations.Count : at;
+
+        // With a color of its own, the primary item no longer takes the cell's, so it gets the cell's code points too.
+        if (!described)
+        {
+            foreach (HeifAssociation association in _image.Cells[0].Associations)
+            {
+                if (IsColorType(association.Index, "nclx"u8))
+                {
+                    associations.Insert(at++, association);
+                    break;
+                }
+            }
+        }
+
+        associations.Insert(at, new HeifAssociation(index, false));
+    }
+
+    private bool IsColorType(int index, ReadOnlySpan<byte> type)
+    {
+        HeifProperty property = _heif.Properties[index - 1];
+        return property.Type == AvifProperties.Colr && _heif.Content(property).StartsWith(type);
     }
 
     private static bool IsTransform(byte[] property)

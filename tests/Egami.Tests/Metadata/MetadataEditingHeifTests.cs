@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 
+using Egami.Formats.Heic;
 using Egami.Formats.Heif;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -113,6 +114,20 @@ public class MetadataEditingHeifTests
         Assert.True(Raster.ReadMetadata(removed).IccProfile.IsEmpty);
         AssertSameCodedData(file, removed);
         AssertSamePixels(file, removed);
+    }
+
+    // A grid or overlay without color of its own takes its first cell's; a profile on it must not lose that.
+    [Theory]
+    [InlineData("heic/overlay-hm.heic")]
+    [InlineData("heic/grid-hm-3x2.heic")]
+    [InlineData("heic/duck-hm-thumb.heic")]
+    public void AProfileKeepsTheCodePointsThePixelsAreConvertedWith(string name)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, name));
+        (byte[] output, _) = Edit(file, m => m.IccProfile = new byte[128]);
+        HeicFile before = HeicFile.Open(HeifFile.Parse(file, "HEIC")), after = HeicFile.Open(HeifFile.Parse(output, "HEIC"));
+        Assert.Equal(before.CodePoints, after.CodePoints);
+        Assert.Equal(128, after.Icc.Length);
     }
 
     [Theory]
