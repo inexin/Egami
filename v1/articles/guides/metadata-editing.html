@@ -87,8 +87,8 @@
         <article data-uid="">
 <h1 id="editing-metadata-without-re-encoding">Editing metadata without re-encoding</h1>
 
-<p><code>Raster.EditMetadata</code> changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG or Photoshop (PSD, PSB) file says about itself
-and copies its pixels byte for byte, so nothing is lost to another round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
+<p><code>Raster.EditMetadata</code> changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG, Photoshop (PSD, PSB), AVIF, HEIC or JPEG XL
+file says about itself and copies its pixels byte for byte, so nothing is lost to another round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
 use the same <a href="metadata.html"><code>RasterMetadata</code></a> as <code>Raster.Load</code>.</p>
 <h2 id="reading">Reading</h2>
 <pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
@@ -225,6 +225,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <th>GIF</th>
 <th>TIFF, DNG</th>
 <th>PSD, PSB</th>
+<th>AVIF, HEIC</th>
+<th>JPEG XL</th>
 </tr>
 </thead>
 <tbody>
@@ -236,9 +238,13 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>no</td>
 <td>yes</td>
 <td>yes</td>
+<td>yes</td>
+<td>yes</td>
 </tr>
 <tr>
 <td>XMP</td>
+<td>yes</td>
+<td>yes</td>
 <td>yes</td>
 <td>yes</td>
 <td>yes</td>
@@ -254,6 +260,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>no</td>
 <td>yes</td>
 <td>yes</td>
+<td>no</td>
+<td>no</td>
 </tr>
 <tr>
 <td>ICC profile</td>
@@ -263,6 +271,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>yes</td>
 <td>yes</td>
 <td>yes</td>
+<td>yes, not in sequences</td>
+<td>no</td>
 </tr>
 <tr>
 <td>Text</td>
@@ -270,6 +280,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>any key</td>
 <td>no</td>
 <td>comments</td>
+<td>no</td>
+<td>no</td>
 <td>no</td>
 <td>no</td>
 </tr>
@@ -281,6 +293,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>no</td>
 <td>yes</td>
 <td>yes</td>
+<td>no</td>
+<td>no</td>
 </tr>
 </tbody>
 </table>
@@ -324,6 +338,29 @@ layout back.</li>
 <li>Only the image resources are rewritten. The header, color mode data, layers and image data are copied byte for byte.</li>
 <li>A Lab file, or a CMYK file with transparency, is read into another color model, and its own ICC profile is kept as it is
 (<code>Metadata.IccNotStored</code>).</li>
+</ul>
+<h2 id="avif-and-heic">AVIF and HEIC</h2>
+<ul>
+<li>Coded images and samples are copied byte for byte. The <code>meta</code> box is built again, new EXIF and XMP go in an <code>mdat</code> box at
+the end of the file, what the old ones held is zeroed, and offsets past the <code>meta</code> box move as much as it grew.</li>
+<li>Orientation is kept in the items' <code>irot</code> and <code>imir</code> properties, which readers go by. An orientation you set in EXIF is
+written there for the image and its thumbnail, alpha and gain map. Removing the EXIF block leaves it.</li>
+<li>A new ICC profile replaces the old <code>colr</code> profile. An <code>nclx</code> color description is kept, and an image that only shares the
+old profile with the primary image keeps it.</li>
+<li>An image sequence takes EXIF and XMP on its primary image; its color profile is in its track (<code>Metadata.IccNotStored</code>).</li>
+<li>A file with a <code>mini</code> box, or without a primary image item, is refused with <code>UnsupportedFormatException</code>. So is an edit that
+would have to move data the file locates in ways it does not follow: movie fragments, auxiliary sample data, a second
+<code>meta</code> box, or item data kept among the <code>meta</code> box's own boxes.</li>
+<li>The file is held in memory while it is edited.</li>
+</ul>
+<h2 id="jpeg-xl">JPEG XL</h2>
+<ul>
+<li>The codestream is copied byte for byte. A bare codestream that gains metadata is wrapped in the container.</li>
+<li>EXIF and XMP are written as plain <code>Exif</code> and <code>xml </code> boxes, also where the old ones were Brotli compressed.</li>
+<li>Orientation and the color profile are part of the codestream, which is not re-encoded: a changed orientation is not stored
+(<code>Metadata.OrientationNotStored</code>), nor is a new profile (<code>Metadata.IccNotStored</code>).</li>
+<li>A file recompressed from a JPEG can be turned back into it. When the JPEG had EXIF or XMP and an edit changes them, the data
+that does this no longer fits and is removed (<code>Metadata.JpegReconstructionDropped</code>).</li>
 </ul>
 <h2 id="what-to-watch-for">What to watch for</h2>
 <ul>

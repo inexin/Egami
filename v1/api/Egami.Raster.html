@@ -1498,7 +1498,7 @@ using (FileStream destination = File.Create("tagged.jpg"))
   <div class="markdown level1 summary"><p>Changes an image file's metadata without decoding or re-encoding its pixels. Blocks the edit leaves alone keep their exact
 bytes, and a block set to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> or empty is removed. The result is written to a temporary file beside
 <code class="paramref">path</code>, which then replaces it in one step; when nothing changes, the file is left as it is. JPEG, PNG and APNG,
-WebP, GIF, TIFF, DNG and PSD files can be edited; a block the format has no place for is reported in the result's warnings.</p>
+WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files can be edited; a block the format has no place for is reported in the result's warnings.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

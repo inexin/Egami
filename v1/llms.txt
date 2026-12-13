@@ -27,7 +27,7 @@ settings, safety limits and registered formats a call uses.
 - [Map images (GeoTIFF)](https://inexin.github.io/Egami/v1/articles/guides/map-images.html): A map image knows where it lies on the Earth.
 - [Memory and threading](https://inexin.github.io/Egami/v1/articles/guides/memory-and-threading.html): A raster remembers the context it was loaded or created with, and its operations use it.
 - [Metadata](https://inexin.github.io/Egami/v1/articles/guides/metadata.html): `raster.Metadata` holds what a file says beside its pixels.
-- [Editing metadata](https://inexin.github.io/Egami/v1/articles/guides/metadata-editing.html): `Raster.EditMetadata` changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG or Photoshop (PSD, PSB) file says about itself and copies its pixels byte for byte, so nothing is lost to another round of …
+- [Editing metadata](https://inexin.github.io/Egami/v1/articles/guides/metadata-editing.html): `Raster.EditMetadata` changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG, Photoshop (PSD, PSB), AVIF, HEIC or JPEG XL file says about itself and copies its pixels byte for byte, so nothing is lost …
 - [Performance](https://inexin.github.io/Egami/v1/articles/performance.html): Tips that keep loading, editing and saving fast, how to run the benchmarks, and Egami's numbers.
 - [Pixel types](https://inexin.github.io/Egami/v1/articles/guides/pixel-types.html): A raster stores one pixel type, chosen when you load or create it.
 - [Security](https://inexin.github.io/Egami/v1/articles/guides/security.html): Egami is built to open files from people you do not trust.
