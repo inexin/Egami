@@ -1786,6 +1786,31 @@ are one activity each.</p>
 <td>A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles)</td>
 </tr>
 <tr>
+<td><code>Metafile.CgmCorruptElement</code></td>
+<td>Warning</td>
+<td>A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles)</td>
+</tr>
+<tr>
+<td><code>Metafile.CgmElementNotDrawn</code></td>
+<td>Warning</td>
+<td>A CGM element this version does not draw or apply, such as a cell array, a spline or a segment; it is left out, and the warning names it once (Egami.Metafiles)</td>
+</tr>
+<tr>
+<td><code>Metafile.CgmPictureCount</code></td>
+<td>Warning</td>
+<td>A CGM holds several pictures and <code>Metafile.Load</code> read the first; <code>Metafile.LoadAll</code> reads them all (Egami.Metafiles)</td>
+</tr>
+<tr>
+<td><code>Metafile.CgmUnknownElement</code></td>
+<td>Warning</td>
+<td>A CGM element the standard does not define; it is left out (Egami.Metafiles)</td>
+</tr>
+<tr>
+<td><code>Metafile.CgmValueNotApplied</code></td>
+<td>Warning</td>
+<td>A value of a CGM element cannot be applied, such as a hatch interior or a private line type; the nearest thing is drawn, or the value ignored (Egami.Metafiles)</td>
+</tr>
+<tr>
 <td><code>Metafile.FallbackImage</code></td>
 <td>Warning</td>
 <td><code>EmfCanvas</code> drew something EMF has no record for in this version (a sweep or two-point conical gradient, a clamped image paint, a blend mode or blur, an image mask, a mesh, a layer whose shapes overlap with opacity, or one with blending, a filter or a mask; in a GDI-only file, also a turned or mirrored image) as an image; one warning per kind (Egami.Metafiles)</td>
@@ -1793,7 +1818,7 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.FontSubstituted</code></td>
 <td>Warning</td>
-<td>A text record names a face that is not installed; a metric-compatible or generic face is used with the record's own advances, or, with no font at all, the text is not drawn (design question 8) (Egami.Metafiles)</td>
+<td>A text record names a face that is not installed; a metric-compatible or generic face is used (in WMF and EMF with the record's own advances), or, with no font at all, the text is not drawn (design question 8) (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Metafile.GlyphIndices</code></td>
@@ -1833,7 +1858,7 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.TruncatedRecord</code></td>
 <td>Warning</td>
-<td>A record claims more bytes than the file or its EMF+ comment holds; reading stops there and the records before it are played (Egami.Metafiles)</td>
+<td>A record claims more bytes than the file or its EMF+ comment holds, or a CGM ends before END METAFILE; reading stops there and what came before is kept (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Odg.ConnectorRoute</code></td>

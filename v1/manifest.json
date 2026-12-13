@@ -12813,7 +12813,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Metafiles.Metafile",
-      "Summary": "<p sourcefile=\"api/Egami.Metafiles.Metafile.yml\" sourcestartlinenumber=\"1\">A Windows metafile, WMF, EMF or EMF+ (and their gzip forms WMZ and EMZ), read and checked; its records stay internal (design\nquestion 3). The size facts come from the header: an EMF's frame, a placeable WMF's box and units per inch, or a plain\nWMF's window extent at 96 DPI. A metafile is immutable and safe to read from many threads.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Metafiles.Metafile.yml\" sourcestartlinenumber=\"1\">A Windows metafile, WMF, EMF or EMF+ (and their gzip forms WMZ and EMZ), or one picture of a Computer Graphics Metafile (CGM,\nISO/IEC 8632, binary encoding), read and checked; its records stay internal (design question 3). The size facts come from the\nheader: an EMF's frame, a placeable WMF's box and units per inch, or a plain WMF's window extent at 96 DPI. A CGM picture's\ncome from its VDC extent: millimetres under metric scaling; under abstract scaling a unit is a pixel at 96 DPI when that\nmakes the longer side 96 to 4096 pixels, else the longer side is 1024 pixels. A metafile is immutable and safe to read from\nmany threads.</p>\n"
     },
     {
       "type": "ManagedReference",

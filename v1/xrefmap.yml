@@ -78361,6 +78361,40 @@ references:
   isSpec: "True"
   fullName: Egami.Metafiles.Metafile.Load
   nameWithType: Metafile.Load
+- uid: Egami.Metafiles.Metafile.LoadAll(System.IO.Stream,Egami.Metafiles.MetafileLoadOptions)
+  name: LoadAll(Stream, MetafileLoadOptions?)
+  href: api/Egami.Metafiles.Metafile.html#Egami_Metafiles_Metafile_LoadAll_System_IO_Stream_Egami_Metafiles_MetafileLoadOptions_
+  commentId: M:Egami.Metafiles.Metafile.LoadAll(System.IO.Stream,Egami.Metafiles.MetafileLoadOptions)
+  name.vb: LoadAll(Stream, MetafileLoadOptions)
+  fullName: Egami.Metafiles.Metafile.LoadAll(System.IO.Stream, Egami.Metafiles.MetafileLoadOptions?)
+  fullName.vb: Egami.Metafiles.Metafile.LoadAll(System.IO.Stream, Egami.Metafiles.MetafileLoadOptions)
+  nameWithType: Metafile.LoadAll(Stream, MetafileLoadOptions?)
+  nameWithType.vb: Metafile.LoadAll(Stream, MetafileLoadOptions)
+- uid: Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory{System.Byte},Egami.Metafiles.MetafileLoadOptions)
+  name: LoadAll(ReadOnlyMemory<byte>, MetafileLoadOptions?)
+  href: api/Egami.Metafiles.Metafile.html#Egami_Metafiles_Metafile_LoadAll_System_ReadOnlyMemory_System_Byte__Egami_Metafiles_MetafileLoadOptions_
+  commentId: M:Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory{System.Byte},Egami.Metafiles.MetafileLoadOptions)
+  name.vb: LoadAll(ReadOnlyMemory(Of Byte), MetafileLoadOptions)
+  fullName: Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory<byte>, Egami.Metafiles.MetafileLoadOptions?)
+  fullName.vb: Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory(Of Byte), Egami.Metafiles.MetafileLoadOptions)
+  nameWithType: Metafile.LoadAll(ReadOnlyMemory<byte>, MetafileLoadOptions?)
+  nameWithType.vb: Metafile.LoadAll(ReadOnlyMemory(Of Byte), MetafileLoadOptions)
+- uid: Egami.Metafiles.Metafile.LoadAll(System.String,Egami.Metafiles.MetafileLoadOptions)
+  name: LoadAll(string, MetafileLoadOptions?)
+  href: api/Egami.Metafiles.Metafile.html#Egami_Metafiles_Metafile_LoadAll_System_String_Egami_Metafiles_MetafileLoadOptions_
+  commentId: M:Egami.Metafiles.Metafile.LoadAll(System.String,Egami.Metafiles.MetafileLoadOptions)
+  name.vb: LoadAll(String, MetafileLoadOptions)
+  fullName: Egami.Metafiles.Metafile.LoadAll(string, Egami.Metafiles.MetafileLoadOptions?)
+  fullName.vb: Egami.Metafiles.Metafile.LoadAll(String, Egami.Metafiles.MetafileLoadOptions)
+  nameWithType: Metafile.LoadAll(string, MetafileLoadOptions?)
+  nameWithType.vb: Metafile.LoadAll(String, MetafileLoadOptions)
+- uid: Egami.Metafiles.Metafile.LoadAll*
+  name: LoadAll
+  href: api/Egami.Metafiles.Metafile.html#Egami_Metafiles_Metafile_LoadAll_
+  commentId: Overload:Egami.Metafiles.Metafile.LoadAll
+  isSpec: "True"
+  fullName: Egami.Metafiles.Metafile.LoadAll
+  nameWithType: Metafile.LoadAll
 - uid: Egami.Metafiles.Metafile.Rasterize*
   name: Rasterize
   href: api/Egami.Metafiles.Metafile.html#Egami_Metafiles_Metafile_Rasterize_
@@ -78447,6 +78481,12 @@ references:
   commentId: T:Egami.Metafiles.MetafileKind
   fullName: Egami.Metafiles.MetafileKind
   nameWithType: MetafileKind
+- uid: Egami.Metafiles.MetafileKind.Cgm
+  name: Cgm
+  href: api/Egami.Metafiles.MetafileKind.html#Egami_Metafiles_MetafileKind_Cgm
+  commentId: F:Egami.Metafiles.MetafileKind.Cgm
+  fullName: Egami.Metafiles.MetafileKind.Cgm
+  nameWithType: MetafileKind.Cgm
 - uid: Egami.Metafiles.MetafileKind.Emf
   name: Emf
   href: api/Egami.Metafiles.MetafileKind.html#Egami_Metafiles_MetafileKind_Emf

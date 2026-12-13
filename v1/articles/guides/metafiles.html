@@ -90,7 +90,8 @@
 <p>Egami.Metafiles plays Windows metafiles, the vector pictures Office and Windows programs exchange: WMF (Windows Metafile),
 EMF (Enhanced Metafile) and EMF+ (GDI+ records inside an EMF), and their gzip forms WMZ and EMZ. It draws them through
 Egami.Drawing's canvas, so a chart pasted from Excel stays vector on a PDF page or in SVG output and rasterizes the same on
-any OS. It only reads and plays: it does not write metafiles. It is fully managed.</p>
+any OS. It also reads Computer Graphics Metafiles (CGM, ISO/IEC 8632), the vector format of technical manuals
+(<a href="#cgm">below</a>). It is fully managed.</p>
 <h2 id="loading">Loading</h2>
 <p><code>Metafile.Load</code> reads a file, a stream or bytes in memory; gzip is detected by its first bytes. <code>Metafile.Kind</code> says what
 it holds (a <code>MetafileKind</code>: <code>Wmf</code>, <code>Emf</code>, <code>EmfPlusDual</code> or <code>EmfPlusOnly</code>), and the header gives the picture's size:</p>
@@ -307,7 +308,28 @@ using (EmfCanvas emf = new(stream, 64, 64))
     // The GDI part draws the image as it is; the EMF+ part draws the bordered copy.
     emf.DrawImage(image, new RectF(0, 0, 16, 16), new RectF(8, 8, 48, 48), bordered, new RectF(1.5f, 1.5f, 16, 16));
 }
-</code></pre><h2 id="what-plays-and-how-close-it-is">What plays, and how close it is</h2>
+</code></pre><h2 id="cgm">CGM</h2>
+<p><code>Metafile.Load</code> reads a CGM in the binary encoding (ISO/IEC 8632-3); <code>Metafile.Kind</code> is <code>Cgm</code>. A CGM can hold several
+pictures: <code>Load</code> gives the first, with a <code>Metafile.CgmPictureCount</code> warning when there are more, and <code>Metafile.LoadAll</code> gives
+one <code>Metafile</code> for each (a WMF or EMF file gives one):</p>
+<pre><code class="lang-csharp">// A CGM may hold several pictures; LoadAll gives a Metafile for each, to size and draw on its own.
+IReadOnlyList&lt;Metafile&gt; pictures = Metafile.LoadAll(bytes);
+foreach (Metafile one in pictures)
+{
+    using Raster&lt;Rgba8&gt; image = one.Rasterize&lt;Rgba8&gt;(new MetafileRenderOptions { Width = 320 });
+    Console.WriteLine($&quot;{one.Size.X} by {one.Size.Y} points, {one.Warnings.Count} warnings&quot;);
+}
+</code></pre>
+<p>A picture's size comes from its VDC extent. Under metric scaling a unit is the file's number of millimetres. Under abstract
+scaling the file gives no size: a unit is a pixel at 96 DPI when that makes the longer side 96 to 4096 pixels, and otherwise
+the longer side is 1024 pixels. <code>Raster.Load</code> and <code>MetafileFormat</code> do not read CGM yet.</p>
+<p>This version draws lines, markers, polygons and polygon sets, rectangles, circles, ellipses and their arcs, and text, with
+their attributes and bundles; colour tables and direct colour in every colour model; and clip rectangles. Fonts are found as
+for WMF and EMF, and a character the face lacks is taken from another. What it does not draw yet (the clear text encoding,
+splines, cell arrays and tiles, segments, hatches and patterns, user-defined line types, and more) is named once in
+<code>Warnings</code> or in the diagnostics of the draw; nothing is dropped silently. A clear text file throws
+<code>UnsupportedFormatException</code>.</p>
+<h2 id="what-plays-and-how-close-it-is">What plays, and how close it is</h2>
 <p>The GDI records of WMF and EMF play as GDI plays them: map modes, the world transform, pens and brushes (hatches and pattern
 brushes sized from the reference device, so they scale with the picture), paths, clipping regions, bitmaps through Egami's BMP
 reader, and text. Drawn aliased, the synthetic test files match Windows GDI within a mean of one level and 99% of pixels within
