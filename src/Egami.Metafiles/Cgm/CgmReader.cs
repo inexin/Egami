@@ -2,7 +2,7 @@ namespace Egami.Metafiles.Cgm;
 
 /// <summary>
 /// One CGM element at a time with its parameters read by abstract type (ISO/IEC 8632-1 clause 7.1), whatever the encoding:
-/// the binary encoding here (ISO/IEC 8632-3), the clear text encoding later (ISO/IEC 8632-4). Elements that only set how
+/// binary (ISO/IEC 8632-3) or clear text (ISO/IEC 8632-4). Elements that only set how
 /// parameters are encoded (the precisions) are applied by the reader itself. A parameter read past the element's end throws
 /// <see cref="CorruptDataException"/>; the interpreter skips that element.
 /// </summary>
@@ -17,8 +17,25 @@ internal abstract class CgmReader
     /// <summary>Gets a value indicating whether the file ended inside an element.</summary>
     public bool Truncated { get; protected set; }
 
+    /// <summary>Gets the current element's name when the clear text encoding has no element of that name, else null.</summary>
+    public string? UnknownName { get; protected set; }
+
+    /// <summary>Gets where the next element starts.</summary>
+    public abstract int Position { get; }
+
     /// <summary>Gets a value indicating whether the element has parameters left.</summary>
     public abstract bool HasMore { get; }
+
+    /// <summary>A reader for the data's encoding, at its start.</summary>
+    public static CgmReader Create(ReadOnlyMemory<byte> data) => CgmBinaryReader.LooksLikeBinaryCgm(data.Span)
+        ? new CgmBinaryReader(data, new CgmPrecisions())
+        : new CgmTextReader(data);
+
+    /// <summary>Makes the element at <paramref name="position"/> the next one.</summary>
+    public abstract void Seek(int position);
+
+    /// <summary>A second reader that goes on from here with the encoding's state as it is now.</summary>
+    public abstract CgmReader Fork();
 
     /// <summary>Moves to the next element; false at the end of the data.</summary>
     public abstract bool MoveNext();
@@ -56,8 +73,17 @@ internal abstract class CgmReader
     /// <summary>A reader over the current element's parameters as elements (METAFILE DEFAULTS REPLACEMENT).</summary>
     public abstract CgmReader OpenNested();
 
-    /// <summary>A point (P).</summary>
-    public CgmPoint ReadPoint() => new(ReadVdc(), ReadVdc());
+    /// <summary>A point (P); in the incremental forms of clear text, the step from the one before is added.</summary>
+    public virtual CgmPoint ReadPoint() => new(ReadVdc(), ReadVdc());
+
+    /// <summary>A pattern table's local colour precision, as the largest value a cell holds; 0 for the metafile's.</summary>
+    public abstract int ReadLocalPrecision();
+
+    /// <summary>One colour index or colour component of a pattern table whose cells hold up to <paramref name="largest"/>.</summary>
+    public abstract uint ReadCellValue(int largest, bool index);
+
+    /// <summary>Whether clear text closes the row of cells here, so that the last cell repeats to its end.</summary>
+    public virtual bool RowClosed() => false;
 }
 
 /// <summary>A point or vector in virtual device coordinates.</summary>

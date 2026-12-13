@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Egami.Drawing;
 using Egami.Metafiles.Reading;
 using Egami.Pixels;
@@ -13,7 +15,7 @@ internal sealed partial class CgmPlayer
 {
     private readonly ReadOnlyMemory<byte> _data;
     private readonly MetafileReport _report;
-    private readonly Canvas? _canvas;
+    private Canvas? _canvas;
     private readonly MetafileRenderOptions? _options;
     private readonly HashSet<(string, int, string)> _warned = [];
     private readonly Dictionary<int, RgbaF32> _colours = [];
@@ -32,7 +34,7 @@ internal sealed partial class CgmPlayer
         _report = report;
         _canvas = canvas;
         _options = options;
-        _reader = new CgmBinaryReader(data, new CgmPrecisions());
+        _reader = CgmReader.Create(data);
     }
 
     /// <summary>Gets the metafile's description, or null.</summary>
@@ -50,7 +52,7 @@ internal sealed partial class CgmPlayer
 
     private void Run(int start)
     {
-        CgmBinaryReader reader = (CgmBinaryReader)_reader;
+        CgmReader reader = _reader;
 
         // The metafile descriptor, up to the first picture.
         while (reader.Position < start && reader.MoveNext())
@@ -79,8 +81,11 @@ internal sealed partial class CgmPlayer
             }
 
             // Here too for a picture the file ends inside of.
+            EndSegment();
+            EndGroups();
             FlushText();
             BeginBody();
+            DrawDeferred();
         }
         finally
         {
@@ -103,6 +108,18 @@ internal sealed partial class CgmPlayer
 
     private void Handle(CgmElement element)
     {
+        if (_reader.UnknownName is string unknown)
+        {
+            Warn("Metafile.CgmUnknownElement", element, unknown, $"'{unknown}' names no element; it is left out.");
+            return;
+        }
+
+        // What a copied segment takes from the current state it does not set for itself.
+        if (_ignored is not null && _ignored.Contains(element.Code))
+        {
+            return;
+        }
+
         // Elements between the parts of a string: only text attributes may stand there, so anything else ends it.
         // An application structure may wrap a part of the string.
         if (_pending is not null && (element.Class == 4 ? element.Id != 6 : element.Class == 0 && element.Id is < 21 or > 23))
@@ -131,8 +148,53 @@ internal sealed partial class CgmPlayer
             case 5:
                 Attribute(element);
                 break;
+            case 6:
+                Escape(element);
+                break;
+            case 7:
+                External(element);
+                break;
+            case 8:
+                SegmentElement(element);
+                break;
             default:
                 NotDrawn(element);
+                break;
+        }
+    }
+
+    /// <summary>ESCAPE: private to a device or a registry; none is applied by this version.</summary>
+    private void Escape(CgmElement element)
+    {
+        if (element.Id != 1)
+        {
+            Unknown(element);
+            return;
+        }
+
+        int id = _reader.ReadInt();
+        Warn("Metafile.CgmEscape", element, id.ToString(CultureInfo.InvariantCulture), $"ESCAPE {id} is not applied.");
+    }
+
+    /// <summary>MESSAGE and APPLICATION DATA: nothing to draw, but reported.</summary>
+    private void External(CgmElement element)
+    {
+        switch (element.Id)
+        {
+            case 1:
+                {
+                    _reader.ReadEnum(["NOACTION", "ACTION"]);
+                    string message = ReadName();
+                    message = message.Length > 500 ? message[..500] : message;
+                    Warn("Metafile.CgmMessage", element, message, $"The file's message: {message}");
+                    break;
+                }
+
+            case 2:
+                Warn("Metafile.CgmApplicationData", element, "", "The file holds application data, which draws nothing.");
+                break;
+            default:
+                Unknown(element);
                 break;
         }
     }
@@ -154,26 +216,44 @@ internal sealed partial class CgmPlayer
                 _inBody = true;
                 BeginBody();
                 break;
-            case 6: // BEGIN SEGMENT
-                NotDrawn(element);
-                if (!_inBody)
-                {
-                    // A global or picture descriptor segment is drawn only where it is copied.
-                    SkipTo(7);
-                }
-
+            case 6:
+                BeginSegment();
                 break;
             case 7:
-            case 9:
-            case 16:
+                EndSegment();
                 break;
             case 8: // BEGIN FIGURE
-            case 15: // BEGIN COMPOUND LINE
-                Warn("Metafile.CgmElementNotDrawn", element, "", $"{element} is not applied; its parts are drawn one by one.");
+                BeginFigure(protection: 0);
+                break;
+            case 9:
+                EndFigure();
                 break;
             case 13: // BEGIN PROTECTION REGION
-                NotDrawn(element);
-                SkipTo(14);
+                {
+                    int index = _reader.ReadIndex();
+                    if (index > 0)
+                    {
+                        BeginBody();
+                        BeginFigure(index);
+                    }
+                    else
+                    {
+                        NotApplied("a protection region needs a positive index");
+                        SkipTo(14);
+                    }
+
+                    break;
+                }
+
+            case 14:
+                EndFigure();
+                break;
+            case 15:
+                BeginBody();
+                BeginCompoundLine();
+                break;
+            case 16:
+                EndCompoundLine();
                 break;
             case 17: // BEGIN COMPOUND TEXT PATH
                 NotDrawn(element);
@@ -214,7 +294,7 @@ internal sealed partial class CgmPlayer
     /// </summary>
     private void SkipTo(int endId)
     {
-        CgmBinaryReader reader = (CgmBinaryReader)_reader;
+        CgmReader reader = _reader;
         for (int at = reader.Position; reader.MoveNext(); at = reader.Position)
         {
             if (reader.Element.Class == 0 && reader.Element.Id == endId)
@@ -232,7 +312,8 @@ internal sealed partial class CgmPlayer
 
     private void Warn(string id, CgmElement element, string what, string message)
     {
-        if (_warned.Add((id, element.Code, what)))
+        // A file cannot fill the report with names, messages or numbers of its own.
+        if (_warned.Count < 256 && _warned.Add((id, element.Code, what)))
         {
             _report.Warn(id, message, _reader.Offset);
         }

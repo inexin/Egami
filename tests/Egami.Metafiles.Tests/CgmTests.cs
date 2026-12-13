@@ -440,7 +440,7 @@ public class CgmTests
         byte[] none = empty.Begin().End();
         Assert.Throws<CorruptDataException>(() => Metafile.Load(none));
         Assert.Empty(Metafile.LoadAll(none));
-        Assert.Throws<UnsupportedFormatException>(() => Metafile.Load(Encoding.ASCII.GetBytes("  BegMF 'x';\nENDMF;\n")));
+        Assert.Throws<CorruptDataException>(() => Metafile.Load(Encoding.ASCII.GetBytes("  BegMF 'x';\nENDMF;\n")));
 
         CgmBytes bad = new();
         bad.S("x").Command(0, 1);

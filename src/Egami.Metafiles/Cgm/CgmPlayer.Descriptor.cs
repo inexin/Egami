@@ -79,7 +79,6 @@ internal sealed partial class CgmPlayer
             case 11: // METAFILE ELEMENT LIST
             case 15: // CHARACTER CODING ANNOUNCER
             case 17: // MAXIMUM VDC EXTENT
-            case 18: // SEGMENT PRIORITY EXTENT
             case 23: // SYMBOL LIBRARY LIST
             case 24: // PICTURE DIRECTORY
                 break;
@@ -88,6 +87,9 @@ internal sealed partial class CgmPlayer
                 break;
             case 3: // VDC TYPE
                 _realVdc = _reader.ReadEnum(["INTEGER", "REAL"]) == 1;
+                break;
+            case 18: // SEGMENT PRIORITY EXTENT
+                _minimumPriority = _reader.ReadInt();
                 break;
             case 10:
                 _space.ReadExtent(_reader);
@@ -260,10 +262,14 @@ internal sealed partial class CgmPlayer
             case 16:
                 _interiorMode = ReadSizeMode();
                 break;
-            case 17: // LINE AND EDGE TYPE DEFINITION
-            case 18: // HATCH STYLE DEFINITION
-            case 19: // GEOMETRIC PATTERN DEFINITION
-                NotDrawn(element);
+            case 17:
+                DefineLineType();
+                break;
+            case 18:
+                DefineHatch();
+                break;
+            case 19:
+                DefineGeometricPattern();
                 break;
             case 20: // APPLICATION STRUCTURE DIRECTORY: offsets this reader does not need
                 break;
@@ -272,6 +278,9 @@ internal sealed partial class CgmPlayer
                 break;
         }
     }
+
+    /// <summary>A clipping mode. Locus then shape comes to the same as shape here.</summary>
+    private int ReadClipMode() => Math.Clamp(_reader.ReadEnum(["LOCUS", "SHAPE", "LOCUSTHENSHAPE"]), 0, 2);
 
     private CgmSizeMode ReadSizeMode()
     {
@@ -310,18 +319,26 @@ internal sealed partial class CgmPlayer
                 ClipChanged();
                 break;
             case 7:
+                _a.LineClipMode = ReadClipMode();
+                break;
             case 8:
-            case 9: // the clipping modes: what is drawn is clipped by shape
-                if (_reader.ReadEnum(["LOCUS", "SHAPE", "LOCUSTHENSHAPE"]) != 1)
+                _a.MarkerClipMode = ReadClipMode();
+                break;
+            case 9:
+                _a.EdgeClipMode = ReadClipMode();
+                break;
+            case 10:
+                CloseRegion();
+                break;
+            case 17: // PROTECTION REGION INDICATOR: 1 off, 2 clip, 3 shield
                 {
-                    NotApplied("clipping is by shape");
+                    int index = _reader.ReadIndex(), indicator = _reader.ReadInt();
+                    (int Index, int Indicator)[] others = [.. _a.Protection.Where(p => p.Index != index)];
+                    _a.Protection = indicator is 2 or 3 && others.Length < MaximumRegions ? [.. others, (index, indicator)] : others;
+                    ClipChanged();
+                    break;
                 }
 
-                break;
-            case 10: // NEW REGION: only inside figures and protection regions
-            case 17: // PROTECTION REGION INDICATOR
-                NotDrawn(element);
-                break;
             case 11: // SAVE PRIMITIVE CONTEXT
                 {
                     int name = _reader.ReadName();
@@ -346,7 +363,7 @@ internal sealed partial class CgmPlayer
 
                 break;
             case 18: // GENERALIZED TEXT PATH MODE
-                if (_reader.ReadEnum(["OFF", "NONTANGENTIAL", "AXISTANGENTIAL"]) != 0)
+                if (_reader.ReadEnum(["OFF", "NONAXIS", "AXIS"]) != 0)
                 {
                     NotApplied("text does not follow paths");
                 }
