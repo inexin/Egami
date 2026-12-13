@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
+using Egami.Drawing;
 using Egami.Fonts;
 using Egami.Pixels;
 
@@ -800,6 +801,51 @@ public class CgmStageBTests
         using Raster<Rgba8> raster = Render(text, out Metafile metafile);
         Assert.Equal(s_red, At(raster, 110, 110));
         Assert.All(metafile.Warnings, w => Assert.Equal("Metafile.CgmValueNotApplied", w.Id));
+    }
+
+    // The first and second segment's display priorities: both held back, or one of them.
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(5, 0)]
+    [InlineData(0, 5)]
+    public void ASegmentBegunInsideAnotherEndsItAndThePictureGoesOn(int first, int second)
+    {
+        // Segment 1 is never closed; the copy of it reads again up to where segment 2 begins.
+        byte[] binary = Binary(b =>
+        {
+            Solid(b, 255, 0, 0);
+            b.Signed(1, 16).Command(0, 6);
+            b.Signed(1, 16).I(first).Command(8, 6);
+            Square(b, 0, 0, 20);
+            b.Signed(2, 16).Command(0, 6);
+            b.Signed(2, 16).I(second).Command(8, 6);
+            Square(b, 50, 0, 20);
+            b.Command(0, 7);
+            Square(b, 100, 0, 20);
+            Copy(b, 1, 1, 0, 0, 1, 0, 100);
+            Square(b, 150, 0, 20);
+        });
+        byte[] text = Text(
+            $"{Red} begseg 1; segdisppri 1 {first}; rect 0 0 20 20; begseg 2; segdisppri 2 {second}; rect 50 0 70 20; endseg; " +
+            "rect 100 0 120 20; copyseg 1 1 0 0 1 0 100 no; rect 150 0 170 20;");
+        foreach (byte[] file in new[] { binary, text })
+        {
+            using Raster<Rgba8> raster = Render(file, out Metafile metafile);
+            Assert.Equal("Metafile.CgmValueNotApplied", Assert.Single(metafile.Warnings).Id);
+            foreach (int x in (int[])[10, 60, 110, 160])
+            {
+                Assert.Equal(s_red, At(raster, x, 10));
+            }
+
+            Assert.Equal(s_red, At(raster, 10, 110));
+            Assert.Equal(s_white, At(raster, 60, 110));
+
+            using Raster<Rgba8> target = Raster.Create<Rgba8>(200, 200);
+            using RasterCanvas<Rgba8> canvas = target.CreateCanvas();
+            int saves = canvas.SaveCount;
+            metafile.Draw(canvas);
+            Assert.Equal(saves, canvas.SaveCount);
+        }
     }
 
     // ---- Escapes and externals ----

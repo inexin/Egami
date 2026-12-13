@@ -53,6 +53,13 @@ internal sealed partial class CgmPlayer
 
     private void BeginSegment()
     {
+        // Segments do not nest. One still open ends here: hiding the canvas a second time would lose it.
+        if (_open is not null)
+        {
+            NotApplied("a segment begun inside another ends the one before");
+            EndSegment();
+        }
+
         // A segment with no identifier is still read as one: its contents must not be drawn where they only stand.
         int name = _reader.HasMore ? _reader.ReadName() : 0;
         Segment segment = new(_reader.Fork(), _a with { }, Modes) { Priority = _minimumPriority };
@@ -155,7 +162,8 @@ internal sealed partial class CgmPlayer
         ClipChanged();
         try
         {
-            while (_reader.MoveNext() && _reader.Element.Code is not (2 or 3 or 5 or 7))
+            // A segment also ends where the next begins, or where the picture or the file does.
+            while (_reader.MoveNext() && _reader.Element.Code is not (2 or 3 or 5 or 6 or 7))
             {
                 if (--_replayBudget < 0)
                 {
