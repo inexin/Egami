@@ -87,8 +87,8 @@
         <article data-uid="">
 <h1 id="editing-metadata-without-re-encoding">Editing metadata without re-encoding</h1>
 
-<p><code>Raster.EditMetadata</code> changes what a JPEG, PNG, APNG, WebP or GIF file says about itself and copies its pixels byte for byte,
-so nothing is lost to another round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
+<p><code>Raster.EditMetadata</code> changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG or Photoshop (PSD, PSB) file says about itself
+and copies its pixels byte for byte, so nothing is lost to another round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
 use the same <a href="metadata.html"><code>RasterMetadata</code></a> as <code>Raster.Load</code>.</p>
 <h2 id="reading">Reading</h2>
 <pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
@@ -223,6 +223,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <th>PNG, APNG</th>
 <th>WebP</th>
 <th>GIF</th>
+<th>TIFF, DNG</th>
+<th>PSD, PSB</th>
 </tr>
 </thead>
 <tbody>
@@ -232,9 +234,13 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>yes</td>
 <td>yes</td>
 <td>no</td>
+<td>yes</td>
+<td>yes</td>
 </tr>
 <tr>
 <td>XMP</td>
+<td>yes</td>
+<td>yes</td>
 <td>yes</td>
 <td>yes</td>
 <td>yes</td>
@@ -246,9 +252,13 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>as ImageMagick stores it</td>
 <td>no</td>
 <td>no</td>
+<td>yes</td>
+<td>yes</td>
 </tr>
 <tr>
 <td>ICC profile</td>
+<td>yes</td>
+<td>yes</td>
 <td>yes</td>
 <td>yes</td>
 <td>yes</td>
@@ -260,6 +270,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>any key</td>
 <td>no</td>
 <td>comments</td>
+<td>no</td>
+<td>no</td>
 </tr>
 <tr>
 <td>Resolution</td>
@@ -267,6 +279,8 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>yes</td>
 <td>in EXIF</td>
 <td>no</td>
+<td>yes</td>
+<td>yes</td>
 </tr>
 </tbody>
 </table>
@@ -289,6 +303,27 @@ and readers use it instead of a new ICC profile (<code>Metadata.IccOverridden</c
 <li>A simple WebP file that gains metadata gets the extended header (VP8X).</li>
 <li>A GIF87a file that gains an extension becomes GIF89a.</li>
 <li>A stream that cannot seek is read into memory first; JPEG needs no seeking.</li>
+</ul>
+<h2 id="tiff-and-dng">TIFF and DNG</h2>
+<ul>
+<li>Nothing moves. The changed image directory (IFD) and its new values go at the end of the file, and what the old ones held is
+zeroed unless something else in the file points at it. Strips, tiles, SubIFDs and maker notes keep their offsets.</li>
+<li>Editing a file again reuses the zeroed end of it, so the file does not grow with each edit. Zeros left in the middle stay;
+saving the raster again removes them.</li>
+<li>The page <code>Load</code> reads is edited: the first full-resolution page. Other pages keep their own metadata.</li>
+<li>IPTC goes in its own tag, and in the Photoshop block too when the file holds it there.</li>
+<li>Orientation and resolution say how the pixels are shown: removing the EXIF block leaves them.</li>
+<li>A DNG keeps IFD0 near the start of the file, where readers look for it, by moving what follows it (values and sub-IFDs)
+instead. Its raw image data, previews, maker note and private data stay where they are. Other camera RAW files are refused.</li>
+<li>A Cloud Optimized GeoTIFF is a plain TIFF after an edit (<code>Metadata.CloudOptimizedLayoutLost</code>); write it again to get the
+layout back.</li>
+<li>A classic TIFF stops at 4 GB; an edit that would pass it is refused with <code>InvalidOperationException</code>.</li>
+</ul>
+<h2 id="psd-and-psb">PSD and PSB</h2>
+<ul>
+<li>Only the image resources are rewritten. The header, color mode data, layers and image data are copied byte for byte.</li>
+<li>A Lab file, or a CMYK file with transparency, is read into another color model, and its own ICC profile is kept as it is
+(<code>Metadata.IccNotStored</code>).</li>
 </ul>
 <h2 id="what-to-watch-for">What to watch for</h2>
 <ul>
