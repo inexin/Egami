@@ -308,7 +308,17 @@ memory.Usage.LeakDetected += (sender, e) =&gt;
 </code></pre><h2 id="run-it">Run it</h2>
 <p><a href="https://github.com/inexin/Egami/tree/main/samples/MemoryAndThreading"><code>samples/MemoryAndThreading</code></a> is a console app that does what this guide shows on the bundled
 images: <code>dotnet run --project samples/MemoryAndThreading</code> writes its results to <code>./output</code>.</p>
+<h2 id="recipes">Recipes</h2>
+<p>Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.</p>
+<h3 id="preview-part-of-a-large-jpeg-xr-image">Preview part of a large JPEG XR image</h3>
+<pre><code class="lang-csharp">// The right half at a quarter of the size: only the tiles it touches are parsed, and only their DC and lowpass bands.
+RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
+Rect half = new(info.Width / 2, 0, info.Width - (info.Width / 2), info.Height);
+using Raster preview = Raster.Load(&quot;photo.jxr&quot;, options: new ReaderOptions { Region = half, MinimumSize = new Size(half.Width / 4, half.Height / 4) });
 
+// At full size, the highpass band can be left out: softer, and quicker to decode.
+using Raster soft = Raster.Load(&quot;photo.jxr&quot;, options: new JpegXrReaderOptions { Bands = JpegXrBands.NoHighpass });
+</code></pre>
 </article>
 
         <div class="contribution d-print-none">

@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class TexBitmapFont | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class TexBitmapFont | Egami ">
+      
+      <meta name="description" content="A TeX bitmap font, a PK or GF file: the characters&#39; pixels at one resolution.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_TexBitmapFont.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.TexBitmapFont%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.TexBitmapFont">
+
+
+
+  <h1 id="Egami_Fonts_TeX_TexBitmapFont" data-uid="Egami.Fonts.TeX.TexBitmapFont" class="text-break">
+Class TexBitmapFont  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.Pk.cs/#L6"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A TeX bitmap font, a <code>PK</code> or <code>GF</code> file: the characters' pixels at one resolution.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class TexBitmapFont</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">TexBitmapFont</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Fonts_TeX_TexBitmapFont_examples">Examples</h2>
+  <pre><code class="lang-csharp">// PK and GF files hold TeX's glyphs as black and white pictures, made by METAFONT for one resolution.
+TexBitmapFont font = TexBitmapFont.Load(pk);
+Console.WriteLine($"{font.Format} at {font.HorizontalDpi:0} dpi");
+if (font.TryGetGlyph(1, out TexBitmapGlyph? glyph))
+{
+    // Ink is 255. The mask's top left is at (-XOffset, -YOffset - 1) from the point on the baseline.
+    using Raster&lt;Gray8&gt;? mask = glyph.CreateMask();
+    Console.WriteLine($"{mask?.Width} x {mask?.Height}, then {glyph.EscapementX} pixels to the right");
+}</code></pre>
+
+
+  <h2 id="Egami_Fonts_TeX_TexBitmapFont_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+Loading checks what Knuth's GFtype and Rokicki's PKtype check, without drawing anything. A file they would stop at throws
+<a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a>; a fault they only report gives a <code>Font.BadGf</code> or <code>Font.BadPk</code> warning, or
+throws with <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a>. <a class="xref" href="Egami.Fonts.TeX.TexBitmapGlyph.html#Egami_Fonts_TeX_TexBitmapGlyph_CreateMask_Egami_EgamiContext_">CreateMask(EgamiContext?)</a> draws one character when it is
+wanted, so loading a font costs no more memory than its file.
+</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_CharacterCodes_" data-uid="Egami.Fonts.TeX.TexBitmapFont.CharacterCodes*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_CharacterCodes" data-uid="Egami.Fonts.TeX.TexBitmapFont.CharacterCodes">
+  CharacterCodes
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the codes the font has a character for, in ascending order.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;int&gt; CharacterCodes { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_Checksum_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Checksum*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_Checksum" data-uid="Egami.Fonts.TeX.TexBitmapFont.Checksum">
+  Checksum
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L69"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the check sum, which the font's TFM file should have too.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint Checksum { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_Comment_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Comment*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_Comment" data-uid="Egami.Fonts.TeX.TexBitmapFont.Comment">
+  Comment
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the comment the file begins with, usually what made it. The bytes are read as Latin-1.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string Comment { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_DesignSize_" data-uid="Egami.Fonts.TeX.TexBitmapFont.DesignSize*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_DesignSize" data-uid="Egami.Fonts.TeX.TexBitmapFont.DesignSize">
+  DesignSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the design size in TeX points.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord DesignSize { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_Format_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Format*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_Format" data-uid="Egami.Fonts.TeX.TexBitmapFont.Format">
+  Format
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L63"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the file format.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexBitmapFontFormat Format { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexBitmapFontFormat.html">TexBitmapFontFormat</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_HorizontalDpi_" data-uid="Egami.Fonts.TeX.TexBitmapFont.HorizontalDpi*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_HorizontalDpi" data-uid="Egami.Fonts.TeX.TexBitmapFont.HorizontalDpi">
+  HorizontalDpi
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the horizontal resolution in pixels per inch.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double HorizontalDpi { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_HorizontalPixelsPerPoint_" data-uid="Egami.Fonts.TeX.TexBitmapFont.HorizontalPixelsPerPoint*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_HorizontalPixelsPerPoint" data-uid="Egami.Fonts.TeX.TexBitmapFont.HorizontalPixelsPerPoint">
+  HorizontalPixelsPerPoint
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how many pixels wide one TeX point is.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double HorizontalPixelsPerPoint { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_Specials_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Specials*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_Specials" data-uid="Egami.Fonts.TeX.TexBitmapFont.Specials">
+  Specials
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the file's specials, in order.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;TexFontSpecial&gt; Specials { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Fonts.TeX.TexFontSpecial.html">TexFontSpecial</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_VerticalDpi_" data-uid="Egami.Fonts.TeX.TexBitmapFont.VerticalDpi*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_VerticalDpi" data-uid="Egami.Fonts.TeX.TexBitmapFont.VerticalDpi">
+  VerticalDpi
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the vertical resolution in pixels per inch.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double VerticalDpi { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_VerticalPixelsPerPoint_" data-uid="Egami.Fonts.TeX.TexBitmapFont.VerticalPixelsPerPoint*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_VerticalPixelsPerPoint" data-uid="Egami.Fonts.TeX.TexBitmapFont.VerticalPixelsPerPoint">
+  VerticalPixelsPerPoint
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how many pixels high one TeX point is.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double VerticalPixelsPerPoint { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_Load_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)">
+  Load(Stream, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a PK or GF file from a stream, reading it to its end.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexBitmapFont Load(Stream stream, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The stream; it is not closed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexBitmapFont.html">TexBitmapFont</a></dt>
+    <dd><p>The font.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexBitmapFont_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// PK and GF files hold TeX's glyphs as black and white pictures, made by METAFONT for one resolution.
+TexBitmapFont font = TexBitmapFont.Load(pk);
+Console.WriteLine($"{font.Format} at {font.HorizontalDpi:0} dpi");
+if (font.TryGetGlyph(1, out TexBitmapGlyph? glyph))
+{
+    // Ink is 255. The mask's top left is at (-XOffset, -YOffset - 1) from the point on the baseline.
+    using Raster&lt;Gray8&gt;? mask = glyph.CreateMask();
+    Console.WriteLine($"{mask?.Width} x {mask?.Height}, then {glyph.EscapementX} pixels to the right");
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a PK or GF file, its structure is broken, or it is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_Load_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.TexBitmapFont.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)">
+  Load(ReadOnlySpan&lt;byte&gt;, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L103"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a PK or GF file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexBitmapFont Load(ReadOnlySpan&lt;byte&gt; data, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The file. The data is copied.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexBitmapFont.html">TexBitmapFont</a></dt>
+    <dd><p>The font.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexBitmapFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// PK and GF files hold TeX's glyphs as black and white pictures, made by METAFONT for one resolution.
+TexBitmapFont font = TexBitmapFont.Load(pk);
+Console.WriteLine($"{font.Format} at {font.HorizontalDpi:0} dpi");
+if (font.TryGetGlyph(1, out TexBitmapGlyph? glyph))
+{
+    // Ink is 255. The mask's top left is at (-XOffset, -YOffset - 1) from the point on the baseline.
+    using Raster&lt;Gray8&gt;? mask = glyph.CreateMask();
+    Console.WriteLine($"{mask?.Width} x {mask?.Height}, then {glyph.EscapementX} pixels to the right");
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a PK or GF file, its structure is broken, or it is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexBitmapFont_TryGetGlyph_" data-uid="Egami.Fonts.TeX.TexBitmapFont.TryGetGlyph*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexBitmapFont_TryGetGlyph_System_Int32_Egami_Fonts_TeX_TexBitmapGlyph__" data-uid="Egami.Fonts.TeX.TexBitmapFont.TryGetGlyph(System.Int32,Egami.Fonts.TeX.TexBitmapGlyph@)">
+  TryGetGlyph(int, out TexBitmapGlyph?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.cs/#L132"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a character.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryGetGlyph(int code, out TexBitmapGlyph? glyph)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>code</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The character code.</p>
+</dd>
+    <dt><code>glyph</code> <a class="xref" href="Egami.Fonts.TeX.TexBitmapGlyph.html">TexBitmapGlyph</a></dt>
+    <dd><p>The character.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> when the font has a character for the code.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexBitmapFont.Pk.cs/#L6" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

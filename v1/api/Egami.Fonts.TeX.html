@@ -95,6 +95,16 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.TexBitmapFont.html">TexBitmapFont</a></dt>
+      <dd><p>A TeX bitmap font, a <code>PK</code> or <code>GF</code> file: the characters' pixels at one resolution.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.TexBitmapGlyph.html">TexBitmapGlyph</a></dt>
+      <dd><p>One character of a <a class="xref" href="Egami.Fonts.TeX.TexBitmapFont.html">TexBitmapFont</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a></dt>
       <dd><p>The metrics of a TeX font, read from a TFM file: sizes, ligatures, kerns and parameters. Immutable.</p>
 </dd>
@@ -114,9 +124,29 @@ Classes
       <dd><p>A run of characters after the font's ligatures and kerns.</p>
 </dd>
     </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a></dt>
+      <dd><p>A TeX virtual font (a <code>VF</code> file): for each character, DVI commands that draw it from the characters of other fonts.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.VirtualFontReference.html">VirtualFontReference</a></dt>
+      <dd><p>A font a <a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a> takes its characters from, as its file declares it.</p>
+</dd>
+    </dl>
     <h3 id="structs">
 Structs
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.DviCommand.html">DviCommand</a></dt>
+      <dd><p>One command of a DVI file, as <a class="xref" href="Egami.Fonts.TeX.DviCommandReader.html">DviCommandReader</a> read it, over the file's own bytes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.DviCommandReader.html">DviCommandReader</a></dt>
+      <dd><p>Reads the commands of a DVI file, TeX's &quot;device independent&quot; output, one after another, without allocating.</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.TeX.TexCharacterMetrics.html">TexCharacterMetrics</a></dt>
       <dd><p>One character of a TeX font. All sizes are in units of the design size.</p>
@@ -133,13 +163,33 @@ Structs
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.TexFontSpecial.html">TexFontSpecial</a></dt>
+      <dd><p>A note METAFONT, or another program, left in a bitmap font: a <code>special</code> or a <code>numspecial</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.TeX.TexShapedCharacter.html">TexShapedCharacter</a></dt>
       <dd><p>One character <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_Shape_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexBoundaries_">Shape(ReadOnlySpan&lt;byte&gt;, TexBoundaries)</a> produced.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.VirtualCharacter.html">VirtualCharacter</a></dt>
+      <dd><p>One character of a <a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a>.</p>
 </dd>
     </dl>
     <h3 id="enums">
 Enums
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.DviCommandKind.html">DviCommandKind</a></dt>
+      <dd><p>What a DVI command does. The commands that differ only in the size of an operand share a kind.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.TeX.TexBitmapFontFormat.html">TexBitmapFontFormat</a></dt>
+      <dd><p>The file format of a <a class="xref" href="Egami.Fonts.TeX.TexBitmapFont.html">TexBitmapFont</a>.</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.TeX.TexBoundaries.html">TexBoundaries</a></dt>
       <dd><p>Which of the invisible boundary characters <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_Shape_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexBoundaries_">Shape(ReadOnlySpan&lt;byte&gt;, TexBoundaries)</a> puts around the text.</p>

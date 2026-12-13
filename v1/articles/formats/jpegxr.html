@@ -90,8 +90,8 @@
 <p>Egami reads JPEG XR (ITU-T T.832, also called HD Photo), written from the 2019 edition of T.832 and Microsoft's jxrlib.
 <code>JpegXrFormat.Info</code> is registered in <code>EgamiContext.Default</code>; JPEG XR is never written. The pixels are the ones jxrlib's
 <code>JxrDecApp</code> decodes, byte for byte.</p>
-<p>Every pixel format of T.832 is read, in spatial and frequency order, as is HD Photo 1.0 from before the standard. Tile
-threads and SIMD come later.</p>
+<p>Every pixel format of T.832 is read, in spatial and frequency order, as is HD Photo 1.0 from before the standard. A region,
+a quarter or sixteenth size and a decode without the finer bands read only what they need.</p>
 <h2 id="reading-files">Reading files</h2>
 <p>JXR, WDP and HDP files are recognized by their TIFF-like header, and JPX files that hold JPEG XR (ITU-T T.834) by their
 <code>jxrc</code> brand, so <code>Raster.Load</code>, <code>Raster.Probe</code> and <code>RasterDecoder</code> read them with no setup. <code>Probe</code> reads the headers only.</p>
@@ -100,7 +100,34 @@ using Raster photo = Raster.Load(&quot;photo.jxr&quot;);
 
 // Probe reads the headers only.
 RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
-</code></pre><h2 id="what-it-loads-as">What it loads as</h2>
+</code></pre><h2 id="regions-reduced-sizes-and-previews">Regions, reduced sizes and previews</h2>
+<p><code>ReaderOptions.Region</code> decodes a rectangle and <code>ReaderOptions.MinimumSize</code> a smaller image, in <code>Load</code>, <code>Probe</code> and
+<code>RasterDecoder</code> alike. JPEG XR codes each picture as three resolutions, so both save real work:</p>
+<ul>
+<li><strong>Reduced sizes.</strong> 1/4 is made from the DC and lowpass bands and 1/16 from the DC band alone, as jxrlib's thumbnails are.
+The size is the stored size divided and rounded up. <code>MinimumSize</code> picks the smallest of 1, 1/4 and 1/16 that covers it and
+averages further by a whole factor.</li>
+<li><strong>Regions.</strong> Only the tile columns the region touches are parsed, from the top of the tile row that holds its first
+macroblock, plus the two macroblocks around it that the overlap filters and chroma interpolation reach. A file of one tile
+is parsed from the top down to the region. The pixels are those of the whole decode, cut out.</li>
+<li><strong>Bands.</strong> <code>JpegXrReaderOptions.Bands</code> set to <code>NoFlexbits</code>, <code>NoHighpass</code> or <code>DcOnly</code> keeps the full size and leaves the
+finer bands out. In frequency order their packets are never read.</li>
+</ul>
+<pre><code class="lang-csharp">// The right half at a quarter of the size: only the tiles it touches are parsed, and only their DC and lowpass bands.
+RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
+Rect half = new(info.Width / 2, 0, info.Width - (info.Width / 2), info.Height);
+using Raster preview = Raster.Load(&quot;photo.jxr&quot;, options: new ReaderOptions { Region = half, MinimumSize = new Size(half.Width / 4, half.Height / 4) });
+
+// At full size, the highpass band can be left out: softer, and quicker to decode.
+using Raster soft = Raster.Load(&quot;photo.jxr&quot;, options: new JpegXrReaderOptions { Bands = JpegXrBands.NoHighpass });
+</code></pre>
+<p>A scaled decode interpolates 4:2:0 and 4:2:2 chroma within a macroblock, as jxrlib's thumbnails do.</p>
+<h2 id="threads">Threads</h2>
+<p>With <code>EgamiContext.MaxParallelism</code> above 1, an image of 256 x 256 pixels or more is parsed a few macroblock rows ahead on
+pool threads while the calling thread transforms and converts, and the tile columns of a tiled file are parsed side by side.
+The pixels do not depend on the number of threads. HD Photo 1.0 streams decode on one thread. The transforms, the overlap
+filter and the color conversion use the processor's vector instructions where it has them.</p>
+<h2 id="what-it-loads-as">What it loads as</h2>
 <table>
 <thead>
 <tr>
@@ -177,9 +204,12 @@ RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
 </table>
 <p>Fixed point, half, float and RGBE images are scRGB: linear light with sRGB's primaries, and values that may go beyond 0 and 1.
 Their <code>RasterMetadata.ColorSpace</code> is <code>ColorSpaceHint.Linear</code>.</p>
+<p>The container's color description tag (<code>PTM_COLOR_INFO</code>) becomes <code>RasterMetadata.CodePoints</code> when there is no ICC profile.
+It says what the pixels mean and changes none of them.</p>
 <p>Premultiplied alpha loads straight. Alpha is read whether it is interleaved in the image's codestream or in a codestream of its
 own. CMYK and n-channel images drop their alpha, which no CMYK pixel holds. YCC images are converted to RGB with the BT.601
-matrix at full range.</p>
+matrix at full range, whatever matrix the color description names. A file whose YCC samples are JPEG XR's own reversible
+transform under a YCC pixel format, as some conformance files are, looks wrong that way; <code>Raw</code> returns its samples.</p>
 <h3 id="stored-channels">Stored channels</h3>
 <p><code>JpegXrReaderOptions.Components</code> set to <code>JpegXrComponents.Raw</code> returns the channels as the file stores them: Y, Cb and Cr of a
 YCC image as R, G and B, premultiplied color still premultiplied, and four channels as <code>Cmyk8</code> or <code>Cmyk16</code>. An image of more
@@ -193,6 +223,13 @@ resolution are read, and the container's rotation is reported as the orientation
 file, the ICC profile, XMP and resolution are read.</p>
 <p>A codestream that ends early fails a strict read; a lenient one keeps the macroblocks decoded and adds the <code>JpegXr.Truncated</code>
 warning.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><code>JpegXrFormat</code> reads and does not write.</li>
+<li>Of a file holding several images, the first is read.</li>
+<li><code>SampleImage.Load</code> reads the whole image, whatever <code>Region</code> and <code>MinimumSize</code> say.</li>
+<li>Reduced sizes are made as jxrlib makes its thumbnails; T.832 does not say how.</li>
+</ul>
 <h2 id="what-is-decoded">What is decoded</h2>
 <table>
 <thead>

@@ -6321,6 +6321,90 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.DviCommand.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.DviCommand.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.DviCommand",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.DviCommand.yml\" sourcestartlinenumber=\"1\">One command of a DVI file, as <xref href=\"Egami.Fonts.TeX.DviCommandReader\" data-throw-if-not-resolved=\"false\"></xref> read it, over the file's own bytes.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.DviCommandKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.DviCommandKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.DviCommandKind",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.DviCommandKind.yml\" sourcestartlinenumber=\"1\">What a DVI command does. The commands that differ only in the size of an operand share a kind.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.DviCommandReader.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.DviCommandReader.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.DviCommandReader",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.DviCommandReader.yml\" sourcestartlinenumber=\"1\">Reads the commands of a DVI file, TeX's &quot;device independent&quot; output, one after another, without allocating.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexBitmapFont.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexBitmapFont.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexBitmapFont",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexBitmapFont.yml\" sourcestartlinenumber=\"1\">A TeX bitmap font, a <code>PK</code> or <code>GF</code> file: the characters' pixels at one resolution.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexBitmapFontFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexBitmapFontFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexBitmapFontFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexBitmapFontFormat.yml\" sourcestartlinenumber=\"1\">The file format of a <xref href=\"Egami.Fonts.TeX.TexBitmapFont\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexBitmapGlyph.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexBitmapGlyph.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexBitmapGlyph",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexBitmapGlyph.yml\" sourcestartlinenumber=\"1\">One character of a <xref href=\"Egami.Fonts.TeX.TexBitmapFont\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.TeX.TexBoundaries.yml",
       "output": {
         ".html": {
@@ -6391,6 +6475,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontSpecial.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontSpecial.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontSpecial",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontSpecial.yml\" sourcestartlinenumber=\"1\">A note METAFONT, or another program, left in a bitmap font: a <code>special</code> or a <code>numspecial</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.TeX.TexFontType.yml",
       "output": {
         ".html": {
@@ -6458,6 +6556,48 @@
       "IsMRef": true,
       "Title": "Egami.Fonts.TeX.TexShapedRun",
       "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexShapedRun.yml\" sourcestartlinenumber=\"1\">A run of characters after the font's ligatures and kerns.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.VirtualCharacter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.VirtualCharacter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.VirtualCharacter",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.VirtualCharacter.yml\" sourcestartlinenumber=\"1\">One character of a <xref href=\"Egami.Fonts.TeX.VirtualFont\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.VirtualFont.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.VirtualFont.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.VirtualFont",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.VirtualFont.yml\" sourcestartlinenumber=\"1\">A TeX virtual font (a <code>VF</code> file): for each character, DVI commands that draw it from the characters of other fonts.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.VirtualFontReference.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.VirtualFontReference.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.VirtualFontReference",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.VirtualFontReference.yml\" sourcestartlinenumber=\"1\">A font a <xref href=\"Egami.Fonts.TeX.VirtualFont\" data-throw-if-not-resolved=\"false\"></xref> takes its characters from, as its file declares it.</p>\n"
     },
     {
       "type": "ManagedReference",

@@ -848,6 +848,68 @@ foreach (TexShapedCharacter shaped in run.Characters)
 </code></pre>
 <p>Loading checks what Knuth's TFtoPL checks. A damaged field is repaired as TFtoPL repairs it, with a <code>Font.BadTfm</code> warning, or
 throws with <code>FontLoadOptions.Strict</code>. A file whose sizes do not add up, or whose ligatures never end, is refused either way.</p>
+<h2 id="tex-dvi-files">TeX DVI files</h2>
+<p><code>DviCommandReader</code> reads the commands of a DVI file, TeX's output, one at a time and without allocating. Each <code>DviCommand</code>
+has a <code>DviCommandKind</code> and the operands that kind has: a character or font number, a distance, a rule's sides, a special's
+bytes, a font definition, or a field of the preamble and postamble. The reader does not follow the position on the page and
+draws nothing. Opcodes 250 to 255, which DVI leaves undefined and some engines use, come back as <code>Undefined</code>.</p>
+<pre><code class="lang-csharp">// The commands of a DVI file, one by one. The reader keeps no page state.
+int pages = 0;
+var specials = new List&lt;string&gt;();
+var reader = new DviCommandReader(dvi);
+while (reader.TryRead(out DviCommand command))
+{
+    switch (command.Kind)
+    {
+        case DviCommandKind.BeginPage:
+            pages++;
+            Console.WriteLine($&quot;page {command.GetCount(0)}&quot;);
+            break;
+        case DviCommandKind.FontDefinition:
+            string name = System.Text.Encoding.ASCII.GetString(command.Data);
+            Console.WriteLine($&quot;font {command.Value} is {name}&quot;);
+            break;
+        case DviCommandKind.Special:
+            specials.Add(System.Text.Encoding.UTF8.GetString(command.Data));
+            break;
+    }
+}
+</code></pre><h2 id="tex-virtual-and-bitmap-fonts">TeX virtual and bitmap fonts</h2>
+<p><code>VirtualFont</code> reads a VF file. Its <code>Fonts</code> are the fonts it is made from, each a <code>VirtualFontReference</code> (number, name, scale,
+check sum); each character is a <code>VirtualCharacter</code> with its width and its packet, a short run of DVI commands for
+<code>DviCommandReader</code>. Give <code>Load</code> the font's <code>TexFontMetrics</code>, and a callback for the local fonts' metrics, and it checks the
+file as Knuth's VFtoVP does: a damaged part is repaired with a <code>Font.BadVf</code> warning, or throws with <code>Strict</code>.</p>
+<pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($&quot;font {local.Number} is {local.Name}, scaled {local.Scale}&quot;);
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($&quot;{command.Kind} {command.Value}&quot;);
+    }
+}
+</code></pre>
+<p><code>TexBitmapFont</code> reads the glyph pictures METAFONT makes, in a PK or a GF file; <code>Format</code> is the <code>TexBitmapFontFormat</code> it found.
+<code>TryGetGlyph</code> gives a <code>TexBitmapGlyph</code>: its TFM width, its escapement in pixels, its offsets from the reference point and
+<code>CreateMask</code>, a <code>Raster&lt;Gray8&gt;</code> of the ink, or null for a blank glyph. A file's <code>\special</code> strings and numbers are its
+<code>Specials</code>, each a <code>TexFontSpecial</code>. <code>CreateMask</code> keeps to the context's <code>SafetyLimits</code>, so a hostile size is refused.</p>
+<pre><code class="lang-csharp">// PK and GF files hold TeX's glyphs as black and white pictures, made by METAFONT for one resolution.
+TexBitmapFont font = TexBitmapFont.Load(pk);
+Console.WriteLine($&quot;{font.Format} at {font.HorizontalDpi:0} dpi&quot;);
+if (font.TryGetGlyph(1, out TexBitmapGlyph? glyph))
+{
+    // Ink is 255. The mask's top left is at (-XOffset, -YOffset - 1) from the point on the baseline.
+    using Raster&lt;Gray8&gt;? mask = glyph.CreateMask();
+    Console.WriteLine($&quot;{mask?.Width} x {mask?.Height}, then {glyph.EscapementX} pixels to the right&quot;);
+}
+</code></pre>
+<p>The readers draw one glyph at a time; setting a DVI page with them is left to the caller.</p>
 <h2 id="recipes">Recipes</h2>
 <p>Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.</p>
 <h3 id="a-label-along-a-curve">A label along a curve</h3>

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class VirtualFontReference | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class VirtualFontReference | Egami ">
+      
+      <meta name="description" content="A font a  takes its characters from, as its file declares it.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_VirtualFontReference.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.VirtualFontReference%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.VirtualFontReference">
+
+
+
+  <h1 id="Egami_Fonts_TeX_VirtualFontReference" data-uid="Egami.Fonts.TeX.VirtualFontReference" class="text-break">
+Class VirtualFontReference  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A font a <a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a> takes its characters from, as its file declares it.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record VirtualFontReference : IEquatable&lt;VirtualFontReference&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">VirtualFontReference</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Egami.Fonts.TeX.VirtualFontReference.html">VirtualFontReference</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Fonts_TeX_VirtualFontReference_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference__ctor_" data-uid="Egami.Fonts.TeX.VirtualFontReference.#ctor*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference__ctor_System_Int32_System_UInt32_Egami_Fonts_TeX_TexFixWord_Egami_Fonts_TeX_TexFixWord_System_String_System_String_" data-uid="Egami.Fonts.TeX.VirtualFontReference.#ctor(System.Int32,System.UInt32,Egami.Fonts.TeX.TexFixWord,Egami.Fonts.TeX.TexFixWord,System.String,System.String)">
+  VirtualFontReference(int, uint, TexFixWord, TexFixWord, string, string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>A font a <a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a> takes its characters from, as its file declares it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public VirtualFontReference(int Number, uint Checksum, TexFixWord Scale, TexFixWord DesignSize, string Area, string Name)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Number</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number the character packets choose the font by.</p>
+</dd>
+    <dt><code>Checksum</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd><p>The check sum its TFM file should have, or zero.</p>
+</dd>
+    <dt><code>Scale</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The size to use it at, relative to the virtual font's design size.</p>
+</dd>
+    <dt><code>DesignSize</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>Its design size in TeX points.</p>
+</dd>
+    <dt><code>Area</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Its directory, usually empty. The bytes are read as Latin-1.</p>
+</dd>
+    <dt><code>Name</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>Its name, without an extension. The bytes are read as Latin-1.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_VirtualFontReference__ctor_System_Int32_System_UInt32_Egami_Fonts_TeX_TexFixWord_Egami_Fonts_TeX_TexFixWord_System_String_System_String__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference_Area_" data-uid="Egami.Fonts.TeX.VirtualFontReference.Area*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference_Area" data-uid="Egami.Fonts.TeX.VirtualFontReference.Area">
+  Area
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Its directory, usually empty. The bytes are read as Latin-1.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string Area { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference_Checksum_" data-uid="Egami.Fonts.TeX.VirtualFontReference.Checksum*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference_Checksum" data-uid="Egami.Fonts.TeX.VirtualFontReference.Checksum">
+  Checksum
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The check sum its TFM file should have, or zero.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint Checksum { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference_DesignSize_" data-uid="Egami.Fonts.TeX.VirtualFontReference.DesignSize*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference_DesignSize" data-uid="Egami.Fonts.TeX.VirtualFontReference.DesignSize">
+  DesignSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Its design size in TeX points.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord DesignSize { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference_Name_" data-uid="Egami.Fonts.TeX.VirtualFontReference.Name*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference_Name" data-uid="Egami.Fonts.TeX.VirtualFontReference.Name">
+  Name
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Its name, without an extension. The bytes are read as Latin-1.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string Name { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference_Number_" data-uid="Egami.Fonts.TeX.VirtualFontReference.Number*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference_Number" data-uid="Egami.Fonts.TeX.VirtualFontReference.Number">
+  Number
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The number the character packets choose the font by.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Number { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFontReference_Scale_" data-uid="Egami.Fonts.TeX.VirtualFontReference.Scale*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFontReference_Scale" data-uid="Egami.Fonts.TeX.VirtualFontReference.Scale">
+  Scale
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The size to use it at, relative to the virtual font's design size.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord Scale { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFontTypes.cs/#L13" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

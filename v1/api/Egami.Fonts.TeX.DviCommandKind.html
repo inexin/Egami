@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Enum DviCommandKind | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Enum DviCommandKind | Egami ">
+      
+      <meta name="description" content="What a DVI command does. The commands that differ only in the size of an operand share a kind.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_DviCommandKind.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.DviCommandKind%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.DviCommandKind">
+
+
+
+
+  <h1 id="Egami_Fonts_TeX_DviCommandKind" data-uid="Egami.Fonts.TeX.DviCommandKind" class="text-break">
+Enum DviCommandKind  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/DviCommand.cs/#L9"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>What a DVI command does. The commands that differ only in the size of an operand share a kind.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public enum DviCommandKind</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+  <h2 id="fields">Fields
+</h2>
+  <dl class="parameters">
+    <dt id="Egami_Fonts_TeX_DviCommandKind_BeginPage"><code>BeginPage = 6</code></dt>
+  
+  <dd><p><code>bop</code>: the beginning of a page.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Down"><code>Down = 13</code></dt>
+  
+  <dd><p><code>down1</code> to <code>down4</code>: move down.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_EndPage"><code>EndPage = 7</code></dt>
+  
+  <dd><p><code>eop</code>: the end of a page.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_FontDefinition"><code>FontDefinition = 18</code></dt>
+  
+  <dd><p><code>fnt_def1</code> to <code>fnt_def4</code>: define a font.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_MoveW"><code>MoveW = 11</code></dt>
+  
+  <dd><p><code>w0</code> to <code>w4</code>: move right by the spacing w, which all but <code>w0</code> set first.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_MoveX"><code>MoveX = 12</code></dt>
+  
+  <dd><p><code>x0</code> to <code>x4</code>: move right by the spacing x, which all but <code>x0</code> set first.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_MoveY"><code>MoveY = 14</code></dt>
+  
+  <dd><p><code>y0</code> to <code>y4</code>: move down by the spacing y, which all but <code>y0</code> set first.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_MoveZ"><code>MoveZ = 15</code></dt>
+  
+  <dd><p><code>z0</code> to <code>z4</code>: move down by the spacing z, which all but <code>z0</code> set first.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Nop"><code>Nop = 5</code></dt>
+  
+  <dd><p><code>nop</code>: nothing.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Pop"><code>Pop = 9</code></dt>
+  
+  <dd><p><code>pop</code>: restore them.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_PostPostamble"><code>PostPostamble = 21</code></dt>
+  
+  <dd><p><code>post_post</code> and the bytes of value 223 after it: the end of the file.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Postamble"><code>Postamble = 20</code></dt>
+  
+  <dd><p><code>post</code>: the beginning of the postamble.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Preamble"><code>Preamble = 19</code></dt>
+  
+  <dd><p><code>pre</code>: the preamble.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Push"><code>Push = 8</code></dt>
+  
+  <dd><p><code>push</code>: save the position and the spacings.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_PutCharacter"><code>PutCharacter = 2</code></dt>
+  
+  <dd><p><code>put1</code> to <code>put4</code>: typeset a character without moving.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_PutRule"><code>PutRule = 4</code></dt>
+  
+  <dd><p><code>put_rule</code>: typeset a black rectangle without moving.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Right"><code>Right = 10</code></dt>
+  
+  <dd><p><code>right1</code> to <code>right4</code>: move right.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_SelectFont"><code>SelectFont = 16</code></dt>
+  
+  <dd><p><code>fnt_num</code> and <code>fnt1</code> to <code>fnt4</code>: choose the current font.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_SetCharacter"><code>SetCharacter = 1</code></dt>
+  
+  <dd><p><code>set_char</code> and <code>set1</code> to <code>set4</code>: typeset a character and move right by its width.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_SetRule"><code>SetRule = 3</code></dt>
+  
+  <dd><p><code>set_rule</code>: typeset a black rectangle and move right by its width.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Special"><code>Special = 17</code></dt>
+  
+  <dd><p><code>xxx1</code> to <code>xxx4</code>: a <code>\special</code>.</p>
+</dd>
+    <dt id="Egami_Fonts_TeX_DviCommandKind_Undefined"><code>Undefined = 0</code></dt>
+  
+  <dd><p>An opcode DVI does not define (250 to 255). Its operands, if it has any, are not known.</p>
+</dd>
+  </dl>
+
+  <h2 id="Egami_Fonts_TeX_DviCommandKind_examples">Examples</h2>
+  <pre><code class="lang-csharp">// The commands of a DVI file, one by one. The reader keeps no page state.
+int pages = 0;
+var specials = new List&lt;string&gt;();
+var reader = new DviCommandReader(dvi);
+while (reader.TryRead(out DviCommand command))
+{
+    switch (command.Kind)
+    {
+        case DviCommandKind.BeginPage:
+            pages++;
+            Console.WriteLine($"page {command.GetCount(0)}");
+            break;
+        case DviCommandKind.FontDefinition:
+            string name = System.Text.Encoding.ASCII.GetString(command.Data);
+            Console.WriteLine($"font {command.Value} is {name}");
+            break;
+        case DviCommandKind.Special:
+            specials.Add(System.Text.Encoding.UTF8.GetString(command.Data));
+            break;
+    }
+}</code></pre>
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/DviCommand.cs/#L9" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

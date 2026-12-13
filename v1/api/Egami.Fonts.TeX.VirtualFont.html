@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class VirtualFont | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class VirtualFont | Egami ">
+      
+      <meta name="description" content="A TeX virtual font (a VF file): for each character, DVI commands that draw it from the characters of other fonts.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_VirtualFont.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.VirtualFont%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.VirtualFont">
+
+
+
+  <h1 id="Egami_Fonts_TeX_VirtualFont" data-uid="Egami.Fonts.TeX.VirtualFont" class="text-break">
+Class VirtualFont  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualPropertyList.cs/#L7"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A TeX virtual font (a <code>VF</code> file): for each character, DVI commands that draw it from the characters of other fonts.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class VirtualFont</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">VirtualFont</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Fonts_TeX_VirtualFont_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+  <h2 id="Egami_Fonts_TeX_VirtualFont_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+A virtual font comes with a TFM file of the same name, which TeX reads; the VF file is for the program that draws the
+page. Loading checks what Knuth's VFtoVP checks. A damaged part is repaired as VFtoVP repairs it, with a
+<code>Font.BadVf</code> warning, or throws with <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a>.
+</p>
+<p>
+Some checks need other files: pass the font's <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a>, and a way to load those of the fonts it takes
+characters from, to have them made.
+</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_CharacterCodes_" data-uid="Egami.Fonts.TeX.VirtualFont.CharacterCodes*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_CharacterCodes" data-uid="Egami.Fonts.TeX.VirtualFont.CharacterCodes">
+  CharacterCodes
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L206"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the codes that have a packet, in ascending order.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;int&gt; CharacterCodes { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Checksum_" data-uid="Egami.Fonts.TeX.VirtualFont.Checksum*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Checksum" data-uid="Egami.Fonts.TeX.VirtualFont.Checksum">
+  Checksum
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L197"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the check sum, which the font's TFM file should have too.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint Checksum { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Comment_" data-uid="Egami.Fonts.TeX.VirtualFont.Comment*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Comment" data-uid="Egami.Fonts.TeX.VirtualFont.Comment">
+  Comment
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L194"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the comment the file begins with, usually what made it. The bytes are read as Latin-1.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string Comment { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_DesignSize_" data-uid="Egami.Fonts.TeX.VirtualFont.DesignSize*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_DesignSize" data-uid="Egami.Fonts.TeX.VirtualFont.DesignSize">
+  DesignSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L200"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the design size in TeX points.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord DesignSize { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Fonts_" data-uid="Egami.Fonts.TeX.VirtualFont.Fonts*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Fonts" data-uid="Egami.Fonts.TeX.VirtualFont.Fonts">
+  Fonts
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L203"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the fonts the packets use, in the order the file declares them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;VirtualFontReference&gt; Fonts { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Fonts.TeX.VirtualFontReference.html">VirtualFontReference</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Load_" data-uid="Egami.Fonts.TeX.VirtualFont.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.VirtualFont.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)">
+  Load(Stream, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L286"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a VF file from a stream, reading it to its end.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static VirtualFont Load(Stream stream, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The stream; it is not closed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a></dt>
+    <dd><p>The virtual font.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_VirtualFont_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a VF file, its structure is broken, or it is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Load_" data-uid="Egami.Fonts.TeX.VirtualFont.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.VirtualFont.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)">
+  Load(ReadOnlySpan&lt;byte&gt;, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L219"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a VF file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static VirtualFont Load(ReadOnlySpan&lt;byte&gt; data, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The file. The data is copied.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a></dt>
+    <dd><p>The virtual font.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_VirtualFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a VF file, its structure is broken, or it is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Load_" data-uid="Egami.Fonts.TeX.VirtualFont.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexFontMetrics_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.VirtualFont.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.TeX.TexFontMetrics,Egami.Fonts.FontLoadOptions)">
+  Load(ReadOnlySpan&lt;byte&gt;, TexFontMetrics, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L239"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a VF file and checks it against its TFM file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static VirtualFont Load(ReadOnlySpan&lt;byte&gt; data, TexFontMetrics metrics, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The file. The data is copied.</p>
+</dd>
+    <dt><code>metrics</code> <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a></dt>
+    <dd><p>The TFM file of the same font: every packet's character must be in it.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a></dt>
+    <dd><p>The virtual font.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_VirtualFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexFontMetrics_Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a VF file, its structure is broken, a packet's character is not in <code class="paramref">metrics</code>, or the
+file is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_Load_" data-uid="Egami.Fonts.TeX.VirtualFont.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexFontMetrics_System_Func_Egami_Fonts_TeX_VirtualFontReference_Egami_Fonts_TeX_TexFontMetrics__Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.VirtualFont.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.TeX.TexFontMetrics,System.Func{Egami.Fonts.TeX.VirtualFontReference,Egami.Fonts.TeX.TexFontMetrics},Egami.Fonts.FontLoadOptions)">
+  Load(ReadOnlySpan&lt;byte&gt;, TexFontMetrics, Func&lt;VirtualFontReference, TexFontMetrics?&gt;, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L265"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a VF file and checks it against its TFM file and those of the fonts it uses.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static VirtualFont Load(ReadOnlySpan&lt;byte&gt; data, TexFontMetrics metrics, Func&lt;VirtualFontReference, TexFontMetrics?&gt; localFonts, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The file. The data is copied.</p>
+</dd>
+    <dt><code>metrics</code> <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a></dt>
+    <dd><p>The TFM file of the same font: every packet's character must be in it.</p>
+</dd>
+    <dt><code>localFonts</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;<a class="xref" href="Egami.Fonts.TeX.VirtualFontReference.html">VirtualFontReference</a>, <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a>&gt;</dt>
+    <dd><p>Loads the TFM file of a font the packets use, and is called once for each. A character that font lacks is taken out of
+the packets, and its check sum and design size replace those the VF file declares. A font for which it returns
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> is not checked.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.VirtualFont.html">VirtualFont</a></dt>
+    <dd><p>The virtual font.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_VirtualFont_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexFontMetrics_System_Func_Egami_Fonts_TeX_VirtualFontReference_Egami_Fonts_TeX_TexFontMetrics__Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+VirtualFont font = VirtualFont.Load(vf);
+foreach (VirtualFontReference local in font.Fonts)
+{
+    Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+}
+
+if (font.TryGetCharacter('f', out VirtualCharacter f))
+{
+    var reader = new DviCommandReader(f.Packet.Span);
+    while (reader.TryRead(out DviCommand command))
+    {
+        Console.WriteLine($"{command.Kind} {command.Value}");
+    }
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a VF file, its structure is broken, a packet's character is not in <code class="paramref">metrics</code>, or the
+file is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_VirtualFont_TryGetCharacter_" data-uid="Egami.Fonts.TeX.VirtualFont.TryGetCharacter*"></a>
+
+  <h3 id="Egami_Fonts_TeX_VirtualFont_TryGetCharacter_System_Int32_Egami_Fonts_TeX_VirtualCharacter__" data-uid="Egami.Fonts.TeX.VirtualFont.TryGetCharacter(System.Int32,Egami.Fonts.TeX.VirtualCharacter@)">
+  TryGetCharacter(int, out VirtualCharacter)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualFont.cs/#L297"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a character.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryGetCharacter(int code, out VirtualCharacter character)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>code</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The character code.</p>
+</dd>
+    <dt><code>character</code> <a class="xref" href="Egami.Fonts.TeX.VirtualCharacter.html">VirtualCharacter</a></dt>
+    <dd><p>The character.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> when the font has a packet for the code.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/VirtualPropertyList.cs/#L7" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1361,9 +1361,19 @@ are one activity each.</p>
 <td>A font's table directory lists a table outside the file; it was dropped or cut short (Egami.Fonts)</td>
 </tr>
 <tr>
+<td><code>Font.BadGf</code></td>
+<td>Warning</td>
+<td>A TeX GF font file breaks a rule GFtype checks (a pointer, bound, locator or ending byte); its characters are still read (Egami.Fonts)</td>
+</tr>
+<tr>
 <td><code>Font.BadGlyph</code></td>
 <td>Warning</td>
 <td>A glyph's data cannot be read; it draws empty (Egami.Fonts)</td>
+</tr>
+<tr>
+<td><code>Font.BadPk</code></td>
+<td>Warning</td>
+<td>A TeX PK font file does not end as it should; its characters are still read (Egami.Fonts)</td>
 </tr>
 <tr>
 <td><code>Font.BadTfm</code></td>
@@ -1374,6 +1384,11 @@ are one activity each.</p>
 <td><code>Font.BadTable</code></td>
 <td>Warning</td>
 <td>A font table is damaged; its documented default is used (Egami.Fonts)</td>
+</tr>
+<tr>
+<td><code>Font.BadVf</code></td>
+<td>Warning</td>
+<td>A TeX virtual font file has something VFtoVP calls bad; it is repaired as VFtoVP repairs it (Egami.Fonts)</td>
 </tr>
 <tr>
 <td><code>Font.FileSkipped</code></td>
