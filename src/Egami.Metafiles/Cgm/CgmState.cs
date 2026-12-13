@@ -179,6 +179,12 @@ internal sealed record class CgmAttributes
 
     public CgmGradient? Gradient { get; set; }
 
+    /// <summary>TRANSPARENT CELL COLOUR when on: the cells of this colour are not drawn.</summary>
+    public CgmColour? TransparentCell { get; set; }
+
+    /// <summary>GENERALIZED TEXT PATH MODE: 0 off, 1 non-tangential, 2 axis-tangential.</summary>
+    public int TextPathMode { get; set; }
+
     /// <summary>The protection regions that are on: their index and whether they clip (2) or shield (3).</summary>
     public (int Index, int Indicator)[] Protection { get; set; } = [];
 }

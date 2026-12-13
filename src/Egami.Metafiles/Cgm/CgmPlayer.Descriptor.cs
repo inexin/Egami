@@ -69,11 +69,18 @@ internal sealed partial class CgmPlayer
         switch (element.Id)
         {
             case 1: // METAFILE VERSION
+            case 7: // COLOUR PRECISION and COLOUR INDEX PRECISION: clear text gives the largest value, which tiles need
+            case 8:
+                if (_reader is CgmTextReader)
+                {
+                    int bits = Math.Max(32 - int.LeadingZeroCount(Math.Max(_reader.ReadInt(), 1)), 1);
+                    (_textColourBits, _textIndexBits) = element.Id == 7 ? (bits, _textIndexBits) : (_textColourBits, bits);
+                }
+
+                break;
             case 4: // the precisions: applied by the reader
             case 5:
             case 6:
-            case 7:
-            case 8:
             case 16:
             case 9: // MAXIMUM COLOUR INDEX
             case 11: // METAFILE ELEMENT LIST
@@ -302,8 +309,15 @@ internal sealed partial class CgmPlayer
         {
             case 1: // VDC precisions: applied by the reader
             case 2:
-            case 20: // TRANSPARENT CELL COLOUR: acts on cell arrays and tiles only
                 break;
+            case 20: // TRANSPARENT CELL COLOUR
+                {
+                    bool on = _reader.ReadEnum(["OFF", "ON"]) == 1;
+                    CgmColour colour = ReadColour();
+                    _a.TransparentCell = on ? colour : null;
+                    break;
+                }
+
             case 3:
                 _a.Auxiliary = ReadColour();
                 break;
@@ -363,11 +377,7 @@ internal sealed partial class CgmPlayer
 
                 break;
             case 18: // GENERALIZED TEXT PATH MODE
-                if (_reader.ReadEnum(["OFF", "NONAXIS", "AXIS"]) != 0)
-                {
-                    NotApplied("text does not follow paths");
-                }
-
+                _a.TextPathMode = Math.Clamp(_reader.ReadEnum(["OFF", "NONAXIS", "AXIS"]), 0, 2);
                 break;
             case 19:
                 _a.MitreLimit = Math.Max(_reader.ReadReal(), 1);

@@ -129,13 +129,8 @@ internal sealed partial class CgmPlayer
         CgmPath drawn = path;
         if (dashes is not null)
         {
-            if (style.Continuation is 3 or 4)
+            if (style.Continuation == 3)
             {
-                if (style.Continuation == 4)
-                {
-                    NotApplied("adaptive dash continuation is drawn as restarting at each vertex");
-                }
-
                 drawn = _pieces.Reset();
                 drawn.AppendPieces(path);
             }
@@ -146,18 +141,55 @@ internal sealed partial class CgmPlayer
             }
 
             float phase = (float)(Math.Clamp(style.Offset, 0, 1) * cycle);
-            stroke = stroke with { Dash = new DashPattern(dashes, phase) };
+            if (style.Continuation == 4)
+            {
+                StrokeAdapted(path, stroke, dashes, cycle, Paint(style.Colour));
+            }
+            else
+            {
+                stroke = stroke with { Dash = new DashPattern(dashes, phase) };
+                _canvas!.StrokePath(drawn.ToPath(), stroke, Paint(style.Colour));
+            }
         }
-
-        _canvas!.StrokePath(drawn.ToPath(), stroke, Paint(style.Colour));
+        else
+        {
+            _canvas!.StrokePath(drawn.ToPath(), stroke, Paint(style.Colour));
+        }
         if (triangles)
         {
             CgmPath caps = _caps.Reset();
             caps.AppendTriangleCaps(path, width);
             if (!caps.IsEmpty)
             {
-                _canvas.FillPath(caps.ToPath(), Paint(style.Colour));
+                _canvas!.FillPath(caps.ToPath(), Paint(style.Colour));
             }
+        }
+    }
+
+    /// <summary>
+    /// Adaptive dash continuation: the dashes of each straight or curved piece are stretched or shrunk so that it holds whole
+    /// cycles and ends, as it begins, with the first dash. A piece shorter than that dash is solid.
+    /// </summary>
+    private void StrokeAdapted(CgmPath path, Stroke stroke, float[] dashes, double cycle, SolidPaint paint)
+    {
+        CgmPath piece = _pieces;
+        for (int index = 0; CgmPath.NextPiece(path, ref index, piece);)
+        {
+            double length = piece.Length, first = dashes[0];
+            if (length <= first || !(cycle > 0))
+            {
+                _canvas!.StrokePath(piece.ToPath(), stroke, paint);
+                continue;
+            }
+
+            float factor = (float)(length / ((Math.Round((length - first) / cycle) * cycle) + first));
+            float[] adapted = new float[dashes.Length];
+            for (int i = 0; i < adapted.Length; i++)
+            {
+                adapted[i] = dashes[i] * factor;
+            }
+
+            _canvas!.StrokePath(piece.ToPath(), stroke with { Dash = new DashPattern(adapted, 0) }, paint);
         }
     }
 }

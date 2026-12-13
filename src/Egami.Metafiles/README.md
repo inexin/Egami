@@ -5,7 +5,7 @@ Egami.Metafiles plays Windows metafiles and CGM.
 - Reads WMF, EMF and EMF+ (and WMZ and EMZ) and plays them onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG
   output and rasterize on any OS.
 - Reads CGM (ISO/IEC 8632) in the binary and clear text encodings, a `Metafile` for each picture: lines, filled, hatched and
-  gradient areas, arcs, text and segments so far, with a warning for what is not drawn yet.
+  gradient areas, arcs, splines, text, cell arrays, tiled images and segments, with a warning for what is not drawn.
 - Draws them at a DPI or a size onto rasters, or stretched to a box on any canvas, as Word does.
 - Registered in a context (`WithFormat(MetafileFormat.Info)`), draws the WMF previews of EPS files when core Egami loads them.
 

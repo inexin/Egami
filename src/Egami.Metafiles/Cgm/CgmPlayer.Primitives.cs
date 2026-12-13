@@ -236,17 +236,31 @@ internal sealed partial class CgmPlayer
             case 21:
                 ConnectEdge();
                 break;
-            case 9: // CELL ARRAY
+            case 9:
+                CellArray();
+                break;
             case 10: // GENERALIZED DRAWING PRIMITIVE
-            case 22: // HYPERBOLIC ARC
-            case 23: // PARABOLIC ARC
-            case 24: // the splines
-            case 25:
-            case 26: // POLYBEZIER
-            case 27: // POLYSYMBOL
-            case 28: // BITONAL TILE
-            case 29: // TILE
                 NotDrawn(element);
+                break;
+            case 22:
+                HyperbolicArc();
+                break;
+            case 23:
+                ParabolicArc();
+                break;
+            case 24: // NON-UNIFORM B-SPLINE and its rational form
+            case 25:
+                Spline(rational: element.Id == 25);
+                break;
+            case 26:
+                PolyBezier();
+                break;
+            case 27:
+                PolySymbol();
+                break;
+            case 28: // BITONAL TILE and TILE
+            case 29:
+                Tile(bitonal: element.Id == 28);
                 break;
             default:
                 Unknown(element);
@@ -301,7 +315,7 @@ internal sealed partial class CgmPlayer
             return;
         }
 
-        if (_compound is (CgmPath compound, _))
+        if (_compound is (CgmPath compound, _, _))
         {
             compound.Append(path, join: true);
             return;

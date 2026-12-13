@@ -177,6 +177,67 @@ internal sealed class CgmPath
         }
     }
 
+    /// <summary>Adds the path as a chain of points, its curves cut into short straight pieces.</summary>
+    public void Flatten(List<Vector2> points)
+    {
+        Vector2 at = default;
+        foreach (Command c in _commands)
+        {
+            if (c.Verb == Verb.Circle)
+            {
+                continue;
+            }
+
+            if (c.Verb == Verb.Cubic)
+            {
+                double reach = Vector2.Distance(at, c.Control1) + Vector2.Distance(c.Control1, c.Control2) + Vector2.Distance(c.Control2, c.End);
+                int pieces = (int)Math.Clamp(Math.Ceiling(reach / 2), 4, 128);
+                for (int i = 1; i <= pieces && points.Count < 1 << 20; i++)
+                {
+                    float t = i / (float)pieces, u = 1 - t;
+                    points.Add((at * (u * u * u)) + (c.Control1 * (3 * u * u * t)) + (c.Control2 * (3 * u * t * t)) + (c.End * (t * t * t)));
+                }
+            }
+            else if (points.Count < 1 << 20)
+            {
+                points.Add(c.End);
+            }
+
+            at = c.End;
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="piece"/> with the next straight or curved piece of <paramref name="of"/>, from the command at
+    /// <paramref name="index"/>; false when there is none.
+    /// </summary>
+    public static bool NextPiece(CgmPath of, ref int index, CgmPath piece)
+    {
+        for (; index < of._commands.Count; index++)
+        {
+            Command c = of._commands[index];
+            if (c.Verb is Verb.Line or Verb.Cubic or Verb.Close && index > 0)
+            {
+                Command before = of._commands[index - 1];
+                piece.Reset();
+                piece.MoveTo(before.Verb == Verb.Circle ? c.End : before.End);
+                if (c.Verb == Verb.Cubic)
+                {
+                    piece.CubicTo(c.Control1, c.Control2, c.End);
+                }
+                else
+                {
+                    piece.LineTo(c.End);
+                }
+
+                index++;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public Drawing.Path ToPath(FillRule fillRule = FillRule.NonZero)
     {
         _builder.Reset();

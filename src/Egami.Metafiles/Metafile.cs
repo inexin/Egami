@@ -254,7 +254,10 @@ public sealed class Metafile
     /// <typeparam name="TPixel">The pixel type of the raster.</typeparam>
     /// <param name="options">The size, background, fonts and playback, or <see langword="null"/> for the defaults.</param>
     /// <returns>The raster.</returns>
-    /// <exception cref="LimitExceededException">The raster would break the context's size limits.</exception>
+    /// <exception cref="LimitExceededException">
+    /// The raster would break the context's size limits, or a CGM holds more cells in its cell arrays and tiles than the
+    /// context's pixel limit.
+    /// </exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-to-png"/>
     /// </example>

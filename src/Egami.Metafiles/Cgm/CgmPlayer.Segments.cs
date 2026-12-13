@@ -149,10 +149,11 @@ internal sealed partial class CgmPlayer
         CgmMatrix outer = _matrix;
         (HashSet<int>? Codes, int Aspects) held = (_ignored, _ignoredAspects);
         Figure? figure = _figure;
-        (CgmPath, CgmStroke)? compound = _compound;
+        (CgmPath, CgmStroke, bool)? compound = _compound;
+        TileArray? tiles = _tiles;
         PendingText? pending = _pending;
         DrawingModes modes = Modes;
-        (_figure, _compound, _pending) = (null, null, null);
+        (_figure, _compound, _pending, _tiles) = (null, null, null, null);
         (_ignored, _ignoredAspects) = (ignored, aspects);
         Modes = segment.Modes;
         _matrix = matrix;
@@ -184,7 +185,7 @@ internal sealed partial class CgmPlayer
             _reader = reader;
             _matrix = outer;
             (_ignored, _ignoredAspects) = held;
-            (_figure, _compound, _pending) = (figure, compound, pending);
+            (_figure, _compound, _pending, _tiles) = (figure, compound, pending, tiles);
             Modes = modes;
             ClipChanged();
         }

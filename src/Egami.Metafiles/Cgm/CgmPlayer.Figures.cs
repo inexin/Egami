@@ -14,13 +14,15 @@ internal sealed partial class CgmPlayer
 
     private readonly Dictionary<int, Drawing.Path> _regions = [];
     private Figure? _figure;
-    private (CgmPath Path, CgmStroke Style)? _compound;
+    private (CgmPath Path, CgmStroke Style, bool Text)? _compound;
+    private CgmPath? _textPath;
 
     /// <summary>Ends whatever group of primitives is open, drawing it: at its END element, or where the file leaves it open.</summary>
     private void EndGroups()
     {
         EndFigure();
         EndCompoundLine();
+        EndTileArray();
     }
 
     private void BeginFigure(int protection)
@@ -141,17 +143,32 @@ internal sealed partial class CgmPlayer
     private void BeginCompoundLine()
     {
         EndGroups();
-        _compound = (new CgmPath(), LineStyle(edge: false));
+        _compound = (new CgmPath(), LineStyle(edge: false), false);
     }
 
+    /// <summary>A compound text path is gathered as a compound line is, but kept for text to follow instead of drawn.</summary>
+    private void BeginCompoundTextPath()
+    {
+        EndGroups();
+        _textPath = null;
+        _compound = (new CgmPath(), default, true);
+    }
+
+    /// <summary>END COMPOUND LINE and END COMPOUND TEXT PATH.</summary>
     private void EndCompoundLine()
     {
-        if (_compound is not (CgmPath path, CgmStroke style))
+        if (_compound is not (CgmPath path, CgmStroke style, bool text))
         {
             return;
         }
 
         _compound = null;
+        if (text)
+        {
+            _textPath = path;
+            return;
+        }
+
         if (_canvas is not null && path.Length > 0)
         {
             EnsureClip(_a.LineClipMode == 0 ? style.Width / 2 : 0);
