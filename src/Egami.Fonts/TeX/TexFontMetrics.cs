@@ -29,6 +29,9 @@ public sealed partial class TexFontMetrics
     /// <summary>Gets the check sum, which a DVI file repeats to tell which version of the font it was set with.</summary>
     public uint Checksum => Word(CheckSumAt);
 
+    // The check sum and design size as the file holds them, which a VF file repeats.
+    internal ReadOnlySpan<byte> HeaderStart => _tfm.AsSpan(CheckSumAt, 8);
+
     /// <summary>Gets the design size in TeX points (72.27 to the inch).</summary>
     public TexFixWord DesignSize { get; private set; }
 

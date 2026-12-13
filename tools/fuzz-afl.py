@@ -34,7 +34,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "htj2k": "tests/images/htj2k/*",
          "font": "tests/images/fuzz/font-seeds/*", "hinting": "tests/images/fuzz/hinting-seeds/*", "cff": "tests/images/fuzz/cff-seeds/*", "fontdata": "tests/images/fuzz/fontdata-seeds/*", "subset": "tests/images/fuzz/font-seeds/* tests/images/fuzz/gvar-seeds/* tests/fonts/harfbuzz/in-house/fonts/NotoSans-VF.abc.ttf tests/images/fuzz/cff2-seeds/* tests/fonts/derived/SourceSerif4-VF-subset.otf tests/fonts/harfbuzz/in-house/fonts/d23d76ea0909c14972796937ba072b5a40c1e257.ttf",
          "svgpath": "tests/images/fuzz/svgpath-seeds/*",
-         "woff2": "tests/images/fuzz/woff2-seeds/*", "eot": "tests/images/fuzz/eot-seeds/*", "webfont-write": "tests/images/fuzz/woff2-seeds/* tests/images/fuzz/font-seeds/noto.ttf tests/images/fuzz/font-seeds/kern.ttf tests/images/fuzz/font-seeds/cjk.otf", "gvar": "tests/images/fuzz/gvar-seeds/*", "cff2": "tests/images/fuzz/cff2-seeds/*", "tfm": "tests/images/fuzz/tfm-seeds/*",
+         "woff2": "tests/images/fuzz/woff2-seeds/*", "eot": "tests/images/fuzz/eot-seeds/*", "webfont-write": "tests/images/fuzz/woff2-seeds/* tests/images/fuzz/font-seeds/noto.ttf tests/images/fuzz/font-seeds/kern.ttf tests/images/fuzz/font-seeds/cjk.otf", "gvar": "tests/images/fuzz/gvar-seeds/*", "cff2": "tests/images/fuzz/cff2-seeds/*", "tfm": "tests/images/fuzz/tfm-seeds/*", "dvi": "tests/images/fuzz/dvi-seeds/*", "vf": "tests/images/fuzz/vf-seeds/*", "pk": "tests/images/fuzz/pk-seeds/*", "gf": "tests/images/fuzz/gf-seeds/*",
          "colr": "tests/images/fuzz/colr-seeds/*", "instance": "tests/images/fuzz/instance-seeds/*",
          "ico": "tests/images/ico/bmp[0-9]*.ico tests/images/ico/bmp-[13]*.ico tests/images/ico/cursor.cur tests/images/ico/dir-mismatch.ico tests/images/ico/magick-16colors.ico tests/images/ico/bad/*", "icoentry": "tests/images/fuzz/icoentry-seeds/*",
          "psdfile": "tests/images/psd/*[0-9].psd tests/images/psd/*-r*.psd tests/images/psd/layers.psd tests/images/psd/metadata.psd tests/images/psd/*.psb tests/images/psd/bad/*",
@@ -82,6 +82,7 @@ set -e
 mkdir -p /build/tests
 cp -r /src/src /build/
 cp -r /src/tests/Egami.Fuzz /build/tests/
+mkdir -p /build/tests/Egami.Fonts.Tests/TeX && cp /src/tests/Egami.Fonts.Tests/TeX/TfmBuilder.cs /build/tests/Egami.Fonts.Tests/TeX/
 mkdir -p /build/tests/fonts/derived && cp /src/tests/fonts/derived/NotoSansCJK-layout-subset.otf /build/tests/fonts/derived/
 cp /src/Directory.Build.props /src/Directory.Packages.props /src/global.json /build/
 mkdir -p /build/docs && cp -r /src/docs/schemas /src/docs/agents /build/docs/

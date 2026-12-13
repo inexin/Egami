@@ -216,6 +216,11 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: `DviCommandReader` (namespace `Egami.Fonts.TeX`) reads the commands of a DVI file without allocating.
+- Egami.Fonts: TeX virtual fonts. `VirtualFont.Load` reads VF files with the checks and repairs of Knuth's VFtoVP: the local
+  fonts, and each character's width and packet of DVI commands (`Font.BadVf` warnings).
+- Egami.Fonts: TeX bitmap fonts. `TexBitmapFont.Load` reads PK and GF files; each glyph gives its metrics and a
+  `Raster<Gray8>` mask of its ink (`Font.BadPk` and `Font.BadGf` warnings).
 - Egami.Fonts: TeX font metrics. `TexFontMetrics.Load` (namespace `Egami.Fonts.TeX`) reads TFM files with the checks and repairs of
   Knuth's TFtoPL: header, character sizes, lists and extensible recipes, font parameters (math symbol and extension ones named),
   and the ligature and kern program. `Shape` applies that program to a word as TeX does, with all eight ligature kinds and both

@@ -23,6 +23,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The vf target's TFM metrics. -->
+    <Compile Include="../Egami.Fonts.Tests/TeX/TfmBuilder.cs" Link="TfmBuilder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="SharpFuzz" />
   </ItemGroup>
 

@@ -621,7 +621,7 @@ public sealed partial class Typeface
 
     private static short Clamp16(double value) => (short)System.Math.Clamp(System.Math.Round(value), short.MinValue, short.MaxValue);
 
-    private static void CheckSize(long length, FontLoadOptions options)
+    internal static void CheckSize(long length, FontLoadOptions options)
     {
         long limit = options.EffectiveContext.Limits.MaxTotalBytes;
         if (length > limit)
@@ -639,7 +639,7 @@ public sealed partial class Typeface
         return data;
     }
 
-    private static byte[] ReadStream(Stream stream, FontLoadOptions options)
+    internal static byte[] ReadStream(Stream stream, FontLoadOptions options)
     {
         long limit = options.EffectiveContext.Limits.MaxTotalBytes;
         using var buffer = new MemoryStream();

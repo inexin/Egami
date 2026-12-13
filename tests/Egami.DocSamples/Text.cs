@@ -1094,6 +1094,87 @@ public class Text
         Assert.Equal(10.0, x);
     }
 
+    [Fact]
+    public void TexDviCommands()
+    {
+        byte[] dvi = Egami.Fonts.Tests.TeX.DviBuilder.Sample();
+
+        #region dvi-commands
+        // The commands of a DVI file, one by one. The reader keeps no page state.
+        int pages = 0;
+        var specials = new List<string>();
+        var reader = new DviCommandReader(dvi);
+        while (reader.TryRead(out DviCommand command))
+        {
+            switch (command.Kind)
+            {
+                case DviCommandKind.BeginPage:
+                    pages++;
+                    Console.WriteLine($"page {command.GetCount(0)}");
+                    break;
+                case DviCommandKind.FontDefinition:
+                    string name = System.Text.Encoding.ASCII.GetString(command.Data);
+                    Console.WriteLine($"font {command.Value} is {name}");
+                    break;
+                case DviCommandKind.Special:
+                    specials.Add(System.Text.Encoding.UTF8.GetString(command.Data));
+                    break;
+            }
+        }
+        #endregion
+
+        Assert.Equal(1, pages);
+        Assert.Equal("hello", Assert.Single(specials));
+    }
+
+    [Fact]
+    public void TexVirtualFontSample()
+    {
+        var builder = new Egami.Fonts.Tests.TeX.VfBuilder();
+        builder.Font(name: "cmr10").Character('f', 1 << 19, [(byte)'f']);
+        byte[] vf = builder.Build();
+
+        #region tex-virtual-font
+        // A virtual font says how each of its characters is made from other fonts, as a short run of DVI commands.
+        VirtualFont font = VirtualFont.Load(vf);
+        foreach (VirtualFontReference local in font.Fonts)
+        {
+            Console.WriteLine($"font {local.Number} is {local.Name}, scaled {local.Scale}");
+        }
+
+        if (font.TryGetCharacter('f', out VirtualCharacter f))
+        {
+            var reader = new DviCommandReader(f.Packet.Span);
+            while (reader.TryRead(out DviCommand command))
+            {
+                Console.WriteLine($"{command.Kind} {command.Value}");
+            }
+        }
+        #endregion
+
+        Assert.Equal([(int)'f'], font.CharacterCodes);
+    }
+
+    [Fact]
+    public void TexBitmapFontSample()
+    {
+        byte[] pk = new Egami.Fonts.Tests.TeX.PkBuilder().Short(1, 14 << 4, 3, 3, 0, 2, 0b111_010_01, 0).Build();
+
+        #region tex-bitmap-font
+        // PK and GF files hold TeX's glyphs as black and white pictures, made by METAFONT for one resolution.
+        TexBitmapFont font = TexBitmapFont.Load(pk);
+        Console.WriteLine($"{font.Format} at {font.HorizontalDpi:0} dpi");
+        if (font.TryGetGlyph(1, out TexBitmapGlyph? glyph))
+        {
+            // Ink is 255. The mask's top left is at (-XOffset, -YOffset - 1) from the point on the baseline.
+            using Raster<Gray8>? mask = glyph.CreateMask();
+            Console.WriteLine($"{mask?.Width} x {mask?.Height}, then {glyph.EscapementX} pixels to the right");
+        }
+        #endregion
+
+        Assert.Equal(3, glyph!.MaskWidth);
+    }
+
     // A made-up font of two letters and a ligature.
     private static byte[] SampleTfm()
     {

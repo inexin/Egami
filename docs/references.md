@@ -217,8 +217,11 @@ samples only. OCRmyPDF (MPL-2.0) and iText pdfOCR (AGPL) were looked at for beha
 For TeX font metrics (TFM), D. E. Knuth's TFtoPL (`tftopl.web`, CTAN `systems/knuth/dist/texware`, "not copyrighted and can be
 used freely") is the reference for the format and its checks, and `TexFontMetrics`' loading and property list follow it closely.
 *TeX: The Program* (`tex.web`) may be read and translated closely: its notice permits a modified version that is not named
-`tex.web`. `Shape` follows its ligature and kern program (sections 545 and 1032 to 1040). Notices are in THIRD-PARTY-NOTICES.md. TeX Live's `tftopl` and `tex` run as black boxes to
-check both. GPL readers of TFM files (dvips, dvipdfmx, FontForge) are never read.
+`tex.web`. `Shape` follows its ligature and kern program (sections 545 and 1032 to 1040), and `DviCommandReader` its
+description of DVI files (sections 583 to 591), also given in `dvitype.web`. `VirtualFont` follows VFtoVP (`vftovp.web`), and
+`TexBitmapFont` PKtype (`pktype.web`, CTAN `systems/stanford/pkware`) and GFtype (`gftype.web`), all marked not copyrighted and
+free to use. Notices are in THIRD-PARTY-NOTICES.md. TeX Live's `tftopl`, `vftovp`, `pktype`, `gftype`, `dvitype`, `mf`,
+`gftopk` and `tex` run as black boxes to check them. GPL readers of TFM files (dvips, dvipdfmx, FontForge) are never read.
 
 For TrueType hinting (2.7.5), FreeType (FreeType License or GPLv2) is never read; its behaviour comes from the 2.7.5 FreeType
 Hinting Study and FreeType's public documentation pages. The OpenType and Apple TrueType specifications, Microsoft's ClearType
