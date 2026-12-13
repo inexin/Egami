@@ -12,7 +12,7 @@ namespace Egami.Heic.Hevc;
 /// The in-loop filters of a decoded picture (H.265 8.7): the deblocking filter (8.7.2), every vertical edge of the picture then
 /// every horizontal one, and sample adaptive offset (8.7.3) on the deblocked samples.
 /// </summary>
-internal static class HevcLoopFilter
+internal static partial class HevcLoopFilter
 {
     private static readonly byte[] Beta =
     [
@@ -170,125 +170,134 @@ internal static class HevcLoopFilter
         int stride = picture.Widths[0];
         int bitDepth = sps.BitDepthLuma;
         bool chromaPairs = sps.ChromaArrayType == 1 && sps.BitDepthChroma <= 10;
-        byte[] flags = picture.Flags;
-        byte edge = vertical ? HevcPicture.EdgeLeft : HevcPicture.EdgeTop;
-        int second = vertical ? w4 : 1;
+
+        // The bS of a strip of segments at a time: a row's vertical edges stand at the even columns from 2, a pair of them in two
+        // block rows, and its horizontal edges at every column, a pair of them side by side.
+        HevcBuffer64<byte> firstBuffer = default, secondBuffer = default;
+        Span<byte> first = firstBuffer, second = secondBuffer;
+        int positions = vertical ? (w4 - 1) >> 1 : w4;
         for (int y4 = vertical ? y4Start : Math.Max(y4Start, 2); y4 < y4End; y4 += 2)
         {
-            for (int x4 = vertical ? 2 : 0; x4 < w4; x4 += 2)
+            bool twoRows = vertical && y4 + 1 < y4End;
+            for (int start = 0; start < positions; start += Strip)
             {
-                bool pair = vertical ? y4 + 1 < y4End : x4 + 1 < w4;
-                int q = (y4 * w4) + x4;
-                if (((flags[q] | (pair ? flags[q + second] : 0)) & edge) == 0)
+                int count = Math.Min(Strip, positions - start);
+                Strengths(picture, vertical, (y4 * w4) + (vertical ? 2 + (2 * start) : start), count, first, HevcInter.Wide);
+                if (twoRows)
                 {
-                    continue;
+                    Strengths(picture, vertical, ((y4 + 1) * w4) + 2 + (2 * start), count, second, HevcInter.Wide);
                 }
 
-                int bs0 = Segment(picture, x4, y4, vertical, out int qp0, out HevcSliceHeader? slice0, out bool noP0, out bool noQ0);
-                int bs1 = 0, qp1 = 0;
-                HevcSliceHeader? slice1 = null;
-                bool noP1 = false, noQ1 = false;
-                if (pair)
+                for (int i = 0; i < count; i += vertical ? 1 : 2)
                 {
-                    bs1 = Segment(picture, vertical ? x4 : x4 + 1, vertical ? y4 + 1 : y4, vertical, out qp1, out slice1, out noP1, out noQ1);
-                }
-
-                if (bs0 == 0 && bs1 == 0)
-                {
-                    continue;
-                }
-
-                int x = x4 << 2, y = y4 << 2;
-                if (!pair)
-                {
-                    LumaEdge<T>(picture, x, y, vertical, qp0, bs0, slice0!, noP0, noQ0);
-                }
-                else
-                {
-                    int beta0 = 0, tc0 = 0, beta1 = 0, tc1 = 0;
-                    if (bs0 != 0)
-                    {
-                        beta0 = Beta[Math.Clamp(qp0 + (slice0!.BetaOffsetDiv2 << 1), 0, 51)] << (bitDepth - 8);
-                        tc0 = Tc[Math.Clamp(qp0 + (2 * (bs0 - 1)) + (slice0.TcOffsetDiv2 << 1), 0, 53)] << (bitDepth - 8);
-                    }
-
-                    if (bs1 != 0)
-                    {
-                        beta1 = Beta[Math.Clamp(qp1 + (slice1!.BetaOffsetDiv2 << 1), 0, 51)] << (bitDepth - 8);
-                        tc1 = Tc[Math.Clamp(qp1 + (2 * (bs1 - 1)) + (slice1.TcOffsetDiv2 << 1), 0, 53)] << (bitDepth - 8);
-                    }
-
-                    // With tC 0 the normal filter changes nothing and the strong one is never chosen; with beta 0 neither runs.
-                    if ((tc0 != 0 && beta0 != 0) || (tc1 != 0 && beta1 != 0))
-                    {
-                        LumaPair(ref plane, stride, (y * stride) + x, vertical, beta0, beta1, tc0, tc1, Keep(noP0, noQ0), Keep(noP1, noQ1), (1 << bitDepth) - 1);
-                    }
-                }
-
-                if (sps.ChromaArrayType == 0 || (bs0 != 2 && bs1 != 2))
-                {
-                    continue;
-                }
-
-                int sub = vertical ? sps.SubWidthC : sps.SubHeightC;
-                if (((vertical ? x : y) / sub) % 8 != 0)
-                {
-                    continue;
-                }
-
-                if (pair && chromaPairs)
-                {
-                    ChromaPair<T>(picture, x >> 1, y >> 1, vertical, bs0 == 2 ? ChromaTc(sps, pps.CbQpOffset, qp0, slice0!) : 0,
-                        bs1 == 2 ? ChromaTc(sps, pps.CbQpOffset, qp1, slice1!) : 0, bs0 == 2 ? ChromaTc(sps, pps.CrQpOffset, qp0, slice0!) : 0,
-                        bs1 == 2 ? ChromaTc(sps, pps.CrQpOffset, qp1, slice1!) : 0, Keep(noP0, noQ0), Keep(noP1, noQ1));
-                    continue;
-                }
-
-                for (int k = 0; k < 2; k++)
-                {
-                    if ((k == 0 ? bs0 : bs1) != 2)
+                    int x4 = vertical ? 2 + (2 * (start + i)) : start + i;
+                    bool pair = vertical ? twoRows : i + 1 < count;
+                    int at0 = first[i], at1 = !pair ? 0 : vertical ? second[i] : first[i + 1];
+                    if ((at0 | at1) == 0)
                     {
                         continue;
                     }
 
-                    int xk = vertical || k == 0 ? x : x + 4, yk = !vertical || k == 0 ? y : y + 4;
-                    int qp = k == 0 ? qp0 : qp1;
-                    HevcSliceHeader slice = (k == 0 ? slice0 : slice1)!;
-                    bool noP = k == 0 ? noP0 : noP1, noQ = k == 0 ? noQ0 : noQ1;
-                    ChromaEdge<T>(picture, 1, xk, yk, vertical, qp + pps.CbQpOffset, slice, noP, noQ);
-                    ChromaEdge<T>(picture, 2, xk, yk, vertical, qp + pps.CrQpOffset, slice, noP, noQ);
+                    int bs0 = Segment(picture, x4, y4, vertical, at0, out int qp0, out HevcSliceHeader? slice0, out bool noP0, out bool noQ0);
+                    int bs1 = 0, qp1 = 0;
+                    HevcSliceHeader? slice1 = null;
+                    bool noP1 = false, noQ1 = false;
+                    if (pair)
+                    {
+                        bs1 = Segment(picture, vertical ? x4 : x4 + 1, vertical ? y4 + 1 : y4, vertical, at1, out qp1, out slice1, out noP1, out noQ1);
+                    }
+
+                    if (bs0 == 0 && bs1 == 0)
+                    {
+                        continue;
+                    }
+
+                    int x = x4 << 2, y = y4 << 2;
+                    if (!pair)
+                    {
+                        LumaEdge<T>(picture, x, y, vertical, qp0, bs0, slice0!, noP0, noQ0);
+                    }
+                    else
+                    {
+                        int beta0 = 0, tc0 = 0, beta1 = 0, tc1 = 0;
+                        if (bs0 != 0)
+                        {
+                            beta0 = Beta[Math.Clamp(qp0 + (slice0!.BetaOffsetDiv2 << 1), 0, 51)] << (bitDepth - 8);
+                            tc0 = Tc[Math.Clamp(qp0 + (2 * (bs0 - 1)) + (slice0.TcOffsetDiv2 << 1), 0, 53)] << (bitDepth - 8);
+                        }
+
+                        if (bs1 != 0)
+                        {
+                            beta1 = Beta[Math.Clamp(qp1 + (slice1!.BetaOffsetDiv2 << 1), 0, 51)] << (bitDepth - 8);
+                            tc1 = Tc[Math.Clamp(qp1 + (2 * (bs1 - 1)) + (slice1.TcOffsetDiv2 << 1), 0, 53)] << (bitDepth - 8);
+                        }
+
+                        // With tC 0 the normal filter changes nothing and the strong one is never chosen; with beta 0 neither runs.
+                        if ((tc0 != 0 && beta0 != 0) || (tc1 != 0 && beta1 != 0))
+                        {
+                            LumaPair(ref plane, stride, (y * stride) + x, vertical, beta0, beta1, tc0, tc1, Keep(noP0, noQ0), Keep(noP1, noQ1), (1 << bitDepth) - 1);
+                        }
+                    }
+
+                    if (sps.ChromaArrayType == 0 || (bs0 != 2 && bs1 != 2))
+                    {
+                        continue;
+                    }
+
+                    int sub = vertical ? sps.SubWidthC : sps.SubHeightC;
+                    if (((vertical ? x : y) / sub) % 8 != 0)
+                    {
+                        continue;
+                    }
+
+                    if (pair && chromaPairs)
+                    {
+                        ChromaPair<T>(picture, x >> 1, y >> 1, vertical, bs0 == 2 ? ChromaTc(sps, pps.CbQpOffset, qp0, slice0!) : 0,
+                            bs1 == 2 ? ChromaTc(sps, pps.CbQpOffset, qp1, slice1!) : 0, bs0 == 2 ? ChromaTc(sps, pps.CrQpOffset, qp0, slice0!) : 0,
+                            bs1 == 2 ? ChromaTc(sps, pps.CrQpOffset, qp1, slice1!) : 0, Keep(noP0, noQ0), Keep(noP1, noQ1));
+                        continue;
+                    }
+
+                    for (int k = 0; k < 2; k++)
+                    {
+                        if ((k == 0 ? bs0 : bs1) != 2)
+                        {
+                            continue;
+                        }
+
+                        int xk = vertical || k == 0 ? x : x + 4, yk = !vertical || k == 0 ? y : y + 4;
+                        int qp = k == 0 ? qp0 : qp1;
+                        HevcSliceHeader slice = (k == 0 ? slice0 : slice1)!;
+                        bool noP = k == 0 ? noP0 : noP1, noQ = k == 0 ? noQ0 : noQ1;
+                        ChromaEdge<T>(picture, 1, xk, yk, vertical, qp + pps.CbQpOffset, slice, noP, noQ);
+                        ChromaEdge<T>(picture, 2, xk, yk, vertical, qp + pps.CrQpOffset, slice, noP, noQ);
+                    }
                 }
             }
         }
     }
 
     /// <summary>
-    /// The bS of the luma edge segment left of or above 4x4 block (x4, y4), 0 when it is not filtered, with QpL (8-286) and
-    /// whether each side keeps its samples.
+    /// The bS of the luma edge segment left of or above 4x4 block (x4, y4), <paramref name="bs"/> or 0 when the edge is not
+    /// filtered, with QpL (8-286) and whether each side keeps its samples.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int Segment(HevcPicture picture, int x4, int y4, bool vertical, out int qpL, out HevcSliceHeader? slice, out bool noP, out bool noQ)
+    private static int Segment(HevcPicture picture, int x4, int y4, bool vertical, int bs, out int qpL, out HevcSliceHeader? slice, out bool noP, out bool noQ)
     {
         qpL = 0;
         slice = null;
         noP = noQ = false;
-        int q = (y4 * picture.Width4) + x4;
-        byte flags = picture.Flags[q];
-        if ((flags & (vertical ? HevcPicture.EdgeLeft : HevcPicture.EdgeTop)) == 0 || !FilterEdge(picture, x4 << 2, y4 << 2, vertical, out HevcSliceHeader s))
+        if (bs == 0 || !FilterEdge(picture, x4 << 2, y4 << 2, vertical, out HevcSliceHeader s))
         {
             return 0;
         }
 
+        int q = (y4 * picture.Width4) + x4;
         int p = vertical ? q - 1 : q - picture.Width4;
-        int bs = BoundaryStrength(picture, p, q, (flags & (vertical ? HevcPicture.TransformLeft : HevcPicture.TransformTop)) != 0);
-        if (bs != 0)
-        {
-            slice = s;
-            qpL = (picture.QpY[q] + picture.QpY[p] + 1) >> 1;
-            noP = NoFilter(picture, p);
-            noQ = NoFilter(picture, q);
-        }
-
+        slice = s;
+        qpL = (picture.QpY[q] + picture.QpY[p] + 1) >> 1;
+        noP = NoFilter(picture, p);
+        noQ = NoFilter(picture, q);
         return bs;
     }
 

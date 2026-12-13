@@ -30,6 +30,46 @@ public class HevcSimdTests
         CheckInverse(log2, dst, wide: true);
     }
 
+    [Fact]
+    public void BoundaryStrengthsAvx2EqualScalar()
+    {
+        Assert.SkipUnless(Avx2.IsSupported, "AVX2 is not available.");
+
+        // A decoded picture's size and block arrays, filled with random side information.
+        string[] parts = HevcDecodeTests.Items().First().Data.Split('#');
+        HevcPicture picture = HevcDecoder.Decode(HevcTestFiles.ItemNals(parts[0], uint.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)),
+            SafetyLimits.Default, out _, 1, TestContext.Current.CancellationToken);
+        Random random = new(1);
+        int w4 = picture.Width4, blocks = w4 * picture.Height4;
+        byte[] scalar = new byte[w4], vector = new byte[w4];
+        for (int trial = 0; trial < 200; trial++)
+        {
+            // Few pictures and vectors close together, so that every case of 8.7.2.4 comes up, with the extremes now and then.
+            for (int b = 0; b < blocks; b++)
+            {
+                picture.Flags[b] = (byte)random.Next(256);
+                picture.PredFlags[b] = (byte)(trial % 2 == 0 ? random.Next(4) : random.Next(1, 4));
+                for (int list = 0; list < 2; list++)
+                {
+                    picture.RefId[list][b] = random.Next(3);
+                    picture.Mv[list][b] = (Component(random) & 0xFFFF) | (Component(random) << 16);
+                }
+            }
+
+            foreach (bool vertical in (ReadOnlySpan<bool>)[true, false])
+            {
+                int y4 = random.Next(1, picture.Height4);
+                int first = (y4 * w4) + (vertical ? 2 : 0), count = vertical ? (w4 - 1) >> 1 : w4;
+                HevcLoopFilter.Strengths(picture, vertical, first, count, scalar, wide: false);
+                HevcLoopFilter.Strengths(picture, vertical, first, count, vector, wide: true);
+                Assert.Equal(scalar.AsSpan(0, count), vector.AsSpan(0, count));
+            }
+        }
+
+        static int Component(Random random) =>
+            random.Next(16) == 0 ? (random.Next(2) == 0 ? short.MinValue : short.MaxValue) : random.Next(-5, 6);
+    }
+
     private static void CheckInverse(int log2, bool dst, bool wide)
     {
         int n = 1 << log2;
