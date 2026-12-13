@@ -583,7 +583,7 @@ public sealed class ExifData
         byte[] block = new byte[size];
         block[0] = block[1] = IsBigEndian ? (byte)'M' : (byte)'I';
         WriteUInt16(block.AsSpan(2), 42);
-        WriteUInt32(block.AsSpan(4), 8);
+        WriteUInt32(block.AsSpan(4), (uint)ifdOffset[ExifIfd.Primary]);
         ExifIfd[] present = [.. order.Where(Present)];
         foreach (ExifIfd kind in present)
         {

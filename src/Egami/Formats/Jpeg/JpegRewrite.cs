@@ -161,7 +161,8 @@ internal sealed class JpegRewrite : MetadataRewrite
         List<Segment> output = [.. _segments];
         bool Has(MetadataBlocks block) => (changed & block) != 0;
 
-        ExifData? exif = Has(MetadataBlocks.Exif) ? target.Exif : Metadata.Exif;
+        // An edit can change Metadata in place, so EXIF left out of the edit comes from the file's own segment.
+        ExifData? exif = Has(MetadataBlocks.Exif) ? target.Exif : FileExif();
         bool rewriteExif = Has(MetadataBlocks.Exif);
         if (Has(MetadataBlocks.Resolution))
         {
@@ -330,6 +331,11 @@ internal sealed class JpegRewrite : MetadataRewrite
             }
         }
     }
+
+    // The first EXIF segment wins, as when reading.
+    private ExifData? FileExif() => _segments.Find(s => s.Kind == Kind.Exif) is Segment segment
+        ? ExifData.Parse(segment.Data[ExifId.Length..], _input.Limits.MaxMetadataBytes)
+        : null;
 
     private static Kind Classify(byte marker, ReadOnlySpan<byte> payload) => marker switch
     {

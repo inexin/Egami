@@ -165,6 +165,30 @@ public class ExifTests
     }
 
     [Fact]
+    public void ABiggerFirstIfdCanMovePastTheMakerNote()
+    {
+        // Enough new IFD0 tags that IFD0 no longer fits before the pinned maker note: the header must point where it went.
+        ExifData exif = ExifData.Parse(SampleBlock(bigEndian: true));
+        Assert.True(exif.TryGet(ExifKey.MakerNote, out ExifEntry? note));
+        int count = (note.Offset / 12) + 8;
+        for (int i = 0; i < count; i++)
+        {
+            exif.Set(new ExifKey((ushort)(0xA500 + i), ExifIfd.Primary), (ushort)i);
+        }
+
+        exif.Set(ExifKey.Artist, "Egami");
+        byte[] bytes = exif.ToBytes().ToArray();
+        Assert.NotEqual(8u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(4)));
+        ExifData back = ExifData.Parse(bytes);
+        Assert.False(back.IsDamaged);
+        Assert.Equal("Egami", back.TryGet(ExifKey.Artist, out ExifEntry? artist) ? artist.AsString() : null);
+        Assert.Equal(count - 1, back.TryGet(new ExifKey((ushort)(0xA500 + count - 1), ExifIfd.Primary), out ExifEntry? last) ? last.AsInteger() : -1);
+        Assert.True(back.TryGet(ExifKey.MakerNote, out ExifEntry? kept));
+        Assert.Equal(note.Offset, kept.Offset);
+        Assert.Equal(note.RawValue.ToArray(), kept.RawValue.ToArray());
+    }
+
+    [Fact]
     public void DamagedBlocksNeverThrow()
     {
         byte[] good = SampleBlock(bigEndian: true);

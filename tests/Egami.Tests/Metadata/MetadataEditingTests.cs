@@ -261,6 +261,21 @@ public class MetadataEditingTests
     }
 
     [Fact]
+    public void ResolutionAloneLeavesOtherExifEditsOut()
+    {
+        byte[] jpeg = Jpeg(m => m.Exif!.Set(ExifKey.XResolution, new ExifFraction(72, 1)));
+        (byte[] output, _) = Edit(jpeg, m =>
+        {
+            m.SetCopyright("c");
+            m.Resolution = new Resolution(300, 300, ResolutionUnit.PerInch);
+        }, new MetadataEditOptions { Blocks = MetadataBlocks.Resolution });
+
+        ExifData exif = Raster.ReadMetadata(output).Exif!;
+        Assert.False(exif.TryGet(ExifKey.Copyright, out _));
+        Assert.Equal(300, exif.TryGet(ExifKey.XResolution, out ExifEntry? x) ? x.AsDouble() : 0, 6);
+    }
+
+    [Fact]
     public void GivenMetadataReplacesTheSelectedBlocks()
     {
         byte[] source = Jpeg(m => m.Text.Add(new TextEntry("Comment", "gone")));
