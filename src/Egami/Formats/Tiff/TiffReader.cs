@@ -11,8 +11,12 @@ namespace Egami.Formats.Tiff;
 /// note, starting from Lars's ClassicMac reader. Load reads one page (the first full-resolution page unless
 /// <see cref="TiffReaderOptions.Page"/> says otherwise) into its natural pixel type, a strip or row of tiles at a time.
 /// </summary>
-internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
+internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader, IMetadataEditor
 {
+    bool IMetadataEditor.NeedsSeek => true;
+
+    public MetadataRewrite OpenForEdit(EgamiInput input, ReaderOptions options) => TiffRewrite.Open(input, options);
+
     internal static readonly TiffReader Instance = new();
 
     /// <summary>Gets the bytes the signature needs: a BigTIFF header is 16.</summary>

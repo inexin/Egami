@@ -13,6 +13,39 @@ internal static class TiffMetadata
         metadata.ColorSpace = page.Float && page.Compression is not (TiffCodes.SgiLog or TiffCodes.SgiLog24) || page.Photometric is 32844 or 32845
             ? ColorSpaceHint.Linear
             : ColorSpaceHint.Srgb;
+        ReadResolution(file, ifd, metadata);
+        if (!options.ReadMetadata)
+        {
+            return;
+        }
+
+        long kept = 0;
+        ReadPackets(file, ifd, metadata, ref kept);
+        if (!metadata.IccProfile.IsEmpty && !page.Float)
+        {
+            metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
+        }
+
+        // An overview whose only geo tag is GDAL's no-data takes its full page's reference, scaled, which has that no-data too.
+        metadata.GeoReference = (page.IsReduced && TiffGeo.OnlyNoData(ifd) ? FromMainPage(image, page) : null)
+            ?? TiffGeo.Read(file, ifd, metadata.WarningList, image.Strict, ref kept) ?? FromMainPage(image, page);
+        TiffExif.Read(file, ifd, metadata, ref kept);
+    }
+
+    /// <summary>
+    /// Reads an IFD's resolution, ICC, XMP, IPTC and EXIF alone, for an edit of a file whose IFD0 need not describe an image
+    /// Egami decodes (a DNG's raw image).
+    /// </summary>
+    public static void ReadBlocks(TiffFile file, TiffIfd ifd, RasterMetadata metadata)
+    {
+        ReadResolution(file, ifd, metadata);
+        long kept = 0;
+        ReadPackets(file, ifd, metadata, ref kept);
+        TiffExif.Read(file, ifd, metadata, ref kept);
+    }
+
+    private static void ReadResolution(TiffFile file, TiffIfd ifd, RasterMetadata metadata)
+    {
         if (ifd.TryGet(TiffTags.XResolution, out TiffEntry xEntry) && ifd.TryGet(TiffTags.YResolution, out TiffEntry yEntry)
             && xEntry.ValueAt >= 0 && yEntry.ValueAt >= 0)
         {
@@ -29,13 +62,12 @@ internal static class TiffMetadata
                 metadata.Resolution = new Resolution(x, y, unit);
             }
         }
+    }
 
-        if (!options.ReadMetadata)
-        {
-            return;
-        }
-
-        long kept = 0;
+    // ICC, XMP and IPTC: whole values of their own tags.
+    private static void ReadPackets(TiffFile file, TiffIfd ifd, RasterMetadata metadata, ref long kept)
+    {
+        long held = kept;
         byte[]? Blob(int tag)
         {
             if (!ifd.TryGet(tag, out TiffEntry entry) || entry.ValueAt < 0)
@@ -43,18 +75,14 @@ internal static class TiffMetadata
                 return null;
             }
 
-            kept += entry.ByteCount;
-            file.Input.CheckMetadataBytes(kept);
+            held += entry.ByteCount;
+            file.Input.CheckMetadataBytes(held);
             return file.Bytes(entry);
         }
 
         if (Blob(TiffTags.IccProfile) is byte[] icc)
         {
             metadata.IccProfile = icc;
-            if (!page.Float)
-            {
-                metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
-            }
         }
 
         if (Blob(TiffTags.Xmp) is byte[] xmp)
@@ -62,19 +90,13 @@ internal static class TiffMetadata
             metadata.Xmp = xmp;
         }
 
-        if (ifd.TryGet(TiffTags.Iptc, out TiffEntry iptcEntry) && iptcEntry.ValueAt >= 0)
+        // IPTC is stored as BYTE, UNDEFINED or (by Photoshop) LONG; the bytes are the IIM records either way.
+        if (Blob(TiffTags.Iptc) is byte[] iim)
         {
-            // IPTC is stored as BYTE, UNDEFINED or (by Photoshop) LONG; the bytes are the IIM records either way.
-            kept += iptcEntry.ByteCount;
-            file.Input.CheckMetadataBytes(kept);
-            byte[] iim = file.Bytes(iptcEntry);
             metadata.SetIptcSource(iim, file.Input.Limits.MaxMetadataBytes);
         }
 
-        // An overview whose only geo tag is GDAL's no-data takes its full page's reference, scaled, which has that no-data too.
-        metadata.GeoReference = (page.IsReduced && TiffGeo.OnlyNoData(ifd) ? FromMainPage(image, page) : null)
-            ?? TiffGeo.Read(file, ifd, metadata.WarningList, image.Strict, ref kept) ?? FromMainPage(image, page);
-        TiffExif.Read(image, page, metadata, ref kept);
+        kept = held;
     }
 
     /// <summary>

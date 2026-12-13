@@ -9,9 +9,10 @@ changes that break code come only in a new major version.
   order, with every overlap mode and chroma subsampling, tiles and alpha, bit for bit as Microsoft's jxrlib decodes them.
   `JpegXrFormat.Info` is in `EgamiContext.Default`. Frequency order and the other pixel formats are refused by name.
 - Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
-- Egami: `Raster.EditMetadata` changes the EXIF, XMP, IPTC, ICC profile, text and resolution of JPEG, PNG, APNG, WebP and
-  GIF files without re-encoding their pixels, replacing a file in one step or copying a stream. `MetadataEditOptions` limits
-  what may change.
+- Egami: `Raster.EditMetadata` changes the EXIF, XMP, IPTC, ICC profile, text and resolution of JPEG, PNG, APNG, WebP,
+  GIF, TIFF (BigTIFF too), PSD and PSB files without re-encoding their pixels, replacing a file in one step or copying a
+  stream. `MetadataEditOptions` limits what may change.
+- Egami.Formats.Extended: DNG files can be edited the same way.
 - Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
   `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
 - Egami: XMP packets padded with zero bytes, as Fujifilm cameras write them, are read. Before, they were reported damaged and
@@ -205,6 +206,10 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: TeX font metrics. `TexFontMetrics.Load` (namespace `Egami.Fonts.TeX`) reads TFM files with the checks and repairs of
+  Knuth's TFtoPL: header, character sizes, lists and extensible recipes, font parameters (math symbol and extension ones named),
+  and the ligature and kern program. `Shape` applies that program to a word as TeX does, with all eight ligature kinds and both
+  boundary characters.
 - Egami.Fonts: Macintosh script names and character maps. A name record on the Macintosh platform decodes in its script's Mac OS
   encoding (Japanese, Traditional and Simplified Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European, and the
   Roman and Cyrillic variants that the record's language picks: Icelandic, Turkish, Croatian, Romanian, Ukrainian), where it was

@@ -122,6 +122,11 @@
     <None Include="../fonts/derived/NotoSansCJK-layout-subset.otf" Link="fonts/NotoSansCJK-layout-subset.otf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The samples' TeX font is built here: no font files of TeX's are committed. -->
+  <ItemGroup>
+    <Compile Include="../Egami.Fonts.Tests/TeX/TfmBuilder.cs" Link="TfmBuilder.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Egami\Egami.csproj" />
     <ProjectReference Include="..\..\src\Egami.Barcodes\Egami.Barcodes.csproj" />

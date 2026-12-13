@@ -57,8 +57,12 @@ internal static class PsdLab
 /// <see cref="Natural"/>): CMYK inverted to ink amounts, Lab converted to sRGB, bitmap and duotone as gray, the first channel of a
 /// multichannel file as gray. A flattened image with transparency is stored flattened onto white; the white is divided out.
 /// </summary>
-internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataReader
+internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataReader, IMetadataEditor
 {
+    bool IMetadataEditor.NeedsSeek => true;
+
+    public MetadataRewrite OpenForEdit(EgamiInput input, ReaderOptions options) => PsdRewrite.Open(input, options);
+
     internal static readonly PsdReader Instance = new();
 
     /// <summary>The pixel types a PSD loads as.</summary>

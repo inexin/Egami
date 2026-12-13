@@ -17,10 +17,8 @@ internal static class TiffExif
         or TiffTags.Copyright or TiffTags.DocumentName or TiffTags.PageName
         or 0x4746 or 0x4749 or (>= 0x9C9B and <= 0x9C9F);
 
-    public static void Read(TiffContainer image, TiffPage page, RasterMetadata metadata, ref long kept)
+    public static void Read(TiffFile file, TiffIfd ifd, RasterMetadata metadata, ref long kept)
     {
-        TiffFile file = image.File;
-        TiffIfd ifd = page.Ifd;
         TiffDetails details = (TiffDetails)metadata.FormatDetails!;
         ExifData exif = new();
         bool any = false;
