@@ -369,6 +369,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Font.BadContainer` | Warning | A WOFF, WOFF2 or EOT file's header or blocks disagree with its data (a wrong length, a misplaced metadata block, an EOT root string checksum that does not match); the tables are still read (Egami.Fonts) |
 | `Font.BadDirectory` | Warning | A font's table directory lists a table outside the file; it was dropped or cut short (Egami.Fonts) |
 | `Font.BadGlyph` | Warning | A glyph's data cannot be read; it draws empty (Egami.Fonts) |
+| `Font.BadTfm` | Warning | A TeX font metrics file has a field TFtoPL calls bad (a size, index, character or ligature step that is wrong); it is repaired as TFtoPL repairs it (Egami.Fonts) |
 | `Font.BadTable` | Warning | A font table is damaged; its documented default is used (Egami.Fonts) |
 | `Font.FileSkipped` | Warning | A file in a font folder cannot be indexed; it is left out of the collection (Egami.Fonts) |
 | `Font.MissingTable` | Warning | A font lacks a table; its documented default is used (Egami.Fonts) |

@@ -1946,3 +1946,58 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
+
+## TFtoPL and TeX (D. E. Knuth)
+
+Egami.Fonts' TeX font metrics (`src/Egami.Fonts/TeX`) restate in C# the checks, repairs and property-list output of TFtoPL
+(`tftopl.web`, version 3.3) and the ligature and kern loop of TeX (`tex.web`, sections 1032 to 1040). Neither file is part of
+Egami. Their notices:
+
+```
+This program by D. E. Knuth is not copyrighted and can be used freely.
+```
+
+```
+This program is copyright (C) 1982 by D. E. Knuth; all rights are reserved.
+Unlimited copying and redistribution of this file are permitted as long
+as this file is not modified. Modifications are permitted, but only if
+the resulting file is not named tex.web. (The WEB system provides
+for alterations via an auxiliary file; the master file should stay intact.)
+```
+
+TeX is a trademark of the American Mathematical Society.
+
+## jxrlib
+
+Egami's JPEG XR reader (`src/Egami/Formats/JpegXr`) is written from ITU-T T.832 and, where bit-exact output depends on it,
+translated closely from Microsoft's jxrlib 1.1: the adaptive code tables and scans, the prediction, the inverse core and
+overlap transforms, the output formatting and the container's pixel formats. The test images in `tests/images/jpegxr` are made
+with its command-line tools.
+
+```
+BSD 2-Clause License
+
+Copyright © Microsoft Corp.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

@@ -216,6 +216,7 @@ internal static class MetadataEditor
         [
             (MetadataBlocks.Exif, "Metadata.ExifNotStored", "EXIF"),
             (MetadataBlocks.Iptc, "Metadata.IptcNotStored", "IPTC"),
+            (MetadataBlocks.Icc, "Metadata.IccNotStored", "an ICC profile"),
             (MetadataBlocks.Text, "Metadata.TextNotStored", "text"),
             (MetadataBlocks.Resolution, "Metadata.ResolutionNotStored", "a resolution"),
         ];

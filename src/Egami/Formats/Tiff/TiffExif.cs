@@ -17,10 +17,8 @@ internal static class TiffExif
         or TiffTags.Copyright or TiffTags.DocumentName or TiffTags.PageName
         or 0x4746 or 0x4749 or (>= 0x9C9B and <= 0x9C9F);
 
-    public static void Read(TiffContainer image, TiffPage page, RasterMetadata metadata, ref long kept)
+    public static void Read(TiffFile file, TiffIfd ifd, RasterMetadata metadata, ref long kept)
     {
-        TiffFile file = image.File;
-        TiffIfd ifd = page.Ifd;
         TiffDetails details = (TiffDetails)metadata.FormatDetails!;
         ExifData exif = new();
         bool any = false;
@@ -68,7 +66,7 @@ internal static class TiffExif
     }
 
     /// <summary>Copies the entries of an EXIF, GPS or Interoperability sub-IFD into <paramref name="exif"/>.</summary>
-    private static bool SubIfd(TiffFile file, TiffIfd parent, int pointer, ExifIfd target, ExifData exif, ref long kept, RasterMetadata metadata)
+    internal static bool SubIfd(TiffFile file, TiffIfd parent, int pointer, ExifIfd target, ExifData exif, ref long kept, RasterMetadata metadata)
     {
         if (!parent.TryGet(pointer, out TiffEntry entry) || entry.ValueAt < 0)
         {

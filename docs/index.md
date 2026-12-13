@@ -7,7 +7,7 @@ Egami is an open source 2D imaging library for .NET 10 that loads, edits, draws 
 - **Safe on untrusted files**: sizes are checked before anything is allocated, and every reader is fuzz-tested.
 - **Trimming and Native AOT clean**, on every OS and CPU .NET 10 supports.
 - **Formats**: PNG and APNG, JPEG, GIF, WebP, BMP, TGA, QOI, the Netpbm formats, TIFF, Radiance and OpenEXR, JPEG XL, AVIF,
-  ICO, CUR and ANI read and written; JPEG 2000, JBIG2, CCITT fax and PSD (with its layers) read. HEIC (Egami.Heic), camera RAW
+  ICO, CUR and ANI read and written; JPEG 2000, JPEG XR, JBIG2, CCITT fax and PSD (with its layers) read. HEIC (Egami.Heic), camera RAW
   and DNG, DDS textures and more (Egami.Formats.Extended) come as packages. See [Formats](articles/formats/index.md).
 - **Operations**: resizing and geometry, color management, tone and color, filters, compositing, masks, analysis and palettes.
 - **More packages**: vector drawing (Egami.Drawing), fonts and text layout (Egami.Fonts), SVG (Egami.Svg), CSS (Egami.Css),
