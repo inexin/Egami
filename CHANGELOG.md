@@ -154,6 +154,15 @@ changes that break code come only in a new major version.
   `overviews` in `--json`), and `egami info --check-cog` checks each file's COG layout as GDAL's validator does, lists every
   error and warning (`cogErrors`, `cogWarnings`), and exits with 1 when a file is not a COG; through MCP that is a result, not
   a failed call.
+- `egami metadata set` sets the copyright, artist, description, date taken, keywords, rating and orientation of images, and
+  removes their position (`--remove-gps`), without re-encoding them.
+- `egami metadata strip` and `copy` edit JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files without
+  re-encoding, also when blocks are kept, and print what each file got and every warning. A JPEG stripped of everything keeps
+  its images after the first (gain maps, depth maps), with a warning; it used to lose them. `--reencode` still decodes and
+  writes the image again.
+- `egami metadata show` and `copy --from` read metadata without decoding pixels, so files whose pixels Egami.Cli cannot decode
+  are read too.
+- `egami mcp` has the tool `metadata_set`.
 
 ## Egami.Video 1.5.0 (unreleased)
 

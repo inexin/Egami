@@ -48,6 +48,13 @@ internal sealed class InputSource
         return File.Path is { } path ? Raster.Load(path, session.Context, options) : Raster.Load(Stdin(session), session.Context, options);
     }
 
+    /// <summary>Reads the input's metadata without decoding pixels.</summary>
+    public Metadata.RasterMetadata ReadMetadata(CliSession session)
+    {
+        ReaderOptions? options = session.Reading(null, File.Path);
+        return File.Path is { } path ? Raster.ReadMetadata(path, session.Context, options) : Raster.ReadMetadata(Stdin(session), session.Context, options);
+    }
+
     /// <summary>Decodes every image of the input as a list (frames of an animation, pages, icon entries).</summary>
     public RasterList LoadAll(CliSession session, ReaderOptions? options = null)
     {

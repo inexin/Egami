@@ -6,6 +6,7 @@ Egami loads, edits and saves images in .NET 10.
   ICO, CUR and ANI animated cursors; reads JPEG 2000, JPEG XR, JBIG2, CCITT fax, PSD with its layers, and EPS by Photoshop's
   image or the preview the file carries.
 - Resizing and geometry, color management, tone and color, filters, compositing, masks, analysis and palettes; an OCR engine interface with hOCR and ALTO.
+- Metadata (EXIF, XMP, IPTC, ICC) read without decoding, and edited without re-encoding in JPEG, PNG, WebP, GIF, TIFF, PSD, AVIF, HEIC and JPEG XL.
 - Safe on untrusted files: size limits are checked before anything is allocated, and every reader is fuzz-tested.
 
 ```csharp

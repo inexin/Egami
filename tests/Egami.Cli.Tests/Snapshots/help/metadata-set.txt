@@ -1,0 +1,50 @@
+Description:
+  Set metadata values in image files without re-encoding them, in EXIF, XMP and IPTC alike.
+
+Usage:
+  egami metadata set <inputs>... [options]
+
+Arguments:
+  <inputs>  Image files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+
+Options:
+  -r, --recursive                      Take every image in folders given as inputs, at any depth.
+  -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                          Stop at the first file that fails.
+  -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output.
+  --in-place                           Allow outputs to replace their inputs.
+  --copyright <text>                   The copyright notice; an empty value removes it.
+  --artist <name>                      Who made the image; give it again for more names. An empty value removes them.
+  --description <text>                 The description or caption; an empty value removes it.
+  --date-taken <time>                  When the picture was taken, such as 2026-05-17T14:30:00 or 2026-05-17T14:30:00+02:00; an empty value removes it.
+  --keywords <words>                   The keywords, comma-separated, replacing those the file has; an empty value removes them.
+  --rating <-1-5>                      -1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it.
+  --orientation <value>                How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.
+  --remove-gps                         Remove the position from EXIF and XMP.
+  -?, -h, --help                       Show help and usage information
+  -v, --verbose                        Write information to standard error.
+  -vv, --debug                         Write debugging detail to standard error.
+  -q, --quiet                          Write only errors to standard error.
+  --limit <name=value,...>             Safety limits, such as pixels=100M,memory=2GB,frames=500 (names: pixels, width, height, frames, memory, metadata). EGAMI_LIMITS sets them too.
+  --preview-formats                    Also read and write the formats in preview (DICOM in this release); they may change or go in any minor release.
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --raw-output <value>                 What a camera RAW input loads as: developed (default), half-size, preview or mosaic.
+  --raw-preview <value>                Which embedded preview --raw-output preview loads, 0 for the largest.
+  --raw-white-balance <value>          White balance of a RAW develop: as-shot (default), auto or custom (with --raw-temperature and --raw-tint).
+  --raw-temperature <value>            Color temperature in kelvin for --raw-white-balance custom.
+  --raw-tint <value>                   Tint for --raw-white-balance custom, positive toward magenta.
+  --raw-exposure <value>               Exposure of a RAW develop in stops, such as +0.5 or -1.
+  --raw-demosaic <value>               Demosaic method: ahd (default), malvar or bilinear.
+  --raw-highlights <value>             Clipped highlights: clip (default), blend or rebuild.
+  --raw-noise-reduction <value>        Luminance noise reduction of a RAW develop, 0 to 100 (default 0).
+  --raw-color-noise-reduction <value>  Color noise reduction of a RAW develop, 0 to 100 (default 25).
+  --raw-lens-profiles <value>          Folders of Lensfun (.xml) and Adobe (.lcp) lens profiles, separated by the system's path separator.
+  --raw-no-lens-corrections            Apply no lens corrections.
+  --raw-auto-ca                        Measure and correct lateral chromatic aberration when no lens profile covers the file.
+  --raw-tone-curve                     Give a develop without a profile tone curve the default contrast curve.
+  --raw-no-profile                     Leave out the camera profile's look (HueSatMap, LookTable and tone curve).
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+

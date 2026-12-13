@@ -1553,9 +1553,106 @@
       }
     },
     {
+      "name": "metadata_set",
+      "title": "egami metadata set",
+      "description": "Set metadata values in image files without re-encoding them, in EXIF, XMP and IPTC alike.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Image files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input."
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "Take every image in folders given as inputs, at any depth."
+          },
+          "output": {
+            "type": "string",
+            "description": "Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output."
+          },
+          "in_place": {
+            "type": "boolean",
+            "description": "Allow outputs to replace their inputs."
+          },
+          "copyright": {
+            "type": "string",
+            "description": "The copyright notice; an empty value removes it."
+          },
+          "artist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who made the image; give it again for more names. An empty value removes them."
+          },
+          "description": {
+            "type": "string",
+            "description": "The description or caption; an empty value removes it."
+          },
+          "date_taken": {
+            "type": "string",
+            "description": "When the picture was taken, such as 2026-05-17T14:30:00 or 2026-05-17T14:30:00+02:00; an empty value removes it."
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keywords, comma-separated, replacing those the file has; an empty value removes them."
+          },
+          "rating": {
+            "type": "string",
+            "description": "-1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it."
+          },
+          "orientation": {
+            "type": "string",
+            "description": "How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels."
+          },
+          "remove_gps": {
+            "type": "boolean",
+            "description": "Remove the position from EXIF and XMP."
+          },
+          "animate": {
+            "type": "number",
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+          },
+          "at": {
+            "type": "string",
+            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "page": {
+            "type": "string",
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default)."
+          },
+          "dpi": {
+            "type": "string",
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "Also return the first file written as a picture, fit to 1024 pixels."
+          }
+        },
+        "required": [
+          "inputs"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      }
+    },
+    {
       "name": "metadata_strip",
       "title": "egami metadata strip",
-      "description": "Remove metadata. A JPEG losing everything is rewritten without decoding; otherwise the image is written again, which a lossy format allows only with --reencode.",
+      "description": "Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1639,7 +1736,7 @@
           },
           "reencode": {
             "type": "boolean",
-            "description": "Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation."
+            "description": "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation."
           },
           "animate": {
             "type": "number",
@@ -1677,7 +1774,7 @@
     {
       "name": "metadata_copy",
       "title": "egami metadata copy",
-      "description": "Copy metadata from one image to others, which are written again with it; a lossy format only with --reencode.",
+      "description": "Copy metadata from one image to others. A file whose format can be edited keeps its pixels as they are; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1765,7 +1862,7 @@
           },
           "reencode": {
             "type": "boolean",
-            "description": "Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation."
+            "description": "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation."
           },
           "animate": {
             "type": "number",

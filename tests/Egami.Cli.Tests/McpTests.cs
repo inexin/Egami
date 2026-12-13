@@ -47,7 +47,7 @@ public sealed class McpTests : IAsyncDisposable
         string[] expected =
         [
             "info", "convert", "resize", "thumbnail", "crop", "rotate", "flip", "auto_orient", "run", "compare", "stats", "frames_split",
-            "frames_join", "layers", "metadata_show", "metadata_strip", "metadata_copy", "color", "text", "overlay", "montage", "trace",
+            "frames_join", "layers", "metadata_show", "metadata_set", "metadata_strip", "metadata_copy", "color", "text", "overlay", "montage", "trace",
             "font_convert", "font_subset", "font_info", "dicom_anonymize", "formats",
         ];
         Assert.Equal(expected, tools.Select(t => t.Name));
@@ -452,6 +452,7 @@ public sealed class McpTests : IAsyncDisposable
             ["frames_join"] = new() { ["inputs"] = Files("t/frames/*.png"), ["output"] = "t/joined.gif" },
             ["layers"] = new() { ["input"] = "layers.psd", ["folder"] = "t/layers" },
             ["metadata_show"] = new() { ["inputs"] = new[] { jpeg } },
+            ["metadata_set"] = new() { ["inputs"] = new[] { jpeg }, ["output"] = "t/set.jpg", ["copyright"] = "", ["artist"] = new[] { "Ada" }, ["remove_gps"] = true },
             ["metadata_strip"] = new() { ["inputs"] = new[] { jpeg }, ["output"] = "t/strip.jpg" },
             ["metadata_copy"] = new() { ["inputs"] = new[] { png }, ["from"] = jpeg, ["output"] = "t/copy.png" },
             ["color"] = new() { ["inputs"] = new[] { jpeg }, ["to"] = "display-p3", ["output"] = "t/color.png" },

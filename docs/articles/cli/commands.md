@@ -54,7 +54,7 @@ Commands:
   ocr <inputs>                      Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), or a DjVu file's hidden text, as plain text, hOCR or ALTO.
   frames                            Split an animation (GIF, APNG, WebP) into still images, or join stills into one.
   layers <input> <folder>           Write each layer of a PSD or PSB file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode, opacity, visibility and group.
-  metadata                          Show, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
+  metadata                          Show, set, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
   color <inputs>                    Convert images to another color profile (ICC, 2.1.2), tone mapping HDR to SDR where needed (2.9.1).
   text <inputs>                     Draw a caption or watermark on images, with any font and script, wrapped to fit (2.8.2 layout).
   overlay <inputs>                  Lay an image (a logo, a watermark, an SVG) on images, placed by anchor, with opacity and a blend mode.
@@ -605,7 +605,7 @@ Options:
 
 ```text
 Description:
-  Show, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
+  Show, set, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
 
 Usage:
   egami metadata [command] [options]
@@ -619,8 +619,9 @@ Options:
 
 Commands:
   show <inputs>   Show every piece of metadata an image holds.
-  strip <inputs>  Remove metadata. A JPEG losing everything is rewritten without decoding; otherwise the image is written again, which a lossy format allows only with --reencode.
-  copy <inputs>   Copy metadata from one image to others, which are written again with it; a lossy format only with --reencode.
+  set <inputs>    Set metadata values in image files without re-encoding them, in EXIF, XMP and IPTC alike.
+  strip <inputs>  Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
+  copy <inputs>   Copy metadata from one image to others. A file whose format can be edited keeps its pixels as they are; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
 ```
 
 ### metadata show
@@ -647,11 +648,44 @@ Options:
   --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 ```
 
+### metadata set
+
+```text
+Description:
+  Set metadata values in image files without re-encoding them, in EXIF, XMP and IPTC alike.
+
+Usage:
+  egami metadata set <inputs>... [options]
+
+Arguments:
+  <inputs>  Image files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+
+Options:
+  -r, --recursive                      Take every image in folders given as inputs, at any depth.
+  -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                          Stop at the first file that fails.
+  -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output.
+  --in-place                           Allow outputs to replace their inputs.
+  --copyright <text>                   The copyright notice; an empty value removes it.
+  --artist <name>                      Who made the image; give it again for more names. An empty value removes them.
+  --description <text>                 The description or caption; an empty value removes it.
+  --date-taken <time>                  When the picture was taken, such as 2026-05-17T14:30:00 or 2026-05-17T14:30:00+02:00; an empty value removes it.
+  --keywords <words>                   The keywords, comma-separated, replacing those the file has; an empty value removes them.
+  --rating <-1-5>                      -1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it.
+  --orientation <value>                How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.
+  --remove-gps                         Remove the position from EXIF and XMP.
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+```
+
 ### metadata strip
 
 ```text
 Description:
-  Remove metadata. A JPEG losing everything is rewritten without decoding; otherwise the image is written again, which a lossy format allows only with --reencode.
+  Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
 
 Usage:
   egami metadata strip <inputs>... [options]
@@ -679,7 +713,7 @@ Options:
   --in-place                           Allow outputs to replace their inputs.
   --fail-fast                          Stop at the first file that fails.
   --keep <blocks>                      Blocks to keep, comma-separated: icc, exif, xmp, iptc, text, resolution.
-  --reencode                           Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation.
+  --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -691,7 +725,7 @@ Options:
 
 ```text
 Description:
-  Copy metadata from one image to others, which are written again with it; a lossy format only with --reencode.
+  Copy metadata from one image to others. A file whose format can be edited keeps its pixels as they are; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
 
 Usage:
   egami metadata copy <inputs>... [options]
@@ -720,7 +754,7 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --from <image> (REQUIRED)            The image to copy metadata from.
   --only <blocks>                      Blocks to copy, comma-separated: icc, exif, xmp, iptc, text, resolution; all by default.
-  --reencode                           Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation.
+  --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.

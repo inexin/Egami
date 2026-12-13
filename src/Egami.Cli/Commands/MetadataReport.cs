@@ -13,9 +13,24 @@ namespace Egami.Cli.Commands;
 /// <summary>Writes what an image holds, as text and as JSON, for <c>info</c> and <c>metadata show</c>.</summary>
 internal static class MetadataReport
 {
-    /// <summary>Loads an image's metadata, decoding as little as the format allows (one pixel of the first frame).</summary>
+    /// <summary>
+    /// Reads an image's metadata without decoding a pixel. A format that can only be read by drawing it, such as SVG or a
+    /// metafile, is loaded, as little of it as the format allows, and so are OpenEXR and Radiance, whose brightest pixel says how
+    /// bright the content is.
+    /// </summary>
     public static RasterMetadata Load(CliSession session, Pipeline.InputSource input)
     {
+        if (input.Probe(session).Format.Name is not ("OpenEXR" or "Radiance"))
+        {
+            try
+            {
+                return input.ReadMetadata(session);
+            }
+            catch (UnsupportedFormatException)
+            {
+            }
+        }
+
         ReaderOptions small = new() { Frames = ..1, Region = new Rect(0, 0, 1, 1) };
         try
         {
