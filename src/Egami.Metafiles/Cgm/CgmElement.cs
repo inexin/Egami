@@ -1,0 +1,91 @@
+namespace Egami.Metafiles.Cgm;
+
+/// <summary>An element's code: class and id as ISO/IEC 8632-3 numbers them, the same for every encoding.</summary>
+internal readonly record struct CgmElement(int Class, int Id)
+{
+    private static readonly string[] s_delimiters =
+    [
+        "no-op", "BEGIN METAFILE", "END METAFILE", "BEGIN PICTURE", "BEGIN PICTURE BODY", "END PICTURE", "BEGIN SEGMENT",
+        "END SEGMENT", "BEGIN FIGURE", "END FIGURE", "", "", "", "BEGIN PROTECTION REGION", "END PROTECTION REGION",
+        "BEGIN COMPOUND LINE", "END COMPOUND LINE", "BEGIN COMPOUND TEXT PATH", "END COMPOUND TEXT PATH", "BEGIN TILE ARRAY",
+        "END TILE ARRAY", "BEGIN APPLICATION STRUCTURE", "BEGIN APPLICATION STRUCTURE BODY", "END APPLICATION STRUCTURE",
+    ];
+
+    private static readonly string[] s_metafile =
+    [
+        "", "METAFILE VERSION", "METAFILE DESCRIPTION", "VDC TYPE", "INTEGER PRECISION", "REAL PRECISION", "INDEX PRECISION",
+        "COLOUR PRECISION", "COLOUR INDEX PRECISION", "MAXIMUM COLOUR INDEX", "COLOUR VALUE EXTENT", "METAFILE ELEMENT LIST",
+        "METAFILE DEFAULTS REPLACEMENT", "FONT LIST", "CHARACTER SET LIST", "CHARACTER CODING ANNOUNCER", "NAME PRECISION",
+        "MAXIMUM VDC EXTENT", "SEGMENT PRIORITY EXTENT", "COLOUR MODEL", "COLOUR CALIBRATION", "FONT PROPERTIES",
+        "GLYPH MAPPING", "SYMBOL LIBRARY LIST", "PICTURE DIRECTORY",
+    ];
+
+    private static readonly string[] s_picture =
+    [
+        "", "SCALING MODE", "COLOUR SELECTION MODE", "LINE WIDTH SPECIFICATION MODE", "MARKER SIZE SPECIFICATION MODE",
+        "EDGE WIDTH SPECIFICATION MODE", "VDC EXTENT", "BACKGROUND COLOUR", "DEVICE VIEWPORT",
+        "DEVICE VIEWPORT SPECIFICATION MODE", "DEVICE VIEWPORT MAPPING", "LINE REPRESENTATION", "MARKER REPRESENTATION",
+        "TEXT REPRESENTATION", "FILL REPRESENTATION", "EDGE REPRESENTATION", "INTERIOR STYLE SPECIFICATION MODE",
+        "LINE AND EDGE TYPE DEFINITION", "HATCH STYLE DEFINITION", "GEOMETRIC PATTERN DEFINITION",
+        "APPLICATION STRUCTURE DIRECTORY",
+    ];
+
+    private static readonly string[] s_control =
+    [
+        "", "VDC INTEGER PRECISION", "VDC REAL PRECISION", "AUXILIARY COLOUR", "TRANSPARENCY", "CLIP RECTANGLE",
+        "CLIP INDICATOR", "LINE CLIPPING MODE", "MARKER CLIPPING MODE", "EDGE CLIPPING MODE", "NEW REGION",
+        "SAVE PRIMITIVE CONTEXT", "RESTORE PRIMITIVE CONTEXT", "", "", "", "", "PROTECTION REGION INDICATOR",
+        "GENERALIZED TEXT PATH MODE", "MITRE LIMIT", "TRANSPARENT CELL COLOUR",
+    ];
+
+    private static readonly string[] s_primitives =
+    [
+        "", "POLYLINE", "DISJOINT POLYLINE", "POLYMARKER", "TEXT", "RESTRICTED TEXT", "APPEND TEXT", "POLYGON", "POLYGON SET",
+        "CELL ARRAY", "GENERALIZED DRAWING PRIMITIVE", "RECTANGLE", "CIRCLE", "CIRCULAR ARC 3 POINT",
+        "CIRCULAR ARC 3 POINT CLOSE", "CIRCULAR ARC CENTRE", "CIRCULAR ARC CENTRE CLOSE", "ELLIPSE", "ELLIPTICAL ARC",
+        "ELLIPTICAL ARC CLOSE", "CIRCULAR ARC CENTRE REVERSED", "CONNECTING EDGE", "HYPERBOLIC ARC", "PARABOLIC ARC",
+        "NON-UNIFORM B-SPLINE", "NON-UNIFORM RATIONAL B-SPLINE", "POLYBEZIER", "POLYSYMBOL", "BITONAL TILE", "TILE",
+    ];
+
+    private static readonly string[] s_attributes =
+    [
+        "", "LINE BUNDLE INDEX", "LINE TYPE", "LINE WIDTH", "LINE COLOUR", "MARKER BUNDLE INDEX", "MARKER TYPE", "MARKER SIZE",
+        "MARKER COLOUR", "TEXT BUNDLE INDEX", "TEXT FONT INDEX", "TEXT PRECISION", "CHARACTER EXPANSION FACTOR",
+        "CHARACTER SPACING", "TEXT COLOUR", "CHARACTER HEIGHT", "CHARACTER ORIENTATION", "TEXT PATH", "TEXT ALIGNMENT",
+        "CHARACTER SET INDEX", "ALTERNATE CHARACTER SET INDEX", "FILL BUNDLE INDEX", "INTERIOR STYLE", "FILL COLOUR",
+        "HATCH INDEX", "PATTERN INDEX", "EDGE BUNDLE INDEX", "EDGE TYPE", "EDGE WIDTH", "EDGE COLOUR", "EDGE VISIBILITY",
+        "FILL REFERENCE POINT", "PATTERN TABLE", "PATTERN SIZE", "COLOUR TABLE", "ASPECT SOURCE FLAGS", "PICK IDENTIFIER",
+        "LINE CAP", "LINE JOIN", "LINE TYPE CONTINUATION", "LINE TYPE INITIAL OFFSET", "TEXT SCORE TYPE",
+        "RESTRICTED TEXT TYPE", "INTERPOLATED INTERIOR", "EDGE CAP", "EDGE JOIN", "EDGE TYPE CONTINUATION",
+        "EDGE TYPE INITIAL OFFSET", "SYMBOL LIBRARY INDEX", "SYMBOL COLOUR", "SYMBOL SIZE", "SYMBOL ORIENTATION",
+    ];
+
+    private static readonly string[] s_segments =
+    [
+        "", "COPY SEGMENT", "INHERITANCE FILTER", "CLIP INHERITANCE", "SEGMENT TRANSFORMATION", "SEGMENT HIGHLIGHTING",
+        "SEGMENT DISPLAY PRIORITY", "SEGMENT PICK PRIORITY",
+    ];
+
+    /// <summary>Gets the code as one number, class times 128 plus id, for switch statements.</summary>
+    public int Code => (Class << 7) | Id;
+
+    /// <summary>Gets the element's name in the standard, or its class and id.</summary>
+    public override string ToString()
+    {
+        string[] names = Class switch
+        {
+            0 => s_delimiters,
+            1 => s_metafile,
+            2 => s_picture,
+            3 => s_control,
+            4 => s_primitives,
+            5 => s_attributes,
+            6 => ["", "ESCAPE"],
+            7 => ["", "MESSAGE", "APPLICATION DATA"],
+            8 => s_segments,
+            9 => ["", "APPLICATION STRUCTURE ATTRIBUTE"],
+            _ => [],
+        };
+        return Id >= 0 && Id < names.Length && names[Id].Length > 0 ? names[Id] : $"element {Class}/{Id}";
+    }
+}

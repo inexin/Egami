@@ -3,12 +3,12 @@
   <PropertyGroup>
     <RootNamespace>Egami.Metafiles</RootNamespace>
     <PackageId>Egami.Metafiles</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <!-- 1.0 froze the API (PublicAPI.Shipped.txt). Later 1.x versions set PackageValidationBaselineVersion to 1.0.0 once that
          package is on a feed the build can reach, so package validation also checks binary compatibility with it. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <Description>Windows metafiles for Egami: plays WMF, EMF and EMF+ pictures onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG output and rasterize on any OS, in managed code.</Description>
-    <PackageTags>$(EgamiPackageTags);wmf;emf;emf-plus;metafile</PackageTags>
+    <Description>Windows metafiles and CGM for Egami: plays WMF, EMF, EMF+ and CGM pictures onto Egami.Drawing's canvas, so they stay vectors in PDF and SVG output and rasterize on any OS, in managed code.</Description>
+    <PackageTags>$(EgamiPackageTags);wmf;emf;emf-plus;cgm;metafile</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>

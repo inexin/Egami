@@ -1,6 +1,8 @@
-using System.Text;
+﻿using System.Text;
 
 using Egami.Fonts;
+using Egami.Fonts.Shaping;
+using Egami.Fonts.Unicode;
 using Egami.Metafiles.Reading;
 
 namespace Egami.Metafiles.Playback;
@@ -10,7 +12,8 @@ namespace Egami.Metafiles.Playback;
 /// built-in table of metric-compatible open fonts, then the caller's substitutions, then the generic family. Every glyph is
 /// still placed by the record's own advances, so lines keep their length. One warning per face that was substituted.
 /// </summary>
-internal sealed class MetafileFonts(MetafileRenderOptions options, MetafileReport report)
+internal sealed class MetafileFonts(
+    MetafileRenderOptions options, MetafileReport report, string advances = ", with the record's own advances (design question 8)")
 {
     /// <summary>Metric-compatible open fonts for the Office and Windows core fonts, best first.</summary>
     private static readonly Dictionary<string, string[]> s_builtIn = new(StringComparer.OrdinalIgnoreCase)
@@ -35,6 +38,17 @@ internal sealed class MetafileFonts(MetafileRenderOptions options, MetafileRepor
     public FontCollection Collection => _fonts;
     private readonly Dictionary<(string, int, bool), Resolved?> _cache = [];
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+
+    private SystemFontFallback? _fallback;
+
+    /// <summary>A face of the collection that has a character its requested face lacks, or null.</summary>
+    public Typeface? Fallback(Rune rune, FontStyle style)
+    {
+        _fallback ??= new SystemFontFallback(_fonts);
+        Span<char> text = stackalloc char[2];
+        int length = rune.EncodeToUtf16(text);
+        return _fallback.TryResolve(text[..length], UnicodeData.GetScript(rune.Value), null, style, out Typeface? face) ? face : null;
+    }
 
     /// <summary>A face found for a requested name: the typeface, whether it is the face asked for, and synthesis needed.</summary>
     internal sealed record Resolved(Typeface Typeface, bool Exact, FontSynthesis Synthesis);
@@ -91,7 +105,7 @@ internal sealed class MetafileFonts(MetafileRenderOptions options, MetafileRepor
                     "Metafile.FontSubstituted",
                     found is null
                         ? $"No font is available for the face '{face}'; its text is not drawn."
-                        : $"The face '{face}' is not installed; '{found.Typeface.FamilyName}' is used, with the record's own advances (design question 8).");
+                        : $"The face '{face}' is not installed; '{found.Typeface.FamilyName}' is used{advances}.");
             }
         }
 

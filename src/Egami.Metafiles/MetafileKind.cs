@@ -17,4 +17,7 @@ public enum MetafileKind
 
     /// <summary>An EMF whose picture is in EMF+ records only.</summary>
     EmfPlusOnly,
+
+    /// <summary>A picture of a Computer Graphics Metafile (ISO/IEC 8632).</summary>
+    Cgm,
 }

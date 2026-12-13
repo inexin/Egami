@@ -54,6 +54,9 @@ internal sealed class MetafileContent
     /// <summary>Gets the EMF+ header's logical DPI, or zero when there is no EMF+ header.</summary>
     public (int X, int Y) PlusDpi { get; init; }
 
+    /// <summary>Gets the CGM picture this is; its file is <see cref="Data"/>.</summary>
+    public Cgm.CgmPicture Cgm { get; init; }
+
     /// <summary>Gets the first window extent a plain WMF sets, or null.</summary>
     public (short X, short Y)? WindowExtent { get; init; }
 }
