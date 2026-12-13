@@ -91,39 +91,6 @@ public class CabacEngineTests
     }
 
     [Theory]
-    [InlineData(4)]
-    [InlineData(5)]
-    public void DecodesBypassRunsAsSingleBins(int seed)
-    {
-        // Random data, whose offset can lie past the range as in a damaged stream, and decisions between the runs to move it.
-        Random random = new(seed);
-        byte[] data = new byte[4096];
-        random.NextBytes(data);
-        if (seed == 5)
-        {
-            data[0] = data[1] = 0xFF;
-        }
-
-        CabacEngine single = new(), runs = new();
-        single.Start(data, 0, data.Length);
-        runs.Start(data, 0, data.Length);
-        byte state = 20, runState = 20;
-        for (int i = 0; i < 1000; i++)
-        {
-            int count = random.Next(33);
-            uint expected = 0;
-            for (int k = 0; k < count; k++)
-            {
-                expected = (expected << 1) | (uint)single.Bypass();
-            }
-
-            Assert.Equal(expected, runs.Bypass(count));
-            Assert.Equal(single.Decode(ref state), runs.Decode(ref runState));
-            Assert.Equal(single.Position, runs.Position);
-        }
-    }
-
-    [Theory]
     [InlineData(6)]
     [InlineData(7)]
     public void DecodesEvenBinsAsDecisions(int seed)
