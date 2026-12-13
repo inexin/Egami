@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 
 using Egami.Formats.Heic;
 using Egami.Formats.Heif;
+using Egami.Formats.Iso;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -206,7 +207,7 @@ public class MetadataEditingHeifTests
         byte[] file = File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif"));
         (byte[] edited, _) = Edit(file, m => m.SetCopyright("Ada"));
         HeifFile parsed = HeifFile.Parse(edited, "AVIF");
-        Egami.Formats.Iso.IsoBox meta = parsed.Boxes.Single(b => b.Type == IsoTypes.Meta);
+        IsoBox meta = parsed.Boxes.Single(b => b.Type == IsoTypes.Meta);
         byte[] last = [.. edited[..meta.StartIndex], .. new byte[meta.Size], .. edited[meta.EndIndex..], .. edited[meta.StartIndex..meta.EndIndex], .. "appended video"u8];
         BinaryPrimitives.WriteUInt32BigEndian(last.AsSpan(meta.StartIndex), (uint)meta.Size);
         "free"u8.CopyTo(last.AsSpan(meta.StartIndex + 4));
@@ -273,6 +274,203 @@ public class MetadataEditingHeifTests
 
         // The file is held in memory once, in a buffer that doubles as it fills.
         Assert.InRange(allocated, 0, (5 * file.Length) + 200_000);
+    }
+
+    // A box of size 0 runs to the end of what holds it; the edit writes more after some of them.
+    [Theory]
+    [InlineData("meta")]
+    [InlineData("meta/iinf")]
+    [InlineData("meta/iprp/ipco")]
+    public void ALastBoxOfSizeZeroGetsItsSize(string parent)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif"));
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(Children(file, parent)[^1].StartIndex), 0);
+        byte[] profile = new byte[200];
+        (byte[] output, _) = Edit(file, m =>
+        {
+            m.SetCopyright("Ada");
+            if (parent.EndsWith("ipco", StringComparison.Ordinal))
+            {
+                m.IccProfile = profile;
+            }
+        });
+        RasterMetadata read = Raster.ReadMetadata(output);
+        Assert.Equal("Ada", read.XmpData!.Rights);
+        Assert.Empty(read.Warnings);
+        AssertSameCodedData(file, output);
+        AssertSamePixels(file, output);
+    }
+
+    [Fact]
+    public void OtherBoxesAndOldEntriesInItemInfoAreKeptAndCounted()
+    {
+        byte[] source = File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif"));
+        IsoBox iinf = Children(source, "meta").Single(b => b.Type == IsoTypes.Iinf);
+
+        // A free box, and an infe box of version 0 that names item 99.
+        byte[] file = Grow(source, iinf.EndIndex, [0, 0, 0, 8, .. "free"u8, 0, 0, 0, 18, .. "infe"u8, 0, 0, 0, 0, 0, 99, 0, 0, 0, 0], "meta", "meta/iinf");
+        file[iinf.ContentIndex + 5]++;
+
+        (byte[] output, _) = Edit(file, m => m.SetCopyright("Ada"));
+        HeifFile after = HeifFile.Parse(output, "AVIF");
+        Assert.DoesNotContain(after.Problems, p => p.Id == "Heif.ItemCount");
+        Assert.All(after.Items.Where(i => i.Type != Egami.Formats.Avif.AvifFile.Av01), i => Assert.True(i.Id > 99));
+        Assert.Contains(Children(output, "meta/iinf"), b => b.Type == IsoTypes.Of("free"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AProfileAnotherImageSharesStaysAsItWasForIt(bool remove)
+    {
+        byte[] old = [.. Enumerable.Repeat((byte)1, 100)], next = [.. Enumerable.Repeat((byte)2, 120)];
+        (byte[] first, _) = Edit(File.ReadAllBytes(Path.Combine(Images, "avif/duck-alpha.avif")), m => m.IccProfile = old);
+
+        // The alpha image gets the primary image's profile property too.
+        HeifFile parsed = HeifFile.Parse(first, "AVIF");
+        HeifItem primary = parsed.PrimaryItem!, alpha = parsed.Items.Single(i => i.ReferencesOf(HeifImage.Auxl).Contains(primary.Id));
+        int profile = primary.Associations.Single(a => parsed.Content(parsed.Properties[a.Index - 1]).StartsWith("prof"u8)).Index;
+        IsoBox ipma = Children(first, "meta/iprp").Single(b => b.Type == IsoTypes.Ipma);
+        int at = ipma.ContentIndex + 8;
+        while (BinaryPrimitives.ReadUInt16BigEndian(first.AsSpan(at)) != alpha.Id)
+        {
+            at += 3 + first[at + 2];
+        }
+
+        byte[] shared = Grow(first, at + 3 + first[at + 2], [(byte)profile], "meta", "meta/iprp", "meta/iprp/ipma");
+        shared[at + 2]++;
+
+        (byte[] output, _) = Edit(shared, m => m.IccProfile = remove ? default : next);
+        HeifFile after = HeifFile.Parse(output, "AVIF");
+        Assert.Equal(old, Profile(after, after.Item(alpha.Id)!));
+        Assert.Equal(remove ? [] : next, Profile(after, after.PrimaryItem!));
+        AssertSameCodedData(first, output);
+
+        static byte[] Profile(HeifFile file, HeifItem item) => file.PropertiesOf(item)
+            .Select(p => file.Content(p.Property).ToArray()).Where(c => c.AsSpan().StartsWith("prof"u8)).Select(c => c[4..]).FirstOrDefault() ?? [];
+    }
+
+    [Theory]
+    [InlineData("meco")]
+    [InlineData("meta")]
+    public void AnotherMetaBoxWithLocationsRefusesAGrowingEdit(string type)
+    {
+        byte[] source = File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif"));
+        byte[] meta = [0, 0, 0, 20, .. "meta"u8, 0, 0, 0, 0, 0, 0, 0, 8, .. "iloc"u8];
+        byte[] box = type == "meta" ? meta : [0, 0, 0, 28, .. "meco"u8, .. meta];
+        Assert.Throws<UnsupportedFormatException>(() => Edit([.. source, .. box], m => m.SetCopyright("Ada")));
+    }
+
+    [Fact]
+    public void ItemDataAmongTheMetaBoxsBoxesRefusesTheEdit()
+    {
+        byte[] file = OtherItem(out uint id);
+        IsoBox meta = Children(file, "").Single(b => b.Type == IsoTypes.Meta);
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(OffsetOf(file, id)), (uint)meta.ContentIndex + 4);
+        Assert.Throws<UnsupportedFormatException>(() => Edit(file, m => m.SetCopyright("Ada")));
+    }
+
+    // An offset near 4 GB, moved by the edit, takes 8 bytes.
+    [Fact]
+    public void AnOffsetThatOutgrowsFourBytesIsWidened()
+    {
+        byte[] file = OtherItem(out uint id);
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(OffsetOf(file, id)), 0xFFFFFFF0);
+        (byte[] output, _) = Edit(file, m => m.SetCopyright("Ada"));
+        Assert.True(HeifFile.Parse(output, "AVIF").Item(id)!.Extents[0].Offset > uint.MaxValue);
+    }
+
+    // A file with an item no reader looks into: its Exif item, given a type of no meaning.
+    private static byte[] OtherItem(out uint id)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, "avif/duck-exif-xmp.avif"));
+        id = HeifFile.Parse(file, "AVIF").Items.Single(i => i.Type == HeifImage.Exif).Id;
+        "zzzz"u8.CopyTo(file.AsSpan(file.AsSpan().IndexOf("Exif"u8)));
+        return file;
+    }
+
+    [Fact]
+    public void MoreExtentsThanTheFileHasBytesAreCorrupt()
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif"));
+        IsoBox iloc = Children(file, "meta").Single(b => b.Type == IsoTypes.Iloc);
+        Assert.Equal(0, file[iloc.ContentIndex]);
+        file[iloc.ContentIndex + 4] = 0;
+        file[iloc.ContentIndex + 5] = 0;
+        BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(iloc.ContentIndex + 12), ushort.MaxValue);
+        Assert.Throws<CorruptDataException>(() => HeifFile.Parse(file, "AVIF"));
+    }
+
+    // Where a version 0 iloc box with 4-byte offsets and no base offset keeps each extent's offset.
+    private static List<(uint Id, int At)> Offsets(byte[] file)
+    {
+        IsoBox iloc = Children(file, "meta").Single(b => b.Type == IsoTypes.Iloc);
+        Assert.Equal((0, 0x44, 0x00), (file[iloc.ContentIndex], file[iloc.ContentIndex + 4], file[iloc.ContentIndex + 5]));
+        List<(uint, int)> offsets = [];
+        int next = iloc.ContentIndex + 8;
+        for (int i = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(iloc.ContentIndex + 6)); i > 0; i--)
+        {
+            uint id = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(next));
+            int extents = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(next + 4));
+            next += 6;
+            for (int e = 0; e < extents; e++, next += 8)
+            {
+                offsets.Add((id, next));
+            }
+        }
+
+        return offsets;
+    }
+
+    private static int OffsetOf(byte[] file, uint id) => Offsets(file).First(o => o.Id == id).At;
+
+    // The boxes inside the box at a path such as "meta/iprp"; "" for the top level.
+    private static List<IsoBox> Children(byte[] file, string path)
+    {
+        (int start, int end) = (0, file.Length);
+        List<IsoBox> boxes = Read(start, end);
+        foreach (string name in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            IsoBox box = boxes.Single(b => b.Type == IsoTypes.Of(name));
+            boxes = Read(box.ContentIndex + (name == "meta" ? 4 : name == "iinf" ? 6 : 0), box.EndIndex);
+        }
+
+        return boxes;
+
+        List<IsoBox> Read(int from, int to)
+        {
+            List<IsoBox> read = [];
+            IsoBoxReader reader = new(file, from, to, "HEIF");
+            while (reader.Next(out IsoBox box))
+            {
+                read.Add(box);
+            }
+
+            return read;
+        }
+    }
+
+    // Inserts bytes at the end of the last of the boxes, and moves the offsets of a version 0 iloc box.
+    private static byte[] Grow(byte[] file, int at, byte[] added, params string[] boxes)
+    {
+        byte[] output = [.. file[..at], .. added, .. file[at..]];
+        foreach (string path in boxes)
+        {
+            int slash = path.LastIndexOf('/');
+            IsoBox box = Children(file, slash < 0 ? "" : path[..slash]).Single(b => b.Type == IsoTypes.Of(path.AsSpan(slash + 1)));
+            BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(box.StartIndex), (uint)(box.Size + added.Length));
+        }
+
+        foreach ((_, int next) in Offsets(output))
+        {
+            uint offset = BinaryPrimitives.ReadUInt32BigEndian(output.AsSpan(next));
+            if (offset >= at)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(next), offset + (uint)added.Length);
+            }
+        }
+
+        return output;
     }
 
     private static (byte[] Output, MetadataEditResult Result) Edit(byte[] source, Action<RasterMetadata> edit, MetadataEditOptions? options = null)

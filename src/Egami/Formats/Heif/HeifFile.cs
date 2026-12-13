@@ -529,6 +529,7 @@ internal sealed class HeifFile
         }
 
         uint count = version < 2 ? (uint)at.U16() : at.U32();
+        long total = 0;
         for (uint i = 0; i < count; i++)
         {
             uint id = version < 2 ? (uint)at.U16() : at.U32();
@@ -536,6 +537,14 @@ internal sealed class HeifFile
             int reference = at.U16();
             ulong baseOffset = at.Sized(baseSize);
             int extentCount = at.U16();
+
+            // Extents with no fields take no bytes, so a small box could claim billions of them.
+            total += extentCount;
+            if (total > Bytes.Length)
+            {
+                throw Corrupt(box.StartIndex, "The iloc box lists more extents than the file has bytes.");
+            }
+
             HeifItem? item = Item(id);
             if (item is not null && item.Located)
             {

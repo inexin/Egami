@@ -176,6 +176,16 @@ public class MetadataEditingJxlTests
         }
     }
 
+    // New boxes go before the codestream box, so one the walk cannot take in must fail the edit, not lose them.
+    [Fact]
+    public void ACodestreamBoxThatClaimsMoreThanThereIsFailsTheEdit()
+    {
+        byte[] bare = Directory.EnumerateFiles(Images, "*.jxl").Order(StringComparer.Ordinal).Select(File.ReadAllBytes).First(f => f[0] == 0xFF);
+        (byte[] wrapped, _) = Edit(bare, m => m.XmpData = new XmpData { Rights = "Ada" });
+        wrapped[wrapped.AsSpan().IndexOf("jxlc"u8) - 1] += 10;
+        Assert.Throws<CorruptDataException>(() => Edit(wrapped, m => m.SetCopyright("Eve")));
+    }
+
     private static byte[] Jpeg(byte[] file)
     {
         using MemoryStream jpeg = new();

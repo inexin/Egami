@@ -13,6 +13,8 @@ changes that break code come only in a new major version.
 - Egami: AVIF, HEIC and JPEG XL files can be edited the same way. Coded images are copied byte for byte.
 - Egami: AVIF and HEIC image sequences now give the EXIF and XMP of their primary image.
 - Egami: a damaged edit list in an AVIF or HEIC sequence raises `CorruptDataException`, not `IndexOutOfRangeException`.
+- Egami: an AVIF or HEIC file whose `iloc` box lists more extents than the file has bytes is refused at once. Before, a
+  small hostile file could keep the reader busy for billions of steps.
 - Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
   `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
 - Egami: XMP packets padded with zero bytes, as Fujifilm cameras write them, are read. Before, they were reported damaged and

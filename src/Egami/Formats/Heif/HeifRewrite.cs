@@ -29,6 +29,7 @@ internal sealed class HeifRewrite : MetadataRewrite
     private static readonly uint Free = IsoTypes.Of("free");
     private static readonly uint Skip = IsoTypes.Of("skip");
     private static readonly uint Uuid = IsoTypes.Of("uuid");
+    private static readonly uint Meco = IsoTypes.Of("meco");
     private static readonly uint Thmb = IsoTypes.Of("thmb");
     private static readonly Guid ContentCredentials = new("d8fec3d6-1b0e-483c-9297-5828877ec481");
 
@@ -133,7 +134,14 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         if (metaDelta != 0)
         {
-            CheckMovable();
+            CheckMovable(meta);
+        }
+
+        // Data kept in the meta box, but not in its idat box, would move with the boxes around it.
+        if (meta.Locations.Any(l => !edit.Dead.Contains(l.Id) && l.Method == 0 && l.Reference == 0
+            && l.Extents.Any(e => e.Offset >= meta.Box.StartIndex && e.Offset < meta.End)))
+        {
+            throw new UnsupportedFormatException($"Editing the metadata of a {_heif.FormatName} file that keeps item data among the meta box's boxes is not supported.");
         }
 
         Offsets offsets = new(regionEnd, metaDelta, boxesEnd, (dataLength > 0 ? dataLength + 8 : 0) - droppedLength);
@@ -229,7 +237,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         uint id = 0;
         if (data is not null)
         {
-            HeifItem? kept = old.Count > 0 && old[0].ProtectionIndex == 0 ? old[0] : null;
+            HeifItem? kept = old.Find(i => i.ProtectionIndex == 0 && i.UnsupportedEssential == 0);
             id = kept?.Id ?? edit.NextId++;
             if (kept is null || kept.ContentEncoding is not null)
             {
@@ -299,12 +307,26 @@ internal sealed class HeifRewrite : MetadataRewrite
             {
                 ReadLocations(meta, child);
             }
+            else if (child.Type == IsoTypes.Iinf)
+            {
+                // Entries of versions the reader skips still hold their ids.
+                int version = file[child.ContentIndex];
+                IsoBoxReader entries = new(file, child.ContentIndex + 4 + (version == 0 ? 2 : 4), child.EndIndex, _heif.FormatName);
+                while (entries.Next(out IsoBox entry))
+                {
+                    ReadOnlySpan<byte> content = entry.Content(file);
+                    if (entry.Type == IsoTypes.Infe && content.Length >= 6 && content[0] < 2)
+                    {
+                        meta.LastEntryId = Math.Max(meta.LastEntryId, BinaryPrimitives.ReadUInt16BigEndian(content[4..]));
+                    }
+                }
+            }
         }
 
         return meta;
     }
 
-    private static void ReadLocations(Meta meta, ReadOnlySpan<byte> content, long fileLength, string format)
+    private static void ReadLocations(Meta meta, ReadOnlySpan<byte> content)
     {
         meta.Version = content[0];
         int at = 4;
@@ -315,7 +337,6 @@ internal sealed class HeifRewrite : MetadataRewrite
         meta.IndexSize = meta.Version > 0 ? sizes & 15 : 0;
         meta.OffsetSize = Math.Max(meta.OffsetSize, baseSize);
         uint count = (uint)Number(content, ref at, meta.Version < 2 ? 2 : 4);
-        long total = 0;
         for (uint i = 0; i < count; i++)
         {
             uint id = (uint)Number(content, ref at, meta.Version < 2 ? 2 : 4);
@@ -323,13 +344,6 @@ internal sealed class HeifRewrite : MetadataRewrite
             int reference = (int)Number(content, ref at, 2);
             long origin = (long)Number(content, ref at, baseSize);
             HeifExtent[] extents = new HeifExtent[(int)Number(content, ref at, 2)];
-
-            // Extents with no fields take no bytes, so a small box could claim billions of them.
-            total += extents.Length;
-            if (total > fileLength)
-            {
-                throw new CorruptDataException(format, meta.Box.Start, "The iloc box lists more extents than the file has bytes.");
-            }
 
             for (int e = 0; e < extents.Length; e++)
             {
@@ -342,7 +356,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         }
     }
 
-    private void ReadLocations(Meta meta, IsoBox iloc) => ReadLocations(meta, iloc.Content(_heif.Bytes.Span), _heif.Bytes.Length, _heif.FormatName);
+    private void ReadLocations(Meta meta, IsoBox iloc) => ReadLocations(meta, iloc.Content(_heif.Bytes.Span));
 
     private static ulong Number(ReadOnlySpan<byte> data, ref int at, int size)
     {
@@ -359,7 +373,7 @@ internal sealed class HeifRewrite : MetadataRewrite
     {
         uint max = 0;
         foreach (uint id in _heif.Items.Select(i => i.Id).Concat(_heif.UnlistedItemIds).Concat(_heif.Groups.Select(g => g.Id))
-            .Concat(meta.Locations.Select(l => l.Id)))
+            .Concat(meta.Locations.Select(l => l.Id)).Append(meta.LastEntryId))
         {
             max = Math.Max(max, id);
         }
@@ -445,6 +459,10 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         ReadOnlySpan<byte> file = _heif.Bytes.Span;
         List<byte[]> properties = [.. _heif.Properties.Select(p => _heif.Bytes[p.Box.StartIndex..p.Box.EndIndex].ToArray())];
+        foreach (byte[] property in properties)
+        {
+            SetSizeIfOpen(property);
+        }
         SortedDictionary<uint, List<HeifAssociation>> items = [];
         foreach (HeifItem item in _heif.Items)
         {
@@ -493,41 +511,78 @@ internal sealed class HeifRewrite : MetadataRewrite
             colr = box.ToArray();
         }
 
+        // The images the profile belongs to; another image that shares the property keeps it as it was.
+        HashSet<uint> family = [_image.Primary.Id, .. _image.Cells.Select(c => c.Id)];
+        family.UnionWith(_heif.Items.Where(i => i.ReferencesOf(Thmb).Contains(_image.Primary.Id)).Select(i => i.Id));
+        HashSet<int> shared = [.. items.Where(i => !family.Contains(i.Key)).SelectMany(i => i.Value).Select(a => a.Index).Where(old.Contains)];
+
+        int described = 0;
         foreach (int index in old)
         {
-            // A free box keeps the other properties' indexes (23008-12 9.3.1).
-            properties[index - 1] = colr ?? [0, 0, 0, 8, (byte)'f', (byte)'r', (byte)'e', (byte)'e'];
-        }
-
-        if (colr is null)
-        {
-            foreach (List<HeifAssociation> associations in items.Values)
+            int now = index;
+            if (!shared.Contains(index))
             {
-                associations.RemoveAll(a => old.Contains(a.Index));
+                // A free box keeps the other properties' indexes (23008-12 9.3.1).
+                properties[index - 1] = colr ?? [0, 0, 0, 8, (byte)'f', (byte)'r', (byte)'e', (byte)'e'];
+            }
+            else if (colr is not null)
+            {
+                now = Added(properties, colr);
+            }
+
+            described = described == 0 ? now : described;
+            foreach ((uint id, List<HeifAssociation> associations) in items)
+            {
+                if (!family.Contains(id) && shared.Contains(index))
+                {
+                    continue;
+                }
+
+                if (colr is null)
+                {
+                    associations.RemoveAll(a => a.Index == index);
+                }
+                else if (now != index)
+                {
+                    for (int i = 0; i < associations.Count; i++)
+                    {
+                        if (associations[i].Index == index)
+                        {
+                            associations[i] = new HeifAssociation(now, associations[i].Essential);
+                        }
+                    }
+                }
             }
         }
-        else
+
+        if (colr is not null)
         {
-            Describe(properties, items, colr, old);
+            Describe(properties, items, old, described != 0 ? described : Added(properties, colr));
         }
+    }
+
+    // The index of the property box, added when the container lacks it.
+    private static int Added(List<byte[]> properties, byte[] box)
+    {
+        int at = properties.FindIndex(p => p.AsSpan().SequenceEqual(box));
+        if (at >= 0)
+        {
+            return at + 1;
+        }
+
+        properties.Add(box);
+        return properties.Count;
     }
 
     // Gives the primary item the new profile where the reader would not otherwise find it: it takes a grid's or overlay's
     // color from the first cell only when the primary item has none of its own.
-    private void Describe(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, byte[] colr, HashSet<int> old)
+    private void Describe(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, HashSet<int> old, int index)
     {
         HeifItem primary = _image!.Primary;
         bool described = primary.Associations.Any(a => IsColorType(a.Index, "nclx"u8));
         if (primary.Associations.Any(a => old.Contains(a.Index)) || (old.Count > 0 && !described))
         {
             return;
-        }
-
-        int index = old.Count > 0 ? old.First() : 0;
-        if (index == 0)
-        {
-            properties.Add(colr);
-            index = properties.Count;
         }
 
         if (!items.TryGetValue(primary.Id, out List<HeifAssociation>? associations))
@@ -640,14 +695,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         box[3] = 9;
         BinaryPrimitives.WriteUInt32BigEndian(box.AsSpan(4), type);
         box[8] = value;
-        int at = properties.FindIndex(p => p.AsSpan().SequenceEqual(box));
-        if (at >= 0)
-        {
-            return at + 1;
-        }
-
-        properties.Add(box);
-        return properties.Count;
+        return Added(properties, box);
     }
 
     private static byte[] BuildProperties(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items)
@@ -719,13 +767,20 @@ internal sealed class HeifRewrite : MetadataRewrite
             }
             else
             {
+                int start = (int)output.Length;
                 output.Append(dead, file, child.StartIndex, child.EndIndex);
+                SetSizeIfOpen(output.Written(start));
             }
         }
 
         if (!meta.Children.Any(c => c.Type == IsoTypes.Iinf) || !meta.Children.Any(c => c.Type == IsoTypes.Iloc))
         {
             throw new CorruptDataException(_heif.FormatName, meta.Box.Start, "The meta box lacks an iinf or iloc box.");
+        }
+
+        if (properties is not null && !meta.Children.Any(c => c.Type == IsoTypes.Iprp))
+        {
+            output.Bytes(properties);
         }
 
         if (!references && edit.Added.Count > 0)
@@ -743,6 +798,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         int version = file[iinf.ContentIndex];
         List<Range> entries = [];
         List<uint> ids = [];
+        int others = 0;
         IsoBoxReader children = new(file, iinf.ContentIndex + 4 + (version == 0 ? 2 : 4), iinf.EndIndex, _heif.FormatName);
         while (children.Next(out IsoBox entry))
         {
@@ -759,15 +815,18 @@ internal sealed class HeifRewrite : MetadataRewrite
 
             entries.Add(entry.StartIndex..entry.EndIndex);
             ids.Add(id);
+            others += entry.Type == IsoTypes.Infe ? 0 : 1;
         }
 
-        int count = entries.Count + edit.Added.Count;
+        int count = entries.Count - others + edit.Added.Count;
         bool wide = version > 0 || count > ushort.MaxValue;
         int box = output.Begin(IsoTypes.Iinf, wide ? 1 : 0, 0);
         output.Number((uint)count, wide ? 4 : 2);
         for (int i = 0; i < entries.Count; i++)
         {
+            int start = (int)output.Length;
             output.Bytes(edit.Entries.TryGetValue(ids[i], out byte[]? replaced) ? replaced : file[entries[i]]);
+            SetSizeIfOpen(output.Written(start));
         }
 
         foreach (uint id in edit.Added)
@@ -798,8 +857,10 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         bool wide = locations.Count > ushort.MaxValue || locations.Any(l => l.Id > ushort.MaxValue);
         int version = wide ? 2 : locations.Any(l => l.Method != 0) ? Math.Max(meta.Version, 1) : meta.Version;
-        int offsetSize = meta.OffsetSize > 4 ? 8 : 4;
-        int lengthSize = meta.LengthSize > 4 ? 8 : 4;
+        // A base offset and an offset of 4 bytes each may add up to more than 4 bytes hold.
+        bool large = meta.Locations.Any(l => l.Extents.Any(e => e.Offset > int.MaxValue || e.Length > int.MaxValue));
+        int offsetSize = meta.OffsetSize > 4 || large ? 8 : 4;
+        int lengthSize = meta.LengthSize > 4 || large ? 8 : 4;
         int indexSize = version > 0 ? meta.IndexSize : 0;
         int box = output.Begin(IsoTypes.Iloc, version, 0);
         output.Number((uint)((offsetSize << 12) | (lengthSize << 8) | indexSize), 2);
@@ -902,13 +963,16 @@ internal sealed class HeifRewrite : MetadataRewrite
     }
 
     // Data can move only when every offset into the file is one this rewrite knows.
-    private void CheckMovable()
+    private void CheckMovable(Meta meta)
     {
         foreach (IsoBox box in _heif.Boxes)
         {
-            if (box.Type == Moof || (box.Type == Moov && Contains(box, Saio, IsoTypes.Iloc)))
+            if (box.Type == Moof || (box.Type == Moov && Contains(box, Saio, IsoTypes.Iloc))
+                || (box.Type == Meco && Contains(box, IsoTypes.Iloc, IsoTypes.Iloc))
+                || (box.Type == IsoTypes.Meta && box.StartIndex != meta.Box.StartIndex))
             {
-                throw new UnsupportedFormatException($"Editing the metadata of a {_heif.FormatName} file with movie fragments or auxiliary sample data is not supported.");
+                throw new UnsupportedFormatException(
+                    $"Editing the metadata of a {_heif.FormatName} file with movie fragments, auxiliary sample data or more than one meta box is not supported.");
             }
         }
     }
@@ -981,7 +1045,17 @@ internal sealed class HeifRewrite : MetadataRewrite
             }
         }
 
+        SetSizeIfOpen(copy);
         return copy;
+    }
+
+    // A box of size 0 runs to the end of what holds it; where more may follow, it gets its size.
+    private static void SetSizeIfOpen(Span<byte> box)
+    {
+        if (BinaryPrimitives.ReadUInt32BigEndian(box) == 0)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(box, (uint)box.Length);
+        }
     }
 
     private bool HasContentCredentials() =>
@@ -1001,6 +1075,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         internal int OffsetSize;
         internal int LengthSize;
         internal int IndexSize;
+        internal uint LastEntryId;
 
         internal List<IsoBox> Children { get; } = [];
 
@@ -1100,28 +1175,31 @@ internal sealed class HeifRewrite : MetadataRewrite
         internal Ranges(Spans dead, Spans live, Spans data)
         {
             Live = live;
+            // One pass over the three sorted lists: a hostile file can make each long.
+            List<(long Start, long End)> boxes = data.Joined, used = live.Joined;
+            int box = 0, next = 0;
             long wanted = 0, found = 0;
             foreach ((long start, long end) in dead.Joined)
             {
                 wanted += end - start;
-                foreach ((long from, long to) in data.Joined)
+                while (box < boxes.Count && boxes[box].End <= start)
                 {
-                    long at = Math.Max(start, from), stop = Math.Min(end, to);
-                    if (stop <= at)
+                    box++;
+                }
+
+                for (int i = box; i < boxes.Count && boxes[i].Start < end; i++)
+                {
+                    long at = Math.Max(start, boxes[i].Start), stop = Math.Min(end, boxes[i].End);
+                    while (next < used.Count && used[next].End <= at)
                     {
-                        continue;
+                        next++;
                     }
 
-                    foreach ((long used, long usedEnd) in live.Joined)
+                    for (int j = next; j < used.Count && used[j].Start < stop; j++)
                     {
-                        if (usedEnd <= at || used >= stop)
-                        {
-                            continue;
-                        }
-
-                        _zero.Add(at, used);
-                        found += Math.Max(0, used - at);
-                        at = usedEnd;
+                        _zero.Add(at, used[j].Start);
+                        found += Math.Max(0, used[j].Start - at);
+                        at = used[j].End;
                     }
 
                     _zero.Add(at, stop);
@@ -1145,10 +1223,18 @@ internal sealed class HeifRewrite : MetadataRewrite
         {
             Span<byte> zeros = stackalloc byte[512];
             zeros.Clear();
-            int at = start;
-            foreach ((long from, long to) in _zero.Joined)
+            List<(long Start, long End)> ranges = _zero.Joined;
+            int first = 0, past = ranges.Count;
+            while (first < past)
             {
-                int low = (int)Math.Clamp(from, at, end), high = (int)Math.Clamp(to, at, end);
+                int middle = (first + past) / 2;
+                (first, past) = ranges[middle].End <= start ? (middle + 1, past) : (first, middle);
+            }
+
+            int at = start;
+            for (int i = first; i < ranges.Count && ranges[i].Start < end; i++)
+            {
+                int low = (int)Math.Clamp(ranges[i].Start, at, end), high = (int)Math.Clamp(ranges[i].End, at, end);
                 if (high <= low)
                 {
                     continue;
@@ -1204,5 +1290,8 @@ internal sealed class HeifRewrite : MetadataRewrite
         internal void Bytes(ReadOnlySpan<byte> bytes) => Write(bytes);
 
         internal void Append(Ranges dead, ReadOnlySpan<byte> file, int start, int end) => dead.Copy(this, file, start, end);
+
+        /// <summary>Gets what was written from <paramref name="start"/> on.</summary>
+        internal Span<byte> Written(int start) => GetBuffer().AsSpan(start, (int)Length - start);
     }
 }

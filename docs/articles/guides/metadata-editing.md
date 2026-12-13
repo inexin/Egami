@@ -117,9 +117,12 @@ edits a GIF, which keeps the XMP copy.
   the end of the file, what the old ones held is zeroed, and offsets past the `meta` box move as much as it grew.
 - Orientation is kept in the items' `irot` and `imir` properties, which readers go by. An orientation you set in EXIF is
   written there for the image and its thumbnail, alpha and gain map. Removing the EXIF block leaves it.
-- A new ICC profile replaces the old `colr` profile. An `nclx` color description is kept.
+- A new ICC profile replaces the old `colr` profile. An `nclx` color description is kept, and an image that only shares the
+  old profile with the primary image keeps it.
 - An image sequence takes EXIF and XMP on its primary image; its color profile is in its track (`Metadata.IccNotStored`).
-- A file with a `mini` box, or without a primary image item, is refused with `UnsupportedFormatException`.
+- A file with a `mini` box, or without a primary image item, is refused with `UnsupportedFormatException`. So is an edit that
+  would have to move data the file locates in ways it does not follow: movie fragments, auxiliary sample data, a second
+  `meta` box, or item data kept among the `meta` box's own boxes.
 - The file is held in memory while it is edited.
 
 ## JPEG XL
