@@ -499,7 +499,12 @@ internal sealed class TiffRewrite : RangeRewrite
     // Moves the value or IFD that starts where the free bytes end; false when nothing there may move.
     private bool MoveAway(IfdEdit edit, long free, int depth)
     {
-        Table old = edit.Old!;
+        // An IFD the edit adds has nothing in the file to move.
+        if (edit.Old is not Table old)
+        {
+            return false;
+        }
+
         bool Starts(long at) => at >= free && IsPadding(free, at);
         foreach (Entry entry in old.Entries)
         {

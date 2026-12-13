@@ -248,6 +248,23 @@ public class MetadataEditingTiffTests
     }
 
     [Fact]
+    public void AnExifIfdTheEditAddsToADngIsWritten()
+    {
+        // No EXIF IFD to begin with (its pointer is made another tag), IFD0 near the start and nothing in it to move: the new IFD
+        // has no old bytes to move out of the way.
+        byte[] dng = Dng(out _);
+        BinaryPrimitives.WriteUInt16LittleEndian(dng.AsSpan(8 + 2 + (9 * 12)), 50001);
+        Assert.Null(Raster.ReadMetadata(dng).Exif?.Entries.FirstOrDefault(e => e.Key == ExifKey.DateTimeOriginal));
+
+        (byte[] output, _) = Edit(dng, m =>
+        {
+            m.Exif ??= new ExifData();
+            m.Exif.Set(ExifKey.DateTimeOriginal, "2027:01:02 03:04:05");
+        });
+        Assert.Equal("2027:01:02 03:04:05", Text(Raster.ReadMetadata(output), ExifKey.DateTimeOriginal));
+    }
+
+    [Fact]
     public void ExifIfdsThatPointAtEachOtherAreDroppedOnce()
     {
         // The EXIF IFD points at an interoperability IFD, which points back: a corrupt file must not send the edit round forever.
