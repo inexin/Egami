@@ -142,8 +142,8 @@ egami metadata copy edited.jpg --from original.jpg --only exif,xmp --in-place
 - `set` writes each value to EXIF, XMP and IPTC [as they belong](../guides/metadata-editing.md#setting-a-value-everywhere-it-belongs).
   An empty value removes it. It does not convert: the output has the input's format.
 - `strip` removes every block but those `--keep` names. To remove only the position, use `set --remove-gps`. An edited file
-  keeps what Egami does not read, such as a camera's own JPEG segments and the images after the first one; `--reencode` writes
-  a file without them.
+  keeps what Egami does not read, such as a camera's own JPEG segments, and the images after a JPEG's first one (gain maps,
+  depth maps, motion video). `--reencode` writes a new file from what Egami reads, a gain map included.
 - Each file gets a line saying whether it was edited or re-encoded, which blocks changed and its size before and after, and
   then every warning, such as `Metadata.SecondaryImagesKept`.
 - `--in-place` replaces the file in one step, so a failure leaves the original; a file with nothing to change is not touched.
