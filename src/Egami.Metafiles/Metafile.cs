@@ -10,7 +10,7 @@ namespace Egami.Metafiles;
 
 /// <summary>
 /// A Windows metafile, WMF, EMF or EMF+ (and their gzip forms WMZ and EMZ), or one picture of a Computer Graphics Metafile (CGM,
-/// ISO/IEC 8632, binary encoding), read and checked; its records stay internal (design question 3). The size facts come from the
+/// ISO/IEC 8632, binary or clear text encoding), read and checked; its records stay internal (design question 3). The size facts come from the
 /// header: an EMF's frame, a placeable WMF's box and units per inch, or a plain WMF's window extent at 96 DPI. A CGM picture's
 /// come from its VDC extent: millimetres under metric scaling; under abstract scaling a unit is a pixel at 96 DPI when that
 /// makes the longer side 96 to 4096 pixels, else the longer side is 1024 pixels. A metafile is immutable and safe to read from
