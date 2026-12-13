@@ -10,6 +10,9 @@ changes that break code come only in a new major version.
   GIF, TIFF (BigTIFF too), PSD and PSB files without re-encoding their pixels, replacing a file in one step or copying a
   stream. `MetadataEditOptions` limits what may change.
 - Egami.Formats.Extended: DNG files can be edited the same way.
+- Egami: AVIF, HEIC and JPEG XL files can be edited the same way. Coded images are copied byte for byte.
+- Egami: AVIF and HEIC image sequences now give the EXIF and XMP of their primary image.
+- Egami: a damaged edit list in an AVIF or HEIC sequence raises `CorruptDataException`, not `IndexOutOfRangeException`.
 - Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
   `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
 - Egami: XMP packets padded with zero bytes, as Fujifilm cameras write them, are read. Before, they were reported damaged and

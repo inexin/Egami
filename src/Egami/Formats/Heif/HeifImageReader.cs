@@ -969,24 +969,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         }
 
         metadata.Hdr = hdr;
-        foreach (HeifItem item in file.ExifItems)
-        {
-            ReadOnlySpan<byte> data = file.Heif.ItemData(item, input.Limits).Span;
-            // An Exif item starts with the offset of the TIFF header after its own 4 bytes.
-            if (data.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(data) <= (uint)(data.Length - 4))
-            {
-                int offset = 4 + (int)BinaryPrimitives.ReadUInt32BigEndian(data);
-                metadata.Exif = Jpeg.JpegSegmentReader.ParseExif(data[offset..], input.Limits.MaxMetadataBytes, metadata.WarningList);
-                break;
-            }
-
-            metadata.WarningList.Add(ids.ExifDamaged, "An Exif item's TIFF header offset points past its end; the item is skipped.");
-        }
-
-        if (file.XmpItems.Count > 0)
-        {
-            metadata.Xmp = file.Heif.ItemData(file.XmpItems[0], input.Limits).ToArray();
-        }
+        ReadItems(file.Heif, file.ExifItems, file.XmpItems, metadata, input, ids.ExifDamaged);
 
         // irot and imir are the orientation that counts (2.9.2 design, question 9); AutoOrient reads it from EXIF.
         if (file.Orientation != ImageOrientation.Normal || metadata.Exif is not null)
@@ -1004,6 +987,54 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         return metadata;
 
         static Chromaticity Xy(ushort x, ushort y) => new(x * 0.00002, y * 0.00002);
+    }
+
+    /// <summary>
+    /// Reads the Exif and XMP items that describe a sequence's primary image item, as <see cref="HeifImage"/> finds a still's.
+    /// </summary>
+    internal static void ReadSequenceItems(HeifFile heif, RasterMetadata metadata, EgamiInput input, string exifDamaged)
+    {
+        List<HeifItem> exif = [], xmp = [];
+        foreach (HeifItem item in heif.Items)
+        {
+            if (Array.IndexOf(item.ReferencesOf(HeifImage.Cdsc), heif.PrimaryItemId) < 0)
+            {
+                continue;
+            }
+
+            if (item.Type == HeifImage.Exif)
+            {
+                exif.Add(item);
+            }
+            else if (item.Type == IsoTypes.Mime && item.ContentType == "application/rdf+xml")
+            {
+                xmp.Add(item);
+            }
+        }
+
+        ReadItems(heif, exif, xmp, metadata, input, exifDamaged);
+    }
+
+    private static void ReadItems(HeifFile heif, List<HeifItem> exif, List<HeifItem> xmp, RasterMetadata metadata, EgamiInput input, string exifDamaged)
+    {
+        foreach (HeifItem item in exif)
+        {
+            ReadOnlySpan<byte> data = heif.ItemData(item, input.Limits).Span;
+            // An Exif item starts with the offset of the TIFF header after its own 4 bytes.
+            if (data.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(data) <= (uint)(data.Length - 4))
+            {
+                int offset = 4 + (int)BinaryPrimitives.ReadUInt32BigEndian(data);
+                metadata.Exif = Jpeg.JpegSegmentReader.ParseExif(data[offset..], input.Limits.MaxMetadataBytes, metadata.WarningList);
+                break;
+            }
+
+            metadata.WarningList.Add(exifDamaged, "An Exif item's TIFF header offset points past its end; the item is skipped.");
+        }
+
+        if (xmp.Count > 0)
+        {
+            metadata.Xmp = heif.ItemData(xmp[0], input.Limits).ToArray();
+        }
     }
 
     /// <summary>Reads part of an output row into <paramref name="destination"/> through the natural type.</summary>

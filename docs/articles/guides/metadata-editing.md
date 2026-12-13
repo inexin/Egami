@@ -1,7 +1,7 @@
 # Editing metadata without re-encoding
 
-`Raster.EditMetadata` changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG or Photoshop (PSD, PSB) file says about itself
-and copies its pixels byte for byte, so nothing is lost to another round of compression. `Raster.ReadMetadata` reads that information, in any format Egami loads, without decoding a pixel. Both
+`Raster.EditMetadata` changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG, Photoshop (PSD, PSB), AVIF, HEIC or JPEG XL
+file says about itself and copies its pixels byte for byte, so nothing is lost to another round of compression. `Raster.ReadMetadata` reads that information, in any format Egami loads, without decoding a pixel. Both
 use the same [`RasterMetadata`](metadata.md) as `Raster.Load`.
 
 ## Reading
@@ -60,14 +60,14 @@ Passing a `RasterMetadata` instead of a callback makes the selected blocks say w
 
 ## What each format holds
 
-| Block | JPEG | PNG, APNG | WebP | GIF | TIFF, DNG | PSD, PSB |
-| --- | --- | --- | --- | --- | --- | --- |
-| EXIF | yes | yes | yes | no | yes | yes |
-| XMP | yes | yes | yes | yes | yes | yes |
-| IPTC | yes | as ImageMagick stores it | no | no | yes | yes |
-| ICC profile | yes | yes | yes | yes | yes | yes |
-| Text | comments | any key | no | comments | no | no |
-| Resolution | yes | yes | in EXIF | no | yes | yes |
+| Block | JPEG | PNG, APNG | WebP | GIF | TIFF, DNG | PSD, PSB | AVIF, HEIC | JPEG XL |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EXIF | yes | yes | yes | no | yes | yes | yes | yes |
+| XMP | yes | yes | yes | yes | yes | yes | yes | yes |
+| IPTC | yes | as ImageMagick stores it | no | no | yes | yes | no | no |
+| ICC profile | yes | yes | yes | yes | yes | yes | yes, not in sequences | no |
+| Text | comments | any key | no | comments | no | no | no | no |
+| Resolution | yes | yes | in EXIF | no | yes | yes | no | no |
 
 A block the format has no place for is left out and reported, for example as `Metadata.ExifNotStored` when `SetCopyright`
 edits a GIF, which keeps the XMP copy.
@@ -110,6 +110,26 @@ edits a GIF, which keeps the XMP copy.
 - Only the image resources are rewritten. The header, color mode data, layers and image data are copied byte for byte.
 - A Lab file, or a CMYK file with transparency, is read into another color model, and its own ICC profile is kept as it is
   (`Metadata.IccNotStored`).
+
+## AVIF and HEIC
+
+- Coded images and samples are copied byte for byte. The `meta` box is built again, new EXIF and XMP go in an `mdat` box at
+  the end of the file, what the old ones held is zeroed, and offsets past the `meta` box move as much as it grew.
+- Orientation is kept in the items' `irot` and `imir` properties, which readers go by. An orientation you set in EXIF is
+  written there for the image and its thumbnail, alpha and gain map. Removing the EXIF block leaves it.
+- A new ICC profile replaces the old `colr` profile. An `nclx` color description is kept.
+- An image sequence takes EXIF and XMP on its primary image; its color profile is in its track (`Metadata.IccNotStored`).
+- A file with a `mini` box, or without a primary image item, is refused with `UnsupportedFormatException`.
+- The file is held in memory while it is edited.
+
+## JPEG XL
+
+- The codestream is copied byte for byte. A bare codestream that gains metadata is wrapped in the container.
+- EXIF and XMP are written as plain `Exif` and `xml ` boxes, also where the old ones were Brotli compressed.
+- Orientation and the color profile are part of the codestream, which is not re-encoded: a changed orientation is not stored
+  (`Metadata.OrientationNotStored`), nor is a new profile (`Metadata.IccNotStored`).
+- A file recompressed from a JPEG can be turned back into it. When the JPEG had EXIF or XMP and an edit changes them, the data
+  that does this no longer fits and is removed (`Metadata.JpegReconstructionDropped`).
 
 ## What to watch for
 

@@ -122,7 +122,7 @@ public abstract partial class Raster
     /// Changes an image file's metadata without decoding or re-encoding its pixels. Blocks the edit leaves alone keep their exact
     /// bytes, and a block set to <see langword="null"/> or empty is removed. The result is written to a temporary file beside
     /// <paramref name="path"/>, which then replaces it in one step; when nothing changes, the file is left as it is. JPEG, PNG and APNG,
-    /// WebP, GIF, TIFF, DNG and PSD files can be edited; a block the format has no place for is reported in the result's warnings.
+    /// WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files can be edited; a block the format has no place for is reported in the result's warnings.
     /// </summary>
     /// <param name="path">The file to edit.</param>
     /// <param name="edit">Changes the metadata read from the file.</param>

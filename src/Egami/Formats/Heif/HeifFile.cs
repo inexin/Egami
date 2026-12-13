@@ -26,6 +26,9 @@ internal sealed class HeifFile
     /// <summary>Gets the whole file.</summary>
     internal ReadOnlyMemory<byte> Bytes { get; }
 
+    /// <summary>Gets whether <see cref="Bytes"/> is what a mini box stands for, not the file as it was read.</summary>
+    internal bool Expanded { get; private set; }
+
     /// <summary>Gets the format named in errors, such as AVIF or HEIC.</summary>
     internal string FormatName { get; }
 
@@ -98,7 +101,9 @@ internal sealed class HeifFile
         if (!heif.HasMeta && mini > 0 && heif.HasBrand(HeifMini.Mif3))
         {
             // A mini box stands for a meta box (the mif3 brand); it is read as the file it stands for.
-            return Parse(HeifMini.Expand(file.Span, heif.Boxes[0], heif.Boxes[mini], heif.MinorVersion, formatName), formatName);
+            HeifFile expanded = Parse(HeifMini.Expand(file.Span, heif.Boxes[0], heif.Boxes[mini], heif.MinorVersion, formatName), formatName);
+            expanded.Expanded = true;
+            return expanded;
         }
 
         return heif;
