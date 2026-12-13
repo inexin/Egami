@@ -96,7 +96,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
     /// <summary>Reads the metadata, noting in <paramref name="roles"/> what each chunk, by its offset, gave.</summary>
     internal static RasterMetadata ReadWithRoles(EgamiInput input, ReaderOptions options, Dictionary<long, PngChunkRole>? roles)
     {
-        State state = ReadUpToImageData(input, options, roles);
+        State state = ReadUpToImageData(input, roles is null ? options : new RoleOptions(options, roles));
         try
         {
             // The image data is skipped, never inflated; the chunks after it may hold eXIf or XMP.
@@ -124,7 +124,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
     }
 
     /// <summary>Reads the signature, IHDR and every chunk before the first IDAT.</summary>
-    private static State ReadUpToImageData(EgamiInput input, ReaderOptions options, Dictionary<long, PngChunkRole>? roles = null)
+    private static State ReadUpToImageData(EgamiInput input, ReaderOptions options)
     {
         Span<byte> signature = stackalloc byte[8];
         input.ReadExactly(signature);
@@ -137,7 +137,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         PngChunkReader chunks = new(input, options.Recovery == RecoveryMode.Strict, metadata.WarningList);
         PngHeader header = ReadHeader(chunks);
         PngDetails png = new() { ColorType = header.ColorType, BitDepth = header.BitDepth, Interlaced = header.Interlaced };
-        State state = new(input, options, chunks, header, metadata, png) { Roles = roles };
+        State state = new(input, options, chunks, header, metadata, png);
 
         while (true)
         {
@@ -1302,6 +1302,15 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         static Colors.Chromaticity Xy16(ReadOnlySpan<byte> d) => new(BinaryPrimitives.ReadUInt16BigEndian(d) * 0.00002, BinaryPrimitives.ReadUInt16BigEndian(d[2..]) * 0.00002);
     }
 
+    /// <summary>Reader options that also collect, for an edit, what each chunk gave.</summary>
+    private sealed record RoleOptions : ReaderOptions
+    {
+        public RoleOptions(ReaderOptions options, Dictionary<long, PngChunkRole> roles)
+            : base(options) => Roles = roles;
+
+        public Dictionary<long, PngChunkRole> Roles { get; }
+    }
+
     /// <summary>Everything the reader learns while going through the file.</summary>
     private sealed class State(EgamiInput input, ReaderOptions options, PngChunkReader chunks, PngHeader header, RasterMetadata metadata, PngDetails png)
     {
@@ -1319,14 +1328,12 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
 
         public HashSet<uint> Seen { get; } = [];
 
-        public Dictionary<long, PngChunkRole>? Roles { get; init; }
-
-        // Notes, for an edit, what the current chunk gave.
+        // Notes, for an edit, what the current chunk gave. The notes ride on the options, so a plain read holds no more than before.
         public void Gave(MetadataBlocks block, TextEntry? text = null)
         {
-            if (Roles is not null)
+            if (Options is RoleOptions edit)
             {
-                Roles[Chunks.ChunkOffset] = new PngChunkRole(block, text);
+                edit.Roles[Chunks.ChunkOffset] = new PngChunkRole(block, text);
             }
         }
 
