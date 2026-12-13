@@ -61,28 +61,22 @@ internal sealed class JpegRewrite : MetadataRewrite
     private readonly ReadOnlyMemory<byte> _photoshop;
     private readonly string[] _comments;
     private readonly TextEntry[] _text;
-    private readonly bool _hadGps;
-    private readonly bool _damagedExif;
     private readonly bool _hadExif;
     private readonly bool _hadGainMapXmp;
 
     private JpegRewrite(EgamiInput input, List<Segment> segments, RasterMetadata metadata)
+        : base(metadata)
     {
         _input = input;
         _segments = segments;
-        Metadata = metadata;
         JpegDetails details = (JpegDetails)metadata.FormatDetails!;
         _colorSpace = details.ColorSpace;
         _photoshop = details.PhotoshopResources;
         _text = [.. metadata.Text];
         _comments = [.. _text.Where(t => t.Key == "Comment").Select(t => t.Value)];
-        _hadGps = HasGps(metadata);
-        _damagedExif = metadata.Exif is { IsDamaged: true };
         _hadExif = metadata.Exif is not null;
         _hadGainMapXmp = ExtendedXmp.Contains(metadata.Xmp.Span, "http://ns.adobe.com/hdr-gain-map/1.0/");
     }
-
-    internal override RasterMetadata Metadata { get; }
 
     /// <summary>Reads the segments before the first scan and the metadata in them.</summary>
     internal static JpegRewrite Open(EgamiInput input, ReaderOptions options)
@@ -213,7 +207,9 @@ internal sealed class JpegRewrite : MetadataRewrite
         MoveMultiPicture(output, after - before, warnings);
         if (changed != MetadataBlocks.None)
         {
-            WarnOfStaleData(target, changed, warnings);
+            // C2PA sits in APP11 JUMBF boxes.
+            bool credentials = _segments.Any(x => x.Marker == 0xEB && x.Data.StartsWith("JP"u8) && x.Data.IndexOf("c2pa"u8) >= 0);
+            WarnOfStaleData(target, changed, credentials, _segments.Any(x => x.Kind == Kind.Mpf), warnings);
         }
 
         destination.WriteByte(0xFF);
@@ -413,29 +409,6 @@ internal sealed class JpegRewrite : MetadataRewrite
     }
 
     private static int Density(double value) => (int)Math.Clamp(Math.Round(value), 1, ushort.MaxValue);
-
-    private static void SetExifResolution(ExifData exif, Resolution? resolution)
-    {
-        if (resolution is not Resolution r)
-        {
-            exif.Remove(ExifKey.XResolution);
-            exif.Remove(ExifKey.YResolution);
-            exif.Remove(ExifKey.ResolutionUnit);
-            return;
-        }
-
-        double scale = r.Unit == ResolutionUnit.PerMeter ? 0.01 : 1;
-        exif.Set(ExifKey.XResolution, Fraction(r.X * scale));
-        exif.Set(ExifKey.YResolution, Fraction(r.Y * scale));
-        exif.Set(ExifKey.ResolutionUnit, (ushort)(r.Unit switch { ResolutionUnit.PerInch => 2, ResolutionUnit.None => 1, _ => 3 }));
-    }
-
-    private static ExifFraction Fraction(double value)
-    {
-        value = Math.Clamp(value, 0, uint.MaxValue / 10_000.0);
-        long whole = (long)Math.Round(value);
-        return Math.Abs(value - whole) < 1e-9 ? new ExifFraction(whole, 1) : new ExifFraction((long)Math.Round(value * 10_000), 10_000);
-    }
 
     private static void WriteExif(List<Segment> output, ExifData? exif)
     {
@@ -657,26 +630,4 @@ internal sealed class JpegRewrite : MetadataRewrite
     private static uint U32(ReadOnlySpan<byte> data, bool little) =>
         little ? BinaryPrimitives.ReadUInt32LittleEndian(data) : BinaryPrimitives.ReadUInt32BigEndian(data);
 
-    private static bool HasGps(RasterMetadata metadata) =>
-        (metadata.Exif?.Entries.Any(e => e.Key.Ifd == ExifIfd.Gps) ?? false) || ExtendedXmp.Contains(metadata.Xmp.Span, "GPSLatitude");
-
-    private void WarnOfStaleData(RasterMetadata target, MetadataBlocks changed, WarningList warnings)
-    {
-        if (_segments.Any(s => s.Marker == 0xEB && s.Data.StartsWith("JP"u8) && s.Data.IndexOf("c2pa"u8) >= 0))
-        {
-            warnings.Add("Metadata.ContentCredentialsInvalid", "The file's Content Credentials (C2PA) are kept but no longer verify, because the file changed.");
-        }
-
-        if (_damagedExif && (changed & MetadataBlocks.Exif) != 0)
-        {
-            warnings.Add("Metadata.DamagedExifRewritten", "The EXIF block was damaged; only the tags that could be read were written.");
-        }
-
-        bool others = _segments.Any(s => s.Kind == Kind.Mpf)
-            || ExtendedXmp.Contains(Metadata.Xmp.Span, "MotionPhoto") || ExtendedXmp.Contains(Metadata.Xmp.Span, "MicroVideo");
-        if (_hadGps && others && !HasGps(target))
-        {
-            warnings.Add("Metadata.SecondaryImagesKept", "The position was removed from the main image's metadata only; other images or video in the file were copied as they were and may still hold it.");
-        }
-    }
 }

@@ -14,9 +14,13 @@ namespace Egami.Formats.Png;
 /// Reads static PNG images, written from the W3C PNG Specification (Third Edition) and RFC 1950/1951.
 /// The reader streams: it holds two scanlines and writes each finished row straight into the raster.
 /// </summary>
-internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader
+internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader, IMetadataEditor
 {
     internal static readonly PngReader Instance = new();
+
+    bool IMetadataEditor.NeedsSeek => true;
+
+    MetadataRewrite IMetadataEditor.OpenForEdit(EgamiInput input, ReaderOptions options) => PngRewrite.Open(input, options);
 
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -87,9 +91,12 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         return Finish(state, raster);
     }
 
-    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options) => ReadWithRoles(input, options, null);
+
+    /// <summary>Reads the metadata, noting in <paramref name="roles"/> what each chunk, by its offset, gave.</summary>
+    internal static RasterMetadata ReadWithRoles(EgamiInput input, ReaderOptions options, Dictionary<long, PngChunkRole>? roles)
     {
-        State state = ReadUpToImageData(input, options);
+        State state = ReadUpToImageData(input, options, roles);
         try
         {
             // The image data is skipped, never inflated; the chunks after it may hold eXIf or XMP.
@@ -117,7 +124,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
     }
 
     /// <summary>Reads the signature, IHDR and every chunk before the first IDAT.</summary>
-    private static State ReadUpToImageData(EgamiInput input, ReaderOptions options)
+    private static State ReadUpToImageData(EgamiInput input, ReaderOptions options, Dictionary<long, PngChunkRole>? roles = null)
     {
         Span<byte> signature = stackalloc byte[8];
         input.ReadExactly(signature);
@@ -130,7 +137,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         PngChunkReader chunks = new(input, options.Recovery == RecoveryMode.Strict, metadata.WarningList);
         PngHeader header = ReadHeader(chunks);
         PngDetails png = new() { ColorType = header.ColorType, BitDepth = header.BitDepth, Interlaced = header.Interlaced };
-        State state = new(input, options, chunks, header, metadata, png);
+        State state = new(input, options, chunks, header, metadata, png) { Roles = roles };
 
         while (true)
         {
@@ -443,7 +450,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
                 }
 
                 png.IccProfileName = Encoding.Latin1.GetString(data, 0, nameEnd);
-                metadata.IccProfile = Inflate(state, data.AsSpan(nameEnd + 2));
+                metadata.IccProfile = Inflate(state, data, nameEnd + 2);
                 break;
             case PngChunkType.Phys:
                 Expect(data, 9);
@@ -465,7 +472,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
                     throw new InvalidDataException("unknown compression method");
                 }
 
-                AddText(state, new TextEntry(Encoding.Latin1.GetString(data, 0, keyEnd), Encoding.Latin1.GetString(Inflate(state, data.AsSpan(keyEnd + 2)))), "zTXt", true);
+                AddText(state, new TextEntry(Encoding.Latin1.GetString(data, 0, keyEnd), Encoding.Latin1.GetString(Inflate(state, data, keyEnd + 2))), "zTXt", true);
                 break;
             case PngChunkType.Itxt:
                 ReadInternationalText(state, data);
@@ -478,6 +485,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
                 }
 
                 metadata.Exif = Jpeg.JpegSegmentReader.ParseExif(data, state.Input.Limits.MaxMetadataBytes, metadata.WarningList);
+                state.Gave(MetadataBlocks.Exif);
                 break;
             default:
                 png.OtherChunks.Add(new PngChunk(PngChunkType.Name(type), data, state.Position));
@@ -515,7 +523,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         }
 
         ReadOnlySpan<byte> text = data.AsSpan(translatedEnd + 1);
-        byte[] bytes = compressed ? Inflate(state, text) : text.ToArray();
+        byte[] bytes = compressed ? Inflate(state, data, translatedEnd + 1) : text.ToArray();
 
         // The XMP packet (XMP specification part 3) is metadata, not text; a second packet stays text, as 1.0 kept it.
         if (data.AsSpan(0, keyEnd).SequenceEqual(XmpKeyword) && (state.Metadata.Xmp.IsEmpty || state.XmpFromRawProfile))
@@ -527,6 +535,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
             }
 
             state.Metadata.Xmp = bytes;
+            state.Gave(MetadataBlocks.Xmp);
             return;
         }
 
@@ -570,6 +579,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
             {
                 state.RawProfiles[kind] = profile;
                 ApplyRawProfile(state, kind, profile);
+                state.Gave(kind switch { "iptc" => MetadataBlocks.Iptc, "xmp" => MetadataBlocks.Xmp, _ => MetadataBlocks.Exif });
                 return;
             }
 
@@ -578,6 +588,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
 
         state.Metadata.Text.Add(entry);
         state.Png.TextSources.Add(new PngTextSource(chunkType, compressed));
+        state.Gave(MetadataBlocks.Text, entry);
     }
 
     /// <summary>Returns the length of the null-terminated keyword at the start of a chunk: 1 to 79 bytes (section 11.3.3).</summary>
@@ -596,31 +607,41 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
     }
 
     /// <summary>Inflates compressed metadata into a buffer capped at <see cref="SafetyLimits.MaxMetadataBytes"/>.</summary>
-    private static byte[] Inflate(State state, ReadOnlySpan<byte> compressed)
+    private static byte[] Inflate(State state, byte[] data, int start)
     {
         long cap = state.Input.Limits.MaxMetadataBytes - state.KeptBytes;
-        using ZLibStream zlib = new(new MemoryStream(compressed.ToArray(), writable: false), CompressionMode.Decompress);
-        using MemoryStream output = new();
+        using ZLibStream zlib = new(new MemoryStream(data, start, data.Length - start, writable: false), CompressionMode.Decompress);
+
+        // Inflated into a pooled buffer that grows by doubling, so only the result is allocated.
         byte[] buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
+        int count = 0;
         try
         {
             int n;
-            while ((n = zlib.Read(buffer)) > 0)
+            while ((n = zlib.Read(buffer, count, buffer.Length - count)) > 0)
             {
-                output.Write(buffer, 0, n);
-                if (output.Length > cap)
+                count += n;
+                if (count > cap)
                 {
-                    state.Input.Limits.CheckMetadataBytes(state.KeptBytes + output.Length);
+                    state.Input.Limits.CheckMetadataBytes(state.KeptBytes + count);
+                }
+
+                if (count == buffer.Length)
+                {
+                    byte[] larger = ArrayPool<byte>.Shared.Rent(checked(count * 2));
+                    buffer.AsSpan(0, count).CopyTo(larger);
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    buffer = larger;
                 }
             }
+
+            state.KeptBytes += count;
+            return buffer.AsSpan(0, count).ToArray();
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
-
-        state.KeptBytes += output.Length;
-        return output.ToArray();
     }
 
     private static void ReadPalette(State state, uint length)
@@ -1298,6 +1319,17 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
 
         public HashSet<uint> Seen { get; } = [];
 
+        public Dictionary<long, PngChunkRole>? Roles { get; init; }
+
+        // Notes, for an edit, what the current chunk gave.
+        public void Gave(MetadataBlocks block, TextEntry? text = null)
+        {
+            if (Roles is not null)
+            {
+                Roles[Chunks.ChunkOffset] = new PngChunkRole(block, text);
+            }
+        }
+
         public Rgba8[] Palette { get; set; } = [];
 
         public bool SeenSuggestedPalette { get; set; }
@@ -1570,3 +1602,6 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         }
     }
 }
+
+/// <summary>What a metadata edit needs to know of a chunk: the block it gave, and its text entry.</summary>
+internal readonly record struct PngChunkRole(MetadataBlocks Block, TextEntry? Text);

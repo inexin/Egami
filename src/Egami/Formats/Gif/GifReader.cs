@@ -10,9 +10,13 @@ namespace Egami.Formats.Gif;
 /// Reads GIF87a and GIF89a files, written from the GIF89a specification. Frames are LZW-decoded into a pooled index buffer and
 /// drawn onto a shared <see cref="AnimationCanvas{TCanvas}"/>, which every kept frame is copied out of at full size.
 /// </summary>
-internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader
+internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader, IMetadataEditor
 {
     internal static readonly GifReader Instance = new();
+
+    bool IMetadataEditor.NeedsSeek => true;
+
+    MetadataRewrite IMetadataEditor.OpenForEdit(EgamiInput input, ReaderOptions options) => GifRewrite.Open(input, options);
 
     private static ReadOnlySpan<byte> XmpTrailerStart => [0x01, 0xFF, 0xFE];
 
@@ -80,6 +84,18 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
         finally
         {
             state.Dispose();
+        }
+    }
+
+    internal static string DecodeText(ReadOnlySpan<byte> bytes)
+    {
+        try
+        {
+            return new UTF8Encoding(false, true).GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.Latin1.GetString(bytes);
         }
     }
 
@@ -1012,18 +1028,6 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
             }
 
             Metadata.WarningList.Add(id, message, at);
-        }
-
-        private static string DecodeText(ReadOnlySpan<byte> bytes)
-        {
-            try
-            {
-                return new UTF8Encoding(false, true).GetString(bytes);
-            }
-            catch (DecoderFallbackException)
-            {
-                return Encoding.Latin1.GetString(bytes);
-            }
         }
     }
 }
