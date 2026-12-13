@@ -94,7 +94,8 @@ any OS. It also reads Computer Graphics Metafiles (CGM, ISO/IEC 8632), the vecto
 (<a href="#cgm">below</a>). It is fully managed.</p>
 <h2 id="loading">Loading</h2>
 <p><code>Metafile.Load</code> reads a file, a stream or bytes in memory; gzip is detected by its first bytes. <code>Metafile.Kind</code> says what
-it holds (a <code>MetafileKind</code>: <code>Wmf</code>, <code>Emf</code>, <code>EmfPlusDual</code> or <code>EmfPlusOnly</code>), and the header gives the picture's size:</p>
+it holds (a <code>MetafileKind</code>: <code>Wmf</code>, <code>Emf</code>, <code>EmfPlusDual</code>, <code>EmfPlusOnly</code> or <code>Cgm</code>), and the header gives the size of a
+Windows metafile's picture (for a CGM's, see <a href="#cgm">below</a>):</p>
 <ul>
 <li><code>Size</code> and <code>Frame</code> are in points: an EMF's frame rectangle (0.01 mm), a placeable WMF's box and units per inch, or, for a
 WMF without a placeable header, its window extent at 96 DPI (with a <code>Metafile.NoPlaceableHeader</code> warning).</li>
@@ -191,8 +192,9 @@ fonts.AddSystemFonts();
 using Raster&lt;Rgba8&gt; image = Metafile.Load(path).Rasterize&lt;Rgba8&gt;(new MetafileRenderOptions { Fonts = fonts });
 </code></pre><h2 id="rasterload">Raster.Load</h2>
 <p>Registered with <code>EgamiContext.WithFormat</code>, <code>MetafileFormat</code> lets <code>Raster.Load</code> draw a metafile at its size at 96 DPI onto a
-transparent <code>Rgba8</code> raster, and <code>Raster.Probe</code> give that size from the header without drawing. <code>MetafileDecodeOptions.Dpi</code>
-sets another resolution.</p>
+transparent <code>Rgba8</code> raster, and <code>Raster.Probe</code> give that size from the header without drawing (a CGM has no size header,
+so its first picture is read). <code>MetafileDecodeOptions.Dpi</code> sets another resolution. The <code>egami</code> command and its MCP server
+register the format, so they read these files too.</p>
 <pre><code class="lang-csharp">// Register the format once; Raster.Load then draws metafiles at their own size at 96 DPI.
 EgamiContext context = EgamiContext.Default.WithFormat(MetafileFormat.Info);
 using Raster raster = Raster.Load(path, context);
@@ -323,7 +325,35 @@ foreach (Metafile one in pictures)
 </code></pre>
 <p>A picture's size comes from its VDC extent. Under metric scaling a unit is the file's number of millimetres. Under abstract
 scaling the file gives no size: a unit is a pixel at 96 DPI when that makes the longer side 96 to 4096 pixels, and otherwise
-the longer side is 1024 pixels. <code>Raster.Load</code> and <code>MetafileFormat</code> do not read CGM yet.</p>
+the longer side is 1024 pixels.</p>
+<p>With <code>MetafileFormat</code> registered, <code>Raster.Load</code> draws a CGM's first picture as it does a WMF or EMF:</p>
+<pre><code class="lang-csharp">// The same registration as for WMF and EMF; .cgm files of either encoding are detected by their first element.
+EgamiContext context = EgamiContext.Default.WithFormat(MetafileFormat.Info);
+using Raster&lt;Rgba8&gt; sheet = Raster.Load&lt;Rgba8&gt;(path, context);
+
+// What a hidden layer holds is not drawn.
+Console.WriteLine($&quot;{sheet.Width} by {sheet.Height}&quot;);
+</code></pre><h3 id="objects-links-and-layers">Objects, links and layers</h3>
+<p>A CGM can mark parts of a picture as application structures. WebCGM, the profile of technical publications, gives them
+types (<code>layer</code>, <code>grobject</code>, <code>para</code>, <code>subpara</code>, <code>grnode</code>) and attributes: links, names, tool tips, searchable text,
+hotspot areas and visibility. <code>Metafile.Objects</code> lists them as <code>MetafileObject</code>, each before those that stand in it:</p>
+<pre><code class="lang-csharp">// A CGM's application structures, as WebCGM uses them: hotspots with their links, and layers.
+Metafile picture = Metafile.Load(bytes);
+foreach (MetafileObject part in picture.Objects)
+{
+    Console.WriteLine($&quot;{part.Type} {part.Id}, layer {part.LayerName}, visible {part.IsVisible}&quot;);
+    foreach (MetafileLink link in part.Links)
+    {
+        // The area is in the frame's points; without a region the object's area is what it draws.
+        Console.WriteLine($&quot;  {link.Uri} at {part.Region?.Bounds}&quot;);
+    }
+}
+</code></pre>
+<p>What an object's &quot;visibility&quot; switches off, or that of the layer or object around it, is not drawn. A region and a view
+context are given in the frame's points, the coordinates <code>Draw</code> uses without a box. Without a &quot;region&quot; attribute an
+object's area is what it draws, which is not computed. Attributes of other profiles than WebCGM are named in a warning
+and left out. Structures nested deeper than 256, and more than 65,536 in a picture, are not listed.</p>
+<h3 id="what-a-cgm-draws">What a CGM draws</h3>
 <p>This version draws lines, markers, polygons and polygon sets, rectangles, circles, ellipses and their arcs, and text, with
 their attributes and bundles; colour tables and direct colour in every colour model of ISO/IEC 8632; line and edge types
 defined in the file, caps, joins and continuation; hatches, pattern tables, geometric patterns and interpolated (gradient)
@@ -333,11 +363,24 @@ from another.</p>
 <p>It draws parabolic, hyperbolic, B-spline, NURB and Bezier curves, places text along compound text paths, and draws cell
 arrays and tile arrays with bitmap, run-length, CCITT, JPEG and PNG tiles. The cells of a picture are bounded by the context's
 <code>SafetyLimits.MaxPixels</code>; a picture that holds more throws <code>LimitExceededException</code> when it is drawn.</p>
-<p>What it does not draw yet (symbols of symbol libraries, application structure attributes and more) is named once in
-<code>Warnings</code> or in the diagnostics of the draw; nothing is dropped silently. A fault in a cell or image shows only when the
-picture is drawn, so it is in the diagnostics of the draw. Messages, application
-data and other escapes are reported there too. The limits that keep a hostile file from taking over (segments copied
-thousands of times, hatches finer than pixels) also warn.</p>
+<p>What it leaves out is named once in <code>Warnings</code>, or in the diagnostics of the draw; nothing is dropped silently:</p>
+<ul>
+<li>Symbols (POLYSYMBOL): their libraries are outside the file.</li>
+<li>GENERALIZED DRAWING PRIMITIVE, and ESCAPE elements other than 45.</li>
+<li>DEVICE VIEWPORT and its modes: the VDC extent gives the picture's size.</li>
+<li>COLOUR CALIBRATION, FONT PROPERTIES and GLYPH MAPPING.</li>
+<li>LZW-coded tiles, which WebCGM does not allow. A JPEG tile in CIELAB or CIELUV is drawn as YCbCr.</li>
+</ul>
+<p>What it approximates:</p>
+<ul>
+<li>The &quot;locus then shape&quot; clipping mode draws as &quot;shape&quot;.</li>
+<li>Highlighted segments are drawn normally.</li>
+<li>Text on a compound text path runs right or left only, without its background or score lines.</li>
+<li>Marker types other than 1 to 5 are asterisks, unknown line types solid, and unknown hatch styles horizontal lines.</li>
+</ul>
+<p>Messages and application data are reported too. A fault in a cell or image shows only when the picture is drawn, so it is
+in the diagnostics of the draw. The limits that keep a hostile file from taking over (segments copied thousands of times,
+hatches finer than pixels) also warn.</p>
 <h2 id="what-plays-and-how-close-it-is">What plays, and how close it is</h2>
 <p>The GDI records of WMF and EMF play as GDI plays them: map modes, the world transform, pens and brushes (hatches and pattern
 brushes sized from the reference device, so they scale with the picture), paths, clipping regions, bitmaps through Egami's BMP

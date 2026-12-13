@@ -139,16 +139,28 @@ many threads.</p>
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metafiles.MetafileFormat.html">MetafileFormat</a></dt>
-      <dd><p>WMF, EMF and EMF+ (and WMZ, EMZ) as an Egami format: registered with
+      <dd><p>WMF, EMF and EMF+ (and WMZ, EMZ) and CGM as an Egami format: registered with
 <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_WithFormat_Egami_Formats_FormatInfo_">WithFormat(FormatInfo)</a>, <code>Raster.Load</code> draws a metafile at its own size at 96 DPI (or
 <a class="xref" href="Egami.Metafiles.MetafileDecodeOptions.html#Egami_Metafiles_MetafileDecodeOptions_Dpi">Dpi</a>) onto a transparent <a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a> raster, and <code>Raster.Probe</code> gives that
-size from the header without drawing. Text uses the installed fonts. For your own fonts, a target size, a background or the
+size from the header without drawing (a CGM has no size header, so its first picture is read; of several pictures the
+first is loaded). Text uses the installed fonts. For your own fonts, a target size, a background or the
 GDI part of a dual file, load a <a class="xref" href="Egami.Metafiles.Metafile.html">Metafile</a> and call <a class="xref" href="Egami.Metafiles.Metafile.html#Egami_Metafiles_Metafile_Rasterize__1_Egami_Metafiles_MetafileRenderOptions_">Rasterize&lt;TPixel&gt;(MetafileRenderOptions?)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metafiles.MetafileLink.html">MetafileLink</a></dt>
+      <dd><p>A link of a <a class="xref" href="Egami.Metafiles.MetafileObject.html">MetafileObject</a> (WebCGM 2.1 &quot;linkuri&quot;).</p>
 </dd>
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metafiles.MetafileLoadOptions.html">MetafileLoadOptions</a></dt>
       <dd><p>How <a class="xref" href="Egami.Metafiles.Metafile.html">Metafile</a> reads a file: which limits and diagnostics apply.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metafiles.MetafileObject.html">MetafileObject</a></dt>
+      <dd><p>An object of a CGM picture: an application structure (ISO/IEC 8632-1 clause 6.13) with its attributes as WebCGM 2.1
+defines them, such as a hotspot with a link or a layer. WMF and EMF files have none.</p>
 </dd>
     </dl>
     <dl class="jumplist">

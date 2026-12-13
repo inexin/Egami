@@ -13247,7 +13247,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Metafiles.MetafileFormat",
-      "Summary": "<p sourcefile=\"api/Egami.Metafiles.MetafileFormat.yml\" sourcestartlinenumber=\"1\">WMF, EMF and EMF+ (and WMZ, EMZ) as an Egami format: registered with\n<xref href=\"Egami.EgamiContext.WithFormat(Egami.Formats.FormatInfo)\" data-throw-if-not-resolved=\"false\"></xref>, <code>Raster.Load</code> draws a metafile at its own size at 96 DPI (or\n<xref href=\"Egami.Metafiles.MetafileDecodeOptions.Dpi\" data-throw-if-not-resolved=\"false\"></xref>) onto a transparent <xref href=\"Egami.Pixels.Rgba8\" data-throw-if-not-resolved=\"false\"></xref> raster, and <code>Raster.Probe</code> gives that\nsize from the header without drawing. Text uses the installed fonts. For your own fonts, a target size, a background or the\nGDI part of a dual file, load a <xref href=\"Egami.Metafiles.Metafile\" data-throw-if-not-resolved=\"false\"></xref> and call <xref href=\"Egami.Metafiles.Metafile.Rasterize%60%601(Egami.Metafiles.MetafileRenderOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Metafiles.MetafileFormat.yml\" sourcestartlinenumber=\"1\">WMF, EMF and EMF+ (and WMZ, EMZ) and CGM as an Egami format: registered with\n<xref href=\"Egami.EgamiContext.WithFormat(Egami.Formats.FormatInfo)\" data-throw-if-not-resolved=\"false\"></xref>, <code>Raster.Load</code> draws a metafile at its own size at 96 DPI (or\n<xref href=\"Egami.Metafiles.MetafileDecodeOptions.Dpi\" data-throw-if-not-resolved=\"false\"></xref>) onto a transparent <xref href=\"Egami.Pixels.Rgba8\" data-throw-if-not-resolved=\"false\"></xref> raster, and <code>Raster.Probe</code> gives that\nsize from the header without drawing (a CGM has no size header, so its first picture is read; of several pictures the\nfirst is loaded). Text uses the installed fonts. For your own fonts, a target size, a background or the\nGDI part of a dual file, load a <xref href=\"Egami.Metafiles.Metafile\" data-throw-if-not-resolved=\"false\"></xref> and call <xref href=\"Egami.Metafiles.Metafile.Rasterize%60%601(Egami.Metafiles.MetafileRenderOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -13265,6 +13265,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metafiles.MetafileLink.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metafiles.MetafileLink.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metafiles.MetafileLink",
+      "Summary": "<p sourcefile=\"api/Egami.Metafiles.MetafileLink.yml\" sourcestartlinenumber=\"1\">A link of a <xref href=\"Egami.Metafiles.MetafileObject\" data-throw-if-not-resolved=\"false\"></xref> (WebCGM 2.1 &quot;linkuri&quot;).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Metafiles.MetafileLoadOptions.yml",
       "output": {
         ".html": {
@@ -13276,6 +13290,20 @@
       "IsMRef": true,
       "Title": "Egami.Metafiles.MetafileLoadOptions",
       "Summary": "<p sourcefile=\"api/Egami.Metafiles.MetafileLoadOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Metafiles.Metafile\" data-throw-if-not-resolved=\"false\"></xref> reads a file: which limits and diagnostics apply.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metafiles.MetafileObject.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metafiles.MetafileObject.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metafiles.MetafileObject",
+      "Summary": "<p sourcefile=\"api/Egami.Metafiles.MetafileObject.yml\" sourcestartlinenumber=\"1\">An object of a CGM picture: an application structure (ISO/IEC 8632-1 clause 6.13) with its attributes as WebCGM 2.1\ndefines them, such as a hotspot with a link or a layer. WMF and EMF files have none.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -23613,11 +23641,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -24776,11 +24804,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -24869,11 +24897,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""

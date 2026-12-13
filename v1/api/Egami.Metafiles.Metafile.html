@@ -299,6 +299,52 @@ a plain WMF's window extent from zero.</p>
 
 
 
+  <a id="Egami_Metafiles_Metafile_Objects_" data-uid="Egami.Metafiles.Metafile.Objects*"></a>
+
+  <h3 id="Egami_Metafiles_Metafile_Objects" data-uid="Egami.Metafiles.Metafile.Objects">
+  Objects
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L63"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the objects of a CGM picture (its application structures), each before those that stand in it: hotspots with
+their links, layers and the like. Empty for WMF and EMF, and for a CGM without any.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;MetafileObject&gt; Objects { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Metafiles.MetafileObject.html">MetafileObject</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Metafiles_Metafile_Objects_examples">Examples</h4>
+  <pre><code class="lang-csharp">// A CGM's application structures, as WebCGM uses them: hotspots with their links, and layers.
+Metafile picture = Metafile.Load(bytes);
+foreach (MetafileObject part in picture.Objects)
+{
+    Console.WriteLine($"{part.Type} {part.Id}, layer {part.LayerName}, visible {part.IsVisible}");
+    foreach (MetafileLink link in part.Links)
+    {
+        // The area is in the frame's points; without a region the object's area is what it draws.
+        Console.WriteLine($"  {link.Uri} at {part.Region?.Bounds}");
+    }
+}</code></pre>
+
+
+
+
+
+
   <a id="Egami_Metafiles_Metafile_Size_" data-uid="Egami.Metafiles.Metafile.Size*"></a>
 
   <h3 id="Egami_Metafiles_Metafile_Size" data-uid="Egami.Metafiles.Metafile.Size">
@@ -335,7 +381,7 @@ a plain WMF's window extent from zero.</p>
 
   <h3 id="Egami_Metafiles_Metafile_Warnings" data-uid="Egami.Metafiles.Metafile.Warnings">
   Warnings
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L66"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what the load skipped or assumed, such as a record that runs past the end of the file.</p>
@@ -371,7 +417,7 @@ a plain WMF's window extent from zero.</p>
 
   <h3 id="Egami_Metafiles_Metafile_Draw_Egami_Drawing_Canvas_System_Nullable_Egami_Drawing_RectF__Egami_Metafiles_MetafileRenderOptions_" data-uid="Egami.Metafiles.Metafile.Draw(Egami.Drawing.Canvas,System.Nullable{Egami.Drawing.RectF},Egami.Metafiles.MetafileRenderOptions)">
   Draw(Canvas, RectF?, MetafileRenderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L241"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L250"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the picture on a canvas: in points from the canvas's origin (the frame's corner there), or with its frame stretched
@@ -422,7 +468,7 @@ picture.Draw(canvas, new RectF(50, 50, 300, 200));</code></pre>
 
   <h3 id="Egami_Metafiles_Metafile_Load_System_IO_Stream_Egami_Metafiles_MetafileLoadOptions_" data-uid="Egami.Metafiles.Metafile.Load(System.IO.Stream,Egami.Metafiles.MetafileLoadOptions)">
   Load(Stream, MetafileLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L99"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a WMF, EMF, WMZ, EMZ or CGM stream from its current position to its end.</p>
@@ -486,7 +532,7 @@ if (picture.Kind is MetafileKind.EmfPlusDual or MetafileKind.EmfPlusOnly)
 
   <h3 id="Egami_Metafiles_Metafile_Load_System_ReadOnlyMemory_System_Byte__Egami_Metafiles_MetafileLoadOptions_" data-uid="Egami.Metafiles.Metafile.Load(System.ReadOnlyMemory{System.Byte},Egami.Metafiles.MetafileLoadOptions)">
   Load(ReadOnlyMemory&lt;byte&gt;, MetafileLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L115"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads WMF, EMF, WMZ, EMZ or CGM bytes, such as a picture taken out of a Word or PowerPoint file.</p>
@@ -544,7 +590,7 @@ picture.Draw(canvas, new RectF(0, 0, 200, 150));</code></pre>
 
   <h3 id="Egami_Metafiles_Metafile_Load_System_String_Egami_Metafiles_MetafileLoadOptions_" data-uid="Egami.Metafiles.Metafile.Load(System.String,Egami.Metafiles.MetafileLoadOptions)">
   Load(string, MetafileLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L83"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a .wmf, .emf, .wmz, .emz or .cgm file; of a CGM with several pictures, the first.</p>
@@ -608,7 +654,7 @@ image.Save(output);</code></pre>
 
   <h3 id="Egami_Metafiles_Metafile_LoadAll_System_IO_Stream_Egami_Metafiles_MetafileLoadOptions_" data-uid="Egami.Metafiles.Metafile.LoadAll(System.IO.Stream,Egami.Metafiles.MetafileLoadOptions)">
   LoadAll(Stream, MetafileLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L137"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L146"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every picture of a stream, from its current position to its end.</p>
@@ -668,7 +714,7 @@ foreach (Metafile one in pictures)
 
   <h3 id="Egami_Metafiles_Metafile_LoadAll_System_ReadOnlyMemory_System_Byte__Egami_Metafiles_MetafileLoadOptions_" data-uid="Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory{System.Byte},Egami.Metafiles.MetafileLoadOptions)">
   LoadAll(ReadOnlyMemory&lt;byte&gt;, MetafileLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L153"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L162"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every picture of a file held in memory.</p>
@@ -728,7 +774,7 @@ foreach (Metafile one in pictures)
 
   <h3 id="Egami_Metafiles_Metafile_LoadAll_System_String_Egami_Metafiles_MetafileLoadOptions_" data-uid="Egami.Metafiles.Metafile.LoadAll(System.String,Egami.Metafiles.MetafileLoadOptions)">
   LoadAll(string, MetafileLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L130"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every picture of a file: a CGM's pictures in file order, or the one picture of a WMF or EMF file.</p>
@@ -788,7 +834,7 @@ foreach (Metafile one in pictures)
 
   <h3 id="Egami_Metafiles_Metafile_Rasterize__1_Egami_Metafiles_MetafileRenderOptions_" data-uid="Egami.Metafiles.Metafile.Rasterize``1(Egami.Metafiles.MetafileRenderOptions)">
   Rasterize&lt;TPixel&gt;(MetafileRenderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L264"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/Metafile.cs/#L273"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the picture into a new raster: at its size at <a class="xref" href="Egami.Metafiles.MetafileRenderOptions.html#Egami_Metafiles_MetafileRenderOptions_Dpi">Dpi</a> (96 by default), or at a
