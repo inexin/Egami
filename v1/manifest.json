@@ -10577,6 +10577,90 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrAlphaStorage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrAlphaStorage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrAlphaStorage",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrAlphaStorage.yml\" sourcestartlinenumber=\"1\">Where a JPEG XR file keeps its alpha channel.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrBands.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrBands.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrBands",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrBands.yml\" sourcestartlinenumber=\"1\">Which frequency bands a JPEG XR image holds (T.832's BANDS_PRESENT).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrDetails.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrDetails.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrDetails",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrDetails.yml\" sourcestartlinenumber=\"1\">Details only JPEG XR has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrFormat.yml\" sourcestartlinenumber=\"1\">The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in <xref href=\"Egami.EgamiContext.Default\" data-throw-if-not-resolved=\"false\"></xref>: JXR, WDP and HDP\nfiles.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrInternalColor.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrInternalColor.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrInternalColor",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrInternalColor.yml\" sourcestartlinenumber=\"1\">How a JPEG XR image plane's samples are coded (T.832's INTERNAL_CLR_FMT).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Jxl.JxlDetails.yml",
       "output": {
         ".html": {
@@ -23361,11 +23445,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "api/toc.json"
-        },
         ".html": {
           "relative_path": "api/toc.html"
+        },
+        ".json": {
+          "relative_path": "api/toc.json"
         }
       },
       "version": ""
@@ -23676,6 +23760,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/jpegls.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/jpegxr.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/jpegxr.html"
         }
       },
       "version": ""
@@ -24514,11 +24608,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "articles/toc.json"
-        },
         ".html": {
           "relative_path": "articles/toc.html"
+        },
+        ".json": {
+          "relative_path": "articles/toc.json"
         }
       },
       "version": ""
@@ -24607,11 +24701,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".json": {
-          "relative_path": "toc.json"
-        },
         ".html": {
           "relative_path": "toc.html"
+        },
+        ".json": {
+          "relative_path": "toc.json"
         }
       },
       "version": ""

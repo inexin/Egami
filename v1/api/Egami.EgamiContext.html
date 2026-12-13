@@ -229,7 +229,7 @@ Contexts are immutable and safe to share. Change one with a <code>with</code> ex
 
   <h3 id="Egami_EgamiContext_Default" data-uid="Egami.EgamiContext.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L32"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the context used when a call passes none. The first read fixes it: <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_SetDefault_Egami_EgamiContext_">SetDefault(EgamiContext)</a> works only before that.</p>
@@ -261,7 +261,7 @@ Contexts are immutable and safe to share. Change one with a <code>with</code> ex
 
   <h3 id="Egami_EgamiContext_DiagnosticLevel" data-uid="Egami.EgamiContext.DiagnosticLevel">
   DiagnosticLevel
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the lowest level <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Diagnostics">Diagnostics</a> receives. Defaults to <a class="xref" href="Egami.DiagnosticLevel.html#Egami_DiagnosticLevel_Warning">Warning</a>; events below
@@ -300,7 +300,7 @@ it are never built.</p>
 
   <h3 id="Egami_EgamiContext_Diagnostics" data-uid="Egami.EgamiContext.Diagnostics">
   Diagnostics
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L79"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the handler that receives Egami's warnings and notable decisions, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for none, which
@@ -344,10 +344,10 @@ EgamiContext.SetDefault(new EgamiContext
 
   <h3 id="Egami_EgamiContext_Formats" data-uid="Egami.EgamiContext.Formats">
   Formats
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L110"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L111"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the registered formats, in detection order. Defaults to PNG, JPEG, GIF, WebP, BMP, QOI, PNM, TIFF, JBIG2, JPEG 2000 and TGA.</p>
+  <div class="markdown level1 summary"><p>Gets the registered formats, in detection order. Defaults to PNG, JPEG, GIF, WebP, BMP, QOI, PNM, TIFF, JBIG2, JPEG 2000, JPEG XR and TGA.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -376,7 +376,7 @@ EgamiContext.SetDefault(new EgamiContext
 
   <h3 id="Egami_EgamiContext_Limits" data-uid="Egami.EgamiContext.Limits">
   Limits
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the safety limits applied when reading. Defaults to <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_Default">Default</a>.</p>
@@ -414,7 +414,7 @@ EgamiContext.SetDefault(new EgamiContext
 
   <h3 id="Egami_EgamiContext_MaxParallelism" data-uid="Egami.EgamiContext.MaxParallelism">
   MaxParallelism
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L54"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L55"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most threads one operation may use. 1 means fully sequential. Defaults to the processor count.</p>
@@ -452,7 +452,7 @@ EgamiContext.SetDefault(new EgamiContext
 
   <h3 id="Egami_EgamiContext_Memory" data-uid="Egami.EgamiContext.Memory">
   Memory
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L51"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the source of all pixel memory. Defaults to <a class="xref" href="Egami.PooledPixelMemorySource.html#Egami_PooledPixelMemorySource_Shared">Shared</a>.</p>
@@ -494,7 +494,7 @@ EgamiContext.SetDefault(new EgamiContext
 
   <h3 id="Egami_EgamiContext_SetDefault_Egami_EgamiContext_" data-uid="Egami.EgamiContext.SetDefault(Egami.EgamiContext)">
   SetDefault(EgamiContext)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L40"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>, once, at startup, so that format plugins, memory sources and limits apply to every call that
@@ -534,7 +534,7 @@ passes no context.</p>
 
   <h3 id="Egami_EgamiContext_StartDiagnostics" data-uid="Egami.EgamiContext.StartDiagnostics">
   StartDiagnostics()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L107"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts reporting for one call outside Egami's own loads and saves, such as a video decode or a plug-in's own entry point,
@@ -581,7 +581,7 @@ using (DiagnosticReporter diagnostics = context.StartDiagnostics())
 
   <h3 id="Egami_EgamiContext_WithFormat_Egami_Formats_FormatInfo_" data-uid="Egami.EgamiContext.WithFormat(Egami.Formats.FormatInfo)">
   WithFormat(FormatInfo)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L126"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Context/EgamiContext.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a copy of this context with <code class="paramref">format</code> registered. A format with the same name is replaced in place;
