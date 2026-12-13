@@ -1,3 +1,4 @@
+using Egami.Formats.JpegXr;
 using Egami.Metadata;
 
 namespace Egami.Formats.Jpeg2000;
@@ -19,7 +20,8 @@ public static class Jpeg2000Format
         MimeTypes = ["image/jp2", "image/jpx", "image/j2c", "image/jph", "image/jphc"],
         Extensions = ["jp2", "jpx", "jpf", "j2k", "j2c", "jpc", "jph", "jhc"],
         SignatureLength = 12,
-        Matches = header => header.StartsWith(Jp2File.Signature) || J2kCodestream.Matches(header),
+        // A JPX file that says it holds JPEG XR is JPEG XR's.
+        Matches = header => (header.StartsWith(Jp2File.Signature) && !JpegXrContainer.MatchesBoxed(header)) || J2kCodestream.Matches(header),
         Reader = Jpeg2000Reader.Instance,
     };
 }

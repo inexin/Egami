@@ -25,6 +25,9 @@ internal sealed class Jp2File
 
     internal int CodestreamCount { get; set; }
 
+    /// <summary>Gets or sets the second jp2c box's contents, where JPEG XR keeps a separate alpha image (T.834).</summary>
+    internal ReadOnlyMemory<byte> SecondCodestream { get; set; }
+
     /// <summary>Gets or sets the colr method used: 1 enumerated, 2 restricted ICC, 3 any ICC; 0 when none was usable.</summary>
     internal int ColorMethod { get; set; }
 
@@ -104,6 +107,10 @@ internal sealed class Jp2File
                     if (file.CodestreamCount++ == 0)
                     {
                         file.Codestream = body;
+                    }
+                    else if (file.CodestreamCount == 2)
+                    {
+                        file.SecondCodestream = body;
                     }
 
                     break;

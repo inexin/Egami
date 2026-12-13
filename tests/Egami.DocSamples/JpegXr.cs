@@ -1,4 +1,4 @@
-using Egami.Formats;
+﻿using Egami.Formats;
 using Egami.Formats.JpegXr;
 using Egami.Pixels;
 
@@ -16,7 +16,7 @@ public class JpegXr
         // JXR, WDP and HDP files are detected like any other format.
         using Raster photo = Raster.Load("photo.jxr");
 
-        // Probe reads the headers only, and tells the pixel format also of the images Egami cannot decode yet.
+        // Probe reads the headers only.
         RasterInfo info = Raster.Probe("photo.jxr");
         #endregion
 
@@ -38,5 +38,18 @@ public class JpegXr
         #endregion
 
         Assert.Equal("24bppRGB", ((JpegXrDetails)photo.Metadata.FormatDetails!).PixelFormat);
+    }
+
+    [Fact]
+    public void Components()
+    {
+        using SampleFiles files = new();
+
+        #region jpegxr-options
+        // Color (the default) makes gray, RGB or CMYK pixels; Raw returns the channels as the file stores them.
+        using Raster stored = Raster.Load("photo.jxr", options: new JpegXrReaderOptions { Components = JpegXrComponents.Raw });
+        #endregion
+
+        Assert.Equal(Rgb8.Layout, stored.Layout);
     }
 }

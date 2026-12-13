@@ -60,6 +60,8 @@ internal sealed partial class JpegXrPlane
     private readonly int[] _cbpDifference;
     private JpegXrPrediction[][] _prediction;
     private JpegXrPrediction[][] _predictionAbove;
+    // HD Photo 1.0 only: each channel's highpass step at each macroblock of the row, for the overlap filter.
+    private readonly int[][]? _legacySteps;
     private int _qpLowpass;
     private int _qpHighpass;
     private int _orientation;
@@ -89,6 +91,15 @@ internal sealed partial class JpegXrPlane
         for (int c = 0; c < Channels; c++)
         {
             _dc[c] = new int[16];
+        }
+
+        if (header.SubVersion == 0 && plane.HasHighpass)
+        {
+            _legacySteps = new int[Channels][];
+            for (int c = 0; c < Channels; c++)
+            {
+                _legacySteps[c] = new int[header.MbWidth];
+            }
         }
     }
 
@@ -259,39 +270,25 @@ internal sealed partial class JpegXrPlane
     /// Decodes the macroblock at <paramref name="mbX"/> of the current row: its coefficients, dequantized and with the
     /// predictions added.
     /// </summary>
-    public void DecodeMacroblock(JpegXrBitReader bits, int column, int mbX, bool left, bool top, bool adapt, bool resetScans)
+    public void DecodeMacroblock(in JpegXrStreams streams, int column, int mbX, bool left, bool top, bool adapt, bool resetScans)
     {
         JpegXrContext context = _contexts[column];
         JpegXrTileSteps steps = _steps[column];
 
+        // In spatial order a macroblock starts with its QP indexes; in frequency order each leads its own band's data.
+        bool frequency = _header.Frequency;
         _qpLowpass = 0;
         _qpHighpass = 0;
-        if (_plane.HasLowpass)
+        if (!frequency && _plane.HasLowpass)
         {
-            if (steps.LowpassBits > 0)
-            {
-                _qpLowpass = ReadQpIndex(bits, steps.LowpassBits);
-            }
-
+            ReadLowpassIndex(streams.Dc, steps);
             if (_plane.HasHighpass)
             {
-                if (steps.HighpassBits > 0)
-                {
-                    _qpHighpass = ReadQpIndex(bits, steps.HighpassBits);
-                }
-                else if (steps.Highpass.Length > 1)
-                {
-                    _qpHighpass = _qpLowpass;
-                }
+                ReadHighpassIndex(streams.Dc, steps);
             }
         }
 
-        if ((_plane.HasLowpass && _qpLowpass >= steps.Lowpass.Length) || (_plane.HasHighpass && _qpHighpass >= steps.Highpass.Length))
-        {
-            throw new InvalidDataException("A macroblock names a quantizer its tile does not have.");
-        }
-
-        DecodeDc(bits, context);
+        DecodeDc(streams.Dc, context);
         if (!_plane.HasLowpass && adapt)
         {
             context.DcColor.Adapt();
@@ -306,7 +303,13 @@ internal sealed partial class JpegXrPlane
                 context.LowpassScan.ResetTotals();
             }
 
-            DecodeLowpass(bits, context);
+            JpegXrBitReader lowpass = streams.Lowpass ?? throw MissingBand();
+            if (frequency)
+            {
+                ReadLowpassIndex(lowpass, steps);
+            }
+
+            DecodeLowpass(lowpass, context);
             if (adapt)
             {
                 context.AdaptLowpass();
@@ -325,9 +328,23 @@ internal sealed partial class JpegXrPlane
                 context.VerticalScan.ResetTotals();
             }
 
-            DecodeBlockPatterns(bits, context);
+            JpegXrBitReader highpass = streams.Highpass ?? throw MissingBand();
+            if (frequency)
+            {
+                ReadHighpassIndex(highpass, steps);
+            }
+
+            if (_legacySteps is not null)
+            {
+                for (int c = 0; c < Channels; c++)
+                {
+                    _legacySteps[c][mbX] = steps.Highpass[_qpHighpass][c];
+                }
+            }
+
+            DecodeBlockPatterns(highpass, context);
             PredictBlockPatterns(context, mbX, left, top);
-            DecodeHighpass(bits, context, mbX, steps);
+            DecodeHighpass(highpass, streams.Flexbits, context, mbX, steps);
             if (adapt)
             {
                 context.AdaptHighpass();
@@ -336,6 +353,40 @@ internal sealed partial class JpegXrPlane
 
         PredictHighpass(mbX);
     }
+
+    private void ReadLowpassIndex(JpegXrBitReader bits, JpegXrTileSteps steps)
+    {
+        if (steps.LowpassBits > 0)
+        {
+            _qpLowpass = ReadQpIndex(bits, steps.LowpassBits);
+        }
+
+        if (_qpLowpass >= steps.Lowpass.Length)
+        {
+            throw MissingQuantizer();
+        }
+    }
+
+    private void ReadHighpassIndex(JpegXrBitReader bits, JpegXrTileSteps steps)
+    {
+        if (steps.HighpassBits > 0)
+        {
+            _qpHighpass = ReadQpIndex(bits, steps.HighpassBits);
+        }
+        else if (steps.Highpass.Length > 1)
+        {
+            _qpHighpass = _qpLowpass;
+        }
+
+        if (_qpHighpass >= steps.Highpass.Length)
+        {
+            throw MissingQuantizer();
+        }
+    }
+
+    private static InvalidDataException MissingQuantizer() => new("A macroblock names a quantizer its tile does not have.");
+
+    private static InvalidDataException MissingBand() => new("The alpha plane holds a band the image's frequency order has no packet for.");
 
     private void Dequantize(int mbX, JpegXrTileSteps steps)
     {

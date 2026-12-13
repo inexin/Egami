@@ -375,4 +375,4 @@ jpegxr/*.jxr
   Synthetic pictures made and coded by tools/make-jpegxr-references.py with jxrlib's JxrEncApp. Public domain.
 
 ../reference/jpegxr/
-  JxrDecApp's decodes of them. Public domain.
+  JxrDecApp's decodes of them, as PNG or as the TIFF it wrote. Public domain.

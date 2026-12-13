@@ -8,17 +8,32 @@ internal enum JpegXrNatural
 {
     Gray8,
     Gray16,
+    GrayF32,
+    Bgr555,
+    Bgr565,
+    Rgb10A2,
     Rgb8,
     Rgba8,
     Rgb16,
     Rgba16,
+    RgbaF16,
+    RgbF32,
+    RgbaF32,
+    Cmyk8,
+    Cmyk16,
 }
+
+/// <summary>
+/// The packets one tile column is read from. In spatial order all four are the same reader; in frequency order each band has
+/// its own, and those of the bands the image does not hold are null.
+/// </summary>
+internal readonly record struct JpegXrStreams(JpegXrBitReader Dc, JpegXrBitReader? Lowpass, JpegXrBitReader? Highpass, JpegXrBitReader? Flexbits);
 
 /// <summary>
 /// Decodes a JPEG XR image to rows of its natural pixels, one macroblock row at a time (T.832 clauses 8 and 9). The color
 /// conversion, rounding and chroma interpolation follow Microsoft's jxrlib, so that the output is the same as its.
 /// </summary>
-internal sealed class JpegXrDecoder : IDisposable
+internal sealed partial class JpegXrDecoder : IDisposable
 {
     // Where each sample of a 4x4 block is, row by row, in the transform's order.
     private static ReadOnlySpan<byte> Within => [0, 1, 5, 4, 2, 3, 7, 6, 10, 11, 15, 14, 8, 9, 13, 12];
@@ -31,39 +46,45 @@ internal sealed class JpegXrDecoder : IDisposable
     private readonly JpegXrDecoder? _alphaImage;
     private readonly JpegXrPlane _primary;
     private readonly JpegXrPlane? _alpha;
-    private readonly JpegXrBitReader?[] _readers;
+    private readonly JpegXrStreams[] _readers;
     private readonly int _codedWidth;
-    private readonly bool _color;
+    private readonly bool _raw;
 
-    // One macroblock row as lines of the coded width: luma, the two chroma and alpha.
+    // One macroblock row as lines of the coded width: the primary image's channels, then alpha.
     private int[]? _lines;
-    private byte[]? _alphaRow;
+
+    // One output row, channel after channel.
+    private int[]? _values;
     private int _nextRow;
     private int _tileRow = -1;
     private int _heldRow = -1;
 
     /// <summary>
-    /// Creates a decoder. The caller has checked the image's size and <see cref="WorkingBytes"/> against its limits, and takes
-    /// that <paramref name="natural"/> fits the header.
+    /// Creates a decoder. The caller has checked the image's size and <see cref="WorkingBytes"/> against its limits, and that
+    /// the header fits the file's pixel format.
     /// </summary>
     /// <param name="data">The file.</param>
     /// <param name="end">The end of the codestream in <paramref name="data"/>.</param>
     /// <param name="header">The codestream's headers, with its index table.</param>
-    /// <param name="natural">The pixels to produce.</param>
-    /// <param name="premultiplied">Whether the stored color is premultiplied by alpha.</param>
-    /// <param name="alphaImage">The separate alpha image of a container, decoding to gray at the same depth, or null.</param>
-    public JpegXrDecoder(byte[] data, int end, JpegXrImageHeader header, JpegXrNatural natural, bool premultiplied, JpegXrDecoder? alphaImage)
+    /// <param name="natural">The pixels <see cref="ReadRow"/> produces.</param>
+    /// <param name="hasAlpha">Whether the pixel format has alpha, to be read with the color.</param>
+    /// <param name="premultiplied">Whether to divide the stored color by alpha.</param>
+    /// <param name="raw">Whether channels are wanted as stored.</param>
+    /// <param name="alphaImage">The separate alpha image of a container, or null.</param>
+    public JpegXrDecoder(byte[] data, int end, JpegXrImageHeader header, JpegXrNatural natural, bool hasAlpha, bool premultiplied, bool raw, JpegXrDecoder? alphaImage)
     {
         _data = data;
         _end = end;
         _header = header;
         _natural = natural;
         _premultiplied = premultiplied;
+        _raw = raw;
         _alphaImage = alphaImage;
-        _color = natural is not (JpegXrNatural.Gray8 or JpegXrNatural.Gray16);
         _codedWidth = header.MbWidth * 16;
+        Channels = ColorChannels(header);
+        HasAlpha = hasAlpha && (header.Alpha is not null || alphaImage is not null);
         _primary = new JpegXrPlane(header, header.Primary);
-        _readers = new JpegXrBitReader?[header.TileColumns.Length];
+        _readers = new JpegXrStreams[header.TileColumns.Length];
         _primary.Rent();
         if (header.Alpha is { } alpha)
         {
@@ -72,8 +93,14 @@ internal sealed class JpegXrDecoder : IDisposable
             _alpha.Rent();
         }
 
-        _lines = ArrayPool<int>.Shared.Rent(4 * 16 * _codedWidth);
+        _lines = ArrayPool<int>.Shared.Rent((_primary.Channels + 1) * 16 * _codedWidth);
     }
+
+    /// <summary>Gets the number of color channels of <see cref="ReadValues"/>.</summary>
+    public int Channels { get; }
+
+    /// <summary>Gets whether <see cref="ReadValues"/> gives alpha after the color channels.</summary>
+    public bool HasAlpha { get; }
 
     /// <summary>Gets whether the codestream ended before the macroblocks decoded so far did.</summary>
     public bool Truncated { get; private set; }
@@ -83,10 +110,11 @@ internal sealed class JpegXrDecoder : IDisposable
     {
         int channels = header.Primary.Channels + (header.Alpha is null ? 0 : 1);
         long rows = 2L * channels * (header.MbWidth + 2L) * 256;
-        long lines = 4L * 16 * 16 * header.MbWidth;
+        long lines = (header.Primary.Channels + 1L) * 16 * 16 * header.MbWidth;
+        long values = (header.Primary.Channels + 4L) * header.Width;
         long predictions = 2L * channels * header.MbWidth * 36;
         long tiles = (long)header.TileColumns.Length * 2048;
-        return ((rows + lines) * sizeof(int)) + predictions + tiles;
+        return ((rows + lines + values) * sizeof(int)) + predictions + tiles;
     }
 
     public void Dispose()
@@ -100,10 +128,10 @@ internal sealed class JpegXrDecoder : IDisposable
             ArrayPool<int>.Shared.Return(lines);
         }
 
-        if (_alphaRow is { } row)
+        if (_values is { } values)
         {
-            _alphaRow = null;
-            ArrayPool<byte>.Shared.Return(row);
+            _values = null;
+            ArrayPool<int>.Shared.Return(values);
         }
     }
 
@@ -113,50 +141,14 @@ internal sealed class JpegXrDecoder : IDisposable
     /// </summary>
     public void ReadRow(int y, Span<byte> row, CancellationToken cancellationToken)
     {
-        int coded = y + _header.MarginTop;
-        int mbRow = coded >> 4;
-        while (_heldRow < mbRow)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            DecodeNext();
-        }
-
-        Convert(coded & 15, row);
-
-        if (_alphaImage is not null && _natural is JpegXrNatural.Rgba8 or JpegXrNatural.Rgba16)
-        {
-            MergeAlpha(y, row, cancellationToken);
-        }
-
+        int count = (Channels + 1) * _header.Width;
+        _values ??= ArrayPool<int>.Shared.Rent(count);
+        Span<int> values = _values.AsSpan(0, count);
+        ReadValues(y, values, cancellationToken);
+        Pack(values, row);
         if (_premultiplied)
         {
             Unpremultiply(row);
-        }
-    }
-
-    private void MergeAlpha(int y, Span<byte> row, CancellationToken cancellationToken)
-    {
-        bool wide = _natural == JpegXrNatural.Rgba16;
-        int bytes = _header.Width * (wide ? 2 : 1);
-        _alphaRow ??= ArrayPool<byte>.Shared.Rent(bytes);
-        Span<byte> alpha = _alphaRow.AsSpan(0, bytes);
-        _alphaImage!.ReadRow(y, alpha, cancellationToken);
-        Truncated |= _alphaImage.Truncated;
-        if (wide)
-        {
-            Span<ushort> target = MemoryMarshal.Cast<byte, ushort>(row);
-            ReadOnlySpan<ushort> source = MemoryMarshal.Cast<byte, ushort>(alpha);
-            for (int x = 0; x < source.Length; x++)
-            {
-                target[(x * 4) + 3] = source[x];
-            }
-        }
-        else
-        {
-            for (int x = 0; x < alpha.Length; x++)
-            {
-                row[(x * 4) + 3] = alpha[x];
-            }
         }
     }
 
@@ -182,6 +174,30 @@ internal sealed class JpegXrDecoder : IDisposable
                 for (int c = 0; c < 3 && a < 65535; c++)
                 {
                     samples[i + c] = a == 0 ? (ushort)0 : (ushort)Math.Min(65535, ((samples[i + c] * 131070L) + a) / (2 * a));
+                }
+            }
+        }
+        else if (_natural == JpegXrNatural.RgbaF32)
+        {
+            Span<float> samples = MemoryMarshal.Cast<byte, float>(row);
+            for (int i = 0; i + 4 <= samples.Length; i += 4)
+            {
+                float a = samples[i + 3];
+                for (int c = 0; c < 3; c++)
+                {
+                    samples[i + c] = a == 0 ? 0 : samples[i + c] / a;
+                }
+            }
+        }
+        else if (_natural == JpegXrNatural.RgbaF16)
+        {
+            Span<Half> samples = MemoryMarshal.Cast<byte, Half>(row);
+            for (int i = 0; i + 4 <= samples.Length; i += 4)
+            {
+                float a = (float)samples[i + 3];
+                for (int c = 0; c < 3; c++)
+                {
+                    samples[i + c] = a == 0 ? Half.Zero : (Half)((float)samples[i + c] / a);
                 }
             }
         }
@@ -230,62 +246,100 @@ internal sealed class JpegXrDecoder : IDisposable
         bool top = row == rows[_tileRow];
         for (int column = 0; column < columns.Length; column++)
         {
-            JpegXrBitReader bits = _readers[column]!;
+            JpegXrStreams streams = _readers[column];
             int first = columns[column];
             int end = column + 1 < columns.Length ? columns[column + 1] : _header.MbWidth;
             if (top)
             {
-                _primary.ReadTileHeaderDc(bits, column);
-                _alpha?.ReadTileHeaderDc(bits, column);
-                _primary.ReadTileHeaderLowpass(bits, column);
-                _alpha?.ReadTileHeaderLowpass(bits, column);
-                _primary.ReadTileHeaderHighpass(bits, column);
-                _alpha?.ReadTileHeaderHighpass(bits, column);
+                _primary.ReadTileHeaderDc(streams.Dc, column);
+                _alpha?.ReadTileHeaderDc(streams.Dc, column);
+                if (streams.Lowpass is { } lowpass)
+                {
+                    _primary.ReadTileHeaderLowpass(lowpass, column);
+                    _alpha?.ReadTileHeaderLowpass(lowpass, column);
+                }
+
+                if (streams.Highpass is { } highpass)
+                {
+                    _primary.ReadTileHeaderHighpass(highpass, column);
+                    _alpha?.ReadTileHeaderHighpass(highpass, column);
+                }
             }
 
             for (int mbX = first; mbX < end; mbX++)
             {
                 bool reset = ((mbX - first) & 15) == 0;
                 bool adapt = reset || mbX + 1 == end;
-                _primary.DecodeMacroblock(bits, column, mbX, mbX == first, top, adapt, reset);
-                _alpha?.DecodeMacroblock(bits, column, mbX, mbX == first, top, adapt, reset);
+                _primary.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
+                _alpha?.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
             }
 
-            Truncated |= bits.Overrun;
+            Truncated |= streams.Dc.Overrun || streams.Lowpass is { Overrun: true } || streams.Highpass is { Overrun: true }
+                || streams.Flexbits is { Overrun: true };
         }
     }
 
-    // Each tile of a tile row has its own packet, found through the index table.
+    // Each tile of a tile row has its own packet, or in frequency order one per band, found through the index table.
     private void StartTileRow()
     {
         int columns = _header.TileColumns.Length;
+        int bands = _header.Frequency ? 4 - _header.Primary.Bands : 1;
         for (int column = 0; column < columns; column++)
         {
-            long offset = _header.DataStart;
-            if (_header.IndexTable is { } table)
+            int entry = ((columns * _tileRow) + column) * bands;
+            JpegXrBitReader first = StartPacket(entry, required: true);
+            int trim = 0;
+            JpegXrStreams streams;
+            if (!_header.Frequency)
             {
-                offset += table[(columns * _tileRow) + column];
+                trim = _header.TrimFlexbits ? (int)first.Read(4) : 0;
+                streams = new JpegXrStreams(first, first, first, first);
+            }
+            else
+            {
+                JpegXrBitReader? lowpass = bands > 1 ? StartPacket(entry + 1, required: true) : null;
+                JpegXrBitReader? highpass = bands > 2 ? StartPacket(entry + 2, required: true) : null;
+                JpegXrBitReader? flexbits = null;
+                if (bands > 3)
+                {
+                    // Like jxrlib, a damaged flexbits packet header is no error: the bits only refine.
+                    flexbits = StartPacket(entry + 3, required: false);
+                    trim = _header.TrimFlexbits ? (int)flexbits.Read(4) : 0;
+                }
+
+                streams = new JpegXrStreams(first, lowpass, highpass, flexbits);
             }
 
-            if (offset < 0 || offset > _end - 4)
-            {
-                Truncated = true;
-                offset = _end;
-            }
-
-            JpegXrBitReader bits = new(_data, (int)offset, _end);
-            uint start = bits.Read(24);
-            if (start != 1 && offset < _end)
-            {
-                throw new InvalidDataException("A tile does not start with its start code.");
-            }
-
-            bits.Skip(8);
-            int trim = _header.TrimFlexbits ? (int)bits.Read(4) : 0;
             _primary.StartTile(column, trim);
             _alpha?.StartTile(column, trim);
-            _readers[column] = bits;
+            _readers[column] = streams;
         }
+    }
+
+    // A reader after the start code and the byte that follows it.
+    private JpegXrBitReader StartPacket(int entry, bool required)
+    {
+        long offset = _header.DataStart;
+        if (_header.IndexTable is { } table)
+        {
+            offset += table[entry];
+        }
+
+        if (offset < 0 || offset > _end - 4)
+        {
+            Truncated = true;
+            offset = _end;
+        }
+
+        JpegXrBitReader bits = new(_data, (int)offset, _end);
+        uint start = bits.Read(24);
+        if (required && start != 1 && offset < _end)
+        {
+            throw new InvalidDataException("A tile does not start with its start code.");
+        }
+
+        bits.Skip(8);
+        return bits;
     }
 
     // Copies a finished macroblock row out of the transform's order into lines, and brings the chroma to full resolution.
@@ -295,9 +349,9 @@ internal sealed class JpegXrDecoder : IDisposable
         int stride = 16 * width;
         Span<int> lines = _lines;
         Full(_primary.Previous[0], lines);
-        if (_color && _primary.Color != JpegXrInternalColor.YOnly)
+        if (_header.OutputColor != JpegXrOutputColor.YOnly)
         {
-            for (int c = 1; c < 3; c++)
+            for (int c = 1; c < _primary.Channels; c++)
             {
                 Span<int> target = lines.Slice(c * stride, stride);
                 switch (_primary.Color)
@@ -317,7 +371,7 @@ internal sealed class JpegXrDecoder : IDisposable
 
         if (_alpha is not null)
         {
-            Full(_alpha.Previous[0], lines.Slice(3 * stride, stride));
+            Full(_alpha.Previous[0], lines.Slice(_primary.Channels * stride, stride));
         }
     }
 
@@ -401,151 +455,4 @@ internal sealed class JpegXrDecoder : IDisposable
             line[width - 1] = line[width - 2];
         }
     }
-
-    // One line of the held macroblock row to pixels, over the window.
-    private void Convert(int line, Span<byte> row)
-    {
-        int stride = 16 * _codedWidth;
-        int at = (line * _codedWidth) + _header.MarginLeft;
-        int width = _header.Width;
-        ReadOnlySpan<int> lines = _lines;
-        ReadOnlySpan<int> y = lines.Slice(at, width);
-        bool gray = _primary.Color == JpegXrInternalColor.YOnly;
-        ReadOnlySpan<int> u = _color && !gray ? lines.Slice(stride + at, width) : default;
-        ReadOnlySpan<int> v = _color && !gray ? lines.Slice((2 * stride) + at, width) : default;
-        ReadOnlySpan<int> alpha = _alpha is not null ? lines.Slice((3 * stride) + at, width) : default;
-        int shift = _primary.Scaled ? 3 : 0;
-        int length = _header.Primary.Shift;
-
-        switch (_natural)
-        {
-            case JpegXrNatural.Gray8:
-                {
-                    int bias = Bias8(shift);
-                    for (int x = 0; x < width; x++)
-                    {
-                        row[x] = Byte((y[x] + bias) >> shift);
-                    }
-
-                    break;
-                }
-
-            case JpegXrNatural.Gray16:
-                {
-                    int bias = Bias16(shift, length);
-                    Span<ushort> target = MemoryMarshal.Cast<byte, ushort>(row);
-                    for (int x = 0; x < width; x++)
-                    {
-                        target[x] = Word(((y[x] + bias) >> shift) << length);
-                    }
-
-                    break;
-                }
-
-            case JpegXrNatural.Rgb8:
-            case JpegXrNatural.Rgba8:
-                {
-                    int step = _natural == JpegXrNatural.Rgba8 ? 4 : 3;
-                    int bias = Bias8(shift);
-                    for (int x = 0; x < width; x++)
-                    {
-                        int g = y[x] + bias;
-                        int r = g;
-                        int b = g;
-                        if (!gray)
-                        {
-                            r = -u[x];
-                            b = v[x];
-                            g -= r >> 1;
-                            r -= ((b + 1) >> 1) - g;
-                            b += r;
-                        }
-
-                        row[x * step] = Byte(r >> shift);
-                        row[(x * step) + 1] = Byte(g >> shift);
-                        row[(x * step) + 2] = Byte(b >> shift);
-                    }
-
-                    if (step == 4)
-                    {
-                        if (_alpha is null)
-                        {
-                            for (int x = 0; x < width; x++)
-                            {
-                                row[(x * 4) + 3] = 255;
-                            }
-                        }
-                        else
-                        {
-                            // Interleaved alpha takes the image's scaling, whatever its own plane header says: jxrlib's encoder
-                            // scales it so and writes SCALED_FLAG false for a lossless alpha beside a scaled image. jxrlib
-                            // also rounds it half up, unlike the color.
-                            int alphaBias = (128 << shift) + (shift == 0 ? 0 : 1 << (shift - 1));
-                            for (int x = 0; x < width; x++)
-                            {
-                                row[(x * 4) + 3] = Byte((alpha[x] + alphaBias) >> shift);
-                            }
-                        }
-                    }
-
-                    break;
-                }
-
-            default:
-                {
-                    int step = _natural == JpegXrNatural.Rgba16 ? 4 : 3;
-                    int bias = Bias16(shift, length);
-                    Span<ushort> target = MemoryMarshal.Cast<byte, ushort>(row);
-                    for (int x = 0; x < width; x++)
-                    {
-                        int g = y[x] + bias;
-                        int r = g;
-                        int b = g;
-                        if (!gray)
-                        {
-                            r = -u[x];
-                            b = v[x];
-                            g -= r >> 1;
-                            r -= ((b + 1) >> 1) - g;
-                            b += r;
-                        }
-
-                        target[x * step] = Word((r >> shift) << length);
-                        target[(x * step) + 1] = Word((g >> shift) << length);
-                        target[(x * step) + 2] = Word((b >> shift) << length);
-                    }
-
-                    if (step == 4)
-                    {
-                        if (_alpha is null)
-                        {
-                            for (int x = 0; x < width; x++)
-                            {
-                                target[(x * 4) + 3] = 65535;
-                            }
-                        }
-                        else
-                        {
-                            int alphaLength = _header.Alpha!.Shift;
-                            int alphaBias = Bias16(shift, alphaLength);
-                            for (int x = 0; x < width; x++)
-                            {
-                                target[(x * 4) + 3] = Word(((alpha[x] + alphaBias) >> shift) << alphaLength);
-                            }
-                        }
-                    }
-
-                    break;
-                }
-        }
-    }
-
-    // The middle of the sample range, and the rounding of the scaled arithmetic's three extra bits.
-    private static int Bias8(int shift) => (128 << shift) + (shift == 0 ? 0 : (1 << (shift - 1)) - 1);
-
-    private static int Bias16(int shift, int length) => (((1 << 15) >> length) << shift) + (shift == 0 ? 0 : 1 << (shift - 1));
-
-    private static byte Byte(int value) => (byte)Math.Clamp(value, 0, 255);
-
-    private static ushort Word(int value) => (ushort)Math.Clamp(value, 0, 65535);
 }
