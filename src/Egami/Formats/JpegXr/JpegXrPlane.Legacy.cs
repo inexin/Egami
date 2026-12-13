@@ -39,7 +39,7 @@ internal sealed partial class JpegXrPlane
     private static void Side(int[] p, int a, int b, int c, int d) => LegacyPost4(ref p[a], ref p[b], ref p[c], ref p[d]);
 
     private void FirstOverlap(int[] p0, int at0, int[] p1, int at1, int offset, int step) =>
-        LegacyPost4x4FirstStage(p0, at0, p1, at1, offset, step, !_plane.HasHighpass);
+        LegacyPost4x4FirstStage(p0, at0, p1, at1, offset, step, _keep >= 2);
 
     private void FullLegacy(int[] p0, int[] p1, int at, int channel, int step)
     {
@@ -86,6 +86,12 @@ internal sealed partial class JpegXrPlane
                     LegacyPost4x4SecondStage(p0, at, p1, at);
                 }
             }
+        }
+
+        if (_scale >= 4)
+        {
+            // A quarter size decode stops after the second level (T.832's lowpass bands).
+            return;
         }
 
         if (!top)
@@ -205,6 +211,12 @@ internal sealed partial class JpegXrPlane
                     LegacyPost2x2(ref p0[at - 16], ref p0[at + 16], ref p1[at - 32], ref p1[at]);
                 }
             }
+        }
+
+        if (_scale >= 4)
+        {
+            // A quarter size decode stops after the second level (T.832's lowpass bands).
+            return;
         }
 
         if (!top)
@@ -334,6 +346,12 @@ internal sealed partial class JpegXrPlane
             {
                 LegacyPost2(ref p0[at - 16], ref p0[at + 48]);
             }
+        }
+
+        if (_scale >= 4)
+        {
+            // A quarter size decode stops after the second level (T.832's lowpass bands).
+            return;
         }
 
         if (!top)

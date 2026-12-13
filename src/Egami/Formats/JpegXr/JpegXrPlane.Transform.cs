@@ -37,6 +37,12 @@ internal sealed partial class JpegXrPlane
         _rowBoundary = false;
         _oneLeftOfBoundary = false;
         _oneRightOfBoundary = false;
+        if (_scale >= 16)
+        {
+            // The DC values are the samples of a sixteenth size decode.
+            return;
+        }
+
         if (_header.SubVersion == 0)
         {
             InverseTransformLegacy(column, row);
@@ -174,6 +180,12 @@ internal sealed partial class JpegXrPlane
                     Post4x4SecondStage(p0, at, p1, at);
                 }
             }
+        }
+
+        if (_scale >= 4)
+        {
+            // A quarter size decode stops after the second level (T.832's lowpass bands).
+            return;
         }
 
         // First level inverse transform.
@@ -423,6 +435,12 @@ internal sealed partial class JpegXrPlane
             {
                 p0[at - 16] += after[k + 1];
             }
+        }
+
+        if (_scale >= 4)
+        {
+            // A quarter size decode stops after the second level (T.832's lowpass bands).
+            return;
         }
 
         // First level inverse transform. The left column waits one macroblock, for the corner filters.
@@ -676,6 +694,12 @@ internal sealed partial class JpegXrPlane
             {
                 p0[at - 16] += after[k + 1];
             }
+        }
+
+        if (_scale >= 4)
+        {
+            // A quarter size decode stops after the second level (T.832's lowpass bands).
+            return;
         }
 
         // First level inverse transform. The left column waits one macroblock, for the corner filters.

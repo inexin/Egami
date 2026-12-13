@@ -90,6 +90,8 @@ Egami.Formats.JpegXr.JpegXrInternalColor.Yuv422 = 2 -> Egami.Formats.JpegXr.Jpeg
 Egami.Formats.JpegXr.JpegXrInternalColor.Yuv444 = 3 -> Egami.Formats.JpegXr.JpegXrInternalColor
 Egami.Formats.JpegXr.JpegXrInternalColor.YuvK = 4 -> Egami.Formats.JpegXr.JpegXrInternalColor
 Egami.Formats.JpegXr.JpegXrReaderOptions
+Egami.Formats.JpegXr.JpegXrReaderOptions.Bands.get -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrReaderOptions.Bands.init -> void
 Egami.Formats.JpegXr.JpegXrReaderOptions.Components.get -> Egami.Formats.JpegXr.JpegXrComponents
 Egami.Formats.JpegXr.JpegXrReaderOptions.Components.init -> void
 Egami.Formats.JpegXr.JpegXrReaderOptions.Equals(Egami.Formats.JpegXr.JpegXrReaderOptions? other) -> bool

@@ -5,15 +5,21 @@ using Egami.Formats.Jpeg2000;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Streaming;
 
 namespace Egami.Formats.JpegXr;
 
 /// <summary>
 /// Reads JPEG XR, written from ITU-T T.832 and Microsoft's jxrlib (BSD-2-Clause), and checked against jxrlib's decodes.
 /// </summary>
-internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatReader, ISampleFormatReader
+internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceReader, INativeScaling, ISampleFormatReader
 {
     internal static readonly JpegXrReader Instance = new();
+
+    // A quarter size image comes from the DC and lowpass bands, a sixteenth from the DC band alone.
+    public int MaxNativeScale => 16;
+
+    public int NativeScaleStep => 4;
 
     public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
     {
@@ -72,7 +78,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         try
         {
             // The pixels asked of the decoder do not matter: only its samples are read.
-            using JpegXrDecoder decoder = file.CreateDecoder(JpegXrNatural.Gray8, raw: true);
+            using JpegXrDecoder decoder = file.CreateDecoder(JpegXrNatural.Gray8, raw: true, JpegXrView.Full(header) with { Bands = Bands(options) });
             for (int y = 0; y < height; y++)
             {
                 decoder.ReadValues(y, row.AsSpan(0, (colors + 1) * width), input.CancellationToken);
@@ -143,11 +149,12 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         };
     }
 
-    public RowReader Open(EgamiInput input, ReaderOptions options)
+    public RowSource Open(EgamiInput input, ReaderOptions options)
     {
-        JpegXrFile file = JpegXrFile.Open(input, headersOnly: false);
+        JpegXrFile? file = null;
         try
         {
+            file = JpegXrFile.Open(input, headersOnly: false);
             return Natural(file, Mode(options)) switch
             {
                 JpegXrNatural.Gray8 => new Rows<Gray8>(input, file, options),
@@ -169,12 +176,15 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         }
         catch
         {
-            file.Dispose();
+            file?.Dispose();
+            input.Dispose();
             throw;
         }
     }
 
     private static JpegXrComponents Mode(ReaderOptions options) => options is JpegXrReaderOptions xr ? xr.Components : JpegXrComponents.Color;
+
+    private static JpegXrBands Bands(ReaderOptions options) => options is JpegXrReaderOptions xr ? xr.Bands : JpegXrBands.All;
 
     // What the image decodes to, or an exception that says why it does not.
     private static JpegXrNatural Natural(JpegXrFile file, JpegXrComponents mode)
@@ -297,7 +307,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         byte[]? buffer = null;
         try
         {
-            using JpegXrDecoder decoder = file.CreateDecoder(natural, mode == JpegXrComponents.Raw);
+            using JpegXrDecoder decoder = file.CreateDecoder(natural, mode == JpegXrComponents.Raw, JpegXrView.Full(header) with { Bands = Bands(options) });
             bool direct = TPixel.Layout == layout;
             int bytes = header.Width * layout.BytesPerPixel;
             buffer = direct ? null : ArrayPool<byte>.Shared.Rent(bytes);
@@ -375,13 +385,18 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         }
     }
 
-    private sealed class Rows<TNatural> : RowReader<TNatural>
+    /// <summary>
+    /// The rows of the plan's part of the image: only the tile columns it touches are decoded, from the tile row that holds its
+    /// first macroblock, and at a quarter or a sixteenth size only the bands that size needs.
+    /// </summary>
+    private sealed class Rows<TNatural> : RowSource
         where TNatural : unmanaged, IPixelType<TNatural>
     {
         private readonly EgamiInput _input;
         private readonly ReaderOptions _options;
         private readonly JpegXrFile _file;
         private readonly JpegXrDecoder _decoder;
+        private readonly JpegXrView _view;
         private readonly TNatural[] _row;
         private readonly RasterMetadata _metadata = new();
         private int _held = -1;
@@ -394,20 +409,38 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
             _options = options;
             _file = file;
             JpegXrImageHeader header = file.Header;
-            input.CheckFrameSize(header.Width, header.Height);
+            input.Limits.CheckDimensions(header.Width, header.Height);
             input.CheckMemory(file.WorkingBytes);
             file.Describe(_metadata, options);
-            _row = new TNatural[header.Width];
-            _decoder = file.CreateDecoder(Natural(file, Mode(options)), Mode(options) == JpegXrComponents.Raw);
+            ReadPlan plan = ReadPlan.Create(header.Width, header.Height, options.Region, options.MinimumSize, 16, 4);
+            _view = new JpegXrView(plan.NativeScale, Bands(options), plan.Region);
+            _row = new TNatural[plan.Region.Width];
+            _decoder = file.CreateDecoder(Natural(file, Mode(options)), Mode(options) == JpegXrComponents.Raw, _view);
         }
 
-        public override int Width => _file.Header.Width;
+        public override int StoredWidth => _file.Header.Width;
 
-        public override int Height => _file.Header.Height;
+        public override int StoredHeight => _file.Header.Height;
+
+        public override int NativeScale => _view.Scale;
+
+        public override int MaxNativeScale => 16;
+
+        public override int NativeScaleStep => 4;
+
+        public override PixelLayoutInfo Layout => TNatural.Layout;
 
         public override RasterMetadata Metadata => _metadata;
 
+        public override int? FrameCount => 1;
+
+        public override RasterAccess Access => RasterAccess.Streamed;
+
         public override long WorkingBytes => _file.WorkingBytes;
+
+        public override long DecodedPixels(Rect region) => Math.Min((long)StoredWidth * StoredHeight, _decoder.ParsedPixels);
+
+        public override TResult WithNaturalType<TResult>(INaturalTypeVisitor<TResult> visitor) => visitor.Visit<TNatural>();
 
         public override FrameMetadata? NextFrame()
         {
@@ -426,7 +459,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
             {
                 try
                 {
-                    _decoder.ReadRow(y, MemoryMarshal.AsBytes(_row.AsSpan()), _input.CancellationToken);
+                    _decoder.ReadRow(y - _view.Window.Y, MemoryMarshal.AsBytes(_row.AsSpan()), _input.CancellationToken);
                 }
                 catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
                 {
@@ -442,7 +475,7 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
                 }
             }
 
-            ReadOnlySpan<TNatural> source = _row.AsSpan(x, destination.Length);
+            ReadOnlySpan<TNatural> source = _row.AsSpan(x - _view.Window.X, destination.Length);
             PixelConvert.Convert(source, destination);
         }
 
@@ -452,9 +485,8 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
             {
                 _decoder.Dispose();
                 _file.Dispose();
+                _input.Dispose();
             }
-
-            base.Dispose(disposing);
         }
     }
 
@@ -527,15 +559,15 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowFormatR
         public CorruptDataException Corrupt(string problem, bool truncated = false) =>
             truncated ? new CorruptDataException(_input.FormatName, -1, problem) { IsTruncation = true } : _input.Corrupt(-1, problem);
 
-        public JpegXrDecoder CreateDecoder(JpegXrNatural natural, bool raw)
+        public JpegXrDecoder CreateDecoder(JpegXrNatural natural, bool raw, JpegXrView view)
         {
             byte[] data = _data!;
             JpegXrPixelFormat format = Container.PixelFormat;
             bool premultiplied = !raw && (format.Premultiplied || Header.Premultiplied);
             JpegXrDecoder? alpha = Alpha is not null && format.HasAlpha
-                ? new JpegXrDecoder(data, _length, Alpha, JpegXrNatural.Gray8, false, false, raw, null)
+                ? new JpegXrDecoder(data, _length, Alpha, JpegXrNatural.Gray8, false, false, raw, null, view)
                 : null;
-            return new JpegXrDecoder(data, _length, Header, natural, format.HasAlpha, premultiplied, raw, alpha);
+            return new JpegXrDecoder(data, _length, Header, natural, format.HasAlpha, premultiplied, raw, alpha, view);
         }
 
         public void Describe(RasterMetadata metadata, ReaderOptions options)

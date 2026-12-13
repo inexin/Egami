@@ -32,6 +32,124 @@ public class JpegXrDecodeTests
         Assert.Empty(loaded.Metadata.Warnings);
     }
 
+    public static TheoryData<string> Partial() =>
+        [.. Directory.EnumerateFiles(Path.Combine(References, "partial-decode"), "*.tif").Select(f => Path.GetFileNameWithoutExtension(f)).Order()];
+
+    // Quarter and sixteenth sizes and regions against JxrDecApp's, and left out bands against its decode of the same picture
+    // coded without them.
+    [Theory]
+    [MemberData(nameof(Partial))]
+    public void APartialDecodeMatchesJxrDecApp(string name)
+    {
+        string[] parts = name.Split('.');
+        byte[] data = Read(parts[0]);
+        RasterInfo info = Raster.Probe(data);
+        JpegXrReaderOptions options = Options(parts[1], info.Width, info.Height);
+
+        using Raster actual = Raster.Load(data, options: options);
+        JpegXrReference reference = JpegXrReference.Read(File.ReadAllBytes(Path.Combine(References, "partial-decode", name + ".tif")));
+
+        Assert.Null(JpegXrReference.Compare(actual, reference, (JpegXrDetails)actual.Metadata.FormatDetails!, out int compared, out int channels));
+        Assert.Equal(channels, compared);
+    }
+
+    [Theory]
+    [MemberData(nameof(Decodable))]
+    public void ARegionIsThatPartOfTheWholeAtEveryScale(string name)
+    {
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        Random random = new(data.Length);
+        foreach (int scale in (int[])[1, 4, 16])
+        {
+            Size scaled = new((info.Width + scale - 1) / scale, (info.Height + scale - 1) / scale);
+            if (scale > 1 && (scaled.Width < 2 || scaled.Height < 2))
+            {
+                continue;
+            }
+
+            using Raster<Rgba16> whole = Raster.Load<Rgba16>(data, options: scale > 1 ? new JpegXrReaderOptions { MinimumSize = scaled } : null);
+            Assert.Equal((scaled.Width, scaled.Height), (whole.Width, whole.Height));
+            for (int i = 0; i < 8; i++)
+            {
+                int x = random.Next(info.Width / scale);
+                int y = random.Next(info.Height / scale);
+                Rect part = new(x, y, random.Next(1, (info.Width / scale) - x + 1), random.Next(1, (info.Height / scale) - y + 1));
+                Rect stored = new(part.X * scale, part.Y * scale, part.Width * scale, part.Height * scale);
+
+                // A minimum of the part's own size asks for this scale and no further averaging; a single pixel cannot name it.
+                if (scale > 1 && (part.Width < 2 || part.Height < 2))
+                {
+                    continue;
+                }
+
+                using Raster<Rgba16> actual = Raster.Load<Rgba16>(data, options: new JpegXrReaderOptions { Region = stored, MinimumSize = scale > 1 ? new Size(part.Width, part.Height) : null });
+
+                Assert.Equal((part.Width, part.Height), (actual.Width, actual.Height));
+                for (int row = 0; row < part.Height; row++)
+                {
+                    Assert.True(whole.Row(part.Y + row).Slice(part.X, part.Width).SequenceEqual(actual.Row(row)), $"Row {row} of {part} at 1/{scale} differs.");
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Decodable))]
+    public void APartialReadOfADamagedFileLoadsOrFailsCleanly(string name)
+    {
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        Random random = new(data.Length + 1);
+        for (int i = 0; i < 150; i++)
+        {
+            byte[] changed = i % 3 == 0 ? data[..random.Next(data.Length)] : [.. data];
+            if (i % 3 != 0)
+            {
+                for (int j = random.Next(1, 4); j > 0; j--)
+                {
+                    changed[random.Next(changed.Length)] ^= (byte)(1 << random.Next(8));
+                }
+            }
+
+            JpegXrReaderOptions options = new()
+            {
+                Bands = (JpegXrBands)random.Next(4),
+                Region = i % 2 == 0 ? new Rect(random.Next(info.Width), random.Next(info.Height), random.Next(1, info.Width + 1), random.Next(1, info.Height + 1)) : null,
+                MinimumSize = i % 5 < 3 ? new Size(Math.Max(1, info.Width >> random.Next(6)), Math.Max(1, info.Height >> random.Next(6))) : null,
+                Recovery = i % 4 == 0 ? RecoveryMode.Strict : RecoveryMode.Lenient,
+            };
+            try
+            {
+                using Raster raster = Raster.Load(changed, options: options);
+            }
+            catch (EgamiException)
+            {
+            }
+            catch (ArgumentOutOfRangeException) when (options.Region is not null)
+            {
+                // A changed size field can leave the file smaller than the region's corner.
+            }
+        }
+    }
+
+    // The options a partial reference's name stands for.
+    private static JpegXrReaderOptions Options(string variant, int width, int height)
+    {
+        string[] parts = variant.Split('-');
+        return parts[0] switch
+        {
+            "quarter" => new() { MinimumSize = new Size((width + 3) / 4, (height + 3) / 4) },
+            "sixteenth" => new() { MinimumSize = new Size((width + 15) / 16, (height + 15) / 16) },
+            "noflexbits" => new() { Bands = JpegXrBands.NoFlexbits },
+            "nohighpass" => new() { Bands = JpegXrBands.NoHighpass },
+            "dconly" => new() { Bands = JpegXrBands.DcOnly },
+            _ => new() { Region = new Rect(Number(parts[1]), Number(parts[2]), Number(parts[3]), Number(parts[4])) },
+        };
+    }
+
+    private static int Number(string text) => int.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+
     [Theory]
     [MemberData(nameof(Decodable))]
     public void ProbeGivesTheSizeAndLayout(string name)

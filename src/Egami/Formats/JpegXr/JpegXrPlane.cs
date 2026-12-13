@@ -62,12 +62,34 @@ internal sealed partial class JpegXrPlane
     private JpegXrPrediction[][] _predictionAbove;
     // HD Photo 1.0 only: each channel's highpass step at each macroblock of the row, for the overlap filter.
     private readonly int[][]? _legacySteps;
+
+    // Which bands the file holds are read and which are used: the number of the first band dropped, as BANDS_PRESENT codes
+    // them (0 all, 1 no flexbits, 2 no highpass, 3 DC only).
+    private readonly int _keep;
+    private readonly bool _parseLowpass;
+    private readonly bool _parseHighpass;
+    private readonly bool _clearDropped;
+    private readonly int[]? _discard;
+    private readonly int _scale;
     private int _qpLowpass;
     private int _qpHighpass;
     private int _orientation;
 
-    public JpegXrPlane(JpegXrImageHeader header, JpegXrPlaneHeader plane)
+    /// <param name="header">The image's headers.</param>
+    /// <param name="plane">The plane's header.</param>
+    /// <param name="bands">The first band not wanted.</param>
+    /// <param name="scale">The reduction the decode makes: 1, 4 or 16.</param>
+    public JpegXrPlane(JpegXrImageHeader header, JpegXrPlaneHeader plane, int bands = 0, int scale = 1)
     {
+        // A quarter size decode never looks at the highpass coefficients, and a sixteenth only at the DC ones.
+        _keep = Math.Max(Math.Max(plane.Bands, bands), scale >= 16 ? 3 : scale >= 4 ? 2 : 0);
+
+        // In frequency order an unwanted band's packet is left unread; in spatial order it is read past.
+        _parseLowpass = plane.HasLowpass && !(header.Frequency && _keep >= 3);
+        _parseHighpass = plane.HasHighpass && !(header.Frequency && _keep >= 2);
+        _clearDropped = scale == 1 && _keep >= 2 && _parseHighpass;
+        _discard = !header.Frequency && plane.Bands == 0 && _keep > 0 ? new int[16] : null;
+        _scale = scale;
         _header = header;
         _plane = plane;
         Color = plane.Color;
@@ -93,7 +115,7 @@ internal sealed partial class JpegXrPlane
             _dc[c] = new int[16];
         }
 
-        if (header.SubVersion == 0 && plane.HasHighpass)
+        if (header.SubVersion == 0 && _parseHighpass)
         {
             _legacySteps = new int[Channels][];
             for (int c = 0; c < Channels; c++)
@@ -108,6 +130,15 @@ internal sealed partial class JpegXrPlane
     public int Channels { get; }
 
     public bool Scaled => _plane.Scaled;
+
+    /// <summary>Gets whether the lowpass band is read.</summary>
+    public bool ReadsLowpass => _parseLowpass;
+
+    /// <summary>Gets whether the highpass band is read.</summary>
+    public bool ReadsHighpass => _parseHighpass;
+
+    /// <summary>Gets whether the flexbits refine the highpass coefficients.</summary>
+    public bool UsesFlexbits => _keep == 0;
 
     /// <summary>Gets the macroblock row being decoded, per channel, with one macroblock of margin on each side.</summary>
     public int[][] Current { get; private set; }
@@ -194,7 +225,7 @@ internal sealed partial class JpegXrPlane
     /// <summary>Reads TILE_HEADER_LOWPASS.</summary>
     public void ReadTileHeaderLowpass(JpegXrBitReader bits, int column)
     {
-        if (!_plane.HasLowpass || _plane.Lowpass is not null)
+        if (!_parseLowpass || _plane.Lowpass is not null)
         {
             return;
         }
@@ -219,7 +250,7 @@ internal sealed partial class JpegXrPlane
     /// <summary>Reads TILE_HEADER_HIGHPASS.</summary>
     public void ReadTileHeaderHighpass(JpegXrBitReader bits, int column)
     {
-        if (!_plane.HasHighpass || _plane.Highpass is not null)
+        if (!_parseHighpass || _plane.Highpass is not null)
         {
             return;
         }
@@ -279,24 +310,24 @@ internal sealed partial class JpegXrPlane
         bool frequency = _header.Frequency;
         _qpLowpass = 0;
         _qpHighpass = 0;
-        if (!frequency && _plane.HasLowpass)
+        if (!frequency && _parseLowpass)
         {
             ReadLowpassIndex(streams.Dc, steps);
-            if (_plane.HasHighpass)
+            if (_parseHighpass)
             {
                 ReadHighpassIndex(streams.Dc, steps);
             }
         }
 
         DecodeDc(streams.Dc, context);
-        if (!_plane.HasLowpass && adapt)
+        if (!_parseLowpass && adapt)
         {
             context.DcColor.Adapt();
             context.DcLevelLuma.Adapt();
             context.DcLevelChroma.Adapt();
         }
 
-        if (_plane.HasLowpass)
+        if (_parseLowpass)
         {
             if (resetScans)
             {
@@ -320,7 +351,7 @@ internal sealed partial class JpegXrPlane
         StorePrediction(mbX);
         Dequantize(mbX, steps);
 
-        if (_plane.HasHighpass)
+        if (_parseHighpass)
         {
             if (resetScans)
             {
@@ -351,7 +382,28 @@ internal sealed partial class JpegXrPlane
             }
         }
 
-        PredictHighpass(mbX);
+        if (_keep < 2)
+        {
+            PredictHighpass(mbX);
+        }
+        else if (_clearDropped)
+        {
+            ClearHighpass(mbX);
+        }
+    }
+
+    // Everything but the first coefficient of each block, which is the lowpass one.
+    private void ClearHighpass(int mbX)
+    {
+        for (int c = 0; c < Channels; c++)
+        {
+            int size = BlockSize(c);
+            Span<int> blocks = Current[c].AsSpan((mbX + 1) * size, size);
+            for (int at = 0; at < size; at += 16)
+            {
+                blocks.Slice(at + 1, 15).Clear();
+            }
+        }
     }
 
     private void ReadLowpassIndex(JpegXrBitReader bits, JpegXrTileSteps steps)
@@ -396,7 +448,7 @@ internal sealed partial class JpegXrPlane
             int at = (mbX + 1) * BlockSize(c);
             int[] dc = _dc[c];
             row[at] = dc[0] * steps.Dc[c];
-            if (!_plane.HasLowpass)
+            if (_keep >= 3 || !_parseLowpass)
             {
                 continue;
             }
