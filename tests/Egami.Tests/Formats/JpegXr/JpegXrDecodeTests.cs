@@ -441,18 +441,23 @@ public class JpegXrDecodeTests
         }
     }
 
-    [Fact]
+    // One thread, and the pipeline, which adds the planes its parser has of its own.
+    [Theory]
+    [InlineData(1, 12_000)]
+    [InlineData(4, 18_000)]
     [Trait("Category", "Allocation")]
-    public void AWarmLoadAllocatesNothingThatGrowsWithTheImage()
+    public void AWarmLoadAllocatesNothingThatGrowsWithTheImage(int threads, int budget)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
-        long small = Allocated(Read("rgb24-no-highpass"));
-        long large = Allocated(Read("rgb24-budget"));
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = threads };
+        JpegXrReaderOptions options = new() { ForcePipeline = threads > 1 };
+        long small = Allocated(Read("rgb24-no-highpass"), context, options);
+        long large = Allocated(Read("rgb24-budget"), context, options);
         TestContext.Current.TestOutputHelper?.WriteLine($"32 x 32: {small:N0} bytes; 384 x 256: {large:N0} bytes");
 
         // 96 times the pixels: the planes, lines and raster are pooled, so only the headers and objects are left.
         Assert.True(large < small + 1_000, $"{large:N0} bytes for the large image, {small:N0} for the small one.");
-        Assert.True(large < 12_000, $"{large:N0} bytes, over the budget of 12,000.");
+        Assert.True(large < budget, $"{large:N0} bytes, over the budget of {budget:N0}.");
     }
 
     [Fact]
@@ -477,14 +482,14 @@ public class JpegXrDecodeTests
         }
     }
 
-    private static long Allocated(byte[] data)
+    private static long Allocated(byte[] data, EgamiContext context, JpegXrReaderOptions options)
     {
-        Raster.Load<Rgb8>(data).Dispose();
+        Raster.Load<Rgb8>(data, context, options).Dispose();
         long fewest = long.MaxValue;
         for (int i = 0; i < 5; i++)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            Raster.Load<Rgb8>(data).Dispose();
+            Raster.Load<Rgb8>(data, context, options).Dispose();
             fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
