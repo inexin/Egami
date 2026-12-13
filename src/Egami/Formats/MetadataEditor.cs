@@ -33,6 +33,9 @@ internal abstract class MetadataRewrite
     /// <summary>Gets the blocks the format has a place for.</summary>
     internal virtual MetadataBlocks Supported => MetadataBlocks.All;
 
+    /// <summary>Says why <paramref name="block"/>, one the format has no place for, was not stored.</summary>
+    internal virtual string WhyNotStored(MetadataBlocks block, string format, string what) => $"{format} has no place for {what}, so it was not stored.";
+
     /// <summary>
     /// Writes the file with the <paramref name="changed"/> blocks taken from <paramref name="target"/> and every other byte as it
     /// was. Returns the source's and the output's sizes.
@@ -168,7 +171,7 @@ internal static class MetadataEditor
 
             MetadataBlocks changed = before.Changes(MetadataSnapshot.Of(target)) & options.Blocks;
             WarningList warnings = new();
-            WarnOfUnsupported(changed & ~rewrite.Supported, format.Name, warnings);
+            WarnOfUnsupported(changed & ~rewrite.Supported, rewrite, format.Name, warnings);
             changed &= rewrite.Supported;
             (long lengthBefore, long lengthAfter) = rewrite.Write(destination, target, changed, warnings);
             if (context.Diagnostics is Action<EgamiDiagnostic> handler)
@@ -210,7 +213,7 @@ internal static class MetadataEditor
         return held;
     }
 
-    private static void WarnOfUnsupported(MetadataBlocks blocks, string format, WarningList warnings)
+    private static void WarnOfUnsupported(MetadataBlocks blocks, MetadataRewrite rewrite, string format, WarningList warnings)
     {
         ReadOnlySpan<(MetadataBlocks Block, string Id, string What)> all =
         [
@@ -224,7 +227,7 @@ internal static class MetadataEditor
         {
             if ((blocks & block) != 0)
             {
-                warnings.Add(id, $"{format} has no place for {what}, so it was not stored.");
+                warnings.Add(id, rewrite.WhyNotStored(block, format, what));
             }
         }
     }

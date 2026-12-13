@@ -14,18 +14,18 @@ internal sealed partial class AvifReader
 
     /// <summary>Reads the frames Load gives in the natural pixel type.</summary>
     private static Raster ReadSequence(EgamiInput input, AvifSequence sequence, ReaderOptions options) =>
-        Still.ReadSequence(input, sequence, options, codec => SequenceMetadata(sequence, (AvifCodec)codec));
+        Still.ReadSequence(input, sequence, options, codec => SequenceMetadata(sequence, (AvifCodec)codec, input));
 
     /// <summary>Reads the frames in <see cref="ReaderOptions.Frames"/> (of those Load gives), each converted as a still is.</summary>
     private static Raster<TPixel> ReadSequence<TPixel>(EgamiInput input, AvifSequence sequence, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel> =>
-        Still.ReadSequence<TPixel>(input, sequence, options, codec => SequenceMetadata(sequence, (AvifCodec)codec));
+        Still.ReadSequence<TPixel>(input, sequence, options, codec => SequenceMetadata(sequence, (AvifCodec)codec, input));
 
     /// <summary>Gives the first frame's planes, as YuvRaster.Load gives a still's.</summary>
     private static YuvRaster SequenceYuv(AvifSequence sequence, EgamiInput input, ReaderOptions options) =>
-        Still.SequenceYuv(input, sequence, options, codec => SequenceMetadata(sequence, (AvifCodec)codec));
+        Still.SequenceYuv(input, sequence, options, codec => SequenceMetadata(sequence, (AvifCodec)codec, input));
 
-    private static RasterMetadata SequenceMetadata(AvifSequence sequence, AvifCodec codec)
+    private static RasterMetadata SequenceMetadata(AvifSequence sequence, AvifCodec codec, EgamiInput input)
     {
         HeifFile heif = sequence.Heif;
         RasterMetadata metadata = new() { FormatName = AvifFormat.Info.Name, IccProfile = sequence.Icc, CodePoints = sequence.CodePoints };
@@ -46,6 +46,7 @@ internal sealed partial class AvifReader
             HasFilmGrain = sequence.Sequence.FilmGrainParamsPresent,
             FilmGrain = codec.FilmGrain,
         };
+        HeifImageReader.ReadSequenceItems(heif, metadata, input, "Avif.ExifDamaged");
         foreach (HeifProblem problem in heif.Problems)
         {
             metadata.WarningList.Add(problem.Id, problem.Message, problem.Offset);

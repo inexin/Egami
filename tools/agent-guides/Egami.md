@@ -14,7 +14,7 @@ Namespaces: `Egami` (rasters, `EgamiContext`), `Egami.Pixels` (pixel types), `Eg
 - `Raster.Load`, `Raster.LoadAsync`, `Raster.Probe`: from a path, a stream or bytes, with an optional `EgamiContext` and
   `ReaderOptions`.
 - `Raster.ReadMetadata(path)`: EXIF, XMP, IPTC, ICC and resolution without decoding. `Raster.EditMetadata(path, m => ...)`:
-  changes a JPEG's metadata without re-encoding its pixels (`m.RemoveGps()`, `m.SetCopyright(...)`, `m.SetKeywords(...)`).
+  changes metadata (JPEG, PNG, WebP, GIF, TIFF, PSD, AVIF, HEIC, JPEG XL) without re-encoding pixels (`m.RemoveGps()`, `m.SetCopyright(...)`, `m.SetKeywords(...)`).
 - `Raster.Create<TPixel>(width, height, fill)`: a new image.
 - `raster.Apply(ops => ...)` and `raster.Derive(ops => ...)`: `Fit`, `Resize`, `Crop`, `AutoOrient`, `Grayscale`, `Blur`,
   `Sharpen`, `Saturation` and the other operations, chained.

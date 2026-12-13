@@ -26,6 +26,9 @@ internal sealed class HeifFile
     /// <summary>Gets the whole file.</summary>
     internal ReadOnlyMemory<byte> Bytes { get; }
 
+    /// <summary>Gets whether <see cref="Bytes"/> is what a mini box stands for, not the file as it was read.</summary>
+    internal bool Expanded { get; private set; }
+
     /// <summary>Gets the format named in errors, such as AVIF or HEIC.</summary>
     internal string FormatName { get; }
 
@@ -61,6 +64,9 @@ internal sealed class HeifFile
 
     /// <summary>Gets the ids that iloc, ipma or iref name but iinf does not list; their entries were skipped.</summary>
     internal HashSet<uint> UnlistedItemIds { get; } = [];
+
+    /// <summary>Gets the properties ipma gives ids iinf does not list, such as those of entity groups (23008-12 6.5.1).</summary>
+    internal Dictionary<uint, List<HeifAssociation>> OtherAssociations { get; } = [];
 
     /// <summary>Gets the problems skipped over.</summary>
     internal List<HeifProblem> Problems { get; } = [];
@@ -98,7 +104,9 @@ internal sealed class HeifFile
         if (!heif.HasMeta && mini > 0 && heif.HasBrand(HeifMini.Mif3))
         {
             // A mini box stands for a meta box (the mif3 brand); it is read as the file it stands for.
-            return Parse(HeifMini.Expand(file.Span, heif.Boxes[0], heif.Boxes[mini], heif.MinorVersion, formatName), formatName);
+            HeifFile expanded = Parse(HeifMini.Expand(file.Span, heif.Boxes[0], heif.Boxes[mini], heif.MinorVersion, formatName), formatName);
+            expanded.Expanded = true;
+            return expanded;
         }
 
         return heif;
@@ -524,6 +532,7 @@ internal sealed class HeifFile
         }
 
         uint count = version < 2 ? (uint)at.U16() : at.U32();
+        long total = 0;
         for (uint i = 0; i < count; i++)
         {
             uint id = version < 2 ? (uint)at.U16() : at.U32();
@@ -531,6 +540,14 @@ internal sealed class HeifFile
             int reference = at.U16();
             ulong baseOffset = at.Sized(baseSize);
             int extentCount = at.U16();
+
+            // Extents with no fields take no bytes, so a small box could claim billions of them.
+            total += extentCount;
+            if (total > Bytes.Length)
+            {
+                throw Corrupt(box.StartIndex, "The iloc box lists more extents than the file has bytes.");
+            }
+
             HeifItem? item = Item(id);
             if (item is not null && item.Located)
             {
@@ -658,7 +675,13 @@ internal sealed class HeifFile
                         throw Corrupt(ipma.StartIndex, $"Item {id} is associated with property {index}, but the ipco box holds {Properties.Count}.");
                     }
 
-                    item?.Associations.Add(new HeifAssociation(index, essential));
+                    List<HeifAssociation>? list = item?.Associations;
+                    if (list is null && !OtherAssociations.TryGetValue(id, out list))
+                    {
+                        OtherAssociations[id] = list = [];
+                    }
+
+                    list.Add(new HeifAssociation(index, essential));
                 }
 
                 if (item is null)

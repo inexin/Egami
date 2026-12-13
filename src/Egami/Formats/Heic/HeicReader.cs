@@ -97,7 +97,7 @@ internal static class HeicSupport
 /// <param name="loadMessage">What Load throws without a codec.</param>
 /// <param name="codec">Makes the HEVC codec for one read, or null.</param>
 internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Func<ReaderOptions, IHeifCodec>? codec)
-    : IFormatReader, IYuvFormatReader, IRowSourceReader, IMetadataReader
+    : IFormatReader, IYuvFormatReader, IRowSourceReader, IMetadataReader, IMetadataEditor
 {
     /// <summary>The image layer; without a codec, making one throws why the image cannot load, after the container was read.</summary>
     private readonly HeifImageReader _layer = new(format, new HeifDiagnosticIds("Heic.MatrixApproximated", "Heic.MatrixUnknown", "Heic.ExifDamaged", "Heic.GainMapDropped",
@@ -119,7 +119,19 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
     public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
     {
         HeifFile heif = HeifFile.Read(input);
-        return HeicSequence.Find(heif) is HeicSequence sequence ? SequenceMetadata(sequence) : _layer.ReadMetadata(input, HeicFile.Open(heif));
+        return HeicSequence.Find(heif) is HeicSequence sequence ? SequenceMetadata(sequence, input) : _layer.ReadMetadata(input, HeicFile.Open(heif));
+    }
+
+    MetadataRewrite IMetadataEditor.OpenForEdit(EgamiInput input, ReaderOptions options)
+    {
+        HeifFile heif = HeifFile.Read(input);
+        if (HeicSequence.Find(heif) is HeicSequence sequence)
+        {
+            return new HeifRewrite(heif, null, SequenceMetadata(sequence, input));
+        }
+
+        HeicFile file = HeicFile.Open(heif);
+        return new HeifRewrite(heif, file, _layer.ReadMetadata(input, file));
     }
 
     public Raster Read(EgamiInput input, ReaderOptions options)
@@ -131,7 +143,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
 
         HeifFile heif = HeifFile.Read(input);
         return HeicSequence.Find(heif) is HeicSequence sequence
-            ? _layer.ReadSequence(input, sequence, options, _ => SequenceMetadata(sequence))
+            ? _layer.ReadSequence(input, sequence, options, _ => SequenceMetadata(sequence, input))
             : _layer.Read(input, HeicFile.Open(heif), options);
     }
 
@@ -154,7 +166,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
 
         HeifFile heif = HeifFile.Read(input);
         return HeicSequence.Find(heif) is HeicSequence sequence
-            ? _layer.ReadSequence<TPixel>(input, sequence, options, _ => SequenceMetadata(sequence))
+            ? _layer.ReadSequence<TPixel>(input, sequence, options, _ => SequenceMetadata(sequence, input))
             : _layer.Read<TPixel>(input, HeicFile.Open(heif), options);
     }
 
@@ -166,7 +178,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
             if (HeicSequence.Find(heif) is HeicSequence sequence)
             {
                 // A sequence is read whole, its frames served from the raster.
-                return BufferedRowSource.From(_layer.ReadSequence(input, sequence, options, _ => SequenceMetadata(sequence)));
+                return BufferedRowSource.From(_layer.ReadSequence(input, sequence, options, _ => SequenceMetadata(sequence, input)));
             }
 
             return _layer.Open(input, HeicFile.Open(heif), options);
@@ -182,7 +194,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
     {
         HeifFile heif = HeifFile.Read(input);
         return HeicSequence.Find(heif) is HeicSequence sequence
-            ? _layer.SequenceYuv(input, sequence, options, _ => SequenceMetadata(sequence))
+            ? _layer.SequenceYuv(input, sequence, options, _ => SequenceMetadata(sequence, input))
             : _layer.ReadYuv(input, HeicFile.Open(heif), options, "HEIC");
     }
 
@@ -199,7 +211,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
     }
 
     /// <summary>Gathers a sequence's metadata: its ICC profile and color, the details, and the container's warnings.</summary>
-    private static RasterMetadata SequenceMetadata(HeicSequence sequence)
+    private static RasterMetadata SequenceMetadata(HeicSequence sequence, EgamiInput input)
     {
         RasterMetadata metadata = new()
         {
@@ -208,6 +220,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
             CodePoints = sequence.CodePoints,
             FormatDetails = sequence.Details(sequence.CodePoints),
         };
+        HeifImageReader.ReadSequenceItems(sequence.Heif, metadata, input, "Heic.ExifDamaged");
         foreach (HeifProblem problem in sequence.Problems)
         {
             metadata.WarningList.Add(problem.Id, problem.Message, problem.Offset);

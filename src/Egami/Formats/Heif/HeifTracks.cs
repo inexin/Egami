@@ -157,7 +157,7 @@ internal static class HeifTracks
                     ReadOnlySpan<byte> e = elst.Content(bytes);
                     // Bit 0 of the edit list's flags repeats it.
                     repeats |= elst.Type == Elst && e.Length >= 4 && (e[3] & 1) != 0;
-                    if (elst.Type == Elst && e.Length >= 8 + (e[0] == 1 ? 8 : 4))
+                    if (elst.Type == Elst && e.Length >= 8 && e.Length >= 8 + (e[0] == 1 ? 8 : 4))
                     {
                         segment = e[0] == 1 ? BinaryPrimitives.ReadUInt64BigEndian(e[8..]) : BinaryPrimitives.ReadUInt32BigEndian(e[8..]);
                     }
