@@ -6321,6 +6321,160 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexBoundaries.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexBoundaries.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexBoundaries",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexBoundaries.yml\" sourcestartlinenumber=\"1\">Which of the invisible boundary characters <xref href=\"Egami.Fonts.TeX.TexFontMetrics.Shape(System.ReadOnlySpan%7bSystem.Byte%7d%2cEgami.Fonts.TeX.TexBoundaries)\" data-throw-if-not-resolved=\"false\"></xref> puts around the text.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexCharacterMetrics.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexCharacterMetrics.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexCharacterMetrics",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexCharacterMetrics.yml\" sourcestartlinenumber=\"1\">One character of a TeX font. All sizes are in units of the design size.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexExtensibleRecipe.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexExtensibleRecipe.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexExtensibleRecipe",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexExtensibleRecipe.yml\" sourcestartlinenumber=\"1\">The pieces of an extensible character, such as a tall bracket: character codes, repeated as often as needed.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFixWord.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFixWord.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFixWord",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFixWord.yml\" sourcestartlinenumber=\"1\">A TFM <code>fix_word</code>: a signed 32-bit fixed-point number with 20 bits after the binary point, kept exactly.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontMetrics.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontMetrics.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontMetrics",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontMetrics.yml\" sourcestartlinenumber=\"1\">The metrics of a TeX font, read from a TFM file: sizes, ligatures, kerns and parameters. Immutable.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontType",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontType.yml\" sourcestartlinenumber=\"1\">Which fonts TeX treats specially, told by the start of the coding scheme.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexMathExtensionParameters.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexMathExtensionParameters.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexMathExtensionParameters",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexMathExtensionParameters.yml\" sourcestartlinenumber=\"1\">Parameters 8 to 13 of a math extension font, in units of the design size.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexMathSymbolParameters.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexMathSymbolParameters.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexMathSymbolParameters",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexMathSymbolParameters.yml\" sourcestartlinenumber=\"1\">Parameters 8 to 22 of a math symbol font, in units of the design size.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexShapedCharacter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexShapedCharacter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexShapedCharacter",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexShapedCharacter.yml\" sourcestartlinenumber=\"1\">One character <xref href=\"Egami.Fonts.TeX.TexFontMetrics.Shape(System.ReadOnlySpan%7bSystem.Byte%7d%2cEgami.Fonts.TeX.TexBoundaries)\" data-throw-if-not-resolved=\"false\"></xref> produced.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexShapedRun.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexShapedRun.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexShapedRun",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexShapedRun.yml\" sourcestartlinenumber=\"1\">A run of characters after the font's ligatures and kerns.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.TextBounds.yml",
       "output": {
         ".html": {

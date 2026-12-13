@@ -813,6 +813,41 @@ string atCode65 = CffStandardStrings.StandardEncoding[65];   // &quot;A&quot;
 table cannot give is null, a subtable that cannot be read maps nothing, and each reports a warning (<code>Font.BadTable</code>) through the
 context's diagnostics, unless <code>FontLoadOptions.Strict</code> asks for an exception. On the 1,723 font programs embedded in Egap's
 corpus, names, CIDs, subtables and built-in encodings equal FreeType's and fontTools' (FreeType's where the two differ).</p>
+<h2 id="tex-font-metrics">TeX font metrics</h2>
+<p><code>TexFontMetrics</code> (namespace <code>Egami.Fonts.TeX</code>) reads a TFM file, what TeX needs to set type in a font: the check sum, design size,
+coding scheme and family, each character's width, height, depth and italic correction, the ligature and kern program, lists of
+larger characters, extensible recipes and the font parameters, those of math symbol and math extension fonts included. A TFM file
+holds no glyph shapes, and its character codes are bytes. <code>FontType</code> (a <code>TexFontType</code>) tells the two kinds of math font
+apart: <code>MathSymbols</code> then holds a symbol font's <code>TexMathSymbolParameters</code>, <code>MathExtension</code> an extension font's
+<code>TexMathExtensionParameters</code>. A character built from pieces, such as a tall brace, has a <code>TexExtensibleRecipe</code>.</p>
+<pre><code class="lang-csharp">// A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+using FileStream file = File.OpenRead(path);
+TexFontMetrics metrics = TexFontMetrics.Load(file);
+Console.WriteLine($&quot;{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}&quot;);
+if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+{
+    Console.WriteLine($&quot;f is {metrics.ToPoints(f.Width):0.###} pt wide&quot;);
+}
+
+Console.WriteLine($&quot;A space between words is {metrics.ToPoints(metrics.Space):0.###} pt&quot;);
+</code></pre>
+<p>Sizes are <code>TexFixWord</code> numbers: the file's own 32-bit fixed-point values, exact, in units of the design size. <code>ToPoints</code> gives
+TeX points (72.27 to the inch). The slant is a plain number.</p>
+<p><code>Shape</code> runs the ligature and kern program over one word as TeX does: all eight kinds of ligature, and the invisible boundary
+characters at the start and the end, which <code>TexBoundaries</code> can leave out (TeX's <code>\noboundary</code>). Spaces are not characters to TeX,
+so shape each word alone. A code the font has no character for is left out and counted.</p>
+<pre><code class="lang-csharp">// Ligatures and kerns as TeX applies them, one word at a time.
+TexShapedRun run = metrics.Shape(&quot;off&quot;u8);
+double x = metrics.ToPoints(run.LeadingKern);
+foreach (TexShapedCharacter shaped in run.Characters)
+{
+    Console.WriteLine($&quot;character {shaped.Code} at {x:0.###} pt&quot;);
+    metrics.TryGetCharacter(shaped.Code, out TexCharacterMetrics size);
+    x += metrics.ToPoints(size.Width) + metrics.ToPoints(shaped.Kern);
+}
+</code></pre>
+<p>Loading checks what Knuth's TFtoPL checks. A damaged field is repaired as TFtoPL repairs it, with a <code>Font.BadTfm</code> warning, or
+throws with <code>FontLoadOptions.Strict</code>. A file whose sizes do not add up, or whose ligatures never end, is refused either way.</p>
 <h2 id="recipes">Recipes</h2>
 <p>Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.</p>
 <h3 id="a-label-along-a-curve">A label along a curve</h3>

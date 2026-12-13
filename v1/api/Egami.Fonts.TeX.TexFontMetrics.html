@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class TexFontMetrics | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class TexFontMetrics | Egami ">
+      
+      <meta name="description" content="The metrics of a TeX font, read from a TFM file: sizes, ligatures, kerns and parameters. Immutable.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_TexFontMetrics.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.TexFontMetrics%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.TexFontMetrics">
+
+
+
+  <h1 id="Egami_Fonts_TeX_TexFontMetrics" data-uid="Egami.Fonts.TeX.TexFontMetrics" class="text-break">
+Class TexFontMetrics  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexPropertyList.cs/#L8"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>The metrics of a TeX font, read from a TFM file: sizes, ligatures, kerns and parameters. Immutable.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class TexFontMetrics</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">TexFontMetrics</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Fonts_TeX_TexFontMetrics_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+using FileStream file = File.OpenRead(path);
+TexFontMetrics metrics = TexFontMetrics.Load(file);
+Console.WriteLine($"{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}");
+if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+{
+    Console.WriteLine($"f is {metrics.ToPoints(f.Width):0.###} pt wide");
+}
+
+Console.WriteLine($"A space between words is {metrics.ToPoints(metrics.Space):0.###} pt");</code></pre>
+
+
+  <h2 id="Egami_Fonts_TeX_TexFontMetrics_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+A TFM file holds no glyph shapes: it is what TeX needs to set type. Characters are bytes, 0 to 255. Sizes are
+<a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a> numbers in units of the design size.
+</p>
+<p>
+Loading checks what Knuth's TFtoPL checks and repairs what it repairs, each with a <code>Font.BadTfm</code> Warning diagnostic;
+<a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> throws <a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a> instead. A file whose sizes do not add up, or
+whose ligatures never end, is refused either way.
+</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_BoundaryCharacter_" data-uid="Egami.Fonts.TeX.TexFontMetrics.BoundaryCharacter*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_BoundaryCharacter" data-uid="Egami.Fonts.TeX.TexFontMetrics.BoundaryCharacter">
+  BoundaryCharacter
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the font's right boundary character, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public byte? BoundaryCharacter { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Checksum_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Checksum*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Checksum" data-uid="Egami.Fonts.TeX.TexFontMetrics.Checksum">
+  Checksum
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L30"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the check sum, which a DVI file repeats to tell which version of the font it was set with.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public uint Checksum { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_CodingScheme_" data-uid="Egami.Fonts.TeX.TexFontMetrics.CodingScheme*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_CodingScheme" data-uid="Egami.Fonts.TeX.TexFontMetrics.CodingScheme">
+  CodingScheme
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the character coding scheme, such as <code>TeX text</code>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the header has none.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? CodingScheme { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_DesignSize_" data-uid="Egami.Fonts.TeX.TexFontMetrics.DesignSize*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_DesignSize" data-uid="Egami.Fonts.TeX.TexFontMetrics.DesignSize">
+  DesignSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the design size in TeX points (72.27 to the inch).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord DesignSize { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_ExtraSpace_" data-uid="Egami.Fonts.TeX.TexFontMetrics.ExtraSpace*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_ExtraSpace" data-uid="Egami.Fonts.TeX.TexFontMetrics.ExtraSpace">
+  ExtraSpace
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 7, the extra space after a sentence.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord ExtraSpace { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Face_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Face*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Face" data-uid="Egami.Fonts.TeX.TexFontMetrics.Face">
+  Face
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the face byte (weight, slope and expansion, below 18), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the header has none.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public byte? Face { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_FamilyName_" data-uid="Egami.Fonts.TeX.TexFontMetrics.FamilyName*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_FamilyName" data-uid="Egami.Fonts.TeX.TexFontMetrics.FamilyName">
+  FamilyName
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the font family, such as <code>CMR</code>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the header has none.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? FamilyName { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_FirstCode_" data-uid="Egami.Fonts.TeX.TexFontMetrics.FirstCode*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_FirstCode" data-uid="Egami.Fonts.TeX.TexFontMetrics.FirstCode">
+  FirstCode
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the first character code of the file's range; above <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_LastCode">LastCode</a> when the font has no characters.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int FirstCode { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_FontType_" data-uid="Egami.Fonts.TeX.TexFontMetrics.FontType*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_FontType" data-uid="Egami.Fonts.TeX.TexFontMetrics.FontType">
+  FontType
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L48"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the kind of font the coding scheme names.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFontType FontType { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontType.html">TexFontType</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_LastCode_" data-uid="Egami.Fonts.TeX.TexFontMetrics.LastCode*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_LastCode" data-uid="Egami.Fonts.TeX.TexFontMetrics.LastCode">
+  LastCode
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L54"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the last character code of the file's range.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int LastCode { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_MathExtension_" data-uid="Egami.Fonts.TeX.TexFontMetrics.MathExtension*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_MathExtension" data-uid="Egami.Fonts.TeX.TexFontMetrics.MathExtension">
+  MathExtension
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L102"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameters 8 to 13 of a math extension font, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for any other font.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexMathExtensionParameters? MathExtension { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexMathExtensionParameters.html">TexMathExtensionParameters</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_MathSymbols_" data-uid="Egami.Fonts.TeX.TexFontMetrics.MathSymbols*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_MathSymbols" data-uid="Egami.Fonts.TeX.TexFontMetrics.MathSymbols">
+  MathSymbols
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameters 8 to 22 of a math symbol font, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for any other font.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexMathSymbolParameters? MathSymbols { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexMathSymbolParameters.html">TexMathSymbolParameters</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_ParameterCount_" data-uid="Egami.Fonts.TeX.TexFontMetrics.ParameterCount*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_ParameterCount" data-uid="Egami.Fonts.TeX.TexFontMetrics.ParameterCount">
+  ParameterCount
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the number of parameters in the file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int ParameterCount { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Quad_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Quad*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Quad" data-uid="Egami.Fonts.TeX.TexFontMetrics.Quad">
+  Quad
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 6, the width of an em.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord Quad { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_SevenBitSafe_" data-uid="Egami.Fonts.TeX.TexFontMetrics.SevenBitSafe*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_SevenBitSafe" data-uid="Egami.Fonts.TeX.TexFontMetrics.SevenBitSafe">
+  SevenBitSafe
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L45"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the header says that no ligature leads from 7-bit codes to 8-bit ones.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool SevenBitSafe { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Slant_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Slant*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Slant" data-uid="Egami.Fonts.TeX.TexFontMetrics.Slant">
+  Slant
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L63"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 1, how far right a point one unit up leans; a plain number, not scaled by the design size.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord Slant { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Space_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Space*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Space" data-uid="Egami.Fonts.TeX.TexFontMetrics.Space">
+  Space
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 2, the space between words.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord Space { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_SpaceShrink_" data-uid="Egami.Fonts.TeX.TexFontMetrics.SpaceShrink*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_SpaceShrink" data-uid="Egami.Fonts.TeX.TexFontMetrics.SpaceShrink">
+  SpaceShrink
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 4, how far the space between words shrinks.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord SpaceShrink { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_SpaceStretch_" data-uid="Egami.Fonts.TeX.TexFontMetrics.SpaceStretch*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_SpaceStretch" data-uid="Egami.Fonts.TeX.TexFontMetrics.SpaceStretch">
+  SpaceStretch
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L69"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 3, how far the space between words stretches.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord SpaceStretch { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_XHeight_" data-uid="Egami.Fonts.TeX.TexFontMetrics.XHeight*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_XHeight" data-uid="Egami.Fonts.TeX.TexFontMetrics.XHeight">
+  XHeight
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets parameter 5, the x-height.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord XHeight { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_GetParameter_" data-uid="Egami.Fonts.TeX.TexFontMetrics.GetParameter*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_GetParameter_System_Int32_" data-uid="Egami.Fonts.TeX.TexFontMetrics.GetParameter(System.Int32)">
+  GetParameter(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a parameter by its TeX number (<code>\fontdimen</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord GetParameter(int number)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>number</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number, from 1.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The parameter, or zero when the file has fewer.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">number</code> is less than 1.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_HasCharacter_" data-uid="Egami.Fonts.TeX.TexFontMetrics.HasCharacter*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_HasCharacter_System_Byte_" data-uid="Egami.Fonts.TeX.TexFontMetrics.HasCharacter(System.Byte)">
+  HasCharacter(byte)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L128"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Tells whether the font has a character.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool HasCharacter(byte code)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>code</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a></dt>
+    <dd><p>The character code.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether it has.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Load_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)">
+  Load(Stream, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.Load.cs/#L107"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a TFM file from a stream, reading only the length the file states.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexFontMetrics Load(Stream stream, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The stream; it is not closed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a></dt>
+    <dd><p>The metrics.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFontMetrics_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-cs">// A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+using FileStream file = File.OpenRead(path);
+TexFontMetrics metrics = TexFontMetrics.Load(file);
+Console.WriteLine($"{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}");
+if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+{
+    Console.WriteLine($"f is {metrics.ToPoints(f.Width):0.###} pt wide");
+}
+
+Console.WriteLine($"A space between words is {metrics.ToPoints(metrics.Space):0.###} pt");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a TFM file, its ligatures never end, or it is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Load_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)">
+  Load(ReadOnlySpan&lt;byte&gt;, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.Load.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Loads a TFM file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexFontMetrics Load(ReadOnlySpan&lt;byte&gt; data, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The file. Bytes past the length it states are ignored. The data is copied.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html">TexFontMetrics</a></dt>
+    <dd><p>The metrics.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFontMetrics_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-cs">// A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+using FileStream file = File.OpenRead(path);
+TexFontMetrics metrics = TexFontMetrics.Load(file);
+Console.WriteLine($"{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}");
+if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+{
+    Console.WriteLine($"f is {metrics.ToPoints(f.Width):0.###} pt wide");
+}
+
+Console.WriteLine($"A space between words is {metrics.ToPoints(metrics.Space):0.###} pt");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data is not a TFM file, its ligatures never end, or it is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_Shape_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Shape*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_Shape_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexBoundaries_" data-uid="Egami.Fonts.TeX.TexFontMetrics.Shape(System.ReadOnlySpan{System.Byte},Egami.Fonts.TeX.TexBoundaries)">
+  Shape(ReadOnlySpan&lt;byte&gt;, TexBoundaries)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.Shape.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Runs the font's ligature and kern program over a word, as TeX does: every ligature kind, and the boundary characters.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexShapedRun Shape(ReadOnlySpan&lt;byte&gt; codes, TexBoundaries boundaries = TexBoundaries.Both)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>codes</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The character codes.</p>
+</dd>
+    <dt><code>boundaries</code> <a class="xref" href="Egami.Fonts.TeX.TexBoundaries.html">TexBoundaries</a></dt>
+    <dd><p>Which boundary characters are put around the codes; a run a missing code splits off always has them.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexShapedRun.html">TexShapedRun</a></dt>
+    <dd><p>The characters and kerns.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFontMetrics_Shape_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexBoundaries__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Ligatures and kerns as TeX applies them, one word at a time.
+TexShapedRun run = metrics.Shape("off"u8);
+double x = metrics.ToPoints(run.LeadingKern);
+foreach (TexShapedCharacter shaped in run.Characters)
+{
+    Console.WriteLine($"character {shaped.Code} at {x:0.###} pt");
+    metrics.TryGetCharacter(shaped.Code, out TexCharacterMetrics size);
+    x += metrics.ToPoints(size.Width) + metrics.ToPoints(shaped.Kern);
+}</code></pre>
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFontMetrics_Shape_System_ReadOnlySpan_System_Byte__Egami_Fonts_TeX_TexBoundaries__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Shape one word at a time: TeX puts the boundary characters around each run of characters in one font, and spaces are not
+characters to it. A code the font has no character for is left out and counted in <a class="xref" href="Egami.Fonts.TeX.TexShapedRun.html#Egami_Fonts_TeX_TexShapedRun_MissingCount">MissingCount</a>,
+and the text on each side is a run of its own.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The program keeps inserting characters far past any sensible length.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_ToPoints_" data-uid="Egami.Fonts.TeX.TexFontMetrics.ToPoints*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_ToPoints_Egami_Fonts_TeX_TexFixWord_" data-uid="Egami.Fonts.TeX.TexFontMetrics.ToPoints(Egami.Fonts.TeX.TexFixWord)">
+  ToPoints(TexFixWord)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L123"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Converts a size in units of the design size to TeX points at the design size.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double ToPoints(TexFixWord value)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>value</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>A width, height, kern or other size of this font; not the slant.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>The size in TeX points.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMetrics_TryGetCharacter_" data-uid="Egami.Fonts.TeX.TexFontMetrics.TryGetCharacter*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMetrics_TryGetCharacter_System_Byte_Egami_Fonts_TeX_TexCharacterMetrics__" data-uid="Egami.Fonts.TeX.TexFontMetrics.TryGetCharacter(System.Byte,Egami.Fonts.TeX.TexCharacterMetrics@)">
+  TryGetCharacter(byte, out TexCharacterMetrics)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMetrics.cs/#L134"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets one character's metrics.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryGetCharacter(byte code, out TexCharacterMetrics metrics)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>code</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a></dt>
+    <dd><p>The character code.</p>
+</dd>
+    <dt><code>metrics</code> <a class="xref" href="Egami.Fonts.TeX.TexCharacterMetrics.html">TexCharacterMetrics</a></dt>
+    <dd><p>The metrics, or the default when the font has no such character.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether the font has the character.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexPropertyList.cs/#L8" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

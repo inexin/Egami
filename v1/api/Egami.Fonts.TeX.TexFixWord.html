@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Struct TexFixWord | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Struct TexFixWord | Egami ">
+      
+      <meta name="description" content="A TFM fix_word: a signed 32-bit fixed-point number with 20 bits after the binary point, kept exactly.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_TexFixWord.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.TexFixWord%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.TexFixWord">
+
+
+
+  <h1 id="Egami_Fonts_TeX_TexFixWord" data-uid="Egami.Fonts.TeX.TexFixWord" class="text-break">
+Struct TexFixWord  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A TFM <code>fix_word</code>: a signed 32-bit fixed-point number with 20 bits after the binary point, kept exactly.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public readonly record struct TexFixWord : IComparable&lt;TexFixWord&gt;, IEquatable&lt;TexFixWord&gt;</code></pre>
+  </div>
+
+
+
+
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.icomparable-1">IComparable</a>&lt;<a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a>&gt;</div>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.valuetype.equals">ValueType.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.valuetype.gethashcode">ValueType.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Fonts_TeX_TexFixWord_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+using FileStream file = File.OpenRead(path);
+TexFontMetrics metrics = TexFontMetrics.Load(file);
+Console.WriteLine($"{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}");
+if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+{
+    Console.WriteLine($"f is {metrics.ToPoints(f.Width):0.###} pt wide");
+}
+
+Console.WriteLine($"A space between words is {metrics.ToPoints(metrics.Space):0.###} pt");</code></pre>
+
+
+  <h2 id="Egami_Fonts_TeX_TexFixWord_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>Every dimension of a TFM file but the design size and the slant is such a number in units of the design size: multiply by
+<a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_DesignSize">DesignSize</a> for TeX points, or use <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_ToPoints_Egami_Fonts_TeX_TexFixWord_">ToPoints(TexFixWord)</a>.</p>
+</div>
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord__ctor_" data-uid="Egami.Fonts.TeX.TexFixWord.#ctor*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord__ctor_System_Int32_" data-uid="Egami.Fonts.TeX.TexFixWord.#ctor(System.Int32)">
+  TexFixWord(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>A TFM <code>fix_word</code>: a signed 32-bit fixed-point number with 20 bits after the binary point, kept exactly.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TexFixWord(int Raw)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Raw</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number times 2^20.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFixWord__ctor_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+using FileStream file = File.OpenRead(path);
+TexFontMetrics metrics = TexFontMetrics.Load(file);
+Console.WriteLine($"{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}");
+if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+{
+    Console.WriteLine($"f is {metrics.ToPoints(f.Width):0.###} pt wide");
+}
+
+Console.WriteLine($"A space between words is {metrics.ToPoints(metrics.Space):0.###} pt");</code></pre>
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFixWord__ctor_System_Int32__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Every dimension of a TFM file but the design size and the slant is such a number in units of the design size: multiply by
+<a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_DesignSize">DesignSize</a> for TeX points, or use <a class="xref" href="Egami.Fonts.TeX.TexFontMetrics.html#Egami_Fonts_TeX_TexFontMetrics_ToPoints_Egami_Fonts_TeX_TexFixWord_">ToPoints(TexFixWord)</a>.</p>
+</div>
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_Raw_" data-uid="Egami.Fonts.TeX.TexFixWord.Raw*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_Raw" data-uid="Egami.Fonts.TeX.TexFixWord.Raw">
+  Raw
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L14"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>The number times 2^20.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Raw { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_Value_" data-uid="Egami.Fonts.TeX.TexFixWord.Value*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_Value" data-uid="Egami.Fonts.TeX.TexFixWord.Value">
+  Value
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L17"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the number as a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a>, which holds every <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a> exactly.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double Value { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_CompareTo_" data-uid="Egami.Fonts.TeX.TexFixWord.CompareTo*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_CompareTo_Egami_Fonts_TeX_TexFixWord_" data-uid="Egami.Fonts.TeX.TexFixWord.CompareTo(Egami.Fonts.TeX.TexFixWord)">
+  CompareTo(TexFixWord)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L22"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Compares two numbers.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int CompareTo(TexFixWord other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The number to compare with.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Less than zero, zero or greater than zero as this number is less than, equal to or greater than <code class="paramref">other</code>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_ToString_" data-uid="Egami.Fonts.TeX.TexFixWord.ToString*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_ToString" data-uid="Egami.Fonts.TeX.TexFixWord.ToString">
+  ToString()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the number in decimal.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override string ToString()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The number, with a point as decimal separator.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="operators">Operators
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_op_GreaterThan_" data-uid="Egami.Fonts.TeX.TexFixWord.op_GreaterThan*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_op_GreaterThan_Egami_Fonts_TeX_TexFixWord_Egami_Fonts_TeX_TexFixWord_" data-uid="Egami.Fonts.TeX.TexFixWord.op_GreaterThan(Egami.Fonts.TeX.TexFixWord,Egami.Fonts.TeX.TexFixWord)">
+  operator &gt;(TexFixWord, TexFixWord)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L38"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Tests whether one number is greater than another.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator &gt;(TexFixWord left, TexFixWord right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The first number.</p>
+</dd>
+    <dt><code>right</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The second number.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether <code class="paramref">left</code> is greater.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_op_GreaterThanOrEqual_" data-uid="Egami.Fonts.TeX.TexFixWord.op_GreaterThanOrEqual*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_op_GreaterThanOrEqual_Egami_Fonts_TeX_TexFixWord_Egami_Fonts_TeX_TexFixWord_" data-uid="Egami.Fonts.TeX.TexFixWord.op_GreaterThanOrEqual(Egami.Fonts.TeX.TexFixWord,Egami.Fonts.TeX.TexFixWord)">
+  operator &gt;=(TexFixWord, TexFixWord)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Tests whether one number is greater than or equal to another.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator &gt;=(TexFixWord left, TexFixWord right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The first number.</p>
+</dd>
+    <dt><code>right</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The second number.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether <code class="paramref">left</code> is not less.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_op_LessThan_" data-uid="Egami.Fonts.TeX.TexFixWord.op_LessThan*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_op_LessThan_Egami_Fonts_TeX_TexFixWord_Egami_Fonts_TeX_TexFixWord_" data-uid="Egami.Fonts.TeX.TexFixWord.op_LessThan(Egami.Fonts.TeX.TexFixWord,Egami.Fonts.TeX.TexFixWord)">
+  operator &lt;(TexFixWord, TexFixWord)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Tests whether one number is less than another.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator &lt;(TexFixWord left, TexFixWord right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The first number.</p>
+</dd>
+    <dt><code>right</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The second number.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether <code class="paramref">left</code> is less.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFixWord_op_LessThanOrEqual_" data-uid="Egami.Fonts.TeX.TexFixWord.op_LessThanOrEqual*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFixWord_op_LessThanOrEqual_Egami_Fonts_TeX_TexFixWord_Egami_Fonts_TeX_TexFixWord_" data-uid="Egami.Fonts.TeX.TexFixWord.op_LessThanOrEqual(Egami.Fonts.TeX.TexFixWord,Egami.Fonts.TeX.TexFixWord)">
+  operator &lt;=(TexFixWord, TexFixWord)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L44"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Tests whether one number is less than or equal to another.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator &lt;=(TexFixWord left, TexFixWord right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The first number.</p>
+</dd>
+    <dt><code>right</code> <a class="xref" href="Egami.Fonts.TeX.TexFixWord.html">TexFixWord</a></dt>
+    <dd><p>The second number.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether <code class="paramref">left</code> is not greater.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFixWord.cs/#L14" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
