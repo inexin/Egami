@@ -22,22 +22,25 @@ internal abstract class MetadataRewrite
     internal abstract (long Before, long After) Write(Stream destination, RasterMetadata target, MetadataBlocks changed, WarningList warnings);
 }
 
-/// <summary>What the editable blocks hold, to tell which an edit changed.</summary>
+/// <summary>
+/// What the editable blocks hold, to tell which an edit changed. Nothing is copied: a change gives a block new bytes and leaves
+/// the old ones alone.
+/// </summary>
 internal sealed class MetadataSnapshot
 {
-    private byte[] _exif = [];
-    private byte[] _xmp = [];
-    private byte[] _iptc = [];
-    private byte[] _icc = [];
+    private ReadOnlyMemory<byte> _exif;
+    private ReadOnlyMemory<byte> _xmp;
+    private ReadOnlyMemory<byte> _iptc;
+    private ReadOnlyMemory<byte> _icc;
     private TextEntry[] _text = [];
     private Resolution? _resolution;
 
     internal static MetadataSnapshot Of(RasterMetadata metadata) => new()
     {
-        _exif = ExifBytes(metadata.Exif).ToArray(),
-        _xmp = metadata.Xmp.ToArray(),
-        _iptc = metadata.IptcBytes.ToArray(),
-        _icc = metadata.IccProfile.ToArray(),
+        _exif = ExifBytes(metadata.Exif),
+        _xmp = metadata.Xmp,
+        _iptc = metadata.IptcBytes,
+        _icc = metadata.IccProfile,
         _text = [.. metadata.Text],
         _resolution = metadata.Resolution,
     };
@@ -49,10 +52,10 @@ internal sealed class MetadataSnapshot
     internal MetadataBlocks Changes(MetadataSnapshot after)
     {
         MetadataBlocks changed = MetadataBlocks.None;
-        changed |= _exif.AsSpan().SequenceEqual(after._exif) ? 0 : MetadataBlocks.Exif;
-        changed |= _xmp.AsSpan().SequenceEqual(after._xmp) ? 0 : MetadataBlocks.Xmp;
-        changed |= _iptc.AsSpan().SequenceEqual(after._iptc) ? 0 : MetadataBlocks.Iptc;
-        changed |= _icc.AsSpan().SequenceEqual(after._icc) ? 0 : MetadataBlocks.Icc;
+        changed |= _exif.Span.SequenceEqual(after._exif.Span) ? 0 : MetadataBlocks.Exif;
+        changed |= _xmp.Span.SequenceEqual(after._xmp.Span) ? 0 : MetadataBlocks.Xmp;
+        changed |= _iptc.Span.SequenceEqual(after._iptc.Span) ? 0 : MetadataBlocks.Iptc;
+        changed |= _icc.Span.SequenceEqual(after._icc.Span) ? 0 : MetadataBlocks.Icc;
         changed |= _text.AsSpan().SequenceEqual(after._text) ? 0 : MetadataBlocks.Text;
         changed |= _resolution == after._resolution ? 0 : MetadataBlocks.Resolution;
         return changed;

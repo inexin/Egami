@@ -82,7 +82,8 @@ internal static class PhotoshopResources
             return block.ToArray();
         }
 
-        using MemoryStream stream = new();
+        // Sized for the new IPTC and digest up front, so the stream does not grow by doubling.
+        using MemoryStream stream = new(block.Length + iim.Length + 64);
         bool wroteIptc = false, wroteDigest = false;
         foreach (Resource r in resources)
         {

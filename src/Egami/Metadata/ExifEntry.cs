@@ -100,9 +100,9 @@ public readonly record struct GeoPosition(double Latitude, double Longitude, dou
 /// </example>
 public sealed class ExifEntry
 {
-    private readonly byte[] _value;
+    private readonly ReadOnlyMemory<byte> _value;
 
-    internal ExifEntry(ExifKey key, ExifType type, int count, byte[] value, bool bigEndian, int offset = -1)
+    internal ExifEntry(ExifKey key, ExifType type, int count, ReadOnlyMemory<byte> value, bool bigEndian, int offset = -1)
     {
         Key = key;
         Type = type;
@@ -142,15 +142,15 @@ public sealed class ExifEntry
     {
         if (ExifStrings.IsXp(Key) && Type is ExifType.Byte or ExifType.Undefined)
         {
-            return ExifStrings.DecodeXp(_value);
+            return ExifStrings.DecodeXp(_value.Span);
         }
 
-        if (ExifStrings.IsEncoded(Key) && Type is ExifType.Undefined or ExifType.Byte && ExifStrings.DecodeEncoded(_value, IsBigEndian) is string encoded)
+        if (ExifStrings.IsEncoded(Key) && Type is ExifType.Undefined or ExifType.Byte && ExifStrings.DecodeEncoded(_value.Span, IsBigEndian) is string encoded)
         {
             return encoded;
         }
 
-        ReadOnlySpan<byte> bytes = _value;
+        ReadOnlySpan<byte> bytes = _value.Span;
         int end = bytes.IndexOf((byte)0);
         if (end >= 0)
         {
@@ -170,8 +170,8 @@ public sealed class ExifEntry
         CheckIndex(index);
         return Type switch
         {
-            ExifType.Byte or ExifType.Undefined => _value[index],
-            ExifType.SByte => (sbyte)_value[index],
+            ExifType.Byte or ExifType.Undefined => _value.Span[index],
+            ExifType.SByte => (sbyte)_value.Span[index],
             ExifType.Short => UInt16(index * 2),
             ExifType.SShort => (short)UInt16(index * 2),
             ExifType.Long => UInt32(index * 4),
@@ -237,9 +237,9 @@ public sealed class ExifEntry
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
     }
 
-    private ushort UInt16(int at) => IsBigEndian ? BinaryPrimitives.ReadUInt16BigEndian(_value.AsSpan(at)) : BinaryPrimitives.ReadUInt16LittleEndian(_value.AsSpan(at));
+    private ushort UInt16(int at) => IsBigEndian ? BinaryPrimitives.ReadUInt16BigEndian(_value.Span[at..]) : BinaryPrimitives.ReadUInt16LittleEndian(_value.Span[at..]);
 
-    private uint UInt32(int at) => IsBigEndian ? BinaryPrimitives.ReadUInt32BigEndian(_value.AsSpan(at)) : BinaryPrimitives.ReadUInt32LittleEndian(_value.AsSpan(at));
+    private uint UInt32(int at) => IsBigEndian ? BinaryPrimitives.ReadUInt32BigEndian(_value.Span[at..]) : BinaryPrimitives.ReadUInt32LittleEndian(_value.Span[at..]);
 
-    private ulong UInt64(int at) => IsBigEndian ? BinaryPrimitives.ReadUInt64BigEndian(_value.AsSpan(at)) : BinaryPrimitives.ReadUInt64LittleEndian(_value.AsSpan(at));
+    private ulong UInt64(int at) => IsBigEndian ? BinaryPrimitives.ReadUInt64BigEndian(_value.Span[at..]) : BinaryPrimitives.ReadUInt64LittleEndian(_value.Span[at..]);
 }

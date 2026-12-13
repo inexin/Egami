@@ -152,6 +152,9 @@ public sealed class XmpData : XmpStruct, IXmpOwner
             : value is null ? null : throw new ArgumentOutOfRangeException(nameof(value), value, "The orientation must be one of the EXIF values 1 to 8."));
     }
 
+    /// <summary>Gets the length of the packet this was read from, 0 for a new one.</summary>
+    internal int SourceLength => _original.Length;
+
     /// <summary>Gets whether properties changed since the packet was read, so <see cref="ToBytes"/> writes it again.</summary>
     internal bool IsEdited => _edited;
 

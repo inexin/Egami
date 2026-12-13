@@ -727,14 +727,14 @@ public sealed class ExifData
                     continue;
                 }
 
-                _data._ifds[(int)kind].Add(new ExifEntry(new ExifKey(tag, kind), type, (int)n, _tiff.Slice(start, (int)length).ToArray(), _data.IsBigEndian, length > 4 ? start : -1));
+                _data._ifds[(int)kind].Add(new ExifEntry(new ExifKey(tag, kind), type, (int)n, _data._original.AsMemory(start, (int)length), _data.IsBigEndian, length > 4 ? start : -1));
             }
 
             if (kind == ExifIfd.Thumbnail && thumbnailLength > 0)
             {
                 if (thumbnailOffset >= 8 && thumbnailOffset + (long)thumbnailLength <= _tiff.Length)
                 {
-                    _data.Thumbnail = _tiff.Slice((int)thumbnailOffset, (int)thumbnailLength).ToArray();
+                    _data.Thumbnail = _data._original.AsMemory((int)thumbnailOffset, (int)thumbnailLength);
                 }
                 else
                 {

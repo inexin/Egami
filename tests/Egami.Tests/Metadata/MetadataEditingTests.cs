@@ -464,6 +464,33 @@ public class MetadataEditingTests
         Assert.True(best < TimeSpan.FromMilliseconds(2), $"{best.TotalMilliseconds:F2} ms for {jpeg.Length:N0} bytes");
     }
 
+    [Fact]
+    public void AnEditAllocatesLittleMoreThanTheMetadata()
+    {
+        byte[] jpeg = Jpeg(metadata =>
+        {
+            byte[] thumbnail = new byte[40_000];
+            thumbnail[0] = 0xFF;
+            thumbnail[1] = 0xD8;
+            metadata.Exif!.SetThumbnail(thumbnail);
+            metadata.IccProfile = new byte[60_000];
+        });
+        int header = jpeg.AsSpan().IndexOf([(byte)0xFF, (byte)0xDA]);
+        using MemoryStream destination = new(jpeg.Length * 2);
+        long allocated = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            destination.SetLength(0);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Raster.EditMetadata(new MemoryStream(jpeg), destination, m => m.SetCopyright("c"));
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        // Twice the metadata, and the size of the copy buffer for everything else.
+        long budget = (2L * header) + (128 * 1024);
+        Assert.True(allocated < budget, $"{allocated:N0} bytes allocated for {header:N0} bytes of header; the budget is {budget:N0}");
+    }
+
     private static (byte[] Output, MetadataEditResult Result) Edit(byte[] source, Action<RasterMetadata> edit, MetadataEditOptions? options = null)
     {
         using MemoryStream destination = new();

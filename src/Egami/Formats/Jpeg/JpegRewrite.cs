@@ -44,10 +44,15 @@ internal sealed class JpegRewrite : MetadataRewrite
         Other,
     }
 
-    /// <summary>One segment: its bytes as they are in the file, fill bytes included, and where its payload starts in them.</summary>
-    private sealed record Segment(Kind Kind, byte Marker, byte[] Raw, int Payload)
+    /// <summary>
+    /// One segment: its bytes as they are in the file, fill bytes included, and where its payload starts in them. A new segment
+    /// has only its marker, length and identifier in <c>Raw</c>, and its data in <c>Body</c>, which is not copied.
+    /// </summary>
+    private sealed record Segment(Kind Kind, byte Marker, byte[] Raw, int Payload, ReadOnlyMemory<byte> Body = default)
     {
         internal ReadOnlySpan<byte> Data => Raw.AsSpan(Payload);
+
+        internal int Length => Raw.Length + Body.Length;
     }
 
     private readonly EgamiInput _input;
@@ -89,9 +94,7 @@ internal sealed class JpegRewrite : MetadataRewrite
 
         bool strict = options.Recovery == RecoveryMode.Strict;
         List<Segment> segments = [];
-        using MemoryStream header = new();
-        header.WriteByte(0xFF);
-        header.WriteByte(JpegMarker.Soi);
+        long held = 2;
         using MemoryStream raw = new();
         while (true)
         {
@@ -103,6 +106,7 @@ internal sealed class JpegRewrite : MetadataRewrite
             }
 
             int payload = (int)raw.Length;
+            byte[] bytes;
             if (!JpegMarker.IsStandalone(marker))
             {
                 byte high = input.ReadByte();
@@ -116,17 +120,19 @@ internal sealed class JpegRewrite : MetadataRewrite
                 raw.WriteByte(high);
                 raw.WriteByte(low);
                 payload = (int)raw.Length;
-                input.CheckMetadataBytes(header.Length + payload + length);
-                raw.SetLength(payload + length);
-                input.ReadExactly(raw.GetBuffer().AsSpan(payload, length));
-                raw.Position = payload + length;
+                input.CheckMetadataBytes(held + payload + length);
+                bytes = new byte[payload + length];
+                raw.GetBuffer().AsSpan(0, payload).CopyTo(bytes);
+                input.ReadExactly(bytes.AsSpan(payload));
+            }
+            else
+            {
+                bytes = raw.ToArray();
             }
 
-            byte[] bytes = raw.ToArray();
-            input.CheckMetadataBytes(header.Length + bytes.Length);
-            header.Write(bytes);
+            held += bytes.Length;
+            input.CheckMetadataBytes(held);
             segments.Add(new Segment(Classify(marker, bytes.AsSpan(payload)), marker, bytes, payload));
-            raw.Position = 0;
             if (marker == JpegMarker.Sos)
             {
                 break;
@@ -134,7 +140,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         }
 
         // The reader parses the same bytes, so an edit sees what a load sees.
-        header.Position = 0;
+        using SegmentStream header = new([[0xFF, JpegMarker.Soi], .. segments.Select(s => s.Raw)]);
         EgamiInput parse = new(header, input.Context, input.CancellationToken);
         RasterMetadata metadata = new();
         try
@@ -188,7 +194,7 @@ internal sealed class JpegRewrite : MetadataRewrite
 
         if (Has(MetadataBlocks.Icc))
         {
-            WriteIcc(output, target.IccProfile.Span);
+            WriteIcc(output, target.IccProfile);
         }
 
         if (Has(MetadataBlocks.Iptc))
@@ -201,8 +207,8 @@ internal sealed class JpegRewrite : MetadataRewrite
             WriteComments(output, target.Text, warnings);
         }
 
-        long before = 2 + _segments.Sum(s => (long)s.Raw.Length);
-        long after = 2 + output.Sum(s => (long)s.Raw.Length);
+        long before = 2 + _segments.Sum(s => (long)s.Length);
+        long after = 2 + output.Sum(s => (long)s.Length);
         MoveMultiPicture(output, after - before, warnings);
         if (changed != MetadataBlocks.None)
         {
@@ -214,6 +220,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         foreach (Segment segment in output)
         {
             destination.Write(segment.Raw);
+            destination.Write(segment.Body.Span);
         }
 
         long rest = 0;
@@ -233,6 +240,60 @@ internal sealed class JpegRewrite : MetadataRewrite
         }
 
         return (before + rest, after + rest);
+    }
+
+    // The header's segments read in turn as one stream, so the parser needs no joined copy of them.
+    private sealed class SegmentStream(byte[][] parts) : Stream
+    {
+        private int _part;
+        private int _at;
+        private long _position;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => _position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int total = 0;
+            while (total < buffer.Length && _part < parts.Length)
+            {
+                int count = Math.Min(buffer.Length - total, parts[_part].Length - _at);
+                parts[_part].AsSpan(_at, count).CopyTo(buffer[total..]);
+                total += count;
+                _at += count;
+                if (_at == parts[_part].Length)
+                {
+                    _part++;
+                    _at = 0;
+                }
+            }
+
+            _position += total;
+            return total;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     // Returns the next marker's code, keeping every byte up to it in raw.
@@ -284,15 +345,15 @@ internal sealed class JpegRewrite : MetadataRewrite
         _ => Kind.Other,
     };
 
-    private static Segment Make(Kind kind, byte marker, ReadOnlySpan<byte> id, ReadOnlySpan<byte> data)
+    // The data is kept, not copied: it must stay as it is until the segment is written.
+    private static Segment Make(Kind kind, byte marker, ReadOnlySpan<byte> id, ReadOnlyMemory<byte> data)
     {
-        byte[] raw = new byte[4 + id.Length + data.Length];
+        byte[] raw = new byte[4 + id.Length];
         raw[0] = 0xFF;
         raw[1] = marker;
         BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(2), (ushort)(2 + id.Length + data.Length));
         id.CopyTo(raw.AsSpan(4));
-        data.CopyTo(raw.AsSpan(4 + id.Length));
-        return new Segment(kind, marker, raw, 4);
+        return new Segment(kind, marker, raw, 4, data);
     }
 
     // Puts new segments where the first of their kind was, or else in the kind's usual place.
@@ -335,7 +396,7 @@ internal sealed class JpegRewrite : MetadataRewrite
             // JFIF says the components are gray or YCbCr, so adding it to anything else would change how the pixels decode.
             if (_colorSpace is JpegColorSpace.Gray or JpegColorSpace.YCbCr)
             {
-                Span<byte> data = [1, 2, (byte)units, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y, 0, 0];
+                byte[] data = [1, 2, (byte)units, (byte)(x >> 8), (byte)x, (byte)(y >> 8), (byte)y, 0, 0];
                 output.Insert(0, Make(Kind.App0, JpegMarker.App0, JfifId, data));
             }
             else
@@ -372,7 +433,7 @@ internal sealed class JpegRewrite : MetadataRewrite
 
     private static void WriteExif(List<Segment> output, ExifData? exif)
     {
-        ReadOnlySpan<byte> tiff = MetadataSnapshot.ExifBytes(exif).Span;
+        ReadOnlyMemory<byte> tiff = MetadataSnapshot.ExifBytes(exif);
         if (tiff.Length > MaxPayload - ExifId.Length)
         {
             throw new InvalidOperationException(
@@ -388,16 +449,16 @@ internal sealed class JpegRewrite : MetadataRewrite
         if (!xmp.IsEmpty)
         {
             (ReadOnlyMemory<byte> standard, ReadOnlyMemory<byte> extended, string guid) = ExtendedXmp.Split(xmp);
-            segments.Add(Make(Kind.Xmp, JpegMarker.App1, XmpId, standard.Span));
+            segments.Add(Make(Kind.Xmp, JpegMarker.App1, XmpId, standard));
+            // XMP part 3: each part's identifier is followed by the GUID, the whole length and this part's offset.
+            byte[] id = new byte[ExtendedXmpId.Length + 40];
+            ExtendedXmpId.CopyTo(id);
+            Encoding.ASCII.GetBytes(guid, id.AsSpan(ExtendedXmpId.Length));
+            BinaryPrimitives.WriteUInt32BigEndian(id.AsSpan(ExtendedXmpId.Length + 32), (uint)extended.Length);
             for (int at = 0; at < extended.Length; at += ExtendedChunk)
             {
-                ReadOnlySpan<byte> part = extended.Span.Slice(at, Math.Min(ExtendedChunk, extended.Length - at));
-                byte[] data = new byte[40 + part.Length];
-                Encoding.ASCII.GetBytes(guid, data);
-                BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(32), (uint)extended.Length);
-                BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(36), (uint)at);
-                part.CopyTo(data.AsSpan(40));
-                segments.Add(Make(Kind.Xmp, JpegMarker.App1, ExtendedXmpId, data));
+                BinaryPrimitives.WriteUInt32BigEndian(id.AsSpan(ExtendedXmpId.Length + 36), (uint)at);
+                segments.Add(Make(Kind.Xmp, JpegMarker.App1, id, extended.Slice(at, Math.Min(ExtendedChunk, extended.Length - at))));
             }
         }
 
@@ -409,7 +470,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         Replace(output, Kind.Xmp, segments);
     }
 
-    private static void WriteIcc(List<Segment> output, ReadOnlySpan<byte> icc)
+    private static void WriteIcc(List<Segment> output, ReadOnlyMemory<byte> icc)
     {
         const int Chunk = MaxPayload - 14;
         int count = (icc.Length + Chunk - 1) / Chunk;
@@ -448,7 +509,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         List<Segment> segments = [];
         for (int at = 0; at < block.Length; at += Part)
         {
-            segments.Add(Make(Kind.Photoshop, JpegMarker.App13, PhotoshopId, block.AsSpan(at, Math.Min(Part, block.Length - at))));
+            segments.Add(Make(Kind.Photoshop, JpegMarker.App13, PhotoshopId, block.AsMemory(at, Math.Min(Part, block.Length - at))));
         }
 
         Replace(output, Kind.Photoshop, segments);
@@ -483,7 +544,7 @@ internal sealed class JpegRewrite : MetadataRewrite
             byte[] bytes = Encoding.UTF8.GetBytes(entry.Value);
             for (int at = 0; at < bytes.Length; at += MaxPayload)
             {
-                segments.Add(Make(Kind.Comment, JpegMarker.Com, default, bytes.AsSpan(at, Math.Min(MaxPayload, bytes.Length - at))));
+                segments.Add(Make(Kind.Comment, JpegMarker.Com, default, bytes.AsMemory(at, Math.Min(MaxPayload, bytes.Length - at))));
             }
         }
 
@@ -500,7 +561,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         }
 
         Segment segment = output[at];
-        long moved = output.Take(at).Sum(s => (long)s.Raw.Length) - _segments.TakeWhile(s => s.Kind != Kind.Mpf).Sum(s => (long)s.Raw.Length);
+        long moved = output.Take(at).Sum(s => (long)s.Length) - _segments.TakeWhile(s => s.Kind != Kind.Mpf).Sum(s => (long)s.Length);
         if (grown == 0 && moved == 0)
         {
             return;
