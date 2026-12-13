@@ -1791,6 +1791,11 @@ are one activity each.</p>
 <td>A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles)</td>
 </tr>
 <tr>
+<td><code>Metafile.CgmApplicationData</code></td>
+<td>Warning</td>
+<td>A CGM holds application data, which draws nothing (Egami.Metafiles)</td>
+</tr>
+<tr>
 <td><code>Metafile.CgmCorruptElement</code></td>
 <td>Warning</td>
 <td>A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles)</td>
@@ -1798,7 +1803,17 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.CgmElementNotDrawn</code></td>
 <td>Warning</td>
-<td>A CGM element this version does not draw or apply, such as a cell array, a spline or a segment; it is left out, and the warning names it once (Egami.Metafiles)</td>
+<td>A CGM element this version does not draw or apply, such as a cell array, a spline or a tile array; it is left out, and the warning names it once (Egami.Metafiles)</td>
+</tr>
+<tr>
+<td><code>Metafile.CgmEscape</code></td>
+<td>Warning</td>
+<td>A CGM ESCAPE element, private to a device or a registry, is not applied; the message gives its number (Egami.Metafiles)</td>
+</tr>
+<tr>
+<td><code>Metafile.CgmMessage</code></td>
+<td>Warning</td>
+<td>A CGM holds a MESSAGE element; the warning quotes it (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Metafile.CgmPictureCount</code></td>
@@ -1813,7 +1828,7 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.CgmValueNotApplied</code></td>
 <td>Warning</td>
-<td>A value of a CGM element cannot be applied, such as a hatch interior or a private line type; the nearest thing is drawn, or the value ignored (Egami.Metafiles)</td>
+<td>A value of a CGM element cannot be applied, such as an unknown hatch style or an undefined line type; the nearest thing is drawn, or the value ignored (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Metafile.FallbackImage</code></td>
