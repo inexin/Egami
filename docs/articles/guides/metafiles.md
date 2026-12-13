@@ -153,7 +153,8 @@ and source rectangle for the EMF+ part, while the GDI part draws the first:
 
 ## CGM
 
-`Metafile.Load` reads a CGM in the binary encoding (ISO/IEC 8632-3); `Metafile.Kind` is `Cgm`. A CGM can hold several
+`Metafile.Load` reads a CGM in the binary encoding (ISO/IEC 8632-3) or the clear text encoding (ISO/IEC 8632-4), which
+draw alike; `Metafile.Kind` is `Cgm`. A CGM can hold several
 pictures: `Load` gives the first, with a `Metafile.CgmPictureCount` warning when there are more, and `Metafile.LoadAll` gives
 one `Metafile` for each (a WMF or EMF file gives one):
 
@@ -164,11 +165,21 @@ scaling the file gives no size: a unit is a pixel at 96 DPI when that makes the 
 the longer side is 1024 pixels. `Raster.Load` and `MetafileFormat` do not read CGM yet.
 
 This version draws lines, markers, polygons and polygon sets, rectangles, circles, ellipses and their arcs, and text, with
-their attributes and bundles; colour tables and direct colour in every colour model; and clip rectangles. Fonts are found as
-for WMF and EMF, and a character the face lacks is taken from another. What it does not draw yet (the clear text encoding,
-splines, cell arrays and tiles, segments, hatches and patterns, user-defined line types, and more) is named once in
-`Warnings` or in the diagnostics of the draw; nothing is dropped silently. A clear text file throws
-`UnsupportedFormatException`.
+their attributes and bundles; colour tables and direct colour in every colour model of ISO/IEC 8632; line and edge types
+defined in the file, caps, joins and continuation; hatches, pattern tables, geometric patterns and interpolated (gradient)
+interiors; closed figures and compound lines; clip rectangles, clipping modes and protection regions; segments; and the
+registered ESCAPE 45 (alpha), as WebCGM uses it. Fonts are found as for WMF and EMF, and a character the face lacks is taken
+from another.
+
+It draws parabolic, hyperbolic, B-spline, NURB and Bezier curves, places text along compound text paths, and draws cell
+arrays and tile arrays with bitmap, run-length, CCITT, JPEG and PNG tiles. The cells of a picture are bounded by the context's
+`SafetyLimits.MaxPixels`; a picture that holds more throws `LimitExceededException` when it is drawn.
+
+What it does not draw yet (symbols of symbol libraries, application structure attributes and more) is named once in
+`Warnings` or in the diagnostics of the draw; nothing is dropped silently. A fault in a cell or image shows only when the
+picture is drawn, so it is in the diagnostics of the draw. Messages, application
+data and other escapes are reported there too. The limits that keep a hostile file from taking over (segments copied
+thousands of times, hatches finer than pixels) also warn.
 
 ## What plays, and how close it is
 

@@ -12,7 +12,8 @@ internal static class MetafilePlayer
     {
         if (metafile.Kind == MetafileKind.Cgm)
         {
-            CgmPlayer.Play(metafile.Content.Data, metafile.Content.Cgm.Start, report, canvas, options);
+            CgmPlayer.Play(
+                metafile.Content.Data, metafile.Content.Cgm.Start, report, canvas, options, options.Context ?? metafile.Context);
         }
         else if (metafile.Kind is MetafileKind.EmfPlusDual or MetafileKind.EmfPlusOnly && options.Playback == MetafilePlayback.Auto)
         {

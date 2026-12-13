@@ -126,19 +126,33 @@ internal sealed partial class CgmPlayer
             case 30:
                 _a.EdgeVisible = _reader.ReadEnum(["OFF", "ON"]) == 1;
                 break;
-            case 31: // FILL REFERENCE POINT and PATTERN SIZE: act on hatches and patterns, which are not drawn yet
-            case 33:
-            case 36: // PICK IDENTIFIER: no picture effect
-            case 40: // LINE TYPE INITIAL OFFSET at 0 and the continuation modes are what is drawn
+            case 31:
+                _a.FillReference = _reader.ReadPoint();
+                break;
+            case 33: // PATTERN SIZE: in versions 1 and 2 four VDC, later in the interior style specification mode
+                {
+                    CgmPoint height = new(ReadSize(_interiorMode), ReadSize(_interiorMode));
+                    _a.PatternSize = (height, new CgmPoint(ReadSize(_interiorMode), ReadSize(_interiorMode)));
+                    break;
+                }
+
+            case 40:
+                _a.LineOffset = _reader.ReadReal();
+                break;
             case 47:
+                _a.EdgeOffset = _reader.ReadReal();
+                break;
+            case 36: // PICK IDENTIFIER: no picture effect
             case 48: // symbol attributes: act on POLYSYMBOL, which is not drawn yet
             case 49:
             case 50:
             case 51:
                 break;
-            case 32: // PATTERN TABLE
-            case 43: // INTERPOLATED INTERIOR
-                NotDrawn(element);
+            case 32:
+                PatternTable();
+                break;
+            case 43:
+                InterpolatedInterior();
                 break;
             case 34: // COLOUR TABLE
                 {
@@ -147,6 +161,7 @@ internal sealed partial class CgmPlayer
                     {
                         RgbaF32 colour = _space.Read(_reader);
                         _colours[index] = colour;
+                        _colourChanges++;
                         if (index == 0 && !_inBody)
                         {
                             _background = new CgmColour(0, colour);
@@ -166,29 +181,40 @@ internal sealed partial class CgmPlayer
                         "LINETYPE", "LINEWIDTH", "LINECOLR", "MARKERTYPE", "MARKERSIZE", "MARKERCOLR", "TEXTFONTINDEX", "TEXTPREC",
                         "CHAREXPAN", "CHARSPACE", "TEXTCOLR", "INTSTYLE", "FILLCOLR", "HATCHINDEX", "PATINDEX", "EDGETYPE",
                         "EDGEWIDTH", "EDGECOLR",
+
+                        // The clear text encoding's short names for several aspects at once.
+                        "ALL", "ALLLINE", "ALLMARKER", "ALLTEXT", "ALLFILL", "ALLEDGE",
                     ]);
                     bool bundled = _reader.ReadEnum(["INDIV", "BUNDLED"]) == 1;
-                    if (aspect is >= 0 and < 18)
+                    int aspects = aspect switch
                     {
-                        _a.Bundled = bundled ? _a.Bundled | (1 << aspect) : _a.Bundled & ~(1 << aspect);
-                    }
+                        >= 0 and < 18 => 1 << aspect,
+                        _ when _reader is CgmBinaryReader => 0,
+                        18 => 0x3FFFF,
+                        19 => 7,
+                        20 => 7 << 3,
+                        21 => 31 << 6,
+                        22 => 15 << 11,
+                        23 => 7 << 15,
+                        _ => 0,
+                    };
+                    aspects &= ~_ignoredAspects;
+                    _a.Bundled = bundled ? _a.Bundled | aspects : _a.Bundled & ~aspects;
                 }
 
                 break;
             case 37: // LINE CAP
                 _a.LineCap = _reader.ReadIndex();
-                CheckCap(_a.LineCap);
+                _a.LineDashCap = _reader.HasMore ? _reader.ReadIndex() : 1;
                 break;
             case 38:
                 _a.LineJoin = _reader.ReadIndex();
                 break;
             case 39:
-            case 46: // the type continuation modes
-                if (_reader.ReadIndex() is 2 or 4)
-                {
-                    NotApplied("dash patterns restart at each contour");
-                }
-
+                _a.LineContinuation = _reader.ReadIndex();
+                break;
+            case 46:
+                _a.EdgeContinuation = _reader.ReadIndex();
                 break;
             case 41: // TEXT SCORE TYPE
                 while (_reader.HasMore)
@@ -211,7 +237,7 @@ internal sealed partial class CgmPlayer
                 break;
             case 44: // EDGE CAP
                 _a.EdgeCap = _reader.ReadIndex();
-                CheckCap(_a.EdgeCap);
+                _a.EdgeDashCap = _reader.HasMore ? _reader.ReadIndex() : 1;
                 break;
             case 45:
                 _a.EdgeJoin = _reader.ReadIndex();
@@ -222,19 +248,24 @@ internal sealed partial class CgmPlayer
         }
     }
 
-    private void CheckCap(int cap)
-    {
-        if (cap == 5)
-        {
-            NotApplied("triangle caps are drawn square");
-        }
-    }
-
     private int ReadInteriorStyle() => _reader.ReadEnum(["HOLLOW", "SOLID", "PAT", "HATCH", "EMPTY", "GEOPAT", "INTERP"]);
 
     private bool IsBundled(int aspect) => (_a.Bundled & (1 << aspect)) != 0;
 
+    /// <summary>The colour to draw with, under the alpha an ESCAPE 45 has set.</summary>
     private RgbaF32 Resolve(CgmColour colour)
+    {
+        RgbaF32 opaque = Lookup(colour);
+        if (_a.Alpha >= 1)
+        {
+            return opaque;
+        }
+
+        System.Numerics.Vector4 channels = opaque.ToScaled();
+        return new RgbaF32(channels.X, channels.Y, channels.Z, channels.W * _a.Alpha);
+    }
+
+    private RgbaF32 Lookup(CgmColour colour)
     {
         if (colour.Direct is RgbaF32 direct)
         {
@@ -260,7 +291,7 @@ internal sealed partial class CgmPlayer
         double points = mode switch
         {
             // The absolute default is relative to the default VDC extent, not to the picture's.
-            CgmSizeMode.Absolute => (value ?? ((_realVdc ? 1 : 32767) / (marker ? 100.0 : 1000.0))) * _scale,
+            CgmSizeMode.Absolute => (value ?? ((_realVdc ? 1 : 32767) / (marker ? 100.0 : 1000.0))) * _scale * _matrix.Scale,
             CgmSizeMode.Scaled => (value ?? 1) * (marker ? LongestSide / 100 : Nominal),
             CgmSizeMode.Fractional => (value ?? (marker ? 0.01 : 0.001)) * _width,
             _ => (value ?? (marker ? 2.5 : 0.35)) * 72 / 25.4,
@@ -268,8 +299,8 @@ internal sealed partial class CgmPlayer
         return (float)Math.Clamp(points, 0, 1e6);
     }
 
-    /// <summary>A line's type, width in points and colour as LINE or EDGE attributes and bundles give them.</summary>
-    private (int Type, float Width, CgmColour Colour) LineStyle(bool edge)
+    /// <summary>How a line or an edge is stroked, as the LINE or EDGE attributes and bundles give it.</summary>
+    private CgmStroke LineStyle(bool edge)
     {
         int first = edge ? 15 : 0;
         CgmLineBundle bundle = default;
@@ -280,7 +311,10 @@ internal sealed partial class CgmPlayer
             ? Points(bundle.Width, bundle.Mode, marker: false)
             : Points(edge ? _a.EdgeWidth : _a.LineWidth, edge ? _edgeMode : _lineMode, marker: false);
         CgmColour colour = found && IsBundled(first + 2) ? bundle.Colour : edge ? _a.EdgeColour : _a.LineColour;
+
         // A line thinner than half a point all but vanishes on a screen.
-        return (type, Math.Max(width, 0.5f), colour);
+        return edge
+            ? new CgmStroke(type, Math.Max(width, 0.5f), colour, _a.EdgeCap, _a.EdgeDashCap, _a.EdgeJoin, _a.EdgeContinuation, _a.EdgeOffset)
+            : new CgmStroke(type, Math.Max(width, 0.5f), colour, _a.LineCap, _a.LineDashCap, _a.LineJoin, _a.LineContinuation, _a.LineOffset);
     }
 }

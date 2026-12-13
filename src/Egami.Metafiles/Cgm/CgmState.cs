@@ -144,9 +144,73 @@ internal sealed record class CgmAttributes
 
     public bool Transparent { get; set; } = true;
 
+    /// <summary>Gets or sets the opacity ESCAPE 45 sets.</summary>
+    public float Alpha { get; set; } = 1;
+
     public bool ClipOn { get; set; } = true;
 
     public (CgmPoint A, CgmPoint B)? ClipRectangle { get; set; }
 
     public double MitreLimit { get; set; } = 32767;
+
+    public int LineDashCap { get; set; } = 1;
+
+    public int EdgeDashCap { get; set; } = 1;
+
+    public int LineContinuation { get; set; } = 1;
+
+    public int EdgeContinuation { get; set; } = 1;
+
+    public double LineOffset { get; set; }
+
+    public double EdgeOffset { get; set; }
+
+    /// <summary>LINE, MARKER and EDGE CLIPPING MODE: 0 locus, 1 shape, 2 locus then shape.</summary>
+    public int LineClipMode { get; set; } = 1;
+
+    public int MarkerClipMode { get; set; } = 1;
+
+    public int EdgeClipMode { get; set; } = 1;
+
+    public CgmPoint? FillReference { get; set; }
+
+    /// <summary>PATTERN SIZE: the height vector, then the width vector; null is the default.</summary>
+    public (CgmPoint Height, CgmPoint Width)? PatternSize { get; set; }
+
+    public CgmGradient? Gradient { get; set; }
+
+    /// <summary>TRANSPARENT CELL COLOUR when on: the cells of this colour are not drawn.</summary>
+    public CgmColour? TransparentCell { get; set; }
+
+    /// <summary>GENERALIZED TEXT PATH MODE: 0 off, 1 non-tangential, 2 axis-tangential.</summary>
+    public int TextPathMode { get; set; }
+
+    /// <summary>The protection regions that are on: their index and whether they clip (2) or shield (3).</summary>
+    public (int Index, int Indicator)[] Protection { get; set; } = [];
+}
+
+/// <summary>INTERPOLATED INTERIOR: the style, the reference geometry from the fill reference point, the stages and colours.</summary>
+internal sealed record CgmGradient(int Style, double[] Geometry, CgmSizeMode Mode, double[] Stages, CgmColour[] Colours);
+
+/// <summary>An affine map of virtual device coordinates: x' = A x + B y + E, y' = C x + D y + F.</summary>
+internal readonly record struct CgmMatrix(double A, double B, double C, double D, double E, double F)
+{
+    public static CgmMatrix Identity => new(1, 0, 0, 1, 0, 0);
+
+    /// <summary>Gets how much lengths grow, taken as the square root of the area's growth.</summary>
+    public double Scale => Math.Sqrt(Math.Abs((A * D) - (B * C)));
+
+    public CgmPoint Apply(CgmPoint p) => new((A * p.X) + (B * p.Y) + E, (C * p.X) + (D * p.Y) + F);
+
+    /// <summary>The map of a direction or a distance, which does not move.</summary>
+    public CgmPoint ApplyVector(CgmPoint v) => new((A * v.X) + (B * v.Y), (C * v.X) + (D * v.Y));
+
+    /// <summary>This map after <paramref name="first"/>.</summary>
+    public CgmMatrix After(CgmMatrix first) => new(
+        (A * first.A) + (B * first.C),
+        (A * first.B) + (B * first.D),
+        (C * first.A) + (D * first.C),
+        (C * first.B) + (D * first.D),
+        (A * first.E) + (B * first.F) + E,
+        (C * first.E) + (D * first.F) + F);
 }

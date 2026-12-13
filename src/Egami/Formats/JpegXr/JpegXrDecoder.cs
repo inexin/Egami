@@ -1,0 +1,458 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
+
+namespace Egami.Formats.JpegXr;
+
+/// <summary>The pixels a JPEG XR image decodes to.</summary>
+internal enum JpegXrNatural
+{
+    Gray8,
+    Gray16,
+    GrayF32,
+    Bgr555,
+    Bgr565,
+    Rgb10A2,
+    Rgb8,
+    Rgba8,
+    Rgb16,
+    Rgba16,
+    RgbaF16,
+    RgbF32,
+    RgbaF32,
+    Cmyk8,
+    Cmyk16,
+}
+
+/// <summary>
+/// The packets one tile column is read from. In spatial order all four are the same reader; in frequency order each band has
+/// its own, and those of the bands the image does not hold are null.
+/// </summary>
+internal readonly record struct JpegXrStreams(JpegXrBitReader Dc, JpegXrBitReader? Lowpass, JpegXrBitReader? Highpass, JpegXrBitReader? Flexbits);
+
+/// <summary>
+/// Decodes a JPEG XR image to rows of its natural pixels, one macroblock row at a time (T.832 clauses 8 and 9). The color
+/// conversion, rounding and chroma interpolation follow Microsoft's jxrlib, so that the output is the same as its.
+/// </summary>
+internal sealed partial class JpegXrDecoder : IDisposable
+{
+    // Where each sample of a 4x4 block is, row by row, in the transform's order.
+    private static ReadOnlySpan<byte> Within => [0, 1, 5, 4, 2, 3, 7, 6, 10, 11, 15, 14, 8, 9, 13, 12];
+
+    private readonly byte[] _data;
+    private readonly int _end;
+    private readonly JpegXrImageHeader _header;
+    private readonly JpegXrNatural _natural;
+    private readonly bool _premultiplied;
+    private readonly JpegXrDecoder? _alphaImage;
+    private readonly JpegXrPlane _primary;
+    private readonly JpegXrPlane? _alpha;
+    private readonly JpegXrStreams[] _readers;
+    private readonly int _codedWidth;
+    private readonly bool _raw;
+
+    // One macroblock row as lines of the coded width: the primary image's channels, then alpha.
+    private int[]? _lines;
+
+    // One output row, channel after channel.
+    private int[]? _values;
+    private int _nextRow;
+    private int _tileRow = -1;
+    private int _heldRow = -1;
+
+    /// <summary>
+    /// Creates a decoder. The caller has checked the image's size and <see cref="WorkingBytes"/> against its limits, and that
+    /// the header fits the file's pixel format.
+    /// </summary>
+    /// <param name="data">The file.</param>
+    /// <param name="end">The end of the codestream in <paramref name="data"/>.</param>
+    /// <param name="header">The codestream's headers, with its index table.</param>
+    /// <param name="natural">The pixels <see cref="ReadRow"/> produces.</param>
+    /// <param name="hasAlpha">Whether the pixel format has alpha, to be read with the color.</param>
+    /// <param name="premultiplied">Whether to divide the stored color by alpha.</param>
+    /// <param name="raw">Whether channels are wanted as stored.</param>
+    /// <param name="alphaImage">The separate alpha image of a container, or null.</param>
+    public JpegXrDecoder(byte[] data, int end, JpegXrImageHeader header, JpegXrNatural natural, bool hasAlpha, bool premultiplied, bool raw, JpegXrDecoder? alphaImage)
+    {
+        _data = data;
+        _end = end;
+        _header = header;
+        _natural = natural;
+        _premultiplied = premultiplied;
+        _raw = raw;
+        _alphaImage = alphaImage;
+        _codedWidth = header.MbWidth * 16;
+        Channels = ColorChannels(header);
+        HasAlpha = hasAlpha && (header.Alpha is not null || alphaImage is not null);
+        _primary = new JpegXrPlane(header, header.Primary);
+        _readers = new JpegXrStreams[header.TileColumns.Length];
+        _primary.Rent();
+        if (header.Alpha is { } alpha)
+        {
+            // Interleaved alpha is in the same stream, so it is decoded even when the pixels have no room for it.
+            _alpha = new JpegXrPlane(header, alpha);
+            _alpha.Rent();
+        }
+
+        _lines = ArrayPool<int>.Shared.Rent((_primary.Channels + 1) * 16 * _codedWidth);
+    }
+
+    /// <summary>Gets the number of color channels of <see cref="ReadValues"/>.</summary>
+    public int Channels { get; }
+
+    /// <summary>Gets whether <see cref="ReadValues"/> gives alpha after the color channels.</summary>
+    public bool HasAlpha { get; }
+
+    /// <summary>Gets whether the codestream ended before the macroblocks decoded so far did.</summary>
+    public bool Truncated { get; private set; }
+
+    /// <summary>Returns about the bytes a decoder of <paramref name="header"/>'s image holds, without the file.</summary>
+    public static long WorkingBytes(JpegXrImageHeader header)
+    {
+        int channels = header.Primary.Channels + (header.Alpha is null ? 0 : 1);
+        long rows = 2L * channels * (header.MbWidth + 2L) * 256;
+        long lines = (header.Primary.Channels + 1L) * 16 * 16 * header.MbWidth;
+        long values = (header.Primary.Channels + 4L) * header.Width;
+        long predictions = 2L * channels * header.MbWidth * 36;
+        long tiles = (long)header.TileColumns.Length * 2048;
+        return ((rows + lines + values) * sizeof(int)) + predictions + tiles;
+    }
+
+    public void Dispose()
+    {
+        _primary.Release();
+        _alpha?.Release();
+        _alphaImage?.Dispose();
+        if (_lines is { } lines)
+        {
+            _lines = null;
+            ArrayPool<int>.Shared.Return(lines);
+        }
+
+        if (_values is { } values)
+        {
+            _values = null;
+            ArrayPool<int>.Shared.Return(values);
+        }
+    }
+
+    /// <summary>
+    /// Writes row <paramref name="y"/> of the image as natural pixels. Rows are asked for from the top down; a row may be asked
+    /// for again only while the next macroblock row has not been.
+    /// </summary>
+    public void ReadRow(int y, Span<byte> row, CancellationToken cancellationToken)
+    {
+        int count = (Channels + 1) * _header.Width;
+        _values ??= ArrayPool<int>.Shared.Rent(count);
+        Span<int> values = _values.AsSpan(0, count);
+        ReadValues(y, values, cancellationToken);
+        Pack(values, row);
+        if (_premultiplied)
+        {
+            Unpremultiply(row);
+        }
+    }
+
+    private void Unpremultiply(Span<byte> row)
+    {
+        if (_natural == JpegXrNatural.Rgba8)
+        {
+            for (int i = 0; i + 4 <= row.Length; i += 4)
+            {
+                int a = row[i + 3];
+                for (int c = 0; c < 3 && a < 255; c++)
+                {
+                    row[i + c] = a == 0 ? (byte)0 : (byte)Math.Min(255, ((row[i + c] * 510) + a) / (2 * a));
+                }
+            }
+        }
+        else if (_natural == JpegXrNatural.Rgba16)
+        {
+            Span<ushort> samples = MemoryMarshal.Cast<byte, ushort>(row);
+            for (int i = 0; i + 4 <= samples.Length; i += 4)
+            {
+                long a = samples[i + 3];
+                for (int c = 0; c < 3 && a < 65535; c++)
+                {
+                    samples[i + c] = a == 0 ? (ushort)0 : (ushort)Math.Min(65535, ((samples[i + c] * 131070L) + a) / (2 * a));
+                }
+            }
+        }
+        else if (_natural == JpegXrNatural.RgbaF32)
+        {
+            Span<float> samples = MemoryMarshal.Cast<byte, float>(row);
+            for (int i = 0; i + 4 <= samples.Length; i += 4)
+            {
+                float a = samples[i + 3];
+                for (int c = 0; c < 3; c++)
+                {
+                    samples[i + c] = a == 0 ? 0 : samples[i + c] / a;
+                }
+            }
+        }
+        else if (_natural == JpegXrNatural.RgbaF16)
+        {
+            Span<Half> samples = MemoryMarshal.Cast<byte, Half>(row);
+            for (int i = 0; i + 4 <= samples.Length; i += 4)
+            {
+                float a = (float)samples[i + 3];
+                for (int c = 0; c < 3; c++)
+                {
+                    samples[i + c] = a == 0 ? Half.Zero : (Half)((float)samples[i + c] / a);
+                }
+            }
+        }
+    }
+
+    // Decodes and transforms until one more macroblock row is finished, and lays it out as lines.
+    private void DecodeNext()
+    {
+        do
+        {
+            int row = _nextRow;
+            if (row < _header.MbHeight)
+            {
+                DecodeRow(row);
+            }
+
+            for (int column = 0; column <= _header.MbWidth; column++)
+            {
+                _primary.InverseTransform(column, row);
+                _alpha?.InverseTransform(column, row);
+            }
+
+            if (row > 0)
+            {
+                Arrange(row - 1);
+                _heldRow = row - 1;
+            }
+
+            _primary.AdvanceRow();
+            _alpha?.AdvanceRow();
+            _nextRow++;
+        }
+        while (_heldRow < 0);
+    }
+
+    private void DecodeRow(int row)
+    {
+        int[] rows = _header.TileRows;
+        int[] columns = _header.TileColumns;
+        if (_tileRow + 1 < rows.Length && rows[_tileRow + 1] == row)
+        {
+            _tileRow++;
+            StartTileRow();
+        }
+
+        bool top = row == rows[_tileRow];
+        for (int column = 0; column < columns.Length; column++)
+        {
+            JpegXrStreams streams = _readers[column];
+            int first = columns[column];
+            int end = column + 1 < columns.Length ? columns[column + 1] : _header.MbWidth;
+            if (top)
+            {
+                _primary.ReadTileHeaderDc(streams.Dc, column);
+                _alpha?.ReadTileHeaderDc(streams.Dc, column);
+                if (streams.Lowpass is { } lowpass)
+                {
+                    _primary.ReadTileHeaderLowpass(lowpass, column);
+                    _alpha?.ReadTileHeaderLowpass(lowpass, column);
+                }
+
+                if (streams.Highpass is { } highpass)
+                {
+                    _primary.ReadTileHeaderHighpass(highpass, column);
+                    _alpha?.ReadTileHeaderHighpass(highpass, column);
+                }
+            }
+
+            for (int mbX = first; mbX < end; mbX++)
+            {
+                bool reset = ((mbX - first) & 15) == 0;
+                bool adapt = reset || mbX + 1 == end;
+                _primary.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
+                _alpha?.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
+            }
+
+            Truncated |= streams.Dc.Overrun || streams.Lowpass is { Overrun: true } || streams.Highpass is { Overrun: true }
+                || streams.Flexbits is { Overrun: true };
+        }
+    }
+
+    // Each tile of a tile row has its own packet, or in frequency order one per band, found through the index table.
+    private void StartTileRow()
+    {
+        int columns = _header.TileColumns.Length;
+        int bands = _header.Frequency ? 4 - _header.Primary.Bands : 1;
+        for (int column = 0; column < columns; column++)
+        {
+            int entry = ((columns * _tileRow) + column) * bands;
+            JpegXrBitReader first = StartPacket(entry, required: true);
+            int trim = 0;
+            JpegXrStreams streams;
+            if (!_header.Frequency)
+            {
+                trim = _header.TrimFlexbits ? (int)first.Read(4) : 0;
+                streams = new JpegXrStreams(first, first, first, first);
+            }
+            else
+            {
+                JpegXrBitReader? lowpass = bands > 1 ? StartPacket(entry + 1, required: true) : null;
+                JpegXrBitReader? highpass = bands > 2 ? StartPacket(entry + 2, required: true) : null;
+                JpegXrBitReader? flexbits = null;
+                if (bands > 3)
+                {
+                    // Like jxrlib, a damaged flexbits packet header is no error: the bits only refine.
+                    flexbits = StartPacket(entry + 3, required: false);
+                    trim = _header.TrimFlexbits ? (int)flexbits.Read(4) : 0;
+                }
+
+                streams = new JpegXrStreams(first, lowpass, highpass, flexbits);
+            }
+
+            _primary.StartTile(column, trim);
+            _alpha?.StartTile(column, trim);
+            _readers[column] = streams;
+        }
+    }
+
+    // A reader after the start code and the byte that follows it.
+    private JpegXrBitReader StartPacket(int entry, bool required)
+    {
+        long offset = _header.DataStart;
+        if (_header.IndexTable is { } table)
+        {
+            offset += table[entry];
+        }
+
+        if (offset < 0 || offset > _end - 4)
+        {
+            Truncated = true;
+            offset = _end;
+        }
+
+        JpegXrBitReader bits = new(_data, (int)offset, _end);
+        uint start = bits.Read(24);
+        if (required && start != 1 && offset < _end)
+        {
+            throw new InvalidDataException("A tile does not start with its start code.");
+        }
+
+        bits.Skip(8);
+        return bits;
+    }
+
+    // Copies a finished macroblock row out of the transform's order into lines, and brings the chroma to full resolution.
+    private void Arrange(int mbRow)
+    {
+        int width = _codedWidth;
+        int stride = 16 * width;
+        Span<int> lines = _lines;
+        Full(_primary.Previous[0], lines);
+        if (_header.OutputColor != JpegXrOutputColor.YOnly)
+        {
+            for (int c = 1; c < _primary.Channels; c++)
+            {
+                Span<int> target = lines.Slice(c * stride, stride);
+                switch (_primary.Color)
+                {
+                    case JpegXrInternalColor.Yuv420:
+                        Upsample420(_primary.Previous[c], mbRow + 1 < _header.MbHeight ? _primary.Current[c] : null, target);
+                        break;
+                    case JpegXrInternalColor.Yuv422:
+                        Upsample422(_primary.Previous[c], target);
+                        break;
+                    default:
+                        Full(_primary.Previous[c], target);
+                        break;
+                }
+            }
+        }
+
+        if (_alpha is not null)
+        {
+            Full(_alpha.Previous[0], lines.Slice(_primary.Channels * stride, stride));
+        }
+    }
+
+    // 16x16 samples to a macroblock.
+    private void Full(int[] source, Span<int> target)
+    {
+        int width = _codedWidth;
+        for (int mb = 0; mb < _header.MbWidth; mb++)
+        {
+            int at = (mb + 1) * 256;
+            for (int y = 0; y < 16; y++)
+            {
+                Span<int> line = target.Slice((y * width) + (mb * 16), 16);
+                for (int x = 0; x < 16; x++)
+                {
+                    line[x] = source[at + ((x >> 2) << 6) + ((y >> 2) << 4) + Within[((y & 3) << 2) | (x & 3)]];
+                }
+            }
+        }
+    }
+
+    // 8 wide and 16 high to a macroblock: the chroma samples go to the even columns, and the odd ones are interpolated.
+    private void Upsample422(int[] source, Span<int> target)
+    {
+        int width = _codedWidth;
+        for (int mb = 0; mb < _header.MbWidth; mb++)
+        {
+            int at = (mb + 1) * 128;
+            for (int y = 0; y < 16; y++)
+            {
+                for (int x = 0; x < 8; x++)
+                {
+                    target[(y * width) + (mb * 16) + (x * 2)] = source[at + ((x >> 2) << 6) + ((y >> 2) << 4) + Within[((y & 3) << 2) | (x & 3)]];
+                }
+            }
+        }
+
+        InterpolateColumns(target);
+    }
+
+    // 8x8 to a macroblock. The rows are interpolated first, the last one with the first of the macroblock row below.
+    private void Upsample420(int[] source, int[]? below, Span<int> target)
+    {
+        int width = _codedWidth;
+        for (int mb = 0; mb < _header.MbWidth; mb++)
+        {
+            int at = (mb + 1) * 64;
+            for (int x = 0; x < 8; x++)
+            {
+                int column = (mb * 16) + (x * 2);
+                int offset = at + ((x >> 2) << 5);
+                for (int y = 0; y < 8; y++)
+                {
+                    target[(y * 2 * width) + column] = source[offset + ((y >> 2) << 4) + Within[((y & 3) << 2) | (x & 3)]];
+                }
+
+                for (int y = 1; y < 15; y += 2)
+                {
+                    target[(y * width) + column] = (target[((y - 1) * width) + column] + target[((y + 1) * width) + column] + 1) >> 1;
+                }
+
+                int above = target[(14 * width) + column];
+                target[(15 * width) + column] = below is null ? above : (below[offset + Within[x & 3]] + above + 1) >> 1;
+            }
+        }
+
+        InterpolateColumns(target);
+    }
+
+    private void InterpolateColumns(Span<int> target)
+    {
+        int width = _codedWidth;
+        for (int y = 0; y < 16; y++)
+        {
+            Span<int> line = target.Slice(y * width, width);
+            for (int x = 1; x < width - 1; x += 2)
+            {
+                line[x] = (line[x - 1] + line[x + 1] + 1) >> 1;
+            }
+
+            line[width - 1] = line[width - 2];
+        }
+    }
+}

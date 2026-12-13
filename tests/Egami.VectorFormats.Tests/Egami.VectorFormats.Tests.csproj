@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Egami.VectorFormats\Egami.VectorFormats.csproj" />
+    <ProjectReference Include="..\..\src\Egami.Fonts.Substitutes\Egami.Fonts.Substitutes.csproj" />
   </ItemGroup>
 
   <ItemGroup>

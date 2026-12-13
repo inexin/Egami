@@ -15,6 +15,7 @@ namespace Egami.Metafiles.Cgm;
 internal sealed partial class CgmPlayer
 {
     private PendingText? _pending;
+    private (CgmPath? Of, Vector2[] Points, float[] Lengths) _measured;
     private MetafileFonts? _metafileFonts;
 
     /// <summary>A part of a string, with the values in force when it was given.</summary>
@@ -181,14 +182,22 @@ internal sealed partial class CgmPlayer
 
         // The orientation: only the directions and the ratio of the lengths count.
         double extentSide = _realVdc ? 1 : 32767;
-        CgmPoint up = place.Up ?? new CgmPoint(0, extentSide), @base = place.Base ?? new CgmPoint(extentSide, 0);
+        CgmPoint given = place.Up ?? new CgmPoint(0, extentSide), along = place.Base ?? new CgmPoint(extentSide, 0);
+
+        // A segment's transformation turns the vectors and stretches the sizes measured along them.
+        CgmPoint up = _matrix.ApplyVector(given), @base = _matrix.ApplyVector(along);
         double ratio = @base.Length / up.Length;
+        double tall = up.Length / given.Length, broad = @base.Length / along.Length;
+        if (!(ratio > 0 && double.IsFinite(ratio)))
+        {
+            return;
+        }
 
         List<PlacedGlyph> glyphs = [];
         List<PartFont> fonts = new(text.Parts.Count);
         for (int i = 0; i < text.Parts.Count; i++)
         {
-            AddGlyphs(i, text.Parts[i], ratio, fonts, glyphs);
+            AddGlyphs(i, text.Parts[i], ratio, tall, fonts, glyphs);
         }
 
         if (glyphs.Count == 0)
@@ -250,7 +259,7 @@ internal sealed partial class CgmPlayer
         float fitX = 1, fitY = 1;
         if (text.Box is (double boxWidth, double boxHeight))
         {
-            float width = (float)(boxWidth * _scale), height = (float)(boxHeight * _scale);
+            float width = (float)(boxWidth * broad * _scale), height = (float)(boxHeight * tall * _scale);
             float wide = x1 - x0, all = bottom - top, caps = yBottom - capLine;
             float Ratio(float to, float from) => from > 0 ? to / from : 1;
             switch (place.RestrictedTextType)
@@ -305,8 +314,29 @@ internal sealed partial class CgmPlayer
             _ => path == 3 ? top : yBottom,
         };
 
-        Vector2 origin = Map(text.Position);
         Vector2 alongBase = Direction(@base), alongDown = -Direction(up);
+        if (place.TextPathMode != 0 && _textPath is { IsEmpty: false } curve)
+        {
+            if (path < 2)
+            {
+                float fraction = place.AlignH switch
+                {
+                    1 => 0,
+                    2 => 0.5f,
+                    3 => 1,
+                    4 => (float)place.ContinuousH,
+                    _ => path,
+                };
+                EnsureClip();
+                DrawAlongPath(text, fonts, glyphs, curve, new PathPlacement(
+                    fraction, alignX, alignY, fitX, fitY, alongBase, alongDown, Turn: place.TextPathMode == 2));
+                return;
+            }
+
+            NotApplied("up or down text is not placed along a path");
+        }
+
+        Vector2 origin = Map(text.Position);
         Matrix3x2 toFrame = Matrix3x2.CreateTranslation(-alignX, -alignY)
             * new Matrix3x2(alongBase.X * fitX, alongBase.Y * fitX, alongDown.X * fitY, alongDown.Y * fitY, origin.X, origin.Y);
         if (!float.IsFinite(toFrame.M11 + toFrame.M12 + toFrame.M21 + toFrame.M22 + toFrame.M31 + toFrame.M32))
@@ -338,7 +368,7 @@ internal sealed partial class CgmPlayer
         }
     }
 
-    private void AddGlyphs(int source, TextPart part, double ratio, List<PartFont> fonts, List<PlacedGlyph> glyphs)
+    private void AddGlyphs(int source, TextPart part, double ratio, double tall, List<PartFont> fonts, List<PlacedGlyph> glyphs)
     {
         string name = part.Font >= 1 && part.Font <= _fonts.Count ? _fonts[part.Font - 1] : "Helvetica";
         (string family, int weight, bool italic) = ParseFontName(name);
@@ -347,7 +377,7 @@ internal sealed partial class CgmPlayer
         MetafileFonts.Resolved? resolved = _metafileFonts.Resolve(symbol ? "Symbol" : family, weight, italic);
 
         // The default height is a hundredth of the default VDC extent's longer side.
-        float capHeight = (float)Math.Clamp((part.Height ?? ((_realVdc ? 1 : 32767) / 100.0)) * _scale, 0, 1e6);
+        float capHeight = (float)Math.Clamp((part.Height ?? ((_realVdc ? 1 : 32767) / 100.0)) * tall * _scale, 0, 1e6);
         float expansion = (float)Math.Clamp(Math.Abs(part.Expansion), 1e-3, 1e3);
         float stretch = (float)Math.Clamp(expansion * ratio, 1e-4, 1e4);
         float gap = (float)Math.Clamp(part.Spacing, -100, 100) * capHeight * (stretch / expansion);
@@ -389,6 +419,94 @@ internal sealed partial class CgmPlayer
 
             glyphs.Add(new PlacedGlyph { Part = at, Glyph = glyph, Advance = used.GetAdvance(glyph) * stretch });
         }
+    }
+
+    /// <summary>How the glyphs of a string stand on a compound text path.</summary>
+    private readonly record struct PathPlacement(
+        float Fraction, float AlignX, float AlignY, float FitX, float FitY, Vector2 Base, Vector2 Down, bool Turn);
+
+    /// <summary>
+    /// Text along a compound text path (ISO/IEC 8632-1 6.7.8): each character's alignment point stands on the path, as far
+    /// along it as it stands along the straight string; past an end the path goes on along its tangent. Axis-tangential text
+    /// is turned with the path. The TEXT position takes no part.
+    /// </summary>
+    private void DrawAlongPath(PendingText text, List<PartFont> fonts, List<PlacedGlyph> glyphs, CgmPath curve, in PathPlacement at)
+    {
+        (Vector2[] points, float[] lengths) = Measure(curve);
+        float total = lengths.Length > 0 ? lengths[^1] : 0;
+        if (!(total > 0 && float.IsFinite(total)))
+        {
+            NotApplied("a text path of no length places no text");
+            return;
+        }
+
+        ushort[] one = new ushort[1];
+        Vector2[] zero = new Vector2[1];
+        foreach (PlacedGlyph g in glyphs)
+        {
+            (int from, Font font, float stretch, _, _, _, _) = fonts[g.Part];
+            float anchor = at.Fraction * g.Advance;
+            float s = (at.Fraction * total) + ((g.X + anchor - at.AlignX) * at.FitX);
+            int segment = Array.BinarySearch(lengths, s);
+            segment = Math.Clamp(segment < 0 ? ~segment : segment, 1, points.Length - 1);
+            float run = Vector2.Distance(points[segment - 1], points[segment]);
+            Vector2 tangent = run > 0 ? (points[segment] - points[segment - 1]) / run : Vector2.UnitX;
+            Vector2 place = points[segment - 1] + (tangent * (s - lengths[segment - 1]));
+            (Vector2 right, Vector2 down) = (at.Base, at.Down);
+            if (at.Turn)
+            {
+                // Turned by the angle from the positive x direction of the VDC to the path's tangent.
+                float cos = tangent.X * (float)_signX, sin = tangent.Y * (float)_signX;
+                (right, down) = (Rotate(right, cos, sin), Rotate(down, cos, sin));
+            }
+
+            int saved = _canvas!.Save();
+            _canvas.Concat(Matrix3x2.CreateTranslation(-anchor, -at.AlignY) * new Matrix3x2(
+                right.X * at.FitX, right.Y * at.FitX, down.X * at.FitY, down.Y * at.FitY, place.X, place.Y));
+            _canvas.Concat(Matrix3x2.CreateScale(stretch, 1));
+            one[0] = g.Glyph;
+            GlyphRun glyph = GlyphRun.Create(font, one, zero, null, null);
+            SolidPaint paint = Paint(text.Parts[from].Colour);
+            if (_options!.TextAsPaths)
+            {
+                _canvas.FillPath(glyph.ToPath(Vector2.Zero), paint);
+            }
+            else
+            {
+                _canvas.DrawGlyphRun(glyph, Vector2.Zero, paint);
+            }
+
+            _canvas.RestoreToCount(saved);
+        }
+
+        static Vector2 Rotate(Vector2 v, float cos, float sin) => new((v.X * cos) - (v.Y * sin), (v.X * sin) + (v.Y * cos));
+    }
+
+    /// <summary>
+    /// The path as points that stand apart, and the length up to each. Kept for the last path, which many strings may follow.
+    /// </summary>
+    private (Vector2[] Points, float[] Lengths) Measure(CgmPath curve)
+    {
+        if (_measured.Of != curve)
+        {
+            List<Vector2> flat = [];
+            curve.Flatten(flat);
+            List<Vector2> points = [];
+            List<float> lengths = [];
+            foreach (Vector2 point in flat)
+            {
+                float so = points.Count == 0 ? 0 : lengths[^1] + Vector2.Distance(points[^1], point);
+                if (points.Count == 0 || so > lengths[^1])
+                {
+                    points.Add(point);
+                    lengths.Add(so);
+                }
+            }
+
+            _measured = (curve, [.. points], [.. lengths]);
+        }
+
+        return (_measured.Points, _measured.Lengths);
     }
 
     private void DrawParts(PendingText text, List<PartFont> fonts, List<PlacedGlyph> glyphs, bool horizontal)

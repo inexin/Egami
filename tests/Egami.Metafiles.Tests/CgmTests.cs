@@ -143,7 +143,7 @@ public class CgmTests
         Assert.Equal(600, Metafile.Load(file).Description!.Length);
     }
 
-    private static readonly Dictionary<string, Action<CgmBytes>> s_primitives = new()
+    internal static readonly Dictionary<string, Action<CgmBytes>> s_primitives = new()
     {
         ["polyline"] = b => b.P(20, 20).P(100, 180).P(180, 20).Command(4, 1),
         ["disjoint"] = b => b.P(20, 20).P(100, 180).P(180, 20).P(40, 40).Command(4, 2),
@@ -297,8 +297,8 @@ public class CgmTests
     {
         byte[] file = Body(b =>
         {
-            b.P(0, 0).Command(4, 9);
-            b.P(0, 0).Command(4, 9);
+            b.P(0, 0).Command(4, 10);
+            b.P(0, 0).Command(4, 10);
             b.Command(4, 99);
             b.E(3).Command(5, 22);
             b.P(0, 0).P(100, 100).Command(4, 11);
@@ -440,7 +440,7 @@ public class CgmTests
         byte[] none = empty.Begin().End();
         Assert.Throws<CorruptDataException>(() => Metafile.Load(none));
         Assert.Empty(Metafile.LoadAll(none));
-        Assert.Throws<UnsupportedFormatException>(() => Metafile.Load(Encoding.ASCII.GetBytes("  BegMF 'x';\nENDMF;\n")));
+        Assert.Throws<CorruptDataException>(() => Metafile.Load(Encoding.ASCII.GetBytes("  BegMF 'x';\nENDMF;\n")));
 
         CgmBytes bad = new();
         bad.S("x").Command(0, 1);

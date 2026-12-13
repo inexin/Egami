@@ -54,13 +54,31 @@ internal sealed class CgmColourSpace
     /// <summary>Reads one direct colour (CD).</summary>
     public RgbaF32 Read(CgmReader reader)
     {
-        uint first = reader.ReadColourComponent(), second = reader.ReadColourComponent(), third = reader.ReadColourComponent();
+        Span<uint> components = stackalloc uint[4];
+        for (int i = 0; i < Components; i++)
+        {
+            components[i] = reader.ReadColourComponent();
+        }
+
+        return Convert(components);
+    }
+
+    /// <summary>
+    /// A direct colour from its components. Where a local precision cannot hold the colour value extent (its largest value
+    /// is <paramref name="largest"/>), the components run from 0 to that instead.
+    /// </summary>
+    public RgbaF32 Convert(ReadOnlySpan<uint> components, int largest = 0)
+    {
+        uint first = components[0], second = components[1], third = components[2];
+        double N(uint value, int component) => largest > 0 && largest < _maximum[component]
+            ? Unit(value / (double)largest)
+            : Normalise(value, component);
         switch (Model)
         {
             case Cmyk:
                 {
-                    double black = 1 - Normalise(reader.ReadColourComponent(), 3);
-                    return Make((1 - Normalise(first, 0)) * black, (1 - Normalise(second, 1)) * black, (1 - Normalise(third, 2)) * black);
+                    double black = 1 - N(components[3], 3);
+                    return Make((1 - N(first, 0)) * black, (1 - N(second, 1)) * black, (1 - N(third, 2)) * black);
                 }
 
             case CieLab:
@@ -75,7 +93,7 @@ internal sealed class CgmColourSpace
             case RgbRelated:
                 return Make((_scale[0] * first) + _offset[0], (_scale[1] * second) + _offset[1], (_scale[2] * third) + _offset[2]);
             default:
-                return Make(Normalise(first, 0), Normalise(second, 1), Normalise(third, 2));
+                return Make(N(first, 0), N(second, 1), N(third, 2));
         }
     }
 

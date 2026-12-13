@@ -69,17 +69,23 @@ internal sealed partial class CgmPlayer
         switch (element.Id)
         {
             case 1: // METAFILE VERSION
+            case 7: // COLOUR PRECISION and COLOUR INDEX PRECISION: clear text gives the largest value, which tiles need
+            case 8:
+                if (_reader is CgmTextReader)
+                {
+                    int bits = Math.Max(32 - int.LeadingZeroCount(Math.Max(_reader.ReadInt(), 1)), 1);
+                    (_textColourBits, _textIndexBits) = element.Id == 7 ? (bits, _textIndexBits) : (_textColourBits, bits);
+                }
+
+                break;
             case 4: // the precisions: applied by the reader
             case 5:
             case 6:
-            case 7:
-            case 8:
             case 16:
             case 9: // MAXIMUM COLOUR INDEX
             case 11: // METAFILE ELEMENT LIST
             case 15: // CHARACTER CODING ANNOUNCER
             case 17: // MAXIMUM VDC EXTENT
-            case 18: // SEGMENT PRIORITY EXTENT
             case 23: // SYMBOL LIBRARY LIST
             case 24: // PICTURE DIRECTORY
                 break;
@@ -88,6 +94,9 @@ internal sealed partial class CgmPlayer
                 break;
             case 3: // VDC TYPE
                 _realVdc = _reader.ReadEnum(["INTEGER", "REAL"]) == 1;
+                break;
+            case 18: // SEGMENT PRIORITY EXTENT
+                _minimumPriority = _reader.ReadInt();
                 break;
             case 10:
                 _space.ReadExtent(_reader);
@@ -260,10 +269,14 @@ internal sealed partial class CgmPlayer
             case 16:
                 _interiorMode = ReadSizeMode();
                 break;
-            case 17: // LINE AND EDGE TYPE DEFINITION
-            case 18: // HATCH STYLE DEFINITION
-            case 19: // GEOMETRIC PATTERN DEFINITION
-                NotDrawn(element);
+            case 17:
+                DefineLineType();
+                break;
+            case 18:
+                DefineHatch();
+                break;
+            case 19:
+                DefineGeometricPattern();
                 break;
             case 20: // APPLICATION STRUCTURE DIRECTORY: offsets this reader does not need
                 break;
@@ -272,6 +285,9 @@ internal sealed partial class CgmPlayer
                 break;
         }
     }
+
+    /// <summary>A clipping mode. Locus then shape comes to the same as shape here.</summary>
+    private int ReadClipMode() => Math.Clamp(_reader.ReadEnum(["LOCUS", "SHAPE", "LOCUSTHENSHAPE"]), 0, 2);
 
     private CgmSizeMode ReadSizeMode()
     {
@@ -293,8 +309,15 @@ internal sealed partial class CgmPlayer
         {
             case 1: // VDC precisions: applied by the reader
             case 2:
-            case 20: // TRANSPARENT CELL COLOUR: acts on cell arrays and tiles only
                 break;
+            case 20: // TRANSPARENT CELL COLOUR
+                {
+                    bool on = _reader.ReadEnum(["OFF", "ON"]) == 1;
+                    CgmColour colour = ReadColour();
+                    _a.TransparentCell = on ? colour : null;
+                    break;
+                }
+
             case 3:
                 _a.Auxiliary = ReadColour();
                 break;
@@ -310,18 +333,26 @@ internal sealed partial class CgmPlayer
                 ClipChanged();
                 break;
             case 7:
+                _a.LineClipMode = ReadClipMode();
+                break;
             case 8:
-            case 9: // the clipping modes: what is drawn is clipped by shape
-                if (_reader.ReadEnum(["LOCUS", "SHAPE", "LOCUSTHENSHAPE"]) != 1)
+                _a.MarkerClipMode = ReadClipMode();
+                break;
+            case 9:
+                _a.EdgeClipMode = ReadClipMode();
+                break;
+            case 10:
+                CloseRegion();
+                break;
+            case 17: // PROTECTION REGION INDICATOR: 1 off, 2 clip, 3 shield
                 {
-                    NotApplied("clipping is by shape");
+                    int index = _reader.ReadIndex(), indicator = _reader.ReadInt();
+                    (int Index, int Indicator)[] others = [.. _a.Protection.Where(p => p.Index != index)];
+                    _a.Protection = indicator is 2 or 3 && others.Length < MaximumRegions ? [.. others, (index, indicator)] : others;
+                    ClipChanged();
+                    break;
                 }
 
-                break;
-            case 10: // NEW REGION: only inside figures and protection regions
-            case 17: // PROTECTION REGION INDICATOR
-                NotDrawn(element);
-                break;
             case 11: // SAVE PRIMITIVE CONTEXT
                 {
                     int name = _reader.ReadName();
@@ -346,11 +377,7 @@ internal sealed partial class CgmPlayer
 
                 break;
             case 18: // GENERALIZED TEXT PATH MODE
-                if (_reader.ReadEnum(["OFF", "NONTANGENTIAL", "AXISTANGENTIAL"]) != 0)
-                {
-                    NotApplied("text does not follow paths");
-                }
-
+                _a.TextPathMode = Math.Clamp(_reader.ReadEnum(["OFF", "NONAXIS", "AXIS"]), 0, 2);
                 break;
             case 19:
                 _a.MitreLimit = Math.Max(_reader.ReadReal(), 1);

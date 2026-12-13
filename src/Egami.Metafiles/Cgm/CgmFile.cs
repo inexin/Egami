@@ -11,35 +11,17 @@ internal readonly record struct CgmPicture(int Start, float Width, float Height,
 /// </summary>
 internal static class CgmFile
 {
-    /// <summary>Returns whether the data starts like a clear text CGM (ISO/IEC 8632-4), which this version does not read.</summary>
-    public static bool LooksLikeClearText(ReadOnlySpan<byte> data)
-    {
-        data = data.TrimStart(" \t\r\n"u8);
-        ReadOnlySpan<byte> word = "BEGMF"u8;
-        int matched = 0;
-        for (int i = 0; i < data.Length && matched < word.Length; i++)
-        {
-            if (data[i] is (byte)'_' or (byte)'$')
-            {
-                continue;
-            }
-
-            if ((data[i] & 0xDF) != word[matched++])
-            {
-                return false;
-            }
-        }
-
-        return matched == word.Length;
-    }
+    /// <summary>Returns whether the data is a CGM, in the binary or the clear text encoding.</summary>
+    public static bool IsCgm(ReadOnlySpan<byte> data) =>
+        CgmBinaryReader.LooksLikeBinaryCgm(data) || CgmTextReader.LooksLikeClearText(data);
 
     /// <summary>Finds where the pictures begin; what is wrong with the file as a whole goes into <paramref name="report"/>.</summary>
     public static List<int> FindPictures(byte[] data, SafetyLimits limits, MetafileReport report)
     {
         List<int> starts = [];
-        CgmBinaryReader reader = new(data, new CgmPrecisions());
+        CgmReader reader = CgmReader.Create(data);
         bool ended = false;
-        for (int at = reader.Position; !ended && reader.MoveNext(); at = reader.Position)
+        while (!ended && reader.MoveNext())
         {
             if (reader.Element.Code == 3)
             {
@@ -48,7 +30,7 @@ internal static class CgmFile
                     throw new LimitExceededException(nameof(SafetyLimits.MaxFrames), limits.MaxFrames, starts.Count + 1L);
                 }
 
-                starts.Add(at);
+                starts.Add((int)reader.Offset);
             }
 
             ended = reader.Element.Code == 2;
