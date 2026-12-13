@@ -130,7 +130,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             _codec = codec;
             _config = config;
             _input = input;
-            _decoder = new HevcSequenceDecoder(input.Limits, parallelism);
+            _decoder = new HevcSequenceDecoder(input.Limits, parallelism) { BytePlanes = false };
             foreach (ReadOnlyMemory<byte> unit in config.NalUnits)
             {
                 _decoder.Send(HevcNal.Parse(unit.Span), _output, input.CancellationToken);

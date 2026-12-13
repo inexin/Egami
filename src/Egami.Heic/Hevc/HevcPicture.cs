@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using Egami.FrameThreads;
 
@@ -19,20 +20,33 @@ internal sealed class HevcPicture
     internal const byte TransformLeft = 32;
     internal const byte TransformTop = 64;
 
-    internal HevcPicture(HevcSps sps, HevcPps pps)
+    /// <summary>
+    /// Makes a picture of the parameter sets' size. With <paramref name="bytePlanes"/> a picture of an 8-bit stream holds bytes;
+    /// every other picture, the still images' and the encoders' included, holds ushorts.
+    /// </summary>
+    internal HevcPicture(HevcSps sps, HevcPps pps, bool bytePlanes = false)
     {
         Sps = sps;
         Pps = pps;
         Layout = new HevcLayout(sps, pps);
-        int components = sps.ChromaFormatIdc == 0 ? 1 : 3;
-        Planes = new ushort[components][];
-        Widths = new int[components];
-        Heights = new int[components];
-        for (int c = 0; c < components; c++)
+        Components = sps.ChromaFormatIdc == 0 ? 1 : 3;
+        Narrow = bytePlanes && EightBit(sps);
+        Planes = Narrow ? null! : new ushort[Components][];
+        _bytes = Narrow ? new byte[Components][] : null;
+        Widths = new int[Components];
+        Heights = new int[Components];
+        for (int c = 0; c < Components; c++)
         {
             Widths[c] = c == 0 ? sps.Width : sps.Width / sps.SubWidthC;
             Heights[c] = c == 0 ? sps.Height : sps.Height / sps.SubHeightC;
-            Planes[c] = new ushort[Widths[c] * Heights[c]];
+            if (Narrow)
+            {
+                _bytes![c] = new byte[Widths[c] * Heights[c]];
+            }
+            else
+            {
+                Planes[c] = new ushort[Widths[c] * Heights[c]];
+            }
         }
 
         Width4 = (sps.Width + 3) >> 2;
@@ -81,13 +95,25 @@ internal sealed class HevcPicture
 
     /// <summary>
     /// Gets whether the picture's arrays and layout fit pictures of these parameter sets: the same size, chroma format, block
-    /// sizes and tiles, as when a stream sends its parameter sets again.
+    /// sizes and tiles, as when a stream sends its parameter sets again, and whether its samples are of the type a new picture's
+    /// would be: bytes for an 8-bit stream with <paramref name="bytePlanes"/>, else ushorts.
     /// </summary>
-    internal bool Fits(HevcSps sps, HevcPps pps) =>
-        (sps == Sps || (sps.Width == Sps.Width && sps.Height == Sps.Height && sps.ChromaFormatIdc == Sps.ChromaFormatIdc
+    internal bool Fits(HevcSps sps, HevcPps pps, bool bytePlanes) =>
+        Narrow == (bytePlanes && EightBit(sps))
+        && (sps == Sps || (sps.Width == Sps.Width && sps.Height == Sps.Height && sps.ChromaFormatIdc == Sps.ChromaFormatIdc
             && sps.CtbLog2Size == Sps.CtbLog2Size && sps.MinCbLog2Size == Sps.MinCbLog2Size && sps.MinTbLog2Size == Sps.MinTbLog2Size))
         && (pps == Pps || (pps.TilesEnabled == Pps.TilesEnabled && pps.ColumnWidths.AsSpan().SequenceEqual(Pps.ColumnWidths)
             && pps.RowHeights.AsSpan().SequenceEqual(Pps.RowHeights) && pps.TileColumns == Pps.TileColumns && pps.TileRows == Pps.TileRows));
+
+    /// <summary>
+    /// Gets whether this picture can be predicted from <paramref name="reference"/>: the same size, chroma format, bit depths
+    /// and sample type. A conforming stream changes none of them without an IRAP picture, so a picture of another format is a
+    /// broken stream's, and counts as missing.
+    /// </summary>
+    internal bool CanPredictFrom(HevcPicture reference) =>
+        reference.Narrow == Narrow && reference.Sps.Width == Sps.Width && reference.Sps.Height == Sps.Height
+        && reference.Sps.ChromaFormatIdc == Sps.ChromaFormatIdc && reference.Sps.BitDepthLuma == Sps.BitDepthLuma
+        && reference.Sps.BitDepthChroma == Sps.BitDepthChroma;
 
     /// <summary>Makes a recycled picture ready for the next one: its parameter sets, and the block maps a picture fills only where it is decoded.</summary>
     internal void Clear(HevcSps sps, HevcPps pps)
@@ -107,8 +133,74 @@ internal sealed class HevcPicture
 
     internal HevcLayout Layout { get; }
 
-    /// <summary>Gets the sample planes, Y then Cb and Cr, each row after row.</summary>
+    /// <summary>Gets the number of components: 1 for monochrome, else 3.</summary>
+    internal int Components { get; }
+
+    /// <summary>Gets whether the samples are bytes: <see cref="Bytes"/> holds them, and <see cref="Planes"/> is null.</summary>
+    internal bool Narrow { get; }
+
+    /// <summary>Gets the sample planes of a picture of ushorts, Y then Cb and Cr, each row after row; null when <see cref="Narrow"/>.</summary>
     internal ushort[][] Planes { get; }
+
+    private readonly byte[][]? _bytes;
+
+    /// <summary>Gets the sample planes of a <see cref="Narrow"/> picture.</summary>
+    internal byte[][] Bytes => _bytes!;
+
+    /// <summary>Gets a component's array, of the picture's own sample type.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal T[] Plane<T>(int c)
+        where T : unmanaged =>
+        typeof(T) == typeof(byte) ? Unsafe.As<T[]>(_bytes![c]) : Unsafe.As<T[]>(Planes[c]);
+
+    /// <summary>Gets sample (0, 0) of a component; sample (x, y) is y * <see cref="Widths"/> + x from it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref T Samples<T>(int c)
+        where T : unmanaged =>
+        ref MemoryMarshal.GetArrayDataReference(Plane<T>(c));
+
+    /// <summary>Gets a component's array, of either type.</summary>
+    internal System.Array Raw(int c) => Narrow ? _bytes![c] : Planes[c];
+
+    /// <summary>Gets sample (x, y) of a component.</summary>
+    internal int Sample(int c, int x, int y)
+    {
+        int at = (y * Widths[c]) + x;
+        return Narrow ? _bytes![c][at] : Planes[c][at];
+    }
+
+    /// <summary>Sets <paramref name="count"/> samples of row <paramref name="y"/> from column <paramref name="x"/> to one value.</summary>
+    internal void Fill(int c, int x, int y, int count, int value)
+    {
+        int at = (y * Widths[c]) + x;
+        if (Narrow)
+        {
+            _bytes![c].AsSpan(at, count).Fill((byte)value);
+        }
+        else
+        {
+            Planes[c].AsSpan(at, count).Fill((ushort)value);
+        }
+    }
+
+    /// <summary>Gets a copy of a component as ushorts, rows of <see cref="Widths"/> one after another.</summary>
+    internal ushort[] Copy(int c)
+    {
+        int width = Widths[c], height = Heights[c];
+        ushort[] copy = new ushort[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                copy[(y * width) + x] = (ushort)Sample(c, x, y);
+            }
+        }
+
+        return copy;
+    }
+
+    /// <summary>Gets whether every component of the parameter sets has 8-bit samples.</summary>
+    internal static bool EightBit(HevcSps sps) => sps.BitDepthLuma == 8 && (sps.ChromaFormatIdc == 0 || sps.BitDepthChroma == 8);
 
     /// <summary>Gets each plane's width (its stride).</summary>
     internal int[] Widths { get; }

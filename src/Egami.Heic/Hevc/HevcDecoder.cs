@@ -107,13 +107,13 @@ internal static class HevcDecoder
             int rs = layout.TsToRs[ts];
             int x0 = (rs % sps.WidthInCtbs) * ctbSize, y0 = (rs / sps.WidthInCtbs) * ctbSize;
             int x1 = Math.Min(x0 + ctbSize, sps.Width), y1 = Math.Min(y0 + ctbSize, sps.Height);
-            for (int c = 0; c < picture.Planes.Length; c++)
+            for (int c = 0; c < picture.Components; c++)
             {
-                int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Widths[c];
-                ushort gray = (ushort)(1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1));
+                int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
+                int gray = 1 << ((c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma) - 1);
                 for (int y = y0 / sy; y < y1 / sy; y++)
                 {
-                    picture.Planes[c].AsSpan((y * stride) + (x0 / sx), (x1 - x0) / sx).Fill(gray);
+                    picture.Fill(c, x0 / sx, y, (x1 - x0) / sx, gray);
                 }
             }
 
@@ -200,9 +200,12 @@ internal static class HevcDecoder
     internal static bool Matches(HevcPicture picture, HevcPictureHash hash)
     {
         HevcSps sps = picture.Sps;
-        for (int c = 0; c < picture.Planes.Length && c < hash.Values.Length; c++)
+        for (int c = 0; c < picture.Components && c < hash.Values.Length; c++)
         {
-            byte[] actual = hash.Compute(picture.Planes[c], picture.Widths[c], picture.Widths[c], picture.Heights[c], c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma);
+            int bitDepth = c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma;
+            byte[] actual = picture.Narrow
+                ? hash.Compute<byte>(picture.Bytes[c].AsSpan(), picture.Widths[c], picture.Widths[c], picture.Heights[c], bitDepth)
+                : hash.Compute<ushort>(picture.Planes[c].AsSpan(), picture.Widths[c], picture.Widths[c], picture.Heights[c], bitDepth);
             if (!actual.AsSpan().SequenceEqual(hash.Values[c]))
             {
                 return false;

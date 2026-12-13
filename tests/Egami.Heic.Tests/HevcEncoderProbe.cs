@@ -82,11 +82,12 @@ public class HevcEncoderProbe(ITestOutputHelper output)
                 for (int c = 0; c < 3; c++)
                 {
                     int w = c == 0 ? width : width / 2, h = c == 0 ? height : height / 2;
+                    ushort[] coded = picture.Copy(c);
                     for (int y = 0; y < h; y++)
                     {
                         for (int x = 0; x < w; x++)
                         {
-                            double d = planes[c][(y * w) + x] - picture.Planes[c][(y * picture.Widths[c]) + x];
+                            double d = planes[c][(y * w) + x] - coded[(y * picture.Widths[c]) + x];
                             sse[c] += d * d;
                         }
                     }

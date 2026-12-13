@@ -12,7 +12,7 @@ namespace Egami.Heic.Hevc;
 /// </summary>
 internal sealed class HevcFrameJob : FrameWork
 {
-    private readonly ushort[][] _deblocked = [[], [], []];
+    private readonly Array[] _deblocked = [Array.Empty<ushort>(), Array.Empty<ushort>(), Array.Empty<ushort>()];
     private int[] _rowCtbs = [];
     private Action<int>? _ctbDecoded;
     private HevcPicture _picture = null!;
@@ -67,11 +67,12 @@ internal sealed class HevcFrameJob : FrameWork
 
         if (_sao)
         {
-            for (int c = 0; c < _picture.Planes.Length; c++)
+            for (int c = 0; c < _picture.Components; c++)
             {
-                if (_deblocked[c].Length != _picture.Planes[c].Length)
+                int length = _picture.Raw(c).Length;
+                if (_deblocked[c].Length != length || (_deblocked[c] is byte[]) != _picture.Narrow)
                 {
-                    _deblocked[c] = new ushort[_picture.Planes[c].Length];
+                    _deblocked[c] = _picture.Narrow ? new byte[length] : new ushort[length];
                 }
             }
         }
@@ -266,11 +267,11 @@ internal sealed class HevcFrameJob : FrameWork
             return;
         }
 
-        for (int c = 0; c < picture.Planes.Length; c++)
+        for (int c = 0; c < picture.Components; c++)
         {
             int sy = c == 0 ? 1 : sps.SubHeightC, stride = picture.Widths[c];
             int from = _copiedLines / sy * stride, to = Math.Min(picture.Heights[c], (lines + sy - 1) / sy) * stride;
-            picture.Planes[c].AsSpan(from, to - from).CopyTo(_deblocked[c].AsSpan(from));
+            Array.Copy(picture.Raw(c), from, _deblocked[c], from, to - from);
         }
 
         _copiedLines = lines;

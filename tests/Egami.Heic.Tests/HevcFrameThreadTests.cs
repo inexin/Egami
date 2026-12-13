@@ -120,9 +120,10 @@ public class HevcFrameThreadTests
             pictures++;
             for (int c = 0; c < then.Planes.Length; c++)
             {
+                ushort[] samples = picture.Copy(c);
                 int stride = picture.Widths[c], sub = c == 0 ? 1 : picture.Sps.SubHeightC;
                 int length = then.Lines[0] / sub * stride;
-                int same = then.Planes[c].AsSpan(0, length).CommonPrefixLength(picture.Planes[c].AsSpan(0, length));
+                int same = then.Planes[c].AsSpan(0, length).CommonPrefixLength(samples.AsSpan(0, length));
                 Assert.True(same == length, $"Order count {then.Poc}: component {c} changed at ({same % stride}, {same / stride}) after {then.Lines[0]} luma lines were published.");
             }
         }
@@ -135,14 +136,14 @@ public class HevcFrameThreadTests
         };
         decoder.RowsPublished = (picture, rows) =>
         {
-            (ushort[][] planes, int[] lines, _) = published.GetOrAdd(picture, p => ([.. p.Planes.Select(x => new ushort[x.Length])], [0], pocs[p]));
+            (ushort[][] planes, int[] lines, _) = published.GetOrAdd(picture, p => ([.. Enumerable.Range(0, p.Components).Select(c => new ushort[p.Widths[c] * p.Heights[c]])], [0], pocs[p]));
             for (int c = 0; c < planes.Length; c++)
             {
                 int stride = picture.Widths[c], sub = c == 0 ? 1 : picture.Sps.SubHeightC;
                 int from = lines[0] / sub * stride, to = rows / sub * stride;
                 if (to > from)
                 {
-                    picture.Planes[c].AsSpan(from, to - from).CopyTo(planes[c].AsSpan(from));
+                    picture.Copy(c).AsSpan(from, to - from).CopyTo(planes[c].AsSpan(from));
                 }
             }
 

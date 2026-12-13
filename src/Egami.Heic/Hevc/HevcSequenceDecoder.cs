@@ -38,6 +38,12 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     /// </summary>
     internal bool DecodeSamples { get; set; } = true;
 
+    /// <summary>
+    /// Gets or sets whether the pictures of 8-bit streams hold bytes. The HEIF codec turns it off: its planes are ushorts, so
+    /// bytes would only have to be widened again.
+    /// </summary>
+    internal bool BytePlanes { get; set; } = true;
+
     /// <summary>Gets or sets what runs when a picture starts, after its reference picture set; for tests.</summary>
     internal Action<HevcDpbPicture>? PictureStarted { get; set; }
 
@@ -190,7 +196,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         for (int i = 0; i < _pool.Count; i++)
         {
             HevcPicture recycled = _pool[i];
-            if (recycled.Fits(sps, pps))
+            if (recycled.Fits(sps, pps, BytePlanes))
             {
                 _pool.RemoveAt(i);
                 recycled.Clear(sps, pps);
@@ -202,10 +208,10 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
         {
             // Pictures of parameter sets no longer used. With frame threads many pictures of the same ones may be free at
             // once, and stay for the next ones.
-            _pool.RemoveAll(p => !p.Fits(sps, pps));
+            _pool.RemoveAll(p => !p.Fits(sps, pps, BytePlanes));
         }
 
-        return new HevcPicture(sps, pps);
+        return new HevcPicture(sps, pps, BytePlanes);
     }
 
     /// <summary>Completes the last picture and outputs every picture still waiting, at the end of the stream.</summary>

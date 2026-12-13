@@ -47,9 +47,10 @@ public class HevcEncoderTests
         AssertSame(encoded.Reconstruction, decoded);
         for (int c = 0; c < planes.Length; c++)
         {
+            ushort[] output = decoded.Copy(c);
             for (int y = 0; y < planes[c].Length / strides[c]; y++)
             {
-                Assert.True(planes[c].AsSpan(y * strides[c], strides[c]).SequenceEqual(decoded.Planes[c].AsSpan(y * decoded.Widths[c], strides[c])), $"Component {c} row {y} differs.");
+                Assert.True(planes[c].AsSpan(y * strides[c], strides[c]).SequenceEqual(output.AsSpan(y * decoded.Widths[c], strides[c])), $"Component {c} row {y} differs.");
             }
         }
     }
@@ -83,10 +84,10 @@ public class HevcEncoderTests
 
     internal static void AssertSame(HevcPicture expected, HevcPicture actual)
     {
-        Assert.Equal(expected.Planes.Length, actual.Planes.Length);
-        for (int c = 0; c < expected.Planes.Length; c++)
+        Assert.Equal(expected.Components, actual.Components);
+        for (int c = 0; c < expected.Components; c++)
         {
-            ushort[] a = expected.Planes[c], b = actual.Planes[c];
+            ushort[] a = expected.Copy(c), b = actual.Copy(c);
             int index = a.AsSpan().CommonPrefixLength(b);
             Assert.True(index == a.Length, $"Component {c} differs first at ({index % expected.Widths[c]}, {index / expected.Widths[c]}): {(index < a.Length ? a[index] : 0)} != {(index < b.Length ? b[index] : 0)}.");
         }
@@ -135,11 +136,12 @@ public class HevcEncoderTests
     {
         double sse = 0;
         int width = s.Width, height = s.Height;
+        ushort[] luma = decoded.Copy(0);
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
-                double d = planes[0][(y * strides[0]) + x] - decoded.Planes[0][(y * decoded.Widths[0]) + x];
+                double d = planes[0][(y * strides[0]) + x] - luma[(y * decoded.Widths[0]) + x];
                 sse += d * d;
             }
         }

@@ -36,8 +36,15 @@ internal sealed class HevcIntra
     internal void Predict(HevcPicture picture, int c, int x0, int y0, int log2, int mode, bool disableBoundaryFilter)
     {
         Gather(picture, c, x0, y0, log2);
-        int stride = picture.Widths[c];
-        PredictGathered(picture.Sps, mode, disableBoundaryFilter, picture.Planes[c], (y0 * stride) + x0, stride);
+        int stride = picture.Widths[c], at = (y0 * stride) + x0;
+        if (picture.Narrow)
+        {
+            PredictGathered(picture.Sps, mode, disableBoundaryFilter, picture.Bytes[c], at, stride);
+        }
+        else
+        {
+            PredictGathered(picture.Sps, mode, disableBoundaryFilter, picture.Planes[c], at, stride);
+        }
     }
 
     /// <summary>
@@ -46,10 +53,22 @@ internal sealed class HevcIntra
     /// </summary>
     internal void Gather(HevcPicture picture, int c, int x0, int y0, int log2)
     {
+        if (picture.Narrow)
+        {
+            GatherSamples<byte>(picture, c, x0, y0, log2);
+        }
+        else
+        {
+            GatherSamples<ushort>(picture, c, x0, y0, log2);
+        }
+    }
+
+    private void GatherSamples<T>(HevcPicture picture, int c, int x0, int y0, int log2)
+        where T : unmanaged
+    {
         HevcSps sps = picture.Sps;
         int n = 1 << log2;
         int bitDepth = c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma;
-        ushort[] plane = picture.Planes[c];
         int stride = picture.Widths[c];
         int sx = c == 0 ? 1 : sps.SubWidthC, sy = c == 0 ? 1 : sps.SubHeightC;
         int corner = 2 * n;
@@ -63,7 +82,7 @@ internal sealed class HevcIntra
         HevcBuffer64<bool> availableUnits = default;
         Span<bool> available = availableUnits[..units];
         ref int r = ref MemoryMarshal.GetArrayDataReference(_ref);
-        ref ushort samples = ref MemoryMarshal.GetArrayDataReference(plane);
+        ref T samples = ref picture.Samples<T>(c);
         int found = 0;
         for (int u = 0; u < leftUnits; u++)
         {
@@ -75,7 +94,7 @@ internal sealed class HevcIntra
                 found++;
                 for (int k = 0; k < rows; k++)
                 {
-                    Unsafe.Add(ref r, (u * rows) + k) = Unsafe.Add(ref samples, ((y - k) * stride) + x0 - 1);
+                    Unsafe.Add(ref r, (u * rows) + k) = HevcSamples.Get(ref samples, ((y - k) * stride) + x0 - 1);
                 }
             }
         }
@@ -83,7 +102,7 @@ internal sealed class HevcIntra
         if (available[leftUnits] = Neighbour(picture, xCurr, yCurr, zCurr, (x0 - 1) * sx, (y0 - 1) * sy))
         {
             found++;
-            Unsafe.Add(ref r, corner) = Unsafe.Add(ref samples, ((y0 - 1) * stride) + x0 - 1);
+            Unsafe.Add(ref r, corner) = HevcSamples.Get(ref samples, ((y0 - 1) * stride) + x0 - 1);
         }
 
         int top = (y0 - 1) * stride;
@@ -97,7 +116,7 @@ internal sealed class HevcIntra
                 found++;
                 for (int k = 0; k < columns; k++)
                 {
-                    Unsafe.Add(ref r, corner + 1 + dx + k) = Unsafe.Add(ref samples, top + x0 + dx + k);
+                    Unsafe.Add(ref r, corner + 1 + dx + k) = HevcSamples.Get(ref samples, top + x0 + dx + k);
                 }
             }
         }
@@ -133,11 +152,12 @@ internal sealed class HevcIntra
     /// Predicts the block <see cref="Gather"/> gathered the references of with mode <paramref name="mode"/>, into
     /// <paramref name="target"/> at <paramref name="at"/> with rows <paramref name="stride"/> apart.
     /// </summary>
-    internal void PredictGathered(HevcSps sps, int mode, bool disableBoundaryFilter, ushort[] target, int at, int stride)
+    internal void PredictGathered<T>(HevcSps sps, int mode, bool disableBoundaryFilter, T[] target, int at, int stride)
+        where T : unmanaged
     {
         int c = _c, log2 = _log2, n = 1 << log2, bitDepth = _bitDepth;
         int corner = 2 * n;
-        ushort[] plane = target;
+        T[] plane = target;
         int[] p = _ref;
         bool filter = mode != 1 && n != 4 && !sps.IntraSmoothingDisabled && (c == 0 || sps.ChromaArrayType == 3)
             && Math.Min(Math.Abs(mode - 26), Math.Abs(mode - 10)) > (n == 8 ? 7 : n == 16 ? 1 : 0);
@@ -207,7 +227,7 @@ internal sealed class HevcIntra
                 for (int x = 0; x < n; x++)
                 {
                     int above = p[corner + 1 + x];
-                    plane[at + (y * stride) + x] = (ushort)((((n - 1 - x) * left) + ((x + 1) * topRight) + ((n - 1 - y) * above) + ((y + 1) * bottomLeft) + n) >> (log2 + 1));
+                    HevcSamples.Set(ref plane[at + (y * stride) + x], (((n - 1 - x) * left) + ((x + 1) * topRight) + ((n - 1 - y) * above) + ((y + 1) * bottomLeft) + n) >> (log2 + 1));
                 }
             }
         }
@@ -221,19 +241,19 @@ internal sealed class HevcIntra
             }
 
             int dc = sum >> (log2 + 1);
-            Fill(plane, at, stride, n, (ushort)dc);
+            Fill(plane, at, stride, n, dc);
 
             if (c == 0 && n < 32)
             {
-                plane[at] = (ushort)((p[corner - 1] + (2 * dc) + p[corner + 1] + 2) >> 2);
+                HevcSamples.Set(ref plane[at], (p[corner - 1] + (2 * dc) + p[corner + 1] + 2) >> 2);
                 for (int x = 1; x < n; x++)
                 {
-                    plane[at + x] = (ushort)((p[corner + 1 + x] + (3 * dc) + 2) >> 2);
+                    HevcSamples.Set(ref plane[at + x], (p[corner + 1 + x] + (3 * dc) + 2) >> 2);
                 }
 
                 for (int y = 1; y < n; y++)
                 {
-                    plane[at + (y * stride)] = (ushort)((p[corner - 1 - y] + (3 * dc) + 2) >> 2);
+                    HevcSamples.Set(ref plane[at + (y * stride)], (p[corner - 1 - y] + (3 * dc) + 2) >> 2);
                 }
             }
         }
@@ -244,7 +264,8 @@ internal sealed class HevcIntra
     }
 
     /// <summary>Angular modes 2 to 34 (8.4.4.2.6).</summary>
-    private void Angular(int[] p, int corner, int n, int mode, ushort[] plane, int at, int stride, bool edgeFilter, int max)
+    private void Angular<T>(int[] p, int corner, int n, int mode, T[] plane, int at, int stride, bool edgeFilter, int max)
+        where T : unmanaged
     {
         int angle = Angles[mode - 2];
         int[] line = _line;
@@ -290,13 +311,13 @@ internal sealed class HevcIntra
             }
 
             ref ushort b0 = ref MemoryMarshal.GetArrayDataReference(_block);
-            ref ushort p0 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
+            ref T p0 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
             for (int i = 0; i < n; i++)
             {
-                ref ushort row = ref Unsafe.Add(ref p0, i * stride);
+                ref T row = ref Unsafe.Add(ref p0, i * stride);
                 for (int j = 0; j < n; j++)
                 {
-                    Unsafe.Add(ref row, j) = Unsafe.Add(ref b0, (j * n) + i);
+                    HevcSamples.Set(ref row, j, Unsafe.Add(ref b0, (j * n) + i));
                 }
             }
         }
@@ -312,7 +333,7 @@ internal sealed class HevcIntra
             {
                 for (int i = 0; i < n; i++, target += next)
                 {
-                    plane[target] = (ushort)line[k + i];
+                    HevcSamples.Set(ref plane[target], line[k + i]);
                 }
             }
             else if (vertical && Vector128.IsHardwareAccelerated)
@@ -324,7 +345,7 @@ internal sealed class HevcIntra
                 int weight = 32 - fraction;
                 for (int i = 0; i < n; i++, target += next)
                 {
-                    plane[target] = (ushort)(((weight * line[k + i]) + (fraction * line[k + i + 1]) + 16) >> 5);
+                    HevcSamples.Set(ref plane[target], ((weight * line[k + i]) + (fraction * line[k + i + 1]) + 16) >> 5);
                 }
             }
         }
@@ -336,7 +357,7 @@ internal sealed class HevcIntra
                 // Mode 26: the left column follows the left reference samples' gradient.
                 for (int y = 0; y < n; y++)
                 {
-                    plane[at + (y * stride)] = (ushort)Math.Clamp(p[corner + 1] + ((p[corner - 1 - y] - p[corner]) >> 1), 0, max);
+                    HevcSamples.Set(ref plane[at + (y * stride)], Math.Clamp(p[corner + 1] + ((p[corner - 1 - y] - p[corner]) >> 1), 0, max));
                 }
             }
             else
@@ -344,34 +365,35 @@ internal sealed class HevcIntra
                 // Mode 10: the top row follows the top reference samples' gradient.
                 for (int x = 0; x < n; x++)
                 {
-                    plane[at + x] = (ushort)Math.Clamp(p[corner - 1] + ((p[corner + 1 + x] - p[corner]) >> 1), 0, max);
+                    HevcSamples.Set(ref plane[at + x], Math.Clamp(p[corner - 1] + ((p[corner + 1 + x] - p[corner]) >> 1), 0, max));
                 }
             }
         }
     }
 
     /// <summary>Fills an n by n block of the plane with one value.</summary>
-    private static void Fill(ushort[] plane, int at, int stride, int n, ushort value)
+    private static void Fill<T>(T[] plane, int at, int stride, int n, int value)
+        where T : unmanaged
     {
-        ref ushort p0 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
-        Vector256<ushort> v = Vector256.Create(value);
+        ref T p0 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
+        Vector128<short> v = Vector128.Create((short)value);
         for (int y = 0; y < n; y++)
         {
-            ref ushort row = ref Unsafe.Add(ref p0, y * stride);
+            ref T row = ref Unsafe.Add(ref p0, y * stride);
             switch (n)
             {
                 case 4:
-                    Unsafe.WriteUnaligned(ref Unsafe.As<ushort, byte>(ref row), v.AsUInt64().ToScalar());
+                    HevcSamples.Store4(ref row, 0, v);
                     break;
                 case 8:
-                    v.GetLower().StoreUnsafe(ref row);
-                    break;
-                case 16:
-                    v.StoreUnsafe(ref row);
+                    HevcSamples.Store8(ref row, 0, v);
                     break;
                 default:
-                    v.StoreUnsafe(ref row);
-                    v.StoreUnsafe(ref row, 16);
+                    for (int x = 0; x < n; x += 8)
+                    {
+                        HevcSamples.Store8(ref row, x, v);
+                    }
+
                     break;
             }
         }
@@ -411,10 +433,11 @@ internal sealed class HevcIntra
     }
 
     /// <summary>Planar prediction 4 or 8 samples at a time: each row is the one above plus bottomLeft - p[x][-1], plus (n - 1 - x) times its left sample.</summary>
-    private static void Planar(int[] p, int corner, int n, int log2, int topRight, int bottomLeft, ushort[] plane, int at, int stride)
+    private static void Planar<T>(int[] p, int corner, int n, int log2, int topRight, int bottomLeft, T[] plane, int at, int stride)
+        where T : unmanaged
     {
         ref int above = ref MemoryMarshal.GetArrayDataReference(p);
-        ref short out0 = ref Unsafe.As<ushort, short>(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at));
+        ref T out0 = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), at);
         int shift = log2 + 1;
         int width = Math.Min(n, 8);
         for (int c = 0; c < n; c += width)
@@ -428,14 +451,13 @@ internal sealed class HevcIntra
             {
                 Vector256<int> v = (row + (left * p[corner - 1 - y])) >> shift;
                 Vector128<short> narrow = Vector128.Narrow(v.GetLower(), v.GetUpper());
-                ref short d = ref Unsafe.Add(ref out0, (y * stride) + c);
                 if (width == 8)
                 {
-                    narrow.StoreUnsafe(ref d);
+                    HevcSamples.Store8(ref out0, (y * stride) + c, narrow);
                 }
                 else
                 {
-                    Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref d), narrow.AsUInt64().ToScalar());
+                    HevcSamples.Store4(ref out0, (y * stride) + c, narrow);
                 }
 
                 row += down;
@@ -444,14 +466,15 @@ internal sealed class HevcIntra
     }
 
     /// <summary>One row of a vertical angular mode: ((32 - fraction) line[k + i] + fraction line[k + i + 1] + 16) &gt;&gt; 5, 8 or 4 at a time.</summary>
-    private static void Interpolate(int[] line, int k, int n, int fraction, ushort[] plane, int target)
+    private static void Interpolate<T>(int[] line, int k, int n, int fraction, T[] plane, int target)
+        where T : unmanaged
     {
         ref int l = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(line), k);
-        ref short d = ref Unsafe.As<ushort, short>(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), target));
+        ref T d = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(plane), target);
         if (n == 4)
         {
             Vector128<int> v4 = ((Vector128.LoadUnsafe(ref l) * (32 - fraction)) + (Vector128.LoadUnsafe(ref l, 1) * fraction) + Vector128.Create(16)) >> 5;
-            Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref d), Vector128.Narrow(v4, v4).AsUInt64().ToScalar());
+            HevcSamples.Store4(ref d, 0, Vector128.Narrow(v4, v4));
             return;
         }
 
@@ -459,7 +482,7 @@ internal sealed class HevcIntra
         for (int i = 0; i < n; i += 8)
         {
             Vector256<int> v = ((Vector256.LoadUnsafe(ref l, (nuint)i) * weight) + (Vector256.LoadUnsafe(ref l, (nuint)i + 1) * f) + round) >> 5;
-            Vector128.Narrow(v.GetLower(), v.GetUpper()).StoreUnsafe(ref d, (nuint)i);
+            HevcSamples.Store8(ref d, i, Vector128.Narrow(v.GetLower(), v.GetUpper()));
         }
     }
 }
