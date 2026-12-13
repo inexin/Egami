@@ -61,10 +61,9 @@ internal sealed partial class CgmPlayer
     {
         CgmReader reader = _reader;
 
-        // A group opened before the picture and left open takes _canvas away until its end, so the surface is kept here.
+        // The metafile descriptor, up to the first picture: nothing there draws, so it has no canvas.
         Canvas? surface = _canvas;
-
-        // The metafile descriptor, up to the first picture.
+        _canvas = null;
         while (reader.Position < start && reader.MoveNext())
         {
             if (reader.Element.Code == 3)
@@ -75,8 +74,14 @@ internal sealed partial class CgmPlayer
             Step();
         }
 
+        // A group the descriptor leaves open ends here, not in the picture.
+        EndSegment();
+        EndGroups();
+        EndStructures();
+        _canvas = surface;
+
         reader.Seek(start);
-        int saved = surface?.Save() ?? 0;
+        int saved = _canvas?.Save() ?? 0;
         try
         {
             while (reader.MoveNext())
@@ -100,7 +105,7 @@ internal sealed partial class CgmPlayer
         }
         finally
         {
-            surface?.RestoreToCount(saved);
+            _canvas?.RestoreToCount(saved);
         }
     }
 

@@ -384,16 +384,43 @@ public class CgmStructureTests
         Assert.Equal(warning is null ? [] : new[] { warning }, metafile.Warnings.Select(w => w.Id));
     }
 
-    // Found by fuzzing: what is opened before the first picture and closed by its end took the canvas's saved state with it.
+    // Found by fuzzing: a group opened before the first picture and closed in or after it took the canvas's saved state.
     [Theory]
-    [InlineData("BEGSEG 1;")]
-    [InlineData("BEGAPS 'a' 'layer' STLIST; APSATTR 'visibility' \"14 1 'off'\"; BEGAPSBODY;")]
-    public void AGroupLeftOpenBeforeThePictureDoesNotBreakDrawing(string open)
+    [InlineData("BEGSEG 1;", "")]
+    [InlineData("BEGSEG 1;", "ENDSEG;")]
+    [InlineData("BEGAPS 'a' 'layer' STLIST; APSATTR 'visibility' \"14 1 'off'\"; BEGAPSBODY;", "")]
+    [InlineData("BEGAPS 'a' 'layer' STLIST; APSATTR 'visibility' \"14 1 'off'\"; BEGAPSBODY;", "ENDAPS;")]
+    public void AGroupLeftOpenBeforeThePictureDoesNotBreakDrawing(string open, string close)
     {
         Metafile metafile = Metafile.Load(Encoding.Latin1.GetBytes(
-            $"BEGMF 'test'; mfversion 4; {open} BEGPIC 'picture'; vdcext (0,0) (200,200); BEGPICBODY; rect (10,10) (30,30); ENDPIC; ENDMF;"));
+            $"BEGMF 'test'; mfversion 4; {open} BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); BEGPICBODY; intstyle solid; fillcolr 255 0 0; {close} " +
+            "rect (10,10) (30,30); ENDPIC; ENDMF;"));
+
+        using Raster<Rgba8> raster = Render(metafile);
+        Assert.Equal(s_red, At(raster, 20, 20));
+    }
+
+    [Fact]
+    public void ABodyStartedInsideAHeldBackSegmentDoesNotBreakDrawing()
+    {
+        // No BEGIN PICTURE BODY: the tile array starts the body while the segment, to be drawn later, holds the canvas.
+        Metafile metafile = Metafile.Load(Encoding.Latin1.GetBytes(
+            "BEGMF 'test'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); BEGSEG 1; segdisppri 1 9; ENDSEG; " +
+            "BEGSEG 2; segdisppri 2 9; begtilearray 20 180 0 270 1 1 8 8 0.125 0.125 0 0 0 0; endtilearray; ENDSEG; " +
+            "intstyle solid; fillcolr 255 0 0; begtilearray 20 180 0 270 1 1 8 8 0.125 0.125 0 0 0 0; endtilearray; ENDPIC; ENDMF;"));
 
         Render(metafile).Dispose();
+    }
+
+    [Fact]
+    public void WhatStandsBeforeThePictureIsNotDrawn()
+    {
+        Metafile metafile = Metafile.Load(Encoding.Latin1.GetBytes(
+            "BEGMF 'test'; mfversion 4; cliprect 0 0 100 100; clip on; begtilearray 20 180 0 270 1 1 8 8 0.125 0.125 0 0 0 0; " +
+            "rect (10,10) (30,30); BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); BEGPICBODY; ENDPIC; ENDMF;"));
+
+        using Raster<Rgba8> raster = Render(metafile);
+        Assert.Equal(s_white, At(raster, 20, 20));
     }
 
     [Fact]

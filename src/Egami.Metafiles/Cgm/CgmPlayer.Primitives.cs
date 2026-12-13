@@ -69,19 +69,20 @@ internal sealed partial class CgmPlayer
         _origin = a;
         _signX = Math.Sign(dx);
         _signY = Math.Sign(dy);
-        if (_canvas is null)
+        // In a broken file the body may start while a segment or a structure has taken the canvas away.
+        if ((_canvas ?? _hidden ?? _veiled) is not Canvas canvas)
         {
             return;
         }
 
         RectF frame = new(0, 0, _width, _height);
-        _canvas.ClipRect(frame, ClipOp.Intersect, antialias: false);
+        canvas.ClipRect(frame, ClipOp.Intersect, antialias: false);
         if (_background is CgmColour background)
         {
-            _canvas.FillRect(frame, new SolidPaint(Resolve(background)) { Antialias = false });
+            canvas.FillRect(frame, new SolidPaint(Resolve(background)) { Antialias = false });
         }
 
-        _clipSave = _canvas.Save();
+        _clipSave = canvas.Save();
         _clipDirty = true;
     }
 
