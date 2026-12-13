@@ -92,7 +92,7 @@ public sealed partial class VirtualFont
             (int W, int X, int Y, int Z) now = default;
 
             // The pops loading added at the end are written on one line.
-            int added = character.Packet.Length - font._addedPops[code];
+            int added = character.Packet.Length - font._addedPops.GetValueOrDefault(code);
             var reader = new DviCommandReader(character.Packet.Span);
             while (reader.TryRead(out DviCommand command))
             {

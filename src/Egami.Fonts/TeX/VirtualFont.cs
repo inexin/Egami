@@ -38,7 +38,7 @@ public sealed partial class VirtualFont
     private readonly Dictionary<int, VirtualCharacter> _characters = [];
 
     // How many pops each packet was given at its end, for the property-list writer.
-    private readonly Dictionary<int, int> _addedPops = [];
+    private readonly Dictionary<int, int> _addedPops = []; // only the packets that pops were appended to
     private bool _perfect = true;
 
     // vftovp.web, sections 31 to 35 and 46.
@@ -166,7 +166,14 @@ public sealed partial class VirtualFont
             }
 
             _characters[code] = new VirtualCharacter(code, new TexFixWord(width), all.Slice(from, length));
-            _addedPops[code] = added;
+            if (added > 0)
+            {
+                _addedPops[code] = added;
+            }
+            else
+            {
+                _addedPops.Remove(code);
+            }
         }
 
         if (metrics is not null)
