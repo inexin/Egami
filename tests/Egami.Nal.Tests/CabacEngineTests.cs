@@ -123,6 +123,32 @@ public class CabacEngineTests
         }
     }
 
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void DecodesEvenBinsAsDecisions(int seed)
+    {
+        Random random = new(seed);
+        byte[] data = new byte[8192];
+        random.NextBytes(data);
+        if (seed == 7)
+        {
+            data[0] = data[1] = 0xFF;
+        }
+
+        CabacEngine engine = new();
+        engine.Start(data, 0, data.Length);
+        byte[] states = InitialStates(seed), evenStates = InitialStates(seed);
+        CabacEngine.State state = engine.Save(), even = engine.Save();
+        for (int i = 0; i < 20000; i++)
+        {
+            int context = random.Next(states.Length);
+            Assert.Equal(engine.Decode(ref state, ref states[context]), engine.DecodeEven(ref even, ref evenStates[context]));
+            Assert.Equal((state.Range, state.Value, state.BitsNeeded, state.Position), (even.Range, even.Value, even.BitsNeeded, even.Position));
+            Assert.Equal(states[context], evenStates[context]);
+        }
+    }
+
     [Fact]
     public void NegatesByBypassBins()
     {

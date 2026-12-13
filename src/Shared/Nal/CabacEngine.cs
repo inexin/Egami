@@ -247,6 +247,38 @@ internal sealed class CabacEngine
     }
 
     /// <summary>
+    /// <see cref="Decode(ref State, ref byte)"/> without a branch on the bin, for flags whose value a branch predictor cannot
+    /// guess and whose use needs no branch either (a significance flag added to a count).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal int DecodeEven(ref State e, ref byte state)
+    {
+        int s = state;
+        uint entry = Unsafe.Add(ref Unsafe.Add(ref MemoryMarshal.GetReference(Packed), -4), (s << 2) + (int)(e.Range >> 6));
+        uint lps = entry & 0xFF;
+        uint range = e.Range - lps;
+        uint scaledRange = range << 7;
+        int less = Unsafe.BitCast<bool, byte>(e.Value >= scaledRange);
+        uint mask = (uint)-less;
+        e.Value -= scaledRange & mask;
+        range ^= (range ^ lps) & mask;
+        state = (byte)(entry >> (8 + (less << 3)));
+
+        // At most one bit after the more probable symbol and six after the less probable one.
+        int shift = System.Numerics.BitOperations.LeadingZeroCount(range) - 23;
+        e.Range = range << shift;
+        e.Value <<= shift;
+        e.BitsNeeded += shift;
+        if (e.BitsNeeded >= 0)
+        {
+            e.Value |= (uint)ReadByte(ref e.Position) << e.BitsNeeded;
+            e.BitsNeeded -= 8;
+        }
+
+        return (s & 1) ^ less;
+    }
+
+    /// <summary>
     /// <see cref="Bypass()"/> on a saved state, without a branch on the bin: bypass bins are even odds, which a branch predictor
     /// cannot guess.
     /// </summary>

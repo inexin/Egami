@@ -168,10 +168,9 @@ internal sealed partial class HevcSliceDecoder
                 for (int p = startPos; p > 0; p--)
                 {
                     int ctxInc = transformSkipContext ? fixedCtx : Unsafe.Add(ref corner, Unsafe.Add(ref offsets, p));
-                    if (_cabac.Decode(ref e, ref Unsafe.Add(ref sig, ctxInc)) != 0)
-                    {
-                        Unsafe.Add(ref found, count16++) = p;
-                    }
+                    // Written always and counted when the flag is 1: at most 15 entries come before this one.
+                    Unsafe.Add(ref found, count16) = p;
+                    count16 += _cabac.DecodeEven(ref e, ref Unsafe.Add(ref sig, ctxInc));
                 }
 
                 if (startPos >= 0)
