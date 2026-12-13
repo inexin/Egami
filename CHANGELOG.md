@@ -102,8 +102,10 @@ changes that break code come only in a new major version.
   every picture of a file (`MetafileKind.Cgm`). Lines, markers, polygons and polygon sets, rectangles, circles, ellipses and
   their arcs, and text are drawn with their attributes and bundles; so are line and edge types of the file's own, caps and
   joins, hatches, patterns, geometric patterns and gradient interiors, closed figures, compound lines, clipping modes,
-  protection regions, segments and the alpha ESCAPE 45. Splines, symbols, cell arrays, tiles and application structures are
-  not read or drawn yet, and every element left out is named in a warning.
+  protection regions, segments and the alpha ESCAPE 45; parabolic, hyperbolic, B-spline, NURB and Bezier curves; text on a
+  compound text path; cell arrays (packed or run length, with a transparent cell colour) and tile arrays (bitmap, run length,
+  CCITT, JPEG and PNG tiles). The cells of a picture are bounded by the context's `SafetyLimits.MaxPixels`. Symbols and
+  application structure attributes are not drawn or read yet, and every element left out is named in a warning.
 - `EmfCanvas` no longer stalls on a nonzero path with many overlapping parts, such as a glyph run drawn thousands of times at
   one point. Repeated copies of its contours are dropped, groups of contours apart from each other are made overlap-free one
   by one, and a path still past a budget of work is filled as an image in the EMF+ part and as vectors in the GDI part, with a

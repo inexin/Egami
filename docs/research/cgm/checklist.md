@@ -4,7 +4,9 @@ Every element of ISO/IEC 8632-1:1999 (Computer Graphics Metafile, functional spe
 (2006) and 2 (2007), versions 1 to 4. Class and id are the element codes of the binary encoding (ISO/IEC 8632-3); the
 clear text encoding is ISO/IEC 8632-4. Status: not started, partial or done. A row is done when both encodings read the
 element and a test covers it. "reported": the element is left out and named in a warning. Partial rows are read but
-not fully acted on.
+not fully acted on. Partial for now: text on a compound text path runs right or left only, without its background or
+score lines; the symbols of a symbol library are not in the file, so POLYSYMBOL only warns; LZW-coded tiles (compression 8,
+which WebCGM does not allow) are not decoded.
 
 ## Class 0: delimiter elements
 
@@ -24,10 +26,10 @@ not fully acted on.
 | END PROTECTION REGION | 0/14 | yes | yes | CgmStageBTests | done |
 | BEGIN COMPOUND LINE | 0/15 | yes | yes | CgmStageBTests | done |
 | END COMPOUND LINE | 0/16 | yes | yes | CgmStageBTests | done |
-| BEGIN COMPOUND TEXT PATH | 0/17 | reported | reported |  | not started |
-| END COMPOUND TEXT PATH | 0/18 | reported | reported |  | not started |
-| BEGIN TILE ARRAY | 0/19 | reported | reported |  | not started |
-| END TILE ARRAY | 0/20 | reported | reported |  | not started |
+| BEGIN COMPOUND TEXT PATH | 0/17 | yes | yes | CgmStageCTests | partial |
+| END COMPOUND TEXT PATH | 0/18 | yes | yes | CgmStageCTests | done |
+| BEGIN TILE ARRAY | 0/19 | yes | yes | CgmStageCTests | done |
+| END TILE ARRAY | 0/20 | yes | yes | CgmStageCTests | done |
 | BEGIN APPLICATION STRUCTURE | 0/21 | yes | yes |  | partial |
 | BEGIN APPLICATION STRUCTURE BODY | 0/22 | yes | yes |  | partial |
 | END APPLICATION STRUCTURE | 0/23 | yes | yes |  | partial |
@@ -103,9 +105,9 @@ not fully acted on.
 | SAVE PRIMITIVE CONTEXT | 3/11 | yes | yes | CgmStageBTests | done |
 | RESTORE PRIMITIVE CONTEXT | 3/12 | yes | yes | CgmStageBTests | done |
 | PROTECTION REGION INDICATOR | 3/17 | yes | yes | CgmStageBTests | done |
-| GENERALIZED TEXT PATH MODE | 3/18 | yes | yes | CgmTests, CgmStageBTests | partial |
+| GENERALIZED TEXT PATH MODE | 3/18 | yes | yes | CgmTests, CgmStageBTests, CgmStageCTests | partial |
 | MITRE LIMIT | 3/19 | yes | yes | CgmStageBTests | done |
-| TRANSPARENT CELL COLOUR | 3/20 | yes | yes | CgmTests, CgmStageBTests | partial |
+| TRANSPARENT CELL COLOUR | 3/20 | yes | yes | CgmTests, CgmStageBTests, CgmStageCTests | done |
 
 ## Class 4: graphical primitive elements
 
@@ -119,7 +121,7 @@ not fully acted on.
 | APPEND TEXT | 4/6 | yes | yes | CgmTests, CgmStageBTests | done |
 | POLYGON | 4/7 | yes | yes | CgmTests, CgmStageBTests | done |
 | POLYGON SET | 4/8 | yes | yes | CgmTests, CgmStageBTests | done |
-| CELL ARRAY | 4/9 | reported | reported |  | not started |
+| CELL ARRAY | 4/9 | yes | yes | CgmStageCTests | done |
 | GENERALIZED DRAWING PRIMITIVE | 4/10 | reported | reported |  | not started |
 | RECTANGLE | 4/11 | yes | yes | CgmTests, CgmStageBTests | done |
 | CIRCLE | 4/12 | yes | yes | CgmTests, CgmStageBTests | done |
@@ -132,14 +134,14 @@ not fully acted on.
 | ELLIPTICAL ARC CLOSE | 4/19 | yes | yes | CgmTests, CgmStageBTests | done |
 | CIRCULAR ARC CENTRE REVERSED | 4/20 | yes | yes | CgmTests, CgmStageBTests | done |
 | CONNECTING EDGE | 4/21 | yes | yes | CgmStageBTests | done |
-| HYPERBOLIC ARC | 4/22 | reported | reported |  | not started |
-| PARABOLIC ARC | 4/23 | reported | reported |  | not started |
-| NON-UNIFORM B-SPLINE | 4/24 | reported | reported |  | not started |
-| NON-UNIFORM RATIONAL B-SPLINE | 4/25 | reported | reported |  | not started |
-| POLYBEZIER | 4/26 | reported | reported |  | not started |
-| POLYSYMBOL | 4/27 | reported | reported |  | not started |
-| BITONAL TILE | 4/28 | reported | reported |  | not started |
-| TILE | 4/29 | reported | reported |  | not started |
+| HYPERBOLIC ARC | 4/22 | yes | yes | CgmStageCTests | done |
+| PARABOLIC ARC | 4/23 | yes | yes | CgmStageCTests | done |
+| NON-UNIFORM B-SPLINE | 4/24 | yes | yes | CgmStageCTests | done |
+| NON-UNIFORM RATIONAL B-SPLINE | 4/25 | yes | yes | CgmStageCTests | done |
+| POLYBEZIER | 4/26 | yes | yes | CgmStageCTests | done |
+| POLYSYMBOL | 4/27 | yes | yes | CgmStageCTests | partial |
+| BITONAL TILE | 4/28 | yes | yes | CgmStageCTests | done |
+| TILE | 4/29 | yes | yes | CgmStageCTests | partial |
 
 ## Class 5: attribute elements
 
