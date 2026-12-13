@@ -71,68 +71,68 @@ internal static class JpegXrFuzzTarget
         switch (pick)
         {
             case 0:
-            {
-                // Several threads decode, or fail, as one does.
-                EgamiContext several = context with { MaxParallelism = 4 };
-                foreach ((RecoveryMode recovery, Raster<Rgba16>? one) in new[] { (RecoveryMode.Strict, strict), (RecoveryMode.Lenient, lenient) })
                 {
-                    using Raster<Rgba16>? four = Try(data, several, new JpegXrReaderOptions { Recovery = recovery, ForcePipeline = true });
-                    if ((four is null) != (one is null))
+                    // Several threads decode, or fail, as one does.
+                    EgamiContext several = context with { MaxParallelism = 4 };
+                    foreach ((RecoveryMode recovery, Raster<Rgba16>? one) in new[] { (RecoveryMode.Strict, strict), (RecoveryMode.Lenient, lenient) })
                     {
-                        throw new InvalidOperationException($"A {recovery} load succeeds on one thread count only.");
+                        using Raster<Rgba16>? four = Try(data, several, new JpegXrReaderOptions { Recovery = recovery, ForcePipeline = true });
+                        if ((four is null) != (one is null))
+                        {
+                            throw new InvalidOperationException($"A {recovery} load succeeds on one thread count only.");
+                        }
+
+                        if (one is not null)
+                        {
+                            Same(one, four!, new Rect(0, 0, one.Width, one.Height), "threads");
+                        }
                     }
 
-                    if (one is not null)
-                    {
-                        Same(one, four!, new Rect(0, 0, one.Width, one.Height), "threads");
-                    }
+                    break;
                 }
-
-                break;
-            }
 
             case 1:
-            {
-                using Raster<Rgba16>? part = Try(data, context, new ReaderOptions { Region = region });
-                if (strict is not null)
                 {
-                    if (part is null)
+                    using Raster<Rgba16>? part = Try(data, context, new ReaderOptions { Region = region });
+                    if (strict is not null)
                     {
-                        throw new InvalidOperationException($"A region of a whole file does not load: {region}.");
+                        if (part is null)
+                        {
+                            throw new InvalidOperationException($"A region of a whole file does not load: {region}.");
+                        }
+
+                        Same(strict, part, region, "region");
                     }
 
-                    Same(strict, part, region, "region");
+                    break;
                 }
-
-                break;
-            }
 
             case 2:
-            {
-                using Raster<Rgba16>? small = Try(data, context, new JpegXrReaderOptions { MinimumSize = reduced, Bands = bands, Recovery = RecoveryMode.Lenient });
-                using Raster<Rgba16>? piece = Try(data, context, new ReaderOptions { Region = region, MinimumSize = new Size(1, 1) });
-                break;
-            }
+                {
+                    using Raster<Rgba16>? small = Try(data, context, new JpegXrReaderOptions { MinimumSize = reduced, Bands = bands, Recovery = RecoveryMode.Lenient });
+                    using Raster<Rgba16>? piece = Try(data, context, new ReaderOptions { Region = region, MinimumSize = new Size(1, 1) });
+                    break;
+                }
 
             case 3:
-            {
-                using Raster<Rgba16>? coarse = Try(data, context, new JpegXrReaderOptions { Bands = bands, Recovery = RecoveryMode.Lenient });
-                using Raster<Rgba16>? threaded = Try(data, context with { MaxParallelism = 4 }, new JpegXrReaderOptions { Bands = bands, Region = region, ForcePipeline = true });
-                break;
-            }
+                {
+                    using Raster<Rgba16>? coarse = Try(data, context, new JpegXrReaderOptions { Bands = bands, Recovery = RecoveryMode.Lenient });
+                    using Raster<Rgba16>? threaded = Try(data, context with { MaxParallelism = 4 }, new JpegXrReaderOptions { Bands = bands, Region = region, ForcePipeline = true });
+                    break;
+                }
 
             case 4:
-            {
-                try
                 {
-                    using Raster stored = Raster.Load(data, context, new JpegXrReaderOptions { Components = JpegXrComponents.Raw, Region = region, Recovery = RecoveryMode.Lenient });
-                }
-                catch (Exception e) when (e is EgamiException or NotSupportedException)
-                {
-                }
+                    try
+                    {
+                        using Raster stored = Raster.Load(data, context, new JpegXrReaderOptions { Components = JpegXrComponents.Raw, Region = region, Recovery = RecoveryMode.Lenient });
+                    }
+                    catch (Exception e) when (e is EgamiException or NotSupportedException)
+                    {
+                    }
 
-                break;
-            }
+                    break;
+                }
 
             default:
                 try
