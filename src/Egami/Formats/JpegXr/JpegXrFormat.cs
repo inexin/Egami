@@ -29,6 +29,9 @@ public static class JpegXrFormat
 /// </example>
 public sealed record JpegXrReaderOptions : ReaderOptions
 {
+    /// <summary>Gets whether to decode on several threads an image too small to gain from it, for tests.</summary>
+    internal bool ForcePipeline { get; init; }
+
     /// <summary>
     /// Gets what the pixels are: <see cref="JpegXrComponents.Color"/> (the default) makes gray, RGB or CMYK pixels;
     /// <see cref="JpegXrComponents.Raw"/> returns the image's channels as stored.

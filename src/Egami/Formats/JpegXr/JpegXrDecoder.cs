@@ -59,6 +59,9 @@ internal sealed partial class JpegXrDecoder : IDisposable
     private readonly JpegXrStreams[] _readers;
     private readonly bool _raw;
 
+    // Parses on the calling thread, into the planes it transforms; null when jobs parse ahead.
+    private readonly Parser? _parser;
+
     // The reduction, the samples a macroblock's side gives, and the lines' width.
     private readonly int _scale;
     private readonly int _samples;
@@ -81,7 +84,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
     // One output row, channel after channel.
     private int[]? _values;
     private int _nextRow;
-    private int _tileRow;
+    private readonly int _tileRow;
     private int _heldRow = -1;
 
     /// <summary>
@@ -97,7 +100,10 @@ internal sealed partial class JpegXrDecoder : IDisposable
     /// <param name="raw">Whether channels are wanted as stored.</param>
     /// <param name="alphaImage">The separate alpha image of a container, or null, decoding the same view.</param>
     /// <param name="view">The reduction, bands and window.</param>
-    public JpegXrDecoder(byte[] data, int end, JpegXrImageHeader header, JpegXrNatural natural, bool hasAlpha, bool premultiplied, bool raw, JpegXrDecoder? alphaImage, JpegXrView view)
+    /// <param name="parallelism">The most threads to decode on.</param>
+    /// <param name="forcePipeline">Whether to use them for an image too small to gain, for tests.</param>
+    public JpegXrDecoder(byte[] data, int end, JpegXrImageHeader header, JpegXrNatural natural, bool hasAlpha, bool premultiplied, bool raw, JpegXrDecoder? alphaImage, JpegXrView view,
+        int parallelism = 1, bool forcePipeline = false)
     {
         _data = data;
         _end = end;
@@ -122,12 +128,10 @@ internal sealed partial class JpegXrDecoder : IDisposable
         HasAlpha = hasAlpha && (header.Alpha is not null || alphaImage is not null);
         _primary = new JpegXrPlane(header, header.Primary, (int)view.Bands, _scale);
         _readers = new JpegXrStreams[header.TileColumns.Length];
-        _primary.Rent();
         if (header.Alpha is { } alpha)
         {
             // Interleaved alpha is in the same stream, so it is decoded even when the pixels have no room for it.
             _alpha = new JpegXrPlane(header, alpha, (int)view.Bands, _scale);
-            _alpha.Rent();
         }
 
         _lines = ArrayPool<int>.Shared.Rent((_primary.Channels + 1) * _samples * _lineWidth);
@@ -140,6 +144,18 @@ internal sealed partial class JpegXrDecoder : IDisposable
 
         _nextRow = header.TileRows[_tileRow];
         _tileRow--;
+
+        int parsers = Parsers(header, ParsedPixels, parallelism, forcePipeline);
+        _primary.Rent(rows: parsers == 0);
+        _alpha?.Rent(rows: parsers == 0);
+        if (parsers == 0)
+        {
+            _parser = new Parser(_primary, _alpha, _tileRow, 0, null);
+        }
+        else
+        {
+            StartParallel(parsers, view.Bands);
+        }
     }
 
     /// <summary>Gets the number of color channels of <see cref="ReadValues"/>.</summary>
@@ -178,10 +194,11 @@ internal sealed partial class JpegXrDecoder : IDisposable
     }
 
     /// <summary>Returns about the bytes a decoder of <paramref name="header"/>'s image holds, without the file.</summary>
-    public static long WorkingBytes(JpegXrImageHeader header)
+    public static long WorkingBytes(JpegXrImageHeader header, int parallelism)
     {
         int channels = header.Primary.Channels + (header.Alpha is null ? 0 : 1);
-        long rows = 2L * channels * (header.MbWidth + 2L) * 256;
+        int held = Parsers(header, (long)header.Width * header.Height, parallelism, force: false) == 0 ? 2 : RingRows;
+        long rows = (long)held * channels * (header.MbWidth + 2L) * 256;
         long lines = (header.Primary.Channels + 1L) * 16 * 16 * header.MbWidth;
         long values = (header.Primary.Channels + 4L) * header.Width;
         long predictions = 2L * channels * header.MbWidth * 36;
@@ -191,6 +208,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
 
     public void Dispose()
     {
+        ReleaseParallel();
         _primary.Release();
         _alpha?.Release();
         _alphaImage?.Dispose();
@@ -281,9 +299,14 @@ internal sealed partial class JpegXrDecoder : IDisposable
         do
         {
             int row = _nextRow;
-            if (row < _header.MbHeight)
+            if (_parser is null)
             {
-                DecodeRow(row);
+                BindRow(row);
+            }
+            else if (row < _header.MbHeight)
+            {
+                DecodeRow(_parser, row);
+                Truncated |= _parser.Truncated;
             }
 
             for (int column = _firstColumn; row >= _firstRow && column <= _lastColumn + 1; column++)
@@ -298,27 +321,31 @@ internal sealed partial class JpegXrDecoder : IDisposable
                 _heldRow = row - 1;
             }
 
-            _primary.AdvanceRow();
-            _alpha?.AdvanceRow();
+            if (_parser is not null)
+            {
+                _primary.AdvanceRow();
+                _alpha?.AdvanceRow();
+            }
+
             _nextRow++;
         }
         while (_heldRow < 0);
     }
 
-    private void DecodeRow(int row)
+    private void DecodeRow(Parser parser, int row)
     {
         int[] rows = _header.TileRows;
         int[] columns = _header.TileColumns;
-        if (_tileRow + 1 < rows.Length && rows[_tileRow + 1] == row)
+        if (parser.TileRow + 1 < rows.Length && rows[parser.TileRow + 1] == row)
         {
-            _tileRow++;
-            StartTileRow();
+            parser.TileRow++;
+            StartTileRow(parser);
         }
 
-        bool top = row == rows[_tileRow];
+        bool top = row == rows[parser.TileRow];
         for (int column = 0; column < columns.Length; column++)
         {
-            if (!Needs(column))
+            if (!parser.Owns(column) || !Needs(column))
             {
                 continue;
             }
@@ -328,18 +355,18 @@ internal sealed partial class JpegXrDecoder : IDisposable
             int end = column + 1 < columns.Length ? columns[column + 1] : _header.MbWidth;
             if (top)
             {
-                _primary.ReadTileHeaderDc(streams.Dc, column);
-                _alpha?.ReadTileHeaderDc(streams.Dc, column);
+                parser.Primary.ReadTileHeaderDc(streams.Dc, column);
+                parser.Alpha?.ReadTileHeaderDc(streams.Dc, column);
                 if (streams.Lowpass is { } lowpass)
                 {
-                    _primary.ReadTileHeaderLowpass(lowpass, column);
-                    _alpha?.ReadTileHeaderLowpass(lowpass, column);
+                    parser.Primary.ReadTileHeaderLowpass(lowpass, column);
+                    parser.Alpha?.ReadTileHeaderLowpass(lowpass, column);
                 }
 
                 if (streams.Highpass is { } highpass)
                 {
-                    _primary.ReadTileHeaderHighpass(highpass, column);
-                    _alpha?.ReadTileHeaderHighpass(highpass, column);
+                    parser.Primary.ReadTileHeaderHighpass(highpass, column);
+                    parser.Alpha?.ReadTileHeaderHighpass(highpass, column);
                 }
             }
 
@@ -347,11 +374,11 @@ internal sealed partial class JpegXrDecoder : IDisposable
             {
                 bool reset = ((mbX - first) & 15) == 0;
                 bool adapt = reset || mbX + 1 == end;
-                _primary.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
-                _alpha?.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
+                parser.Primary.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
+                parser.Alpha?.DecodeMacroblock(streams, column, mbX, mbX == first, top, adapt, reset);
             }
 
-            Truncated |= streams.Dc.Overrun || streams.Lowpass is { Overrun: true } || streams.Highpass is { Overrun: true }
+            parser.Truncated |= streams.Dc.Overrun || streams.Lowpass is { Overrun: true } || streams.Highpass is { Overrun: true }
                 || streams.Flexbits is { Overrun: true };
         }
     }
@@ -365,22 +392,22 @@ internal sealed partial class JpegXrDecoder : IDisposable
     }
 
     // Each tile of a tile row has its own packet, or in frequency order one per band, found through the index table.
-    private void StartTileRow()
+    private void StartTileRow(Parser parser)
     {
         int columns = _header.TileColumns.Length;
         int bands = _header.Frequency ? 4 - _header.Primary.Bands : 1;
-        bool lowpassRead = _primary.ReadsLowpass || _alpha is { ReadsLowpass: true };
-        bool highpassRead = _primary.ReadsHighpass || _alpha is { ReadsHighpass: true };
-        bool flexbitsUsed = _primary.UsesFlexbits || _alpha is { UsesFlexbits: true };
+        bool lowpassRead = parser.Primary.ReadsLowpass || parser.Alpha is { ReadsLowpass: true };
+        bool highpassRead = parser.Primary.ReadsHighpass || parser.Alpha is { ReadsHighpass: true };
+        bool flexbitsUsed = parser.Primary.UsesFlexbits || parser.Alpha is { UsesFlexbits: true };
         for (int column = 0; column < columns; column++)
         {
-            if (!Needs(column))
+            if (!parser.Owns(column) || !Needs(column))
             {
                 continue;
             }
 
-            int entry = ((columns * _tileRow) + column) * bands;
-            JpegXrBitReader first = StartPacket(entry, required: true);
+            int entry = ((columns * parser.TileRow) + column) * bands;
+            JpegXrBitReader first = StartPacket(parser, entry, required: true);
             int trim = 0;
             JpegXrStreams streams;
             if (!_header.Frequency)
@@ -390,27 +417,27 @@ internal sealed partial class JpegXrDecoder : IDisposable
             }
             else
             {
-                JpegXrBitReader? lowpass = bands > 1 && lowpassRead ? StartPacket(entry + 1, required: true) : null;
-                JpegXrBitReader? highpass = bands > 2 && highpassRead ? StartPacket(entry + 2, required: true) : null;
+                JpegXrBitReader? lowpass = bands > 1 && lowpassRead ? StartPacket(parser, entry + 1, required: true) : null;
+                JpegXrBitReader? highpass = bands > 2 && highpassRead ? StartPacket(parser, entry + 2, required: true) : null;
                 JpegXrBitReader? flexbits = null;
                 if (bands > 3 && flexbitsUsed)
                 {
                     // Like jxrlib, a damaged flexbits packet header is no error: the bits only refine.
-                    flexbits = StartPacket(entry + 3, required: false);
+                    flexbits = StartPacket(parser, entry + 3, required: false);
                     trim = _header.TrimFlexbits ? (int)flexbits.Read(4) : 0;
                 }
 
                 streams = new JpegXrStreams(first, lowpass, highpass, flexbits);
             }
 
-            _primary.StartTile(column, trim);
-            _alpha?.StartTile(column, trim);
+            parser.Primary.StartTile(column, trim);
+            parser.Alpha?.StartTile(column, trim);
             _readers[column] = streams;
         }
     }
 
     // A reader after the start code and the byte that follows it.
-    private JpegXrBitReader StartPacket(int entry, bool required)
+    private JpegXrBitReader StartPacket(Parser parser, int entry, bool required)
     {
         long offset = _header.DataStart;
         if (_header.IndexTable is { } table)
@@ -420,7 +447,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
 
         if (offset < 0 || offset > _end - 4)
         {
-            Truncated = true;
+            parser.Truncated = true;
             offset = _end;
         }
 

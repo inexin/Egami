@@ -71,6 +71,7 @@ internal sealed partial class JpegXrPlane
     private readonly bool _clearDropped;
     private readonly int[]? _discard;
     private readonly int _scale;
+    private bool _ownsRows;
     private int _qpLowpass;
     private int _qpHighpass;
     private int _orientation;
@@ -150,14 +151,21 @@ internal sealed partial class JpegXrPlane
 
     public int RowLength(int channel) => (_header.MbWidth + 2) * BlockSize(channel);
 
-    public void Rent()
+    /// <summary>Rents what the plane decodes with.</summary>
+    /// <param name="rows">Whether to rent coefficient rows too, or have them lent with <see cref="Bind"/>.</param>
+    public void Rent(bool rows = true)
     {
+        _ownsRows = rows;
         for (int c = 0; c < Channels; c++)
         {
-            Current[c] = ArrayPool<int>.Shared.Rent(RowLength(c));
-            Previous[c] = ArrayPool<int>.Shared.Rent(RowLength(c));
-            Current[c].AsSpan().Clear();
-            Previous[c].AsSpan().Clear();
+            if (rows)
+            {
+                Current[c] = ArrayPool<int>.Shared.Rent(RowLength(c));
+                Previous[c] = ArrayPool<int>.Shared.Rent(RowLength(c));
+                Current[c].AsSpan().Clear();
+                Previous[c].AsSpan().Clear();
+            }
+
             _prediction[c] = ArrayPool<JpegXrPrediction>.Shared.Rent(_header.MbWidth);
             _predictionAbove[c] = ArrayPool<JpegXrPrediction>.Shared.Rent(_header.MbWidth);
             _prediction[c].AsSpan().Clear();
@@ -169,13 +177,13 @@ internal sealed partial class JpegXrPlane
     {
         for (int c = 0; c < Channels; c++)
         {
-            if (Current[c] is { } current)
+            if (_ownsRows && Current[c] is { } current)
             {
                 ArrayPool<int>.Shared.Return(current);
                 Current[c] = null!;
             }
 
-            if (Previous[c] is { } previous)
+            if (_ownsRows && Previous[c] is { } previous)
             {
                 ArrayPool<int>.Shared.Return(previous);
                 Previous[c] = null!;
@@ -205,6 +213,27 @@ internal sealed partial class JpegXrPlane
             Current[c].AsSpan(0, RowLength(c)).Clear();
         }
     }
+
+    /// <summary>Lends the plane the rows it works on: coefficients of a macroblock row and, for the transform, of the one above.</summary>
+    public void Bind(int[][] current, int[][]? previous)
+    {
+        Current = current;
+        Previous = previous ?? Previous;
+    }
+
+    /// <summary>Clears the current row's macroblocks from <paramref name="first"/> up to <paramref name="end"/>, and the margin beside an edge.</summary>
+    public void Clear(int first, int end)
+    {
+        int from = first == 0 ? 0 : first + 1;
+        int to = end == _header.MbWidth ? end + 2 : end + 1;
+        for (int c = 0; c < Channels; c++)
+        {
+            Current[c].AsSpan(from * BlockSize(c), (to - from) * BlockSize(c)).Clear();
+        }
+    }
+
+    /// <summary>Makes the predictions of the current row those of the row above, as <see cref="AdvanceRow"/> does.</summary>
+    public void AdvancePrediction() => (_prediction, _predictionAbove) = (_predictionAbove, _prediction);
 
     /// <summary>Resets a tile column's adaptive state at the start of a tile.</summary>
     public void StartTile(int column, int trimFlexbits)

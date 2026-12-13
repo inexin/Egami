@@ -35,6 +35,38 @@ public class JpegXrCorpusTests
     }
 
     [Fact]
+    public void SeveralThreadsDecodeAsOne()
+    {
+        string root = Root("matrix");
+        List<string> failures = [];
+        EgamiContext one = EgamiContext.Default with { MaxParallelism = 1 };
+        EgamiContext several = EgamiContext.Default with { MaxParallelism = 4 };
+        foreach (string file in Directory.GetFiles(Path.Combine(root, "jxr"), "*.jxr").Order())
+        {
+            byte[] data = File.ReadAllBytes(file);
+            try
+            {
+                using Raster<Rgba16> expected = Raster.Load<Rgba16>(data, one);
+                using Raster<Rgba16> actual = Raster.Load<Rgba16>(data, several, new JpegXrReaderOptions { ForcePipeline = true });
+                for (int y = 0; y < expected.Height; y++)
+                {
+                    if (!expected.Row(y).SequenceEqual(actual.Row(y)))
+                    {
+                        failures.Add($"{Path.GetFileName(file)}: row {y}");
+                        break;
+                    }
+                }
+            }
+            catch (NotSupportedException)
+            {
+                // Forms only SampleImage.Load reads.
+            }
+        }
+
+        Assert.True(failures.Count == 0, $"{failures.Count} files differ:\n{string.Join('\n', failures.Take(40))}");
+    }
+
+    [Fact]
     public void InterleavedChannelAlphaMatchesPlanar()
     {
         string root = Path.Combine(Root("t834"), "jxr");

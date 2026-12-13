@@ -134,6 +134,60 @@ public class JpegXrDecodeTests
         }
     }
 
+    // Threads change nothing: whole, partial and damaged files give the pixels, or the error, that one thread gives. The files
+    // are small, so the pipeline is forced on them.
+    [Theory]
+    [MemberData(nameof(Decodable))]
+    public void SeveralThreadsDecodeAsOne(string name)
+    {
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        Random random = new(data.Length + 2);
+        for (int i = 0; i < 60; i++)
+        {
+            byte[] file = data;
+            if (i >= 12)
+            {
+                file = i % 3 == 0 ? data[..random.Next(data.Length / 2, data.Length)] : [.. data];
+                for (int j = i % 3 == 0 ? 0 : random.Next(1, 4); j > 0; j--)
+                {
+                    file[random.Next(file.Length / 4, file.Length)] ^= (byte)(1 << random.Next(8));
+                }
+            }
+
+            JpegXrReaderOptions options = new()
+            {
+                Bands = i % 4 == 3 ? (JpegXrBands)random.Next(4) : JpegXrBands.All,
+                Region = i % 4 == 1 ? new Rect(random.Next(info.Width), random.Next(info.Height), random.Next(1, info.Width + 1), random.Next(1, info.Height + 1)) : null,
+                MinimumSize = i % 4 == 2 ? new Size(Math.Max(1, info.Width / 4), Math.Max(1, info.Height / 4)) : null,
+                Recovery = i % 2 == 0 ? RecoveryMode.Lenient : RecoveryMode.Strict,
+            };
+
+            Assert.Equal(Decode(file, 1, options), Decode(file, 2 + (i % 4), options with { ForcePipeline = true }));
+        }
+    }
+
+    // The decode as text: the pixels and warnings, or the error.
+    private static string Decode(byte[] data, int threads, JpegXrReaderOptions options)
+    {
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = threads };
+        try
+        {
+            using Raster<Rgba16> pixels = Raster.Load<Rgba16>(data, context, options);
+            StringBuilder text = new($"{pixels.Width}x{pixels.Height} {string.Join(',', pixels.Metadata.Warnings.Select(w => w.Id))} ");
+            for (int y = 0; y < pixels.Height; y++)
+            {
+                text.Append(Convert.ToBase64String(MemoryMarshal.AsBytes(pixels.Row(y))));
+            }
+
+            return text.ToString();
+        }
+        catch (Exception e) when (e is EgamiException or ArgumentOutOfRangeException)
+        {
+            return e.GetType().Name + ": " + e.Message;
+        }
+    }
+
     // The options a partial reference's name stands for.
     private static JpegXrReaderOptions Options(string variant, int width, int height)
     {
