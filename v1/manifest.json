@@ -10605,6 +10605,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrComponents.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrComponents.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrComponents",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrComponents.yml\" sourcestartlinenumber=\"1\">What a JPEG XR image's pixels are made from.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrDetails.yml",
       "output": {
         ".html": {
@@ -10629,7 +10643,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.JpegXr.JpegXrFormat",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrFormat.yml\" sourcestartlinenumber=\"1\">The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in <xref href=\"Egami.EgamiContext.Default\" data-throw-if-not-resolved=\"false\"></xref>: JXR, WDP and HDP\nfiles.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrFormat.yml\" sourcestartlinenumber=\"1\">The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in <xref href=\"Egami.EgamiContext.Default\" data-throw-if-not-resolved=\"false\"></xref>: JXR, WDP and HDP\nfiles, HD Photo 1.0 streams among them, and JPX files holding JPEG XR (ITU-T T.834).</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -10644,6 +10658,20 @@
       "IsMRef": true,
       "Title": "Egami.Formats.JpegXr.JpegXrInternalColor",
       "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrInternalColor.yml\" sourcestartlinenumber=\"1\">How a JPEG XR image plane's samples are coded (T.832's INTERNAL_CLR_FMT).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.JpegXr.JpegXrReaderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.JpegXr.JpegXrReaderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.JpegXr.JpegXrReaderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.JpegXr.JpegXrReaderOptions.yml\" sourcestartlinenumber=\"1\">Options for reading JPEG XR.</p>\n"
     },
     {
       "type": "ManagedReference",

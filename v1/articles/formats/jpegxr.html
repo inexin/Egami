@@ -90,14 +90,15 @@
 <p>Egami reads JPEG XR (ITU-T T.832, also called HD Photo), written from the 2019 edition of T.832 and Microsoft's jxrlib.
 <code>JpegXrFormat.Info</code> is registered in <code>EgamiContext.Default</code>; JPEG XR is never written. The pixels are the ones jxrlib's
 <code>JxrDecApp</code> decodes, byte for byte.</p>
-<p>This is a first stage: 8 and 16-bit gray, RGB and RGBA images in spatial order. The rest is refused by name, as below.</p>
+<p>Every pixel format of T.832 is read, in spatial and frequency order, as is HD Photo 1.0 from before the standard. Tile
+threads and SIMD come later.</p>
 <h2 id="reading-files">Reading files</h2>
-<p>JXR, WDP and HDP files are recognized by their TIFF-like header, so <code>Raster.Load</code>, <code>Raster.Probe</code> and <code>RasterDecoder</code> read them
-with no setup. <code>Probe</code> reads the headers only and reports the images Egami cannot decode yet too.</p>
+<p>JXR, WDP and HDP files are recognized by their TIFF-like header, and JPX files that hold JPEG XR (ITU-T T.834) by their
+<code>jxrc</code> brand, so <code>Raster.Load</code>, <code>Raster.Probe</code> and <code>RasterDecoder</code> read them with no setup. <code>Probe</code> reads the headers only.</p>
 <pre><code class="lang-csharp">// JXR, WDP and HDP files are detected like any other format.
 using Raster photo = Raster.Load(&quot;photo.jxr&quot;);
 
-// Probe reads the headers only, and tells the pixel format also of the images Egami cannot decode yet.
+// Probe reads the headers only.
 RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
 </code></pre><h2 id="what-it-loads-as">What it loads as</h2>
 <table>
@@ -109,7 +110,7 @@ RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
 </thead>
 <tbody>
 <tr>
-<td>8bppGray</td>
+<td>BlackWhite, 8bppGray</td>
 <td><code>Gray8</code></td>
 </tr>
 <tr>
@@ -117,7 +118,19 @@ RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
 <td><code>Gray16</code></td>
 </tr>
 <tr>
-<td>24bppBGR, 24bppRGB, 32bppBGR</td>
+<td>16bppGrayFixedPoint, 16bppGrayHalf, 32bppGrayFixedPoint, 32bppGrayFloat</td>
+<td><code>GrayF32</code></td>
+</tr>
+<tr>
+<td>16bppBGR555, 16bppBGR565</td>
+<td><code>Bgr555</code>, <code>Bgr565</code></td>
+</tr>
+<tr>
+<td>32bppRGB101010</td>
+<td><code>Rgb10A2</code></td>
+</tr>
+<tr>
+<td>24bppBGR, 24bppRGB, 32bppBGR, 32bppRGB</td>
 <td><code>Rgb8</code></td>
 </tr>
 <tr>
@@ -132,11 +145,52 @@ RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
 <td>64bppRGBA, 64bppPRGBA</td>
 <td><code>Rgba16</code></td>
 </tr>
+<tr>
+<td>48bppRGBHalf, 64bppRGBHalf, 64bppRGBAHalf</td>
+<td><code>RgbaF16</code></td>
+</tr>
+<tr>
+<td>RGB fixed point, RGB float, 32bppRGBE</td>
+<td><code>RgbF32</code></td>
+</tr>
+<tr>
+<td>RGBA fixed point, RGBA float</td>
+<td><code>RgbaF32</code></td>
+</tr>
+<tr>
+<td>CMYK and CMYKDIRECT, 8 and 16-bit</td>
+<td><code>Cmyk8</code>, <code>Cmyk16</code></td>
+</tr>
+<tr>
+<td>3 channels</td>
+<td><code>Rgb8</code> or <code>Rgb16</code>; <code>Rgba8</code> or <code>Rgba16</code> with alpha</td>
+</tr>
+<tr>
+<td>4 to 8 channels</td>
+<td><code>Cmyk8</code> or <code>Cmyk16</code>, from the first four</td>
+</tr>
+<tr>
+<td>YCC 4:2:0, 4:2:2 and 4:4:4</td>
+<td><code>Rgb8</code>, <code>Rgba8</code>, <code>Rgb16</code>, <code>Rgba16</code>, <code>RgbF32</code> or <code>RgbaF32</code>, by depth</td>
+</tr>
 </tbody>
 </table>
+<p>Fixed point, half, float and RGBE images are scRGB: linear light with sRGB's primaries, and values that may go beyond 0 and 1.
+Their <code>RasterMetadata.ColorSpace</code> is <code>ColorSpaceHint.Linear</code>.</p>
 <p>Premultiplied alpha loads straight. Alpha is read whether it is interleaved in the image's codestream or in a codestream of its
-own. The file's ICC profile goes to <code>RasterMetadata.IccProfile</code> and the pixels stay as stored; EXIF, GPS, XMP, IPTC and the
-resolution are read, and the container's rotation is reported as the orientation (apply it with <code>ApplyOrientation</code>).</p>
+own. CMYK and n-channel images drop their alpha, which no CMYK pixel holds. YCC images are converted to RGB with the BT.601
+matrix at full range.</p>
+<h3 id="stored-channels">Stored channels</h3>
+<p><code>JpegXrReaderOptions.Components</code> set to <code>JpegXrComponents.Raw</code> returns the channels as the file stores them: Y, Cb and Cr of a
+YCC image as R, G and B, premultiplied color still premultiplied, and four channels as <code>Cmyk8</code> or <code>Cmyk16</code>. An image of more
+channels than a pixel holds, such as CMYK with alpha, and integer images in general load with <code>SampleImage.Load</code>, every
+channel with its own precision. Floating point, RGBE and 32-bit fixed point images have no integer samples.</p>
+<pre><code class="lang-csharp">// Color (the default) makes gray, RGB or CMYK pixels; Raw returns the channels as the file stores them.
+using Raster stored = Raster.Load(&quot;photo.jxr&quot;, options: new JpegXrReaderOptions { Components = JpegXrComponents.Raw });
+</code></pre><h2 id="metadata-and-damaged-files">Metadata and damaged files</h2>
+<p>The file's ICC profile goes to <code>RasterMetadata.IccProfile</code> and the pixels stay as stored; EXIF, GPS, XMP, IPTC and the
+resolution are read, and the container's rotation is reported as the orientation (apply it with <code>ApplyOrientation</code>). Of a JPX
+file, the ICC profile, XMP and resolution are read.</p>
 <p>A codestream that ends early fails a strict read; a lenient one keeps the macroblocks decoded and adds the <code>JpegXr.Truncated</code>
 warning.</p>
 <h2 id="what-is-decoded">What is decoded</h2>
@@ -150,23 +204,19 @@ warning.</p>
 <tbody>
 <tr>
 <td>Container</td>
-<td>T.832 Annex A: pixel format, image and alpha codestreams, rotation, resolution and metadata</td>
+<td>T.832 Annex A, and JPX files (T.834): pixel format, image and alpha codestreams, rotation, resolution and metadata</td>
 </tr>
 <tr>
 <td>Codestream</td>
-<td>Spatial order; every band set; flexbits and trimmed flexbits; tiles with or without an index table; windowing; quantizers per image, tile and macroblock</td>
+<td>Spatial and frequency order; every band set; flexbits and trimmed flexbits; tiles with or without an index table; windowing; quantizers per image, tile and macroblock</td>
 </tr>
 <tr>
 <td>Transform</td>
-<td>All three overlap modes, soft and hard tile boundaries</td>
+<td>All three overlap modes, soft and hard tile boundaries; HD Photo 1.0's filters</td>
 </tr>
 <tr>
 <td>Color</td>
-<td>Gray, YUV 4:4:4, 4:2:2 and 4:2:0</td>
-</tr>
-<tr>
-<td>Refused</td>
-<td>Frequency order, 1-bit, 16 and 30-bit packed RGB, fixed point, floating point and RGBE, CMYK, n-channel and YCC pixel formats, and HD Photo codestreams from before T.832 throw <code>UnsupportedFormatException</code></td>
+<td>Every output color format and bit depth of T.832</td>
 </tr>
 </tbody>
 </table>

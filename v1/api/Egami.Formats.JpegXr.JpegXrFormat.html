@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class JpegXrFormat | Egami ">
       
-      <meta name="description" content="The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in : JXR, WDP and HDP files.">
+      <meta name="description" content="The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in : JXR, WDP and HDP files, HD Photo 1.0 streams among them, and JPX files holding JPEG XR (ITU-T T.834).">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -98,7 +98,7 @@ Class JpegXrFormat  <a class="header-action link-secondary" title="View source" 
   </div>
 
   <div class="markdown summary"><p>The JPEG XR format (ITU-T T.832, HD Photo), read only, registered in <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>: JXR, WDP and HDP
-files.</p>
+files, HD Photo 1.0 streams among them, and JPX files holding JPEG XR (ITU-T T.834).</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -151,7 +151,7 @@ files.</p>
   <pre><code class="lang-csharp">// JXR, WDP and HDP files are detected like any other format.
 using Raster photo = Raster.Load("photo.jxr");
 
-// Probe reads the headers only, and tells the pixel format also of the images Egami cannot decode yet.
+// Probe reads the headers only.
 RasterInfo info = Raster.Probe("photo.jxr");</code></pre>
 
 

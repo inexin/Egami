@@ -65365,6 +65365,24 @@ references:
   commentId: F:Egami.Formats.JpegXr.JpegXrBands.NoHighpass
   fullName: Egami.Formats.JpegXr.JpegXrBands.NoHighpass
   nameWithType: JpegXrBands.NoHighpass
+- uid: Egami.Formats.JpegXr.JpegXrComponents
+  name: JpegXrComponents
+  href: api/Egami.Formats.JpegXr.JpegXrComponents.html
+  commentId: T:Egami.Formats.JpegXr.JpegXrComponents
+  fullName: Egami.Formats.JpegXr.JpegXrComponents
+  nameWithType: JpegXrComponents
+- uid: Egami.Formats.JpegXr.JpegXrComponents.Color
+  name: Color
+  href: api/Egami.Formats.JpegXr.JpegXrComponents.html#Egami_Formats_JpegXr_JpegXrComponents_Color
+  commentId: F:Egami.Formats.JpegXr.JpegXrComponents.Color
+  fullName: Egami.Formats.JpegXr.JpegXrComponents.Color
+  nameWithType: JpegXrComponents.Color
+- uid: Egami.Formats.JpegXr.JpegXrComponents.Raw
+  name: Raw
+  href: api/Egami.Formats.JpegXr.JpegXrComponents.html#Egami_Formats_JpegXr_JpegXrComponents_Raw
+  commentId: F:Egami.Formats.JpegXr.JpegXrComponents.Raw
+  fullName: Egami.Formats.JpegXr.JpegXrComponents.Raw
+  nameWithType: JpegXrComponents.Raw
 - uid: Egami.Formats.JpegXr.JpegXrDetails
   name: JpegXrDetails
   href: api/Egami.Formats.JpegXr.JpegXrDetails.html
@@ -65601,6 +65619,25 @@ references:
   commentId: F:Egami.Formats.JpegXr.JpegXrInternalColor.YuvK
   fullName: Egami.Formats.JpegXr.JpegXrInternalColor.YuvK
   nameWithType: JpegXrInternalColor.YuvK
+- uid: Egami.Formats.JpegXr.JpegXrReaderOptions
+  name: JpegXrReaderOptions
+  href: api/Egami.Formats.JpegXr.JpegXrReaderOptions.html
+  commentId: T:Egami.Formats.JpegXr.JpegXrReaderOptions
+  fullName: Egami.Formats.JpegXr.JpegXrReaderOptions
+  nameWithType: JpegXrReaderOptions
+- uid: Egami.Formats.JpegXr.JpegXrReaderOptions.Components
+  name: Components
+  href: api/Egami.Formats.JpegXr.JpegXrReaderOptions.html#Egami_Formats_JpegXr_JpegXrReaderOptions_Components
+  commentId: P:Egami.Formats.JpegXr.JpegXrReaderOptions.Components
+  fullName: Egami.Formats.JpegXr.JpegXrReaderOptions.Components
+  nameWithType: JpegXrReaderOptions.Components
+- uid: Egami.Formats.JpegXr.JpegXrReaderOptions.Components*
+  name: Components
+  href: api/Egami.Formats.JpegXr.JpegXrReaderOptions.html#Egami_Formats_JpegXr_JpegXrReaderOptions_Components_
+  commentId: Overload:Egami.Formats.JpegXr.JpegXrReaderOptions.Components
+  isSpec: "True"
+  fullName: Egami.Formats.JpegXr.JpegXrReaderOptions.Components
+  nameWithType: JpegXrReaderOptions.Components
 - uid: Egami.Formats.Jxl
   name: Egami.Formats.Jxl
   href: api/Egami.Formats.Jxl.html
