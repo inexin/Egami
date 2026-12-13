@@ -466,8 +466,8 @@ internal sealed class TiffRewrite : RangeRewrite
         return start;
     }
 
-    // How far the bytes from the start are free: dead, or the zero padding between what is dead.
-    private long FreeEnd(long start, Ranges dead)
+    // How far the bytes from the start are free: dead, or the padding between what is dead.
+    private static long FreeEnd(long start, Ranges dead)
     {
         long end = start;
         foreach ((long from, long to) in dead.Items)
@@ -488,23 +488,8 @@ internal sealed class TiffRewrite : RangeRewrite
         return end;
     }
 
-    private bool IsPadding(long from, long to)
-    {
-        if (to - from > 3)
-        {
-            return false;
-        }
-
-        for (long at = from; at < to; at++)
-        {
-            if (ByteAt(at) != 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    // Too few bytes to hold a value or an IFD: what writers leave to start the next one on a word boundary, not always zero.
+    private static bool IsPadding(long from, long to) => to - from <= 3;
 
     // Moves the value or IFD that starts where the free bytes end; false when nothing there may move.
     private bool MoveAway(IfdEdit edit, long free, int depth)

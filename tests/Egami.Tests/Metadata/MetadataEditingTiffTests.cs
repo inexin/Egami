@@ -214,6 +214,10 @@ public class MetadataEditingTiffTests
         int pixels = subAt + 2 + 12 + 4;
         byte[] file = new byte[pixels + 4];
         "II"u8.CopyTo(file);
+
+        // Some cameras leave junk, not zeros, between IFD0 and what follows it.
+        file[ExifAt - 2] = 0xFF;
+        file[ExifAt - 1] = 0xDF;
         BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(2), 42);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), 8);
         Table(file, 8,
