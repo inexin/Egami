@@ -32,6 +32,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "jpeg2000": "tests/images/fuzz/jpeg2000-seeds/*", "jpeg2000codec": "tests/images/fuzz/jpeg2000codec-seeds/*",
          # HTJ2K (DICOM Build Plan task 23): the jpeg2000 target with the HT corpus as seeds.
          "htj2k": "tests/images/htj2k/*",
+         "jpegxr": "tests/images/jpegxr/*",
          "font": "tests/images/fuzz/font-seeds/*", "hinting": "tests/images/fuzz/hinting-seeds/*", "cff": "tests/images/fuzz/cff-seeds/*", "fontdata": "tests/images/fuzz/fontdata-seeds/*", "subset": "tests/images/fuzz/font-seeds/* tests/images/fuzz/gvar-seeds/* tests/fonts/harfbuzz/in-house/fonts/NotoSans-VF.abc.ttf tests/images/fuzz/cff2-seeds/* tests/fonts/derived/SourceSerif4-VF-subset.otf tests/fonts/harfbuzz/in-house/fonts/d23d76ea0909c14972796937ba072b5a40c1e257.ttf",
          "svgpath": "tests/images/fuzz/svgpath-seeds/*",
          "woff2": "tests/images/fuzz/woff2-seeds/*", "eot": "tests/images/fuzz/eot-seeds/*", "webfont-write": "tests/images/fuzz/woff2-seeds/* tests/images/fuzz/font-seeds/noto.ttf tests/images/fuzz/font-seeds/kern.ttf tests/images/fuzz/font-seeds/cjk.otf", "gvar": "tests/images/fuzz/gvar-seeds/*", "cff2": "tests/images/fuzz/cff2-seeds/*", "tfm": "tests/images/fuzz/tfm-seeds/*", "dvi": "tests/images/fuzz/dvi-seeds/*", "vf": "tests/images/fuzz/vf-seeds/*", "pk": "tests/images/fuzz/pk-seeds/*", "gf": "tests/images/fuzz/gf-seeds/*",

@@ -63,6 +63,7 @@ Targets:
 | `xz` | xz streams (TIFF LZMA): decoded into a large output and into one of exactly the size written, which must give the same bytes; only an `EgamiException` may escape | `tests/images/xz/*.xz` |
 | `xz-write` | A byte picking the preset (low four bits) and the delta distance (high four bits), then data for the xz encoder: the stream must decode back to the data exactly | `tests/images/fuzz/zstd-write-seeds/*` |
 | `deflate-write` | A byte picking the level (0-12, or 13 for the run-length parser) and the framing, then data for the Deflate encoder: the output must fit `GetMaxCompressedLength` and decode back to the data exactly through .NET's decoder | `tests/images/fuzz/zstd-write-seeds/*` |
+| `jpegxr` | JXR, HD Photo and JPX files: loaded strictly and leniently and probed, then on several threads (which must match one), a region (which must match the whole), a reduced size, bands left out, the stored channels or `SampleImage.Load` | `tests/images/jpegxr/*` |
 
 ## Running locally (Linux or WSL)
 
