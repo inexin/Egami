@@ -1,7 +1,7 @@
 # Editing metadata without re-encoding
 
-`Raster.EditMetadata` changes what a JPEG, PNG, APNG, WebP or GIF file says about itself and copies its pixels byte for byte,
-so nothing is lost to another round of compression. `Raster.ReadMetadata` reads that information, in any format Egami loads, without decoding a pixel. Both
+`Raster.EditMetadata` changes what a JPEG, PNG, APNG, WebP, GIF, TIFF, DNG or Photoshop (PSD, PSB) file says about itself
+and copies its pixels byte for byte, so nothing is lost to another round of compression. `Raster.ReadMetadata` reads that information, in any format Egami loads, without decoding a pixel. Both
 use the same [`RasterMetadata`](metadata.md) as `Raster.Load`.
 
 ## Reading
@@ -60,14 +60,14 @@ Passing a `RasterMetadata` instead of a callback makes the selected blocks say w
 
 ## What each format holds
 
-| Block | JPEG | PNG, APNG | WebP | GIF |
-| --- | --- | --- | --- | --- |
-| EXIF | yes | yes | yes | no |
-| XMP | yes | yes | yes | yes |
-| IPTC | yes | as ImageMagick stores it | no | no |
-| ICC profile | yes | yes | yes | yes |
-| Text | comments | any key | no | comments |
-| Resolution | yes | yes | in EXIF | no |
+| Block | JPEG | PNG, APNG | WebP | GIF | TIFF, DNG | PSD, PSB |
+| --- | --- | --- | --- | --- | --- | --- |
+| EXIF | yes | yes | yes | no | yes | yes |
+| XMP | yes | yes | yes | yes | yes | yes |
+| IPTC | yes | as ImageMagick stores it | no | no | yes | yes |
+| ICC profile | yes | yes | yes | yes | yes | yes |
+| Text | comments | any key | no | comments | no | no |
+| Resolution | yes | yes | in EXIF | no | yes | yes |
 
 A block the format has no place for is left out and reported, for example as `Metadata.ExifNotStored` when `SetCopyright`
 edits a GIF, which keeps the XMP copy.
@@ -89,6 +89,27 @@ edits a GIF, which keeps the XMP copy.
 - A simple WebP file that gains metadata gets the extended header (VP8X).
 - A GIF87a file that gains an extension becomes GIF89a.
 - A stream that cannot seek is read into memory first; JPEG needs no seeking.
+
+## TIFF and DNG
+
+- Nothing moves. The changed image directory (IFD) and its new values go at the end of the file, and what the old ones held is
+  zeroed unless something else in the file points at it. Strips, tiles, SubIFDs and maker notes keep their offsets.
+- Editing a file again reuses the zeroed end of it, so the file does not grow with each edit. Zeros left in the middle stay;
+  saving the raster again removes them.
+- The page `Load` reads is edited: the first full-resolution page. Other pages keep their own metadata.
+- IPTC goes in its own tag, and in the Photoshop block too when the file holds it there.
+- Orientation and resolution say how the pixels are shown: removing the EXIF block leaves them.
+- A DNG keeps IFD0 near the start of the file, where readers look for it, by moving what follows it (values and sub-IFDs)
+  instead. Its raw image data, previews, maker note and private data stay where they are. Other camera RAW files are refused.
+- A Cloud Optimized GeoTIFF is a plain TIFF after an edit (`Metadata.CloudOptimizedLayoutLost`); write it again to get the
+  layout back.
+- A classic TIFF stops at 4 GB; an edit that would pass it is refused with `InvalidOperationException`.
+
+## PSD and PSB
+
+- Only the image resources are rewritten. The header, color mode data, layers and image data are copied byte for byte.
+- A Lab file, or a CMYK file with transparency, is read into another color model, and its own ICC profile is kept as it is
+  (`Metadata.IccNotStored`).
 
 ## What to watch for
 
