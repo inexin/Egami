@@ -104,6 +104,13 @@ public class Type1FontTests
         Assert.Equal(s_square, Outline(Typeface.FromMemory(builder.ToPfb()), "C"));
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("01234")]
+    [InlineData("0123456789abcde")]
+    public void AnOddHexDigitAtTheEndIsNotAByte(string digits) =>
+        Assert.Throws<CorruptDataException>(() => Type1Font.Load(System.Text.Encoding.ASCII.GetBytes("%!PS-AdobeFont-1.0\ncurrentfile eexec\n" + digits)));
+
     // The example's ciphertext: the letter C encrypted with four zero bytes before it.
     // type1: 6.6, 7.1, 7.3
     [Fact]

@@ -268,7 +268,8 @@ public sealed class Type1Font
     {
         if (cipher.Length >= 4 && !cipher[..4].ContainsAnyExcept(s_hexDigits))
         {
-            var bytes = new byte[cipher.Length / 2];
+            // An odd digit at the end has its place too; it is not given back.
+            var bytes = new byte[(cipher.Length + 1) / 2];
             int digits = 0;
             foreach (byte c in cipher)
             {
