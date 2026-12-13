@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+intstyle solid; BEGAPS 'l1' 'layer' STLIST; APSATTR 'layername' "14 1 'Wiring'"; BEGAPSBODY; BEGAPS 'p' 'grobject' STLIST; APSATTR 'name' "14 1 'Pump'"; APSATTR 'linkuri' "14 3 'a.cgm#id(p)' 'Pump' '_blank'"; APSATTR 'region' "11 1 1 16 4 20 20 60 80"; APSATTR 'viewcontext' "16 4 0 0 100 100"; APSATTR 'visibility' "14 1 'off'"; APSATTR 'interactivity' "14 1 'on'"; BEGAPSBODY; rect 20 20 60 80; ENDAPS; BEGAPS 'q' 'para' APS; APSATTR 'content' "14 1 'See'"; BEGAPSBODY; BEGAPS 's' 'subpara' STLIST; BEGAPSBODY; restrtext 40 20 20 100 final 'sub'; ENDAPS; ENDAPS; ENDAPS;
+ENDPIC;
+ENDMF;

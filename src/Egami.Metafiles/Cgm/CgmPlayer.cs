@@ -22,7 +22,6 @@ internal sealed partial class CgmPlayer
     private readonly HashSet<(string, int, string)> _warned = [];
     private readonly Dictionary<int, RgbaF32> _colours = [];
     private readonly CgmColourSpace _space = new();
-    private readonly Stack<CgmAttributes?> _structures = new();
     private readonly Dictionary<int, CgmAttributes> _saved = [];
     private CgmAttributes _a = new();
     private CgmReader _reader;
@@ -30,6 +29,7 @@ internal sealed partial class CgmPlayer
     private bool _inBody;
     private bool _bodyStarted;
     private readonly EgamiContext? _context;
+    private readonly bool _drawing;
 
     private CgmPlayer(ReadOnlyMemory<byte> data, MetafileReport report, Canvas? canvas, MetafileRenderOptions? options, EgamiContext? context)
     {
@@ -37,6 +37,7 @@ internal sealed partial class CgmPlayer
         _data = data;
         _report = report;
         _canvas = canvas;
+        _drawing = canvas is not null;
         _options = options;
         _reader = CgmReader.Create(data);
     }
@@ -49,9 +50,9 @@ internal sealed partial class CgmPlayer
     /// </summary>
     public static CgmPlayer Play(
         ReadOnlyMemory<byte> data, int start, MetafileReport report, Canvas? canvas = null, MetafileRenderOptions? options = null,
-        EgamiContext? context = null)
+        EgamiContext? context = null, IReadOnlyDictionary<string, bool>? visibility = null)
     {
-        CgmPlayer player = new(data, report, canvas, options, context);
+        CgmPlayer player = new(data, report, canvas, options, context) { _visibility = visibility };
         player.Run(start);
         return player;
     }
@@ -60,7 +61,9 @@ internal sealed partial class CgmPlayer
     {
         CgmReader reader = _reader;
 
-        // The metafile descriptor, up to the first picture.
+        // The metafile descriptor, up to the first picture: nothing there draws, so it has no canvas.
+        Canvas? surface = _canvas;
+        _canvas = null;
         while (reader.Position < start && reader.MoveNext())
         {
             if (reader.Element.Code == 3)
@@ -70,6 +73,12 @@ internal sealed partial class CgmPlayer
 
             Step();
         }
+
+        // A group the descriptor leaves open ends here, not in the picture.
+        EndSegment();
+        EndGroups();
+        EndStructures();
+        _canvas = surface;
 
         reader.Seek(start);
         int saved = _canvas?.Save() ?? 0;
@@ -90,6 +99,7 @@ internal sealed partial class CgmPlayer
             EndSegment();
             EndGroups();
             FlushText();
+            EndStructures();
             BeginBody();
             DrawDeferred();
         }
@@ -162,6 +172,9 @@ internal sealed partial class CgmPlayer
                 break;
             case 8:
                 SegmentElement(element);
+                break;
+            case 9 when element.Id == 1:
+                StructureAttribute();
                 break;
             default:
                 NotDrawn(element);
@@ -300,23 +313,12 @@ internal sealed partial class CgmPlayer
                 EndTileArray();
                 break;
             case 21: // BEGIN APPLICATION STRUCTURE
-                {
-                    _reader.ReadString();
-                    _reader.ReadString();
-                    bool restore = _reader.HasMore && _reader.ReadEnum(["STLIST", "APS"]) == 1;
-                    _structures.Push(restore ? _a with { } : null);
-                    break;
-                }
-
-            case 22:
+                BeginStructure();
+                break;
+            case 22: // BEGIN APPLICATION STRUCTURE BODY: the attributes are over
                 break;
             case 23: // END APPLICATION STRUCTURE
-                if (_structures.TryPop(out CgmAttributes? before) && before is not null)
-                {
-                    _a = before;
-                    ClipChanged();
-                }
-
+                EndStructure();
                 break;
             default:
                 Unknown(element);

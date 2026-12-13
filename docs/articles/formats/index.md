@@ -3,7 +3,7 @@
 Egami reads and writes PNG, APNG, JPEG, GIF, WebP, BMP, TGA, QOI and the Netpbm formats (PBM, PGM, PPM, PAM and the PFM float
 map), TIFF, Radiance .hdr, OpenEXR, JPEG XL, AVIF, and Windows icons and cursors, and reads JBIG2, raw CCITT fax data, JPEG
 2000, Windows animated cursors (ANI), Photoshop's PSD and PSB, layers included, and EPS files by their previews or Photoshop's own image. HEIC phone photos load and save through the
-separate, opt-in Egami.Heic package; core Egami detects and probes them. SVG and Windows metafiles (WMF, EMF) load through the separate
+separate, opt-in Egami.Heic package; core Egami detects and probes them. SVG and metafiles (WMF, EMF, CGM) load through the separate
 [Egami.Svg](../guides/svg.md) and [Egami.Metafiles](../guides/metafiles.md) packages, and PCX, SGI, Sun raster, XBM, XPM, WBMP
 Farbfeld, JPEG-LS, DDS and KTX textures, DPX and Cineon film frames, FITS, DjVu, camera RAW (DNG and the camera makers' formats, with DNG written) and, as a preview, DICOM images and datasets through
 [Egami.Formats.Extended](extended.md). The Package column says which package holds each format. Every reader checks sizes against the

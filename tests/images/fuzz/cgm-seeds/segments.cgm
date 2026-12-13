@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+intstyle solid; begseg 1; fillcolr 0 0 255; rect 0 0 20 20; endseg; cliprect 10 10 190 190; clip on; copyseg 1 1 0 0 1 100 100 yes; begseg 2; segdisppri 2 3; circle (50,50) 10; endseg;
+ENDPIC;
+ENDMF;

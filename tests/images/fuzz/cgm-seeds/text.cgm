@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+charheight 12; textcolr 0 0 0; text 20 150 notfinal 'Ega'; apndtext final 'mi'; BEGCOMPOTEXTPATH; line 20 20 180 100; ENDCOMPOTEXTPATH; gentextpathmode axis; text 0 0 final 'path'; symbol 4 10 10;
+ENDPIC;
+ENDMF;

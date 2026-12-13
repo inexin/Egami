@@ -5,14 +5,15 @@ Every element of ISO/IEC 8632-1:1999 (Computer Graphics Metafile, functional spe
 clear text encoding is ISO/IEC 8632-4. Status: not started, partial or done. A row is done when both encodings read the
 element and a test covers it. "reported": the element is left out and named in a warning. Partial rows are read but
 not fully acted on. Partial for now: text on a compound text path runs right or left only, without its background or
-score lines; the symbols of a symbol library are not in the file, so POLYSYMBOL only warns; LZW-coded tiles (compression 8,
-which WebCGM does not allow) are not decoded.
+score lines; the symbols of a symbol library are not in the file, so POLYSYMBOL only warns and the symbol attributes have
+nothing to act on; COLOUR CALIBRATION, FONT PROPERTIES, GLYPH MAPPING and GENERALIZED DRAWING PRIMITIVE are
+reported; LZW-coded tiles (compression 8, which WebCGM does not allow) are not decoded.
 
 ## Class 0: delimiter elements
 
 | Element | Class/Id | Binary | Clear text | Test | Status |
 | --- | --- | --- | --- | --- | --- |
-| no-op (binary encoding only) | 0/0 | yes | n/a |  | partial |
+| no-op (binary encoding only) | 0/0 | yes | n/a | CgmStructureTests | done |
 | BEGIN METAFILE | 0/1 | yes | yes | CgmTests, CgmStageBTests | done |
 | END METAFILE | 0/2 | yes | yes | CgmTests, CgmStageBTests | done |
 | BEGIN PICTURE | 0/3 | yes | yes | CgmTests, CgmStageBTests | done |
@@ -30,9 +31,9 @@ which WebCGM does not allow) are not decoded.
 | END COMPOUND TEXT PATH | 0/18 | yes | yes | CgmStageCTests | done |
 | BEGIN TILE ARRAY | 0/19 | yes | yes | CgmStageCTests | done |
 | END TILE ARRAY | 0/20 | yes | yes | CgmStageCTests | done |
-| BEGIN APPLICATION STRUCTURE | 0/21 | yes | yes |  | partial |
-| BEGIN APPLICATION STRUCTURE BODY | 0/22 | yes | yes |  | partial |
-| END APPLICATION STRUCTURE | 0/23 | yes | yes |  | partial |
+| BEGIN APPLICATION STRUCTURE | 0/21 | yes | yes | CgmStructureTests | done |
+| BEGIN APPLICATION STRUCTURE BODY | 0/22 | yes | yes | CgmStructureTests | done |
+| END APPLICATION STRUCTURE | 0/23 | yes | yes | CgmStructureTests | done |
 
 ## Class 1: metafile descriptor elements
 
@@ -57,11 +58,11 @@ which WebCGM does not allow) are not decoded.
 | MAXIMUM VDC EXTENT | 1/17 | yes | yes | CgmTests, CgmStageBTests | done |
 | SEGMENT PRIORITY EXTENT | 1/18 | yes | yes | CgmStageBTests | done |
 | COLOUR MODEL | 1/19 | yes | yes | CgmTests, CgmStageBTests | done |
-| COLOUR CALIBRATION | 1/20 | reported | reported |  | not started |
-| FONT PROPERTIES | 1/21 | reported | reported |  | not started |
-| GLYPH MAPPING | 1/22 | reported | reported |  | not started |
-| SYMBOL LIBRARY LIST | 1/23 | yes | yes |  | partial |
-| PICTURE DIRECTORY | 1/24 | yes | yes |  | partial |
+| COLOUR CALIBRATION | 1/20 | reported | reported | CgmStructureTests | partial |
+| FONT PROPERTIES | 1/21 | reported | reported | CgmStructureTests | partial |
+| GLYPH MAPPING | 1/22 | reported | reported | CgmStructureTests | partial |
+| SYMBOL LIBRARY LIST | 1/23 | yes | yes | CgmStructureTests | partial |
+| PICTURE DIRECTORY | 1/24 | yes | yes | CgmStructureTests | done |
 
 ## Class 2: picture descriptor elements
 
@@ -86,7 +87,7 @@ which WebCGM does not allow) are not decoded.
 | LINE AND EDGE TYPE DEFINITION | 2/17 | yes | yes | CgmStageBTests | done |
 | HATCH STYLE DEFINITION | 2/18 | yes | yes | CgmStageBTests | done |
 | GEOMETRIC PATTERN DEFINITION | 2/19 | yes | yes | CgmStageBTests | done |
-| APPLICATION STRUCTURE DIRECTORY | 2/20 | yes | yes |  | partial |
+| APPLICATION STRUCTURE DIRECTORY | 2/20 | yes | yes | CgmStructureTests | done |
 
 ## Class 3: control elements
 
@@ -122,7 +123,7 @@ which WebCGM does not allow) are not decoded.
 | POLYGON | 4/7 | yes | yes | CgmTests, CgmStageBTests | done |
 | POLYGON SET | 4/8 | yes | yes | CgmTests, CgmStageBTests | done |
 | CELL ARRAY | 4/9 | yes | yes | CgmStageCTests | done |
-| GENERALIZED DRAWING PRIMITIVE | 4/10 | reported | reported |  | not started |
+| GENERALIZED DRAWING PRIMITIVE | 4/10 | reported | reported | CgmStructureTests | partial |
 | RECTANGLE | 4/11 | yes | yes | CgmTests, CgmStageBTests | done |
 | CIRCLE | 4/12 | yes | yes | CgmTests, CgmStageBTests | done |
 | CIRCULAR ARC 3 POINT | 4/13 | yes | yes | CgmTests, CgmStageBTests | done |
@@ -194,10 +195,10 @@ which WebCGM does not allow) are not decoded.
 | EDGE JOIN | 5/45 | yes | yes | CgmStageBTests | done |
 | EDGE TYPE CONTINUATION | 5/46 | yes | yes | CgmStageBTests | done |
 | EDGE TYPE INITIAL OFFSET | 5/47 | yes | yes | CgmStageBTests | done |
-| SYMBOL LIBRARY INDEX | 5/48 | reported | reported |  | not started |
-| SYMBOL COLOUR | 5/49 | reported | reported |  | not started |
-| SYMBOL SIZE | 5/50 | reported | reported |  | not started |
-| SYMBOL ORIENTATION | 5/51 | reported | reported |  | not started |
+| SYMBOL LIBRARY INDEX | 5/48 | yes | yes | CgmStructureTests | partial |
+| SYMBOL COLOUR | 5/49 | yes | yes | CgmStructureTests | partial |
+| SYMBOL SIZE | 5/50 | yes | yes | CgmStructureTests | partial |
+| SYMBOL ORIENTATION | 5/51 | yes | yes | CgmStructureTests | partial |
 
 ## Class 6: escape element
 
@@ -220,12 +221,12 @@ which WebCGM does not allow) are not decoded.
 | INHERITANCE FILTER | 8/2 | yes | yes | CgmStageBTests | done |
 | CLIP INHERITANCE | 8/3 | yes | yes | CgmStageBTests | done |
 | SEGMENT TRANSFORMATION | 8/4 | yes | yes | CgmStageBTests | done |
-| SEGMENT HIGHLIGHTING | 8/5 | yes | yes |  | partial |
+| SEGMENT HIGHLIGHTING | 8/5 | yes | yes | CgmStructureTests | partial |
 | SEGMENT DISPLAY PRIORITY | 8/6 | yes | yes | CgmStageBTests | done |
-| SEGMENT PICK PRIORITY | 8/7 | yes | yes |  | partial |
+| SEGMENT PICK PRIORITY | 8/7 | yes | yes | CgmStructureTests | done |
 
 ## Class 9: application structure descriptor elements
 
 | Element | Class/Id | Binary | Clear text | Test | Status |
 | --- | --- | --- | --- | --- | --- |
-| APPLICATION STRUCTURE ATTRIBUTE | 9/1 | reported | reported |  | not started |
+| APPLICATION STRUCTURE ATTRIBUTE | 9/1 | yes | yes | CgmStructureTests | done |

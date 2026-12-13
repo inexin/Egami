@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+intstyle solid; fillcolr 255 0 0; linecolr 0 0 255; rect 10 10 60 60; circle (100,100) 30; ellipse (150,150) (190,150) (150,170); arc3pt 10 100 40 140 70 100; arcctrclose 150 50 30 0 0 30 30 pie; polygon 10 150 50 190 90 150; line 0 0 200 200; marker 20 180 40 180; text 20 120 final 'Egami'; polybezier 1 10 10 10 40 40 40 40 10; parabarc 100 190 20 20 180 20;
+ENDPIC;
+ENDMF;

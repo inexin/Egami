@@ -99,7 +99,7 @@ internal sealed partial class CgmPlayer
         FlushText();
         _open = segment;
         _matrix = segment.Transform;
-        if (segment.Priority > _minimumPriority)
+        if (segment.Priority > _minimumPriority && _veiled is null)
         {
             // Read now for what it leaves behind, drawn after the rest.
             _deferred.Add(segment);
