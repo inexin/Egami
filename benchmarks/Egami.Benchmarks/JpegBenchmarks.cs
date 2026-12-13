@@ -89,6 +89,11 @@ internal static class BenchFiles
         return Read("bench-jpeg", name, "tools/make-jpeg-bench-files.py");
     }
 
+    internal static byte[] JpegXr(string name)
+    {
+        return Read("jpegxr", name, "tools/make-jpegxr-bench-files.py");
+    }
+
     /// <summary>Reads one of the Phase 2.2 large images.</summary>
     internal static byte[] Large(string name)
     {

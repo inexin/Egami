@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.JpegXr;
 using Egami.Metadata;
@@ -31,6 +32,178 @@ public class JpegXrDecodeTests
         AssertMatchesReference(name, rows);
         Assert.Empty(loaded.Metadata.Warnings);
     }
+
+    public static TheoryData<string> Partial() =>
+        [.. Directory.EnumerateFiles(Path.Combine(References, "partial-decode"), "*.tif").Select(f => Path.GetFileNameWithoutExtension(f)).Order()];
+
+    // Quarter and sixteenth sizes and regions against JxrDecApp's, and left out bands against its decode of the same picture
+    // coded without them.
+    [Theory]
+    [MemberData(nameof(Partial))]
+    public void APartialDecodeMatchesJxrDecApp(string name)
+    {
+        string[] parts = name.Split('.');
+        byte[] data = Read(parts[0]);
+        RasterInfo info = Raster.Probe(data);
+        JpegXrReaderOptions options = Options(parts[1], info.Width, info.Height);
+
+        using Raster actual = Raster.Load(data, options: options);
+        JpegXrReference reference = JpegXrReference.Read(File.ReadAllBytes(Path.Combine(References, "partial-decode", name + ".tif")));
+
+        Assert.Null(JpegXrReference.Compare(actual, reference, (JpegXrDetails)actual.Metadata.FormatDetails!, out int compared, out int channels));
+        Assert.Equal(channels, compared);
+    }
+
+    [Theory]
+    [MemberData(nameof(Decodable))]
+    public void ARegionIsThatPartOfTheWholeAtEveryScale(string name)
+    {
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        Random random = new(data.Length);
+        foreach (int scale in (int[])[1, 4, 16])
+        {
+            Size scaled = new((info.Width + scale - 1) / scale, (info.Height + scale - 1) / scale);
+            if (scale > 1 && (scaled.Width < 2 || scaled.Height < 2))
+            {
+                continue;
+            }
+
+            using Raster<Rgba16> whole = Raster.Load<Rgba16>(data, options: scale > 1 ? new JpegXrReaderOptions { MinimumSize = scaled } : null);
+            Assert.Equal((scaled.Width, scaled.Height), (whole.Width, whole.Height));
+            for (int i = 0; i < 8; i++)
+            {
+                int x = random.Next(info.Width / scale);
+                int y = random.Next(info.Height / scale);
+                Rect part = new(x, y, random.Next(1, (info.Width / scale) - x + 1), random.Next(1, (info.Height / scale) - y + 1));
+                Rect stored = new(part.X * scale, part.Y * scale, part.Width * scale, part.Height * scale);
+
+                // A minimum of the part's own size asks for this scale and no further averaging; a single pixel cannot name it.
+                if (scale > 1 && (part.Width < 2 || part.Height < 2))
+                {
+                    continue;
+                }
+
+                using Raster<Rgba16> actual = Raster.Load<Rgba16>(data, options: new JpegXrReaderOptions { Region = stored, MinimumSize = scale > 1 ? new Size(part.Width, part.Height) : null });
+
+                Assert.Equal((part.Width, part.Height), (actual.Width, actual.Height));
+                for (int row = 0; row < part.Height; row++)
+                {
+                    Assert.True(whole.Row(part.Y + row).Slice(part.X, part.Width).SequenceEqual(actual.Row(row)), $"Row {row} of {part} at 1/{scale} differs.");
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Decodable))]
+    public void APartialReadOfADamagedFileLoadsOrFailsCleanly(string name)
+    {
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        Random random = new(data.Length + 1);
+        for (int i = 0; i < 150; i++)
+        {
+            byte[] changed = i % 3 == 0 ? data[..random.Next(data.Length)] : [.. data];
+            if (i % 3 != 0)
+            {
+                for (int j = random.Next(1, 4); j > 0; j--)
+                {
+                    changed[random.Next(changed.Length)] ^= (byte)(1 << random.Next(8));
+                }
+            }
+
+            JpegXrReaderOptions options = new()
+            {
+                Bands = (JpegXrBands)random.Next(4),
+                Region = i % 2 == 0 ? new Rect(random.Next(info.Width), random.Next(info.Height), random.Next(1, info.Width + 1), random.Next(1, info.Height + 1)) : null,
+                MinimumSize = i % 5 < 3 ? new Size(Math.Max(1, info.Width >> random.Next(6)), Math.Max(1, info.Height >> random.Next(6))) : null,
+                Recovery = i % 4 == 0 ? RecoveryMode.Strict : RecoveryMode.Lenient,
+            };
+            try
+            {
+                using Raster raster = Raster.Load(changed, options: options);
+            }
+            catch (EgamiException)
+            {
+            }
+            catch (ArgumentOutOfRangeException) when (options.Region is not null)
+            {
+                // A changed size field can leave the file smaller than the region's corner.
+            }
+        }
+    }
+
+    // Threads change nothing: whole, partial and damaged files give the pixels, or the error, that one thread gives. The files
+    // are small, so the pipeline is forced on them.
+    [Theory]
+    [MemberData(nameof(Decodable))]
+    public void SeveralThreadsDecodeAsOne(string name)
+    {
+        byte[] data = Read(name);
+        RasterInfo info = Raster.Probe(data);
+        Random random = new(data.Length + 2);
+        for (int i = 0; i < 60; i++)
+        {
+            byte[] file = data;
+            if (i >= 12)
+            {
+                file = i % 3 == 0 ? data[..random.Next(data.Length / 2, data.Length)] : [.. data];
+                for (int j = i % 3 == 0 ? 0 : random.Next(1, 4); j > 0; j--)
+                {
+                    file[random.Next(file.Length / 4, file.Length)] ^= (byte)(1 << random.Next(8));
+                }
+            }
+
+            JpegXrReaderOptions options = new()
+            {
+                Bands = i % 4 == 3 ? (JpegXrBands)random.Next(4) : JpegXrBands.All,
+                Region = i % 4 == 1 ? new Rect(random.Next(info.Width), random.Next(info.Height), random.Next(1, info.Width + 1), random.Next(1, info.Height + 1)) : null,
+                MinimumSize = i % 4 == 2 ? new Size(Math.Max(1, info.Width / 4), Math.Max(1, info.Height / 4)) : null,
+                Recovery = i % 2 == 0 ? RecoveryMode.Lenient : RecoveryMode.Strict,
+            };
+
+            Assert.Equal(Decode(file, 1, options), Decode(file, 2 + (i % 4), options with { ForcePipeline = true }));
+        }
+    }
+
+    // The decode as text: the pixels and warnings, or the error.
+    private static string Decode(byte[] data, int threads, JpegXrReaderOptions options)
+    {
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = threads };
+        try
+        {
+            using Raster<Rgba16> pixels = Raster.Load<Rgba16>(data, context, options);
+            StringBuilder text = new($"{pixels.Width}x{pixels.Height} {string.Join(',', pixels.Metadata.Warnings.Select(w => w.Id))} ");
+            for (int y = 0; y < pixels.Height; y++)
+            {
+                text.Append(Convert.ToBase64String(MemoryMarshal.AsBytes(pixels.Row(y))));
+            }
+
+            return text.ToString();
+        }
+        catch (Exception e) when (e is EgamiException or ArgumentOutOfRangeException)
+        {
+            return e.GetType().Name + ": " + e.Message;
+        }
+    }
+
+    // The options a partial reference's name stands for.
+    private static JpegXrReaderOptions Options(string variant, int width, int height)
+    {
+        string[] parts = variant.Split('-');
+        return parts[0] switch
+        {
+            "quarter" => new() { MinimumSize = new Size((width + 3) / 4, (height + 3) / 4) },
+            "sixteenth" => new() { MinimumSize = new Size((width + 15) / 16, (height + 15) / 16) },
+            "noflexbits" => new() { Bands = JpegXrBands.NoFlexbits },
+            "nohighpass" => new() { Bands = JpegXrBands.NoHighpass },
+            "dconly" => new() { Bands = JpegXrBands.DcOnly },
+            _ => new() { Region = new Rect(Number(parts[1]), Number(parts[2]), Number(parts[3]), Number(parts[4])) },
+        };
+    }
+
+    private static int Number(string text) => int.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 
     [Theory]
     [MemberData(nameof(Decodable))]
@@ -87,6 +260,34 @@ public class JpegXrDecodeTests
         Assert.Equal(300, raster.Metadata.Resolution?.X);
         Assert.Equal(ImageOrientation.Rotate90, Raster.Probe(data).Orientation);
         Assert.Equal(xmp, Raster.ReadMetadata(data).Xmp.ToArray());
+    }
+
+    [Fact]
+    public void ColorInfoBecomesCodePointsAndLeavesTheSamples()
+    {
+        byte[] plain = Read("rgb24-444-tiles");
+        byte[] data = WithTags(plain, (0xBC05, 1, 4, [9, 16, 0, 1]));
+
+        using Raster expected = Raster.Load(plain);
+        using Raster raster = Raster.Load(data);
+
+        AssertSamePixels(expected, raster);
+        Assert.Equal(new ColorCodePoints(9, 16, 0, true), raster.Metadata.CodePoints);
+        Assert.Equal(new ColorCodePoints(9, 16, 0, true), Raster.ReadMetadata(data).CodePoints);
+        Assert.Null(expected.Metadata.CodePoints);
+    }
+
+    [Fact]
+    public void ColorInfoGivesWayToAProfileAndToTheRules()
+    {
+        (ushort, ushort, int, byte[]) color = (0xBC05, 1, 4, [1, 13, 0, 1]);
+        using Raster profiled = Raster.Load(WithTags(Read("rgb24-444-tiles"), color, (0x8773, 7, 6, [1, 2, 3, 4, 5, 6])));
+        using Raster shared = Raster.Load(WithTags(Read("rgbe"), color));
+        using Raster shortened = Raster.Load(WithTags(Read("rgb24-444-tiles"), (0xBC05, 1, 3, [1, 13, 0])));
+
+        Assert.Null(profiled.Metadata.CodePoints);
+        Assert.Null(shared.Metadata.CodePoints);
+        Assert.Null(shortened.Metadata.CodePoints);
     }
 
     [Theory]
@@ -240,18 +441,23 @@ public class JpegXrDecodeTests
         }
     }
 
-    [Fact]
+    // One thread, and the pipeline, which adds the planes its parser has of its own.
+    [Theory]
+    [InlineData(1, 12_000)]
+    [InlineData(4, 18_000)]
     [Trait("Category", "Allocation")]
-    public void AWarmLoadAllocatesNothingThatGrowsWithTheImage()
+    public void AWarmLoadAllocatesNothingThatGrowsWithTheImage(int threads, int budget)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
-        long small = Allocated(Read("rgb24-no-highpass"));
-        long large = Allocated(Read("rgb24-budget"));
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = threads };
+        JpegXrReaderOptions options = new() { ForcePipeline = threads > 1 };
+        long small = Allocated(Read("rgb24-no-highpass"), context, options);
+        long large = Allocated(Read("rgb24-budget"), context, options);
         TestContext.Current.TestOutputHelper?.WriteLine($"32 x 32: {small:N0} bytes; 384 x 256: {large:N0} bytes");
 
         // 96 times the pixels: the planes, lines and raster are pooled, so only the headers and objects are left.
         Assert.True(large < small + 1_000, $"{large:N0} bytes for the large image, {small:N0} for the small one.");
-        Assert.True(large < 12_000, $"{large:N0} bytes, over the budget of 12,000.");
+        Assert.True(large < budget, $"{large:N0} bytes, over the budget of {budget:N0}.");
     }
 
     [Fact]
@@ -276,14 +482,14 @@ public class JpegXrDecodeTests
         }
     }
 
-    private static long Allocated(byte[] data)
+    private static long Allocated(byte[] data, EgamiContext context, JpegXrReaderOptions options)
     {
-        Raster.Load<Rgb8>(data).Dispose();
+        Raster.Load<Rgb8>(data, context, options).Dispose();
         long fewest = long.MaxValue;
         for (int i = 0; i < 5; i++)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            Raster.Load<Rgb8>(data).Dispose();
+            Raster.Load<Rgb8>(data, context, options).Dispose();
             fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
         }
 

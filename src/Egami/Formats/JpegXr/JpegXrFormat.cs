@@ -29,11 +29,29 @@ public static class JpegXrFormat
 /// </example>
 public sealed record JpegXrReaderOptions : ReaderOptions
 {
+    /// <summary>Gets whether to decode on several threads an image too small to gain from it, for tests.</summary>
+    internal bool ForcePipeline { get; init; }
+
     /// <summary>
     /// Gets what the pixels are: <see cref="JpegXrComponents.Color"/> (the default) makes gray, RGB or CMYK pixels;
     /// <see cref="JpegXrComponents.Raw"/> returns the image's channels as stored.
     /// </summary>
     public JpegXrComponents Components { get; init; }
+
+    /// <summary>
+    /// Gets the bands used. <see cref="JpegXrBands.All"/> (the default) uses every band the image holds; the others leave out
+    /// the finer ones for a quicker, coarser picture of the same size. A band the image does not hold changes nothing. The
+    /// bands left out of a frequency-ordered image are not read at all. For a smaller picture, set
+    /// <see cref="ReaderOptions.MinimumSize"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a member of <see cref="JpegXrBands"/>.</exception>
+    public JpegXrBands Bands
+    {
+        get => _bands;
+        init => _bands = value is >= JpegXrBands.All and <= JpegXrBands.DcOnly ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "Not a set of bands.");
+    }
+
+    private readonly JpegXrBands _bands;
 }
 
 /// <summary>What a JPEG XR image's pixels are made from.</summary>

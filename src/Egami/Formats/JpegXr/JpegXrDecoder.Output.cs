@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Egami.Formats.JpegXr;
@@ -18,22 +20,40 @@ internal sealed partial class JpegXrDecoder
     };
 
     /// <summary>
-    /// Writes row <paramref name="y"/>'s output samples, channel after channel and then alpha: integers as the output depth
+    /// Writes the output samples of row <paramref name="y"/> of the window, channel after channel and then alpha: integers as the output depth
     /// holds them, floating-point ones as their bits.
     /// </summary>
     public void ReadValues(int y, Span<int> values, CancellationToken cancellationToken)
     {
-        int coded = y + _header.MarginTop;
-        int mbRow = coded >> 4;
+        int coded = _top + y;
+        int mbRow = coded / _samples;
         while (_heldRow < mbRow)
         {
             cancellationToken.ThrowIfCancellationRequested();
             DecodeNext();
         }
 
-        int width = _header.Width;
-        int stride = 16 * _codedWidth;
-        int at = ((coded & 15) * _codedWidth) + _header.MarginLeft;
+        if (_scale > 1)
+        {
+            ReducedValues((coded % _samples * _lineWidth) + _left, values);
+        }
+        else
+        {
+            FullValues((coded % 16 * _lineWidth) + _left, values);
+        }
+
+        if (HasAlpha && _alphaImage is not null)
+        {
+            _alphaImage.ReadValues(y, values.Slice(Channels * _width, _width), cancellationToken);
+            Truncated |= _alphaImage.Truncated;
+        }
+    }
+
+    // The samples of one line, from the column at "at", at full size.
+    private void FullValues(int at, Span<int> values)
+    {
+        int width = _width;
+        int stride = _samples * _lineWidth;
         ReadOnlySpan<int> lines = _lines;
         int shift = _primary.Scaled ? 3 : 0;
         JpegXrOutputColor color = _header.OutputColor;
@@ -50,7 +70,7 @@ internal sealed partial class JpegXrDecoder
                     Span<int> red = values[..width];
                     Span<int> green = values.Slice(width, width);
                     Span<int> blue = values.Slice(2 * width, width);
-                    for (int x = 0; x < width; x++)
+                    for (int x = gray ? 0 : YCoCgToRgb(luma, u, v, bias, red, green, blue); x < width; x++)
                     {
                         int g = luma[x] + bias;
                         int r = g;
@@ -128,17 +148,7 @@ internal sealed partial class JpegXrDecoder
 
         if (color == JpegXrOutputColor.Rgbe)
         {
-            for (int x = 0; x < width; x++)
-            {
-                (int r, int er) = Rgbe(values[x] >> shift);
-                (int g, int eg) = Rgbe(values[width + x] >> shift);
-                (int b, int eb) = Rgbe(values[(2 * width) + x] >> shift);
-                int e = Math.Max(Math.Max(er, eg), eb);
-                values[x] = (byte)(e > er ? ((r * 2) + 1) >> (e - er + 1) : r);
-                values[width + x] = (byte)(e > eg ? ((g * 2) + 1) >> (e - eg + 1) : g);
-                values[(2 * width) + x] = (byte)(e > eb ? ((b * 2) + 1) >> (e - eb + 1) : b);
-                values[(3 * width) + x] = e;
-            }
+            SharedExponent(values, shift);
         }
         else
         {
@@ -147,26 +157,11 @@ internal sealed partial class JpegXrDecoder
                 Scale(values.Slice(c * width, width), shift, c == 1);
             }
 
-            // Packed red and blue are stored swapped unless RED_BLUE_NOT_SWAPPED_FLAG says otherwise.
-            if (_header.Depth is JpegXrOutputDepth.Bd5 or JpegXrOutputDepth.Bd565 or JpegXrOutputDepth.Bd10 && color == JpegXrOutputColor.Rgb && !_header.RedBlueSwapped)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    (values[x], values[(2 * width) + x]) = (values[(2 * width) + x], values[x]);
-                }
-            }
+            SwapPacked(values);
         }
 
-        if (!HasAlpha)
+        if (!HasAlpha || _alphaImage is not null)
         {
-            return;
-        }
-
-        Span<int> alpha = values.Slice(Channels * width, width);
-        if (_alphaImage is not null)
-        {
-            _alphaImage.ReadValues(y, alpha, cancellationToken);
-            Truncated |= _alphaImage.Truncated;
             return;
         }
 
@@ -179,6 +174,7 @@ internal sealed partial class JpegXrDecoder
             JpegXrOutputDepth.Bd16 => (1 << (shift + 15)) + half,
             _ => half,
         };
+        Span<int> alpha = values.Slice(Channels * width, width);
         ReadOnlySpan<int> coverage = lines.Slice((_primary.Channels * stride) + at, width);
         for (int x = 0; x < width; x++)
         {
@@ -186,6 +182,203 @@ internal sealed partial class JpegXrDecoder
         }
 
         Scale(alpha, shift, false);
+    }
+
+    // The color transform on whole vectors; returns how many samples it took.
+    private static int YCoCgToRgb(ReadOnlySpan<int> luma, ReadOnlySpan<int> u, ReadOnlySpan<int> v, int bias, Span<int> red, Span<int> green, Span<int> blue)
+    {
+        int x = 0;
+        Vector<int> offset = new(bias);
+        for (; x <= luma.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> g = new Vector<int>(luma[x..]) + offset;
+            Vector<int> r = -new Vector<int>(u[x..]);
+            Vector<int> b = new(v[x..]);
+            g -= Vector.ShiftRightArithmetic(r, 1);
+            r -= Vector.ShiftRightArithmetic(b + Vector<int>.One, 1) - g;
+            b += r;
+            r.CopyTo(red[x..]);
+            g.CopyTo(green[x..]);
+            b.CopyTo(blue[x..]);
+        }
+
+        return x;
+    }
+
+    // The samples of a quarter or sixteenth size line, which jxrlib makes from the lowpass coefficients as its thumbnails: a
+    // multiplier stands for the transform and overlap that are not run, and the result is cut off, not rounded.
+    private void ReducedValues(int at, Span<int> values)
+    {
+        int width = _width;
+        int stride = _samples * _lineWidth;
+        ReadOnlySpan<int> lines = _lines;
+        int factor = _scale >= 16
+            ? _header.Overlap switch { 0 => 16, 1 => 23, _ => 34 }
+            : _header.Overlap == 0 ? 64 : 93;
+        int down = 8 + (_primary.Scaled ? 3 : 0);
+        bool subsampled = _primary.Color is JpegXrInternalColor.Yuv420 or JpegXrInternalColor.Yuv422;
+        int chromaDown = down - (_primary.Scaled && _scale >= 16 ? (subsampled ? 2 : 1) : 0);
+        JpegXrOutputColor color = _header.OutputColor;
+        int middle = _header.Depth switch
+        {
+            JpegXrOutputDepth.Bd8 => color == JpegXrOutputColor.Rgbe ? 0 : 128,
+            JpegXrOutputDepth.Bd16 => 32768,
+            JpegXrOutputDepth.Bd5 => 16,
+            JpegXrOutputDepth.Bd565 => 32,
+            JpegXrOutputDepth.Bd10 => 512,
+            _ => 0,
+        };
+
+        switch (color)
+        {
+            case JpegXrOutputColor.Rgb or JpegXrOutputColor.Rgbe:
+                {
+                    // jxrlib divides the sixteen bit middle by the mantissa shift for RGB, but not for other channels.
+                    int offset = ((_header.Depth == JpegXrOutputDepth.Bd16 ? middle >> _header.Primary.Shift : middle) << down) / factor;
+                    bool gray = _primary.Color == JpegXrInternalColor.YOnly;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int g = ((lines[at + x] + offset) * factor) >> down;
+                        int r = g;
+                        int b = g;
+                        if (!gray)
+                        {
+                            // For RGBE alone jxrlib negates after the shift, which rounds the other way.
+                            r = color == JpegXrOutputColor.Rgbe
+                                ? -((lines[stride + at + x] * factor) >> chromaDown)
+                                : -(lines[stride + at + x] * factor) >> chromaDown;
+                            b = (lines[(2 * stride) + at + x] * factor) >> chromaDown;
+                            g -= r >> 1;
+                            r -= ((b + 1) >> 1) - g;
+                            b += r;
+                        }
+
+                        values[x] = r;
+                        values[width + x] = g;
+                        values[(2 * width) + x] = b;
+                    }
+
+                    break;
+                }
+
+            case JpegXrOutputColor.Cmyk:
+                {
+                    int offset = (middle << down) / factor;
+                    int blackOffset = ((middle << chromaDown) / factor) >> 1;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int m = ((offset - lines[at + x]) * factor) >> down;
+                        int c = (lines[stride + at + x] * factor) >> chromaDown;
+                        int yellow = -(lines[(2 * stride) + at + x] * factor) >> chromaDown;
+                        int k = ((lines[(3 * stride) + at + x] + blackOffset) * factor) >> chromaDown;
+                        k -= (m + 1) >> 1;
+                        m -= (c >> 1) - k;
+                        c -= ((yellow + 1) >> 1) - m;
+                        yellow += c;
+                        values[x] = c;
+                        values[width + x] = m;
+                        values[(2 * width) + x] = yellow;
+                        values[(3 * width) + x] = k;
+                    }
+
+                    break;
+                }
+
+            default:
+                {
+                    int offset = (middle << down) / factor;
+                    for (int c = 0; c < Channels; c++)
+                    {
+                        int plane = color == JpegXrOutputColor.CmykDirect ? (c + 1) & 3 : c;
+                        Span<int> target = values.Slice(c * width, width);
+                        ReadOnlySpan<int> source = plane < _primary.Channels ? lines.Slice((plane * stride) + at, width) : default;
+                        for (int x = 0; x < width; x++)
+                        {
+                            int value = source.IsEmpty ? 0 : source[x];
+                            target[x] = _header.Depth is JpegXrOutputDepth.Bd1White1 or JpegXrOutputDepth.Bd1Black1
+                                ? (value > 0 ? 1 : 0)
+                                : ((value + offset) * factor) >> down;
+                        }
+                    }
+
+                    break;
+                }
+        }
+
+        if (color == JpegXrOutputColor.Rgbe)
+        {
+            SharedExponent(values, 0);
+        }
+        else
+        {
+            for (int c = 0; c < Channels; c++)
+            {
+                Span<int> channel = values.Slice(c * width, width);
+                if (color == JpegXrOutputColor.Cmyk && _header.Depth == JpegXrOutputDepth.Bd16S)
+                {
+                    // Unlike at full size, jxrlib clips these.
+                    Clip(channel, 0, _header.Primary.Shift, short.MinValue, short.MaxValue);
+                }
+                else
+                {
+                    Scale(channel, 0, c == 1);
+                }
+            }
+
+            SwapPacked(values);
+        }
+
+        if (!HasAlpha || _alphaImage is not null)
+        {
+            return;
+        }
+
+        int alphaOffset = (_header.Depth is JpegXrOutputDepth.Bd8 or JpegXrOutputDepth.Bd16 ? middle << down : 0) / factor;
+        Span<int> alpha = values.Slice(Channels * width, width);
+        ReadOnlySpan<int> coverage = lines.Slice((_primary.Channels * stride) + at, width);
+        for (int x = 0; x < width; x++)
+        {
+            alpha[x] = ((coverage[x] + alphaOffset) * factor) >> down;
+        }
+
+        if (_header.Depth == JpegXrOutputDepth.Bd16S)
+        {
+            Clip(alpha, 0, _header.Primary.Shift, short.MinValue, short.MaxValue);
+        }
+        else
+        {
+            Scale(alpha, 0, false);
+        }
+    }
+
+    // Turns three floats' fixed point values into shared exponent samples.
+    private void SharedExponent(Span<int> values, int shift)
+    {
+        int width = _width;
+        for (int x = 0; x < width; x++)
+        {
+            (int r, int er) = Rgbe(values[x] >> shift);
+            (int g, int eg) = Rgbe(values[width + x] >> shift);
+            (int b, int eb) = Rgbe(values[(2 * width) + x] >> shift);
+            int e = Math.Max(Math.Max(er, eg), eb);
+            values[x] = (byte)(e > er ? ((r * 2) + 1) >> (e - er + 1) : r);
+            values[width + x] = (byte)(e > eg ? ((g * 2) + 1) >> (e - eg + 1) : g);
+            values[(2 * width) + x] = (byte)(e > eb ? ((b * 2) + 1) >> (e - eb + 1) : b);
+            values[(3 * width) + x] = e;
+        }
+    }
+
+    // Packed red and blue are stored swapped unless RED_BLUE_NOT_SWAPPED_FLAG says otherwise.
+    private void SwapPacked(Span<int> values)
+    {
+        if (_header.Depth is JpegXrOutputDepth.Bd5 or JpegXrOutputDepth.Bd565 or JpegXrOutputDepth.Bd10
+            && _header.OutputColor == JpegXrOutputColor.Rgb && !_header.RedBlueSwapped)
+        {
+            for (int x = 0; x < _width; x++)
+            {
+                (values[x], values[(2 * _width) + x]) = (values[(2 * _width) + x], values[x]);
+            }
+        }
     }
 
     // The middle of the sample range, and the rounding of the scaled arithmetic's three extra bits.
@@ -277,7 +470,16 @@ internal sealed partial class JpegXrDecoder
 
     private static void Clip(Span<int> values, int shift, int length, int low, int high)
     {
-        for (int x = 0; x < values.Length; x++)
+        int x = 0;
+        Vector<int> least = new(low);
+        Vector<int> most = new(high);
+        for (; x <= values.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> value = Vector.ShiftLeft(Vector.ShiftRightArithmetic(new Vector<int>(values[x..]), shift), length);
+            Vector.Min(Vector.Max(value, least), most).CopyTo(values[x..]);
+        }
+
+        for (; x < values.Length; x++)
         {
             values[x] = Math.Clamp((values[x] >> shift) << length, low, high);
         }
@@ -338,7 +540,7 @@ internal sealed partial class JpegXrDecoder
     // Puts a row of samples into pixels.
     private void Pack(Span<int> values, Span<byte> row)
     {
-        int width = _header.Width;
+        int width = _width;
         bool ycc = !_raw && _header.OutputColor is JpegXrOutputColor.Yuv420 or JpegXrOutputColor.Yuv422 or JpegXrOutputColor.Yuv444;
         if (ycc)
         {
@@ -403,24 +605,16 @@ internal sealed partial class JpegXrDecoder
                 break;
 
             case JpegXrNatural.Rgb8:
-                Bytes(values, row, 3, 3);
+                Rgb(values, row);
                 break;
 
             case JpegXrNatural.Rgba8:
-                Bytes(values, row, 4, 3);
-                if (!HasAlpha)
+                ReadOnlySpan<int> coverage = HasAlpha ? values.Slice(Channels * width, width) : default;
+                Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(row)[..width];
+                for (int x = 0; x < pixels.Length; x++)
                 {
-                    for (int x = 0; x < width; x++)
-                    {
-                        row[(x * 4) + 3] = 255;
-                    }
-                }
-                else
-                {
-                    for (int x = 0; x < width; x++)
-                    {
-                        row[(x * 4) + 3] = (byte)values[(Channels * width) + x];
-                    }
+                    uint alpha = coverage.IsEmpty ? 255u : (byte)coverage[x];
+                    pixels[x] = Rgb(values, x) | (alpha << 24);
                 }
 
                 break;
@@ -452,10 +646,27 @@ internal sealed partial class JpegXrDecoder
         }
     }
 
+    // The first three channels of one pixel as the low bytes of a little-endian word.
+    private uint Rgb(ReadOnlySpan<int> values, int x) => (byte)values[x] | ((uint)(byte)values[_width + x] << 8) | ((uint)(byte)values[(2 * _width) + x] << 16);
+
+    // Three bytes to a pixel, written four at a time: the fourth is the next pixel's to overwrite.
+    private void Rgb(ReadOnlySpan<int> values, Span<byte> row)
+    {
+        int width = _width;
+        for (int x = 0; x < width - 1; x++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(row[(x * 3)..], Rgb(values, x));
+        }
+
+        uint last = Rgb(values, width - 1);
+        Span<byte> end = row.Slice((width - 1) * 3, 3);
+        (end[0], end[1], end[2]) = ((byte)last, (byte)(last >> 8), (byte)(last >> 16));
+    }
+
     // The first channels of each pixel, as bytes.
     private void Bytes(ReadOnlySpan<int> values, Span<byte> row, int step, int channels)
     {
-        int width = _header.Width;
+        int width = _width;
         for (int c = 0; c < channels; c++)
         {
             // Raw color with alpha reaches here with alpha as its fourth channel.
@@ -469,7 +680,7 @@ internal sealed partial class JpegXrDecoder
 
     private void Words(ReadOnlySpan<int> values, Span<byte> row, int step, int channels, int opaque)
     {
-        int width = _header.Width;
+        int width = _width;
         Span<ushort> target = MemoryMarshal.Cast<byte, ushort>(row);
         for (int c = 0; c < channels; c++)
         {
@@ -492,7 +703,7 @@ internal sealed partial class JpegXrDecoder
 
     private void Floats(ReadOnlySpan<int> values, Span<byte> row, int step)
     {
-        int width = _header.Width;
+        int width = _width;
         Span<float> target = MemoryMarshal.Cast<byte, float>(row);
         if (_header.OutputColor == JpegXrOutputColor.Rgbe)
         {
@@ -540,7 +751,7 @@ internal sealed partial class JpegXrDecoder
         const float Red = 0.299f;
         const float Blue = 0.114f;
         const float Green = 1 - Red - Blue;
-        int width = _header.Width;
+        int width = _width;
         bool fixedPoint = _header.Depth == JpegXrOutputDepth.Bd16S;
         int max = _header.Depth == JpegXrOutputDepth.Bd8 ? 255 : _header.Depth == JpegXrOutputDepth.Bd10 ? 1023 : 65535;
         int top = max == 255 ? 255 : 65535;

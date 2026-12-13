@@ -106,6 +106,15 @@ internal static class ImageTiming
             };
         }
 
+        foreach (string kind in (string[])["420", "444-overlap2", "420-tiles"])
+        {
+            scenarios[$"jpegxr-decode-{kind}"] = context =>
+            {
+                byte[] file = BenchFiles.JpegXr($"photo-{kind}.jxr");
+                return () => Raster.Load(file, context).Dispose();
+            };
+        }
+
         scenarios["jpeg-decode-progressive-quarter"] = context =>
         {
             byte[] file = BenchFiles.Jpeg("photo-progressive.jpg");

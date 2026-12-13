@@ -123,7 +123,8 @@ attributes they name; `tools/make-dicom-deidentification.py` generates the embed
 (https://dicom.nema.org/medical/dicom/current/source/docbook/part15/part15.xml). gdcmanon and dicognito (MIT) serve as
 black-box comparisons only; the sources of GDCM, dicognito, deid, fo-dicom, pydicom's anonymization and DCMTK are not read.
 
-For JPEG XR, ITU-T T.832 (06/2019) is the reference, with jxrlib as the listed library. Patents: Microsoft's Community Promise
+For JPEG XR, ITU-T T.832 (06/2019) is the reference, with ITU-T T.834 for its conformance files and JPX wrapping and jxrlib
+as the listed library. Patents: Microsoft's Community Promise
 (as of August 2010) covers JPEG XR, a promise not to assert the patents necessary to implement it. The T.835 reference software
 is not read: its license is not one of the permissive ones above.
 

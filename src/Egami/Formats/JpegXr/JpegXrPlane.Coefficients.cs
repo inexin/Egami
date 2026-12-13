@@ -394,7 +394,8 @@ internal sealed partial class JpegXrPlane
         int luma = 0;
         int chroma = 0;
         int[] quantizer = steps.Highpass[_qpHighpass];
-        bool refine = _plane.Bands == 0 && flexbits is not null;
+        // Spatial order interleaves the flexbits with what follows, so unwanted ones are still read, onto a copy.
+        bool refine = _plane.Bands == 0 && flexbits is not null && (_keep == 0 || _discard is not null);
         for (int plane = 0; plane < planes; plane++)
         {
             long pattern = _cbp[plane];
@@ -445,7 +446,14 @@ internal sealed partial class JpegXrPlane
                     int flex = refine ? modelBits - context.TrimFlexbits : 0;
                     if (flex > 0)
                     {
-                        RefineBlock(flexbits!, target, flex, step << context.TrimFlexbits);
+                        Span<int> refined = target;
+                        if (_discard is not null)
+                        {
+                            target.CopyTo(_discard);
+                            refined = _discard;
+                        }
+
+                        RefineBlock(flexbits!, refined, flex, step << context.TrimFlexbits);
                     }
 
                     if (isChroma)

@@ -35,6 +35,9 @@ internal interface INativeScaling
 {
     /// <summary>Gets the largest reduction the reader applies itself.</summary>
     int MaxNativeScale { get; }
+
+    /// <summary>Gets the ratio between the reductions the reader has: 2, or 4 for one with 1, 4 and 16 only.</summary>
+    int NativeScaleStep => 2;
 }
 
 /// <summary>
@@ -54,6 +57,9 @@ internal abstract class RowSource : IDisposable
 
     /// <summary>Gets the largest reduction the reader could have applied itself, which the plan needs to agree on the box factor.</summary>
     public abstract int MaxNativeScale { get; }
+
+    /// <summary>Gets <see cref="INativeScaling.NativeScaleStep"/> of the source's reader.</summary>
+    public virtual int NativeScaleStep => 2;
 
     /// <summary>Gets the layout of the reader's natural pixel type.</summary>
     public abstract PixelLayoutInfo Layout { get; }
@@ -139,8 +145,11 @@ internal sealed class BufferedRowSource : RowSource
     private Raster? _raster;
     private int _frame = -1;
 
-    private BufferedRowSource(Raster raster, int storedWidth, int storedHeight, int nativeScale, int maxNativeScale)
+    private readonly int _step;
+
+    private BufferedRowSource(Raster raster, int storedWidth, int storedHeight, int nativeScale, int maxNativeScale, int step = 2)
     {
+        _step = step;
         _raster = raster;
         StoredWidth = storedWidth;
         StoredHeight = storedHeight;
@@ -155,6 +164,8 @@ internal sealed class BufferedRowSource : RowSource
     public override int NativeScale { get; }
 
     public override int MaxNativeScale { get; }
+
+    public override int NativeScaleStep => _step;
 
     public override PixelLayoutInfo Layout => Raster.Layout;
 
@@ -184,7 +195,9 @@ internal sealed class BufferedRowSource : RowSource
     public static BufferedRowSource Read(FormatInfo format, EgamiInput input, ReaderOptions options)
     {
         IFormatReader reader = format.Reader!;
-        int maxScale = reader is INativeScaling native ? native.MaxNativeScale : 1;
+        INativeScaling? native = reader as INativeScaling;
+        int maxScale = native?.MaxNativeScale ?? 1;
+        int step = native?.NativeScaleStep ?? 2;
         int storedWidth = 0;
         int storedHeight = 0;
         int scale = 1;
@@ -198,7 +211,7 @@ internal sealed class BufferedRowSource : RowSource
                 NativeScale = (width, height) =>
                 {
                     (storedWidth, storedHeight) = (width, height);
-                    scale = ReadPlan.Create(width, height, region, minimum, maxScale).NativeScale;
+                    scale = ReadPlan.Create(width, height, region, minimum, maxScale, step).NativeScale;
                     return scale;
                 },
             };
@@ -210,7 +223,7 @@ internal sealed class BufferedRowSource : RowSource
             (storedWidth, storedHeight) = (raster.Width, raster.Height);
         }
 
-        return new BufferedRowSource(raster, storedWidth, storedHeight, scale, maxScale);
+        return new BufferedRowSource(raster, storedWidth, storedHeight, scale, maxScale, step);
     }
 
     /// <summary>Hands the whole image to the caller, who then owns it; the source can no longer serve rows.</summary>
@@ -294,6 +307,8 @@ internal sealed class PreviewSource(RowSource inner) : RowSource
     public override int NativeScale => inner.NativeScale;
 
     public override int MaxNativeScale => inner.MaxNativeScale;
+
+    public override int NativeScaleStep => inner.NativeScaleStep;
 
     public override PixelLayoutInfo Layout => inner.Layout;
 

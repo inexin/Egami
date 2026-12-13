@@ -75,7 +75,7 @@ public sealed class RasterDecoder : IDisposable
         // for a source that decodes only the parts the region touches at the scale it reads.
         _context.Limits.CheckDimensions(source.StoredWidth, source.StoredHeight);
         ReaderOptions options = _options;
-        _plan = ReadPlan.Create(source.StoredWidth, source.StoredHeight, options.Region, options.MinimumSize, source.MaxNativeScale);
+        _plan = ReadPlan.Create(source.StoredWidth, source.StoredHeight, options.Region, options.MinimumSize, source.MaxNativeScale, source.NativeScaleStep);
         _context.Limits.CheckPixels(source.DecodedPixels(_plan.Region));
         _source = source;
         _warnings = source.Metadata;

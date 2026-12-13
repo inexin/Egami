@@ -23,15 +23,16 @@ internal sealed record ReadPlan(int NativeScale, Size ScaledSize, Rect Region, i
     /// <param name="region">The requested rectangle in stored pixels, or <see langword="null"/> for the whole image.</param>
     /// <param name="minimum">The smallest acceptable output, or <see langword="null"/> for no reduction.</param>
     /// <param name="maxNativeScale">The largest power-of-two reduction the reader can apply itself; 1 if none.</param>
+    /// <param name="step">The ratio between the reductions the reader can apply: 2, or 4 for a reader with 1, 4 and 16 only.</param>
     /// <exception cref="ArgumentOutOfRangeException">The region has no area or misses the image.</exception>
-    public static ReadPlan Create(int width, int height, Rect? region, Size? minimum, int maxNativeScale)
+    public static ReadPlan Create(int width, int height, Rect? region, Size? minimum, int maxNativeScale, int step = 2)
     {
         Rect stored = Clip(width, height, region);
         int factor = FactorFor(stored.Size, minimum);
         int scale = 1;
-        while (scale * 2 <= Math.Min(factor, maxNativeScale))
+        while (scale * step <= Math.Min(factor, maxNativeScale))
         {
-            scale *= 2;
+            scale *= step;
         }
 
         if (scale == 1)
@@ -40,12 +41,13 @@ internal sealed record ReadPlan(int NativeScale, Size ScaledSize, Rect Region, i
         }
 
         // The scaled region covers every scaled pixel the stored region touches, which is how a scaled Load cropped to the
-        // scaled rectangle sees it. Only at the reader's largest scale does a box reduction follow.
+        // scaled rectangle sees it. Only at the reader's largest scale does a box reduction follow, or at any scale of a reader
+        // that cannot halve.
         Size scaled = new(Ceiling(width, scale), Ceiling(height, scale));
         int left = stored.X / scale;
         int top = stored.Y / scale;
         Rect inScaled = new(left, top, Math.Min(scaled.Width, Ceiling(stored.Right, scale)) - left, Math.Min(scaled.Height, Ceiling(stored.Bottom, scale)) - top);
-        return new ReadPlan(scale, scaled, inScaled, scale == maxNativeScale ? FactorFor(inScaled.Size, minimum) : 1);
+        return new ReadPlan(scale, scaled, inScaled, scale == maxNativeScale || step > 2 ? FactorFor(inScaled.Size, minimum) : 1);
     }
 
     /// <summary>Returns the largest whole factor N that keeps ceil(size / N) at least <paramref name="minimum"/> in both directions.</summary>

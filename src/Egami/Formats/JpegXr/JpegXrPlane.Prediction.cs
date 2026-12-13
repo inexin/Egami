@@ -188,7 +188,7 @@ internal sealed partial class JpegXrPlane
     /// <summary>Adds the highpass prediction between the blocks inside the macroblock.</summary>
     private void PredictHighpass(int mbX)
     {
-        if (!_plane.HasHighpass)
+        if (!_parseHighpass)
         {
             return;
         }

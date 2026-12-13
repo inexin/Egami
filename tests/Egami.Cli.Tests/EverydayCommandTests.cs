@@ -70,6 +70,27 @@ public sealed class EverydayCommandTests : IDisposable
     }
 
     [Fact]
+    public void JpegXrIsReadByInfoConvertAndResize()
+    {
+        string xr = _tool.Copy("jpegxr/rgb24-444-tiles.jxr");
+        ToolRun info = _tool.Run("info", xr);
+        Assert.Equal(0, info.Code);
+        Assert.StartsWith("rgb24-444-tiles.jxr: JPEG XR 64x48, RGB 8-bit", info.Text.Lines(), StringComparison.Ordinal);
+
+        Assert.Equal(0, _tool.Run("convert", xr, "-o", "out.png").Code);
+        using Raster image = Raster.Load(_tool.PathOf(xr));
+        using MemoryStream expected = new();
+        image.Save(expected, PngFormat.Info);
+        Assert.Equal(expected.ToArray(), File.ReadAllBytes(_tool.PathOf("out.png")));
+
+        Assert.Contains("JPEG XR", _tool.Run("formats").Text, StringComparison.Ordinal);
+
+        // A quarter of the size is decoded from the DC and lowpass bands alone, as the library does for the same minimum size.
+        Assert.Equal(0, _tool.Run("resize", xr, "-o", "small.png", "--size", "8x6").Code);
+        Assert.Equal(Transcode(xr, ops => ops.Fit(8, 6), new ReaderOptions { MinimumSize = new Size(12, 9) }), File.ReadAllBytes(_tool.PathOf("small.png")));
+    }
+
+    [Fact]
     public void ThumbnailShrinksTurnsUprightAndStrips()
     {
         string duck = _tool.Copy(Duck);

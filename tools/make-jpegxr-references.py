@@ -4,6 +4,11 @@ The pictures are generated here, coded with JxrEncApp and decoded with JxrDecApp
 (BSD-2-Clause), used only as command-line tools. Each reference is JxrDecApp's decode: stored as PNG for the 8 and 16-bit
 gray, RGB and RGBA cases, and as the TIFF JxrDecApp wrote for the other pixel formats, which PNG cannot hold.
 
+The partial decodes of the cases in PARTIAL go to tests/reference/jpegxr/partial-decode as TIFF: JxrDecApp's quarter and sixteenth
+size thumbnails (-T 2 and -T 4), a region (-r), and, for a decode that leaves bands out, its decode of the same picture
+coded without them (JxrEncApp -s). That last one only for lossy cases: JxrEncApp codes a picture without bands
+in scaled arithmetic even at the lossless setting, which the whole picture does not use.
+
 Usage, from the repo root:
   python tools/make-jpegxr-references.py <folder with JXREncApp and JXRDecApp>
 """
@@ -77,6 +82,16 @@ CASES = [
     ("cmyka32", 32, 18, 22, "-q 6 -l 1 -a 2"),
     ("rgb24-budget", 9, 384, 256, "-q 150 -d 1 -l 1"),
 ]
+
+# The cases whose partial decodes are checked too.
+PARTIAL = ["gray8-overlap2", "gray16-lossless", "bgr24-420-overlap2", "bgr24-420-overlap0", "rgb24-422-overlap1",
+           "rgb24-422-overlap2", "rgb24-444-tiles", "rgb24-420-hard-sizes", "rgb24-tiles-frequency", "rgb24-trim",
+           "bgra32-interleaved-420", "bgra32-planar-frequency", "rgb48-lossy", "rgba64-interleaved", "bw", "gray16half",
+           "gray32float", "rgb128float", "rgbe", "rgb555", "rgb565", "rgb101010", "cmyka32", "rgb24-420-legacy",
+           "rgb24-444-legacy", "rgb24-422-legacy", "rgb96fixed"]
+
+# JxrEncApp's -s for each set of bands left out.
+BANDS = {"noflexbits": 1, "nohighpass": 2, "dconly": 3}
 
 
 def samples(width, height, channels, bits, seed):
@@ -188,11 +203,75 @@ def png(path, width, height, channels, bits, data):
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
+def mark_legacy(path):
+    with open(path, "rb") as f:
+        stream = bytearray(f.read())
+    at = stream.index(b"WMPHOTO\0") + 8
+    stream[at] &= 0xF0
+    with open(path, "wb") as f:
+        f.write(stream)
+
+
+def crop(path, top, left, height, width):
+    """The rows of a rectangle of JxrDecApp's TIFF, or None for samples that are not whole bytes."""
+    with open(path, "rb") as f:
+        b = f.read()
+    ifd = struct.unpack_from("<I", b, 4)[0]
+    tags = {}
+    for i in range(struct.unpack_from("<H", b, ifd)[0]):
+        tag, kind, count, value = struct.unpack_from("<HHII", b, ifd + 2 + 12 * i)
+        tags[tag] = value & 0xFFFF if kind == 3 and count <= 2 else value
+    full_width, full_height, offset, length = tags[256], tags[257], tags[273], tags[279]
+    pixel, rest = divmod(length, full_width * full_height)
+    if rest:
+        return None
+    return b"".join(b[offset + ((top + y) * full_width + left) * pixel:][:width * pixel] for y in range(height))
+
+
+def strip(path):
+    with open(path, "rb") as f:
+        b = f.read()
+    ifd = struct.unpack_from("<I", b, 4)[0]
+    tags = {}
+    for i in range(struct.unpack_from("<H", b, ifd)[0]):
+        tag, _, _, value = struct.unpack_from("<HHII", b, ifd + 2 + 12 * i)
+        tags[tag] = value
+    return b[tags[273]:tags[273] + tags[279]]
+
+
+def partial(name, code, width, height, lossy, coded, decoded, encode, decoder):
+    """Writes the partial decodes of one case: scaled, a region and with bands left out."""
+    folder = os.path.join(REFERENCES, "partial-decode")
+
+    def decode(source, variant, *options):
+        target = os.path.join(folder, f"{name}.{variant}.tif")
+        subprocess.run([decoder, "-i", source, "-o", target, "-c", str(code), *options], check=True,
+                       stdout=subprocess.DEVNULL)
+        return target
+
+    # JxrDecApp cannot write part of a 16-bit packed pixel image.
+    if code not in (29, 30):
+        for variant, scale, skip in (("quarter", 4, 2), ("sixteenth", 16, 4)):
+            if width > scale and height > scale:
+                decode(coded, variant, "-T", str(skip))
+        top, left, rows, columns = height // 3, width // 3, height // 2, width // 2
+        region = decode(coded, f"region-{left}-{top}-{columns}-{rows}", "-r", str(top), str(left), str(rows), str(columns))
+        expected = crop(decoded, top, left, rows, columns)
+        if expected is not None and expected != strip(region):
+            print(f"  {name}: JxrDecApp's region differs from its whole decode; no region reference")
+            os.remove(region)
+
+    for bands, skip in BANDS.items() if lossy else ():
+        without = os.path.join(os.path.dirname(decoded), f"{name}-{bands}.jxr")
+        encode(without, "-s", str(skip))
+        decode(without, bands)
+
+
 def main(tools):
     encoder = os.path.abspath(os.path.join(tools, "JXREncApp"))
     decoder = os.path.abspath(os.path.join(tools, "JXRDecApp"))
     os.makedirs(IMAGES, exist_ok=True)
-    os.makedirs(REFERENCES, exist_ok=True)
+    os.makedirs(os.path.join(REFERENCES, "partial-decode"), exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         for seed, (name, code, width, height, options) in enumerate(CASES, 1):
             if code in OTHER_FORMATS:
@@ -205,21 +284,22 @@ def main(tools):
                 tiff(source, width, height, channels, bits, samples(width, height, channels, bits, seed))
             coded = os.path.abspath(os.path.join(IMAGES, name + ".jxr"))
             order = [] if "frequency" in name else ["-f"]
-            subprocess.run([encoder, "-i", source, "-o", coded, "-c", str(code), *options.split(), *order], check=True,
-                           stdout=subprocess.DEVNULL)
-            if name.endswith("legacy"):
-                with open(coded, "rb") as f:
-                    stream = bytearray(f.read())
-                at = stream.index(b"WMPHOTO\0") + 8
-                stream[at] &= 0xF0
-                with open(coded, "wb") as f:
-                    f.write(stream)
+
+            def encode(target, *more):
+                subprocess.run([encoder, "-i", source, "-o", target, "-c", str(code), *options.split(), *order, *more],
+                               check=True, stdout=subprocess.DEVNULL)
+                if name.endswith("legacy"):
+                    mark_legacy(target)
+
+            encode(coded)
             decoded = os.path.join(work, name + "-decoded.tif")
             subprocess.run([decoder, "-i", coded, "-o", decoded, "-c", str(code)], check=True, stdout=subprocess.DEVNULL)
             if code in OTHER_FORMATS:
                 shutil.copyfile(decoded, os.path.join(REFERENCES, name + ".tif"))
             else:
                 png(os.path.join(REFERENCES, name + ".png"), *read_tiff(decoded))
+            if name in PARTIAL:
+                partial(name, code, width, height, "-q" in options.split(), coded, decoded, encode, decoder)
             print(f"{name}: {os.path.getsize(coded)} bytes")
 
 

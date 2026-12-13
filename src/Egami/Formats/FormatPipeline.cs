@@ -259,7 +259,9 @@ internal static class FormatPipeline
     private static RasterInfo ProbeCore(FormatInfo format, EgamiInput input, ReaderOptions options)
     {
         IFormatReader reader = format.Reader!;
-        int maxScale = reader is Streaming.INativeScaling native ? native.MaxNativeScale : 1;
+        Streaming.INativeScaling? native = reader as Streaming.INativeScaling;
+        int maxScale = native?.MaxNativeScale ?? 1;
+        int step = native?.NativeScaleStep ?? 2;
         int width = 0;
         int height = 0;
         ReaderOptions read = options;
@@ -270,7 +272,7 @@ internal static class FormatPipeline
                 NativeScale = (w, h) =>
                 {
                     (width, height) = (w, h);
-                    return Streaming.ReadPlan.Create(w, h, options.Region, options.MinimumSize, maxScale).NativeScale;
+                    return Streaming.ReadPlan.Create(w, h, options.Region, options.MinimumSize, maxScale, step).NativeScale;
                 },
             };
         }
@@ -284,7 +286,7 @@ internal static class FormatPipeline
         if (reader is Streaming.IRowSourceReader or IRowFormatReader && info.Access == RasterAccess.Streamed)
         {
             // A streaming reader reports its own working set.
-            Streaming.ReadPlan streamed = Streaming.ReadPlan.Create(info.Width, info.Height, options.Region, options.MinimumSize, maxScale);
+            Streaming.ReadPlan streamed = Streaming.ReadPlan.Create(info.Width, info.Height, options.Region, options.MinimumSize, maxScale, step);
             long reduce = streamed.Factor == 1 ? 0 : (streamed.Output.Width * 4L * sizeof(double)) + (streamed.Region.Width * 16L);
             return info with { WorkingBytes = info.WorkingBytes + reduce };
         }
@@ -294,7 +296,7 @@ internal static class FormatPipeline
             (width, height) = (info.Width, info.Height);
         }
 
-        Streaming.ReadPlan plan = Streaming.ReadPlan.Create(width, height, options.Region, options.MinimumSize, maxScale);
+        Streaming.ReadPlan plan = Streaming.ReadPlan.Create(width, height, options.Region, options.MinimumSize, maxScale, step);
         long stage = plan.Factor == 1 ? 0 : (plan.Output.Width * 4L * sizeof(double)) + (plan.Region.Width * 16L);
         long buffer = (long)plan.ScaledSize.Width * plan.ScaledSize.Height * info.Layout.BytesPerPixel * Math.Max(1, info.FrameCount ?? 1);
         return info with { Access = RasterAccess.Buffered, WorkingBytes = buffer + stage };
