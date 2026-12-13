@@ -326,9 +326,23 @@ internal sealed partial class CgmPlayer
             _canvas!.FillPath(outline, Paint(_a.Auxiliary));
         }
 
+        // Once the lines are used up the area is filled, with no clip to pay for.
+        if (_hatchLines >= MaximumHatchLines)
+        {
+            NotApplied("hatches too fine to draw are filled");
+            _canvas!.FillPath(outline, Paint(colour));
+            return;
+        }
+
+        // Lines cover only what of the area is in the picture.
+        RectF bounds = outline.Bounds.Intersect(new RectF(0, 0, _width, _height));
+        if (bounds.IsEmpty)
+        {
+            return;
+        }
+
         int saved = _canvas!.Save();
         _canvas.ClipPath(outline, ClipOp.Intersect, _options!.Antialias);
-        RectF bounds = outline.Bounds;
         HatchLines(bounds, hatch, hatch.First, duty, total, width, colour);
         if (hatch.Cross)
         {
@@ -367,6 +381,7 @@ internal sealed partial class CgmPlayer
         double count = (last - first + 1) * hatch.Gaps.Length;
         if (!(count <= MaximumHatchLines - _hatchLines))
         {
+            _hatchLines = MaximumHatchLines;
             NotApplied("hatches too fine to draw are filled");
             _canvas!.FillRect(bounds, Paint(colour));
             return;

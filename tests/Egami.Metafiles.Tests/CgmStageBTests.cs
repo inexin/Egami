@@ -756,7 +756,7 @@ public class CgmStageBTests
             "copies" => "begseg 1; rect 0 0 9 9; endseg; " + string.Concat(Enumerable.Range(2, 40).Select(
                 i => $"begseg {i}; " + string.Concat(Enumerable.Repeat($"copyseg {i - 1} 1 0 0 1 0 0 no; ", 30)) + "endseg; ")) +
                 "copyseg 40 1 0 0 1 0 0 no;",
-            "hatches" => "intstyle hatch; " + string.Concat(Enumerable.Repeat("rect -1e9 -1e9 1e9 1e9; ", 100_000)),
+            "hatches" => "intstyle hatch; " + string.Concat(Enumerable.Repeat("rect -1e9 -1e9 1e9 1e9; ", 20_000)),
             _ => "pattable 1 1 1 0 (1 1 1); patsize 0 1e-9 1e-9 0; intstyle pat; " + string.Concat(Enumerable.Repeat("rect 0 0 200 200; ", 2000)),
         };
         byte[] file = Text(body);

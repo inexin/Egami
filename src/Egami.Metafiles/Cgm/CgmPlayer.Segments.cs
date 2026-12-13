@@ -45,7 +45,7 @@ internal sealed partial class CgmPlayer
     private Canvas? _hidden;
     private int _minimumPriority;
     private int _nesting;
-    private int _replayBudget = 1_000_000;
+    private int _replayBudget = 250_000;
 
     /// <summary>The codes and aspects the segment being copied must not set for itself; null outside a copy.</summary>
     private HashSet<int>? _ignored;
@@ -191,6 +191,12 @@ internal sealed partial class CgmPlayer
         if (!_segments.TryGetValue(name, out Segment? segment))
         {
             NotApplied("a segment that is not defined is not copied");
+            return;
+        }
+
+        if (_replayBudget <= 0)
+        {
+            NotApplied("segments copied this often are left out");
             return;
         }
 
