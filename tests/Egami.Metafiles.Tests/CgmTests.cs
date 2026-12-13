@@ -341,6 +341,98 @@ public class CgmTests
         Assert.Single(Metafile.LoadAll(File.ReadAllBytes(TestFiles.SyntheticPath("gdi-shapes-basic.wmf"))));
     }
 
+    // BEGIN PROTECTION REGION, COMPOUND TEXT PATH and TILE ARRAY in the body; BEGIN SEGMENT before it.
+    [Theory]
+    [InlineData(13, false)]
+    [InlineData(17, false)]
+    [InlineData(19, false)]
+    [InlineData(6, true)]
+    public void AGroupLeftOpenEndsWithItsPicture(int begin, bool inDescriptor)
+    {
+        CgmBytes b = new();
+        b.Begin().BeginPicture(descriptor: inDescriptor ? d => d.Command(0, begin) : null);
+        RedSquare(b);
+        if (!inDescriptor)
+        {
+            b.Command(0, begin);
+        }
+
+        b.EndPicture();
+        AssertEndsAtTheFirstPicture(SecondPicture(b), blank: inDescriptor);
+    }
+
+    [Fact]
+    public void APictureWithoutItsEndStopsAtTheNextOne()
+    {
+        CgmBytes b = new();
+        b.Begin().BeginPicture();
+        RedSquare(b);
+        AssertEndsAtTheFirstPicture(SecondPicture(b), blank: false);
+    }
+
+    /// <summary>A second picture, twice as large, with a blue square where the first has nothing.</summary>
+    private static byte[] SecondPicture(CgmBytes b)
+    {
+        b.BeginPicture(400);
+        b.E(1).Command(5, 22);
+        b.Rgb(0, 0, 255).Command(5, 23);
+        b.P(120, 120).P(180, 180).Command(4, 11);
+        return b.EndPicture().End();
+    }
+
+    private static void AssertEndsAtTheFirstPicture(byte[] file, bool blank)
+    {
+        IReadOnlyList<Metafile> pictures = Metafile.LoadAll(file);
+        Assert.Equal([150f, 300f], pictures.Select(p => p.Size.X));
+        using Raster<Rgba8> first = Render(file, out _);
+        using Raster<Rgba8> expected = Render(Body(blank ? _ => { } : RedSquare), out _);
+        AssertSame(expected, first);
+    }
+
+    /// <summary>Pictures that never end, then no-ops that only the last of them should walk over.</summary>
+    private static byte[] EndlessPictures(int pictures, int noOps, int joined)
+    {
+        CgmBytes b = new();
+        b.Begin();
+        for (int i = 0; i < pictures; i++)
+        {
+            b.Command(0, 3);
+        }
+
+        for (int i = 0; i < noOps; i++)
+        {
+            b.Command(0, 0);
+        }
+
+        // A no-op in two partitions: every reader that passes it has to allocate a buffer to join them.
+        byte[] tail = new CgmBytes { Partition = joined / 2 }.S(new byte[joined - 4]).Command(0, 0).End();
+        return [.. b.ToArray(), .. tail];
+    }
+
+    [Fact]
+    public void PicturesThatNeverEndAreReadOnce()
+    {
+        const int pictures = 1000, joined = 32768;
+        byte[] file = EndlessPictures(pictures, 1000, joined);
+        Metafile.LoadAll(EndlessPictures(2, 2, joined));
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(pictures, Metafile.LoadAll(file).Count);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Each picture walking to the end of the file would allocate the joined element's buffer every time.
+        Assert.True(bytes < pictures * (joined / 2), $"{bytes} bytes");
+    }
+
+    [Fact]
+    [Trait("Category", "Timing")]
+    public void PicturesThatNeverEndAreQuick()
+    {
+        byte[] file = EndlessPictures(5000, 500_000, 64);
+        Stopwatch watch = Stopwatch.StartNew();
+        Assert.Equal(5000, Metafile.LoadAll(file).Count);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed}");
+    }
+
     [Fact]
     public void WrongFilesThrow()
     {

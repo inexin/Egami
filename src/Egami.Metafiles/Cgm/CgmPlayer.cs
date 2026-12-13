@@ -69,7 +69,8 @@ internal sealed partial class CgmPlayer
         {
             while (reader.MoveNext())
             {
-                if (reader.Element.Code == 5)
+                // END PICTURE; without it the next BEGIN PICTURE or END METAFILE ends this one.
+                if (reader.Element.Code is 2 or 5 || (reader.Element.Code == 3 && reader.Offset != start))
                 {
                     break;
                 }
@@ -207,18 +208,23 @@ internal sealed partial class CgmPlayer
         }
     }
 
-    /// <summary>Passes over the elements up to the delimiter that closes this group.</summary>
+    /// <summary>
+    /// Passes over the elements up to the delimiter that closes this group. A group left open stops before what ends the
+    /// picture, which is left for <see cref="Run"/>.
+    /// </summary>
     private void SkipTo(int endId)
     {
-        while (_reader.MoveNext())
+        CgmBinaryReader reader = (CgmBinaryReader)_reader;
+        for (int at = reader.Position; reader.MoveNext(); at = reader.Position)
         {
-            if (_reader.Element.Class == 0 && _reader.Element.Id == endId)
+            if (reader.Element.Class == 0 && reader.Element.Id == endId)
             {
                 return;
             }
 
-            if (_reader.Element.Code == 5)
+            if (reader.Element.Code is 2 or 3 or 5)
             {
+                reader.Seek(at);
                 return;
             }
         }
