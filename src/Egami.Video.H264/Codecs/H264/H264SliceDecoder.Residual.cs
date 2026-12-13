@@ -690,11 +690,7 @@ internal sealed partial class H264SliceDecoder
                         }
                     }
 
-                    for (int i = 0; i < k0; i++)
-                    {
-                        suffix += engine.Bypass(ref st) << (k0 - 1 - i);
-                    }
-                    value += suffix;
+                    value += suffix + (int)engine.Bypass(ref st, k0);
                 }
             }
 

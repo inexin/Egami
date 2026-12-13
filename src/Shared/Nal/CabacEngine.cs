@@ -267,6 +267,47 @@ internal sealed class CabacEngine
         return 0;
     }
 
+    /// <summary>
+    /// Decodes <paramref name="count"/> bypass bins (up to 32) on a saved state, most significant first. Eight bins at a time are
+    /// one division: they are the quotient of the offset, shifted by as many bits, by the range.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal uint Bypass(ref State e, int count)
+    {
+        uint bins = 0;
+        if (count <= 1 || e.Value >= e.Range << 7)
+        {
+            // A single bin needs no division. A damaged stream can hold an offset past the range, where only one bin at a time
+            // gives what the bins are.
+            for (int i = 0; i < count; i++)
+            {
+                bins = (bins << 1) | (uint)Bypass(ref e);
+            }
+
+            return bins;
+        }
+
+        do
+        {
+            int n = Math.Min(count, 8);
+            e.Value <<= n;
+            e.BitsNeeded += n;
+            if (e.BitsNeeded >= 0)
+            {
+                e.Value |= (uint)ReadByte(ref e.Position) << e.BitsNeeded;
+                e.BitsNeeded -= 8;
+            }
+
+            uint scaledRange = e.Range << 7;
+            uint chunk = e.Value / scaledRange;
+            e.Value -= chunk * scaledRange;
+            bins = (bins << n) | chunk;
+            count -= n;
+        }
+        while (count > 0);
+        return bins;
+    }
+
     /// <summary>Decodes a bypass bin (H.265 9.3.4.3.4, H.264 9.3.3.2.3).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int Bypass()
@@ -291,12 +332,9 @@ internal sealed class CabacEngine
     /// <summary>Decodes <paramref name="count"/> bypass bins (up to 32), most significant first.</summary>
     internal uint Bypass(int count)
     {
-        uint bins = 0;
-        for (int i = 0; i < count; i++)
-        {
-            bins = (bins << 1) | (uint)Bypass();
-        }
-
+        State e = Save();
+        uint bins = Bypass(ref e, count);
+        Restore(e);
         return bins;
     }
 

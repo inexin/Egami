@@ -233,7 +233,7 @@ internal sealed partial class HevcSliceDecoder
             // coeff_sign_flag: one bypass bin each, but the hidden sign (7.4.9.11).
             bool signHidden = signHidingAllowed && positions[0] - positions[count16 - 1] > 3;
             int signCount = signHidden ? count16 - 1 : count16;
-            uint signs = Bypass(ref e, signCount) << (32 - signCount);
+            uint signs = _cabac.Bypass(ref e, signCount) << (32 - signCount);
 
             // coeff_abs_level_remaining.
             if (escape)
@@ -399,7 +399,7 @@ internal sealed partial class HevcSliceDecoder
         }
 
         int bits = (prefix >> 1) - 1;
-        int suffix = (int)Bypass(ref e, bits);
+        int suffix = (int)_cabac.Bypass(ref e, bits);
         return ((1 << bits) * (2 + (prefix & 1))) + suffix;
     }
 
@@ -418,7 +418,7 @@ internal sealed partial class HevcSliceDecoder
 
         if (prefix <= 3)
         {
-            return (prefix << rice) + (int)Bypass(ref e, rice);
+            return (prefix << rice) + (int)_cabac.Bypass(ref e, rice);
         }
 
         int bits = prefix - 3 + rice;
@@ -427,20 +427,7 @@ internal sealed partial class HevcSliceDecoder
             throw HevcErrors.Corrupt("coeff_abs_level_remaining is too large.");
         }
 
-        return (int)Math.Min(int.MaxValue, ((((1L << (prefix - 3)) + 3 - 1) << rice) + Bypass(ref e, bits)));
-    }
-
-    /// <summary><paramref name="count"/> bypass bins (up to 32) on a saved engine state, most significant first.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private uint Bypass(ref CabacEngine.State e, int count)
-    {
-        uint bins = 0;
-        for (int i = 0; i < count; i++)
-        {
-            bins = (bins << 1) | (uint)_cabac.Bypass(ref e);
-        }
-
-        return bins;
+        return (int)Math.Min(int.MaxValue, ((((1L << (prefix - 3)) + 3 - 1) << rice) + _cabac.Bypass(ref e, bits)));
     }
 
     /// <summary>Scales and transforms the levels (8.6.2), modifies the residual, and adds it to the predicted block.</summary>
