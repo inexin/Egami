@@ -98,12 +98,6 @@ internal sealed partial class JpegXrPlane
         int columns = header.TileColumns.Length;
         _contexts = new JpegXrContext[columns];
         _steps = new JpegXrTileSteps[columns];
-        for (int i = 0; i < columns; i++)
-        {
-            _contexts[i] = new JpegXrContext(Color);
-            _steps[i] = FrameSteps();
-        }
-
         _dc = new int[Channels][];
         _cbp = new int[Channels];
         _cbpDifference = new int[Channels];
@@ -238,6 +232,9 @@ internal sealed partial class JpegXrPlane
     /// <summary>Resets a tile column's adaptive state at the start of a tile.</summary>
     public void StartTile(int column, int trimFlexbits)
     {
+        // Made at the column's first tile: a parser on one of several threads sees only its own columns.
+        _contexts[column] ??= new JpegXrContext(Color);
+        _steps[column] ??= FrameSteps();
         _contexts[column].Reset();
         _contexts[column].TrimFlexbits = trimFlexbits;
     }
