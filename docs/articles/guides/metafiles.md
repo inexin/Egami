@@ -3,7 +3,8 @@
 Egami.Metafiles plays Windows metafiles, the vector pictures Office and Windows programs exchange: WMF (Windows Metafile),
 EMF (Enhanced Metafile) and EMF+ (GDI+ records inside an EMF), and their gzip forms WMZ and EMZ. It draws them through
 Egami.Drawing's canvas, so a chart pasted from Excel stays vector on a PDF page or in SVG output and rasterizes the same on
-any OS. It only reads and plays: it does not write metafiles. It is fully managed.
+any OS. It also reads Computer Graphics Metafiles (CGM, ISO/IEC 8632), the vector format of technical manuals
+([below](#cgm)). It is fully managed.
 
 ## Loading
 
@@ -149,6 +150,25 @@ pixels. When a file must match GDI+'s own recordings, as Egami.SystemDrawing's d
 and source rectangle for the EMF+ part, while the GDI part draws the first:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Metafiles.cs#emf-plus-image)]
+
+## CGM
+
+`Metafile.Load` reads a CGM in the binary encoding (ISO/IEC 8632-3); `Metafile.Kind` is `Cgm`. A CGM can hold several
+pictures: `Load` gives the first, with a `Metafile.CgmPictureCount` warning when there are more, and `Metafile.LoadAll` gives
+one `Metafile` for each (a WMF or EMF file gives one):
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Metafiles.cs#metafile-pictures)]
+
+A picture's size comes from its VDC extent. Under metric scaling a unit is the file's number of millimetres. Under abstract
+scaling the file gives no size: a unit is a pixel at 96 DPI when that makes the longer side 96 to 4096 pixels, and otherwise
+the longer side is 1024 pixels. `Raster.Load` and `MetafileFormat` do not read CGM yet.
+
+This version draws lines, markers, polygons and polygon sets, rectangles, circles, ellipses and their arcs, and text, with
+their attributes and bundles; colour tables and direct colour in every colour model; and clip rectangles. Fonts are found as
+for WMF and EMF, and a character the face lacks is taken from another. What it does not draw yet (the clear text encoding,
+splines, cell arrays and tiles, segments, hatches and patterns, user-defined line types, and more) is named once in
+`Warnings` or in the diagnostics of the draw; nothing is dropped silently. A clear text file throws
+`UnsupportedFormatException`.
 
 ## What plays, and how close it is
 

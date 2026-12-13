@@ -1,1 +1,5 @@
 #nullable enable
+Egami.Metafiles.MetafileKind.Cgm = 4 -> Egami.Metafiles.MetafileKind
+static Egami.Metafiles.Metafile.LoadAll(string! path, Egami.Metafiles.MetafileLoadOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.Metafile!>!
+static Egami.Metafiles.Metafile.LoadAll(System.IO.Stream! stream, Egami.Metafiles.MetafileLoadOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.Metafile!>!
+static Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory<byte> data, Egami.Metafiles.MetafileLoadOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.Metafile!>!

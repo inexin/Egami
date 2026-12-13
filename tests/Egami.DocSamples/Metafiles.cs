@@ -146,6 +146,24 @@ public class Metafiles
     }
 
     [Fact]
+    public void EveryPictureOfACgm()
+    {
+        // Two pictures, each one line: BEGIN METAFILE, then BEGIN PICTURE, its body, a POLYLINE and END PICTURE, twice.
+        byte[] picture = [0x00, 0x62, 0x01, (byte)'p', 0x00, 0x80, 0x40, 0x28, 0, 0, 0, 0, 0, 100, 0, 100, 0x00, 0xA0];
+        byte[] bytes = [0x00, 0x22, 0x01, (byte)'m', .. picture, .. picture, 0x00, 0x40];
+        #region metafile-pictures
+        // A CGM may hold several pictures; LoadAll gives a Metafile for each, to size and draw on its own.
+        IReadOnlyList<Metafile> pictures = Metafile.LoadAll(bytes);
+        foreach (Metafile one in pictures)
+        {
+            using Raster<Rgba8> image = one.Rasterize<Rgba8>(new MetafileRenderOptions { Width = 320 });
+            Console.WriteLine($"{one.Size.X} by {one.Size.Y} points, {one.Warnings.Count} warnings");
+        }
+        #endregion
+        Assert.Equal(2, pictures.Count);
+    }
+
+    [Fact]
     public void PlayTheGdiPart()
     {
         string path = Chart;

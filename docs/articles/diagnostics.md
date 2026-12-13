@@ -453,8 +453,13 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.BadHeader` | Warning | A header field cannot be used (0 units per inch, a description outside the header); a default is used or the field ignored (Egami.Metafiles) |
 | `Metafile.BadObject` | Warning | An EMF+ object split over several records is broken (no size, interrupted, larger than the file); it is skipped (Egami.Metafiles) |
 | `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles) |
+| `Metafile.CgmCorruptElement` | Warning | A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles) |
+| `Metafile.CgmElementNotDrawn` | Warning | A CGM element this version does not draw or apply, such as a cell array, a spline or a segment; it is left out, and the warning names it once (Egami.Metafiles) |
+| `Metafile.CgmPictureCount` | Warning | A CGM holds several pictures and `Metafile.Load` read the first; `Metafile.LoadAll` reads them all (Egami.Metafiles) |
+| `Metafile.CgmUnknownElement` | Warning | A CGM element the standard does not define; it is left out (Egami.Metafiles) |
+| `Metafile.CgmValueNotApplied` | Warning | A value of a CGM element cannot be applied, such as a hatch interior or a private line type; the nearest thing is drawn, or the value ignored (Egami.Metafiles) |
 | `Metafile.FallbackImage` | Warning | `EmfCanvas` drew something EMF has no record for in this version (a sweep or two-point conical gradient, a clamped image paint, a blend mode or blur, an image mask, a mesh, a layer whose shapes overlap with opacity, or one with blending, a filter or a mask; in a GDI-only file, also a turned or mirrored image) as an image; one warning per kind (Egami.Metafiles) |
-| `Metafile.FontSubstituted` | Warning | A text record names a face that is not installed; a metric-compatible or generic face is used with the record's own advances, or, with no font at all, the text is not drawn (design question 8) (Egami.Metafiles) |
+| `Metafile.FontSubstituted` | Warning | A text record names a face that is not installed; a metric-compatible or generic face is used (in WMF and EMF with the record's own advances), or, with no font at all, the text is not drawn (design question 8) (Egami.Metafiles) |
 | `Metafile.GlyphIndices` | Warning | Text given as glyph indices of a face that is not installed is skipped, since the indices would show wrong letters in another face (design question 9) (Egami.Metafiles) |
 | `Metafile.NoEndRecord` | Warning | The file ends without its end-of-file record; the records before the end are played (Egami.Metafiles) |
 | `Metafile.NoPlaceableHeader` | Warning | A WMF has no placeable header; it is sized by its window extent at 96 DPI (design question 10) (Egami.Metafiles) |
@@ -462,7 +467,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.SkippedRecord` | Warning | Records Egami.Metafiles does not draw (flood fills, OpenGL, escapes, unknown types); they are skipped, once reported per kind (Egami.Metafiles) |
 | `Metafile.TextApproximated` | Warning | An EMF+ DrawString has no layout width; its text is aligned from its origin instead (Egami.Metafiles) |
 | `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels; it is not drawn (design question 12) (Egami.Metafiles) |
-| `Metafile.TruncatedRecord` | Warning | A record claims more bytes than the file or its EMF+ comment holds; reading stops there and the records before it are played (Egami.Metafiles) |
+| `Metafile.TruncatedRecord` | Warning | A record claims more bytes than the file or its EMF+ comment holds, or a CGM ends before END METAFILE; reading stops there and what came before is kept (Egami.Metafiles) |
 | `Odg.ConnectorRoute` | Warning | A connector stores no route (`svg:d`); it is drawn as a straight line between its ends (Egami.VectorFormats) |
 | `Odg.ControlSkipped` | Warning | A form control is not drawn; it was left out (Egami.VectorFormats) |
 | `Odg.CustomShapeFallback` | Warning | A custom shape's enhanced geometry has no path that can be evaluated; it is drawn as its box (Egami.VectorFormats) |
