@@ -181,14 +181,22 @@ internal sealed partial class CgmPlayer
 
         // The orientation: only the directions and the ratio of the lengths count.
         double extentSide = _realVdc ? 1 : 32767;
-        CgmPoint up = place.Up ?? new CgmPoint(0, extentSide), @base = place.Base ?? new CgmPoint(extentSide, 0);
+        CgmPoint given = place.Up ?? new CgmPoint(0, extentSide), along = place.Base ?? new CgmPoint(extentSide, 0);
+
+        // A segment's transformation turns the vectors and stretches the sizes measured along them.
+        CgmPoint up = _matrix.ApplyVector(given), @base = _matrix.ApplyVector(along);
         double ratio = @base.Length / up.Length;
+        double tall = up.Length / given.Length, broad = @base.Length / along.Length;
+        if (!(ratio > 0 && double.IsFinite(ratio)))
+        {
+            return;
+        }
 
         List<PlacedGlyph> glyphs = [];
         List<PartFont> fonts = new(text.Parts.Count);
         for (int i = 0; i < text.Parts.Count; i++)
         {
-            AddGlyphs(i, text.Parts[i], ratio, fonts, glyphs);
+            AddGlyphs(i, text.Parts[i], ratio, tall, fonts, glyphs);
         }
 
         if (glyphs.Count == 0)
@@ -250,7 +258,7 @@ internal sealed partial class CgmPlayer
         float fitX = 1, fitY = 1;
         if (text.Box is (double boxWidth, double boxHeight))
         {
-            float width = (float)(boxWidth * _scale), height = (float)(boxHeight * _scale);
+            float width = (float)(boxWidth * broad * _scale), height = (float)(boxHeight * tall * _scale);
             float wide = x1 - x0, all = bottom - top, caps = yBottom - capLine;
             float Ratio(float to, float from) => from > 0 ? to / from : 1;
             switch (place.RestrictedTextType)
@@ -338,7 +346,7 @@ internal sealed partial class CgmPlayer
         }
     }
 
-    private void AddGlyphs(int source, TextPart part, double ratio, List<PartFont> fonts, List<PlacedGlyph> glyphs)
+    private void AddGlyphs(int source, TextPart part, double ratio, double tall, List<PartFont> fonts, List<PlacedGlyph> glyphs)
     {
         string name = part.Font >= 1 && part.Font <= _fonts.Count ? _fonts[part.Font - 1] : "Helvetica";
         (string family, int weight, bool italic) = ParseFontName(name);
@@ -347,7 +355,7 @@ internal sealed partial class CgmPlayer
         MetafileFonts.Resolved? resolved = _metafileFonts.Resolve(symbol ? "Symbol" : family, weight, italic);
 
         // The default height is a hundredth of the default VDC extent's longer side.
-        float capHeight = (float)Math.Clamp((part.Height ?? ((_realVdc ? 1 : 32767) / 100.0)) * _scale, 0, 1e6);
+        float capHeight = (float)Math.Clamp((part.Height ?? ((_realVdc ? 1 : 32767) / 100.0)) * tall * _scale, 0, 1e6);
         float expansion = (float)Math.Clamp(Math.Abs(part.Expansion), 1e-3, 1e3);
         float stretch = (float)Math.Clamp(expansion * ratio, 1e-4, 1e4);
         float gap = (float)Math.Clamp(part.Spacing, -100, 100) * capHeight * (stretch / expansion);

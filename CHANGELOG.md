@@ -98,10 +98,12 @@ changes that break code come only in a new major version.
 
 ## Egami.Metafiles 1.2.0 (unreleased)
 
-- CGM (ISO/IEC 8632) in the binary encoding: `Metafile.Load` reads a picture, and the new `Metafile.LoadAll` every picture of
-  a file (`MetafileKind.Cgm`). Lines, markers, polygons and polygon sets, rectangles, circles, ellipses and their arcs, and
-  text are drawn with their attributes and bundles; the clear text encoding, splines, cell arrays, segments, hatches and
-  patterns are not read or drawn yet, and every element left out is named in a warning.
+- CGM (ISO/IEC 8632) in the binary and clear text encodings: `Metafile.Load` reads a picture, and the new `Metafile.LoadAll`
+  every picture of a file (`MetafileKind.Cgm`). Lines, markers, polygons and polygon sets, rectangles, circles, ellipses and
+  their arcs, and text are drawn with their attributes and bundles; so are line and edge types of the file's own, caps and
+  joins, hatches, patterns, geometric patterns and gradient interiors, closed figures, compound lines, clipping modes,
+  protection regions, segments and the alpha ESCAPE 45. Splines, symbols, cell arrays, tiles and application structures are
+  not read or drawn yet, and every element left out is named in a warning.
 - `EmfCanvas` no longer stalls on a nonzero path with many overlapping parts, such as a glyph run drawn thousands of times at
   one point. Repeated copies of its contours are dropped, groups of contours apart from each other are made overlap-free one
   by one, and a path still past a budget of work is filled as an image in the EMF+ part and as vectors in the GDI part, with a

@@ -10,7 +10,7 @@ namespace Egami.Metafiles;
 
 /// <summary>
 /// A Windows metafile, WMF, EMF or EMF+ (and their gzip forms WMZ and EMZ), or one picture of a Computer Graphics Metafile (CGM,
-/// ISO/IEC 8632, binary encoding), read and checked; its records stay internal (design question 3). The size facts come from the
+/// ISO/IEC 8632, binary or clear text encoding), read and checked; its records stay internal (design question 3). The size facts come from the
 /// header: an EMF's frame, a placeable WMF's box and units per inch, or a plain WMF's window extent at 96 DPI. A CGM picture's
 /// come from its VDC extent: millimetres under metric scaling; under abstract scaling a unit is a pixel at 96 DPI when that
 /// makes the longer side 96 to 4096 pixels, else the longer side is 1024 pixels. A metafile is immutable and safe to read from
@@ -67,7 +67,6 @@ public sealed class Metafile
     /// <param name="options">How to read it, or <see langword="null"/> for the defaults.</param>
     /// <returns>The metafile.</returns>
     /// <exception cref="CorruptDataException">The file is no WMF, EMF or CGM file, or its header is broken or a CGM holds no picture.</exception>
-    /// <exception cref="UnsupportedFormatException">It is a CGM in the clear text encoding.</exception>
     /// <exception cref="LimitExceededException">The file, or an EMZ or WMZ file once inflated, is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-to-png"/>
@@ -84,7 +83,6 @@ public sealed class Metafile
     /// <param name="options">How to read it, or <see langword="null"/> for the defaults.</param>
     /// <returns>The metafile.</returns>
     /// <exception cref="CorruptDataException">The data is no WMF, EMF or CGM file, or its header is broken or a CGM holds no picture.</exception>
-    /// <exception cref="UnsupportedFormatException">It is a CGM in the clear text encoding.</exception>
     /// <exception cref="LimitExceededException">The data, or an EMZ or WMZ stream once inflated, is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-limits"/>
@@ -101,7 +99,6 @@ public sealed class Metafile
     /// <param name="options">How to read it, or <see langword="null"/> for the defaults.</param>
     /// <returns>The metafile.</returns>
     /// <exception cref="CorruptDataException">The data is no WMF, EMF or CGM file, or its header is broken or a CGM holds no picture.</exception>
-    /// <exception cref="UnsupportedFormatException">It is a CGM in the clear text encoding.</exception>
     /// <exception cref="LimitExceededException">The data, or EMZ or WMZ data once inflated, is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-bytes"/>
@@ -117,7 +114,6 @@ public sealed class Metafile
     /// <param name="options">How to read it, or <see langword="null"/> for the defaults.</param>
     /// <returns>A metafile for each picture; empty for a CGM that holds none.</returns>
     /// <exception cref="CorruptDataException">The file is no metafile, or its header is broken.</exception>
-    /// <exception cref="UnsupportedFormatException">The file is a CGM in the clear text encoding.</exception>
     /// <exception cref="LimitExceededException">The file breaks the context's size or frame count limits.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-pictures"/>
@@ -134,7 +130,6 @@ public sealed class Metafile
     /// <param name="options">How to read it, or <see langword="null"/> for the defaults.</param>
     /// <returns>A metafile for each picture; empty for a CGM that holds none.</returns>
     /// <exception cref="CorruptDataException">The data is no metafile, or its header is broken.</exception>
-    /// <exception cref="UnsupportedFormatException">The data is a CGM in the clear text encoding.</exception>
     /// <exception cref="LimitExceededException">The data breaks the context's size or frame count limits.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-pictures"/>
@@ -151,7 +146,6 @@ public sealed class Metafile
     /// <param name="options">How to read it, or <see langword="null"/> for the defaults.</param>
     /// <returns>A metafile for each picture; empty for a CGM that holds none.</returns>
     /// <exception cref="CorruptDataException">The data is no metafile, or its header is broken.</exception>
-    /// <exception cref="UnsupportedFormatException">The data is a CGM in the clear text encoding.</exception>
     /// <exception cref="LimitExceededException">The data breaks the context's size or frame count limits.</exception>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-pictures"/>
@@ -164,7 +158,7 @@ public sealed class Metafile
 
     private static List<Metafile> ReadPictures(byte[] data, EgamiContext context)
     {
-        if (!CgmBinaryReader.LooksLikeBinaryCgm(data))
+        if (!CgmFile.IsCgm(data))
         {
             return [Read(data, context)];
         }
@@ -212,14 +206,9 @@ public sealed class Metafile
 
     private static Metafile Read(byte[] data, EgamiContext context)
     {
-        if (CgmBinaryReader.LooksLikeBinaryCgm(data))
+        if (CgmFile.IsCgm(data))
         {
             return ReadCgm(data, context);
-        }
-
-        if (CgmFile.LooksLikeClearText(data))
-        {
-            throw new UnsupportedFormatException("The data is a CGM in the clear text encoding, which this version does not read.");
         }
 
         MetafileReport report = new();

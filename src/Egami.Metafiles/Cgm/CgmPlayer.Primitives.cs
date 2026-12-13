@@ -16,16 +16,20 @@ internal sealed partial class CgmPlayer
 
     private readonly List<CgmPoint> _points = [];
     private readonly List<int> _flags = [];
-    private readonly CgmPath _path = new();
-    private readonly CgmPath _edges = new();
+    private CgmPath _path = new();
+    private CgmPath _edges = new();
     private CgmPoint _origin;
     private double _signX = 1;
     private double _signY = 1;
     private double _scale = 1;
     private float _width;
     private float _height;
+    private readonly List<Drawing.Path> _outerClips = [];
+    private CgmMatrix _matrix = CgmMatrix.Identity;
+    private CgmMatrix _clipMatrix = CgmMatrix.Identity;
     private int _clipSave;
     private bool _clipDirty;
+    private float _clipInflate;
     private double _dashBudget = DashBudget;
 
     /// <summary>Gets the picture's width in points, known once its body has begun.</summary>
@@ -80,7 +84,10 @@ internal sealed partial class CgmPlayer
         _clipDirty = true;
     }
 
-    private Vector2 Map(CgmPoint p)
+    /// <summary>A point of the elements now being read, through the segment transformation in force.</summary>
+    private Vector2 Map(CgmPoint p) => MapPlain(_matrix.Apply(p));
+
+    private Vector2 MapPlain(CgmPoint p)
     {
         double x = (p.X - _origin.X) * _signX * _scale, y = _height - ((p.Y - _origin.Y) * _signY * _scale);
         return new Vector2(Clamp(x), Clamp(y));
@@ -90,21 +97,68 @@ internal sealed partial class CgmPlayer
 
     private void ClipChanged() => _clipDirty = true;
 
-    private void EnsureClip()
+    /// <summary>
+    /// The CLIP RECTANGLE in force as a path, or null where clipping is off. <paramref name="inflate"/> widens it, for locus
+    /// clipping, where a line or marker whose place is inside keeps its whole width.
+    /// </summary>
+    private Drawing.Path? ClipQuad(float inflate = 0)
     {
-        if (!_clipDirty)
+        if (!_a.ClipOn || _a.ClipRectangle is not (CgmPoint a, CgmPoint b))
+        {
+            return null;
+        }
+
+        Span<Vector2> corners =
+        [
+            MapPlain(_clipMatrix.Apply(a)), MapPlain(_clipMatrix.Apply(new CgmPoint(b.X, a.Y))),
+            MapPlain(_clipMatrix.Apply(b)), MapPlain(_clipMatrix.Apply(new CgmPoint(a.X, b.Y))),
+        ];
+        PathBuilder builder = new();
+        if (inflate > 0)
+        {
+            Vector2 low = Vector2.Min(corners[0], corners[2]) - new Vector2(inflate);
+            Vector2 high = Vector2.Max(corners[0], corners[2]) + new Vector2(inflate);
+            (corners[0], corners[1], corners[2], corners[3]) = (low, new Vector2(high.X, low.Y), high, new Vector2(low.X, high.Y));
+        }
+
+        builder.MoveTo(corners[0]);
+        for (int i = 1; i < corners.Length; i++)
+        {
+            builder.LineTo(corners[i]);
+        }
+
+        builder.Close();
+        return builder.ToPath(FillRule.EvenOdd);
+    }
+
+    private void EnsureClip(float inflate = 0)
+    {
+        if (!_clipDirty && inflate == _clipInflate)
         {
             return;
         }
 
         _clipDirty = false;
+        _clipInflate = inflate;
         _canvas!.RestoreToCount(_clipSave);
         _clipSave = _canvas.Save();
-        if (_a.ClipOn && _a.ClipRectangle is (CgmPoint a, CgmPoint b))
+        bool antialias = _options!.Antialias;
+        foreach (Drawing.Path outer in _outerClips)
         {
-            Vector2 p = Map(a), q = Map(b);
-            Vector2 low = Vector2.Min(p, q), size = Vector2.Abs(q - p);
-            _canvas.ClipRect(new RectF(low.X, low.Y, size.X, size.Y), ClipOp.Intersect, antialias: _options!.Antialias);
+            _canvas.ClipPath(outer, ClipOp.Intersect, antialias);
+        }
+
+        if (ClipQuad(inflate) is Drawing.Path clip)
+        {
+            _canvas.ClipPath(clip, ClipOp.Intersect, antialias);
+        }
+
+        foreach ((int index, int indicator) in _a.Protection)
+        {
+            if (_regions.TryGetValue(index, out Drawing.Path? region))
+            {
+                _canvas.ClipPath(region, indicator == 3 ? ClipOp.Difference : ClipOp.Intersect, antialias);
+            }
         }
     }
 
@@ -179,9 +233,11 @@ internal sealed partial class CgmPlayer
             case 19:
                 EllipticalArc(close: element.Id == 19);
                 break;
+            case 21:
+                ConnectEdge();
+                break;
             case 9: // CELL ARRAY
             case 10: // GENERALIZED DRAWING PRIMITIVE
-            case 21: // CONNECTING EDGE
             case 22: // HYPERBOLIC ARC
             case 23: // PARABOLIC ARC
             case 24: // the splines
@@ -239,62 +295,28 @@ internal sealed partial class CgmPlayer
     /// <summary>Strokes a line primitive; one of no length is a dot as wide as the line.</summary>
     private void StrokeLine(CgmPath path, Vector2 first)
     {
-        EnsureClip();
-        (int type, float width, CgmColour colour) = LineStyle(edge: false);
+        if (_figure is Figure figure)
+        {
+            FigureLine(figure, path);
+            return;
+        }
+
+        if (_compound is (CgmPath compound, _))
+        {
+            compound.Append(path, join: true);
+            return;
+        }
+
+        CgmStroke style = LineStyle(edge: false);
+        EnsureClip(_a.LineClipMode == 0 ? style.Width / 2 : 0);
         if (path.Length > 0)
         {
-            StrokeStyled(path, type, width, colour, _a.LineCap, _a.LineJoin);
+            StrokeStyled(path, style);
         }
         else
         {
-            _canvas!.FillCircle(first, Math.Max(width, Nominal) / 2, Paint(colour));
+            _canvas!.FillCircle(first, Math.Max(style.Width, Nominal) / 2, Paint(style.Colour));
         }
-    }
-
-    private void StrokeStyled(CgmPath path, int type, float width, CgmColour colour, int cap, int join)
-    {
-        Stroke stroke = (width > 0 ? new Stroke(width) : Stroke.Hairline) with
-        {
-            Cap = cap switch { 3 => LineCap.Round, 4 or 5 => LineCap.Square, _ => LineCap.Butt },
-            Join = join switch { 3 => LineJoin.Round, 4 => LineJoin.Bevel, _ => LineJoin.Miter },
-            MiterLimit = (float)Math.Clamp(_a.MitreLimit, 1, 1e4),
-        };
-        Drawing.Path built = path.ToPath();
-        if (type is < 1 or > 5)
-        {
-            NotApplied("line types other than 1 to 5 are drawn solid");
-        }
-
-        if (type is >= 2 and <= 5)
-        {
-            float unit = (float)Math.Max(width, LongestSide / 500);
-            float[] dashes = type switch
-            {
-                2 => [6 * unit, 3 * unit],
-                3 => [unit, 2 * unit],
-                4 => [6 * unit, 3 * unit, unit, 3 * unit],
-                _ => [6 * unit, 3 * unit, unit, 3 * unit, unit, 3 * unit],
-            };
-
-            // Coordinates far outside the picture ask for dashes without end: past a budget, lines are drawn solid.
-            double pairs = path.Length / (3 * unit);
-            if (unit > 0 && pairs <= _dashBudget)
-            {
-                _dashBudget -= pairs;
-                if (!_a.Transparent)
-                {
-                    _canvas!.StrokePath(built, stroke, Paint(_a.Auxiliary));
-                }
-
-                stroke = stroke with { Dash = new DashPattern(dashes) };
-            }
-            else
-            {
-                NotApplied("lines too long to dash are drawn solid");
-            }
-        }
-
-        _canvas!.StrokePath(built, stroke, Paint(colour));
     }
 
     private void Markers()
@@ -318,12 +340,20 @@ internal sealed partial class CgmPlayer
             NotApplied("marker types other than 1 to 5 are drawn as asterisks");
         }
 
-        EnsureClip();
+        // By locus, a marker whose position is inside is drawn whole and one outside not at all.
+        bool locus = _a.MarkerClipMode == 0;
+        EnsureClip(locus ? size : 0);
+        Drawing.Path? within = locus ? ClipQuad() : null;
         CgmPath path = _path.Reset();
         float half = size / 2, side = size * 0.35355f;
         foreach (CgmPoint point in _points)
         {
             Vector2 p = Map(point);
+            if (within is not null && !within.Contains(p))
+            {
+                continue;
+            }
+
             switch (type)
             {
                 case 1: // dot
@@ -368,32 +398,19 @@ internal sealed partial class CgmPlayer
     /// <summary>Draws a filled area: the interior as the fill attributes say, then the edge over it.</summary>
     private void FillArea(CgmPath area, CgmPath edges)
     {
-        EnsureClip();
-        bool found = (_a.Bundled & (15 << 11)) != 0 && _fillBundles.ContainsKey(_a.FillBundle);
-        CgmFillBundle bundle = found ? _fillBundles[_a.FillBundle] : default;
-        int style = found && IsBundled(11) ? bundle.Style : _a.InteriorStyle;
-        CgmColour colour = found && IsBundled(12) ? bundle.Colour : _a.FillColour;
-        switch (style)
+        if (_figure is Figure figure)
         {
-            case 1: // solid
-                _canvas!.FillPath(area.ToPath(FillRule.EvenOdd), Paint(colour));
-                break;
-            case 4: // empty
-                break;
-            default: // hollow, and what stands in for the styles not drawn yet: the boundary in the fill colour
-                if (style != 0)
-                {
-                    NotApplied("pattern, hatch and interpolated interiors are drawn hollow");
-                }
-
-                _canvas!.StrokePath(area.ToPath(), new Stroke(Nominal), Paint(colour));
-                break;
+            FigureArea(figure, area, edges);
+            return;
         }
 
+        EnsureClip();
+        FillInterior(area);
         if (_a.EdgeVisible && edges.Length > 0)
         {
-            (int type, float width, CgmColour edge) = LineStyle(edge: true);
-            StrokeStyled(edges, type, width, edge, _a.EdgeCap, _a.EdgeJoin);
+            CgmStroke style = LineStyle(edge: true);
+            EnsureClip(_a.EdgeClipMode == 0 ? style.Width / 2 : 0);
+            StrokeStyled(edges, style);
         }
     }
 

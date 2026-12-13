@@ -1,5 +1,6 @@
 using System.Text;
 
+using Egami.Fonts.Substitutes;
 using Egami.Formats.Bmp;
 using Egami.Pixels;
 using Egami.VectorFormats.Cdr;
@@ -40,7 +41,9 @@ public class CdrOldVersionTests
         OldCdr w = new(400);
         byte[] text = OldCdr.Object(w.ArtisticText("Hi\r\nyou", fill: 1), w.Trfd(tx: -1, ty: 0));
         VectorDrawing drawing = VectorDrawing.Load(w.Document(10, 5, [OldCdr.Uniform(1, w.Red)], [Layer([text])]));
-        using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 72 });
+
+        // The suite's own fonts, so the glyph shapes are the same on every machine.
+        using Raster<Rgba8> raster = drawing.Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 72, Fonts = SubstituteFonts.Collection });
         int red = 0, lines = 0;
         bool previous = false;
         for (int y = 0; y < raster.Height; y++)
@@ -48,11 +51,12 @@ public class CdrOldVersionTests
             bool any = false;
             for (int x = 0; x < raster.Width; x++)
             {
-                if (CdrDrawTests.Near(raster.GetPixel(x, y), 255, 0, 0, 60))
-                {
-                    red++;
-                    any = true;
-                }
+                Rgba8 pixel = raster.GetPixel(x, y);
+                red += CdrDrawTests.Near(pixel, 255, 0, 0, 60) ? 1 : 0;
+
+                // A line is a run of rows with any red ink in them, however faint: a glyph's thin parts (the tail of a y) can
+                // leave a row with no pixel covered mostly, which would split one line in two.
+                any |= pixel.R > 200 && pixel.R - pixel.G > 15 && pixel.R - pixel.B > 15;
             }
 
             lines += any && !previous ? 1 : 0;
