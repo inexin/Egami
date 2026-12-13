@@ -76,6 +76,7 @@ internal sealed partial class JpegXrPlane
     private int _qpHighpass;
     private int _orientation;
 
+    /// <summary>Creates the plane's state; <see cref="Rent"/> readies it.</summary>
     /// <param name="header">The image's headers.</param>
     /// <param name="plane">The plane's header.</param>
     /// <param name="bands">The first band not wanted.</param>

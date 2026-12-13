@@ -106,3 +106,11 @@ block a small finalizable tracker, so turn it on only while you look; `CaptureSt
 
 [`samples/MemoryAndThreading`](https://github.com/inexin/Egami/tree/main/samples/MemoryAndThreading) is a console app that does what this guide shows on the bundled
 images: `dotnet run --project samples/MemoryAndThreading` writes its results to `./output`.
+
+## Recipes
+
+Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.
+
+### Preview part of a large JPEG XR image
+
+[!code-csharp[](../../../tests/Egami.DocSamples/JpegXr.cs#jpegxr-partial)]
