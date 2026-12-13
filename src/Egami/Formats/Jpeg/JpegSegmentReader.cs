@@ -843,8 +843,9 @@ internal static class JpegSegmentReader
         {
             if (iccChunks.Count == iccCount)
             {
-                byte[] profile = new byte[iccChunks.Values.Sum(c => c.Length)];
-                for (int i = 1, at = 0; i <= iccCount; at += iccChunks[i].Length, i++)
+                // A profile in one segment is that segment's copy already.
+                byte[] profile = iccCount == 1 ? iccChunks[1] : new byte[iccChunks.Values.Sum(c => c.Length)];
+                for (int i = 1, at = 0; iccCount > 1 && i <= iccCount; at += iccChunks[i].Length, i++)
                 {
                     iccChunks[i].CopyTo(profile, at);
                 }
