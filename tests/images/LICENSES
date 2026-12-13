@@ -371,6 +371,11 @@ fuzz/dvi-seeds/
   A small DVI file for the dvi fuzz target, written with the tests' own builder
   (tests/Egami.Fonts.Tests/TeX/DviBuilder.cs) from made-up values for this repository. Public domain (CC0).
 
+fuzz/vf-seeds/, fuzz/pk-seeds/, fuzz/gf-seeds/
+  Small TeX virtual, PK and GF font files for the vf, pk and gf fuzz targets, written with the tests' own builders
+  (tests/Egami.Fonts.Tests/TeX/VfBuilder.cs, PkBuilder.cs and GfBuilder.cs) from made-up values for this repository. No
+  font's data. Public domain (CC0).
+
 fuzz/tfm-seeds/
   Small TeX font metric files for the tfm fuzz target, written with the tests' own builder
   (tests/Egami.Fonts.Tests/TeX/TfmBuilder.cs) from made-up values for this repository. No font's data. Public domain (CC0).

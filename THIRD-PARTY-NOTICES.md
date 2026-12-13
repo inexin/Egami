@@ -1947,11 +1947,14 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-## TFtoPL and TeX (D. E. Knuth)
+## TFtoPL, TeX and VFtoVP (D. E. Knuth)
 
 Egami.Fonts' TeX font metrics (`src/Egami.Fonts/TeX`) restate in C# the checks, repairs and property-list output of TFtoPL
 (`tftopl.web`, version 3.3) and the ligature and kern loop of TeX (`tex.web`, sections 1032 to 1040); `DviCommandReader`
-follows the DVI format as `tex.web` sections 583 to 591 describe it. Neither file is part of Egami. Their notices:
+follows the DVI format as `tex.web` sections 583 to 591 describe it; `VirtualFont` restates the checks, repairs and
+property-list output of VFtoVP (`vftovp.web`, version 1.4), whose notice is TFtoPL's; and `TexBitmapFont` follows the PK and
+GF formats and checks as T. G. Rokicki's `pktype.web` (version 2.3, "not copyrighted") and D. R. Fuchs's `gftype.web`
+(version 3.1, "not copyrighted") give them. None of these files is part of Egami. Their notices:
 
 ```
 This program by D. E. Knuth is not copyrighted and can be used freely.

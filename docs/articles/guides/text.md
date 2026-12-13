@@ -525,6 +525,24 @@ draws nothing. Opcodes 250 to 255, which DVI leaves undefined and some engines u
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#dvi-commands)]
 
+## TeX virtual and bitmap fonts
+
+`VirtualFont` reads a VF file. Its `Fonts` are the fonts it is made from, each a `VirtualFontReference` (number, name, scale,
+check sum); each character is a `VirtualCharacter` with its width and its packet, a short run of DVI commands for
+`DviCommandReader`. Give `Load` the font's `TexFontMetrics`, and a callback for the local fonts' metrics, and it checks the
+file as Knuth's VFtoVP does: a damaged part is repaired with a `Font.BadVf` warning, or throws with `Strict`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-virtual-font)]
+
+`TexBitmapFont` reads the glyph pictures METAFONT makes, in a PK or a GF file; `Format` is the `TexBitmapFontFormat` it found.
+`TryGetGlyph` gives a `TexBitmapGlyph`: its TFM width, its escapement in pixels, its offsets from the reference point and
+`CreateMask`, a `Raster<Gray8>` of the ink, or null for a blank glyph. A file's `\special` strings and numbers are its
+`Specials`, each a `TexFontSpecial`. `CreateMask` keeps to the context's `SafetyLimits`, so a hostile size is refused.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-bitmap-font)]
+
+The readers draw one glyph at a time; setting a DVI page with them is left to the caller.
+
 ## Recipes
 
 Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.

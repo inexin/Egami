@@ -8,6 +8,9 @@ public partial class TexCheckTableTests
     [Theory]
     [InlineData("TexCheckTable.md", "tftopl", 40)]
     [InlineData("DviCheckTable.md", "tex", 5)]
+    [InlineData("VfCheckTable.md", "vftovp", 20)]
+    [InlineData("PkCheckTable.md", "pktype", 15)]
+    [InlineData("GfCheckTable.md", "gftype", 15)]
     public void EverySectionOfTheTableIsCited(string table, string web, int fewest)
     {
         string folder = Path.Combine(TestFonts.Root, "tests", "Egami.Fonts.Tests", "TeX");

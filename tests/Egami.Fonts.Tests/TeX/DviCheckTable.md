@@ -3,7 +3,8 @@
 Every DVI command and its operands, with the section of D. E. Knuth's `tex.web` ("Device-independent file format", sections
 583 to 591) it comes from. Each section number here is cited by at least one test (`// tex.web:` above it);
 `TexCheckTableTests` checks that. The reader is `DviCommandReader` in `src/Egami.Fonts/TeX`; it decodes single commands and
-leaves the page's state and the order of commands to its caller. `dvitype.web` describes the same format and was not used.
+leaves the page's state and the order of commands to its caller. The same description opens
+`dvitype.web`; the reader was checked against it too, and its commands compared with DVItype's over files from TeX.
 
 | Command or rule | Section | What Egami does |
 | --- | --- | --- |

@@ -44,6 +44,8 @@ and no `Configuration`.
   limits the cmap to the text's characters.
 - `TeX.TexFontMetrics.Load(stream)`: a TeX font's TFM metrics; `Shape(bytes)` applies its ligatures and kerns to one word.
 - `new TeX.DviCommandReader(bytes)`: the commands of a DVI file, with `TryRead(out DviCommand)`.
+- `TeX.VirtualFont.Load(bytes)`: a VF file's local fonts and character packets (DVI commands).
+- `TeX.TexBitmapFont.Load(bytes)`: a PK or GF file; `TryGetGlyph(code, out glyph)` and `glyph.CreateMask()`.
 - Egami.Fonts.Substitutes: bundled metric-compatible stand-ins for Arial, Times New Roman, Courier New, Calibri and Cambria.
 
 ## Samples

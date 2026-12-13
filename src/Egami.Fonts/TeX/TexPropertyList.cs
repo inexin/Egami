@@ -1,20 +1,22 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 
 namespace Egami.Fonts.TeX;
 
 // The property list TFtoPL writes for the same file (tftopl.web, sections 35 to 86), byte for byte, so that loading can be
-// compared with it. Lines end with a line feed.
+// compared with it. Lines end with a line feed. VFtoVP's virtual property list is this list with a title, the local fonts
+// and each character's packet added, so VirtualPropertyList.cs derives from this writer.
 public sealed partial class TexFontMetrics
 {
     internal string ToPropertyList()
     {
-        var list = new PropertyList(this);
+        var list = new PropertyListWriter(this);
         list.Write();
         return list.ToString();
     }
 
-    private sealed class PropertyList(TexFontMetrics font)
+    internal class PropertyListWriter(TexFontMetrics font)
     {
         private readonly StringBuilder _text = new();
         private readonly byte[] _tfm = font._tfm;
@@ -24,39 +26,60 @@ public sealed partial class TexFontMetrics
 
         public void Write()
         {
+            Title();
             Header();
             Parameters();
+            LocalFonts();
             Ligatures();
             Characters();
+            Closing();
+        }
+
+        protected virtual void Title()
+        {
+        }
+
+        protected virtual void LocalFonts()
+        {
+        }
+
+        protected virtual void Map(int code)
+        {
+        }
+
+        protected virtual void Closing()
+        {
             if (!font._perfect)
             {
                 _text.Append("(COMMENT THE TFM FILE WAS BAD, SO THE DATA HAS BEEN CHANGED!)\n");
             }
         }
 
-        private void Out(string text) => _text.Append(text);
+        protected bool Perfect => font._perfect;
 
-        private void Number(int number) => _text.Append(number.ToString(CultureInfo.InvariantCulture));
+        protected void Out(string text) => _text.Append(text);
 
-        private void Line()
+        protected void Number(int number) => _text.Append(number.ToString(CultureInfo.InvariantCulture));
+
+        protected void Line()
         {
             _text.Append('\n').Append(' ', 3 * _level);
         }
 
-        private void Left()
+        protected void Left()
         {
             _level++;
             _text.Append('(');
         }
 
-        private void Right()
+        protected void Right()
         {
             _level--;
             _text.Append(')');
             Line();
         }
 
-        private void Property(string name)
+        protected void Property(string name)
         {
             Left();
             Out(name);
@@ -74,13 +97,13 @@ public sealed partial class TexFontMetrics
             Right();
         }
 
-        private void Octal(uint value)
+        protected void Octal(uint value)
         {
             Out(" O ");
             Out(Convert.ToString((long)value, 8));
         }
 
-        private void Character(int code)
+        protected void Character(int code)
         {
             char c = (char)code;
             if (font.FontType == TexFontType.Text && char.IsAsciiLetterOrDigit(c))
@@ -94,12 +117,14 @@ public sealed partial class TexFontMetrics
             }
         }
 
+        private void Fix(int at) => FixValue(BinaryPrimitives.ReadInt32BigEndian(_tfm.AsSpan(at)));
+
         // Sections 40 to 43: enough decimals to give every bit back.
-        private void Fix(int at)
+        protected void FixValue(int value)
         {
             Out(" R ");
-            int integer = (_tfm[at] * 16) + (_tfm[at + 1] >> 4);
-            int fraction = ((((_tfm[at + 1] & 15) << 8) + _tfm[at + 2]) << 8) + _tfm[at + 3];
+            int integer = value >>> 20;
+            int fraction = value & 0xFFFFF;
             if (integer > 2047)
             {
                 Out("-");
@@ -407,6 +432,7 @@ public sealed partial class TexFontMetrics
                         break;
                 }
 
+                Map(c);
                 Right();
             }
         }

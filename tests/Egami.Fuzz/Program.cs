@@ -227,6 +227,8 @@ static Action<Stream> Target(string name) => name switch
     "cff2" => LoadVariable,
     "tfm" => LoadTfm,
     "dvi" => ReadDvi,
+    "vf" => LoadVf,
+    "pk" or "gf" => LoadTexBitmap,
     "colr" => LoadColor,
     "instance" => InstanceFont,
     "svgpath" => ParseSvgPath,
@@ -2530,8 +2532,6 @@ static byte[] ReadAll(Stream stream)
     return copy.ToArray();
 }
 
-// Fonts (Phase 2.7.1): every face of the data loaded leniently and strictly, every name, metric and table read, the first glyphs'
-// outlines and extents, kerning among them, and text shaped and measured. Only EgamiExceptions may escape.
 // The dvi target (TeX fonts stage B) reads every command of the input and every property of each.
 static void ReadDvi(Stream stream)
 {
@@ -2549,6 +2549,71 @@ static void ReadDvi(Stream stream)
     }
     catch (EgamiException)
     {
+    }
+}
+
+// The vf target (TeX fonts stage B) loads a virtual font alone and against made-up TFM metrics, leniently and strictly, reads
+// every packet's commands and writes the property list.
+static void LoadVf(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    var builder = new Egami.Fonts.Tests.TeX.TfmBuilder();
+    builder.Characters("abcxyz");
+    var metrics = Egami.Fonts.TeX.TexFontMetrics.Load(builder.Build());
+    foreach (bool strict in new[] { false, true })
+    {
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = Context() };
+        for (int against = 0; against < 3; against++)
+        {
+            try
+            {
+                var font = against == 0 ? Egami.Fonts.TeX.VirtualFont.Load(data, options)
+                    : against == 1 ? Egami.Fonts.TeX.VirtualFont.Load(data, metrics, options)
+                    : Egami.Fonts.TeX.VirtualFont.Load(data, metrics, _ => metrics, options);
+                foreach (int code in font.CharacterCodes)
+                {
+                    font.TryGetCharacter(code, out var character);
+                    var reader = new Egami.Fonts.TeX.DviCommandReader(character.Packet.Span);
+                    while (reader.TryRead(out _))
+                    {
+                    }
+                }
+
+                _ = font.ToPropertyList(metrics);
+            }
+            catch (EgamiException)
+            {
+            }
+        }
+    }
+}
+
+// The pk and gf targets (TeX fonts stage B) load a bitmap font leniently and strictly and draw its first characters' masks.
+static void LoadTexBitmap(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    foreach (bool strict in new[] { false, true })
+    {
+        var context = Context();
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = context };
+        try
+        {
+            var font = Egami.Fonts.TeX.TexBitmapFont.Load(data, options);
+            _ = (font.Comment, font.DesignSize, font.HorizontalDpi, font.VerticalDpi, font.Specials.Count);
+            int drawn = 0;
+            foreach (int code in font.CharacterCodes)
+            {
+                font.TryGetGlyph(code, out var glyph);
+                glyph!.CreateMask(context)?.Dispose();
+                if (++drawn == 64)
+                {
+                    break;
+                }
+            }
+        }
+        catch (EgamiException)
+        {
+        }
     }
 }
 
@@ -2577,6 +2642,8 @@ static void LoadTfm(Stream stream)
     }
 }
 
+// Fonts (Phase 2.7.1): every face of the data loaded leniently and strictly, every name, metric and table read, the first glyphs'
+// outlines and extents, kerning among them, and text shaped and measured. Only EgamiExceptions may escape.
 static void LoadFont(Stream stream)
 {
     byte[] data = ReadAll(stream);
