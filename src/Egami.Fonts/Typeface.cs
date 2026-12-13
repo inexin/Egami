@@ -40,6 +40,7 @@ public sealed partial class Typeface
     private StyleAndNames? _style;
     private DecodedFont? _web;
     private bool _inResourceFork;
+    private Type1Font? _type1;
     private readonly Lock _lock = new();
 
     private Typeface(ReadOnlyMemory<byte> data, int faceIndex, int faceOffset, TableRecord[] tables, uint sfntVersion, FontLoadOptions options)
@@ -135,10 +136,11 @@ public sealed partial class Typeface
     /// <summary>
     /// Gets the container the face was read from: <see cref="FontFileKind.Sfnt"/>, <see cref="FontFileKind.Collection"/>,
     /// <see cref="FontFileKind.Cff"/>, <see cref="FontFileKind.ResourceFork"/> for a face from a .dfont file or a suitcase's resource fork,
-    /// or <see cref="FontFileKind.Woff"/>, <see cref="FontFileKind.Woff2"/> and <see cref="FontFileKind.Eot"/> for a web font, whose
+    /// <see cref="FontFileKind.Type1"/> for a PFB or PFA font, or <see cref="FontFileKind.Woff"/>, <see cref="FontFileKind.Woff2"/> and
+    /// <see cref="FontFileKind.Eot"/> for a web font, whose
     /// tables <see cref="TryGetTable(FontTag, out ReadOnlyMemory{byte})"/> returns decoded.
     /// </summary>
-    public FontFileKind Container => _web?.Container ?? (_inResourceFork ? FontFileKind.ResourceFork : IsBareCff ? FontFileKind.Cff : FaceOffset > 0 || IsInCollection ? FontFileKind.Collection : FontFileKind.Sfnt);
+    public FontFileKind Container => _web?.Container ?? (_inResourceFork ? FontFileKind.ResourceFork : _type1 is not null ? FontFileKind.Type1 : IsBareCff ? FontFileKind.Cff : FaceOffset > 0 || IsInCollection ? FontFileKind.Collection : FontFileKind.Sfnt);
 
     /// <summary>Gets whether every glyph has the same advance (post isFixedPitch, or the CFF isFixedPitch entry).</summary>
     public bool IsFixedPitch => IsBareCff ? _cff!.Top.GetNumber(1201, 0) != 0 : Post.IsFixedPitch != 0;
@@ -160,7 +162,7 @@ public sealed partial class Typeface
     internal IReadOnlyList<TableRecord> Tables => _tables;
 
     /// <summary>Loads one face from a font file, reading the whole file into memory and closing it.</summary>
-    /// <param name="path">The file: .ttf, .otf, .ttc, .otc, .woff, .woff2, .eot or a bare CFF stream.</param>
+    /// <param name="path">The file: .ttf, .otf, .ttc, .otc, .woff, .woff2, .eot, .pfb, .pfa or a bare CFF stream.</param>
     /// <param name="index">The face to load from a collection; 0 for a single font.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
     /// <returns>The face.</returns>
@@ -199,9 +201,10 @@ public sealed partial class Typeface
 
     /// <summary>
     /// Loads one face from memory, which is kept, not copied, and must not change afterwards. A WOFF, WOFF2 or EOT file is unwrapped
-    /// into an sfnt in new memory once, and the compressed input is not kept.
+    /// into an sfnt in new memory once, and the compressed input is not kept. A Type 1 font (PFB or PFA) is converted to CFF once
+    /// (see <see cref="Type1Font"/>).
     /// </summary>
-    /// <param name="data">The font data: an sfnt, a collection, a WOFF, WOFF2 or EOT file, a bare CFF stream, or a Macintosh resource
+    /// <param name="data">The font data: an sfnt, a collection, a WOFF, WOFF2 or EOT file, a bare CFF stream, a Type 1 font, or a Macintosh resource
     /// fork (a .dfont file or a suitcase's fork) whose 'sfnt' resources are the faces; the face shares the fork's memory.</param>
     /// <param name="index">The face to load from a collection or resource fork; 0 for a single font.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
@@ -228,6 +231,13 @@ public sealed partial class Typeface
                 }
 
                 return FromCff(data, CffOptions.Default with { LoadOptions = options });
+            case FontFileKind.Type1:
+                if (index != 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index), "A Type 1 font holds one face.");
+                }
+
+                return Type1Font.Load(data.Span, options).CreateTypeface(options);
             case FontFileKind.Woff:
             case FontFileKind.Woff2:
             case FontFileKind.Eot:
@@ -246,10 +256,17 @@ public sealed partial class Typeface
                 }
 
             case FontFileKind.Unknown:
-                throw new UnsupportedFormatException("The data is not a TrueType, OpenType or CFF font.");
+                throw new UnsupportedFormatException("The data is not a TrueType, OpenType, CFF or Type 1 font.");
         }
 
         return FromSfnt(data, index, options);
+    }
+
+    internal static Typeface FromType1(Type1Font font, FontLoadOptions options)
+    {
+        var face = new Typeface(font.Cff, CffFont.Read(font.Cff, 0), CffOptions.Default with { LoadOptions = options });
+        face._type1 = font;
+        return face;
     }
 
     /// <summary>Loads one face of a decoded web font, sharing its sfnt memory with the file's other faces.</summary>
@@ -660,8 +677,36 @@ public sealed partial class Typeface
     /// <summary>The names and style, worked out once from name, OS/2, head and post (or the CFF Top DICT).</summary>
     private sealed record StyleAndNames(string Family, string Subfamily, string FullName, string PostScriptName, FontStyle Style)
     {
+        // A Type 1 font names itself in its FontInfo dictionary; the weight is a word and the slant an angle.
+        private static StyleAndNames Of(Type1Font font)
+        {
+            string family = font.FamilyName is { Length: > 0 } given ? given : font.FontName;
+            string weight = (font.Weight ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+            int value = weight.ToUpperInvariant() switch
+            {
+                "THIN" => 100,
+                "EXTRALIGHT" or "ULTRALIGHT" => 200,
+                "LIGHT" => 300,
+                "MEDIUM" => 500,
+                "DEMI" or "DEMIBOLD" or "SEMIBOLD" => 600,
+                "BOLD" => 700,
+                "EXTRABOLD" or "ULTRABOLD" => 800,
+                "BLACK" or "HEAVY" => 900,
+                _ => 400,
+            };
+            var style = new FontStyle(value, 5, font.ItalicAngle != 0 ? FontSlant.Italic : FontSlant.Upright);
+            string subfamily = font.ItalicAngle != 0 ? (value >= 600 ? "Bold Italic" : "Italic") : (value >= 600 ? "Bold" : "Regular");
+            string full = font.FullName is { Length: > 0 } name ? name : subfamily == "Regular" ? family : $"{family} {subfamily}";
+            return new StyleAndNames(family, subfamily, full, font.FontName, style);
+        }
+
         public static StyleAndNames Compute(Typeface face)
         {
+            if (face._type1 is Type1Font type1)
+            {
+                return Of(type1);
+            }
+
             NameTable name = face.Name;
             string? cffName = face._cff?.Name;
             string family = name.GetEnglish(16) ?? name.GetEnglish(1) ?? (face.IsBareCff ? StripSubsetTag(cffName) : null) ?? "Unknown";

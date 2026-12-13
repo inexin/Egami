@@ -219,6 +219,8 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: Type 1 fonts. PFB and PFA files load as a `Typeface` (converted to CFF), and `Type1Font` reads them and the
+  charstrings a PostScript interpreter holds (`Font.BadType1` warnings).
 - Egami.Fonts: `DviCommandReader` (namespace `Egami.Fonts.TeX`) reads the commands of a DVI file without allocating.
 - Egami.Fonts: TeX virtual fonts. `VirtualFont.Load` reads VF files with the checks and repairs of Knuth's VFtoVP: the local
   fonts, and each character's width and packet of DVI commands (`Font.BadVf` warnings).

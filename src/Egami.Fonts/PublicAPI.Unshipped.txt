@@ -1,5 +1,6 @@
 #nullable enable
 Egami.Fonts.FontFileKind.ResourceFork = 7 -> Egami.Fonts.FontFileKind
+Egami.Fonts.FontFileKind.Type1 = 8 -> Egami.Fonts.FontFileKind
 Egami.Fonts.Layout.HangingPunctuation
 Egami.Fonts.Layout.HangingPunctuation.AllowEnd = 1 -> Egami.Fonts.Layout.HangingPunctuation
 Egami.Fonts.Layout.HangingPunctuation.ForceEnd = 2 -> Egami.Fonts.Layout.HangingPunctuation
@@ -311,6 +312,44 @@ Egami.Fonts.TeX.VirtualFontReference.Number.init -> void
 Egami.Fonts.TeX.VirtualFontReference.Scale.get -> Egami.Fonts.TeX.TexFixWord
 Egami.Fonts.TeX.VirtualFontReference.Scale.init -> void
 Egami.Fonts.TeX.VirtualFontReference.VirtualFontReference(int Number, uint Checksum, Egami.Fonts.TeX.TexFixWord Scale, Egami.Fonts.TeX.TexFixWord DesignSize, string! Area, string! Name) -> void
+Egami.Fonts.Type1CharString
+Egami.Fonts.Type1CharString.Data.get -> System.ReadOnlyMemory<byte>
+Egami.Fonts.Type1CharString.Data.init -> void
+Egami.Fonts.Type1CharString.Deconstruct(out string! Name, out System.ReadOnlyMemory<byte> Data, out System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>! Subroutines) -> void
+Egami.Fonts.Type1CharString.Equals(Egami.Fonts.Type1CharString other) -> bool
+Egami.Fonts.Type1CharString.Name.get -> string!
+Egami.Fonts.Type1CharString.Name.init -> void
+Egami.Fonts.Type1CharString.Subroutines.get -> System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>!
+Egami.Fonts.Type1CharString.Subroutines.init -> void
+Egami.Fonts.Type1CharString.Type1CharString() -> void
+Egami.Fonts.Type1CharString.Type1CharString(string! Name, System.ReadOnlyMemory<byte> Data, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>! Subroutines) -> void
+Egami.Fonts.Type1Font
+Egami.Fonts.Type1Font.Cff.get -> System.ReadOnlyMemory<byte>
+Egami.Fonts.Type1Font.CreateTypeface() -> Egami.Fonts.Typeface!
+Egami.Fonts.Type1Font.Encoding.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Fonts.Type1Font.FamilyName.get -> string?
+Egami.Fonts.Type1Font.FontBox.get -> System.Collections.Generic.IReadOnlyList<double>!
+Egami.Fonts.Type1Font.FontMatrix.get -> System.Collections.Generic.IReadOnlyList<double>!
+Egami.Fonts.Type1Font.FontName.get -> string!
+Egami.Fonts.Type1Font.FullName.get -> string?
+Egami.Fonts.Type1Font.GetType2CharString(int glyph) -> System.ReadOnlyMemory<byte>
+Egami.Fonts.Type1Font.GlyphNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Fonts.Type1Font.IsFixedPitch.get -> bool
+Egami.Fonts.Type1Font.IsTruncated.get -> bool
+Egami.Fonts.Type1Font.ItalicAngle.get -> double
+Egami.Fonts.Type1Font.Operations.get -> long
+Egami.Fonts.Type1Font.TryGetMetrics(string! glyphName, out Egami.Fonts.Type1GlyphMetrics metrics) -> bool
+Egami.Fonts.Type1Font.UsesStandardEncoding.get -> bool
+Egami.Fonts.Type1Font.Weight.get -> string?
+Egami.Fonts.Type1GlyphMetrics
+Egami.Fonts.Type1GlyphMetrics.Deconstruct(out double SideBearing, out double Width) -> void
+Egami.Fonts.Type1GlyphMetrics.Equals(Egami.Fonts.Type1GlyphMetrics other) -> bool
+Egami.Fonts.Type1GlyphMetrics.SideBearing.get -> double
+Egami.Fonts.Type1GlyphMetrics.SideBearing.init -> void
+Egami.Fonts.Type1GlyphMetrics.Type1GlyphMetrics() -> void
+Egami.Fonts.Type1GlyphMetrics.Type1GlyphMetrics(double SideBearing, double Width) -> void
+Egami.Fonts.Type1GlyphMetrics.Width.get -> double
+Egami.Fonts.Type1GlyphMetrics.Width.init -> void
 override Egami.Fonts.TeX.TexCharacterMetrics.GetHashCode() -> int
 override Egami.Fonts.TeX.TexExtensibleRecipe.GetHashCode() -> int
 override Egami.Fonts.TeX.TexFixWord.GetHashCode() -> int
@@ -327,6 +366,8 @@ override Egami.Fonts.TeX.VirtualCharacter.GetHashCode() -> int
 override Egami.Fonts.TeX.VirtualFontReference.Equals(object? obj) -> bool
 override Egami.Fonts.TeX.VirtualFontReference.GetHashCode() -> int
 override Egami.Fonts.TeX.VirtualFontReference.ToString() -> string!
+override Egami.Fonts.Type1CharString.GetHashCode() -> int
+override Egami.Fonts.Type1GlyphMetrics.GetHashCode() -> int
 static Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface! face) -> Egami.Fonts.LoadableFontResult!
 static Egami.Fonts.TeX.TexBitmapFont.Load(System.IO.Stream! stream, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.TeX.TexBitmapFont!
 static Egami.Fonts.TeX.TexBitmapFont.Load(System.ReadOnlySpan<byte> data, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.TeX.TexBitmapFont!
@@ -358,6 +399,14 @@ static Egami.Fonts.TeX.VirtualFont.Load(System.ReadOnlySpan<byte> data, Egami.Fo
 static Egami.Fonts.TeX.VirtualFont.Load(System.ReadOnlySpan<byte> data, Egami.Fonts.TeX.TexFontMetrics! metrics, System.Func<Egami.Fonts.TeX.VirtualFontReference!, Egami.Fonts.TeX.TexFontMetrics?>! localFonts, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.TeX.VirtualFont!
 static Egami.Fonts.TeX.VirtualFontReference.operator !=(Egami.Fonts.TeX.VirtualFontReference? left, Egami.Fonts.TeX.VirtualFontReference? right) -> bool
 static Egami.Fonts.TeX.VirtualFontReference.operator ==(Egami.Fonts.TeX.VirtualFontReference? left, Egami.Fonts.TeX.VirtualFontReference? right) -> bool
+static Egami.Fonts.Type1CharString.operator !=(Egami.Fonts.Type1CharString left, Egami.Fonts.Type1CharString right) -> bool
+static Egami.Fonts.Type1CharString.operator ==(Egami.Fonts.Type1CharString left, Egami.Fonts.Type1CharString right) -> bool
+static Egami.Fonts.Type1Font.FromCharStrings(string! fontName, System.Collections.Generic.IReadOnlyList<double>! fontBox, System.Collections.Generic.IEnumerable<Egami.Fonts.Type1CharString>! glyphs, long maxOperations = 32000000, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.Type1Font!
+static Egami.Fonts.Type1Font.JoinPfbSegments(System.ReadOnlySpan<byte> data) -> byte[]!
+static Egami.Fonts.Type1Font.Load(System.IO.Stream! stream, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.Type1Font!
+static Egami.Fonts.Type1Font.Load(System.ReadOnlySpan<byte> data, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.Type1Font!
+static Egami.Fonts.Type1GlyphMetrics.operator !=(Egami.Fonts.Type1GlyphMetrics left, Egami.Fonts.Type1GlyphMetrics right) -> bool
+static Egami.Fonts.Type1GlyphMetrics.operator ==(Egami.Fonts.Type1GlyphMetrics left, Egami.Fonts.Type1GlyphMetrics right) -> bool
 ~override Egami.Fonts.TeX.TexCharacterMetrics.Equals(object obj) -> bool
 ~override Egami.Fonts.TeX.TexCharacterMetrics.ToString() -> string
 ~override Egami.Fonts.TeX.TexExtensibleRecipe.Equals(object obj) -> bool
@@ -369,3 +418,7 @@ static Egami.Fonts.TeX.VirtualFontReference.operator ==(Egami.Fonts.TeX.VirtualF
 ~override Egami.Fonts.TeX.TexShapedCharacter.ToString() -> string
 ~override Egami.Fonts.TeX.VirtualCharacter.Equals(object obj) -> bool
 ~override Egami.Fonts.TeX.VirtualCharacter.ToString() -> string
+~override Egami.Fonts.Type1CharString.Equals(object obj) -> bool
+~override Egami.Fonts.Type1CharString.ToString() -> string
+~override Egami.Fonts.Type1GlyphMetrics.Equals(object obj) -> bool
+~override Egami.Fonts.Type1GlyphMetrics.ToString() -> string

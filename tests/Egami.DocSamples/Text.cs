@@ -1175,6 +1175,43 @@ public class Text
         Assert.Equal(3, glyph!.MaskWidth);
     }
 
+    [Fact]
+    public void Type1Fonts()
+    {
+        var builder = new Egami.Fonts.Tests.Type1.Type1Builder()
+            .Glyph("A", 20, 600, "hsbw", 0, 0, "rmoveto", 500, "hlineto", -250, 700, "rlineto", "closepath", "endchar");
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pfb");
+        File.WriteAllBytes(path, builder.ToPfb());
+
+        #region type1
+        // A PFB or PFA file loads as any font does. It has no character map: characters go by name or by the font's encoding.
+        Typeface face = Typeface.FromFile(path);
+        ushort byCode = face.BuiltInEncoding!.GetGlyph('A');
+        Console.WriteLine($"{face.PostScriptName}: {face.GetGlyphName(byCode)} is {face.GetAdvance(byCode)} units wide");
+
+        // The Type 1 program's own facts, and the CFF font it became.
+        Type1Font font = Type1Font.Load(File.ReadAllBytes(path));
+        if (font.TryGetMetrics("A", out Type1GlyphMetrics metrics))
+        {
+            Console.WriteLine($"side bearing {metrics.SideBearing}, width {metrics.Width}, {font.Cff.Length} bytes of CFF");
+        }
+        #endregion
+
+        Assert.Equal(600, face.GetAdvance(byCode));
+
+        #region type1-charstrings
+        // Charstrings a PostScript interpreter holds, decrypted, each with the subroutines it calls.
+        byte[] square = [139, 249, 80, 13, 139, 139, 21, 247, 92, 6, 247, 92, 7, 14];
+        Type1Font made = Type1Font.FromCharStrings(
+            "Square", [0, 0, 200, 200], [new Type1CharString("square", square, [])]);
+        Typeface squareFace = made.CreateTypeface();
+        #endregion
+
+        Assert.True(squareFace.TryGetGlyphByName("square", out ushort glyph));
+        Assert.Equal(700, squareFace.GetAdvance(glyph));
+        Assert.Equal(200, squareFace.GetGlyphExtents(glyph).XMax);
+    }
+
     // A made-up font of two letters and a ligature.
     private static byte[] SampleTfm()
     {

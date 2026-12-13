@@ -373,6 +373,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Font.BadPk` | Warning | A TeX PK font file does not end as it should; its characters are still read (Egami.Fonts) |
 | `Font.BadTfm` | Warning | A TeX font metrics file has a field TFtoPL calls bad (a size, index, character or ligature step that is wrong); it is repaired as TFtoPL repairs it (Egami.Fonts) |
 | `Font.BadTable` | Warning | A font table is damaged; its documented default is used (Egami.Fonts) |
+| `Font.BadType1` | Warning | A Type 1 font has a damaged charstring, matrix or encoding, or no .notdef glyph; a glyph keeps what it drew before the fault (Egami.Fonts) |
 | `Font.BadVf` | Warning | A TeX virtual font file has something VFtoVP calls bad; it is repaired as VFtoVP repairs it (Egami.Fonts) |
 | `Font.FileSkipped` | Warning | A file in a font folder cannot be indexed; it is left out of the collection (Egami.Fonts) |
 | `Font.MissingTable` | Warning | A font lacks a table; its documented default is used (Egami.Fonts) |

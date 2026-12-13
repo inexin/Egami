@@ -128,6 +128,7 @@
     <Compile Include="../Egami.Fonts.Tests/TeX/DviBuilder.cs" Link="DviBuilder.cs" />
     <Compile Include="../Egami.Fonts.Tests/TeX/VfBuilder.cs" Link="VfBuilder.cs" />
     <Compile Include="../Egami.Fonts.Tests/TeX/PkBuilder.cs" Link="PkBuilder.cs" />
+    <Compile Include="../Egami.Fonts.Tests/Type1/Type1Builder.cs" Link="Type1Builder.cs" />
   </ItemGroup>
 
   <ItemGroup>

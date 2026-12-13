@@ -543,6 +543,20 @@ file as Knuth's VFtoVP does: a damaged part is repaired with a `Font.BadVf` warn
 
 The readers draw one glyph at a time; setting a DVI page with them is left to the caller.
 
+## Type 1 fonts
+
+PFB and PFA files load as a `Typeface` with `FromFile`, `FromMemory` and `FontLoader`; `Container` is
+`FontFileKind.Type1`. Loading converts the program to CFF: eexec and charstring decryption, subroutines, flex, hint replacement
+and accented characters (`seac`). Hints are dropped. A Type 1 font has no Unicode character map, so reach glyphs by name with
+`TryGetGlyphByName`, or by code through `BuiltInEncoding`.
+
+`Type1Font` gives what a typeface does not: the `Encoding` by name, each glyph's `Type1GlyphMetrics`, the `FontMatrix` and the
+`Cff` bytes. `FromCharStrings` converts charstrings a PostScript interpreter already holds, each a `Type1CharString`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#type1)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#type1-charstrings)]
+
 ## Recipes
 
 Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.

@@ -21,6 +21,12 @@ internal static class SfntDirectory
             return new FontProbe(FontFileKind.Unknown, 0, null);
         }
 
+        // Type 1: the first segment of a PFB file, or a PFA file's first comment (Adobe Type 1 Font Format, section 2.3).
+        if ((data[0] == 0x80 && data[1] == 1) || data.StartsWith("%!PS-AdobeFont"u8) || data.StartsWith("%!FontType1"u8))
+        {
+            return new FontProbe(FontFileKind.Type1, 1, FontOutlines.Cff);
+        }
+
         uint magic = BigEndian.UInt32(data, 0);
         switch (magic)
         {
