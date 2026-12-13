@@ -128,7 +128,7 @@ internal static class HevcTransform
     /// Each stage adds coefficient times matrix row to a whole output row at once. The sums fit 32 bits: the coefficients and
     /// the first stage's outputs are 16-bit (extended precision is not decoded), the matrix entries at most 90, and there are at
     /// most 32 terms. With vectors the terms go two at a time: a pair of 16-bit inputs times the interleaved matrix rows of
-    /// <see cref="Pairs"/> in one multiply-add, 8 columns at a time with AVX2 and 4 with 128-bit vectors.
+    /// <see cref="Pairs"/> in one multiply-add, 4 columns at a time with 128-bit vectors. AVX2 has a form of its own.
     /// </remarks>
     internal static void Inverse(int[] coefficients, int[] residual, short[] scratch, int log2, int bitDepth, bool dst, int lastRow, int lastColumn)
     {
@@ -161,6 +161,12 @@ internal static class HevcTransform
             return;
         }
 
+        if (wide)
+        {
+            InverseAvx2(coefficients, residual, scratch, log2, bdShift, lastRow, lastColumn);
+            return;
+        }
+
         HevcBuffer16<int> inputBuffer = default, rowBuffer = default;
         Span<int> inputs = inputBuffer;
         Span<int> rows = rowBuffer;
@@ -181,7 +187,7 @@ internal static class HevcTransform
                 }
             }
 
-            Stage(inputs[..count], rows, pairs, n, ref Unsafe.Add(ref s0, x * n), 7, wide);
+            Stage128(inputs[..count], rows, ref MemoryMarshal.GetArrayDataReference(pairs), n, ref Unsafe.Add(ref s0, x * n), 7);
         }
 
         // A last column of even index leaves the odd scratch row after it unwritten; the second stage reads it as a pair's half.
@@ -205,7 +211,7 @@ internal static class HevcTransform
                 }
             }
 
-            Stage(inputs[..count], rows, pairs, n, ref Unsafe.Add(ref r0, y * n), bdShift, wide);
+            Stage128(inputs[..count], rows, ref MemoryMarshal.GetArrayDataReference(pairs), n, ref Unsafe.Add(ref r0, y * n), bdShift);
         }
     }
 
@@ -249,72 +255,113 @@ internal static class HevcTransform
             _ => Sse2.Shuffle(v, 0xFF),
         }).AsInt16();
 
-    /// <summary>One output row of a transform stage: the sum of each input pair times its interleaved matrix rows, rounded and shifted.</summary>
-    private static void Stage(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, short[] pairs, int n, ref short destination, int shift, bool wide)
+    /// <summary>
+    /// <see cref="Inverse"/> of an n x n DCT, n 8 or more, with AVX2 and the even/odd halves of the matrix (8.6.4.2): row
+    /// n - 1 - k of a basis function is row k, negated for the odd functions, so output k and output n - 1 - k are the sum and
+    /// the difference of an even part and an odd part. The first stage computes 8 columns of the intermediate block at once,
+    /// the second the n samples of one row, and neither needs a transpose. Coefficients past <paramref name="lastRow"/> and
+    /// <paramref name="lastColumn"/> are zero.
+    /// </summary>
+    private static void InverseAvx2(int[] coefficients, int[] residual, short[] scratch, int log2, int bdShift, int lastRow, int lastColumn)
     {
-        ref short m0 = ref MemoryMarshal.GetArrayDataReference(pairs);
-        if (n == 4)
+        int n = 1 << log2, half = n >> 1;
+        ref int c0 = ref MemoryMarshal.GetArrayDataReference(coefficients);
+        ref short s0 = ref MemoryMarshal.GetArrayDataReference(scratch);
+        ref int even = ref Unsafe.As<short, int>(ref MemoryMarshal.GetArrayDataReference(EvenPairs[log2]));
+        ref int odd = ref Unsafe.As<short, int>(ref MemoryMarshal.GetArrayDataReference(OddPairs[log2]));
+
+        // First stage. The rows that hold coefficients, two of one parity at a time: rows 4p and 4p + 2, 4p + 1 and 4p + 3.
+        int evenRows = (lastRow >> 2) + 1, oddRows = (lastRow + 3) >> 2;
+        HevcBuffer16<Vector256<short>> inputBuffer = default;
+        Span<Vector256<short>> inputs = inputBuffer;
+        Vector256<int> low = Vector256.Create(0xFFFF);
+        for (int x = 0; x <= lastColumn; x += 8)
         {
-            Vector128<int> sum = Vector128.Create(1 << (shift - 1));
-            for (int i = 0; i < inputs.Length; i++)
+            ref int column = ref Unsafe.Add(ref c0, x);
+            for (int p = 0; p < evenRows; p++)
             {
-                sum += Simd128.MultiplyAddAdjacent(Vector128.Create(inputs[i]).AsInt16(), Vector128.LoadUnsafe(ref m0, (nuint)(rows[i] * 8)));
+                Vector256<int> a = Vector256.LoadUnsafe(ref column, (nuint)(4 * p * n));
+                Vector256<int> b = Vector256.LoadUnsafe(ref column, (nuint)(((4 * p) + 2) * n));
+                inputs[p] = ((a & low) | (b << 16)).AsInt16();
             }
 
-            Unsafe.WriteUnaligned(ref Unsafe.As<short, byte>(ref destination), Simd128.PackSignedSaturate(sum >> shift, sum >> shift).AsUInt64().ToScalar());
-            return;
-        }
-
-        if (!wide)
-        {
-            Stage128(inputs, rows, ref m0, n, ref destination, shift);
-            return;
-        }
-
-        for (int c = 0; c < n; c += 8)
-        {
-            Vector256<int> sum = Vector256.Create(1 << (shift - 1));
-            for (int i = 0; i < inputs.Length; i++)
+            for (int p = 0; p < oddRows; p++)
             {
-                sum += Avx2.MultiplyAddAdjacent(Vector256.Create(inputs[i]).AsInt16(), Vector256.LoadUnsafe(ref m0, (nuint)((rows[i] * 2 * n) + (2 * c))));
+                Vector256<int> a = Vector256.LoadUnsafe(ref column, (nuint)(((4 * p) + 1) * n));
+                Vector256<int> b = Vector256.LoadUnsafe(ref column, (nuint)(((4 * p) + 3) * n));
+                inputs[evenRows + p] = ((a & low) | (b << 16)).AsInt16();
             }
 
-            sum >>= shift;
-            Sse2.PackSignedSaturate(sum.GetLower(), sum.GetUpper()).StoreUnsafe(ref destination, (nuint)c);
-        }
-    }
-
-    /// <summary>As <see cref="Stage(ReadOnlySpan{int}, ReadOnlySpan{int}, short[], int, ref short, int, bool)"/>, into 32-bit residuals without clipping.</summary>
-    private static void Stage(ReadOnlySpan<int> inputs, ReadOnlySpan<int> rows, short[] pairs, int n, ref int destination, int shift, bool wide)
-    {
-        ref short m0 = ref MemoryMarshal.GetArrayDataReference(pairs);
-        if (n == 4)
-        {
-            Vector128<int> sum = Vector128.Create(1 << (shift - 1));
-            for (int i = 0; i < inputs.Length; i++)
+            for (int y = 0; y < half; y++)
             {
-                sum += Simd128.MultiplyAddAdjacent(Vector128.Create(inputs[i]).AsInt16(), Vector128.LoadUnsafe(ref m0, (nuint)(rows[i] * 8)));
+                Vector256<int> e = Vector256.Create(64), o = Vector256<int>.Zero;
+                for (int p = 0; p < evenRows; p++)
+                {
+                    e += Avx2.MultiplyAddAdjacent(inputs[p], Vector256.Create(Unsafe.Add(ref even, (p * half) + y)).AsInt16());
+                }
+
+                for (int p = 0; p < oddRows; p++)
+                {
+                    o += Avx2.MultiplyAddAdjacent(inputs[evenRows + p], Vector256.Create(Unsafe.Add(ref odd, (p * half) + y)).AsInt16());
+                }
+
+                Vector256<int> first = (e + o) >> 7, last = (e - o) >> 7;
+                Sse2.PackSignedSaturate(first.GetLower(), first.GetUpper()).StoreUnsafe(ref s0, (nuint)((y * n) + x));
+                Sse2.PackSignedSaturate(last.GetLower(), last.GetUpper()).StoreUnsafe(ref s0, (nuint)(((n - 1 - y) * n) + x));
+            }
+        }
+
+        // Second stage, a row at a time. The columns computed above reach past the last one read here.
+        int evenColumns = (lastColumn >> 2) + 1, oddColumns = (lastColumn + 3) >> 2;
+        HevcBuffer16<int> pairBuffer = default;
+        Span<int> pairs = pairBuffer;
+        ref int r0 = ref MemoryMarshal.GetArrayDataReference(residual);
+        Vector256<int> reverse = Vector256.Create(7, 6, 5, 4, 3, 2, 1, 0);
+        for (int y = 0; y < n; y++)
+        {
+            ref short row = ref Unsafe.Add(ref s0, y * n);
+            for (int q = 0; q < evenColumns; q++)
+            {
+                ulong four = Unsafe.ReadUnaligned<ulong>(ref Unsafe.As<short, byte>(ref Unsafe.Add(ref row, 4 * q)));
+                pairs[q] = (int)(((uint)four & 0xFFFF) | ((uint)(four >> 16) & 0xFFFF0000));
+                pairs[8 + q] = (int)(((uint)four >> 16) | ((uint)(four >> 32) & 0xFFFF0000));
             }
 
-            (sum >> shift).StoreUnsafe(ref destination);
-            return;
-        }
-
-        if (!wide)
-        {
-            Stage128(inputs, rows, ref m0, n, ref destination, shift);
-            return;
-        }
-
-        for (int c = 0; c < n; c += 8)
-        {
-            Vector256<int> sum = Vector256.Create(1 << (shift - 1));
-            for (int i = 0; i < inputs.Length; i++)
+            ref int destination = ref Unsafe.Add(ref r0, y * n);
+            if (half == 4)
             {
-                sum += Avx2.MultiplyAddAdjacent(Vector256.Create(inputs[i]).AsInt16(), Vector256.LoadUnsafe(ref m0, (nuint)((rows[i] * 2 * n) + (2 * c))));
+                Vector128<int> e = Vector128.Create(1 << (bdShift - 1)), o = Vector128<int>.Zero;
+                for (int q = 0; q < evenColumns; q++)
+                {
+                    e += Sse2.MultiplyAddAdjacent(Vector128.Create(pairs[q]).AsInt16(), Vector128.LoadUnsafe(ref even, (nuint)(q * 4)).AsInt16());
+                }
+
+                for (int q = 0; q < oddColumns; q++)
+                {
+                    o += Sse2.MultiplyAddAdjacent(Vector128.Create(pairs[8 + q]).AsInt16(), Vector128.LoadUnsafe(ref odd, (nuint)(q * 4)).AsInt16());
+                }
+
+                ((e + o) >> bdShift).StoreUnsafe(ref destination);
+                Sse2.Shuffle((e - o) >> bdShift, 0x1B).StoreUnsafe(ref destination, 4);
+                continue;
             }
 
-            (sum >> shift).StoreUnsafe(ref destination, (nuint)c);
+            for (int x = 0; x < half; x += 8)
+            {
+                Vector256<int> e = Vector256.Create(1 << (bdShift - 1)), o = Vector256<int>.Zero;
+                for (int q = 0; q < evenColumns; q++)
+                {
+                    e += Avx2.MultiplyAddAdjacent(Vector256.Create(pairs[q]).AsInt16(), Vector256.LoadUnsafe(ref even, (nuint)((q * half) + x)).AsInt16());
+                }
+
+                for (int q = 0; q < oddColumns; q++)
+                {
+                    o += Avx2.MultiplyAddAdjacent(Vector256.Create(pairs[8 + q]).AsInt16(), Vector256.LoadUnsafe(ref odd, (nuint)((q * half) + x)).AsInt16());
+                }
+
+                ((e + o) >> bdShift).StoreUnsafe(ref destination, (nuint)x);
+                Avx2.PermuteVar8x32((e - o) >> bdShift, reverse).StoreUnsafe(ref destination, (nuint)(n - 8 - x));
+            }
         }
     }
 
@@ -383,6 +430,35 @@ internal static class HevcTransform
             {
                 pairs[2 * ((p * n) + j)] = (short)matrix[(2 * p * n) + j];
                 pairs[(2 * ((p * n) + j)) + 1] = (short)matrix[(((2 * p) + 1) * n) + j];
+            }
+        }
+
+        return pairs;
+    }
+
+    /// <summary>
+    /// The first halves of the even rows of the 8x8 to 32x32 DCT matrices, by log2(n), rows 4p and 4p + 2 interleaved: entry
+    /// 2 (p n / 2 + j) is row 4p, column j, and the entry after it row 4p + 2, column j.
+    /// </summary>
+    private static readonly short[][] EvenPairs = MakeHalfPairs(0);
+
+    /// <summary>As <see cref="EvenPairs"/>, the odd rows 4p + 1 and 4p + 3.</summary>
+    private static readonly short[][] OddPairs = MakeHalfPairs(1);
+
+    private static short[][] MakeHalfPairs(int parity)
+    {
+        short[][] pairs = new short[6][];
+        for (int log2 = 3; log2 <= 5; log2++)
+        {
+            int n = 1 << log2, half = n >> 1;
+            pairs[log2] = new short[2 * (n / 4) * half];
+            for (int p = 0; p < n / 4; p++)
+            {
+                for (int j = 0; j < half; j++)
+                {
+                    pairs[log2][2 * ((p * half) + j)] = (short)Matrices[log2][(((4 * p) + parity) * n) + j];
+                    pairs[log2][(2 * ((p * half) + j)) + 1] = (short)Matrices[log2][(((4 * p) + parity + 2) * n) + j];
+                }
             }
         }
 
