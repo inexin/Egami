@@ -14,7 +14,7 @@ namespace Egami.Formats.Png;
 /// Reads static PNG images, written from the W3C PNG Specification (Third Edition) and RFC 1950/1951.
 /// The reader streams: it holds two scanlines and writes each finished row straight into the raster.
 /// </summary>
-internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader
+internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader
 {
     internal static readonly PngReader Instance = new();
 
@@ -85,6 +85,35 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
             _ => DecodeImage<Rgba16>(state),
         };
         return Finish(state, raster);
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        State state = ReadUpToImageData(input, options);
+        try
+        {
+            // The image data is skipped, never inflated; the chunks after it may hold eXIf or XMP.
+            state.Chunks.Skip(PngChunkType.Idat, state.FirstIdatLength);
+            state.SeenImageData = true;
+            state.Position = PngChunkPosition.AfterImageData;
+            (uint Length, uint Type)? next = state.Chunks.TryReadHeader(out uint length, out uint type) ? (length, type) : null;
+            while (next is (uint skipped, PngChunkType.Idat))
+            {
+                state.Chunks.Skip(PngChunkType.Idat, skipped);
+                next = state.Chunks.TryReadHeader(out length, out type) ? (length, type) : null;
+            }
+
+            state.NextChunk = next;
+            ReadTrailingChunks(state);
+        }
+        catch (CorruptDataException e) when (options.Recovery == RecoveryMode.Lenient && e.IsTruncation)
+        {
+            state.Metadata.WarningList.Add("Png.ChunkTruncated", "The file ends inside a chunk after the image data. That chunk was ignored.");
+        }
+
+        RasterMetadata metadata = new();
+        CopyMetadata(state, metadata);
+        return metadata;
     }
 
     /// <summary>Reads the signature, IHDR and every chunk before the first IDAT.</summary>

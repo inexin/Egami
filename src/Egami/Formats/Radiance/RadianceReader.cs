@@ -16,7 +16,7 @@ namespace Egami.Formats.Radiance;
 /// pixels, each scanline flat, in the old repeat-pixel encoding, or in the newer per-channel run-length encoding. Pixels load
 /// as <see cref="RgbF32"/>, linear and unclamped; a mantissa m with exponent e is m × 2^(e − 136), as stb_image computes it.
 /// </summary>
-internal sealed class RadianceReader : IFormatReader
+internal sealed class RadianceReader : IFormatReader, IMetadataReader
 {
     internal static readonly RadianceReader Instance = new();
 
@@ -37,6 +37,18 @@ internal sealed class RadianceReader : IFormatReader
     internal static bool Matches(ReadOnlySpan<byte> header)
     {
         return header.StartsWith("#?RADIANCE"u8) || header.StartsWith("#?RGBE"u8);
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        RadianceDetails details = new();
+        ReadHeader(input, details);
+        return new RasterMetadata
+        {
+            FormatDetails = details,
+            ColorSpace = ColorSpaceHint.Linear,
+            Primaries = details.PixelFormat == RadiancePixelFormat.Xyze ? Usable(details.Primaries) ?? StandardPrimaries : Usable(details.Primaries),
+        };
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)

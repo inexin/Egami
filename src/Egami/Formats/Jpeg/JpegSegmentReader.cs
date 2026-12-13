@@ -843,13 +843,14 @@ internal static class JpegSegmentReader
         {
             if (iccChunks.Count == iccCount)
             {
-                using MemoryStream profile = new();
-                for (int i = 1; i <= iccCount; i++)
+                // A profile in one segment is that segment's copy already.
+                byte[] profile = iccCount == 1 ? iccChunks[1] : new byte[iccChunks.Values.Sum(c => c.Length)];
+                for (int i = 1, at = 0; iccCount > 1 && i <= iccCount; at += iccChunks[i].Length, i++)
                 {
-                    profile.Write(iccChunks[i]);
+                    iccChunks[i].CopyTo(profile, at);
                 }
 
-                header.Metadata.IccProfile = profile.ToArray();
+                header.Metadata.IccProfile = profile;
                 header.Metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
             }
             else
@@ -872,7 +873,7 @@ internal static class JpegSegmentReader
 
         if (header.PhotoshopBlock is { Length: > 0 } block)
         {
-            ReadOnlyMemory<byte> resources = block.ToArray();
+            ReadOnlyMemory<byte> resources = block.Capacity == block.Length ? block.GetBuffer() : block.ToArray();
             header.Details.PhotoshopResources = resources;
             ReadOnlyMemory<byte> iptc = PhotoshopResources.FindIptc(resources, header.Metadata.WarningList);
             if (!iptc.IsEmpty)

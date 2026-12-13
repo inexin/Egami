@@ -97,7 +97,7 @@ internal static class HeicSupport
 /// <param name="loadMessage">What Load throws without a codec.</param>
 /// <param name="codec">Makes the HEVC codec for one read, or null.</param>
 internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Func<ReaderOptions, IHeifCodec>? codec)
-    : IFormatReader, IYuvFormatReader, IRowSourceReader
+    : IFormatReader, IYuvFormatReader, IRowSourceReader, IMetadataReader
 {
     /// <summary>The image layer; without a codec, making one throws why the image cannot load, after the container was read.</summary>
     private readonly HeifImageReader _layer = new(format, new HeifDiagnosticIds("Heic.MatrixApproximated", "Heic.MatrixUnknown", "Heic.ExifDamaged", "Heic.GainMapDropped",
@@ -114,6 +114,12 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
         return HeicSequence.Find(heif) is HeicSequence sequence
             ? _layer.SequenceInfo(sequence, input)
             : _layer.Info(HeicFile.Open(heif), input, options);
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        HeifFile heif = HeifFile.Read(input);
+        return HeicSequence.Find(heif) is HeicSequence sequence ? SequenceMetadata(sequence) : _layer.ReadMetadata(input, HeicFile.Open(heif));
     }
 
     public Raster Read(EgamiInput input, ReaderOptions options)

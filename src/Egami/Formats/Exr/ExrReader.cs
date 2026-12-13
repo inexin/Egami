@@ -15,7 +15,7 @@ namespace Egami.Formats.Exr;
 /// and multi-part files, half, float and uint channels; the top level of mip and rip maps; deep parts are refused.
 /// The chosen channels are decoded into planes, block by block (in parallel when the context allows), then composed into rows.
 /// </summary>
-internal sealed class ExrReader : IFormatReader, IMultiImageReader
+internal sealed class ExrReader : IFormatReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly ExrReader Instance = new();
 
@@ -23,6 +23,24 @@ internal sealed class ExrReader : IFormatReader, IMultiImageReader
     internal static bool Matches(ReadOnlySpan<byte> header)
     {
         return header.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(header) == ExrHeaderReader.Magic;
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        using ExrFile file = ExrFile.Open(input);
+        ExrPartHeader part = file.Part(options);
+        Selection selection = Selection.Choose(part, options, input);
+        RasterMetadata metadata = new()
+        {
+            FormatDetails = new ExrDetails { Parts = file.Infos, Part = file.Parts.IndexOf(part), Layer = selection.Layer, Window = Window(part, options) },
+            ColorSpace = ColorSpaceHint.Linear,
+        };
+        if (part.Info.Chromaticities is ColorPrimaries primaries && primaries.IsValid)
+        {
+            metadata.Primaries = primaries;
+        }
+
+        return metadata;
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)

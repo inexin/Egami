@@ -137,7 +137,7 @@ public class ExifTests
     }
 
     [Fact]
-    public void TheMakerNoteKeepsItsOffsetWhenItCan()
+    public void TheMakerNoteKeepsItsOffset()
     {
         // The sample block puts its maker note after everything else, so dropping the GPS IFD leaves room before it.
         ExifData exif = ExifData.Parse(SampleBlock(bigEndian: false));
@@ -150,12 +150,42 @@ public class ExifTests
         Assert.Equal(note.RawValue.ToArray(), kept.RawValue.ToArray());
         Assert.Empty(exif.Warnings);
 
-        // A long new value pushes past it: the note moves, with a warning.
-        exif.Set(ExifKey.ImageDescription, new string('x', 400));
+        // A long new value no longer fits before it: the value goes after the note, which stays.
+        string text = new('x', 400);
+        exif.Set(ExifKey.ImageDescription, text);
         ExifData larger = ExifData.Parse(exif.ToBytes().Span);
-        Assert.True(larger.TryGet(ExifKey.MakerNote, out ExifEntry? moved));
-        Assert.NotEqual(offset, moved.Offset);
-        Assert.Single(exif.Warnings);
+        Assert.True(larger.TryGet(ExifKey.MakerNote, out ExifEntry? stays));
+        Assert.Equal(offset, stays.Offset);
+        Assert.Equal(note.RawValue.ToArray(), stays.RawValue.ToArray());
+        Assert.True(larger.TryGet(ExifKey.ImageDescription, out ExifEntry? description));
+        Assert.Equal(text, description.AsString());
+        Assert.True(description.Offset >= offset + note.RawValue.Length);
+        Assert.False(larger.IsDamaged);
+        Assert.Empty(exif.Warnings);
+    }
+
+    [Fact]
+    public void ABiggerFirstIfdCanMovePastTheMakerNote()
+    {
+        // Enough new IFD0 tags that IFD0 no longer fits before the pinned maker note: the header must point where it went.
+        ExifData exif = ExifData.Parse(SampleBlock(bigEndian: true));
+        Assert.True(exif.TryGet(ExifKey.MakerNote, out ExifEntry? note));
+        int count = (note.Offset / 12) + 8;
+        for (int i = 0; i < count; i++)
+        {
+            exif.Set(new ExifKey((ushort)(0xA500 + i), ExifIfd.Primary), (ushort)i);
+        }
+
+        exif.Set(ExifKey.Artist, "Egami");
+        byte[] bytes = exif.ToBytes().ToArray();
+        Assert.NotEqual(8u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(4)));
+        ExifData back = ExifData.Parse(bytes);
+        Assert.False(back.IsDamaged);
+        Assert.Equal("Egami", back.TryGet(ExifKey.Artist, out ExifEntry? artist) ? artist.AsString() : null);
+        Assert.Equal(count - 1, back.TryGet(new ExifKey((ushort)(0xA500 + count - 1), ExifIfd.Primary), out ExifEntry? last) ? last.AsInteger() : -1);
+        Assert.True(back.TryGet(ExifKey.MakerNote, out ExifEntry? kept));
+        Assert.Equal(note.Offset, kept.Offset);
+        Assert.Equal(note.RawValue.ToArray(), kept.RawValue.ToArray());
     }
 
     [Fact]

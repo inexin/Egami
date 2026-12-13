@@ -14,22 +14,31 @@ internal static class XmpWriter
     private const string PacketId = "W5M0MpCehiHzreSzNTczkc9d";
     private const int PaddingLines = 20;
 
-    public static byte[] Write(XmpData data)
+    // The room for the trailer a whole packet ends with: the padding, then the closing instruction.
+    private static readonly byte[] Padded = Trailer(PaddingLines);
+    private static readonly byte[] Unpadded = Trailer(0);
+
+    public static byte[] Write(XmpData data, bool compact = false, bool wrapper = true)
     {
         Dictionary<string, string> prefixes = Prefixes(data);
-        using MemoryStream stream = new();
+        // A whole packet is about as long as the one it was read from plus the padding; sized so, the stream rarely grows.
+        using MemoryStream stream = new(compact ? 256 : data.SourceLength + Padded.Length + 1024);
         XmlWriterSettings settings = new()
         {
             Encoding = new UTF8Encoding(false),
             OmitXmlDeclaration = true,
-            Indent = true,
+            Indent = !compact,
             IndentChars = " ",
             NewLineChars = "\n",
             ConformanceLevel = ConformanceLevel.Document,
         };
         using (XmlWriter xml = XmlWriter.Create(stream, settings))
         {
-            xml.WriteProcessingInstruction("xpacket", $"begin=\"﻿\" id=\"{PacketId}\"");
+            if (wrapper)
+            {
+                xml.WriteProcessingInstruction("xpacket", $"begin=\"﻿\" id=\"{PacketId}\"");
+            }
+
             xml.WriteStartElement("x", "xmpmeta", MetaNamespace);
             xml.WriteAttributeString("x", "xmptk", MetaNamespace, data.Toolkit ?? "Egami");
             xml.WriteStartElement("rdf", "RDF", XmpNamespaces.Rdf);
@@ -50,16 +59,26 @@ internal static class XmpWriter
             xml.WriteEndElement();
         }
 
+        if (!wrapper)
+        {
+            return stream.ToArray();
+        }
+
         // Padding, then the trailer; written by hand, since the XML writer would indent it.
+        stream.Write(compact ? Unpadded : Padded);
+        return stream.ToArray();
+    }
+
+    private static byte[] Trailer(int lines)
+    {
         StringBuilder tail = new("\n");
-        for (int i = 0; i < PaddingLines; i++)
+        for (int i = 0; i < lines; i++)
         {
             tail.Append(' ', 100).Append('\n');
         }
 
         tail.Append("<?xpacket end=\"w\"?>");
-        stream.Write(Encoding.UTF8.GetBytes(tail.ToString()));
-        return stream.ToArray();
+        return Encoding.UTF8.GetBytes(tail.ToString());
     }
 
     private static void WriteProperty(XmlWriter xml, Dictionary<string, string> prefixes, XmpName name, object value, XmpQualifiers? qualifiers)

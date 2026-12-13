@@ -10,12 +10,27 @@ namespace Egami.Formats.Jbig2;
 /// Reads JBIG2, written from ITU-T T.88 (2018) and the PDF specification's JBIG2Decode filter. Load reads one page (the first
 /// unless <see cref="Jbig2ReaderOptions.Page"/> says otherwise) as <see cref="Gray8"/>, black 0 and white 255.
 /// </summary>
-internal sealed partial class Jbig2Reader : IFormatReader, IMultiImageReader
+internal sealed partial class Jbig2Reader : IFormatReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly Jbig2Reader Instance = new();
 
     /// <summary>The most segments a stream may hold; real files have a few per page.</summary>
     internal const int MaxSegments = 1 << 20;
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return Run(input, options, (decoder, page) =>
+        {
+            Jbig2PageInfo info = decoder.PageInfo(page);
+            RasterMetadata metadata = new();
+            if (info.XResolution > 0 && info.YResolution > 0)
+            {
+                metadata.Resolution = new Resolution(info.XResolution, info.YResolution, ResolutionUnit.PerMeter);
+            }
+
+            return metadata;
+        });
+    }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {

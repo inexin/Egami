@@ -20,6 +20,8 @@
       href: guides/memory-and-threading.md
     - name: Metadata
       href: guides/metadata.md
+    - name: Editing metadata
+      href: guides/metadata-editing.md
     - name: Performance
       href: performance.md
     - name: Pixel types

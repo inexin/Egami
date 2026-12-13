@@ -8,7 +8,7 @@ namespace Egami.Metadata;
 /// <summary>
 /// A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1
 /// with its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is
-/// laid out again, keeping the maker note at its old offset when it fits, since maker notes often hold offsets of their own.
+/// laid out again, keeping the maker note at its old offset, since maker notes often hold offsets of their own.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/ApiExamples.cs" region="exif-values"/>
@@ -329,8 +329,8 @@ public sealed class ExifData
     }
 
     /// <summary>
-    /// Returns the block as bytes: the bytes it was read from if nothing was edited, else the block laid out again. A maker note
-    /// that cannot stay at its old offset adds a warning to <see cref="Warnings"/>.
+    /// Returns the block as bytes: the bytes it was read from if nothing was edited, else the block laid out again, with the
+    /// maker note at its old offset.
     /// </summary>
     /// <returns>The TIFF bytes.</returns>
     public ReadOnlyMemory<byte> ToBytes() => _edited ? Build() : _original;
@@ -486,8 +486,8 @@ public sealed class ExifData
 
     /// <summary>
     /// Lays the block out again: the header, then each IFD followed by its values that do not fit in an entry, in the order IFD0,
-    /// EXIF, interoperability, GPS, IFD1, then the thumbnail. The maker note goes last, at its old offset when everything before
-    /// it fits below that, since its own internal offsets may count from the start of the block.
+    /// EXIF, interoperability, GPS, IFD1, then the thumbnail. The maker note keeps its old offset, since its own internal
+    /// offsets may count from the start of the block.
     /// </summary>
     private byte[] Build()
     {
@@ -541,55 +541,49 @@ public sealed class ExifData
             _ => hasThumbnail,
         };
 
-        // Pass 1: offsets of each IFD, each out-of-line value and the thumbnail.
+        // Pass 1: offsets of each IFD, each out-of-line value and the thumbnail. A maker note that was read keeps its offset and
+        // everything else goes around it: below it while it fits, else after it.
+        ExifEntry? note = TryGet(ExifKey.MakerNote, out ExifEntry? found) && found.RawValue.Length > 4 ? found : null;
+        int pinned = note is { Offset: >= 8 } ? note.Offset : int.MaxValue;
+        int noteEnd = pinned == int.MaxValue ? 0 : pinned + note!.RawValue.Length + ((pinned + note.RawValue.Length) & 1);
+        int low = 8;
+        int high = noteEnd;
+        int Place(int length)
+        {
+            length += length & 1;
+            ref int next = ref (low + (long)length <= pinned ? ref low : ref high);
+            int at = next;
+            next += length;
+            return at;
+        }
+
         Dictionary<ExifIfd, int> ifdOffset = [];
         Dictionary<ExifEntry, int> valueOffset = [];
-        ExifEntry? note = null;
-        int position = 8;
         foreach (ExifIfd kind in order.Where(Present))
         {
-            ifdOffset[kind] = position;
-            position += 2 + (12 * tables[kind].Count) + 4;
+            ifdOffset[kind] = Place(2 + (12 * tables[kind].Count) + 4);
             foreach ((_, ExifEntry? entry) in tables[kind])
             {
-                if (entry is null || entry.RawValue.Length <= 4)
+                if (entry is not null && entry != note && entry.RawValue.Length > 4)
                 {
-                    continue;
+                    valueOffset[entry] = Place(entry.RawValue.Length);
                 }
-
-                if (entry.Key == ExifKey.MakerNote)
-                {
-                    note = entry;
-                    continue;
-                }
-
-                valueOffset[entry] = position;
-                position += entry.RawValue.Length + (entry.RawValue.Length & 1);
             }
         }
 
-        int thumbnailAt = position;
-        position += Thumbnail.Length + (Thumbnail.Length & 1);
+        int thumbnailAt = Place(Thumbnail.Length);
+        int size = low;
         if (note is not null)
         {
-            if (note.Offset >= position)
-            {
-                position = note.Offset;
-            }
-            else if (note.Offset >= 0)
-            {
-                _warnings.Add("The maker note had to move when the EXIF block was rebuilt; offsets inside it may no longer be right.");
-            }
-
-            valueOffset[note] = position;
-            position += note.RawValue.Length;
+            valueOffset[note] = pinned == int.MaxValue ? low : pinned;
+            size = high > noteEnd ? high : valueOffset[note] + note.RawValue.Length;
         }
 
         // Pass 2: write.
-        byte[] block = new byte[position];
+        byte[] block = new byte[size];
         block[0] = block[1] = IsBigEndian ? (byte)'M' : (byte)'I';
         WriteUInt16(block.AsSpan(2), 42);
-        WriteUInt32(block.AsSpan(4), 8);
+        WriteUInt32(block.AsSpan(4), (uint)ifdOffset[ExifIfd.Primary]);
         ExifIfd[] present = [.. order.Where(Present)];
         foreach (ExifIfd kind in present)
         {
@@ -733,14 +727,14 @@ public sealed class ExifData
                     continue;
                 }
 
-                _data._ifds[(int)kind].Add(new ExifEntry(new ExifKey(tag, kind), type, (int)n, _tiff.Slice(start, (int)length).ToArray(), _data.IsBigEndian, length > 4 ? start : -1));
+                _data._ifds[(int)kind].Add(new ExifEntry(new ExifKey(tag, kind), type, (int)n, _data._original.AsMemory(start, (int)length), _data.IsBigEndian, length > 4 ? start : -1));
             }
 
             if (kind == ExifIfd.Thumbnail && thumbnailLength > 0)
             {
                 if (thumbnailOffset >= 8 && thumbnailOffset + (long)thumbnailLength <= _tiff.Length)
                 {
-                    _data.Thumbnail = _tiff.Slice((int)thumbnailOffset, (int)thumbnailLength).ToArray();
+                    _data.Thumbnail = _data._original.AsMemory((int)thumbnailOffset, (int)thumbnailLength);
                 }
                 else
                 {

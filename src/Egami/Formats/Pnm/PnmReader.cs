@@ -13,7 +13,7 @@ namespace Egami.Formats.Pnm;
 /// Reads PBM, PGM, PPM (plain and binary) and PAM, written from the Netpbm format pages. Only the first image of a stream is read.
 /// Samples are scaled to the pixel type exactly, as round(v × 255 / maxval), or × 65535 above maxval 255.
 /// </summary>
-internal sealed partial class PnmReader : IFormatReader
+internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 {
     internal static readonly PnmReader Instance = new();
 
@@ -48,6 +48,20 @@ internal sealed partial class PnmReader : IFormatReader
     internal static bool IsSpace(byte b)
     {
         return b is (byte)' ' or (byte)'\t' or (byte)'\n' or (byte)'\r' or 0x0B or 0x0C;
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        if (Pfm.Is(input))
+        {
+            return Pfm.ReadMetadata(input);
+        }
+
+        Header header = ReadHeader(input);
+        RasterMetadata metadata = new();
+        Describe(metadata, header, readMetadata: true);
+        metadata.WarningList.AddRange(header.Warnings);
+        return metadata;
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
@@ -118,20 +132,7 @@ internal sealed partial class PnmReader : IFormatReader
         try
         {
             RasterMetadata metadata = raster.Metadata;
-            metadata.FormatDetails = new PnmDetails
-            {
-                Kind = header.Magic switch { 1 or 4 => PnmKind.Bitmap, 2 or 5 => PnmKind.Graymap, 3 or 6 => PnmKind.Pixmap, _ => PnmKind.Pam },
-                PlainText = header.Magic <= 3,
-                MaxValue = header.MaxValue,
-                TupleType = header.TupleType,
-            };
-            if (options.ReadMetadata)
-            {
-                foreach (string comment in header.Comments)
-                {
-                    metadata.Text.Add(new TextEntry("Comment", comment));
-                }
-            }
+            Describe(metadata, header, options.ReadMetadata);
 
             metadata.WarningList.AddRange(header.Warnings);
 
@@ -143,6 +144,24 @@ internal sealed partial class PnmReader : IFormatReader
         {
             raster.Dispose();
             throw;
+        }
+    }
+
+    private static void Describe(RasterMetadata metadata, Header header, bool readMetadata)
+    {
+        metadata.FormatDetails = new PnmDetails
+        {
+            Kind = header.Magic switch { 1 or 4 => PnmKind.Bitmap, 2 or 5 => PnmKind.Graymap, 3 or 6 => PnmKind.Pixmap, _ => PnmKind.Pam },
+            PlainText = header.Magic <= 3,
+            MaxValue = header.MaxValue,
+            TupleType = header.TupleType,
+        };
+        if (readMetadata)
+        {
+            foreach (string comment in header.Comments)
+            {
+                metadata.Text.Add(new TextEntry("Comment", comment));
+            }
         }
     }
 

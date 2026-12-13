@@ -10,7 +10,7 @@ namespace Egami.Formats.Webp;
 /// Reads WebP, written from RFC 9649 (the container and VP8L) and RFC 6386 (VP8). Lossless images decode a row at a time through
 /// <see cref="Vp8lDecoder"/>, converting each row to the target pixel type as it finishes.
 /// </summary>
-internal sealed partial class WebpReader : IFormatReader
+internal sealed partial class WebpReader : IFormatReader, IMetadataReader
 {
     internal static readonly WebpReader Instance = new();
 
@@ -20,6 +20,23 @@ internal sealed partial class WebpReader : IFormatReader
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         return Info(WebpParser.Open(input, options with { Recovery = RecoveryMode.Lenient }));
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        WebpParser parser = WebpParser.Open(input, options);
+        if (parser.Animated)
+        {
+            parser.CountFrames();
+        }
+        else
+        {
+            parser.ReadToEnd(0);
+        }
+
+        RasterMetadata metadata = new();
+        CopyMetadata(parser.Metadata, metadata);
+        return metadata;
     }
 
     /// <summary>Finishes reading the container after the header (frame count, metadata after the image) and returns what Probe reports.</summary>

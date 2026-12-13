@@ -57,7 +57,7 @@ internal static class PsdLab
 /// <see cref="Natural"/>): CMYK inverted to ink amounts, Lab converted to sRGB, bitmap and duotone as gray, the first channel of a
 /// multichannel file as gray. A flattened image with transparency is stored flattened onto white; the white is divided out.
 /// </summary>
-internal sealed class PsdReader : IFormatReader, IRowSourceReader
+internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataReader
 {
     internal static readonly PsdReader Instance = new();
 
@@ -164,6 +164,9 @@ internal sealed class PsdReader : IFormatReader, IRowSourceReader
 
         return largest;
     }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options) =>
+        Metadata(input, PsdFile.Read(input, options, wantsLayers: _ => false), options);
 
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>

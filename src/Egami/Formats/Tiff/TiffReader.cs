@@ -11,7 +11,7 @@ namespace Egami.Formats.Tiff;
 /// note, starting from Lars's ClassicMac reader. Load reads one page (the first full-resolution page unless
 /// <see cref="TiffReaderOptions.Page"/> says otherwise) into its natural pixel type, a strip or row of tiles at a time.
 /// </summary>
-internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageReader
+internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly TiffReader Instance = new();
 
@@ -81,6 +81,13 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
             Access = image.Source.Buffered ? RasterAccess.Buffered : RasterAccess.Streamed,
             WorkingBytes = TiffRows<Rgba8>.WorkingBytesOf(image, page),
         };
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        using TiffContainer image = TiffContainer.Open(input, options);
+        (int index, int sub) = image.PageToLoad(options);
+        return image.Metadata(image.Page(index, sub), options);
     }
 
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)

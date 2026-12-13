@@ -15,7 +15,7 @@ namespace Egami.Formats.Bmp;
 /// header layout. Rows decode one at a time into <see cref="Bgr8"/> or <see cref="Bgra8"/> and convert to the target type;
 /// embedded PNG and JPEG data goes to Egami's own readers.
 /// </summary>
-internal sealed partial class BmpReader : IFormatReader
+internal sealed partial class BmpReader : IFormatReader, IMetadataReader
 {
     internal static readonly BmpReader Instance = new();
 
@@ -62,6 +62,14 @@ internal sealed partial class BmpReader : IFormatReader
             Access = streams ? RasterAccess.Streamed : RasterAccess.Buffered,
             WorkingBytes = streams ? WorkingBytes(header) : 0,
         };
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        Header header = ReadHeader(input, options);
+        RasterMetadata metadata = new() { FormatName = BmpFormat.Info.Name };
+        ApplyMetadata(input, header, metadata, options);
+        return metadata;
     }
 
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)

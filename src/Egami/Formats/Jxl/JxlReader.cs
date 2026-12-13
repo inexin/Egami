@@ -10,7 +10,7 @@ namespace Egami.Formats.Jxl;
 /// sample format, channels, orientation, frame count and a memory estimate. Decoding pixels comes with the Modular and VarDCT
 /// stages.
 /// </summary>
-internal sealed partial class JxlReader : IFormatReader, IRowSourceReader
+internal sealed partial class JxlReader : IFormatReader, IRowSourceReader, IMetadataReader
 {
     internal static readonly JxlReader Instance = new();
 
@@ -43,6 +43,9 @@ internal sealed partial class JxlReader : IFormatReader, IRowSourceReader
             LoopCount = h.Animation is JxlAnimation animation ? (int)Math.Min(animation.Loops, int.MaxValue) : null,
         };
     }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options) =>
+        JxlImageDecoder.ReadMetadata(input, options);
 
     public Raster Read(EgamiInput input, ReaderOptions options) => JxlImageDecoder.Decode(input, options);
 

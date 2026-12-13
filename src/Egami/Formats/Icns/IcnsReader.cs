@@ -4,6 +4,7 @@ using System.Buffers.Binary;
 using Egami.Formats.Ico;
 using Egami.Formats.Jpeg2000;
 using Egami.Formats.Png;
+using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Streaming;
 
@@ -15,7 +16,7 @@ namespace Egami.Formats.Icns;
 /// copies that many bytes plus one, else repeats the next byte that many less 125 times), the 8-bit masks, and the old 1, 4
 /// and 8-bit icons on the Mac OS system palettes, masked by the second half of the 1-bit icon of their size.
 /// </summary>
-internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageReader
+internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly IcnsReader Instance = new();
 
@@ -30,6 +31,31 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
 
     /// <summary>The Mac OS 256-color palette: a 6×6×6 cube from white without black, then ramps of red, green, blue and gray, then black.</summary>
     private static readonly Rgba8[] Palette8 = SystemPalette();
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        return Run(input, options, (directory, data) =>
+        {
+            IcnsDirectory.Entry entry = directory.Candidates(options)[0];
+            ReadOnlyMemory<byte> body = data.Slice(entry.Offset, entry.Length);
+            RasterMetadata metadata = entry.Kind switch
+            {
+                IcnsDirectory.Kind.Png => IcoReader.WithInput(input, body, sub => PngReader.Instance.ReadMetadata(sub, IcoReader.Inner(options))),
+                IcnsDirectory.Kind.Jpeg2000 => IcoReader.WithInput(input, body, sub => Jpeg2000Reader.Instance.ReadMetadata(sub, IcoReader.Inner(options))),
+                _ => new RasterMetadata(),
+            };
+            metadata.FormatDetails = new IcnsDetails
+            {
+                Index = entry.Index,
+                Type = entry.Type,
+                Encoding = entry.Encoding,
+                BitsPerPixel = entry.Bits,
+                Entries = [.. directory.Entries.Select(e => e.Public)],
+            };
+            metadata.WarningList.Prepend(directory.Warnings);
+            return metadata;
+        });
+    }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {

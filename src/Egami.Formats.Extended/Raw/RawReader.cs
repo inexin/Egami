@@ -9,8 +9,16 @@ namespace Egami.Formats.Extended.Raw;
 /// Reads camera RAW files. Every output needs the whole file in memory (sensor data is read out of order and demosaicing needs
 /// neighbouring rows), so the image is produced whole and a streaming decode hands out its rows.
 /// </summary>
-internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageReader
+internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageReader, IMetadataReader
 {
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        using RawFile file = RawFile.Open(input);
+        RasterMetadata metadata = new();
+        file.ReadMetadata(metadata, input);
+        return metadata;
+    }
+
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         using RawFile file = RawFile.Open(input);

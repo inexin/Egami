@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Text;
 
+using Egami.Formats.Ico;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -14,7 +15,7 @@ namespace Egami.Formats.Tga;
 /// run-length encoded, 8 to 32 bits, all four origins, and the 2.0 footer and extension area. Packets may cross row ends but
 /// not the end of the image.
 /// </summary>
-internal sealed partial class TgaReader : IFormatReader
+internal sealed partial class TgaReader : IFormatReader, IMetadataReader
 {
     internal static readonly TgaReader Instance = new();
 
@@ -56,6 +57,65 @@ internal sealed partial class TgaReader : IFormatReader
             _ => false,
         };
         return mapFits && depthFits && width > 0 && height > 0 && (descriptor & 0xC0) == 0;
+    }
+
+    public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+    {
+        if (input.Length is null)
+        {
+            // The footer is at the end, so a stream that cannot seek is read whole.
+            (byte[] data, int length, bool pooled) = InputBytes.ReadAll(input);
+            try
+            {
+                return IcoReader.WithInput(input, data.AsMemory(0, length), sub => ReadMetadata(sub, options));
+            }
+            finally
+            {
+                if (pooled)
+                {
+                    ArrayPool<byte>.Shared.Return(data);
+                }
+            }
+        }
+
+        RasterMetadata metadata = new();
+        Header header = ReadHeader(input, options, probe: true);
+        if (header.Rle && header.Extension is not null)
+        {
+            CheckExtensionAfterPackets(input, header, options.Recovery == RecoveryMode.Strict);
+        }
+
+        ApplyMetadata(header, metadata, options);
+        return metadata;
+    }
+
+    // As a load finds it: what looks like a footer or extension area inside the run-length packets is pixel data.
+    private static void CheckExtensionAfterPackets(EgamiInput input, Header header, bool strict)
+    {
+        try
+        {
+            for (long pixels = (long)header.Width * header.Height; pixels > 0;)
+            {
+                int packet = input.ReadByte();
+                int count = (packet & 0x7F) + 1;
+                input.Skip((packet & 0x80) != 0 ? header.BytesPerPixel : (long)count * header.BytesPerPixel);
+                pixels -= count;
+            }
+        }
+        catch (CorruptDataException) when (!strict)
+        {
+            return;
+        }
+
+        long end = input.Position;
+        if (input.Length - FooterLength < end)
+        {
+            header.Extension = null;
+        }
+        else if (header.ExtensionOffset < end)
+        {
+            ExtensionInPixels(input, header, strict, header.ExtensionOffset);
+        }
     }
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)

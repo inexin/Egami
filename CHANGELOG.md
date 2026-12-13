@@ -5,6 +5,15 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
+- Egami: `Raster.EditMetadata` changes a JPEG's EXIF, XMP, IPTC, ICC profile, comments and resolution without re-encoding its
+  pixels, replacing a file in one step or copying a stream. `MetadataEditOptions` limits what may change.
+- Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
+  `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
+- Egami: XMP packets padded with zero bytes, as Fujifilm cameras write them, are read. Before, they were reported damaged and
+  their properties were not available.
+- Egami: an edited EXIF block keeps the maker note at its old offset and lays the rest out around it, so offsets inside the
+  note stay right. Before, the note moved once the values before it grew past it.
 - Egami.Drawing: `Path.Simplify`, `Op` and `Combine` no longer slow down on curves that lie on top of each other, such as a
   contour drawn many times at one place (100 copies took half a minute), and no longer leave such curves cut into many pieces.
 - Egami: `ColorPrimaries.IsValid` also requires the white point inside the primaries' triangle, with positive cone responses.
