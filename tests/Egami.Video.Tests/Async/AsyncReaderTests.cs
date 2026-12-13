@@ -193,6 +193,9 @@ public class AsyncReaderTests
     /// <summary>
     /// A read cancelled in the middle of a packet leaves the reader where it was: reading on gives the frames a sync read gives.
     /// The files are the corpus's larger ones: a small one is read whole while the reader opens.
+    /// Every read is armed to cancel on the <c>every</c>th call except the one after a cancel, which must get through. Arming
+    /// every other read instead would let a decoder's frame threads decide: they make a read fetch or not by timing, often
+    /// every second read, so reads that fetch could all fall on the unarmed ones and nothing be cancelled.
     /// </summary>
     [Theory]
     [InlineData("mkv-mjpeg-pcm.mkv", 2)]
@@ -205,17 +208,20 @@ public class AsyncReaderTests
         List<string> expected = ReadSync(file);
         WatchedStream stream = new(file, seekable: true, slow: true);
         List<string> frames = [];
-        int cancels = 0, attempt = 0;
+        int cancels = 0;
+        bool cancelled = false;
         await using (VideoReader reader = VideoReader.Open(stream, context: SmallReads))
         {
             while (true)
             {
                 stream.Disarm();
                 using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-                if (attempt++ % 2 == 0)
+                if (!cancelled)
                 {
                     stream.CancelOnAsyncCall(cancel, every);
                 }
+
+                cancelled = false;
                 YuvVideoFrame? frame;
                 try
                 {
@@ -224,6 +230,7 @@ public class AsyncReaderTests
                 catch (OperationCanceledException) when (cancel.IsCancellationRequested)
                 {
                     cancels++;
+                    cancelled = true;
                     continue;
                 }
 
@@ -405,17 +412,20 @@ public class AsyncReaderTests
 
         WatchedStream stream = new(file, seekable: true, slow: true);
         List<string> frames = [];
-        int cancels = 0, attempt = 0;
+        int cancels = 0;
+        bool cancelled = false;
         await using (AudioReader reader = AudioReader.Open(stream, context: SmallReads))
         {
             while (true)
             {
                 stream.Disarm();
                 using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
-                if (attempt++ % 2 == 0)
+                if (!cancelled)
                 {
                     stream.CancelOnAsyncCall(cancel, every);
                 }
+
+                cancelled = false;
                 AudioFrame? frame;
                 try
                 {
@@ -424,6 +434,7 @@ public class AsyncReaderTests
                 catch (OperationCanceledException) when (cancel.IsCancellationRequested)
                 {
                     cancels++;
+                    cancelled = true;
                     continue;
                 }
 
