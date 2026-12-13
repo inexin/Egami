@@ -87,8 +87,8 @@
         <article data-uid="">
 <h1 id="editing-metadata-without-re-encoding">Editing metadata without re-encoding</h1>
 
-<p><code>Raster.EditMetadata</code> changes what a JPEG says about itself and copies its pixels byte for byte, so nothing is lost to another
-round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
+<p><code>Raster.EditMetadata</code> changes what a JPEG, PNG, APNG, WebP or GIF file says about itself and copies its pixels byte for byte,
+so nothing is lost to another round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
 use the same <a href="metadata.html"><code>RasterMetadata</code></a> as <code>Raster.Load</code>.</p>
 <h2 id="reading">Reading</h2>
 <pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
@@ -214,7 +214,65 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 {
     Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;);
 }
-</code></pre><h2 id="jpeg">JPEG</h2>
+</code></pre><h2 id="what-each-format-holds">What each format holds</h2>
+<table>
+<thead>
+<tr>
+<th>Block</th>
+<th>JPEG</th>
+<th>PNG, APNG</th>
+<th>WebP</th>
+<th>GIF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EXIF</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>no</td>
+</tr>
+<tr>
+<td>XMP</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>IPTC</td>
+<td>yes</td>
+<td>as ImageMagick stores it</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td>ICC profile</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Text</td>
+<td>comments</td>
+<td>any key</td>
+<td>no</td>
+<td>comments</td>
+</tr>
+<tr>
+<td>Resolution</td>
+<td>yes</td>
+<td>yes</td>
+<td>in EXIF</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>A block the format has no place for is left out and reported, for example as <code>Metadata.ExifNotStored</code> when <code>SetCopyright</code>
+edits a GIF, which keeps the XMP copy.</p>
+<h2 id="jpeg">JPEG</h2>
 <ul>
 <li>Everything from the first scan to the end of the file is copied byte for byte, including images after the first (HDR gain
 maps, depth maps, motion-photo video). The Multi-Picture Format index is updated to point at them.</li>
@@ -222,6 +280,15 @@ maps, depth maps, motion-photo video). The Multi-Picture Format index is updated
 <li><code>Resolution</code> goes into the JFIF segment, and into EXIF's resolution tags when the file has them.</li>
 <li>A comment is the <code>Text</code> key <code>&quot;Comment&quot;</code>. JPEG has no place for other keys (<code>Metadata.TextNotStored</code>).</li>
 <li>A segment holds 64 KB, so a bigger EXIF block is refused with <code>InvalidOperationException</code>.</li>
+</ul>
+<h2 id="png-webp-and-gif">PNG, WebP and GIF</h2>
+<ul>
+<li>Image data and animation frames are copied byte for byte, as is every chunk or block the edit does not replace.</li>
+<li>A PNG's new chunks go where the specification wants them, with their own checksums. A file with a cICP chunk keeps it,
+and readers use it instead of a new ICC profile (<code>Metadata.IccOverridden</code>).</li>
+<li>A simple WebP file that gains metadata gets the extended header (VP8X).</li>
+<li>A GIF87a file that gains an extension becomes GIF89a.</li>
+<li>A stream that cannot seek is read into memory first; JPEG needs no seeking.</li>
 </ul>
 <h2 id="what-to-watch-for">What to watch for</h2>
 <ul>

@@ -1327,7 +1327,7 @@ foreach ((Rgba8 color, double weight) in colors)
 
   <h3 id="Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_Egami_Metadata_RasterMetadata_Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_" data-uid="Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,Egami.Metadata.RasterMetadata,Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)">
   EditMetadata(Stream, Stream, RasterMetadata, MetadataEditOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L191"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L192"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies an image from one stream to another with the metadata of <code class="paramref">metadata</code>, without decoding or
@@ -1411,7 +1411,7 @@ using (FileStream destination = File.Create("copied.jpg"))
 
   <h3 id="Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_" data-uid="Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)">
   EditMetadata(Stream, Stream, Action&lt;RasterMetadata&gt;, MetadataEditOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L166"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L167"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Copies an image from one stream to another with its metadata changed, without decoding or re-encoding its pixels. See
@@ -1492,12 +1492,13 @@ using (FileStream destination = File.Create("tagged.jpg"))
 
   <h3 id="Egami_Raster_EditMetadata_System_String_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_" data-uid="Egami.Raster.EditMetadata(System.String,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)">
   EditMetadata(string, Action&lt;RasterMetadata&gt;, MetadataEditOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L141"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Changes an image file's metadata without decoding or re-encoding its pixels. Blocks the edit leaves alone keep their exact
 bytes, and a block set to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> or empty is removed. The result is written to a temporary file beside
-<code class="paramref">path</code>, which then replaces it in one step; when nothing changes, the file is left as it is. JPEG only, so far.</p>
+<code class="paramref">path</code>, which then replaces it in one step; when nothing changes, the file is left as it is. JPEG, PNG and APNG,
+WebP and GIF files can be edited; a block the format has no place for is reported in the result's warnings.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
