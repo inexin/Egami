@@ -211,8 +211,8 @@ samples only. OCRmyPDF (MPL-2.0) and iText pdfOCR (AGPL) were looked at for beha
 
 For TeX font metrics (TFM), D. E. Knuth's TFtoPL (`tftopl.web`, CTAN `systems/knuth/dist/texware`, "not copyrighted and can be
 used freely") is the reference for the format and its checks, and `TexFontMetrics`' loading and property list follow it closely.
-Its ligature and kern program runs as *TeX: The Program* does (`tex.web`, sections 545 and 1032 to 1040; free to copy unchanged),
-which `Shape` follows closely too (notices in THIRD-PARTY-NOTICES.md). TeX Live's `tftopl` and `tex` run as black boxes to
+*TeX: The Program* (`tex.web`) may be read and translated closely: its notice permits a modified version that is not named
+`tex.web`. `Shape` follows its ligature and kern program (sections 545 and 1032 to 1040). Notices are in THIRD-PARTY-NOTICES.md. TeX Live's `tftopl` and `tex` run as black boxes to
 check both. GPL readers of TFM files (dvips, dvipdfmx, FontForge) are never read.
 
 For TrueType hinting (2.7.5), FreeType (FreeType License or GPLv2) is never read; its behaviour comes from the 2.7.5 FreeType
