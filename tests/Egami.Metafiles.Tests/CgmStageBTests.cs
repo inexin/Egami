@@ -824,6 +824,29 @@ public class CgmStageBTests
         }
     }
 
+    [Fact]
+    public void TheAlphaEscapeMakesWhatFollowsSeeThrough()
+    {
+        byte[] binary = Binary(b =>
+        {
+            Solid(b, 0, 0, 255);
+            Square(b, 0, 0, 100);
+
+            // The record: data type 12, real; one of them; 0.5 as a fixed point real.
+            b.I(45).S([0, 12, 0, 1, 0, 0, 0x80, 0]).Command(6, 1);
+            b.Rgb(255, 0, 0).Command(5, 23);
+            Square(b, 50, 50, 100);
+        });
+        byte[] text = Text(
+            "intstyle solid; fillcolr 0 0 255; rect 0 0 100 100; escape 45 '12 1 0.5'; fillcolr 255 0 0; rect 50 50 150 150;");
+        using Raster<Rgba8> raster = Alike(binary, text);
+        Rgba8 both = At(raster, 75, 75), over = At(raster, 125, 125);
+        Assert.InRange(both.R, 126, 130);
+        Assert.InRange(both.B, 126, 130);
+        Assert.InRange(over.G, 126, 130);
+        Assert.Equal(s_blue, At(raster, 25, 25));
+    }
+
     // ---- Hostile files ----
 
     [Fact]

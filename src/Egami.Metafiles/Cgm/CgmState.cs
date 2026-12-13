@@ -144,6 +144,9 @@ internal sealed record class CgmAttributes
 
     public bool Transparent { get; set; } = true;
 
+    /// <summary>Gets or sets the opacity ESCAPE 45 sets.</summary>
+    public float Alpha { get; set; } = 1;
+
     public bool ClipOn { get; set; } = true;
 
     public (CgmPoint A, CgmPoint B)? ClipRectangle { get; set; }

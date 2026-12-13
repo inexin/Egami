@@ -34,6 +34,9 @@ internal abstract class CgmReader
     /// <summary>Makes the element at <paramref name="position"/> the next one.</summary>
     public abstract void Seek(int position);
 
+    /// <summary>A reader over the members of a structured data record, ready to read its first parameter.</summary>
+    public abstract CgmReader OpenRecord(ReadOnlySpan<byte> record);
+
     /// <summary>A second reader that goes on from here with the encoding's state as it is now.</summary>
     public abstract CgmReader Fork();
 

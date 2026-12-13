@@ -488,7 +488,7 @@ internal sealed partial class CgmPlayer
                 Vector2 p = points[i] - reference;
                 float u = ((p.X * two.Y) - (p.Y * two.X)) / determinant, v = ((one.X * p.Y) - (one.Y * p.X)) / determinant;
                 Vector4 tone = Vector4.Clamp((a * (1 - u - v)) + (b * u) + (c * v), Vector4.Zero, Vector4.One);
-                tones[i] = new RgbaF32(tone.X, tone.Y, tone.Z, 1);
+                tones[i] = new RgbaF32(tone.X, tone.Y, tone.Z, tone.W);
             }
         }
 

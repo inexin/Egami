@@ -13,6 +13,8 @@ namespace Egami.Metafiles.Cgm;
 /// </summary>
 internal sealed partial class CgmPlayer
 {
+    private const int AlphaEscape = 45;
+
     private readonly ReadOnlyMemory<byte> _data;
     private readonly MetafileReport _report;
     private Canvas? _canvas;
@@ -173,7 +175,31 @@ internal sealed partial class CgmPlayer
         }
 
         int id = _reader.ReadInt();
+        if (id == AlphaEscape)
+        {
+            SetAlpha();
+            return;
+        }
+
         Warn("Metafile.CgmEscape", element, id.ToString(CultureInfo.InvariantCulture), $"ESCAPE {id} is not applied.");
+    }
+
+    /// <summary>
+    /// The registered ESCAPE 45, which WebCGM uses: an alpha from 0, transparent, to 1 for what is drawn after it. Its data
+    /// record holds one real (data type 12).
+    /// </summary>
+    private void SetAlpha()
+    {
+        CgmReader record = _reader.OpenRecord(_reader.ReadString());
+        if (record.ReadIndex() != 12 || record.ReadInt() != 1)
+        {
+            NotApplied("an alpha that is not one real number is ignored");
+            return;
+        }
+
+        double alpha = record.ReadReal();
+        _a.Alpha = (float)Math.Clamp(double.IsFinite(alpha) ? alpha : 1, 0, 1);
+        _colourChanges++;
     }
 
     /// <summary>MESSAGE and APPLICATION DATA: nothing to draw, but reported.</summary>

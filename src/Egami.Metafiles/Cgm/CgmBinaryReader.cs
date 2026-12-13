@@ -84,6 +84,9 @@ internal sealed class CgmBinaryReader : CgmReader
 
     public override CgmReader Fork() => new CgmBinaryReader(_data, _precisions with { }, _position, _base);
 
+    public override CgmReader OpenRecord(ReadOnlySpan<byte> record) =>
+        new CgmBinaryReader(default, _precisions with { }, 0, Offset) { _parameters = record.ToArray() };
+
     public override int ReadLocalPrecision()
     {
         _bits = 0;

@@ -82,6 +82,14 @@ internal sealed class CgmTextReader : CgmReader
 
     public override CgmReader Fork() => new CgmTextReader(_data, _position, _base);
 
+    public override CgmReader OpenRecord(ReadOnlySpan<byte> record)
+    {
+        // The members are written as an element's parameters are.
+        CgmTextReader reader = new((byte[])[.. "ESCAPE "u8, .. record, (byte)';'], baseOffset: Offset);
+        reader.MoveNext();
+        return reader;
+    }
+
     public override bool MoveNext()
     {
         if (!Scan(out int code, out string? unknown))

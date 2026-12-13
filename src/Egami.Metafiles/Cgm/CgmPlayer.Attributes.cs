@@ -252,7 +252,20 @@ internal sealed partial class CgmPlayer
 
     private bool IsBundled(int aspect) => (_a.Bundled & (1 << aspect)) != 0;
 
+    /// <summary>The colour to draw with, under the alpha an ESCAPE 45 has set.</summary>
     private RgbaF32 Resolve(CgmColour colour)
+    {
+        RgbaF32 opaque = Lookup(colour);
+        if (_a.Alpha >= 1)
+        {
+            return opaque;
+        }
+
+        System.Numerics.Vector4 channels = opaque.ToScaled();
+        return new RgbaF32(channels.X, channels.Y, channels.Z, channels.W * _a.Alpha);
+    }
+
+    private RgbaF32 Lookup(CgmColour colour)
     {
         if (colour.Direct is RgbaF32 direct)
         {
