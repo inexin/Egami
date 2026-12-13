@@ -53,6 +53,7 @@ Licenses were checked on 2026-10-07 (the HEVC libraries on 2026-10-15, the barco
 | [Compressonator](https://github.com/GPUOpen-Tools/compressonator) | C++ | MIT | BC, ETC and ASTC codecs and how texture tools map their formats | KTX |
 | [zstd](https://github.com/facebook/zstd) | C | BSD-3 or GPL-2.0; read under BSD-3 only | How the reference Zstandard decoder behaves where RFC 8878 leaves room; its compression level parameters and match finder ideas (fast, double fast, lazy, row and binary tree), as behaviour only; its CLI makes the test corpus and the native speed | TIFF ZSTD |
 | [ruzstd](https://github.com/KillingSpark/zstd-rs) | Rust | MIT | A pure Rust Zstandard decoder | TIFF ZSTD |
+| [jxrlib](https://github.com/4creators/jxrlib) 1.1 (Microsoft) | C | BSD-2 | JPEG XR beside ITU-T T.832: translated closely where bit-exact output depends on it; its `JxrDecApp` is the decode oracle and its `JxrEncApp` makes the test files. THIRD-PARTY-NOTICES entry | JPEG XR |
 | [libdeflate](https://github.com/ebiggers/libdeflate) | C | MIT | Ported to C# line by line as Egami's Deflate encoder (1.27, every level and parser, zlib and gzip framing); its library is the byte-for-byte and speed oracle (`tools/deflateref`). THIRD-PARTY-NOTICES entry | Deflate encoder |
 | [fdeflate](https://github.com/image-rs/fdeflate) | Rust | MIT or Apache 2.0; read under MIT | Its run-length parser is ported as the encoder's run-length mode; its other modes and decoder are measured as black boxes in egami-compare | Deflate encoder |
 | [LZMA SDK](https://www.7-zip.org/sdk.html) | C, C++, C# | Public domain | LZMA and LZMA2 as Igor Pavlov specifies them (lzma-specification.txt) | TIFF LZMA |
@@ -121,6 +122,10 @@ tables E.1-1 and E.3.10-1) and PS3.16 CID 7050 (the de-identification method cod
 attributes they name; `tools/make-dicom-deidentification.py` generates the embedded action table from the PS3.15 DocBook XML
 (https://dicom.nema.org/medical/dicom/current/source/docbook/part15/part15.xml). gdcmanon and dicognito (MIT) serve as
 black-box comparisons only; the sources of GDCM, dicognito, deid, fo-dicom, pydicom's anonymization and DCMTK are not read.
+
+For JPEG XR, ITU-T T.832 (06/2019) is the reference, with jxrlib as the listed library. Patents: Microsoft's Community Promise
+(as of August 2010) covers JPEG XR, a promise not to assert the patents necessary to implement it. The T.835 reference software
+is not read: its license is not one of the permissive ones above.
 
 For the Deflate encoder, IETF RFC 1951 (DEFLATE), RFC 1950 (zlib) and RFC 1952 (gzip) are the references, with libdeflate
 1.27 ported as the encoder and its library as the oracle (`tools/make-deflate-references.py`), and fdeflate's run-length

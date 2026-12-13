@@ -68,7 +68,7 @@ internal static class TiffExif
     }
 
     /// <summary>Copies the entries of an EXIF, GPS or Interoperability sub-IFD into <paramref name="exif"/>.</summary>
-    private static bool SubIfd(TiffFile file, TiffIfd parent, int pointer, ExifIfd target, ExifData exif, ref long kept, RasterMetadata metadata)
+    internal static bool SubIfd(TiffFile file, TiffIfd parent, int pointer, ExifIfd target, ExifData exif, ref long kept, RasterMetadata metadata)
     {
         if (!parent.TryGet(pointer, out TiffEntry entry) || entry.ValueAt < 0)
         {
