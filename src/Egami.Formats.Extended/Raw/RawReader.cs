@@ -1,5 +1,6 @@
 using Egami.Colors;
 using Egami.Formats.Jpeg;
+using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -9,8 +10,26 @@ namespace Egami.Formats.Extended.Raw;
 /// Reads camera RAW files. Every output needs the whole file in memory (sensor data is read out of order and demosaicing needs
 /// neighbouring rows), so the image is produced whole and a streaming decode hands out its rows.
 /// </summary>
-internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageReader, IMetadataReader
+internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageReader, IMetadataReader, IMetadataEditor
 {
+    bool IMetadataEditor.NeedsSeek => true;
+
+    // Only DNG, a documented TIFF, is edited; a maker's RAW file may keep offsets Egami does not know of.
+    public MetadataRewrite OpenForEdit(EgamiInput input, ReaderOptions options)
+    {
+        byte[] header = new byte[RawDetect.SignatureLength];
+        int length = input.ReadAt(0, header);
+        if (!RawDetect.IsDng(header.AsSpan(0, length)))
+        {
+            throw new UnsupportedFormatException("Editing camera RAW metadata without re-encoding is supported for DNG only.");
+        }
+
+        TiffRewrite rewrite = TiffRewrite.Open(input, options);
+        rewrite.Metadata.FormatName = RawFormat.Info.Name;
+        rewrite.Metadata.FormatDetails = null;
+        return rewrite;
+    }
+
     public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
     {
         using RawFile file = RawFile.Open(input);

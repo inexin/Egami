@@ -105,14 +105,7 @@ internal static class PhotoshopResources
             }
             else
             {
-                stream.Write(block[r.Start..r.End]);
-
-                // A last resource whose padding byte was cut off gets it back, so what follows starts where readers look.
-                int padded = r.DataStart + ((r.DataLength + 1) & ~1);
-                for (int i = r.End; i < padded; i++)
-                {
-                    stream.WriteByte(0);
-                }
+                Copy(stream, block, r);
             }
         }
 
@@ -130,6 +123,80 @@ internal static class PhotoshopResources
         return stream.ToArray();
     }
 
+    /// <summary>
+    /// Returns the block with each resource of <paramref name="id"/> given the data <paramref name="replace"/> returns for it, or
+    /// removed when that is empty. A block without the resource, or a damaged one, is returned as it was.
+    /// </summary>
+    public static byte[] With(byte[] block, ushort id, Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> replace)
+    {
+        List<Resource> resources = [];
+        if (!TryWalk(block, resources) || resources.TrueForAll(r => r.Id != id))
+        {
+            return block;
+        }
+
+        using MemoryStream stream = new(block.Length);
+        foreach (Resource r in resources)
+        {
+            if (r.Id != id)
+            {
+                Copy(stream, block, r);
+                continue;
+            }
+
+            ReadOnlyMemory<byte> data = replace(block.AsMemory(r.DataStart, r.DataLength));
+            if (!data.IsEmpty)
+            {
+                Write(stream, id, data.Span, block.AsSpan(r.Start + 6, r.DataStart - r.Start - 10));
+            }
+        }
+
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Returns a ResolutionInfo resource (0x03ED) holding <paramref name="resolution"/>, keeping the display units of
+    /// <paramref name="old"/>; empty for none, or for an aspect ratio with no unit, which the resource cannot say.
+    /// </summary>
+    public static byte[] ResolutionInfo(ReadOnlyMemory<byte> old, Resolution? resolution)
+    {
+        if (resolution is not { Unit: not ResolutionUnit.None } r)
+        {
+            return [];
+        }
+
+        byte[] data = new byte[16];
+        bool metric = r.Unit is ResolutionUnit.PerCentimeter or ResolutionUnit.PerMeter;
+        if (old.Length >= 16)
+        {
+            old.Span[..16].CopyTo(data);
+        }
+        else
+        {
+            data[5] = data[13] = (byte)(metric ? 2 : 1);
+            data[7] = data[15] = (byte)(metric ? 2 : 1);
+        }
+
+        // The values are pixels per inch whatever unit they are shown in.
+        double scale = r.Unit switch { ResolutionUnit.PerCentimeter => 2.54, ResolutionUnit.PerMeter => 0.0254, _ => 1 };
+        BinaryPrimitives.WriteUInt32BigEndian(data, Fixed(r.X * scale));
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), Fixed(r.Y * scale));
+        return data;
+    }
+
+    private static uint Fixed(double value) => (uint)Math.Clamp(Math.Round(value * 65536), 0, uint.MaxValue);
+
+    // A resource as it was, with the padding byte a cut-off last one lacks, so what follows starts where readers look.
+    private static void Copy(MemoryStream stream, ReadOnlySpan<byte> block, Resource r)
+    {
+        stream.Write(block[r.Start..r.End]);
+        int padded = r.DataStart + ((r.DataLength + 1) & ~1);
+        for (int i = r.End; i < padded; i++)
+        {
+            stream.WriteByte(0);
+        }
+    }
+
     /// <summary>A new block holding the IPTC and its digest, as Photoshop writes them.</summary>
     public static byte[] Create(ReadOnlySpan<byte> iim)
     {
@@ -140,18 +207,27 @@ internal static class PhotoshopResources
     }
 
 #pragma warning disable CA5351 // Photoshop names MD5 for the IPTC digest; it is not used for security.
-    private static byte[] Digest(ReadOnlySpan<byte> iim) => MD5.HashData(iim);
+    public static byte[] Digest(ReadOnlySpan<byte> iim) => MD5.HashData(iim);
 #pragma warning restore CA5351
 
-    private static void Write(MemoryStream stream, ushort id, ReadOnlySpan<byte> data)
+    /// <summary>One resource on its own: signature, id, name, data and padding.</summary>
+    public static byte[] Block(ushort id, ReadOnlySpan<byte> data, ReadOnlySpan<byte> name)
     {
-        Span<byte> header = stackalloc byte[12];
-        Signature.CopyTo(header);
-        BinaryPrimitives.WriteUInt16BigEndian(header[4..], id);
-        header[6] = 0;   // an empty name, padded to two bytes
-        header[7] = 0;
-        BinaryPrimitives.WriteUInt32BigEndian(header[8..], (uint)data.Length);
-        stream.Write(header);
+        using MemoryStream stream = new(data.Length + name.Length + 16);
+        Write(stream, id, data, name);
+        return stream.ToArray();
+    }
+
+    // The name is a padded Pascal string; an empty one is two zeros.
+    private static void Write(MemoryStream stream, ushort id, ReadOnlySpan<byte> data, ReadOnlySpan<byte> name = default)
+    {
+        Span<byte> number = stackalloc byte[4];
+        stream.Write(Signature);
+        BinaryPrimitives.WriteUInt16BigEndian(number, id);
+        stream.Write(number[..2]);
+        stream.Write(name.IsEmpty ? [0, 0] : name);
+        BinaryPrimitives.WriteUInt32BigEndian(number, (uint)data.Length);
+        stream.Write(number);
         stream.Write(data);
         if ((data.Length & 1) != 0)
         {
