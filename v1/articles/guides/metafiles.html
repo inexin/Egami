@@ -330,8 +330,12 @@ defined in the file, caps, joins and continuation; hatches, pattern tables, geom
 interiors; closed figures and compound lines; clip rectangles, clipping modes and protection regions; segments; and the
 registered ESCAPE 45 (alpha), as WebCGM uses it. Fonts are found as for WMF and EMF, and a character the face lacks is taken
 from another.</p>
-<p>What it does not draw yet (splines, symbols, cell arrays and tiles, compound text paths, application structure attributes
-and more) is named once in <code>Warnings</code> or in the diagnostics of the draw; nothing is dropped silently. Messages, application
+<p>It draws parabolic, hyperbolic, B-spline, NURB and Bezier curves, places text along compound text paths, and draws cell
+arrays and tile arrays with bitmap, run-length, CCITT, JPEG and PNG tiles. The cells of a picture are bounded by the context's
+<code>SafetyLimits.MaxPixels</code>; a picture that holds more throws <code>LimitExceededException</code> when it is drawn.</p>
+<p>What it does not draw yet (symbols of symbol libraries, application structure attributes and more) is named once in
+<code>Warnings</code> or in the diagnostics of the draw; nothing is dropped silently. A fault in a cell or image shows only when the
+picture is drawn, so it is in the diagnostics of the draw. Messages, application
 data and other escapes are reported there too. The limits that keep a hostile file from taking over (segments copied
 thousands of times, hatches finer than pixels) also warn.</p>
 <h2 id="what-plays-and-how-close-it-is">What plays, and how close it is</h2>
