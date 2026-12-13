@@ -31,6 +31,16 @@ internal sealed class HeifRewrite : MetadataRewrite
     private static readonly uint Uuid = IsoTypes.Of("uuid");
     private static readonly uint Meco = IsoTypes.Of("meco");
     private static readonly uint Thmb = IsoTypes.Of("thmb");
+    private static readonly uint Imda = IsoTypes.Of("imda");
+    private static readonly uint Dinf = IsoTypes.Of("dinf");
+    private static readonly uint Dref = IsoTypes.Of("dref");
+    private static readonly uint Url = IsoTypes.Of("url ");
+    private static readonly uint Urn = IsoTypes.Of("urn ");
+    private static readonly HashSet<uint> DescriptiveTypes =
+    [
+        AvifProperties.Ispe, AvifProperties.Pixi, AvifProperties.Colr, AvifProperties.Pasp, AvifProperties.Av1C, Heic.HeicFile.HvcC,
+        AvifProperties.AuxC, AvifProperties.Clli, AvifProperties.Mdcv, AvifProperties.Cclv, AvifProperties.Amve,
+    ];
     private static readonly Guid ContentCredentials = new("d8fec3d6-1b0e-483c-9297-5828877ec481");
 
     private readonly HeifFile _heif;
@@ -134,7 +144,7 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         if (metaDelta != 0)
         {
-            CheckMovable(meta);
+            CheckMovable(meta, edit);
         }
 
         // Data kept in the meta box, but not in its idat box, would move with the boxes around it.
@@ -373,6 +383,7 @@ internal sealed class HeifRewrite : MetadataRewrite
     {
         uint max = 0;
         foreach (uint id in _heif.Items.Select(i => i.Id).Concat(_heif.UnlistedItemIds).Concat(_heif.Groups.Select(g => g.Id))
+            .Concat(_heif.Groups.SelectMany(g => g.Entities)).Concat(HeifTracks.Read(_heif).Select(t => t.Id))
             .Concat(meta.Locations.Select(l => l.Id)).Append(meta.LastEntryId))
         {
             max = Math.Max(max, id);
@@ -397,7 +408,7 @@ internal sealed class HeifRewrite : MetadataRewrite
         Spans live = new(), dead = new();
         foreach (Location location in meta.Locations)
         {
-            if (location.Reference != 0 || location.Method > 1)
+            if (location.Method > 1 || (location.Method == 1 && location.Reference != 0))
             {
                 continue;
             }
@@ -408,7 +419,8 @@ internal sealed class HeifRewrite : MetadataRewrite
             {
                 long start = Math.Min(origin + extent.Offset, end);
                 long stop = extent.Length == 0 || extent.Length > end - start ? end : start + extent.Length;
-                (edit.Dead.Contains(location.Id) ? dead : live).Add(start, stop);
+                // A data reference may name this very file, so what it points at counts as used and is never zeroed.
+                (location.Reference == 0 && edit.Dead.Contains(location.Id) ? dead : live).Add(start, stop);
             }
         }
 
@@ -469,6 +481,14 @@ internal sealed class HeifRewrite : MetadataRewrite
             if (item.Associations.Count > 0 && !edit.Removed.Contains(item.Id))
             {
                 items[item.Id] = [.. item.Associations];
+            }
+        }
+
+        foreach (HeifEntityGroup group in _heif.Groups)
+        {
+            if (_heif.OtherAssociations.TryGetValue(group.Id, out List<HeifAssociation>? associations))
+            {
+                items[group.Id] = [.. associations];
             }
         }
 
@@ -558,6 +578,36 @@ internal sealed class HeifRewrite : MetadataRewrite
         if (colr is not null)
         {
             Describe(properties, items, old, described != 0 ? described : Added(properties, colr));
+            LeaveColorToTheProfile(properties, items, colr);
+        }
+    }
+
+    // Beside a profile, an nclx box leaves primaries and transfer unspecified (23008-12 6.5.5). Matrix and range stay, and so
+    // do the primaries of a matrix that is worked out from them.
+    private static void LeaveColorToTheProfile(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, byte[] colr)
+    {
+        foreach (List<HeifAssociation> associations in items.Values)
+        {
+            if (!associations.Any(a => properties[a.Index - 1].AsSpan().SequenceEqual(colr)))
+            {
+                continue;
+            }
+
+            for (int i = 0; i < associations.Count; i++)
+            {
+                // size, "colr", "nclx", primaries, transfer, matrix, full_range
+                byte[] property = properties[associations[i].Index - 1];
+                if (property.Length < 19 || !property.AsSpan(4, 8).SequenceEqual("colrnclx"u8)
+                    || BinaryPrimitives.ReadUInt16BigEndian(property.AsSpan(16)) is 12 or 13)
+                {
+                    continue;
+                }
+
+                byte[] unspecified = [.. property];
+                BinaryPrimitives.WriteUInt16BigEndian(unspecified.AsSpan(12), 2);
+                BinaryPrimitives.WriteUInt16BigEndian(unspecified.AsSpan(14), 2);
+                associations[i] = new HeifAssociation(Added(properties, unspecified), associations[i].Essential);
+            }
         }
     }
 
@@ -590,8 +640,8 @@ internal sealed class HeifRewrite : MetadataRewrite
             items[primary.Id] = associations = [];
         }
 
-        // Descriptive properties come before the transforms (23008-12 6.5.1).
-        int at = associations.FindIndex(a => IsTransform(properties[a.Index - 1]));
+        // A reader ignores descriptive properties after the first transform or property it does not know (23008-12 6.5.1).
+        int at = associations.FindIndex(a => !IsDescriptive(properties[a.Index - 1]));
         at = at < 0 ? associations.Count : at;
 
         // With a color of its own, the primary item no longer takes the cell's, so it gets the cell's code points too.
@@ -616,11 +666,8 @@ internal sealed class HeifRewrite : MetadataRewrite
         return property.Type == AvifProperties.Colr && _heif.Content(property).StartsWith(type);
     }
 
-    private static bool IsTransform(byte[] property)
-    {
-        uint type = BinaryPrimitives.ReadUInt32BigEndian(property.AsSpan(4));
-        return type == AvifProperties.Clap || type == AvifProperties.Irot || type == AvifProperties.Imir;
-    }
+    // The descriptive properties every reader of these files knows.
+    private static bool IsDescriptive(byte[] property) => DescriptiveTypes.Contains(BinaryPrimitives.ReadUInt32BigEndian(property.AsSpan(4)));
 
     private void SetOrientation(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, ImageOrientation orientation)
     {
@@ -761,6 +808,10 @@ internal sealed class HeifRewrite : MetadataRewrite
                 WriteReferences(output, child, edit);
                 references = true;
             }
+            else if (child.Type == IsoTypes.Grpl && _heif.Groups.Any(g => g.Entities.Any(edit.Removed.Contains)))
+            {
+                WriteGroups(output, child, edit);
+            }
             else if (child.Type == IsoTypes.Iprp && properties is not null)
             {
                 output.Bytes(properties);
@@ -790,6 +841,47 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         output.End(box);
         return output.ToArray();
+    }
+
+    // The entity groups without the items that are gone (14496-12 8.15): an id left behind could come to mean something else.
+    private void WriteGroups(BoxWriter output, IsoBox grpl, Edit edit)
+    {
+        ReadOnlySpan<byte> file = _heif.Bytes.Span;
+        int box = output.Begin(IsoTypes.Grpl);
+        IsoBoxReader groups = new(file, grpl.ContentIndex, grpl.EndIndex, _heif.FormatName);
+        while (groups.Next(out IsoBox group))
+        {
+            // version and flags, group_id, num_entities_in_group, the ids, then whatever the grouping type adds.
+            ReadOnlySpan<byte> content = group.Content(file);
+            int count = (int)BinaryPrimitives.ReadUInt32BigEndian(content[8..]);
+            List<uint> kept = [];
+            for (int i = 0; i < count; i++)
+            {
+                uint id = BinaryPrimitives.ReadUInt32BigEndian(content[(12 + (4 * i))..]);
+                if (!edit.Removed.Contains(id))
+                {
+                    kept.Add(id);
+                }
+            }
+
+            if (kept.Count == 0 && count > 0)
+            {
+                continue;
+            }
+
+            int start = output.Begin(group.Type);
+            output.Bytes(content[..8]);
+            output.Number((uint)kept.Count, 4);
+            foreach (uint id in kept)
+            {
+                output.Number(id, 4);
+            }
+
+            output.Bytes(content[(12 + (4 * count))..]);
+            output.End(start);
+        }
+
+        output.End(box);
     }
 
     private void WriteItemInfo(BoxWriter output, IsoBox iinf, Edit edit)
@@ -963,10 +1055,26 @@ internal sealed class HeifRewrite : MetadataRewrite
     }
 
     // Data can move only when every offset into the file is one this rewrite knows.
-    private void CheckMovable(Meta meta)
+    private void CheckMovable(Meta meta, Edit edit)
     {
+        // A data reference may name this very file, and then its offsets move too, which is not followed.
+        if (meta.Locations.Any(l => l.Reference != 0 && l.Method == 0 && !edit.Removed.Contains(l.Id)))
+        {
+            throw new UnsupportedFormatException(
+                $"Editing the metadata of a {_heif.FormatName} file with compressed boxes or data referred to from elsewhere is not supported.");
+        }
+
+        bool movie = _heif.Boxes.Any(b => b.Type == Moov);
         foreach (IsoBox box in _heif.Boxes)
         {
+            // Offsets inside a compressed box are not seen (14496-12 8.16); chunk offsets may count from an imda box (8.7.5);
+            // a data reference other than "this file" says the offsets are into something else.
+            if ((box.Type >> 24) == '!' || (box.Type == Imda && movie) || (box.Type == Moov && HasOtherDataEntries(box)))
+            {
+                throw new UnsupportedFormatException(
+                    $"Editing the metadata of a {_heif.FormatName} file with compressed boxes or data referred to from elsewhere is not supported.");
+            }
+
             if (box.Type == Moof || (box.Type == Moov && Contains(box, Saio, IsoTypes.Iloc))
                 || (box.Type == Meco && Contains(box, IsoTypes.Iloc, IsoTypes.Iloc))
                 || (box.Type == IsoTypes.Meta && box.StartIndex != meta.Box.StartIndex))
@@ -975,6 +1083,38 @@ internal sealed class HeifRewrite : MetadataRewrite
                     $"Editing the metadata of a {_heif.FormatName} file with movie fragments, auxiliary sample data or more than one meta box is not supported.");
             }
         }
+    }
+
+    // Whether a track of the moov box has a data entry other than a url or urn flagged as this file (14496-12 8.7.2).
+    private bool HasOtherDataEntries(IsoBox moov)
+    {
+        ReadOnlySpan<byte> file = _heif.Bytes.Span;
+        Stack<(int Start, int End)> open = new();
+        open.Push((moov.ContentIndex, moov.EndIndex));
+        while (open.TryPop(out (int Start, int End) range))
+        {
+            IsoBoxReader children = new(file, range.Start, range.End, _heif.FormatName);
+            while (children.Next(out IsoBox child))
+            {
+                if (child.Type == Trak || child.Type == Mdia || child.Type == Minf || child.Type == Dinf)
+                {
+                    open.Push((child.ContentIndex, child.EndIndex));
+                }
+                else if (child.Type == Dref && child.ContentLength >= 8)
+                {
+                    IsoBoxReader entries = new(file, child.ContentIndex + 8, child.EndIndex, _heif.FormatName);
+                    while (entries.Next(out IsoBox entry))
+                    {
+                        if ((entry.Type != Url && entry.Type != Urn) || entry.ContentLength < 4 || (file[entry.ContentIndex + 3] & 1) == 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     private bool Contains(IsoBox parent, uint first, uint second)

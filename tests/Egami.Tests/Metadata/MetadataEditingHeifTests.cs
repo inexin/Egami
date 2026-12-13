@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 
+using Egami.Formats.Avif;
 using Egami.Formats.Heic;
 using Egami.Formats.Heif;
 using Egami.Formats.Iso;
@@ -127,8 +128,104 @@ public class MetadataEditingHeifTests
         byte[] file = File.ReadAllBytes(Path.Combine(Images, name));
         (byte[] output, _) = Edit(file, m => m.IccProfile = new byte[128]);
         HeicFile before = HeicFile.Open(HeifFile.Parse(file, "HEIC")), after = HeicFile.Open(HeifFile.Parse(output, "HEIC"));
-        Assert.Equal(before.CodePoints, after.CodePoints);
+        // Beside a profile the nclx box leaves primaries and transfer unspecified (23008-12 6.5.5); matrix and range stay.
+        Assert.Equal(before.Nclx is null ? before.CodePoints : before.CodePoints with { Primaries = 2, TransferCharacteristics = 2 }, after.CodePoints);
         Assert.Equal(128, after.Icc.Length);
+        AssertSamePixelsIfDecoded(file, output);
+
+        static void AssertSamePixelsIfDecoded(byte[] expected, byte[] actual)
+        {
+            HeicFile a = HeicFile.Open(HeifFile.Parse(expected, "HEIC")), b = HeicFile.Open(HeifFile.Parse(actual, "HEIC"));
+            Assert.Equal((a.CodePoints.MatrixCoefficients, a.CodePoints.FullRange), (b.CodePoints.MatrixCoefficients, b.CodePoints.FullRange));
+        }
+    }
+
+    [Theory]
+    [InlineData("avif/duck-420-q60.avif")]
+    [InlineData("avif/duck-clap-irot3-imir1.avif")]
+    public void AnAddedProfileComesBeforeWhatAReaderMayNotKnowAndLeavesTheNclxBoxUnspecified(string name)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, name));
+
+        // The pixi property, given a type no reader knows.
+        file[file.AsSpan().IndexOf("pixi"u8)] = (byte)'z';
+        (byte[] output, _) = Edit(file, m => m.IccProfile = new byte[128]);
+        HeifFile after = HeifFile.Parse(output, "AVIF");
+        List<byte[]> properties = [.. after.PropertiesOf(after.PrimaryItem!).Select(p => after.Content(p.Property).ToArray())];
+        List<uint> types = [.. after.PropertiesOf(after.PrimaryItem!).Select(p => p.Property.Type)];
+        int profile = properties.FindIndex(c => c.AsSpan().StartsWith("prof"u8));
+        Assert.InRange(profile, 0, types.FindIndex(t => t == IsoTypes.Of("zixi") || t == AvifProperties.Clap || t == AvifProperties.Irot) - 1);
+        byte[] nclx = Assert.Single(properties, c => c.AsSpan().StartsWith("nclx"u8));
+        Assert.Equal([0, 2, 0, 2], nclx[4..8]);
+    }
+
+    [Fact]
+    public void NewItemsTakeNoIdAGroupNames()
+    {
+        byte[] file = Grouped(File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif")), 900, 1, 500);
+        (byte[] output, _) = Edit(file, m => m.SetCopyright("Ada"));
+        HeifFile after = HeifFile.Parse(output, "AVIF");
+        Assert.All(after.Items.Where(i => i.Type != AvifFile.Av01), i => Assert.True(i.Id > 900));
+        Assert.Equal([1u, 500u], Assert.Single(after.Groups).Entities);
+    }
+
+    [Fact]
+    public void ARemovedItemLeavesItsGroups()
+    {
+        byte[] source = File.ReadAllBytes(Path.Combine(Images, "avif/duck-exif-xmp.avif"));
+        HeifFile parsed = HeifFile.Parse(source, "AVIF");
+        uint primary = parsed.PrimaryItemId, exif = parsed.Items.Single(i => i.Type == HeifImage.Exif).Id;
+
+        (byte[] output, _) = Edit(Grouped(source, 900, primary, exif), m => m.Exif = null);
+        Assert.Equal([primary], Assert.Single(HeifFile.Parse(output, "AVIF").Groups).Entities);
+
+        (byte[] alone, _) = Edit(Grouped(source, 900, exif), m => m.Exif = null);
+        Assert.Empty(HeifFile.Parse(alone, "AVIF").Groups);
+    }
+
+    [Fact]
+    public void AGroupKeepsItsProperties()
+    {
+        byte[] file = Grouped(File.ReadAllBytes(Path.Combine(Images, "avif/duck-420-q60.avif")), 900, 1);
+        IsoBox ipma = Children(file, "meta/iprp").Single(b => b.Type == IsoTypes.Ipma);
+
+        // One more entry: the group, with property 1.
+        file = Grow(file, ipma.EndIndex, [0x03, 0x84, 1, 1], "meta", "meta/iprp", "meta/iprp/ipma");
+        file[ipma.ContentIndex + 7]++;
+
+        (byte[] output, _) = Edit(file, m => m.IccProfile = new byte[128]);
+        HeifFile before = HeifFile.Parse(file, "AVIF"), after = HeifFile.Parse(output, "AVIF");
+        HeifAssociation kept = Assert.Single(after.OtherAssociations[900]);
+        Assert.Equal(before.Content(before.Properties[0]).ToArray(), after.Content(after.Properties[kept.Index - 1]).ToArray());
+    }
+
+    [Theory]
+    [InlineData("avif/duck-420-q60.avif", "!mov")]
+    [InlineData("avif/pan-sequence.avif", "imda")]
+    public void OffsetsThatCannotBeFollowedRefuseAGrowingEdit(string name, string type)
+    {
+        byte[] file = [.. File.ReadAllBytes(Path.Combine(Images, name)), 0, 0, 0, 8, .. System.Text.Encoding.ASCII.GetBytes(type)];
+        Assert.Throws<UnsupportedFormatException>(() => Edit(file, m => m.SetCopyright(new string('A', 3000))));
+    }
+
+    [Fact]
+    public void ATrackWhoseDataIsElsewhereRefusesAGrowingEdit()
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, "avif/pan-sequence.avif"));
+
+        // The url entry's "this file" flag.
+        file[file.AsSpan().IndexOf("url "u8) + 7] = 0;
+        Assert.Throws<UnsupportedFormatException>(() => Edit(file, m => m.SetCopyright(new string('A', 3000))));
+    }
+
+    [Fact]
+    public void ADataReferenceRefusesAGrowingEdit()
+    {
+        byte[] file = OtherItem(out uint id);
+
+        // data_reference_index, just before the extent count and the offset.
+        file[OffsetOf(file, id) - 3] = 1;
+        Assert.Throws<UnsupportedFormatException>(() => Edit(file, m => m.SetCopyright("Ada")));
     }
 
     [Theory]
@@ -399,6 +496,25 @@ public class MetadataEditingHeifTests
         file[iloc.ContentIndex + 5] = 0;
         BinaryPrimitives.WriteUInt16BigEndian(file.AsSpan(iloc.ContentIndex + 12), ushort.MaxValue);
         Assert.Throws<CorruptDataException>(() => HeifFile.Parse(file, "AVIF"));
+    }
+
+    // The file with a grpl box at the end of its meta box, holding one group.
+    private static byte[] Grouped(byte[] file, uint id, params uint[] entities)
+    {
+        byte[] group = new byte[28 + (4 * entities.Length)];
+        BinaryPrimitives.WriteUInt32BigEndian(group, (uint)group.Length);
+        "grpl"u8.CopyTo(group.AsSpan(4));
+        BinaryPrimitives.WriteUInt32BigEndian(group.AsSpan(8), (uint)group.Length - 8);
+        "altr"u8.CopyTo(group.AsSpan(12));
+        BinaryPrimitives.WriteUInt32BigEndian(group.AsSpan(20), id);
+        BinaryPrimitives.WriteUInt32BigEndian(group.AsSpan(24), (uint)entities.Length);
+        for (int i = 0; i < entities.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(group.AsSpan(28 + (4 * i)), entities[i]);
+        }
+
+        IsoBox meta = Children(file, "").Single(b => b.Type == IsoTypes.Meta);
+        return Grow(file, meta.EndIndex, group, "meta");
     }
 
     // Where a version 0 iloc box with 4-byte offsets and no base offset keeps each extent's offset.
