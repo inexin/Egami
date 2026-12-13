@@ -1946,3 +1946,23 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
+
+## TFtoPL and TeX (D. E. Knuth)
+
+Egami.Fonts' TeX font metrics (`src/Egami.Fonts/TeX`) restate in C# the checks, repairs and property-list output of TFtoPL
+(`tftopl.web`, version 3.3) and the ligature and kern loop of TeX (`tex.web`, sections 1032 to 1040). Neither file is part of
+Egami. Their notices:
+
+```
+This program by D. E. Knuth is not copyrighted and can be used freely.
+```
+
+```
+This program is copyright (C) 1982 by D. E. Knuth; all rights are reserved.
+Unlimited copying and redistribution of this file are permitted as long
+as this file is not modified. Modifications are permitted, but only if
+the resulting file is not named tex.web. (The WEB system provides
+for alterations via an auxiliary file; the master file should stay intact.)
+```
+
+TeX is a trademark of the American Mathematical Society.

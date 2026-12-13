@@ -1,4 +1,5 @@
 #nullable enable
+Egami.Fonts.FontFileKind.ResourceFork = 7 -> Egami.Fonts.FontFileKind
 Egami.Fonts.Layout.HangingPunctuation
 Egami.Fonts.Layout.HangingPunctuation.AllowEnd = 1 -> Egami.Fonts.Layout.HangingPunctuation
 Egami.Fonts.Layout.HangingPunctuation.ForceEnd = 2 -> Egami.Fonts.Layout.HangingPunctuation
@@ -17,6 +18,10 @@ Egami.Fonts.Layout.ParagraphStyle.HangingCharacters.get -> string?
 Egami.Fonts.Layout.ParagraphStyle.HangingCharacters.init -> void
 Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation.get -> Egami.Fonts.Layout.HangingPunctuation
 Egami.Fonts.Layout.ParagraphStyle.HangingPunctuation.init -> void
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.get -> float
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.init -> void
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.get -> string?
+Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.init -> void
 Egami.Fonts.Layout.ParagraphStyle.SpacingTrim.get -> Egami.Fonts.Layout.TextSpacingTrim
 Egami.Fonts.Layout.ParagraphStyle.SpacingTrim.init -> void
 Egami.Fonts.Layout.TextAutospace
@@ -34,13 +39,189 @@ Egami.Fonts.Layout.TextSpacingTrim.TrimAll = 32 -> Egami.Fonts.Layout.TextSpacin
 Egami.Fonts.Layout.TextSpacingTrim.TrimBoth = Egami.Fonts.Layout.TextSpacingTrim.TrimStart | Egami.Fonts.Layout.TextSpacingTrim.TrimEnd -> Egami.Fonts.Layout.TextSpacingTrim
 Egami.Fonts.Layout.TextSpacingTrim.TrimEnd = 8 -> Egami.Fonts.Layout.TextSpacingTrim
 Egami.Fonts.Layout.TextSpacingTrim.TrimStart = 1 -> Egami.Fonts.Layout.TextSpacingTrim
-Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.get -> float
-Egami.Fonts.Layout.ParagraphStyle.PunctuationShrink.init -> void
-Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.get -> string?
-Egami.Fonts.Layout.ParagraphStyle.PunctuationShrinkCharacters.init -> void
-Egami.Fonts.FontFileKind.ResourceFork = 7 -> Egami.Fonts.FontFileKind
 Egami.Fonts.LoadableFont
 Egami.Fonts.LoadableFontResult
 Egami.Fonts.LoadableFontResult.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Egami.Fonts.LoadableFontResult.Data.get -> System.ReadOnlyMemory<byte>
+Egami.Fonts.TeX.TexBoundaries
+Egami.Fonts.TeX.TexBoundaries.Both = Egami.Fonts.TeX.TexBoundaries.Left | Egami.Fonts.TeX.TexBoundaries.Right -> Egami.Fonts.TeX.TexBoundaries
+Egami.Fonts.TeX.TexBoundaries.Left = 1 -> Egami.Fonts.TeX.TexBoundaries
+Egami.Fonts.TeX.TexBoundaries.None = 0 -> Egami.Fonts.TeX.TexBoundaries
+Egami.Fonts.TeX.TexBoundaries.Right = 2 -> Egami.Fonts.TeX.TexBoundaries
+Egami.Fonts.TeX.TexCharacterMetrics
+Egami.Fonts.TeX.TexCharacterMetrics.Code.get -> byte
+Egami.Fonts.TeX.TexCharacterMetrics.Code.init -> void
+Egami.Fonts.TeX.TexCharacterMetrics.Deconstruct(out byte Code, out Egami.Fonts.TeX.TexFixWord Width, out Egami.Fonts.TeX.TexFixWord Height, out Egami.Fonts.TeX.TexFixWord Depth, out Egami.Fonts.TeX.TexFixWord ItalicCorrection, out byte? NextLarger, out Egami.Fonts.TeX.TexExtensibleRecipe? Extensible) -> void
+Egami.Fonts.TeX.TexCharacterMetrics.Depth.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexCharacterMetrics.Depth.init -> void
+Egami.Fonts.TeX.TexCharacterMetrics.Equals(Egami.Fonts.TeX.TexCharacterMetrics other) -> bool
+Egami.Fonts.TeX.TexCharacterMetrics.Extensible.get -> Egami.Fonts.TeX.TexExtensibleRecipe?
+Egami.Fonts.TeX.TexCharacterMetrics.Extensible.init -> void
+Egami.Fonts.TeX.TexCharacterMetrics.Height.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexCharacterMetrics.Height.init -> void
+Egami.Fonts.TeX.TexCharacterMetrics.ItalicCorrection.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexCharacterMetrics.ItalicCorrection.init -> void
+Egami.Fonts.TeX.TexCharacterMetrics.NextLarger.get -> byte?
+Egami.Fonts.TeX.TexCharacterMetrics.NextLarger.init -> void
+Egami.Fonts.TeX.TexCharacterMetrics.TexCharacterMetrics() -> void
+Egami.Fonts.TeX.TexCharacterMetrics.TexCharacterMetrics(byte Code, Egami.Fonts.TeX.TexFixWord Width, Egami.Fonts.TeX.TexFixWord Height, Egami.Fonts.TeX.TexFixWord Depth, Egami.Fonts.TeX.TexFixWord ItalicCorrection, byte? NextLarger, Egami.Fonts.TeX.TexExtensibleRecipe? Extensible) -> void
+Egami.Fonts.TeX.TexCharacterMetrics.Width.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexCharacterMetrics.Width.init -> void
+Egami.Fonts.TeX.TexExtensibleRecipe
+Egami.Fonts.TeX.TexExtensibleRecipe.Bottom.get -> byte?
+Egami.Fonts.TeX.TexExtensibleRecipe.Bottom.init -> void
+Egami.Fonts.TeX.TexExtensibleRecipe.Deconstruct(out byte? Top, out byte? Middle, out byte? Bottom, out byte Repeated) -> void
+Egami.Fonts.TeX.TexExtensibleRecipe.Equals(Egami.Fonts.TeX.TexExtensibleRecipe other) -> bool
+Egami.Fonts.TeX.TexExtensibleRecipe.Middle.get -> byte?
+Egami.Fonts.TeX.TexExtensibleRecipe.Middle.init -> void
+Egami.Fonts.TeX.TexExtensibleRecipe.Repeated.get -> byte
+Egami.Fonts.TeX.TexExtensibleRecipe.Repeated.init -> void
+Egami.Fonts.TeX.TexExtensibleRecipe.TexExtensibleRecipe() -> void
+Egami.Fonts.TeX.TexExtensibleRecipe.TexExtensibleRecipe(byte? Top, byte? Middle, byte? Bottom, byte Repeated) -> void
+Egami.Fonts.TeX.TexExtensibleRecipe.Top.get -> byte?
+Egami.Fonts.TeX.TexExtensibleRecipe.Top.init -> void
+Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFixWord.CompareTo(Egami.Fonts.TeX.TexFixWord other) -> int
+Egami.Fonts.TeX.TexFixWord.Deconstruct(out int Raw) -> void
+Egami.Fonts.TeX.TexFixWord.Equals(Egami.Fonts.TeX.TexFixWord other) -> bool
+Egami.Fonts.TeX.TexFixWord.Raw.get -> int
+Egami.Fonts.TeX.TexFixWord.Raw.init -> void
+Egami.Fonts.TeX.TexFixWord.TexFixWord() -> void
+Egami.Fonts.TeX.TexFixWord.TexFixWord(int Raw) -> void
+Egami.Fonts.TeX.TexFixWord.Value.get -> double
+Egami.Fonts.TeX.TexFontMetrics
+Egami.Fonts.TeX.TexFontMetrics.BoundaryCharacter.get -> byte?
+Egami.Fonts.TeX.TexFontMetrics.Checksum.get -> uint
+Egami.Fonts.TeX.TexFontMetrics.CodingScheme.get -> string?
+Egami.Fonts.TeX.TexFontMetrics.DesignSize.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.ExtraSpace.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.Face.get -> byte?
+Egami.Fonts.TeX.TexFontMetrics.FamilyName.get -> string?
+Egami.Fonts.TeX.TexFontMetrics.FirstCode.get -> int
+Egami.Fonts.TeX.TexFontMetrics.FontType.get -> Egami.Fonts.TeX.TexFontType
+Egami.Fonts.TeX.TexFontMetrics.GetParameter(int number) -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.HasCharacter(byte code) -> bool
+Egami.Fonts.TeX.TexFontMetrics.LastCode.get -> int
+Egami.Fonts.TeX.TexFontMetrics.MathExtension.get -> Egami.Fonts.TeX.TexMathExtensionParameters?
+Egami.Fonts.TeX.TexFontMetrics.MathSymbols.get -> Egami.Fonts.TeX.TexMathSymbolParameters?
+Egami.Fonts.TeX.TexFontMetrics.ParameterCount.get -> int
+Egami.Fonts.TeX.TexFontMetrics.Quad.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.SevenBitSafe.get -> bool
+Egami.Fonts.TeX.TexFontMetrics.Shape(System.ReadOnlySpan<byte> codes, Egami.Fonts.TeX.TexBoundaries boundaries = Egami.Fonts.TeX.TexBoundaries.Both) -> Egami.Fonts.TeX.TexShapedRun!
+Egami.Fonts.TeX.TexFontMetrics.Slant.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.Space.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.SpaceShrink.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.SpaceStretch.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontMetrics.ToPoints(Egami.Fonts.TeX.TexFixWord value) -> double
+Egami.Fonts.TeX.TexFontMetrics.TryGetCharacter(byte code, out Egami.Fonts.TeX.TexCharacterMetrics metrics) -> bool
+Egami.Fonts.TeX.TexFontMetrics.XHeight.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexFontType
+Egami.Fonts.TeX.TexFontType.MathExtension = 2 -> Egami.Fonts.TeX.TexFontType
+Egami.Fonts.TeX.TexFontType.MathSymbols = 1 -> Egami.Fonts.TeX.TexFontType
+Egami.Fonts.TeX.TexFontType.Text = 0 -> Egami.Fonts.TeX.TexFontType
+Egami.Fonts.TeX.TexMathExtensionParameters
+Egami.Fonts.TeX.TexMathExtensionParameters.<Clone>$() -> Egami.Fonts.TeX.TexMathExtensionParameters!
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing1.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing1.init -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing2.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing2.init -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing3.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing3.init -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing4.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing4.init -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing5.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathExtensionParameters.BigOpSpacing5.init -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.Deconstruct(out Egami.Fonts.TeX.TexFixWord DefaultRuleThickness, out Egami.Fonts.TeX.TexFixWord BigOpSpacing1, out Egami.Fonts.TeX.TexFixWord BigOpSpacing2, out Egami.Fonts.TeX.TexFixWord BigOpSpacing3, out Egami.Fonts.TeX.TexFixWord BigOpSpacing4, out Egami.Fonts.TeX.TexFixWord BigOpSpacing5) -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.DefaultRuleThickness.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathExtensionParameters.DefaultRuleThickness.init -> void
+Egami.Fonts.TeX.TexMathExtensionParameters.Equals(Egami.Fonts.TeX.TexMathExtensionParameters? other) -> bool
+Egami.Fonts.TeX.TexMathExtensionParameters.TexMathExtensionParameters(Egami.Fonts.TeX.TexFixWord DefaultRuleThickness, Egami.Fonts.TeX.TexFixWord BigOpSpacing1, Egami.Fonts.TeX.TexFixWord BigOpSpacing2, Egami.Fonts.TeX.TexFixWord BigOpSpacing3, Egami.Fonts.TeX.TexFixWord BigOpSpacing4, Egami.Fonts.TeX.TexFixWord BigOpSpacing5) -> void
+Egami.Fonts.TeX.TexMathSymbolParameters
+Egami.Fonts.TeX.TexMathSymbolParameters.<Clone>$() -> Egami.Fonts.TeX.TexMathSymbolParameters!
+Egami.Fonts.TeX.TexMathSymbolParameters.AxisHeight.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.AxisHeight.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Deconstruct(out Egami.Fonts.TeX.TexFixWord Num1, out Egami.Fonts.TeX.TexFixWord Num2, out Egami.Fonts.TeX.TexFixWord Num3, out Egami.Fonts.TeX.TexFixWord Denom1, out Egami.Fonts.TeX.TexFixWord Denom2, out Egami.Fonts.TeX.TexFixWord Sup1, out Egami.Fonts.TeX.TexFixWord Sup2, out Egami.Fonts.TeX.TexFixWord Sup3, out Egami.Fonts.TeX.TexFixWord Sub1, out Egami.Fonts.TeX.TexFixWord Sub2, out Egami.Fonts.TeX.TexFixWord SupDrop, out Egami.Fonts.TeX.TexFixWord SubDrop, out Egami.Fonts.TeX.TexFixWord Delim1, out Egami.Fonts.TeX.TexFixWord Delim2, out Egami.Fonts.TeX.TexFixWord AxisHeight) -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Delim1.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Delim1.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Delim2.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Delim2.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Denom1.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Denom1.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Denom2.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Denom2.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Equals(Egami.Fonts.TeX.TexMathSymbolParameters? other) -> bool
+Egami.Fonts.TeX.TexMathSymbolParameters.Num1.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Num1.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Num2.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Num2.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Num3.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Num3.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Sub1.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Sub1.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Sub2.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Sub2.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.SubDrop.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.SubDrop.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Sup1.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Sup1.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Sup2.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Sup2.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.Sup3.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.Sup3.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.SupDrop.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexMathSymbolParameters.SupDrop.init -> void
+Egami.Fonts.TeX.TexMathSymbolParameters.TexMathSymbolParameters(Egami.Fonts.TeX.TexFixWord Num1, Egami.Fonts.TeX.TexFixWord Num2, Egami.Fonts.TeX.TexFixWord Num3, Egami.Fonts.TeX.TexFixWord Denom1, Egami.Fonts.TeX.TexFixWord Denom2, Egami.Fonts.TeX.TexFixWord Sup1, Egami.Fonts.TeX.TexFixWord Sup2, Egami.Fonts.TeX.TexFixWord Sup3, Egami.Fonts.TeX.TexFixWord Sub1, Egami.Fonts.TeX.TexFixWord Sub2, Egami.Fonts.TeX.TexFixWord SupDrop, Egami.Fonts.TeX.TexFixWord SubDrop, Egami.Fonts.TeX.TexFixWord Delim1, Egami.Fonts.TeX.TexFixWord Delim2, Egami.Fonts.TeX.TexFixWord AxisHeight) -> void
+Egami.Fonts.TeX.TexShapedCharacter
+Egami.Fonts.TeX.TexShapedCharacter.Code.get -> byte
+Egami.Fonts.TeX.TexShapedCharacter.Code.init -> void
+Egami.Fonts.TeX.TexShapedCharacter.Deconstruct(out byte Code, out Egami.Fonts.TeX.TexFixWord Kern, out int InputStart, out int InputLength) -> void
+Egami.Fonts.TeX.TexShapedCharacter.Equals(Egami.Fonts.TeX.TexShapedCharacter other) -> bool
+Egami.Fonts.TeX.TexShapedCharacter.InputLength.get -> int
+Egami.Fonts.TeX.TexShapedCharacter.InputLength.init -> void
+Egami.Fonts.TeX.TexShapedCharacter.InputStart.get -> int
+Egami.Fonts.TeX.TexShapedCharacter.InputStart.init -> void
+Egami.Fonts.TeX.TexShapedCharacter.Kern.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexShapedCharacter.Kern.init -> void
+Egami.Fonts.TeX.TexShapedCharacter.TexShapedCharacter() -> void
+Egami.Fonts.TeX.TexShapedCharacter.TexShapedCharacter(byte Code, Egami.Fonts.TeX.TexFixWord Kern, int InputStart, int InputLength) -> void
+Egami.Fonts.TeX.TexShapedRun
+Egami.Fonts.TeX.TexShapedRun.Characters.get -> System.ReadOnlySpan<Egami.Fonts.TeX.TexShapedCharacter>
+Egami.Fonts.TeX.TexShapedRun.LeadingKern.get -> Egami.Fonts.TeX.TexFixWord
+Egami.Fonts.TeX.TexShapedRun.MissingCount.get -> int
+override Egami.Fonts.TeX.TexCharacterMetrics.GetHashCode() -> int
+override Egami.Fonts.TeX.TexExtensibleRecipe.GetHashCode() -> int
+override Egami.Fonts.TeX.TexFixWord.GetHashCode() -> int
+override Egami.Fonts.TeX.TexFixWord.ToString() -> string!
+override Egami.Fonts.TeX.TexMathExtensionParameters.Equals(object? obj) -> bool
+override Egami.Fonts.TeX.TexMathExtensionParameters.GetHashCode() -> int
+override Egami.Fonts.TeX.TexMathExtensionParameters.ToString() -> string!
+override Egami.Fonts.TeX.TexMathSymbolParameters.Equals(object? obj) -> bool
+override Egami.Fonts.TeX.TexMathSymbolParameters.GetHashCode() -> int
+override Egami.Fonts.TeX.TexMathSymbolParameters.ToString() -> string!
+override Egami.Fonts.TeX.TexShapedCharacter.GetHashCode() -> int
 static Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface! face) -> Egami.Fonts.LoadableFontResult!
+static Egami.Fonts.TeX.TexCharacterMetrics.operator !=(Egami.Fonts.TeX.TexCharacterMetrics left, Egami.Fonts.TeX.TexCharacterMetrics right) -> bool
+static Egami.Fonts.TeX.TexCharacterMetrics.operator ==(Egami.Fonts.TeX.TexCharacterMetrics left, Egami.Fonts.TeX.TexCharacterMetrics right) -> bool
+static Egami.Fonts.TeX.TexExtensibleRecipe.operator !=(Egami.Fonts.TeX.TexExtensibleRecipe left, Egami.Fonts.TeX.TexExtensibleRecipe right) -> bool
+static Egami.Fonts.TeX.TexExtensibleRecipe.operator ==(Egami.Fonts.TeX.TexExtensibleRecipe left, Egami.Fonts.TeX.TexExtensibleRecipe right) -> bool
+static Egami.Fonts.TeX.TexFixWord.operator !=(Egami.Fonts.TeX.TexFixWord left, Egami.Fonts.TeX.TexFixWord right) -> bool
+static Egami.Fonts.TeX.TexFixWord.operator <(Egami.Fonts.TeX.TexFixWord left, Egami.Fonts.TeX.TexFixWord right) -> bool
+static Egami.Fonts.TeX.TexFixWord.operator <=(Egami.Fonts.TeX.TexFixWord left, Egami.Fonts.TeX.TexFixWord right) -> bool
+static Egami.Fonts.TeX.TexFixWord.operator ==(Egami.Fonts.TeX.TexFixWord left, Egami.Fonts.TeX.TexFixWord right) -> bool
+static Egami.Fonts.TeX.TexFixWord.operator >(Egami.Fonts.TeX.TexFixWord left, Egami.Fonts.TeX.TexFixWord right) -> bool
+static Egami.Fonts.TeX.TexFixWord.operator >=(Egami.Fonts.TeX.TexFixWord left, Egami.Fonts.TeX.TexFixWord right) -> bool
+static Egami.Fonts.TeX.TexFontMetrics.Load(System.IO.Stream! stream, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.TeX.TexFontMetrics!
+static Egami.Fonts.TeX.TexFontMetrics.Load(System.ReadOnlySpan<byte> data, Egami.Fonts.FontLoadOptions? options = null) -> Egami.Fonts.TeX.TexFontMetrics!
+static Egami.Fonts.TeX.TexMathExtensionParameters.operator !=(Egami.Fonts.TeX.TexMathExtensionParameters? left, Egami.Fonts.TeX.TexMathExtensionParameters? right) -> bool
+static Egami.Fonts.TeX.TexMathExtensionParameters.operator ==(Egami.Fonts.TeX.TexMathExtensionParameters? left, Egami.Fonts.TeX.TexMathExtensionParameters? right) -> bool
+static Egami.Fonts.TeX.TexMathSymbolParameters.operator !=(Egami.Fonts.TeX.TexMathSymbolParameters? left, Egami.Fonts.TeX.TexMathSymbolParameters? right) -> bool
+static Egami.Fonts.TeX.TexMathSymbolParameters.operator ==(Egami.Fonts.TeX.TexMathSymbolParameters? left, Egami.Fonts.TeX.TexMathSymbolParameters? right) -> bool
+static Egami.Fonts.TeX.TexShapedCharacter.operator !=(Egami.Fonts.TeX.TexShapedCharacter left, Egami.Fonts.TeX.TexShapedCharacter right) -> bool
+static Egami.Fonts.TeX.TexShapedCharacter.operator ==(Egami.Fonts.TeX.TexShapedCharacter left, Egami.Fonts.TeX.TexShapedCharacter right) -> bool
+~override Egami.Fonts.TeX.TexCharacterMetrics.Equals(object obj) -> bool
+~override Egami.Fonts.TeX.TexCharacterMetrics.ToString() -> string
+~override Egami.Fonts.TeX.TexExtensibleRecipe.Equals(object obj) -> bool
+~override Egami.Fonts.TeX.TexExtensibleRecipe.ToString() -> string
+~override Egami.Fonts.TeX.TexFixWord.Equals(object obj) -> bool
+~override Egami.Fonts.TeX.TexShapedCharacter.Equals(object obj) -> bool
+~override Egami.Fonts.TeX.TexShapedCharacter.ToString() -> string

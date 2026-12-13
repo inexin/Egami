@@ -4,6 +4,7 @@ using Egami.Drawing;
 using Egami.Fonts;
 using Egami.Fonts.Shaping;
 using Egami.Fonts.Substitutes;
+using Egami.Fonts.TeX;
 using Egami.Pixels;
 
 using Path = Egami.Drawing.Path;
@@ -1056,5 +1057,51 @@ public class Text
         Assert.False(embedded.IsVariable);
         Assert.Equal(MathF.Round(heading.GetAdvance(run.Glyphs[0])), embedded.GetAdvance(subset.GlyphMap[run.Glyphs[0]]));
         Assert.True(fontFile2.Length > 0);
+    }
+
+    [Fact]
+    public void TexMetrics()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".tfm");
+        File.WriteAllBytes(path, SampleTfm());
+
+        #region tex-metrics
+        // A TFM file holds what TeX needs to set type in a font: sizes, ligatures, kerns and parameters, but no shapes.
+        using FileStream file = File.OpenRead(path);
+        TexFontMetrics metrics = TexFontMetrics.Load(file);
+        Console.WriteLine($"{metrics.FamilyName} at {metrics.DesignSize} pt, {metrics.CodingScheme}");
+        if (metrics.TryGetCharacter((byte)'f', out TexCharacterMetrics f))
+        {
+            Console.WriteLine($"f is {metrics.ToPoints(f.Width):0.###} pt wide");
+        }
+
+        Console.WriteLine($"A space between words is {metrics.ToPoints(metrics.Space):0.###} pt");
+        #endregion
+
+        #region tex-shape
+        // Ligatures and kerns as TeX applies them, one word at a time.
+        TexShapedRun run = metrics.Shape("off"u8);
+        double x = metrics.ToPoints(run.LeadingKern);
+        foreach (TexShapedCharacter shaped in run.Characters)
+        {
+            Console.WriteLine($"character {shaped.Code} at {x:0.###} pt");
+            metrics.TryGetCharacter(shaped.Code, out TexCharacterMetrics size);
+            x += metrics.ToPoints(size.Width) + metrics.ToPoints(shaped.Kern);
+        }
+        #endregion
+
+        Assert.Equal(2, run.Characters.Length); // o, then the ff ligature
+        Assert.Equal(10.0, x);
+    }
+
+    // A made-up font of two letters and a ligature.
+    private static byte[] SampleTfm()
+    {
+        var font = new Egami.Fonts.Tests.TeX.TfmBuilder { Family = "SAMPLE" };
+        font.Characters("fo");
+        font.Character(11); // ff, where TeX's text fonts have it
+        font.Label('f').Ligature('f', 0, 11, skip: 128);
+        font.Parameters.AddRange([0, Egami.Fonts.Tests.TeX.TfmBuilder.One / 3]);
+        return font.Build();
     }
 }

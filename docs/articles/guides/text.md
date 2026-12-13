@@ -493,6 +493,29 @@ table cannot give is null, a subtable that cannot be read maps nothing, and each
 context's diagnostics, unless `FontLoadOptions.Strict` asks for an exception. On the 1,723 font programs embedded in Egap's
 corpus, names, CIDs, subtables and built-in encodings equal FreeType's and fontTools' (FreeType's where the two differ).
 
+## TeX font metrics
+
+`TexFontMetrics` (namespace `Egami.Fonts.TeX`) reads a TFM file, what TeX needs to set type in a font: the check sum, design size,
+coding scheme and family, each character's width, height, depth and italic correction, the ligature and kern program, lists of
+larger characters, extensible recipes and the font parameters, those of math symbol and math extension fonts included. A TFM file
+holds no glyph shapes, and its character codes are bytes. `FontType` (a `TexFontType`) tells the two kinds of math font
+apart: `MathSymbols` then holds a symbol font's `TexMathSymbolParameters`, `MathExtension` an extension font's
+`TexMathExtensionParameters`. A character built from pieces, such as a tall brace, has a `TexExtensibleRecipe`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-metrics)]
+
+Sizes are `TexFixWord` numbers: the file's own 32-bit fixed-point values, exact, in units of the design size. `ToPoints` gives
+TeX points (72.27 to the inch). The slant is a plain number.
+
+`Shape` runs the ligature and kern program over one word as TeX does: all eight kinds of ligature, and the invisible boundary
+characters at the start and the end, which `TexBoundaries` can leave out (TeX's `\noboundary`). Spaces are not characters to TeX,
+so shape each word alone. A code the font has no character for is left out and counted.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-shape)]
+
+Loading checks what Knuth's TFtoPL checks. A damaged field is repaired as TFtoPL repairs it, with a `Font.BadTfm` warning, or
+throws with `FontLoadOptions.Strict`. A file whose sizes do not add up, or whose ligatures never end, is refused either way.
+
 ## Recipes
 
 Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.
