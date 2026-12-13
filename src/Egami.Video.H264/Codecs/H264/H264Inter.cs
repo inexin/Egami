@@ -212,7 +212,8 @@ internal sealed class H264Inter
         }
 
         bool bi = p0 is not null && p1 is not null;
-        bool bytes = H264Samples.Narrow<T>() && w == 16 && ByteVectors
+        // 8-wide blocks take the byte filters only with 256-bit vectors, where a row of 16 costs what a row of 8 does.
+        bool bytes = H264Samples.Narrow<T>() && (w == 16 ? ByteVectors : w == 8 && UseVectors && UseWideVectors)
             && (_explicit ? !bi : !bi || !_implicitMode || _implicit[(r0 * 32) + r1] == 32);
         int mode = bi ? Averaged : Single;
         ByteWeights weights = default;
@@ -234,17 +235,29 @@ internal sealed class H264Inter
             // 8 bits without weights: bytes from the filters to the picture, one list as it is or two averaged.
             byte[] luma = _pic.Y<byte>();
             int lumaAt = _pic.Origin + (y * _pic.Stride) + x;
-            Debug.Assert(lumaAt >= 0 && lumaAt + ((h - 1) * _pic.Stride) + 16 <= luma.Length, "The block lies in the picture.");
+            Debug.Assert(lumaAt >= 0 && lumaAt + ((h - 1) * _pic.Stride) + w <= luma.Length, "The block lies in the picture.");
             ref byte dst = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(luma), lumaAt);
             ref byte first = ref MemoryMarshal.GetArrayDataReference(_bytes0);
-            if (!bi)
+            if (w == 16)
             {
-                Luma16Bytes(p0 ?? p1!, x, y, h, p0 is not null ? mv0 : mv1, ref dst, _pic.Stride, ref first, mode, weights);
+                if (!bi)
+                {
+                    LumaBytes<Wide16>(p0 ?? p1!, x, y, h, p0 is not null ? mv0 : mv1, ref dst, _pic.Stride, ref first, mode, weights);
+                }
+                else
+                {
+                    LumaBytes<Wide16>(p0!, x, y, h, mv0, ref first, 16, ref first, Single, weights);
+                    LumaBytes<Wide16>(p1!, x, y, h, mv1, ref dst, _pic.Stride, ref first, Averaged, weights);
+                }
+            }
+            else if (!bi)
+            {
+                LumaBytes<Wide8>(p0 ?? p1!, x, y, h, p0 is not null ? mv0 : mv1, ref dst, _pic.Stride, ref first, mode, weights);
             }
             else
             {
-                Luma16Bytes(p0!, x, y, h, mv0, ref first, 16, ref first, Single, weights);
-                Luma16Bytes(p1!, x, y, h, mv1, ref dst, _pic.Stride, ref first, Averaged, weights);
+                LumaBytes<Wide16>(p0!, x, y, h, mv0, ref first, 16, ref first, Single, weights);
+                LumaBytes<Wide8>(p1!, x, y, h, mv1, ref dst, _pic.Stride, ref first, Averaged, weights);
             }
         }
         else
@@ -297,18 +310,31 @@ internal sealed class H264Inter
                 // As for luma: bytes from the filter to both planes, one list as it is or two averaged.
                 int chromaAt = _pic.ChromaOrigin + (cy * _pic.ChromaStride) + cx;
                 byte[] cbPlane = _pic.Cb<byte>(), crPlane = _pic.Cr<byte>();
-                Debug.Assert(chromaAt >= 0 && chromaAt + ((ch - 1) * _pic.ChromaStride) + 8 <= Math.Min(cbPlane.Length, crPlane.Length), "The block lies in the picture.");
+                Debug.Assert(chromaAt >= 0 && chromaAt + ((ch - 1) * _pic.ChromaStride) + cw <= Math.Min(cbPlane.Length, crPlane.Length), "The block lies in the picture.");
                 ref byte dstCb = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(cbPlane), chromaAt);
                 ref byte dstCr = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(crPlane), chromaAt);
                 ref byte first = ref MemoryMarshal.GetArrayDataReference(_bytes0);
-                if (!bi)
+                if (cw == 8)
                 {
-                    ChromaBytes(p0 ?? p1!, cx, cy, ch, p0 is not null ? mv0 : mv1, ref dstCb, ref dstCr, _pic.ChromaStride, ref first, mode, weights);
+                    if (!bi)
+                    {
+                        ChromaBytes<Wide16>(p0 ?? p1!, cx, cy, ch, p0 is not null ? mv0 : mv1, ref dstCb, ref dstCr, _pic.ChromaStride, ref first, mode, weights);
+                    }
+                    else
+                    {
+                        ChromaBytes<Wide16>(p0!, cx, cy, ch, mv0, ref first, ref Unsafe.Add(ref first, 8), 16, ref first, Single, weights);
+                        ChromaBytes<Wide16>(p1!, cx, cy, ch, mv1, ref dstCb, ref dstCr, _pic.ChromaStride, ref first, Averaged, weights);
+                    }
+                }
+                else if (!bi)
+                {
+                    ChromaBytes<Wide8>(p0 ?? p1!, cx, cy, ch, p0 is not null ? mv0 : mv1, ref dstCb, ref dstCr, _pic.ChromaStride, ref first, mode, weights);
                 }
                 else
                 {
-                    ChromaBytes(p0!, cx, cy, ch, mv0, ref first, ref Unsafe.Add(ref first, 8), 16, ref first, Single, weights);
-                    ChromaBytes(p1!, cx, cy, ch, mv1, ref dstCb, ref dstCr, _pic.ChromaStride, ref first, Averaged, weights);
+                    // The first list's rows go to the buffer whole, Cb in bytes 0 to 7 of each 16 and Cr in 8 to 15.
+                    ChromaBytes<Wide16>(p0!, cx, cy, ch, mv0, ref first, ref Unsafe.Add(ref first, 8), 16, ref first, Single, weights);
+                    ChromaBytes<Wide8>(p1!, cx, cy, ch, mv1, ref dstCb, ref dstCr, _pic.ChromaStride, ref first, Averaged, weights);
                 }
 
                 return;
@@ -446,7 +472,10 @@ internal sealed class H264Inter
         }
     }
 
-    /// <summary>Whether an 8-wide 4:2:0 block at (x, y) moved by mv, with its extra row and column, lies in the padded planes.</summary>
+    /// <summary>
+    /// Whether an 8-wide 4:2:0 block at (x, y) moved by mv, with its extra row and column, lies in the padded planes; a 4-wide
+    /// block reads as far, as the byte filter works on 8 columns for both.
+    /// </summary>
     private static bool ChromaInside(H264Picture refPic, int x, int y, int h, int mv)
     {
         int xInt = x + (H264SliceDecoder.MvX(mv) >> 3), yInt = y + (H264SliceDecoder.MvY(mv) >> 3), pad = H264Picture.Pad, padY = refPic.PadY;
@@ -457,7 +486,9 @@ internal sealed class H264Inter
     /// The 4:2:0 chroma prediction of an 8-wide block of an 8-bit picture in bytes: each row of Cb and Cr is packed to bytes
     /// and written to the destinations, or averaged with the first list's prediction (Cb in bytes 0 to 7 of each 16, Cr in 8 to 15).
     /// </summary>
-    private static void ChromaBytes(H264Picture refPic, int x, int y, int h, int mv, ref byte dstCb, ref byte dstCr, int dstStride, ref byte first, int mode, in ByteWeights weights)
+    private static void ChromaBytes<TWidth>(H264Picture refPic, int x, int y, int h, int mv, ref byte dstCb, ref byte dstCr, int dstStride, ref byte first, int mode,
+        in ByteWeights weights)
+        where TWidth : struct, IBlockWidth
     {
         int mvx = H264SliceDecoder.MvX(mv), mvy = H264SliceDecoder.MvY(mv);
         int xFrac = mvx & 7, yFrac = mvy & 7, stride = refPic.ChromaStride;
@@ -471,7 +502,7 @@ internal sealed class H264Inter
             for (int j = 0; j < h; j++)
             {
                 Vector128<byte> v = Vector128.Create(Unsafe.ReadUnaligned<ulong>(ref b), Unsafe.ReadUnaligned<ulong>(ref r)).AsByte();
-                StoreChroma(v, ref dstCb, ref dstCr, ref first, mode, weights);
+                StoreChroma<TWidth>(v, ref dstCb, ref dstCr, ref first, mode, weights);
                 b = ref Unsafe.Add(ref b, stride);
                 r = ref Unsafe.Add(ref r, stride);
                 dstCb = ref Unsafe.Add(ref dstCb, dstStride);
@@ -484,7 +515,7 @@ internal sealed class H264Inter
 
         if (!UseWideVectors)
         {
-            ChromaBytesNarrow(ref b, ref r, stride, h, xFrac, yFrac, ref dstCb, ref dstCr, dstStride, ref first, mode, weights);
+            ChromaBytesNarrow<TWidth>(ref b, ref r, stride, h, xFrac, yFrac, ref dstCb, ref dstCr, dstStride, ref first, mode, weights);
             return;
         }
 
@@ -497,7 +528,7 @@ internal sealed class H264Inter
             r = ref Unsafe.Add(ref r, stride);
             Vector256<ushort> bottom = Across(ref b, ref r, across);
             Vector256<short> v = (((wTop * top) + (wBottom * bottom) + round) >>> 6).AsInt16();
-            StoreChroma(Sse2.PackUnsignedSaturate(v.GetLower(), v.GetUpper()), ref dstCb, ref dstCr, ref first, mode, weights);
+            StoreChroma<TWidth>(Sse2.PackUnsignedSaturate(v.GetLower(), v.GetUpper()), ref dstCb, ref dstCr, ref first, mode, weights);
             dstCb = ref Unsafe.Add(ref dstCb, dstStride);
             dstCr = ref Unsafe.Add(ref dstCr, dstStride);
             first = ref Unsafe.Add(ref first, 16);
@@ -509,8 +540,9 @@ internal sealed class H264Inter
     /// The interpolation of <see cref="ChromaBytes"/> in 128-bit vectors: a Cb row and a Cr row of eight 16-bit lanes each, across
     /// with (8 - xFrac, xFrac), then down; the sums are those of the 256-bit form.
     /// </summary>
-    private static void ChromaBytesNarrow(ref byte b, ref byte r, int stride, int h, int xFrac, int yFrac, ref byte dstCb, ref byte dstCr, int dstStride,
+    private static void ChromaBytesNarrow<TWidth>(ref byte b, ref byte r, int stride, int h, int xFrac, int yFrac, ref byte dstCb, ref byte dstCr, int dstStride,
         ref byte first, int mode, in ByteWeights weights)
+        where TWidth : struct, IBlockWidth
     {
         Vector128<ushort> wLeft = Vector128.Create((ushort)(8 - xFrac)), wRight = Vector128.Create((ushort)xFrac);
         Vector128<ushort> wTop = Vector128.Create((ushort)(8 - yFrac)), wBottom = Vector128.Create((ushort)yFrac), round = Vector128.Create((ushort)32);
@@ -524,7 +556,7 @@ internal sealed class H264Inter
             Vector128<ushort> bottomR = (wLeft * H264Samples.Load8(ref r).AsUInt16()) + (wRight * H264Samples.Load8(ref r, 1).AsUInt16());
             Vector128<short> vb = (((wTop * topB) + (wBottom * bottomB) + round) >>> 6).AsInt16();
             Vector128<short> vr = (((wTop * topR) + (wBottom * bottomR) + round) >>> 6).AsInt16();
-            StoreChroma(Simd128.PackUnsignedSaturate(vb, vr), ref dstCb, ref dstCr, ref first, mode, weights);
+            StoreChroma<TWidth>(Simd128.PackUnsignedSaturate(vb, vr), ref dstCb, ref dstCr, ref first, mode, weights);
             dstCb = ref Unsafe.Add(ref dstCb, dstStride);
             dstCr = ref Unsafe.Add(ref dstCr, dstStride);
             first = ref Unsafe.Add(ref first, 16);
@@ -535,7 +567,8 @@ internal sealed class H264Inter
 
     /// <summary>Writes a row of Cb (bytes 0 to 7) and Cr (8 to 15), averaged with the first list's row or weighted as the mode says.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void StoreChroma(Vector128<byte> v, ref byte dstCb, ref byte dstCr, ref byte first, int mode, in ByteWeights weights)
+    private static void StoreChroma<TWidth>(Vector128<byte> v, ref byte dstCb, ref byte dstCr, ref byte first, int mode, in ByteWeights weights)
+        where TWidth : struct, IBlockWidth
     {
         if (mode == Averaged)
         {
@@ -546,8 +579,16 @@ internal sealed class H264Inter
             v = weights.Apply(v);
         }
 
-        Unsafe.WriteUnaligned(ref dstCb, v.AsUInt64().ToScalar());
-        Unsafe.WriteUnaligned(ref dstCr, v.AsUInt64().GetElement(1));
+        if (typeof(TWidth) == typeof(Wide16))
+        {
+            Unsafe.WriteUnaligned(ref dstCb, v.AsUInt64().ToScalar());
+            Unsafe.WriteUnaligned(ref dstCr, v.AsUInt64().GetElement(1));
+        }
+        else
+        {
+            Unsafe.WriteUnaligned(ref dstCb, v.AsUInt32().ToScalar());
+            Unsafe.WriteUnaligned(ref dstCr, v.AsUInt32().GetElement(2));
+        }
     }
 
     /// <summary>The horizontal pass of 4:2:0 chroma for eight samples of a Cb row and a Cr row: (8 - xFrac) a + xFrac b.</summary>
@@ -1049,11 +1090,13 @@ internal sealed class H264Inter
     }
 
     /// <summary>
-    /// The luma prediction of a 16-wide block of an 8-bit picture without weights, kept in bytes from end to end: each filter
-    /// packs its row to bytes, which clips it, quarter samples are the rounded average of two such rows (one pavgb), and the
-    /// last pass writes the destination, averaging with the first list's prediction for two lists.
+    /// The luma prediction of a 16- or 8-wide block of an 8-bit picture, kept in bytes from end to end: each filter packs its row
+    /// to bytes, which clips it, quarter samples are the rounded average of two such rows (one pavgb), and the last pass writes
+    /// the destination, averaging with the first list's prediction for two lists. The filters work on 16 columns for both
+    /// widths, of which <typeparamref name="TWidth"/> says how many are written.
     /// </summary>
-    private void Luma16Bytes(H264Picture refPic, int x, int y, int h, int mv, ref byte dst, int dstStride, ref byte first, int mode, in ByteWeights weights)
+    private void LumaBytes<TWidth>(H264Picture refPic, int x, int y, int h, int mv, ref byte dst, int dstStride, ref byte first, int mode, in ByteWeights weights)
+        where TWidth : struct, IBlockWidth
     {
         int mvx = H264SliceDecoder.MvX(mv), mvy = H264SliceDecoder.MvY(mv);
         int xInt = x + (mvx >> 2), yInt = y + (mvy >> 2);
@@ -1155,7 +1198,7 @@ internal sealed class H264Inter
                     v = Simd128.Average(v, Vector128.LoadUnsafe(ref b));
                 }
 
-                weights.Apply(v).StoreUnsafe(ref dst);
+                Put<TWidth>(weights.Apply(v), ref dst);
                 a = ref Unsafe.Add(ref a, aStride);
                 b = ref Unsafe.Add(ref b, 16);
                 dst = ref Unsafe.Add(ref dst, dstStride);
@@ -1168,7 +1211,7 @@ internal sealed class H264Inter
                 for (int j = 0; j < h; j++)
                 {
                     Vector128<byte> v = Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b));
-                    Simd128.Average(v, Vector128.LoadUnsafe(ref first)).StoreUnsafe(ref dst);
+                    Put<TWidth>(Simd128.Average(v, Vector128.LoadUnsafe(ref first)), ref dst);
                     a = ref Unsafe.Add(ref a, aStride);
                     b = ref Unsafe.Add(ref b, 16);
                     first = ref Unsafe.Add(ref first, 16);
@@ -1179,7 +1222,7 @@ internal sealed class H264Inter
             {
                 for (int j = 0; j < h; j++)
                 {
-                    Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b)).StoreUnsafe(ref dst);
+                    Put<TWidth>(Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref b)), ref dst);
                     a = ref Unsafe.Add(ref a, aStride);
                     b = ref Unsafe.Add(ref b, 16);
                     dst = ref Unsafe.Add(ref dst, dstStride);
@@ -1190,7 +1233,7 @@ internal sealed class H264Inter
         {
             for (int j = 0; j < h; j++)
             {
-                Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref first)).StoreUnsafe(ref dst);
+                Put<TWidth>(Simd128.Average(Vector128.LoadUnsafe(ref a), Vector128.LoadUnsafe(ref first)), ref dst);
                 a = ref Unsafe.Add(ref a, aStride);
                 first = ref Unsafe.Add(ref first, 16);
                 dst = ref Unsafe.Add(ref dst, dstStride);
@@ -1200,10 +1243,25 @@ internal sealed class H264Inter
         {
             for (int j = 0; j < h; j++)
             {
-                Vector128.LoadUnsafe(ref a).StoreUnsafe(ref dst);
+                Put<TWidth>(Vector128.LoadUnsafe(ref a), ref dst);
                 a = ref Unsafe.Add(ref a, aStride);
                 dst = ref Unsafe.Add(ref dst, dstStride);
             }
+        }
+    }
+
+    /// <summary>Writes a row's first 16 or 8 bytes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Put<TWidth>(Vector128<byte> v, ref byte dst)
+        where TWidth : struct, IBlockWidth
+    {
+        if (typeof(TWidth) == typeof(Wide16))
+        {
+            v.StoreUnsafe(ref dst);
+        }
+        else
+        {
+            Unsafe.WriteUnaligned(ref dst, v.AsUInt64().ToScalar());
         }
     }
 
@@ -1669,6 +1727,15 @@ internal sealed class H264Inter
             }
         }
     }
+
+    /// <summary>The width of a byte prediction: <see cref="Wide16"/> or <see cref="Wide8"/>, a type so each compiles without a test.</summary>
+    private interface IBlockWidth;
+
+    /// <summary>A block 16 luma samples wide, its chroma 8.</summary>
+    private readonly struct Wide16 : IBlockWidth;
+
+    /// <summary>A block 8 luma samples wide, its chroma 4.</summary>
+    private readonly struct Wide8 : IBlockWidth;
 
     /// <summary>
     /// The explicit weights of one list for 16 bytes, ((w p + 2^(logWD - 1)) &gt;&gt; logWD) + o clipped (8-270): each byte pairs

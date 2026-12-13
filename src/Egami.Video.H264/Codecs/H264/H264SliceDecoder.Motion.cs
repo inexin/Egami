@@ -141,8 +141,7 @@ internal sealed partial class H264SliceDecoder
 
     private void ReadPartitionMv(int list, int bx, int by, int w, int h, int refIdx)
     {
-        int mvdX = ReadMvd(list, bx, by, 0);
-        int mvdY = ReadMvd(list, bx, by, 1);
+        ReadMvd(list, bx, by, out int mvdX, out int mvdY);
         int mvp = PredictMv(list, bx, by, w, h, refIdx);
         int x = MvX(mvp) + mvdX, y = MvY(mvp) + mvdY;
         if (x < -32768 || x > 32767 || y < -32768 || y > 32767)

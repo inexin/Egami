@@ -135,6 +135,7 @@ changes that break code come only in a new major version.
 ## Egami.Video 1.5.0 (unreleased)
 
 - Egami.Video.Hevc decodes a little faster on one thread, with unchanged output (the changes of Egami.Heic 1.7.0).
+- Egami.Video.H264 decodes a little faster on one thread, with unchanged output.
 - Asynchronous packet reading. `IDemuxer.ReadPacketAsync` and `IDemuxer.SeekAsync` read the same packets as `ReadPacket` and
   `Seek`, awaiting the stream instead of blocking a thread on it, and `IDemuxer` is now `IAsyncDisposable`. MP4 and QuickTime
   fetch each packet's exact range from their sample tables; every other container reads ahead by a window of
