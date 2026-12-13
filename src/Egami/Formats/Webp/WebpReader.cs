@@ -10,9 +10,13 @@ namespace Egami.Formats.Webp;
 /// Reads WebP, written from RFC 9649 (the container and VP8L) and RFC 6386 (VP8). Lossless images decode a row at a time through
 /// <see cref="Vp8lDecoder"/>, converting each row to the target pixel type as it finishes.
 /// </summary>
-internal sealed partial class WebpReader : IFormatReader, IMetadataReader
+internal sealed partial class WebpReader : IFormatReader, IMetadataReader, IMetadataEditor
 {
     internal static readonly WebpReader Instance = new();
+
+    bool IMetadataEditor.NeedsSeek => true;
+
+    MetadataRewrite IMetadataEditor.OpenForEdit(EgamiInput input, ReaderOptions options) => WebpRewrite.Open(input, options);
 
     /// <summary>Returns whether the data starts with RIFF, a size and WEBP.</summary>
     internal static bool Matches(ReadOnlySpan<byte> header) => WebpParser.Matches(header);

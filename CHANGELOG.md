@@ -6,8 +6,9 @@ changes that break code come only in a new major version.
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
 - Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
-- Egami: `Raster.EditMetadata` changes a JPEG's EXIF, XMP, IPTC, ICC profile, comments and resolution without re-encoding its
-  pixels, replacing a file in one step or copying a stream. `MetadataEditOptions` limits what may change.
+- Egami: `Raster.EditMetadata` changes the EXIF, XMP, IPTC, ICC profile, text and resolution of JPEG, PNG, APNG, WebP and
+  GIF files without re-encoding their pixels, replacing a file in one step or copying a stream. `MetadataEditOptions` limits
+  what may change.
 - Egami: `RasterMetadata.SetCopyright`, `SetArtist`, `SetDescription`, `SetKeywords`, `SetRating`, `SetDateTaken`,
   `SetOrientation` and `RemoveGps` keep EXIF, XMP and IPTC in step.
 - Egami: XMP packets padded with zero bytes, as Fujifilm cameras write them, are read. Before, they were reported damaged and

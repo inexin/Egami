@@ -1,3 +1,5 @@
+using System.Buffers;
+
 using Egami.Metadata;
 
 namespace Egami.Formats;
@@ -5,6 +7,9 @@ namespace Egami.Formats;
 /// <summary>A reader whose format can rewrite a file's metadata without decoding its pixels.</summary>
 internal interface IMetadataEditor
 {
+    /// <summary>Gets whether the rewrite reads its source at offsets, so a stream that cannot seek is read into memory first.</summary>
+    bool NeedsSeek => false;
+
     /// <summary>Reads the file's metadata, keeping what <see cref="MetadataRewrite.Write"/> needs.</summary>
     MetadataRewrite OpenForEdit(EgamiInput input, ReaderOptions options);
 }
@@ -12,14 +17,76 @@ internal interface IMetadataEditor
 /// <summary>One file opened for a metadata edit.</summary>
 internal abstract class MetadataRewrite
 {
+    private readonly bool _hadGps;
+    private readonly bool _damagedExif;
+
+    protected MetadataRewrite(RasterMetadata metadata)
+    {
+        Metadata = metadata;
+        _hadGps = HasGps(metadata);
+        _damagedExif = metadata.Exif is { IsDamaged: true };
+    }
+
     /// <summary>Gets the file's metadata.</summary>
-    internal abstract RasterMetadata Metadata { get; }
+    internal RasterMetadata Metadata { get; }
+
+    /// <summary>Gets the blocks the format has a place for.</summary>
+    internal virtual MetadataBlocks Supported => MetadataBlocks.All;
 
     /// <summary>
     /// Writes the file with the <paramref name="changed"/> blocks taken from <paramref name="target"/> and every other byte as it
     /// was. Returns the source's and the output's sizes.
     /// </summary>
     internal abstract (long Before, long After) Write(Stream destination, RasterMetadata target, MetadataBlocks changed, WarningList warnings);
+
+    /// <summary>Puts <paramref name="resolution"/> in EXIF's resolution tags, or removes them.</summary>
+    protected static void SetExifResolution(ExifData exif, Resolution? resolution)
+    {
+        if (resolution is not Resolution r)
+        {
+            exif.Remove(ExifKey.XResolution);
+            exif.Remove(ExifKey.YResolution);
+            exif.Remove(ExifKey.ResolutionUnit);
+            return;
+        }
+
+        double scale = r.Unit == ResolutionUnit.PerMeter ? 0.01 : 1;
+        exif.Set(ExifKey.XResolution, Fraction(r.X * scale));
+        exif.Set(ExifKey.YResolution, Fraction(r.Y * scale));
+        exif.Set(ExifKey.ResolutionUnit, (ushort)(r.Unit switch { ResolutionUnit.PerInch => 2, ResolutionUnit.None => 1, _ => 3 }));
+    }
+
+    /// <summary>Warns of what an edit leaves behind that no longer matches the file, or may still say what it removed.</summary>
+    protected void WarnOfStaleData(RasterMetadata target, MetadataBlocks changed, bool contentCredentials, bool otherImages, WarningList warnings)
+    {
+        if (contentCredentials)
+        {
+            warnings.Add("Metadata.ContentCredentialsInvalid", "The file's Content Credentials (C2PA) are kept but no longer verify, because the file changed.");
+        }
+
+        if (_damagedExif && (changed & MetadataBlocks.Exif) != 0)
+        {
+            warnings.Add("Metadata.DamagedExifRewritten", "The EXIF block was damaged; only the tags that could be read were written.");
+        }
+
+        bool others = otherImages || Contains(Metadata.Xmp, "MotionPhoto"u8) || Contains(Metadata.Xmp, "MicroVideo"u8);
+        if (_hadGps && others && !HasGps(target))
+        {
+            warnings.Add("Metadata.SecondaryImagesKept", "The position was removed from the main image's metadata only; other images or video in the file were copied as they were and may still hold it.");
+        }
+    }
+
+    private static bool HasGps(RasterMetadata metadata) =>
+        (metadata.Exif?.Entries.Any(e => e.Key.Ifd == ExifIfd.Gps) ?? false) || Contains(metadata.Xmp, "GPSLatitude"u8);
+
+    private static bool Contains(ReadOnlyMemory<byte> packet, ReadOnlySpan<byte> text) => packet.Span.IndexOf(text) >= 0;
+
+    private static ExifFraction Fraction(double value)
+    {
+        value = Math.Clamp(value, 0, uint.MaxValue / 10_000.0);
+        long whole = (long)Math.Round(value);
+        return Math.Abs(value - whole) < 1e-9 ? new ExifFraction(whole, 1) : new ExifFraction((long)Math.Round(value * 10_000), 10_000);
+    }
 }
 
 /// <summary>
@@ -87,7 +154,8 @@ internal static class MetadataEditor
                 throw new UnsupportedFormatException($"Editing {format.Name} metadata without re-encoding is not supported yet.");
             }
 
-            MetadataRewrite rewrite = editor.OpenForEdit(input, read);
+            using EgamiInput? held = editor.NeedsSeek && input.Length is null ? Held(input, format) : null;
+            MetadataRewrite rewrite = editor.OpenForEdit(held ?? input, read);
             RasterMetadata metadata = rewrite.Metadata;
             metadata.MergeExtendedXmp();
             MetadataSnapshot before = MetadataSnapshot.Of(metadata);
@@ -100,6 +168,8 @@ internal static class MetadataEditor
 
             MetadataBlocks changed = before.Changes(MetadataSnapshot.Of(target)) & options.Blocks;
             WarningList warnings = new();
+            WarnOfUnsupported(changed & ~rewrite.Supported, format.Name, warnings);
+            changed &= rewrite.Supported;
             (long lengthBefore, long lengthAfter) = rewrite.Write(destination, target, changed, warnings);
             if (context.Diagnostics is Action<EgamiDiagnostic> handler)
             {
@@ -112,6 +182,50 @@ internal static class MetadataEditor
             all.AddRange(warnings);
             return new MetadataEditResult(changed, lengthBefore, lengthAfter, all);
         }, CancellationToken.None);
+    }
+
+    // A source that cannot seek, read into memory for a format that is rewritten by ranges.
+    private static EgamiInput Held(EgamiInput input, FormatInfo format)
+    {
+        MemoryStream memory = new();
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
+        try
+        {
+            int read;
+            while ((read = input.Read(buffer)) > 0)
+            {
+                input.CancellationToken.ThrowIfCancellationRequested();
+                input.Memory.Check(memory.Length + read);
+                memory.Write(buffer, 0, read);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        memory.Position = 0;
+        EgamiInput held = new(memory, input.Context, input.CancellationToken);
+        held.SetFormat(format);
+        return held;
+    }
+
+    private static void WarnOfUnsupported(MetadataBlocks blocks, string format, WarningList warnings)
+    {
+        ReadOnlySpan<(MetadataBlocks Block, string Id, string What)> all =
+        [
+            (MetadataBlocks.Exif, "Metadata.ExifNotStored", "EXIF"),
+            (MetadataBlocks.Iptc, "Metadata.IptcNotStored", "IPTC"),
+            (MetadataBlocks.Text, "Metadata.TextNotStored", "text"),
+            (MetadataBlocks.Resolution, "Metadata.ResolutionNotStored", "a resolution"),
+        ];
+        foreach ((MetadataBlocks block, string id, string what) in all)
+        {
+            if ((blocks & block) != 0)
+            {
+                warnings.Add(id, $"{format} has no place for {what}, so it was not stored.");
+            }
+        }
     }
 
     /// <summary>Returns a copy of <paramref name="given"/> to write, so the edit leaves the caller's object alone.</summary>

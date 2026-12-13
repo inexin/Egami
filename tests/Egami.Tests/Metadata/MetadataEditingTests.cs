@@ -341,10 +341,10 @@ public class MetadataEditingTests
     public void OtherFormatsAreRefused()
     {
         using Raster<Rgb8> raster = Gradient(4, 4);
-        using MemoryStream png = new();
-        raster.Save(png, PngFormat.Info);
-        UnsupportedFormatException e = Assert.Throws<UnsupportedFormatException>(() => Edit(png.ToArray(), _ => { }));
-        Assert.Contains("PNG", e.Message, StringComparison.Ordinal);
+        using MemoryStream bmp = new();
+        raster.Save(bmp, Egami.Formats.Bmp.BmpFormat.Info);
+        UnsupportedFormatException e = Assert.Throws<UnsupportedFormatException>(() => Edit(bmp.ToArray(), _ => { }));
+        Assert.Contains("BMP", e.Message, StringComparison.Ordinal);
     }
 
     [Fact]

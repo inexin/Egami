@@ -22,8 +22,6 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
 
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    private static ReadOnlySpan<byte> XmpKeyword => "XML:com.adobe.xmp"u8;
-
     public void Write<TPixel>(Raster<TPixel> raster, Stream output, WriterOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -967,8 +965,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
 
         if (!profile.IsEmpty)
         {
-            string name = original?.IccProfileName is { Length: > 0 } n && IsValidKeyword(n) ? n : "ICC profile";
-            WriteChunk(output, PngChunkType.Iccp, [.. Encoding.Latin1.GetBytes(name), 0, 0, .. Compress(profile.Span)]);
+            WriteChunk(output, PngChunkType.Iccp, IccData(original?.IccProfileName, profile.Span));
         }
         else if (original?.SrgbRenderingIntent is byte intent)
         {
@@ -1048,19 +1045,9 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
     {
         if (metadata.Resolution is Resolution resolution)
         {
-            (double x, double y, byte unit) = resolution.Unit switch
+            Span<byte> data = stackalloc byte[9];
+            if (TryPhys(resolution, data))
             {
-                ResolutionUnit.PerMeter => (resolution.X, resolution.Y, (byte)1),
-                ResolutionUnit.PerCentimeter => (resolution.X * 100, resolution.Y * 100, (byte)1),
-                ResolutionUnit.PerInch => (resolution.X / 0.0254, resolution.Y / 0.0254, (byte)1),
-                _ => (resolution.X, resolution.Y, (byte)0),
-            };
-            if (x >= 1 && y >= 1 && x <= uint.MaxValue && y <= uint.MaxValue)
-            {
-                Span<byte> data = stackalloc byte[9];
-                BinaryPrimitives.WriteUInt32BigEndian(data, (uint)Math.Round(x));
-                BinaryPrimitives.WriteUInt32BigEndian(data[4..], (uint)Math.Round(y));
-                data[8] = unit;
                 WriteChunk(output, PngChunkType.Phys, data);
             }
         }
@@ -1074,7 +1061,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
         ReadOnlySpan<byte> xmp = metadata.Xmp.Span;
         if (!xmp.IsEmpty)
         {
-            WriteChunk(output, PngChunkType.Itxt, [.. XmpKeyword, 0, 0, 0, 0, 0, .. xmp]);
+            WriteChunk(output, PngChunkType.Itxt, [.. XmpPrefix.Span, .. xmp]);
         }
 
         // IPTC as ImageMagick, ExifTool and others read it from PNG: a zTXt "Raw profile type iptc" chunk holding a Photoshop
@@ -1082,8 +1069,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
         ReadOnlySpan<byte> iptc = metadata.IptcBytes.Span;
         if (!iptc.IsEmpty)
         {
-            string text = RawProfiles.Encode("iptc", PhotoshopResources.Create(iptc));
-            WriteChunk(output, PngChunkType.Ztxt, [.. Encoding.Latin1.GetBytes(RawProfiles.Prefix + "iptc"), 0, 0, .. Compress(Encoding.Latin1.GetBytes(text))]);
+            WriteChunk(output, PngChunkType.Ztxt, IptcData(iptc));
         }
 
         for (int i = 0; i < metadata.Text.Count; i++)
@@ -1094,30 +1080,73 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
                 continue;
             }
 
-            if (!IsValidKeyword(entry.Key))
-            {
-                throw new ArgumentException(
-                    $"The text key '{entry.Key}' is not a valid PNG keyword: it must be 1 to 79 Latin-1 printable characters with no leading, trailing or repeated spaces.");
-            }
+            WriteTextChunk(output, entry, original is not null && i < original.TextSources.Count ? original.TextSources[i] : null);
+        }
+    }
 
-            PngTextSource? source = original is not null && i < original.TextSources.Count ? original.TextSources[i] : null;
-            byte[] key = Encoding.Latin1.GetBytes(entry.Key);
-            bool latin1 = entry.Language is null && IsLatin1(entry.Value);
-            if (latin1 && source?.ChunkType == "zTXt")
-            {
-                WriteChunk(output, PngChunkType.Ztxt, [.. key, 0, 0, .. Compress(Encoding.Latin1.GetBytes(entry.Value))]);
-            }
-            else if (latin1 && source?.ChunkType != "iTXt")
-            {
-                WriteChunk(output, PngChunkType.Text, [.. key, 0, .. Encoding.Latin1.GetBytes(entry.Value)]);
-            }
-            else
-            {
-                bool compress = source?.Compressed == true;
-                byte[] text = Encoding.UTF8.GetBytes(entry.Value);
-                byte[] language = Encoding.ASCII.GetBytes(entry.Language ?? string.Empty);
-                WriteChunk(output, PngChunkType.Itxt, [.. key, 0, compress ? (byte)1 : (byte)0, 0, .. language, 0, 0, .. compress ? Compress(text) : text]);
-            }
+    /// <summary>The start of the iTXt chunk that holds XMP, up to the packet: its keyword, uncompressed, no language.</summary>
+    internal static ReadOnlyMemory<byte> XmpPrefix { get; } = (byte[])[.. "XML:com.adobe.xmp"u8, 0, 0, 0, 0, 0];
+
+    /// <summary>Fills a pHYs chunk's 9 bytes, or returns false for a resolution outside what the chunk holds.</summary>
+    internal static bool TryPhys(Resolution resolution, Span<byte> data)
+    {
+        (double x, double y, byte unit) = resolution.Unit switch
+        {
+            ResolutionUnit.PerMeter => (resolution.X, resolution.Y, (byte)1),
+            ResolutionUnit.PerCentimeter => (resolution.X * 100, resolution.Y * 100, (byte)1),
+            ResolutionUnit.PerInch => (resolution.X / 0.0254, resolution.Y / 0.0254, (byte)1),
+            _ => (resolution.X, resolution.Y, (byte)0),
+        };
+        if (!(x >= 1 && y >= 1 && x <= uint.MaxValue && y <= uint.MaxValue))
+        {
+            return false;
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(data, (uint)Math.Round(x));
+        BinaryPrimitives.WriteUInt32BigEndian(data[4..], (uint)Math.Round(y));
+        data[8] = unit;
+        return true;
+    }
+
+    /// <summary>The data of the zTXt "Raw profile type iptc" chunk.</summary>
+    internal static byte[] IptcData(ReadOnlySpan<byte> iptc)
+    {
+        string text = RawProfiles.Encode("iptc", PhotoshopResources.Create(iptc));
+        return [.. Encoding.Latin1.GetBytes(RawProfiles.Prefix + "iptc"), 0, 0, .. Compress(Encoding.Latin1.GetBytes(text))];
+    }
+
+    /// <summary>The data of an iCCP chunk, named as the file named it where that is a lawful keyword.</summary>
+    internal static byte[] IccData(string? name, ReadOnlySpan<byte> profile)
+    {
+        string keyword = name is { Length: > 0 } && IsValidKeyword(name) ? name : "ICC profile";
+        return [.. Encoding.Latin1.GetBytes(keyword), 0, 0, .. Compress(profile)];
+    }
+
+    /// <summary>Writes a text entry as tEXt, zTXt or iTXt: the kind it was read from where its value still fits it.</summary>
+    internal static void WriteTextChunk(Stream output, TextEntry entry, PngTextSource? source)
+    {
+        if (!IsValidKeyword(entry.Key))
+        {
+            throw new ArgumentException(
+                $"The text key '{entry.Key}' is not a valid PNG keyword: it must be 1 to 79 Latin-1 printable characters with no leading, trailing or repeated spaces.");
+        }
+
+        byte[] key = Encoding.Latin1.GetBytes(entry.Key);
+        bool latin1 = entry.Language is null && IsLatin1(entry.Value);
+        if (latin1 && source?.ChunkType == "zTXt")
+        {
+            WriteChunk(output, PngChunkType.Ztxt, [.. key, 0, 0, .. Compress(Encoding.Latin1.GetBytes(entry.Value))]);
+        }
+        else if (latin1 && source?.ChunkType != "iTXt")
+        {
+            WriteChunk(output, PngChunkType.Text, [.. key, 0, .. Encoding.Latin1.GetBytes(entry.Value)]);
+        }
+        else
+        {
+            bool compress = source?.Compressed == true;
+            byte[] text = Encoding.UTF8.GetBytes(entry.Value);
+            byte[] language = Encoding.ASCII.GetBytes(entry.Language ?? string.Empty);
+            WriteChunk(output, PngChunkType.Itxt, [.. key, 0, compress ? (byte)1 : (byte)0, 0, .. language, 0, 0, .. compress ? Compress(text) : text]);
         }
     }
 
