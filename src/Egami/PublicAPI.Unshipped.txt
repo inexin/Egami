@@ -43,6 +43,49 @@ Egami.Formats.Jbig2.Jbig2Symbol.Height.get -> int
 Egami.Formats.Jbig2.Jbig2Symbol.Jbig2Symbol(int width, int height, System.ReadOnlyMemory<byte> rows) -> void
 Egami.Formats.Jbig2.Jbig2Symbol.Rows.get -> System.ReadOnlyMemory<byte>
 Egami.Formats.Jbig2.Jbig2Symbol.Width.get -> int
+Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrAlphaStorage.Interleaved = 1 -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrAlphaStorage.None = 0 -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrAlphaStorage.Separate = 2 -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.All = 0 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.DcOnly = 3 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.NoFlexbits = 1 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.NoHighpass = 2 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrDetails
+Egami.Formats.JpegXr.JpegXrDetails.AlphaStorage.get -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrDetails.AlphaStorage.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.Bands.get -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrDetails.Bands.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.BitDepth.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.BitDepth.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.ColorCoding.get -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrDetails.ColorCoding.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.IsFrequencyOrder.get -> bool
+Egami.Formats.JpegXr.JpegXrDetails.IsFrequencyOrder.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.IsHdr.get -> bool
+Egami.Formats.JpegXr.JpegXrDetails.IsHdr.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.IsPremultiplied.get -> bool
+Egami.Formats.JpegXr.JpegXrDetails.IsPremultiplied.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.JpegXrDetails() -> void
+Egami.Formats.JpegXr.JpegXrDetails.Overlap.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.Overlap.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormat.get -> string!
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormat.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormatId.get -> System.Guid
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormatId.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.TileColumns.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.TileColumns.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.TileRows.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.TileRows.set -> void
+Egami.Formats.JpegXr.JpegXrFormat
+Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.NComponent = 6 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.YOnly = 0 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.Yuv420 = 1 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.Yuv422 = 2 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.Yuv444 = 3 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.YuvK = 4 -> Egami.Formats.JpegXr.JpegXrInternalColor
 Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.get -> int
 Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.init -> void
 Egami.Formats.Tiff.CloudOptimizedCheck
@@ -113,6 +156,7 @@ override Egami.Compression.DeflateWriteStream.WriteAsync(byte[]! buffer, int off
 override Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 override Egami.Compression.DeflateWriteStream.WriteByte(byte value) -> void
 override Egami.Formats.Jbig2.Jbig2Placement.GetHashCode() -> int
+override Egami.Formats.JpegXr.JpegXrDetails.Copy() -> Egami.Metadata.FormatDetails!
 override Egami.Metadata.MetadataEditOptions.Equals(object? obj) -> bool
 override Egami.Metadata.MetadataEditOptions.GetHashCode() -> int
 override Egami.Metadata.MetadataEditOptions.ToString() -> string!
@@ -137,6 +181,7 @@ static Egami.Formats.Jbig2.Jbig2Encoder.EncodeFile(System.Collections.Generic.IR
 static Egami.Formats.Jbig2.Jbig2Encoder.EncodeGlobals(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>! shared) -> byte[]!
 static Egami.Formats.Jbig2.Jbig2Placement.operator !=(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
 static Egami.Formats.Jbig2.Jbig2Placement.operator ==(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
+static Egami.Formats.JpegXr.JpegXrFormat.Info.get -> Egami.Formats.FormatInfo!
 static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string! path) -> Egami.Formats.Tiff.CloudOptimizedCheck!
 static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream! stream) -> Egami.Formats.Tiff.CloudOptimizedCheck!
 static Egami.Metadata.MetadataEditOptions.operator !=(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool

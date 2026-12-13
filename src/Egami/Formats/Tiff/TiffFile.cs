@@ -30,6 +30,9 @@ internal sealed class TiffSource : IDisposable
     /// <summary>Gets the bytes held for the file: its copy when the stream cannot seek, else nothing.</summary>
     public long HeldBytes => _rented is null ? 0 : Length;
 
+    /// <summary>Reads at offsets from a file already in memory.</summary>
+    public static TiffSource Over(byte[] data, int length) => new(null, new ArraySegment<byte>(data, 0, length), length, null);
+
     /// <summary>Opens the input for reading at offsets.</summary>
     public static TiffSource Open(EgamiInput input)
     {
@@ -203,6 +206,9 @@ internal sealed class TiffFile
 
     /// <summary>Gets the bytes an offset takes: 4 in classic TIFF, 8 in BigTIFF.</summary>
     public int OffsetSize => Big ? 8 : 4;
+
+    /// <summary>Reads the little-endian IFDs of a file with another header, such as a JPEG XR one.</summary>
+    public static TiffFile OverIfd(TiffSource source, EgamiInput input, long firstIfd) => new(source, false, false, firstIfd, input);
 
     /// <summary>Reads the header.</summary>
     public static TiffFile Open(TiffSource source, EgamiInput input)
