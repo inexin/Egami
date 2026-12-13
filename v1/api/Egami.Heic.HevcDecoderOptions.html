@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Heic_HevcDecoderOptions" data-uid="Egami.Heic.HevcDecoderOptions" class="text-break">
-Class HevcDecoderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L363"><i class="bi bi-code-slash"></i></a>
+Class HevcDecoderOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L403"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -173,7 +173,7 @@ while (decoder.NextFrame is HevcFrameInfo next)
 
   <h3 id="Egami_Heic_HevcDecoderOptions_CheckPictureHashes" data-uid="Egami.Heic.HevcDecoderOptions.CheckPictureHashes">
   CheckPictureHashes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L378"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L418"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether each picture is checked against its decoded picture hash SEI message, when it has one: a
@@ -206,7 +206,7 @@ picture that does not match throws <a class="xref" href="Egami.CorruptDataExcept
 
   <h3 id="Egami_Heic_HevcDecoderOptions_ConcealErrors" data-uid="Egami.Heic.HevcDecoderOptions.ConcealErrors">
   ConcealErrors
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L372"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L412"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether damaged slice data is concealed rather than thrown: the picture keeps what decoded before
@@ -239,7 +239,7 @@ the damage, stays a reference and comes out; damaged parameter sets and slice he
 
   <h3 id="Egami_Heic_HevcDecoderOptions_Default" data-uid="Egami.Heic.HevcDecoderOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L366"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L406"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -271,7 +271,7 @@ the damage, stays a reference and comes out; damaged parameter sets and slice he
 
   <h3 id="Egami_Heic_HevcDecoderOptions_FrameThreads" data-uid="Egami.Heic.HevcDecoderOptions.FrameThreads">
   FrameThreads
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L387"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L427"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the decoder uses frame threads where <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_MaxParallelism">MaxParallelism</a> is above 1:
@@ -307,7 +307,7 @@ either way. Defaults to false; Egami.Video's HEVC decoder turns it on.</p>
 
   <h3 id="Egami_Heic_HevcDecoderOptions_LowDelay" data-uid="Egami.Heic.HevcDecoderOptions.LowDelay">
   LowDelay
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L394"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L434"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether each picture decodes as soon as its access unit is complete and comes out as soon as the
@@ -341,7 +341,7 @@ decode in parallel. The pictures are the same either way. Defaults to false.</p>
 
   <h3 id="Egami_Heic_HevcDecoderOptions_MaxFramesInFlight" data-uid="Egami.Heic.HevcDecoderOptions.MaxFramesInFlight">
   MaxFramesInFlight
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L403"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L443"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many pictures may decode at once with <a class="xref" href="Egami.Heic.HevcDecoderOptions.html#Egami_Heic_HevcDecoderOptions_FrameThreads">FrameThreads</a>, at most, which bounds the memory their buffers
@@ -382,7 +382,7 @@ choice changes nothing. The pictures are the same either way.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L363" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HevcStreamDecoder.cs/#L403" class="edit-link">Edit this page</a>
         </div>
 
 
