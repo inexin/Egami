@@ -229,6 +229,8 @@ static Action<Stream> Target(string name) => name switch
     "dvi" => ReadDvi,
     "vf" => LoadVf,
     "pk" or "gf" => LoadTexBitmap,
+    "type1" => LoadType1,
+    "texmap" => LoadTexMap,
     "colr" => LoadColor,
     "instance" => InstanceFont,
     "svgpath" => ParseSvgPath,
@@ -2549,6 +2551,84 @@ static void ReadDvi(Stream stream)
     }
     catch (EgamiException)
     {
+    }
+}
+
+// The type1 target (TeX fonts stage C) loads the input as a PFB or PFA file, then as the text of the encrypted part (mutations of
+// ciphertext would only garble what follows), then as charstrings and subroutines cut at its zero bytes.
+static void LoadType1(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    byte[] wrapped =
+    [
+        .. "%!PS-AdobeFont-1.0\n/FontName /F def currentfile eexec\n"u8,
+        .. Egami.Fonts.Tests.Type1.Type1Builder.Encrypt(data, 55665, 4),
+    ];
+    var parts = new List<ReadOnlyMemory<byte>>();
+    for (int at = 0; at <= data.Length && parts.Count < 64;)
+    {
+        int length = data.AsSpan(at).IndexOf((byte)0);
+        length = length < 0 ? data.Length - at : length;
+        parts.Add(data.AsMemory(at, length));
+        at += length + 1;
+    }
+
+    Egami.Fonts.Type1CharString[] glyphs =
+    [
+        new("a", parts[0], parts), new("A", parts[1 % parts.Count], parts), new("acute", parts[^1], parts),
+    ];
+    foreach (bool strict in new[] { false, true })
+    {
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = Context() };
+        for (int form = 0; form < 3; form++)
+        {
+            try
+            {
+                var font = form == 0 ? Egami.Fonts.Type1Font.Load(data, options)
+                    : form == 1 ? Egami.Fonts.Type1Font.Load(wrapped, options)
+                    : Egami.Fonts.Type1Font.FromCharStrings("F", [0, 0, 1000, 1000], glyphs, 200_000, options);
+                Egami.Fonts.Typeface face = font.CreateTypeface();
+                _ = (face.FamilyName, face.FullName, face.PostScriptName, face.Style, face.UnitsPerEm, face.IsFixedPitch, face.BuiltInEncoding);
+                for (int g = 0; g < Math.Min(face.GlyphCount, 16); g++)
+                {
+                    _ = (face.GetGlyphName((ushort)g), face.GetAdvance((ushort)g), face.GetGlyphExtents((ushort)g));
+                }
+            }
+            catch (EgamiException)
+            {
+            }
+        }
+    }
+}
+
+// The texmap target (TeX fonts stage C) reads the input as a font map and as an encoding file, leniently and strictly.
+static void LoadTexMap(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    foreach (bool strict in new[] { false, true })
+    {
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = Context() };
+        try
+        {
+            var map = Egami.Fonts.TeX.TexFontMap.Load(data, options);
+            foreach (var entry in map.Entries)
+            {
+                map.TryGetEntry(entry.TfmName, out _);
+            }
+
+            _ = Egami.Fonts.TeX.TexFontMap.Combine(map, map).Entries.Count;
+        }
+        catch (EgamiException)
+        {
+        }
+
+        try
+        {
+            _ = Egami.Fonts.TeX.TexEncoding.Load(data, options).Glyphs.Count;
+        }
+        catch (EgamiException)
+        {
+        }
     }
 }
 

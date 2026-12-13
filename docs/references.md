@@ -224,6 +224,12 @@ description of DVI files (sections 583 to 591), also given in `dvitype.web`. `Vi
 free to use. Notices are in THIRD-PARTY-NOTICES.md. TeX Live's `tftopl`, `vftovp`, `pktype`, `gftype`, `dvitype`, `mf`,
 `gftopk` and `tex` run as black boxes to check them. GPL readers of TFM files (dvips, dvipdfmx, FontForge) are never read.
 
+For Type 1 fonts, Adobe's *Type 1 Font Format* (version 1.1) is the reference, with Adobe Technical Notes #5176 (CFF) and #5177
+(Type 2 charstrings) for what they become; `Type1Font` comes from Egap (MIT, the same author). Font map and encoding files follow
+the pdfTeX and dvips manuals, and the dvipdfm form follows the map files of an installed TeX Live; `TexFontLibrary` follows the
+TeX Directory Structure and Kpathsea's documented variables, with `kpsewhich` run as a black box to check it. pdfTeX, dvips,
+dvipdfmx, Kpathsea and FontForge sources are never read.
+
 For TrueType hinting (2.7.5), FreeType (FreeType License or GPLv2) is never read; its behaviour comes from the 2.7.5 FreeType
 Hinting Study and FreeType's public documentation pages. The OpenType and Apple TrueType specifications, Microsoft's ClearType
 backward-compatibility page and *The Raster Tragedy* are the references, with skrifa as the listed library.
