@@ -143,7 +143,7 @@ internal sealed partial class CgmPlayer
                 _a.EdgeOffset = _reader.ReadReal();
                 break;
             case 36: // PICK IDENTIFIER: no picture effect
-            case 48: // symbol attributes: act on POLYSYMBOL, which is not drawn yet
+            case 48: // symbol attributes: act on POLYSYMBOL only, which cannot be drawn
             case 49:
             case 50:
             case 51:

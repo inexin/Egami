@@ -54,6 +54,7 @@ internal sealed partial class CgmPlayer
         }
 
         _bodyStarted = _inBody = true;
+        _bodyValues = _a with { };
         double end = _realVdc ? 1 : 32767;
         (CgmPoint a, CgmPoint b) = _extent ?? (new CgmPoint(0, 0), new CgmPoint(end, end));
         double dx = b.X - a.X, dy = b.Y - a.Y;

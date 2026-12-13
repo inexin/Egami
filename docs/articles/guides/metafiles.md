@@ -9,7 +9,8 @@ any OS. It also reads Computer Graphics Metafiles (CGM, ISO/IEC 8632), the vecto
 ## Loading
 
 `Metafile.Load` reads a file, a stream or bytes in memory; gzip is detected by its first bytes. `Metafile.Kind` says what
-it holds (a `MetafileKind`: `Wmf`, `Emf`, `EmfPlusDual` or `EmfPlusOnly`), and the header gives the picture's size:
+it holds (a `MetafileKind`: `Wmf`, `Emf`, `EmfPlusDual`, `EmfPlusOnly` or `Cgm`), and the header gives the size of a
+Windows metafile's picture (for a CGM's, see [below](#cgm)):
 
 - `Size` and `Frame` are in points: an EMF's frame rectangle (0.01 mm), a placeable WMF's box and units per inch, or, for a
   WMF without a placeable header, its window extent at 96 DPI (with a `Metafile.NoPlaceableHeader` warning).
@@ -69,8 +70,9 @@ The open fonts are found only when they are installed, and many servers have non
 ## Raster.Load
 
 Registered with `EgamiContext.WithFormat`, `MetafileFormat` lets `Raster.Load` draw a metafile at its size at 96 DPI onto a
-transparent `Rgba8` raster, and `Raster.Probe` give that size from the header without drawing. `MetafileDecodeOptions.Dpi`
-sets another resolution.
+transparent `Rgba8` raster, and `Raster.Probe` give that size from the header without drawing (a CGM has no size header,
+so its first picture is read). `MetafileDecodeOptions.Dpi` sets another resolution. The `egami` command and its MCP server
+register the format, so they read these files too.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Metafiles.cs#metafile-format)]
 
@@ -162,7 +164,26 @@ one `Metafile` for each (a WMF or EMF file gives one):
 
 A picture's size comes from its VDC extent. Under metric scaling a unit is the file's number of millimetres. Under abstract
 scaling the file gives no size: a unit is a pixel at 96 DPI when that makes the longer side 96 to 4096 pixels, and otherwise
-the longer side is 1024 pixels. `Raster.Load` and `MetafileFormat` do not read CGM yet.
+the longer side is 1024 pixels.
+
+With `MetafileFormat` registered, `Raster.Load` draws a CGM's first picture as it does a WMF or EMF:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Metafiles.cs#metafile-cgm)]
+
+### Objects, links and layers
+
+A CGM can mark parts of a picture as application structures. WebCGM, the profile of technical publications, gives them
+types (`layer`, `grobject`, `para`, `subpara`, `grnode`) and attributes: links, names, tool tips, searchable text,
+hotspot areas and visibility. `Metafile.Objects` lists them as `MetafileObject`, each before those that stand in it:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Metafiles.cs#metafile-objects)]
+
+What an object's "visibility" switches off, or that of the layer or object around it, is not drawn. A region and a view
+context are given in the frame's points, the coordinates `Draw` uses without a box. Without a "region" attribute an
+object's area is what it draws, which is not computed. Attributes of other profiles than WebCGM are named in a warning
+and left out. Structures nested deeper than 256, and more than 65,536 in a picture, are not listed.
+
+### What a CGM draws
 
 This version draws lines, markers, polygons and polygon sets, rectangles, circles, ellipses and their arcs, and text, with
 their attributes and bundles; colour tables and direct colour in every colour model of ISO/IEC 8632; line and edge types
@@ -175,11 +196,24 @@ It draws parabolic, hyperbolic, B-spline, NURB and Bezier curves, places text al
 arrays and tile arrays with bitmap, run-length, CCITT, JPEG and PNG tiles. The cells of a picture are bounded by the context's
 `SafetyLimits.MaxPixels`; a picture that holds more throws `LimitExceededException` when it is drawn.
 
-What it does not draw yet (symbols of symbol libraries, application structure attributes and more) is named once in
-`Warnings` or in the diagnostics of the draw; nothing is dropped silently. A fault in a cell or image shows only when the
-picture is drawn, so it is in the diagnostics of the draw. Messages, application
-data and other escapes are reported there too. The limits that keep a hostile file from taking over (segments copied
-thousands of times, hatches finer than pixels) also warn.
+What it leaves out is named once in `Warnings`, or in the diagnostics of the draw; nothing is dropped silently:
+
+- Symbols (POLYSYMBOL): their libraries are outside the file.
+- GENERALIZED DRAWING PRIMITIVE, and ESCAPE elements other than 45.
+- DEVICE VIEWPORT and its modes: the VDC extent gives the picture's size.
+- COLOUR CALIBRATION, FONT PROPERTIES and GLYPH MAPPING.
+- LZW-coded tiles, which WebCGM does not allow. A JPEG tile in CIELAB or CIELUV is drawn as YCbCr.
+
+What it approximates:
+
+- The "locus then shape" clipping mode draws as "shape".
+- Highlighted segments are drawn normally.
+- Text on a compound text path runs right or left only, without its background or score lines.
+- Marker types other than 1 to 5 are asterisks, unknown line types solid, and unknown hatch styles horizontal lines.
+
+Messages and application data are reported too. A fault in a cell or image shows only when the picture is drawn, so it is
+in the diagnostics of the draw. The limits that keep a hostile file from taking over (segments copied thousands of times,
+hatches finer than pixels) also warn.
 
 ## What plays, and how close it is
 

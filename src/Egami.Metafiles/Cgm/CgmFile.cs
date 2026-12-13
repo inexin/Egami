@@ -48,6 +48,7 @@ internal static class CgmFile
     public static MetafileContent ReadPicture(byte[] data, int start, MetafileReport report)
     {
         CgmPlayer player = CgmPlayer.Play(data, start, report);
+        IReadOnlyList<MetafileObject> objects = player.Objects();
         return new MetafileContent
         {
             Data = data,
@@ -55,6 +56,8 @@ internal static class CgmFile
             Records = [],
             Description = player.Description,
             Cgm = new CgmPicture(start, player.Width, player.Height, player.UnitsPerInch),
+            Objects = objects,
+            ObjectVisibility = objects.Any(o => !o.IsVisible) ? objects.ToDictionary(o => o.Id, o => o.IsVisible, StringComparer.Ordinal) : null,
         };
     }
 }

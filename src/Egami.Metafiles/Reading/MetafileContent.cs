@@ -12,6 +12,12 @@ internal readonly record struct PlusRecord(ushort Type, ushort Flags, ReadOnlyMe
 /// <summary>A metafile's container read and checked: the header facts and the records, nothing drawn yet.</summary>
 internal sealed class MetafileContent
 {
+    /// <summary>A CGM picture's objects.</summary>
+    public IReadOnlyList<MetafileObject> Objects { get; init; } = [];
+
+    /// <summary>Which of a CGM picture's objects are visible, or null when all are.</summary>
+    public IReadOnlyDictionary<string, bool>? ObjectVisibility { get; init; }
+
     /// <summary>Gets the file's bytes, inflated when it was EMZ or WMZ.</summary>
     public required byte[] Data { get; init; }
 
