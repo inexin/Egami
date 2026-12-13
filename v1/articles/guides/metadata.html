@@ -160,7 +160,10 @@ foreach (EgamiDiagnostic warning in metadata.Warnings)
 }
 
 image.Save(&quot;duck-300dpi.png&quot;);
-</code></pre><h2 id="exif">EXIF</h2>
+</code></pre>
+<p>To change a file's metadata without decoding and re-encoding its pixels, see
+<a href="metadata-editing.html">Editing metadata without re-encoding</a>.</p>
+<h2 id="exif">EXIF</h2>
 <pre><code class="lang-csharp">if (image.Metadata.Exif is ExifData exif)
 {
     Console.WriteLine($&quot;{exif.CameraMake} {exif.CameraModel}, {exif.DateTaken}, {exif.Location}&quot;);

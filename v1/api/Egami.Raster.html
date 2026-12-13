@@ -1323,6 +1323,253 @@ foreach ((Rgba8 color, double weight) in colors)
 
 
 
+  <a id="Egami_Raster_EditMetadata_" data-uid="Egami.Raster.EditMetadata*"></a>
+
+  <h3 id="Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_Egami_Metadata_RasterMetadata_Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_" data-uid="Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,Egami.Metadata.RasterMetadata,Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)">
+  EditMetadata(Stream, Stream, RasterMetadata, MetadataEditOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L191"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Copies an image from one stream to another with the metadata of <code class="paramref">metadata</code>, without decoding or
+re-encoding its pixels. Each block <a class="xref" href="Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Blocks">Blocks</a> selects becomes what
+<code class="paramref">metadata</code> holds, so one it lacks is removed; the other blocks keep their bytes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static MetadataEditResult EditMetadata(Stream source, Stream destination, RasterMetadata metadata, MetadataEditOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The encoded image, read to its end.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>Where to write. It must not be the source.</p>
+</dd>
+    <dt><code>metadata</code> <a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a></dt>
+    <dd><p>The metadata to write. It is not changed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Metadata.MetadataEditOptions.html">MetadataEditOptions</a></dt>
+    <dd><p>What may change, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for everything.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.MetadataEditResult.html">MetadataEditResult</a></dt>
+    <dd><p>What changed, the sizes before and after, and warnings.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_Egami_Metadata_RasterMetadata_Egami_Metadata_MetadataEditOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Give one file the EXIF and XMP of another, leaving its color profile and comments alone.
+RasterMetadata from = Raster.ReadMetadata("tagged.jpg");
+using (FileStream source = File.OpenRead("sideways.jpg"))
+using (FileStream destination = File.Create("copied.jpg"))
+{
+    MetadataEditOptions only = new() { Blocks = MetadataBlocks.Exif | MetadataBlocks.Xmp };
+    Raster.EditMetadata(source, destination, from, only);
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or editing its metadata is not supported.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>A block is too big for the format, such as an EXIF block over 64 KB in a JPEG.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>A stream or <code class="paramref">metadata</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">destination</code> is <code class="paramref">source</code>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_EditMetadata_" data-uid="Egami.Raster.EditMetadata*"></a>
+
+  <h3 id="Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_" data-uid="Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)">
+  EditMetadata(Stream, Stream, Action&lt;RasterMetadata&gt;, MetadataEditOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L166"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Copies an image from one stream to another with its metadata changed, without decoding or re-encoding its pixels. See
+<a class="xref" href="Egami.Raster.html#Egami_Raster_EditMetadata_System_String_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_">EditMetadata(string, Action&lt;RasterMetadata&gt;, MetadataEditOptions?, EgamiContext?)</a>. On an exception, discard what
+<code class="paramref">destination</code> received.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static MetadataEditResult EditMetadata(Stream source, Stream destination, Action&lt;RasterMetadata&gt; edit, MetadataEditOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The encoded image, read to its end.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>Where to write. It must not be the source.</p>
+</dd>
+    <dt><code>edit</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.action-1">Action</a>&lt;<a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a>&gt;</dt>
+    <dd><p>Changes the metadata read from the source.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Metadata.MetadataEditOptions.html">MetadataEditOptions</a></dt>
+    <dd><p>What may change, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for everything.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.MetadataEditResult.html">MetadataEditResult</a></dt>
+    <dd><p>What changed, the sizes before and after, and warnings.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">using (FileStream source = File.OpenRead("duck.jpg"))
+using (FileStream destination = File.Create("tagged.jpg"))
+{
+    Raster.EditMetadata(source, destination, m =&gt; m.Text.Add(new TextEntry("Comment", "Checked")));
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or editing its metadata is not supported.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>A block is too big for the format, such as an EXIF block over 64 KB in a JPEG.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>A stream or <code class="paramref">edit</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">destination</code> is <code class="paramref">source</code>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_EditMetadata_" data-uid="Egami.Raster.EditMetadata*"></a>
+
+  <h3 id="Egami_Raster_EditMetadata_System_String_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_" data-uid="Egami.Raster.EditMetadata(System.String,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)">
+  EditMetadata(string, Action&lt;RasterMetadata&gt;, MetadataEditOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L141"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Changes an image file's metadata without decoding or re-encoding its pixels. Blocks the edit leaves alone keep their exact
+bytes, and a block set to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> or empty is removed. The result is written to a temporary file beside
+<code class="paramref">path</code>, which then replaces it in one step; when nothing changes, the file is left as it is. JPEG only, so far.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static MetadataEditResult EditMetadata(string path, Action&lt;RasterMetadata&gt; edit, MetadataEditOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file to edit.</p>
+</dd>
+    <dt><code>edit</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.action-1">Action</a>&lt;<a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a>&gt;</dt>
+    <dd><p>Changes the metadata read from the file.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Metadata.MetadataEditOptions.html">MetadataEditOptions</a></dt>
+    <dd><p>What may change, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for everything.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.MetadataEditResult.html">MetadataEditResult</a></dt>
+    <dd><p>What changed, the sizes before and after, and warnings.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_EditMetadata_System_String_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The pixels are copied as they are; only the metadata segments are written anew.
+Raster.EditMetadata("duck.jpg", metadata =&gt;
+{
+    metadata.RemoveGps();
+    metadata.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or editing its metadata is not supported.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>A block is too big for the format, such as an EXIF block over 64 KB in a JPEG.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> or <code class="paramref">edit</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>The file cannot be read or replaced.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Raster_EntropyBounds_" data-uid="Egami.Raster.EntropyBounds*"></a>
 
   <h3 id="Egami_Raster_EntropyBounds_System_Single_" data-uid="Egami.Raster.EntropyBounds(System.Single)">
@@ -5196,6 +5443,349 @@ Console.WriteLine($"{info.Format.Name} {info.Width} × {info.Height}, {info.Fram
 </dd>
     <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
     <dd><p>The header breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>The file cannot be read.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was canceled.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_ReadMetadata_" data-uid="Egami.Raster.ReadMetadata*"></a>
+
+  <h3 id="Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Raster.ReadMetadata(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  ReadMetadata(Stream, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L23"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads an image file's metadata without decoding any pixel: resolution, EXIF, XMP, IPTC, ICC profile, text and color tags.
+Details that only decoding finds, such as some formats' comments, may be missing.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static RasterMetadata ReadMetadata(Stream stream, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The encoded image. It is read from its current position and left open.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>. Metadata is read whatever <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_ReadMetadata">ReadMetadata</a> says.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a></dt>
+    <dd><p>The metadata.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
+RasterMetadata metadata = Raster.ReadMetadata("duck.jpg");
+Console.WriteLine($"{metadata.FormatName}: {metadata.Exif?.CameraModel}, {metadata.XmpData?.Title}");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or its metadata cannot be read without decoding the image.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_ReadMetadata_" data-uid="Egami.Raster.ReadMetadata*"></a>
+
+  <h3 id="Egami_Raster_ReadMetadata_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Raster.ReadMetadata(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  ReadMetadata(ReadOnlyMemory&lt;byte&gt;, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the metadata of an image in memory without decoding any pixel. See <a class="xref" href="Egami.Raster.html#Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadMetadata(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static RasterMetadata ReadMetadata(ReadOnlyMemory&lt;byte&gt; data, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The encoded image.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a></dt>
+    <dd><p>The metadata.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_ReadMetadata_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
+RasterMetadata metadata = Raster.ReadMetadata("duck.jpg");
+Console.WriteLine($"{metadata.FormatName}: {metadata.Exif?.CameraModel}, {metadata.XmpData?.Title}");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or its metadata cannot be read without decoding the image.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_ReadMetadata_" data-uid="Egami.Raster.ReadMetadata*"></a>
+
+  <h3 id="Egami_Raster_ReadMetadata_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Raster.ReadMetadata(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  ReadMetadata(string, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads an image file's metadata without decoding any pixel. See <a class="xref" href="Egami.Raster.html#Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadMetadata(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static RasterMetadata ReadMetadata(string path, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file path.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a></dt>
+    <dd><p>The metadata.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_ReadMetadata_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
+RasterMetadata metadata = Raster.ReadMetadata("duck.jpg");
+Console.WriteLine($"{metadata.FormatName}: {metadata.Exif?.CameraModel}, {metadata.XmpData?.Title}");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or its metadata cannot be read without decoding the image.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>The file cannot be read.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_ReadMetadataAsync_" data-uid="Egami.Raster.ReadMetadataAsync*"></a>
+
+  <h3 id="Egami_Raster_ReadMetadataAsync_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken_" data-uid="Egami.Raster.ReadMetadataAsync(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)">
+  ReadMetadataAsync(Stream, EgamiContext?, ReaderOptions?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads an image's metadata after reading the stream asynchronously. See <a class="xref" href="Egami.Raster.html#Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadMetadata(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task&lt;RasterMetadata&gt; ReadMetadataAsync(Stream stream, EgamiContext? context = null, ReaderOptions? options = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The encoded image.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels reading.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a>&gt;</dt>
+    <dd><p>The metadata.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_ReadMetadataAsync_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">RasterMetadata same = await Raster.ReadMetadataAsync("duck.jpg", cancellationToken: Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or its metadata cannot be read without decoding the image.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was canceled.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_ReadMetadataAsync_" data-uid="Egami.Raster.ReadMetadataAsync*"></a>
+
+  <h3 id="Egami_Raster_ReadMetadataAsync_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken_" data-uid="Egami.Raster.ReadMetadataAsync(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)">
+  ReadMetadataAsync(string, EgamiContext?, ReaderOptions?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Metadata.cs/#L110"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads an image file's metadata asynchronously. See <a class="xref" href="Egami.Raster.html#Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">ReadMetadata(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task&lt;RasterMetadata&gt; ReadMetadataAsync(string path, EgamiContext? context = null, ReaderOptions? options = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file path.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels reading.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a>&gt;</dt>
+    <dd><p>The metadata.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_ReadMetadataAsync_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">RasterMetadata same = await Raster.ReadMetadataAsync("duck.jpg", cancellationToken: Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data, or its metadata cannot be read without decoding the image.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a safety limit, such as the metadata size.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
     <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>

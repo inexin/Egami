@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class ExifData | Egami ">
       
-      <meta name="description" content="A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1 with its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is laid out again, keeping the maker note at its old offset when it fits, since maker notes often hold offsets of their own.">
+      <meta name="description" content="A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1 with its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is laid out again, keeping the maker note at its old offset, since maker notes often hold offsets of their own.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -99,7 +99,7 @@ Class ExifData  <a class="header-action link-secondary" title="View source" href
 
   <div class="markdown summary"><p>A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1
 with its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is
-laid out again, keeping the maker note at its old offset when it fits, since maker notes often hold offsets of their own.</p>
+laid out again, keeping the maker note at its old offset, since maker notes often hold offsets of their own.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -1022,8 +1022,8 @@ photo.Save("upright.jpg");</code></pre>
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/ExifData.cs/#L336"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Returns the block as bytes: the bytes it was read from if nothing was edited, else the block laid out again. A maker note
-that cannot stay at its old offset adds a warning to <a class="xref" href="Egami.Metadata.ExifData.html#Egami_Metadata_ExifData_Warnings">Warnings</a>.</p>
+  <div class="markdown level1 summary"><p>Returns the block as bytes: the bytes it was read from if nothing was edited, else the block laid out again, with the
+maker note at its old offset.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

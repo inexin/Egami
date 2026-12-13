@@ -12169,7 +12169,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Metadata.ExifData",
-      "Summary": "<p sourcefile=\"api/Egami.Metadata.ExifData.yml\" sourcestartlinenumber=\"1\">A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1\nwith its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is\nlaid out again, keeping the maker note at its old offset when it fits, since maker notes often hold offsets of their own.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.ExifData.yml\" sourcestartlinenumber=\"1\">A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1\nwith its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is\nlaid out again, keeping the maker note at its old offset, since maker notes often hold offsets of their own.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -12548,6 +12548,48 @@
       "IsMRef": true,
       "Title": "Egami.Metadata.IptcKey",
       "Summary": "<p sourcefile=\"api/Egami.Metadata.IptcKey.yml\" sourcestartlinenumber=\"1\">An IPTC-IIM dataset: its record and dataset numbers, as &quot;2:25&quot; for keywords. The named keys cover the datasets news, stock and\nphoto software read and write; any other pair works too.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.MetadataBlocks.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.MetadataBlocks.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.MetadataBlocks",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.MetadataBlocks.yml\" sourcestartlinenumber=\"1\">The kinds of metadata a lossless edit can change.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.MetadataEditOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.MetadataEditOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.MetadataEditOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.MetadataEditOptions.yml\" sourcestartlinenumber=\"1\">How <xref href=\"Egami.Raster.EditMetadata(System.String%2cSystem.Action%7bEgami.Metadata.RasterMetadata%7d%2cEgami.Metadata.MetadataEditOptions%2cEgami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref> edits a file.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.MetadataEditResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.MetadataEditResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.MetadataEditResult",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.MetadataEditResult.yml\" sourcestartlinenumber=\"1\">What a lossless metadata edit did.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -23165,11 +23207,11 @@
       "type": "Toc",
       "source_relative_path": "api/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "api/toc.html"
-        },
         ".json": {
           "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
         }
       },
       "version": ""
@@ -23976,6 +24018,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "articles/guides/metadata-editing.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/metadata-editing.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "articles/guides/metadata.md",
       "output": {
         ".html": {
@@ -24308,11 +24360,11 @@
       "type": "Toc",
       "source_relative_path": "articles/toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "articles/toc.html"
-        },
         ".json": {
           "relative_path": "articles/toc.json"
+        },
+        ".html": {
+          "relative_path": "articles/toc.html"
         }
       },
       "version": ""
@@ -24401,11 +24453,11 @@
       "type": "Toc",
       "source_relative_path": "toc.yml",
       "output": {
-        ".html": {
-          "relative_path": "toc.html"
-        },
         ".json": {
           "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
         }
       },
       "version": ""

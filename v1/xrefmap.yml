@@ -75957,6 +75957,163 @@ references:
   commentId: F:Egami.Metadata.IptcKey.Urgency
   fullName: Egami.Metadata.IptcKey.Urgency
   nameWithType: IptcKey.Urgency
+- uid: Egami.Metadata.MetadataBlocks
+  name: MetadataBlocks
+  href: api/Egami.Metadata.MetadataBlocks.html
+  commentId: T:Egami.Metadata.MetadataBlocks
+  fullName: Egami.Metadata.MetadataBlocks
+  nameWithType: MetadataBlocks
+- uid: Egami.Metadata.MetadataBlocks.All
+  name: All
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_All
+  commentId: F:Egami.Metadata.MetadataBlocks.All
+  fullName: Egami.Metadata.MetadataBlocks.All
+  nameWithType: MetadataBlocks.All
+- uid: Egami.Metadata.MetadataBlocks.Exif
+  name: Exif
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_Exif
+  commentId: F:Egami.Metadata.MetadataBlocks.Exif
+  fullName: Egami.Metadata.MetadataBlocks.Exif
+  nameWithType: MetadataBlocks.Exif
+- uid: Egami.Metadata.MetadataBlocks.Icc
+  name: Icc
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_Icc
+  commentId: F:Egami.Metadata.MetadataBlocks.Icc
+  fullName: Egami.Metadata.MetadataBlocks.Icc
+  nameWithType: MetadataBlocks.Icc
+- uid: Egami.Metadata.MetadataBlocks.Iptc
+  name: Iptc
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_Iptc
+  commentId: F:Egami.Metadata.MetadataBlocks.Iptc
+  fullName: Egami.Metadata.MetadataBlocks.Iptc
+  nameWithType: MetadataBlocks.Iptc
+- uid: Egami.Metadata.MetadataBlocks.None
+  name: None
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_None
+  commentId: F:Egami.Metadata.MetadataBlocks.None
+  fullName: Egami.Metadata.MetadataBlocks.None
+  nameWithType: MetadataBlocks.None
+- uid: Egami.Metadata.MetadataBlocks.Resolution
+  name: Resolution
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_Resolution
+  commentId: F:Egami.Metadata.MetadataBlocks.Resolution
+  fullName: Egami.Metadata.MetadataBlocks.Resolution
+  nameWithType: MetadataBlocks.Resolution
+- uid: Egami.Metadata.MetadataBlocks.Text
+  name: Text
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_Text
+  commentId: F:Egami.Metadata.MetadataBlocks.Text
+  fullName: Egami.Metadata.MetadataBlocks.Text
+  nameWithType: MetadataBlocks.Text
+- uid: Egami.Metadata.MetadataBlocks.Xmp
+  name: Xmp
+  href: api/Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_Xmp
+  commentId: F:Egami.Metadata.MetadataBlocks.Xmp
+  fullName: Egami.Metadata.MetadataBlocks.Xmp
+  nameWithType: MetadataBlocks.Xmp
+- uid: Egami.Metadata.MetadataEditOptions
+  name: MetadataEditOptions
+  href: api/Egami.Metadata.MetadataEditOptions.html
+  commentId: T:Egami.Metadata.MetadataEditOptions
+  fullName: Egami.Metadata.MetadataEditOptions
+  nameWithType: MetadataEditOptions
+- uid: Egami.Metadata.MetadataEditOptions.Blocks
+  name: Blocks
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Blocks
+  commentId: P:Egami.Metadata.MetadataEditOptions.Blocks
+  fullName: Egami.Metadata.MetadataEditOptions.Blocks
+  nameWithType: MetadataEditOptions.Blocks
+- uid: Egami.Metadata.MetadataEditOptions.Blocks*
+  name: Blocks
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Blocks_
+  commentId: Overload:Egami.Metadata.MetadataEditOptions.Blocks
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditOptions.Blocks
+  nameWithType: MetadataEditOptions.Blocks
+- uid: Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
+  name: KeepExifThumbnail
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_KeepExifThumbnail
+  commentId: P:Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
+  fullName: Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
+  nameWithType: MetadataEditOptions.KeepExifThumbnail
+- uid: Egami.Metadata.MetadataEditOptions.KeepExifThumbnail*
+  name: KeepExifThumbnail
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_KeepExifThumbnail_
+  commentId: Overload:Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
+  nameWithType: MetadataEditOptions.KeepExifThumbnail
+- uid: Egami.Metadata.MetadataEditOptions.Recovery
+  name: Recovery
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Recovery
+  commentId: P:Egami.Metadata.MetadataEditOptions.Recovery
+  fullName: Egami.Metadata.MetadataEditOptions.Recovery
+  nameWithType: MetadataEditOptions.Recovery
+- uid: Egami.Metadata.MetadataEditOptions.Recovery*
+  name: Recovery
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Recovery_
+  commentId: Overload:Egami.Metadata.MetadataEditOptions.Recovery
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditOptions.Recovery
+  nameWithType: MetadataEditOptions.Recovery
+- uid: Egami.Metadata.MetadataEditResult
+  name: MetadataEditResult
+  href: api/Egami.Metadata.MetadataEditResult.html
+  commentId: T:Egami.Metadata.MetadataEditResult
+  fullName: Egami.Metadata.MetadataEditResult
+  nameWithType: MetadataEditResult
+- uid: Egami.Metadata.MetadataEditResult.BytesAfter
+  name: BytesAfter
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_BytesAfter
+  commentId: P:Egami.Metadata.MetadataEditResult.BytesAfter
+  fullName: Egami.Metadata.MetadataEditResult.BytesAfter
+  nameWithType: MetadataEditResult.BytesAfter
+- uid: Egami.Metadata.MetadataEditResult.BytesAfter*
+  name: BytesAfter
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_BytesAfter_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.BytesAfter
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.BytesAfter
+  nameWithType: MetadataEditResult.BytesAfter
+- uid: Egami.Metadata.MetadataEditResult.BytesBefore
+  name: BytesBefore
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_BytesBefore
+  commentId: P:Egami.Metadata.MetadataEditResult.BytesBefore
+  fullName: Egami.Metadata.MetadataEditResult.BytesBefore
+  nameWithType: MetadataEditResult.BytesBefore
+- uid: Egami.Metadata.MetadataEditResult.BytesBefore*
+  name: BytesBefore
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_BytesBefore_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.BytesBefore
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.BytesBefore
+  nameWithType: MetadataEditResult.BytesBefore
+- uid: Egami.Metadata.MetadataEditResult.ChangedBlocks
+  name: ChangedBlocks
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_ChangedBlocks
+  commentId: P:Egami.Metadata.MetadataEditResult.ChangedBlocks
+  fullName: Egami.Metadata.MetadataEditResult.ChangedBlocks
+  nameWithType: MetadataEditResult.ChangedBlocks
+- uid: Egami.Metadata.MetadataEditResult.ChangedBlocks*
+  name: ChangedBlocks
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_ChangedBlocks_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.ChangedBlocks
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.ChangedBlocks
+  nameWithType: MetadataEditResult.ChangedBlocks
+- uid: Egami.Metadata.MetadataEditResult.Warnings
+  name: Warnings
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Warnings
+  commentId: P:Egami.Metadata.MetadataEditResult.Warnings
+  fullName: Egami.Metadata.MetadataEditResult.Warnings
+  nameWithType: MetadataEditResult.Warnings
+- uid: Egami.Metadata.MetadataEditResult.Warnings*
+  name: Warnings
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Warnings_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.Warnings
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.Warnings
+  nameWithType: MetadataEditResult.Warnings
 - uid: Egami.Metadata.RasterMetadata
   name: RasterMetadata
   href: api/Egami.Metadata.RasterMetadata.html
@@ -76158,6 +76315,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.RasterMetadata.Primaries
   nameWithType: RasterMetadata.Primaries
+- uid: Egami.Metadata.RasterMetadata.RemoveGps
+  name: RemoveGps()
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_RemoveGps
+  commentId: M:Egami.Metadata.RasterMetadata.RemoveGps
+  fullName: Egami.Metadata.RasterMetadata.RemoveGps()
+  nameWithType: RasterMetadata.RemoveGps()
+- uid: Egami.Metadata.RasterMetadata.RemoveGps*
+  name: RemoveGps
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_RemoveGps_
+  commentId: Overload:Egami.Metadata.RasterMetadata.RemoveGps
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.RemoveGps
+  nameWithType: RasterMetadata.RemoveGps
 - uid: Egami.Metadata.RasterMetadata.Resolution
   name: Resolution
   href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Resolution
@@ -76171,6 +76341,115 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.RasterMetadata.Resolution
   nameWithType: RasterMetadata.Resolution
+- uid: Egami.Metadata.RasterMetadata.SetArtist(System.String[])
+  name: SetArtist(params string[])
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetArtist_System_String___
+  commentId: M:Egami.Metadata.RasterMetadata.SetArtist(System.String[])
+  name.vb: SetArtist(ParamArray String())
+  fullName: Egami.Metadata.RasterMetadata.SetArtist(params string[])
+  fullName.vb: Egami.Metadata.RasterMetadata.SetArtist(ParamArray String())
+  nameWithType: RasterMetadata.SetArtist(params string[])
+  nameWithType.vb: RasterMetadata.SetArtist(ParamArray String())
+- uid: Egami.Metadata.RasterMetadata.SetArtist*
+  name: SetArtist
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetArtist_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetArtist
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetArtist
+  nameWithType: RasterMetadata.SetArtist
+- uid: Egami.Metadata.RasterMetadata.SetCopyright(System.String)
+  name: SetCopyright(string?)
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetCopyright_System_String_
+  commentId: M:Egami.Metadata.RasterMetadata.SetCopyright(System.String)
+  name.vb: SetCopyright(String)
+  fullName: Egami.Metadata.RasterMetadata.SetCopyright(string?)
+  fullName.vb: Egami.Metadata.RasterMetadata.SetCopyright(String)
+  nameWithType: RasterMetadata.SetCopyright(string?)
+  nameWithType.vb: RasterMetadata.SetCopyright(String)
+- uid: Egami.Metadata.RasterMetadata.SetCopyright*
+  name: SetCopyright
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetCopyright_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetCopyright
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetCopyright
+  nameWithType: RasterMetadata.SetCopyright
+- uid: Egami.Metadata.RasterMetadata.SetDateTaken(System.Nullable{System.DateTime},System.Nullable{System.TimeSpan})
+  name: SetDateTaken(DateTime?, TimeSpan?)
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetDateTaken_System_Nullable_System_DateTime__System_Nullable_System_TimeSpan__
+  commentId: M:Egami.Metadata.RasterMetadata.SetDateTaken(System.Nullable{System.DateTime},System.Nullable{System.TimeSpan})
+  name.vb: SetDateTaken(Date?, TimeSpan?)
+  fullName: Egami.Metadata.RasterMetadata.SetDateTaken(System.DateTime?, System.TimeSpan?)
+  fullName.vb: Egami.Metadata.RasterMetadata.SetDateTaken(Date?, System.TimeSpan?)
+  nameWithType: RasterMetadata.SetDateTaken(DateTime?, TimeSpan?)
+  nameWithType.vb: RasterMetadata.SetDateTaken(Date?, TimeSpan?)
+- uid: Egami.Metadata.RasterMetadata.SetDateTaken*
+  name: SetDateTaken
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetDateTaken_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetDateTaken
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetDateTaken
+  nameWithType: RasterMetadata.SetDateTaken
+- uid: Egami.Metadata.RasterMetadata.SetDescription(System.String)
+  name: SetDescription(string?)
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetDescription_System_String_
+  commentId: M:Egami.Metadata.RasterMetadata.SetDescription(System.String)
+  name.vb: SetDescription(String)
+  fullName: Egami.Metadata.RasterMetadata.SetDescription(string?)
+  fullName.vb: Egami.Metadata.RasterMetadata.SetDescription(String)
+  nameWithType: RasterMetadata.SetDescription(string?)
+  nameWithType.vb: RasterMetadata.SetDescription(String)
+- uid: Egami.Metadata.RasterMetadata.SetDescription*
+  name: SetDescription
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetDescription_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetDescription
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetDescription
+  nameWithType: RasterMetadata.SetDescription
+- uid: Egami.Metadata.RasterMetadata.SetKeywords(System.String[])
+  name: SetKeywords(params string[])
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetKeywords_System_String___
+  commentId: M:Egami.Metadata.RasterMetadata.SetKeywords(System.String[])
+  name.vb: SetKeywords(ParamArray String())
+  fullName: Egami.Metadata.RasterMetadata.SetKeywords(params string[])
+  fullName.vb: Egami.Metadata.RasterMetadata.SetKeywords(ParamArray String())
+  nameWithType: RasterMetadata.SetKeywords(params string[])
+  nameWithType.vb: RasterMetadata.SetKeywords(ParamArray String())
+- uid: Egami.Metadata.RasterMetadata.SetKeywords*
+  name: SetKeywords
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetKeywords_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetKeywords
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetKeywords
+  nameWithType: RasterMetadata.SetKeywords
+- uid: Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation)
+  name: SetOrientation(ImageOrientation)
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetOrientation_Egami_Metadata_ImageOrientation_
+  commentId: M:Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation)
+  fullName: Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation)
+  nameWithType: RasterMetadata.SetOrientation(ImageOrientation)
+- uid: Egami.Metadata.RasterMetadata.SetOrientation*
+  name: SetOrientation
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetOrientation_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetOrientation
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetOrientation
+  nameWithType: RasterMetadata.SetOrientation
+- uid: Egami.Metadata.RasterMetadata.SetRating(System.Nullable{System.Int32})
+  name: SetRating(int?)
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetRating_System_Nullable_System_Int32__
+  commentId: M:Egami.Metadata.RasterMetadata.SetRating(System.Nullable{System.Int32})
+  name.vb: SetRating(Integer?)
+  fullName: Egami.Metadata.RasterMetadata.SetRating(int?)
+  fullName.vb: Egami.Metadata.RasterMetadata.SetRating(Integer?)
+  nameWithType: RasterMetadata.SetRating(int?)
+  nameWithType.vb: RasterMetadata.SetRating(Integer?)
+- uid: Egami.Metadata.RasterMetadata.SetRating*
+  name: SetRating
+  href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_SetRating_
+  commentId: Overload:Egami.Metadata.RasterMetadata.SetRating
+  isSpec: "True"
+  fullName: Egami.Metadata.RasterMetadata.SetRating
+  nameWithType: RasterMetadata.SetRating
 - uid: Egami.Metadata.RasterMetadata.Text
   name: Text
   href: api/Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_Text
@@ -93577,6 +93856,40 @@ references:
   isSpec: "True"
   fullName: Egami.Raster.DominantColors
   nameWithType: Raster.DominantColors
+- uid: Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,Egami.Metadata.RasterMetadata,Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)
+  name: EditMetadata(Stream, Stream, RasterMetadata, MetadataEditOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_Egami_Metadata_RasterMetadata_Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,Egami.Metadata.RasterMetadata,Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)
+  name.vb: EditMetadata(Stream, Stream, RasterMetadata, MetadataEditOptions, EgamiContext)
+  fullName: Egami.Raster.EditMetadata(System.IO.Stream, System.IO.Stream, Egami.Metadata.RasterMetadata, Egami.Metadata.MetadataEditOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.EditMetadata(System.IO.Stream, System.IO.Stream, Egami.Metadata.RasterMetadata, Egami.Metadata.MetadataEditOptions, Egami.EgamiContext)
+  nameWithType: Raster.EditMetadata(Stream, Stream, RasterMetadata, MetadataEditOptions?, EgamiContext?)
+  nameWithType.vb: Raster.EditMetadata(Stream, Stream, RasterMetadata, MetadataEditOptions, EgamiContext)
+- uid: Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)
+  name: EditMetadata(Stream, Stream, Action<RasterMetadata>, MetadataEditOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_EditMetadata_System_IO_Stream_System_IO_Stream_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.EditMetadata(System.IO.Stream,System.IO.Stream,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)
+  name.vb: EditMetadata(Stream, Stream, Action(Of RasterMetadata), MetadataEditOptions, EgamiContext)
+  fullName: Egami.Raster.EditMetadata(System.IO.Stream, System.IO.Stream, System.Action<Egami.Metadata.RasterMetadata>, Egami.Metadata.MetadataEditOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.EditMetadata(System.IO.Stream, System.IO.Stream, System.Action(Of Egami.Metadata.RasterMetadata), Egami.Metadata.MetadataEditOptions, Egami.EgamiContext)
+  nameWithType: Raster.EditMetadata(Stream, Stream, Action<RasterMetadata>, MetadataEditOptions?, EgamiContext?)
+  nameWithType.vb: Raster.EditMetadata(Stream, Stream, Action(Of RasterMetadata), MetadataEditOptions, EgamiContext)
+- uid: Egami.Raster.EditMetadata(System.String,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)
+  name: EditMetadata(string, Action<RasterMetadata>, MetadataEditOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_EditMetadata_System_String_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.EditMetadata(System.String,System.Action{Egami.Metadata.RasterMetadata},Egami.Metadata.MetadataEditOptions,Egami.EgamiContext)
+  name.vb: EditMetadata(String, Action(Of RasterMetadata), MetadataEditOptions, EgamiContext)
+  fullName: Egami.Raster.EditMetadata(string, System.Action<Egami.Metadata.RasterMetadata>, Egami.Metadata.MetadataEditOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.EditMetadata(String, System.Action(Of Egami.Metadata.RasterMetadata), Egami.Metadata.MetadataEditOptions, Egami.EgamiContext)
+  nameWithType: Raster.EditMetadata(string, Action<RasterMetadata>, MetadataEditOptions?, EgamiContext?)
+  nameWithType.vb: Raster.EditMetadata(String, Action(Of RasterMetadata), MetadataEditOptions, EgamiContext)
+- uid: Egami.Raster.EditMetadata*
+  name: EditMetadata
+  href: api/Egami.Raster.html#Egami_Raster_EditMetadata_
+  commentId: Overload:Egami.Raster.EditMetadata
+  isSpec: "True"
+  fullName: Egami.Raster.EditMetadata
+  nameWithType: Raster.EditMetadata
 - uid: Egami.Raster.EntropyBounds(System.Single)
   name: EntropyBounds(float)
   href: api/Egami.Raster.html#Egami_Raster_EntropyBounds_System_Single_
@@ -94266,6 +94579,65 @@ references:
   isSpec: "True"
   fullName: Egami.Raster.ProbeAsync
   nameWithType: Raster.ProbeAsync
+- uid: Egami.Raster.ReadMetadata(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: ReadMetadata(Stream, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadata_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Raster.ReadMetadata(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: ReadMetadata(Stream, EgamiContext, ReaderOptions)
+  fullName: Egami.Raster.ReadMetadata(System.IO.Stream, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Raster.ReadMetadata(System.IO.Stream, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: Raster.ReadMetadata(Stream, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: Raster.ReadMetadata(Stream, EgamiContext, ReaderOptions)
+- uid: Egami.Raster.ReadMetadata(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: ReadMetadata(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadata_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Raster.ReadMetadata(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: ReadMetadata(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+  fullName: Egami.Raster.ReadMetadata(System.ReadOnlyMemory<byte>, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Raster.ReadMetadata(System.ReadOnlyMemory(Of Byte), Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: Raster.ReadMetadata(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: Raster.ReadMetadata(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+- uid: Egami.Raster.ReadMetadata(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: ReadMetadata(string, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadata_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Raster.ReadMetadata(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: ReadMetadata(String, EgamiContext, ReaderOptions)
+  fullName: Egami.Raster.ReadMetadata(string, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Raster.ReadMetadata(String, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: Raster.ReadMetadata(string, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: Raster.ReadMetadata(String, EgamiContext, ReaderOptions)
+- uid: Egami.Raster.ReadMetadata*
+  name: ReadMetadata
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadata_
+  commentId: Overload:Egami.Raster.ReadMetadata
+  isSpec: "True"
+  fullName: Egami.Raster.ReadMetadata
+  nameWithType: Raster.ReadMetadata
+- uid: Egami.Raster.ReadMetadataAsync(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)
+  name: ReadMetadataAsync(Stream, EgamiContext?, ReaderOptions?, CancellationToken)
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadataAsync_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken_
+  commentId: M:Egami.Raster.ReadMetadataAsync(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)
+  name.vb: ReadMetadataAsync(Stream, EgamiContext, ReaderOptions, CancellationToken)
+  fullName: Egami.Raster.ReadMetadataAsync(System.IO.Stream, Egami.EgamiContext?, Egami.Formats.ReaderOptions?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Raster.ReadMetadataAsync(System.IO.Stream, Egami.EgamiContext, Egami.Formats.ReaderOptions, System.Threading.CancellationToken)
+  nameWithType: Raster.ReadMetadataAsync(Stream, EgamiContext?, ReaderOptions?, CancellationToken)
+  nameWithType.vb: Raster.ReadMetadataAsync(Stream, EgamiContext, ReaderOptions, CancellationToken)
+- uid: Egami.Raster.ReadMetadataAsync(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)
+  name: ReadMetadataAsync(string, EgamiContext?, ReaderOptions?, CancellationToken)
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadataAsync_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_System_Threading_CancellationToken_
+  commentId: M:Egami.Raster.ReadMetadataAsync(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions,System.Threading.CancellationToken)
+  name.vb: ReadMetadataAsync(String, EgamiContext, ReaderOptions, CancellationToken)
+  fullName: Egami.Raster.ReadMetadataAsync(string, Egami.EgamiContext?, Egami.Formats.ReaderOptions?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Raster.ReadMetadataAsync(String, Egami.EgamiContext, Egami.Formats.ReaderOptions, System.Threading.CancellationToken)
+  nameWithType: Raster.ReadMetadataAsync(string, EgamiContext?, ReaderOptions?, CancellationToken)
+  nameWithType.vb: Raster.ReadMetadataAsync(String, EgamiContext, ReaderOptions, CancellationToken)
+- uid: Egami.Raster.ReadMetadataAsync*
+  name: ReadMetadataAsync
+  href: api/Egami.Raster.html#Egami_Raster_ReadMetadataAsync_
+  commentId: Overload:Egami.Raster.ReadMetadataAsync
+  isSpec: "True"
+  fullName: Egami.Raster.ReadMetadataAsync
+  nameWithType: Raster.ReadMetadataAsync
 - uid: Egami.Raster.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)
   name: Save(Stream, FormatInfo, WriterOptions?)
   href: api/Egami.Raster.html#Egami_Raster_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_

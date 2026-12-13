@@ -98,7 +98,7 @@ Classes
       <dt><a class="xref" href="Egami.Metadata.ExifData.html">ExifData</a></dt>
       <dd><p>A parsed EXIF block (a TIFF structure, CIPA DC-008): the tags of IFD0, the EXIF, GPS and interoperability sub-IFDs and IFD1
 with its thumbnail, with typed getters for the common ones. An unedited block writes back byte for byte; after an edit it is
-laid out again, keeping the maker note at its old offset when it fits, since maker notes often hold offsets of their own.</p>
+laid out again, keeping the maker note at its old offset, since maker notes often hold offsets of their own.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -158,6 +158,16 @@ is not plain ASCII.</p>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Metadata.IptcEntry.html">IptcEntry</a></dt>
       <dd><p>One IPTC-IIM dataset as stored: its key and its bytes.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.MetadataEditOptions.html">MetadataEditOptions</a></dt>
+      <dd><p>How <a class="xref" href="Egami.Raster.html#Egami_Raster_EditMetadata_System_String_System_Action_Egami_Metadata_RasterMetadata__Egami_Metadata_MetadataEditOptions_Egami_EgamiContext_">EditMetadata(string, Action&lt;RasterMetadata&gt;, MetadataEditOptions?, EgamiContext?)</a> edits a file.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.MetadataEditResult.html">MetadataEditResult</a></dt>
+      <dd><p>What a lossless metadata edit did.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -317,6 +327,11 @@ corner of the first pixel, or a point, so (0, 0) is the first pixel's centre.</p
       <dt><a class="xref" href="Egami.Metadata.ImageOrientation.html">ImageOrientation</a></dt>
       <dd><p>How stored pixels must be turned to show the image upright: the EXIF Orientation tag (274). The value says which way the camera
 was held; <code>AutoOrient</code> applies it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Metadata.MetadataBlocks.html">MetadataBlocks</a></dt>
+      <dd><p>The kinds of metadata a lossless edit can change.</p>
 </dd>
     </dl>
     <dl class="jumplist">

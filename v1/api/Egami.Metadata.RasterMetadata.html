@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Metadata_RasterMetadata" data-uid="Egami.Metadata.RasterMetadata" class="text-break">
-Class RasterMetadata  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L111"><i class="bi bi-code-slash"></i></a>
+Class RasterMetadata  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L10"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -889,11 +889,403 @@ raster.Apply(ops =&gt; ops.ConvertColor(ColorProfile.Srgb));</code></pre>
 
 
 
+  <a id="Egami_Metadata_RasterMetadata_RemoveGps_" data-uid="Egami.Metadata.RasterMetadata.RemoveGps*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_RemoveGps" data-uid="Egami.Metadata.RasterMetadata.RemoveGps">
+  RemoveGps()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Removes the position: EXIF's GPS tags and XMP's <code>exif:GPS</code> properties. An XMP packet that cannot be read but names GPS is
+removed whole. Other images in the file, such as a motion photo's video, are not changed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void RemoveGps()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_RemoveGps_examples">Examples</h4>
+  <pre><code class="lang-csharp">// The pixels are copied as they are; only the metadata segments are written anew.
+Raster.EditMetadata("duck.jpg", metadata =&gt;
+{
+    metadata.RemoveGps();
+    metadata.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetArtist_" data-uid="Egami.Metadata.RasterMetadata.SetArtist*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetArtist_System_String___" data-uid="Egami.Metadata.RasterMetadata.SetArtist(System.String[])">
+  SetArtist(params string[])
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L112"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets who made the image, in EXIF (Artist), XMP (dc:creator) and, when the file has it, IPTC (by-line, 32 bytes each).
+No names, or only empty ones, removes them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetArtist(params string[] names)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>names</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>[]</dt>
+    <dd><p>The names, in order.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetArtist_System_String____examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">names</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetCopyright_" data-uid="Egami.Metadata.RasterMetadata.SetCopyright*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetCopyright_System_String_" data-uid="Egami.Metadata.RasterMetadata.SetCopyright(System.String)">
+  SetCopyright(string?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L91"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the copyright notice in EXIF, XMP (dc:rights) and, when the file has it, IPTC. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> or an empty
+string removes it from all three. IPTC holds its first 128 bytes.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetCopyright(string? notice)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>notice</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The notice, such as &quot;© 2026 Ada Lovelace&quot;.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetCopyright_System_String__examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetDateTaken_" data-uid="Egami.Metadata.RasterMetadata.SetDateTaken*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetDateTaken_System_Nullable_System_DateTime__System_Nullable_System_TimeSpan__" data-uid="Egami.Metadata.RasterMetadata.SetDateTaken(System.Nullable{System.DateTime},System.Nullable{System.TimeSpan})">
+  SetDateTaken(DateTime?, TimeSpan?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L224"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets when the picture was taken: EXIF DateTimeOriginal and its offset, XMP photoshop:DateCreated and, when the file has
+IPTC, date and time created. No time zone is assumed: leave <code class="paramref">offset</code> out when it is unknown.
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> removes them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetDateTaken(DateTime? date, TimeSpan? offset = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>date</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a>?</dt>
+    <dd><p>The local date and time; its <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime.kind">Kind</a> is ignored.</p>
+</dd>
+    <dt><code>offset</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timespan">TimeSpan</a>?</dt>
+    <dd><p>The offset from UTC there, to whole minutes, if known.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetDateTaken_System_Nullable_System_DateTime__System_Nullable_System_TimeSpan___examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">offset</code> is more than 14 hours or has seconds.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetDescription_" data-uid="Egami.Metadata.RasterMetadata.SetDescription*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetDescription_System_String_" data-uid="Egami.Metadata.RasterMetadata.SetDescription(System.String)">
+  SetDescription(string?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L135"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the description or caption, in EXIF (ImageDescription), XMP (dc:description) and, when the file has it, IPTC (caption,
+2,000 bytes). <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> or an empty string removes it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetDescription(string? description)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>description</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetDescription_System_String__examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetKeywords_" data-uid="Egami.Metadata.RasterMetadata.SetKeywords*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetKeywords_System_String___" data-uid="Egami.Metadata.RasterMetadata.SetKeywords(System.String[])">
+  SetKeywords(params string[])
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L156"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the keywords, in XMP (dc:subject) and, when the file has them, IPTC (64 bytes each) and Windows' XPKeywords. No
+keywords removes them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetKeywords(params string[] keywords)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>keywords</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>[]</dt>
+    <dd><p>The keywords.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetKeywords_System_String____examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">keywords</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetOrientation_" data-uid="Egami.Metadata.RasterMetadata.SetOrientation*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetOrientation_Egami_Metadata_ImageOrientation_" data-uid="Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation)">
+  SetOrientation(ImageOrientation)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets how the stored pixels are to be turned for display, in EXIF and in any XMP copy. This changes the tag only, not the
+pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetOrientation(ImageOrientation orientation)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>orientation</code> <a class="xref" href="Egami.Metadata.ImageOrientation.html">ImageOrientation</a></dt>
+    <dd><p>The EXIF orientation.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetOrientation_Egami_Metadata_ImageOrientation__examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">orientation</code> is not one of the EXIF values 1 to 8.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Metadata_RasterMetadata_SetRating_" data-uid="Egami.Metadata.RasterMetadata.SetRating*"></a>
+
+  <h3 id="Egami_Metadata_RasterMetadata_SetRating_System_Nullable_System_Int32__" data-uid="Egami.Metadata.RasterMetadata.SetRating(System.Nullable{System.Int32})">
+  SetRating(int?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L178"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the rating in XMP (xmp:Rating): -1 for rejected, 0 for unrated, 1 to 5 stars. Windows' EXIF rating tags follow when
+present. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> removes it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetRating(int? rating)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>rating</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd><p>The rating.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_RasterMetadata_SetRating_System_Nullable_System_Int32___examples">Examples</h4>
+  <pre><code class="lang-csharp">Raster.EditMetadata("duck.jpg", m =&gt;
+{
+    m.SetArtist("Ada Lovelace");
+    m.SetDescription("A duck on a pond");
+    m.SetKeywords("duck", "pond");
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright("© 2026 Ada Lovelace");
+});</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">rating</code> is not -1 to 5.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.cs/#L111" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/RasterMetadata.Editing.cs/#L10" class="edit-link">Edit this page</a>
         </div>
 
 

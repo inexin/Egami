@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Editing metadata without re-encoding | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Editing metadata without re-encoding | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/metadata-editing.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="editing-metadata-without-re-encoding">Editing metadata without re-encoding</h1>
+
+<p><code>Raster.EditMetadata</code> changes what a JPEG says about itself and copies its pixels byte for byte, so nothing is lost to another
+round of compression. <code>Raster.ReadMetadata</code> reads that information, in any format Egami loads, without decoding a pixel. Both
+use the same <a href="metadata.html"><code>RasterMetadata</code></a> as <code>Raster.Load</code>.</p>
+<h2 id="reading">Reading</h2>
+<pre><code class="lang-csharp">// No pixel is decoded, so this is quick even for a huge file.
+RasterMetadata metadata = Raster.ReadMetadata(&quot;duck.jpg&quot;);
+Console.WriteLine($&quot;{metadata.FormatName}: {metadata.Exif?.CameraModel}, {metadata.XmpData?.Title}&quot;);
+</code></pre><pre><code class="lang-csharp">RasterMetadata same = await Raster.ReadMetadataAsync(&quot;duck.jpg&quot;, cancellationToken: Ct);
+</code></pre>
+<p>A few details only a decode finds, such as some formats' comments in <code>FormatDetails</code>, may be missing. SVG, metafiles and
+other vector formats are not read this way.</p>
+<h2 id="editing-a-file">Editing a file</h2>
+<pre><code class="lang-csharp">// The pixels are copied as they are; only the metadata segments are written anew.
+Raster.EditMetadata(&quot;duck.jpg&quot;, metadata =&gt;
+{
+    metadata.RemoveGps();
+    metadata.SetCopyright(&quot;© 2026 Ada Lovelace&quot;);
+});
+</code></pre>
+<p>The file is never changed in place. Egami writes a new file beside it and then puts that file in its place in one step, so a
+crash or an exception leaves the original as it was. When nothing changes, the file is not touched.</p>
+<p>Blocks you leave alone keep their exact bytes. A block you set to <code>null</code> or empty is removed. Edited EXIF is laid out again, with
+the camera's maker note at its old offset, so the offsets inside it stay right.</p>
+<h2 id="setting-a-value-everywhere-it-belongs">Setting a value everywhere it belongs</h2>
+<p>EXIF, XMP and IPTC often have a place for the same value, and programs disagree about which to read. The <code>Set…</code> methods on
+<code>RasterMetadata</code> keep them in step, following the Metadata Working Group's guidelines: they write EXIF and XMP, and IPTC only
+when the file already has it. Setting <code>Exif</code>, <code>XmpData</code> or <code>Iptc</code> yourself changes that block alone.</p>
+<pre><code class="lang-csharp">Raster.EditMetadata(&quot;duck.jpg&quot;, m =&gt;
+{
+    m.SetArtist(&quot;Ada Lovelace&quot;);
+    m.SetDescription(&quot;A duck on a pond&quot;);
+    m.SetKeywords(&quot;duck&quot;, &quot;pond&quot;);
+    m.SetRating(5);
+    m.SetDateTaken(new DateTime(2026, 6, 1, 14, 30, 0), TimeSpan.FromHours(2));
+    m.SetOrientation(ImageOrientation.Normal);
+    m.SetCopyright(&quot;© 2026 Ada Lovelace&quot;);
+});
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>EXIF</th>
+<th>XMP</th>
+<th>IPTC, if present</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SetCopyright</code></td>
+<td>Copyright</td>
+<td>dc:rights</td>
+<td>Copyright notice</td>
+</tr>
+<tr>
+<td><code>SetArtist</code></td>
+<td>Artist (and XPAuthor)</td>
+<td>dc:creator</td>
+<td>By-line</td>
+</tr>
+<tr>
+<td><code>SetDescription</code></td>
+<td>ImageDescription</td>
+<td>dc:description</td>
+<td>Caption</td>
+</tr>
+<tr>
+<td><code>SetKeywords</code></td>
+<td>XPKeywords, if present</td>
+<td>dc:subject</td>
+<td>Keywords</td>
+</tr>
+<tr>
+<td><code>SetRating</code></td>
+<td>Windows rating tags, if present</td>
+<td>xmp:Rating</td>
+<td></td>
+</tr>
+<tr>
+<td><code>SetDateTaken</code></td>
+<td>DateTimeOriginal and its offset</td>
+<td>photoshop:DateCreated</td>
+<td>Date and time created</td>
+</tr>
+<tr>
+<td><code>SetOrientation</code></td>
+<td>Orientation</td>
+<td>tiff:Orientation, if present</td>
+<td></td>
+</tr>
+<tr>
+<td><code>RemoveGps</code></td>
+<td>The GPS tags</td>
+<td>exif:GPS…</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The same methods work on a raster you loaded, before you save it.</p>
+<h2 id="streams">Streams</h2>
+<pre><code class="lang-csharp">using (FileStream source = File.OpenRead(&quot;duck.jpg&quot;))
+using (FileStream destination = File.Create(&quot;tagged.jpg&quot;))
+{
+    Raster.EditMetadata(source, destination, m =&gt; m.Text.Add(new TextEntry(&quot;Comment&quot;, &quot;Checked&quot;)));
+}
+</code></pre>
+<p>Passing a <code>RasterMetadata</code> instead of a callback makes the selected blocks say what it says:</p>
+<pre><code class="lang-csharp">// Give one file the EXIF and XMP of another, leaving its color profile and comments alone.
+RasterMetadata from = Raster.ReadMetadata(&quot;tagged.jpg&quot;);
+using (FileStream source = File.OpenRead(&quot;sideways.jpg&quot;))
+using (FileStream destination = File.Create(&quot;copied.jpg&quot;))
+{
+    MetadataEditOptions only = new() { Blocks = MetadataBlocks.Exif | MetadataBlocks.Xmp };
+    Raster.EditMetadata(source, destination, from, only);
+}
+</code></pre><h2 id="options-and-results">Options and results</h2>
+<pre><code class="lang-csharp">MetadataEditOptions options = new()
+{
+    Blocks = MetadataBlocks.All &amp; ~MetadataBlocks.Icc, // never touch the color profile
+    KeepExifThumbnail = false,                          // it may show what was cropped away
+};
+MetadataEditResult result = Raster.EditMetadata(&quot;duck.jpg&quot;, m =&gt; m.RemoveGps(), options);
+</code></pre><pre><code class="lang-csharp">Console.WriteLine($&quot;{result.ChangedBlocks}: {result.BytesBefore} -&gt; {result.BytesAfter} bytes&quot;);
+foreach (EgamiDiagnostic warning in result.Warnings)
+{
+    Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;);
+}
+</code></pre><h2 id="jpeg">JPEG</h2>
+<ul>
+<li>Everything from the first scan to the end of the file is copied byte for byte, including images after the first (HDR gain
+maps, depth maps, motion-photo video). The Multi-Picture Format index is updated to point at them.</li>
+<li>XMP too big for one segment is split into standard and extended XMP, and read back whole.</li>
+<li><code>Resolution</code> goes into the JFIF segment, and into EXIF's resolution tags when the file has them.</li>
+<li>A comment is the <code>Text</code> key <code>&quot;Comment&quot;</code>. JPEG has no place for other keys (<code>Metadata.TextNotStored</code>).</li>
+<li>A segment holds 64 KB, so a bigger EXIF block is refused with <code>InvalidOperationException</code>.</li>
+</ul>
+<h2 id="what-to-watch-for">What to watch for</h2>
+<ul>
+<li><strong>Content Credentials (C2PA)</strong> are kept but no longer verify once a file changes
+(<code>Metadata.ContentCredentialsInvalid</code>).</li>
+<li><strong>Removing a position</strong> cleans the main image's metadata only. Later images and motion-photo video are copied as they are
+and may still hold it (<code>Metadata.SecondaryImagesKept</code>).</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/metadata-editing.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
