@@ -112,6 +112,7 @@ changes that break code come only in a new major version.
   HEIC images decode as before, and the output is unchanged.
 - HEVC decoding on a CPU with AVX2 takes less time again on one thread: the inverse transforms of 8x8 to 32x32 and the
   deblocking filter's boundary strengths are vectorised. The output is unchanged.
+- HEVC residual parsing takes fewer branches, so decoding is a little faster on one thread again. The output is unchanged.
 - Fixed: a damaged HEVC stream whose pictures change size, chroma format or bit depth without starting a new sequence
   could throw `IndexOutOfRangeException`. Such a reference picture now counts as missing.
 - Fixed: `HevcStreamDecoder` with frame threads (`HevcDecoderOptions.FrameThreads`, which Egami.Video.Hevc turns on) could
