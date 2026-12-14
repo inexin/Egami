@@ -79958,6 +79958,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
   nameWithType: MetadataEditOptions.KeepExifThumbnail
+- uid: Egami.Metadata.MetadataEditOptions.KeepOtherData
+  name: KeepOtherData
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_KeepOtherData
+  commentId: P:Egami.Metadata.MetadataEditOptions.KeepOtherData
+  fullName: Egami.Metadata.MetadataEditOptions.KeepOtherData
+  nameWithType: MetadataEditOptions.KeepOtherData
+- uid: Egami.Metadata.MetadataEditOptions.KeepOtherData*
+  name: KeepOtherData
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_KeepOtherData_
+  commentId: Overload:Egami.Metadata.MetadataEditOptions.KeepOtherData
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditOptions.KeepOtherData
+  nameWithType: MetadataEditOptions.KeepOtherData
 - uid: Egami.Metadata.MetadataEditOptions.Recovery
   name: Recovery
   href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Recovery
@@ -80016,6 +80029,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditResult.ChangedBlocks
   nameWithType: MetadataEditResult.ChangedBlocks
+- uid: Egami.Metadata.MetadataEditResult.DroppedOtherData
+  name: DroppedOtherData
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_DroppedOtherData
+  commentId: P:Egami.Metadata.MetadataEditResult.DroppedOtherData
+  fullName: Egami.Metadata.MetadataEditResult.DroppedOtherData
+  nameWithType: MetadataEditResult.DroppedOtherData
+- uid: Egami.Metadata.MetadataEditResult.DroppedOtherData*
+  name: DroppedOtherData
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_DroppedOtherData_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.DroppedOtherData
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.DroppedOtherData
+  nameWithType: MetadataEditResult.DroppedOtherData
 - uid: Egami.Metadata.MetadataEditResult.Warnings
   name: Warnings
   href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Warnings

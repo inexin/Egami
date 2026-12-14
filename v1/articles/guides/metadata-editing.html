@@ -214,7 +214,20 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 {
     Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;);
 }
-</code></pre><h2 id="what-each-format-holds">What each format holds</h2>
+</code></pre><h2 id="from-the-shell">From the shell</h2>
+<p>The <a href="../cli/index.html#metadata">egami command</a> does the same without any code:</p>
+<pre><code class="lang-sh">egami metadata show photo.jpg
+egami metadata set photo.jpg --in-place --copyright &quot;Ada Lovelace&quot; --date-taken 2026-05-17T14:30:00+02:00
+egami metadata set &quot;photos/*.jpg&quot; -o shared/{name}.jpg --remove-gps
+egami metadata strip photo.jpg -o clean.jpg --keep icc
+</code></pre>
+<p><code>set</code> takes <code>--copyright</code>, <code>--artist</code>, <code>--description</code>, <code>--date-taken</code>, <code>--keywords</code>, <code>--rating</code>, <code>--orientation</code> and
+<code>--remove-gps</code>. <code>strip</code> and <code>copy</code> edit the file the same way when the output keeps its format.</p>
+<h2 id="with-an-ai-assistant">With an AI assistant</h2>
+<p><a href="../cli/assistants.html"><code>egami mcp</code></a> serves the same commands as the tools <code>metadata_show</code>, <code>metadata_set</code>, <code>metadata_strip</code>
+and <code>metadata_copy</code>, with the options in snake case (<code>remove_gps</code>, <code>date_taken</code>, <code>in_place</code>). Their results hold the lines
+and warnings the command prints, and they read and write only the folders the assistant may use.</p>
+<h2 id="what-each-format-holds">What each format holds</h2>
 <table>
 <thead>
 <tr>
@@ -272,7 +285,7 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>yes</td>
 <td>yes</td>
 <td>yes, not in sequences</td>
-<td>no</td>
+<td>read only</td>
 </tr>
 <tr>
 <td>Text</td>
@@ -284,6 +297,17 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 <td>no</td>
 <td>no</td>
 <td>no</td>
+</tr>
+<tr>
+<td>Orientation</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>no</td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+<td>read only</td>
 </tr>
 <tr>
 <td>Resolution</td>
@@ -304,6 +328,10 @@ edits a GIF, which keeps the XMP copy.</p>
 <ul>
 <li>Everything from the first scan to the end of the file is copied byte for byte, including images after the first (HDR gain
 maps, depth maps, motion-photo video). The Multi-Picture Format index is updated to point at them.</li>
+<li><code>MetadataEditOptions.KeepOtherData = false</code> leaves out those images and the segments that are not metadata, such as a
+camera's own, and <code>DroppedOtherData</code> says that it did. <code>egami metadata strip</code> without <code>--keep</code> does this. A strip that
+keeps a block keeps them: a gain map counts as part of the image, but one that is described in XMP may not be applied once
+the XMP is removed (<code>Metadata.GainMapMetadataRemoved</code>).</li>
 <li>XMP too big for one segment is split into standard and extended XMP, and read back whole.</li>
 <li><code>Resolution</code> goes into the JFIF segment, and into EXIF's resolution tags when the file has them.</li>
 <li>A comment is the <code>Text</code> key <code>&quot;Comment&quot;</code>. JPEG has no place for other keys (<code>Metadata.TextNotStored</code>).</li>
@@ -364,6 +392,9 @@ that does this no longer fits and is removed (<code>Metadata.JpegReconstructionD
 </ul>
 <h2 id="what-to-watch-for">What to watch for</h2>
 <ul>
+<li><strong>Refused files.</strong> Editing throws <code>UnsupportedFormatException</code>, and leaves the file as it is, for other formats, for camera
+RAW files other than DNG, and for AVIF and HEIC files with a <code>mini</code> box or laid out in movie fragments. In a TIFF, only the
+first full-resolution page is edited.</li>
 <li><strong>Content Credentials (C2PA)</strong> are kept but no longer verify once a file changes
 (<code>Metadata.ContentCredentialsInvalid</code>).</li>
 <li><strong>Removing a position</strong> cleans the main image's metadata only. Later images and motion-photo video are copied as they are

@@ -228,11 +228,47 @@ MetadataEditResult result = Raster.EditMetadata("duck.jpg", m =&gt; m.RemoveGps(
 
 
 
+  <a id="Egami_Metadata_MetadataEditOptions_KeepOtherData_" data-uid="Egami.Metadata.MetadataEditOptions.KeepOtherData*"></a>
+
+  <h3 id="Egami_Metadata_MetadataEditOptions_KeepOtherData" data-uid="Egami.Metadata.MetadataEditOptions.KeepOtherData">
+  KeepOtherData
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether a JPEG keeps what is neither its main image nor metadata: the images and video after the first image's end (HDR
+gain maps, depth maps, motion-photo video) and the application segments that are not a metadata block, the JFIF header or
+Adobe's color marker, such as a camera's own. When <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, they are left out whatever
+<a class="xref" href="Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Blocks">Blocks</a> says, as are the Photoshop resources other than IPTC. Other formats keep everything. Defaults to
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool KeepOtherData { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Metadata_MetadataEditOptions_Recovery_" data-uid="Egami.Metadata.MetadataEditOptions.Recovery*"></a>
 
   <h3 id="Egami_Metadata_MetadataEditOptions_Recovery" data-uid="Egami.Metadata.MetadataEditOptions.Recovery">
   Recovery
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L59"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how a damaged file is handled. Defaults to <a class="xref" href="Egami.Formats.RecoveryMode.html#Egami_Formats_RecoveryMode_Lenient">Lenient</a>.</p>

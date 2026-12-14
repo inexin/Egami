@@ -16,7 +16,7 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 - `convert`, `resize`, `thumbnail`, `crop`, `rotate`, `flip`, `auto-orient`: one operation per command, on any number of files.
 - `run`: a chain of steps (`resize 800x + sharpen 0.5 + save out.webp`), or a JSON workflow file with `--workflow`.
 - `compare`, `stats`: differences and channel statistics; `compare` exits 1 when the images differ.
-- `frames split`, `frames join`, `layers`, `metadata show|strip|copy`, `color`, `text`, `overlay`, `montage`, `trace`, `ocr`.
+- `frames split`, `frames join`, `layers`, `metadata show|set|strip|copy`, `color`, `text`, `overlay`, `montage`, `trace`, `ocr`.
 - `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2) to WOFF2, WOFF or back to TTF/OTF/TTC; subsets for the web;
   names, tables and Unicode coverage.
 - `dicom anonymize` (preview): DICOM files de-identified by the PS3.15 basic profile, the options as flags and the key
@@ -86,6 +86,7 @@ Metadata, writer settings and a check:
 ```sh
 egami metadata show photo.jpg
 egami metadata strip photo.jpg -o clean.jpg
+egami metadata set "photos/*.jpg" --in-place --copyright "Ada Lovelace" --keywords "sea,sky" --remove-gps
 egami convert logo.png -o logo-small.png --set png.compression-level=9
 egami compare logo.png logo-small.png
 ```
@@ -133,7 +134,9 @@ each returns one message naming the tools to call.
   everywhere.
 - Writing `-o -` without `-f`: standard output has no extension, so name the format.
 - Writing over the originals: egami refuses unless `--in-place`. Write to a new folder with `-o out/{name}.{ext}`.
-- Re-encoding a JPEG to strip metadata: `metadata strip` without `--keep` rewrites a JPEG without decoding it.
+- Converting or using `--reencode` to change metadata: `metadata set`, `strip` and `copy` edit JPEG, PNG, WebP, GIF, TIFF,
+  DNG, PSD, AVIF, HEIC and JPEG XL files without re-encoding. Removing only the position is `metadata set --remove-gps`, not
+  `strip`. A `strip` without `--keep` also drops a JPEG's gain map and other extra images. Read the warnings: they say what a format could not hold and what other images in a file still carry.
 - Anonymizing a DICOM tree into one folder: series often name their files alike (`IM0001`), and egami refuses outputs that
   clash. Keep the folders with `-o "anon/{dir}/{name}.dcm"`. Without `--key` or `--save-key` each run draws a new key, so
   UIDs differ from one run to the next.

@@ -231,9 +231,30 @@ its EXIF orientation, shrinks it (never enlarges) to fit <code>--size</code> (25
 metadata. The other commands do those only when asked: <code>--auto-orient</code>, <code>--to srgb</code> and <code>--strip</code>.</p>
 <p><code>rotate</code>, <code>flip</code> and <code>auto-orient</code> turn a JPEG written as JPEG without decoding it, so no quality is lost, when the angle
 allows; <code>--reencode</code> decodes instead. <code>flip</code> has no default direction: give <code>horizontal</code>, <code>vertical</code> or <code>both</code>, since
-ImageMagick's <code>-flip</code> and a photo app's flip mirror opposite ways. <code>metadata strip</code> without <code>--keep</code> rewrites a JPEG without
-decoding it too; any other metadata edit that would write a lossy format again (JPEG, lossy WebP, AVIF, JPEG XL) asks for
-<code>--reencode</code>.</p>
+ImageMagick's <code>-flip</code> and a photo app's flip mirror opposite ways.</p>
+<h2 id="metadata">Metadata</h2>
+<p><code>metadata show</code> reads a file's color profile, EXIF, XMP, IPTC, text and resolution without decoding its pixels. <code>metadata set</code>,
+<code>strip</code> and <code>copy</code> change them and copy the coded pixels byte for byte in JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and
+JPEG XL files (<a href="../guides/metadata-editing.html#what-each-format-holds">what each format holds</a>):</p>
+<pre><code class="lang-sh">egami metadata set photo.jpg --in-place --copyright &quot;Ada Lovelace&quot; --keywords &quot;sea,sky&quot; --rating 4
+egami metadata set &quot;photos/*.heic&quot; -o shared/{name}.heic --remove-gps
+egami metadata strip photo.png -o clean.png --keep icc
+egami metadata copy edited.jpg --from original.jpg --only exif,xmp --in-place
+</code></pre>
+<ul>
+<li><code>set</code> writes each value to EXIF, XMP and IPTC <a href="../guides/metadata-editing.html#setting-a-value-everywhere-it-belongs">as they belong</a>.
+An empty value removes it. It does not convert: the output has the input's format.</li>
+<li><code>strip</code> removes every block but those <code>--keep</code> names. To remove only the position, use <code>set --remove-gps</code>.</li>
+<li>Without <code>--keep</code>, an edited JPEG also loses the images after its first one (HDR gain maps, depth maps, motion video) and
+the segments that are not metadata, such as a camera's own. With <code>--keep</code>, and in <code>set</code> and <code>copy</code>, they stay; a gain map
+counts as part of the image, but one that is described in XMP may not be applied when XMP is not kept
+(<code>Metadata.GainMapMetadataRemoved</code>). <code>--reencode</code> writes a new file from what Egami reads, a gain map included.</li>
+<li>Each file gets a line saying whether it was edited or re-encoded, which blocks changed and its size before and after, and
+then every warning, such as <code>Metadata.SecondaryImagesKept</code>.</li>
+<li><code>--in-place</code> replaces the file in one step, so a failure leaves the original; a file with nothing to change is not touched.</li>
+<li><code>strip</code> and <code>copy</code> to another format, with a writer option such as <code>--quality</code>, or with <code>--reencode</code>, decode the image and
+write it again; a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) then asks for <code>--reencode</code>, since it loses quality.</li>
+</ul>
 <h2 id="chaining-steps-with-run">Chaining steps with run</h2>
 <pre><code class="lang-sh">egami run in.jpg auto-orient + resize 1200x + sharpen 0.6 + save out.webp --quality 82
 egami run in.jpg save full.png + resize 256x256 + save thumb.webp
