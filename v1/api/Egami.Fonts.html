@@ -285,6 +285,12 @@ constants reads as all zeros.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.Type1Font.html">Type1Font</a></dt>
+      <dd><p>A Type 1 font program (Adobe Type 1 Font Format), as a PFB or PFA file holds it, converted to a bare CFF font that a
+<a class="xref" href="Egami.Fonts.Typeface.html">Typeface</a> draws. Immutable and safe to share across threads.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.Typeface.html">Typeface</a></dt>
       <dd><p>One font face: its names, style, metrics, character map, glyph outlines and kerning, read from a TrueType or OpenType font, a
 collection, or a bare CFF stream. Immutable and safe to share across threads, canvases and backends.</p>
@@ -418,6 +424,16 @@ vertical assembly and left to right for a horizontal one; consecutive parts over
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Fonts.TextMeasure.html">TextMeasure</a></dt>
       <dd><p>The size of text as <a class="xref" href="Egami.Fonts.Font.html#Egami_Fonts_Font_MeasureText_System_String_Egami_Fonts_Shaping_ShapingOptions_">MeasureText(string, ShapingOptions?)</a> lays it out, in canvas units.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.Type1CharString.html">Type1CharString</a></dt>
+      <dd><p>A glyph's charstring as a PostScript interpreter holds it: decrypted, without the leading bytes <code>lenIV</code> counts.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Fonts.Type1GlyphMetrics.html">Type1GlyphMetrics</a></dt>
+      <dd><p>A glyph's left side bearing and advance width from its <code>hsbw</code> or <code>sbw</code> command, in charstring units.</p>
 </dd>
     </dl>
     <dl class="jumplist">

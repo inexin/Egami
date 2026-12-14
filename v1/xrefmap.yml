@@ -29324,6 +29324,12 @@ references:
   commentId: F:Egami.Fonts.FontFileKind.Sfnt
   fullName: Egami.Fonts.FontFileKind.Sfnt
   nameWithType: FontFileKind.Sfnt
+- uid: Egami.Fonts.FontFileKind.Type1
+  name: Type1
+  href: api/Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Type1
+  commentId: F:Egami.Fonts.FontFileKind.Type1
+  fullName: Egami.Fonts.FontFileKind.Type1
+  nameWithType: FontFileKind.Type1
 - uid: Egami.Fonts.FontFileKind.Unknown
   name: Unknown
   href: api/Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Unknown
@@ -40094,6 +40100,63 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.TeX.TexCharacterMetrics.Width
   nameWithType: TexCharacterMetrics.Width
+- uid: Egami.Fonts.TeX.TexEncoding
+  name: TexEncoding
+  href: api/Egami.Fonts.TeX.TexEncoding.html
+  commentId: T:Egami.Fonts.TeX.TexEncoding
+  fullName: Egami.Fonts.TeX.TexEncoding
+  nameWithType: TexEncoding
+- uid: Egami.Fonts.TeX.TexEncoding.Glyphs
+  name: Glyphs
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Glyphs
+  commentId: P:Egami.Fonts.TeX.TexEncoding.Glyphs
+  fullName: Egami.Fonts.TeX.TexEncoding.Glyphs
+  nameWithType: TexEncoding.Glyphs
+- uid: Egami.Fonts.TeX.TexEncoding.Glyphs*
+  name: Glyphs
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Glyphs_
+  commentId: Overload:Egami.Fonts.TeX.TexEncoding.Glyphs
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexEncoding.Glyphs
+  nameWithType: TexEncoding.Glyphs
+- uid: Egami.Fonts.TeX.TexEncoding.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)
+  name: Load(Stream, FontLoadOptions?)
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.TeX.TexEncoding.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)
+  name.vb: Load(Stream, FontLoadOptions)
+  fullName: Egami.Fonts.TeX.TexEncoding.Load(System.IO.Stream, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.TeX.TexEncoding.Load(System.IO.Stream, Egami.Fonts.FontLoadOptions)
+  nameWithType: TexEncoding.Load(Stream, FontLoadOptions?)
+  nameWithType.vb: TexEncoding.Load(Stream, FontLoadOptions)
+- uid: Egami.Fonts.TeX.TexEncoding.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)
+  name: Load(ReadOnlySpan<byte>, FontLoadOptions?)
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.TeX.TexEncoding.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)
+  name.vb: Load(ReadOnlySpan(Of Byte), FontLoadOptions)
+  fullName: Egami.Fonts.TeX.TexEncoding.Load(System.ReadOnlySpan<byte>, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.TeX.TexEncoding.Load(System.ReadOnlySpan(Of Byte), Egami.Fonts.FontLoadOptions)
+  nameWithType: TexEncoding.Load(ReadOnlySpan<byte>, FontLoadOptions?)
+  nameWithType.vb: TexEncoding.Load(ReadOnlySpan(Of Byte), FontLoadOptions)
+- uid: Egami.Fonts.TeX.TexEncoding.Load*
+  name: Load
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Load_
+  commentId: Overload:Egami.Fonts.TeX.TexEncoding.Load
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexEncoding.Load
+  nameWithType: TexEncoding.Load
+- uid: Egami.Fonts.TeX.TexEncoding.Name
+  name: Name
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Name
+  commentId: P:Egami.Fonts.TeX.TexEncoding.Name
+  fullName: Egami.Fonts.TeX.TexEncoding.Name
+  nameWithType: TexEncoding.Name
+- uid: Egami.Fonts.TeX.TexEncoding.Name*
+  name: Name
+  href: api/Egami.Fonts.TeX.TexEncoding.html#Egami_Fonts_TeX_TexEncoding_Name_
+  commentId: Overload:Egami.Fonts.TeX.TexEncoding.Name
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexEncoding.Name
+  nameWithType: TexEncoding.Name
 - uid: Egami.Fonts.TeX.TexExtensibleRecipe
   name: TexExtensibleRecipe
   href: api/Egami.Fonts.TeX.TexExtensibleRecipe.html
@@ -40171,6 +40234,66 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.TeX.TexExtensibleRecipe.Top
   nameWithType: TexExtensibleRecipe.Top
+- uid: Egami.Fonts.TeX.TexFileKind
+  name: TexFileKind
+  href: api/Egami.Fonts.TeX.TexFileKind.html
+  commentId: T:Egami.Fonts.TeX.TexFileKind
+  fullName: Egami.Fonts.TeX.TexFileKind
+  nameWithType: TexFileKind
+- uid: Egami.Fonts.TeX.TexFileKind.Encoding
+  name: Encoding
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_Encoding
+  commentId: F:Egami.Fonts.TeX.TexFileKind.Encoding
+  fullName: Egami.Fonts.TeX.TexFileKind.Encoding
+  nameWithType: TexFileKind.Encoding
+- uid: Egami.Fonts.TeX.TexFileKind.GenericFont
+  name: GenericFont
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_GenericFont
+  commentId: F:Egami.Fonts.TeX.TexFileKind.GenericFont
+  fullName: Egami.Fonts.TeX.TexFileKind.GenericFont
+  nameWithType: TexFileKind.GenericFont
+- uid: Egami.Fonts.TeX.TexFileKind.Map
+  name: Map
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_Map
+  commentId: F:Egami.Fonts.TeX.TexFileKind.Map
+  fullName: Egami.Fonts.TeX.TexFileKind.Map
+  nameWithType: TexFileKind.Map
+- uid: Egami.Fonts.TeX.TexFileKind.Metrics
+  name: Metrics
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_Metrics
+  commentId: F:Egami.Fonts.TeX.TexFileKind.Metrics
+  fullName: Egami.Fonts.TeX.TexFileKind.Metrics
+  nameWithType: TexFileKind.Metrics
+- uid: Egami.Fonts.TeX.TexFileKind.OpenType
+  name: OpenType
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_OpenType
+  commentId: F:Egami.Fonts.TeX.TexFileKind.OpenType
+  fullName: Egami.Fonts.TeX.TexFileKind.OpenType
+  nameWithType: TexFileKind.OpenType
+- uid: Egami.Fonts.TeX.TexFileKind.PackedFont
+  name: PackedFont
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_PackedFont
+  commentId: F:Egami.Fonts.TeX.TexFileKind.PackedFont
+  fullName: Egami.Fonts.TeX.TexFileKind.PackedFont
+  nameWithType: TexFileKind.PackedFont
+- uid: Egami.Fonts.TeX.TexFileKind.TrueType
+  name: TrueType
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_TrueType
+  commentId: F:Egami.Fonts.TeX.TexFileKind.TrueType
+  fullName: Egami.Fonts.TeX.TexFileKind.TrueType
+  nameWithType: TexFileKind.TrueType
+- uid: Egami.Fonts.TeX.TexFileKind.Type1
+  name: Type1
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_Type1
+  commentId: F:Egami.Fonts.TeX.TexFileKind.Type1
+  fullName: Egami.Fonts.TeX.TexFileKind.Type1
+  nameWithType: TexFileKind.Type1
+- uid: Egami.Fonts.TeX.TexFileKind.VirtualFont
+  name: VirtualFont
+  href: api/Egami.Fonts.TeX.TexFileKind.html#Egami_Fonts_TeX_TexFileKind_VirtualFont
+  commentId: F:Egami.Fonts.TeX.TexFileKind.VirtualFont
+  fullName: Egami.Fonts.TeX.TexFileKind.VirtualFont
+  nameWithType: TexFileKind.VirtualFont
 - uid: Egami.Fonts.TeX.TexFixWord
   name: TexFixWord
   href: api/Egami.Fonts.TeX.TexFixWord.html
@@ -40324,6 +40447,659 @@ references:
   fullName.vb: Egami.Fonts.TeX.TexFixWord.<=
   nameWithType: TexFixWord.operator <=
   nameWithType.vb: TexFixWord.<=
+- uid: Egami.Fonts.TeX.TexFont
+  name: TexFont
+  href: api/Egami.Fonts.TeX.TexFont.html
+  commentId: T:Egami.Fonts.TeX.TexFont
+  fullName: Egami.Fonts.TeX.TexFont
+  nameWithType: TexFont
+- uid: Egami.Fonts.TeX.TexFont.BitmapFont
+  name: BitmapFont
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_BitmapFont
+  commentId: P:Egami.Fonts.TeX.TexFont.BitmapFont
+  fullName: Egami.Fonts.TeX.TexFont.BitmapFont
+  nameWithType: TexFont.BitmapFont
+- uid: Egami.Fonts.TeX.TexFont.BitmapFont*
+  name: BitmapFont
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_BitmapFont_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.BitmapFont
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.BitmapFont
+  nameWithType: TexFont.BitmapFont
+- uid: Egami.Fonts.TeX.TexFont.BitmapResolution
+  name: BitmapResolution
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_BitmapResolution
+  commentId: P:Egami.Fonts.TeX.TexFont.BitmapResolution
+  fullName: Egami.Fonts.TeX.TexFont.BitmapResolution
+  nameWithType: TexFont.BitmapResolution
+- uid: Egami.Fonts.TeX.TexFont.BitmapResolution*
+  name: BitmapResolution
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_BitmapResolution_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.BitmapResolution
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.BitmapResolution
+  nameWithType: TexFont.BitmapResolution
+- uid: Egami.Fonts.TeX.TexFont.Encoding
+  name: Encoding
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Encoding
+  commentId: P:Egami.Fonts.TeX.TexFont.Encoding
+  fullName: Egami.Fonts.TeX.TexFont.Encoding
+  nameWithType: TexFont.Encoding
+- uid: Egami.Fonts.TeX.TexFont.Encoding*
+  name: Encoding
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Encoding_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Encoding
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Encoding
+  nameWithType: TexFont.Encoding
+- uid: Egami.Fonts.TeX.TexFont.Kind
+  name: Kind
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Kind
+  commentId: P:Egami.Fonts.TeX.TexFont.Kind
+  fullName: Egami.Fonts.TeX.TexFont.Kind
+  nameWithType: TexFont.Kind
+- uid: Egami.Fonts.TeX.TexFont.Kind*
+  name: Kind
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Kind_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Kind
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Kind
+  nameWithType: TexFont.Kind
+- uid: Egami.Fonts.TeX.TexFont.MapEntry
+  name: MapEntry
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_MapEntry
+  commentId: P:Egami.Fonts.TeX.TexFont.MapEntry
+  fullName: Egami.Fonts.TeX.TexFont.MapEntry
+  nameWithType: TexFont.MapEntry
+- uid: Egami.Fonts.TeX.TexFont.MapEntry*
+  name: MapEntry
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_MapEntry_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.MapEntry
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.MapEntry
+  nameWithType: TexFont.MapEntry
+- uid: Egami.Fonts.TeX.TexFont.Metrics
+  name: Metrics
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Metrics
+  commentId: P:Egami.Fonts.TeX.TexFont.Metrics
+  fullName: Egami.Fonts.TeX.TexFont.Metrics
+  nameWithType: TexFont.Metrics
+- uid: Egami.Fonts.TeX.TexFont.Metrics*
+  name: Metrics
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Metrics_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Metrics
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Metrics
+  nameWithType: TexFont.Metrics
+- uid: Egami.Fonts.TeX.TexFont.Name
+  name: Name
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Name
+  commentId: P:Egami.Fonts.TeX.TexFont.Name
+  fullName: Egami.Fonts.TeX.TexFont.Name
+  nameWithType: TexFont.Name
+- uid: Egami.Fonts.TeX.TexFont.Name*
+  name: Name
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Name_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Name
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Name
+  nameWithType: TexFont.Name
+- uid: Egami.Fonts.TeX.TexFont.Path
+  name: Path
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Path
+  commentId: P:Egami.Fonts.TeX.TexFont.Path
+  fullName: Egami.Fonts.TeX.TexFont.Path
+  nameWithType: TexFont.Path
+- uid: Egami.Fonts.TeX.TexFont.Path*
+  name: Path
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Path_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Path
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Path
+  nameWithType: TexFont.Path
+- uid: Egami.Fonts.TeX.TexFont.Resolution
+  name: Resolution
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Resolution
+  commentId: P:Egami.Fonts.TeX.TexFont.Resolution
+  fullName: Egami.Fonts.TeX.TexFont.Resolution
+  nameWithType: TexFont.Resolution
+- uid: Egami.Fonts.TeX.TexFont.Resolution*
+  name: Resolution
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Resolution_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Resolution
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Resolution
+  nameWithType: TexFont.Resolution
+- uid: Egami.Fonts.TeX.TexFont.Size
+  name: Size
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Size
+  commentId: P:Egami.Fonts.TeX.TexFont.Size
+  fullName: Egami.Fonts.TeX.TexFont.Size
+  nameWithType: TexFont.Size
+- uid: Egami.Fonts.TeX.TexFont.Size*
+  name: Size
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Size_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Size
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Size
+  nameWithType: TexFont.Size
+- uid: Egami.Fonts.TeX.TexFont.TryGetGlyph(System.Int32,System.UInt16@)
+  name: TryGetGlyph(int, out ushort)
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TryGetGlyph_System_Int32_System_UInt16__
+  commentId: M:Egami.Fonts.TeX.TexFont.TryGetGlyph(System.Int32,System.UInt16@)
+  name.vb: TryGetGlyph(Integer, UShort)
+  fullName: Egami.Fonts.TeX.TexFont.TryGetGlyph(int, out ushort)
+  fullName.vb: Egami.Fonts.TeX.TexFont.TryGetGlyph(Integer, UShort)
+  nameWithType: TexFont.TryGetGlyph(int, out ushort)
+  nameWithType.vb: TexFont.TryGetGlyph(Integer, UShort)
+- uid: Egami.Fonts.TeX.TexFont.TryGetGlyph*
+  name: TryGetGlyph
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TryGetGlyph_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.TryGetGlyph
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.TryGetGlyph
+  nameWithType: TexFont.TryGetGlyph
+- uid: Egami.Fonts.TeX.TexFont.TryGetLocalFont(System.Int32,Egami.Fonts.TeX.TexFont@)
+  name: TryGetLocalFont(int, out TexFont?)
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TryGetLocalFont_System_Int32_Egami_Fonts_TeX_TexFont__
+  commentId: M:Egami.Fonts.TeX.TexFont.TryGetLocalFont(System.Int32,Egami.Fonts.TeX.TexFont@)
+  name.vb: TryGetLocalFont(Integer, TexFont)
+  fullName: Egami.Fonts.TeX.TexFont.TryGetLocalFont(int, out Egami.Fonts.TeX.TexFont?)
+  fullName.vb: Egami.Fonts.TeX.TexFont.TryGetLocalFont(Integer, Egami.Fonts.TeX.TexFont)
+  nameWithType: TexFont.TryGetLocalFont(int, out TexFont?)
+  nameWithType.vb: TexFont.TryGetLocalFont(Integer, TexFont)
+- uid: Egami.Fonts.TeX.TexFont.TryGetLocalFont*
+  name: TryGetLocalFont
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TryGetLocalFont_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.TryGetLocalFont
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.TryGetLocalFont
+  nameWithType: TexFont.TryGetLocalFont
+- uid: Egami.Fonts.TeX.TexFont.Typeface
+  name: Typeface
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Typeface
+  commentId: P:Egami.Fonts.TeX.TexFont.Typeface
+  fullName: Egami.Fonts.TeX.TexFont.Typeface
+  nameWithType: TexFont.Typeface
+- uid: Egami.Fonts.TeX.TexFont.Typeface*
+  name: Typeface
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Typeface_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.Typeface
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.Typeface
+  nameWithType: TexFont.Typeface
+- uid: Egami.Fonts.TeX.TexFont.VirtualFont
+  name: VirtualFont
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_VirtualFont
+  commentId: P:Egami.Fonts.TeX.TexFont.VirtualFont
+  fullName: Egami.Fonts.TeX.TexFont.VirtualFont
+  nameWithType: TexFont.VirtualFont
+- uid: Egami.Fonts.TeX.TexFont.VirtualFont*
+  name: VirtualFont
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_VirtualFont_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.VirtualFont
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.VirtualFont
+  nameWithType: TexFont.VirtualFont
+- uid: Egami.Fonts.TeX.TexFontEmbedding
+  name: TexFontEmbedding
+  href: api/Egami.Fonts.TeX.TexFontEmbedding.html
+  commentId: T:Egami.Fonts.TeX.TexFontEmbedding
+  fullName: Egami.Fonts.TeX.TexFontEmbedding
+  nameWithType: TexFontEmbedding
+- uid: Egami.Fonts.TeX.TexFontEmbedding.Full
+  name: Full
+  href: api/Egami.Fonts.TeX.TexFontEmbedding.html#Egami_Fonts_TeX_TexFontEmbedding_Full
+  commentId: F:Egami.Fonts.TeX.TexFontEmbedding.Full
+  fullName: Egami.Fonts.TeX.TexFontEmbedding.Full
+  nameWithType: TexFontEmbedding.Full
+- uid: Egami.Fonts.TeX.TexFontEmbedding.None
+  name: None
+  href: api/Egami.Fonts.TeX.TexFontEmbedding.html#Egami_Fonts_TeX_TexFontEmbedding_None
+  commentId: F:Egami.Fonts.TeX.TexFontEmbedding.None
+  fullName: Egami.Fonts.TeX.TexFontEmbedding.None
+  nameWithType: TexFontEmbedding.None
+- uid: Egami.Fonts.TeX.TexFontEmbedding.Subset
+  name: Subset
+  href: api/Egami.Fonts.TeX.TexFontEmbedding.html#Egami_Fonts_TeX_TexFontEmbedding_Subset
+  commentId: F:Egami.Fonts.TeX.TexFontEmbedding.Subset
+  fullName: Egami.Fonts.TeX.TexFontEmbedding.Subset
+  nameWithType: TexFontEmbedding.Subset
+- uid: Egami.Fonts.TeX.TexFontKind
+  name: TexFontKind
+  href: api/Egami.Fonts.TeX.TexFontKind.html
+  commentId: T:Egami.Fonts.TeX.TexFontKind
+  fullName: Egami.Fonts.TeX.TexFontKind
+  nameWithType: TexFontKind
+- uid: Egami.Fonts.TeX.TexFontKind.Bitmap
+  name: Bitmap
+  href: api/Egami.Fonts.TeX.TexFontKind.html#Egami_Fonts_TeX_TexFontKind_Bitmap
+  commentId: F:Egami.Fonts.TeX.TexFontKind.Bitmap
+  fullName: Egami.Fonts.TeX.TexFontKind.Bitmap
+  nameWithType: TexFontKind.Bitmap
+- uid: Egami.Fonts.TeX.TexFontKind.MetricsOnly
+  name: MetricsOnly
+  href: api/Egami.Fonts.TeX.TexFontKind.html#Egami_Fonts_TeX_TexFontKind_MetricsOnly
+  commentId: F:Egami.Fonts.TeX.TexFontKind.MetricsOnly
+  fullName: Egami.Fonts.TeX.TexFontKind.MetricsOnly
+  nameWithType: TexFontKind.MetricsOnly
+- uid: Egami.Fonts.TeX.TexFontKind.Outline
+  name: Outline
+  href: api/Egami.Fonts.TeX.TexFontKind.html#Egami_Fonts_TeX_TexFontKind_Outline
+  commentId: F:Egami.Fonts.TeX.TexFontKind.Outline
+  fullName: Egami.Fonts.TeX.TexFontKind.Outline
+  nameWithType: TexFontKind.Outline
+- uid: Egami.Fonts.TeX.TexFontKind.Virtual
+  name: Virtual
+  href: api/Egami.Fonts.TeX.TexFontKind.html#Egami_Fonts_TeX_TexFontKind_Virtual
+  commentId: F:Egami.Fonts.TeX.TexFontKind.Virtual
+  fullName: Egami.Fonts.TeX.TexFontKind.Virtual
+  nameWithType: TexFontKind.Virtual
+- uid: Egami.Fonts.TeX.TexFontLibrary
+  name: TexFontLibrary
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html
+  commentId: T:Egami.Fonts.TeX.TexFontLibrary
+  fullName: Egami.Fonts.TeX.TexFontLibrary
+  nameWithType: TexFontLibrary
+- uid: Egami.Fonts.TeX.TexFontLibrary.#ctor(Egami.Fonts.TeX.TexFontLibraryOptions)
+  name: TexFontLibrary(TexFontLibraryOptions?)
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary__ctor_Egami_Fonts_TeX_TexFontLibraryOptions_
+  commentId: M:Egami.Fonts.TeX.TexFontLibrary.#ctor(Egami.Fonts.TeX.TexFontLibraryOptions)
+  name.vb: New(TexFontLibraryOptions)
+  fullName: Egami.Fonts.TeX.TexFontLibrary.TexFontLibrary(Egami.Fonts.TeX.TexFontLibraryOptions?)
+  fullName.vb: Egami.Fonts.TeX.TexFontLibrary.New(Egami.Fonts.TeX.TexFontLibraryOptions)
+  nameWithType: TexFontLibrary.TexFontLibrary(TexFontLibraryOptions?)
+  nameWithType.vb: TexFontLibrary.New(TexFontLibraryOptions)
+- uid: Egami.Fonts.TeX.TexFontLibrary.#ctor*
+  name: TexFontLibrary
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary__ctor_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibrary.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Fonts.TeX.TexFontLibrary.TexFontLibrary
+  fullName.vb: Egami.Fonts.TeX.TexFontLibrary.New
+  nameWithType: TexFontLibrary.TexFontLibrary
+  nameWithType.vb: TexFontLibrary.New
+- uid: Egami.Fonts.TeX.TexFontLibrary.FindFile(System.String,Egami.Fonts.TeX.TexFileKind)
+  name: FindFile(string, TexFileKind)
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_FindFile_System_String_Egami_Fonts_TeX_TexFileKind_
+  commentId: M:Egami.Fonts.TeX.TexFontLibrary.FindFile(System.String,Egami.Fonts.TeX.TexFileKind)
+  name.vb: FindFile(String, TexFileKind)
+  fullName: Egami.Fonts.TeX.TexFontLibrary.FindFile(string, Egami.Fonts.TeX.TexFileKind)
+  fullName.vb: Egami.Fonts.TeX.TexFontLibrary.FindFile(String, Egami.Fonts.TeX.TexFileKind)
+  nameWithType: TexFontLibrary.FindFile(string, TexFileKind)
+  nameWithType.vb: TexFontLibrary.FindFile(String, TexFileKind)
+- uid: Egami.Fonts.TeX.TexFontLibrary.FindFile*
+  name: FindFile
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_FindFile_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibrary.FindFile
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibrary.FindFile
+  nameWithType: TexFontLibrary.FindFile
+- uid: Egami.Fonts.TeX.TexFontLibrary.Map
+  name: Map
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_Map
+  commentId: P:Egami.Fonts.TeX.TexFontLibrary.Map
+  fullName: Egami.Fonts.TeX.TexFontLibrary.Map
+  nameWithType: TexFontLibrary.Map
+- uid: Egami.Fonts.TeX.TexFontLibrary.Map*
+  name: Map
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_Map_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibrary.Map
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibrary.Map
+  nameWithType: TexFontLibrary.Map
+- uid: Egami.Fonts.TeX.TexFontLibrary.Trees
+  name: Trees
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_Trees
+  commentId: P:Egami.Fonts.TeX.TexFontLibrary.Trees
+  fullName: Egami.Fonts.TeX.TexFontLibrary.Trees
+  nameWithType: TexFontLibrary.Trees
+- uid: Egami.Fonts.TeX.TexFontLibrary.Trees*
+  name: Trees
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_Trees_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibrary.Trees
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibrary.Trees
+  nameWithType: TexFontLibrary.Trees
+- uid: Egami.Fonts.TeX.TexFontLibrary.TryGetFont(System.String,Egami.Fonts.TeX.TexFont@,System.Nullable{System.Double},System.Nullable{System.Int32})
+  name: TryGetFont(string, out TexFont?, double?, int?)
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_TryGetFont_System_String_Egami_Fonts_TeX_TexFont__System_Nullable_System_Double__System_Nullable_System_Int32__
+  commentId: M:Egami.Fonts.TeX.TexFontLibrary.TryGetFont(System.String,Egami.Fonts.TeX.TexFont@,System.Nullable{System.Double},System.Nullable{System.Int32})
+  name.vb: TryGetFont(String, TexFont, Double?, Integer?)
+  fullName: Egami.Fonts.TeX.TexFontLibrary.TryGetFont(string, out Egami.Fonts.TeX.TexFont?, double?, int?)
+  fullName.vb: Egami.Fonts.TeX.TexFontLibrary.TryGetFont(String, Egami.Fonts.TeX.TexFont, Double?, Integer?)
+  nameWithType: TexFontLibrary.TryGetFont(string, out TexFont?, double?, int?)
+  nameWithType.vb: TexFontLibrary.TryGetFont(String, TexFont, Double?, Integer?)
+- uid: Egami.Fonts.TeX.TexFontLibrary.TryGetFont*
+  name: TryGetFont
+  href: api/Egami.Fonts.TeX.TexFontLibrary.html#Egami_Fonts_TeX_TexFontLibrary_TryGetFont_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibrary.TryGetFont
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibrary.TryGetFont
+  nameWithType: TexFontLibrary.TryGetFont
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions
+  name: TexFontLibraryOptions
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html
+  commentId: T:Egami.Fonts.TeX.TexFontLibraryOptions
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions
+  nameWithType: TexFontLibraryOptions
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Default
+  name: Default
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Default
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.Default
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Default
+  nameWithType: TexFontLibraryOptions.Default
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Default*
+  name: Default
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Default_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.Default
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Default
+  nameWithType: TexFontLibraryOptions.Default
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Folders
+  name: Folders
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Folders
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.Folders
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Folders
+  nameWithType: TexFontLibraryOptions.Folders
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Folders*
+  name: Folders
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Folders_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.Folders
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Folders
+  nameWithType: TexFontLibraryOptions.Folders
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.LoadOptions
+  name: LoadOptions
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_LoadOptions
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.LoadOptions
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.LoadOptions
+  nameWithType: TexFontLibraryOptions.LoadOptions
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.LoadOptions*
+  name: LoadOptions
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_LoadOptions_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.LoadOptions
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.LoadOptions
+  nameWithType: TexFontLibraryOptions.LoadOptions
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.MapFiles
+  name: MapFiles
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_MapFiles
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.MapFiles
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.MapFiles
+  nameWithType: TexFontLibraryOptions.MapFiles
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.MapFiles*
+  name: MapFiles
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_MapFiles_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.MapFiles
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.MapFiles
+  nameWithType: TexFontLibraryOptions.MapFiles
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Resolution
+  name: Resolution
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Resolution
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.Resolution
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Resolution
+  nameWithType: TexFontLibraryOptions.Resolution
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Resolution*
+  name: Resolution
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Resolution_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.Resolution
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Resolution
+  nameWithType: TexFontLibraryOptions.Resolution
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Resolver
+  name: Resolver
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Resolver
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.Resolver
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Resolver
+  nameWithType: TexFontLibraryOptions.Resolver
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.Resolver*
+  name: Resolver
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_Resolver_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.Resolver
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.Resolver
+  nameWithType: TexFontLibraryOptions.Resolver
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.SearchInstalledTrees
+  name: SearchInstalledTrees
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_SearchInstalledTrees
+  commentId: P:Egami.Fonts.TeX.TexFontLibraryOptions.SearchInstalledTrees
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.SearchInstalledTrees
+  nameWithType: TexFontLibraryOptions.SearchInstalledTrees
+- uid: Egami.Fonts.TeX.TexFontLibraryOptions.SearchInstalledTrees*
+  name: SearchInstalledTrees
+  href: api/Egami.Fonts.TeX.TexFontLibraryOptions.html#Egami_Fonts_TeX_TexFontLibraryOptions_SearchInstalledTrees_
+  commentId: Overload:Egami.Fonts.TeX.TexFontLibraryOptions.SearchInstalledTrees
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontLibraryOptions.SearchInstalledTrees
+  nameWithType: TexFontLibraryOptions.SearchInstalledTrees
+- uid: Egami.Fonts.TeX.TexFontMap
+  name: TexFontMap
+  href: api/Egami.Fonts.TeX.TexFontMap.html
+  commentId: T:Egami.Fonts.TeX.TexFontMap
+  fullName: Egami.Fonts.TeX.TexFontMap
+  nameWithType: TexFontMap
+- uid: Egami.Fonts.TeX.TexFontMap.Combine(System.Collections.Generic.IEnumerable{Egami.Fonts.TeX.TexFontMap})
+  name: Combine(params IEnumerable<TexFontMap>)
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Combine_System_Collections_Generic_IEnumerable_Egami_Fonts_TeX_TexFontMap__
+  commentId: M:Egami.Fonts.TeX.TexFontMap.Combine(System.Collections.Generic.IEnumerable{Egami.Fonts.TeX.TexFontMap})
+  name.vb: Combine(IEnumerable(Of TexFontMap))
+  fullName: Egami.Fonts.TeX.TexFontMap.Combine(params System.Collections.Generic.IEnumerable<Egami.Fonts.TeX.TexFontMap>)
+  fullName.vb: Egami.Fonts.TeX.TexFontMap.Combine(System.Collections.Generic.IEnumerable(Of Egami.Fonts.TeX.TexFontMap))
+  nameWithType: TexFontMap.Combine(params IEnumerable<TexFontMap>)
+  nameWithType.vb: TexFontMap.Combine(IEnumerable(Of TexFontMap))
+- uid: Egami.Fonts.TeX.TexFontMap.Combine*
+  name: Combine
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Combine_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMap.Combine
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMap.Combine
+  nameWithType: TexFontMap.Combine
+- uid: Egami.Fonts.TeX.TexFontMap.Empty
+  name: Empty
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Empty
+  commentId: P:Egami.Fonts.TeX.TexFontMap.Empty
+  fullName: Egami.Fonts.TeX.TexFontMap.Empty
+  nameWithType: TexFontMap.Empty
+- uid: Egami.Fonts.TeX.TexFontMap.Empty*
+  name: Empty
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Empty_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMap.Empty
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMap.Empty
+  nameWithType: TexFontMap.Empty
+- uid: Egami.Fonts.TeX.TexFontMap.Entries
+  name: Entries
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Entries
+  commentId: P:Egami.Fonts.TeX.TexFontMap.Entries
+  fullName: Egami.Fonts.TeX.TexFontMap.Entries
+  nameWithType: TexFontMap.Entries
+- uid: Egami.Fonts.TeX.TexFontMap.Entries*
+  name: Entries
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Entries_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMap.Entries
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMap.Entries
+  nameWithType: TexFontMap.Entries
+- uid: Egami.Fonts.TeX.TexFontMap.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)
+  name: Load(Stream, FontLoadOptions?)
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.TeX.TexFontMap.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)
+  name.vb: Load(Stream, FontLoadOptions)
+  fullName: Egami.Fonts.TeX.TexFontMap.Load(System.IO.Stream, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.TeX.TexFontMap.Load(System.IO.Stream, Egami.Fonts.FontLoadOptions)
+  nameWithType: TexFontMap.Load(Stream, FontLoadOptions?)
+  nameWithType.vb: TexFontMap.Load(Stream, FontLoadOptions)
+- uid: Egami.Fonts.TeX.TexFontMap.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)
+  name: Load(ReadOnlySpan<byte>, FontLoadOptions?)
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.TeX.TexFontMap.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)
+  name.vb: Load(ReadOnlySpan(Of Byte), FontLoadOptions)
+  fullName: Egami.Fonts.TeX.TexFontMap.Load(System.ReadOnlySpan<byte>, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.TeX.TexFontMap.Load(System.ReadOnlySpan(Of Byte), Egami.Fonts.FontLoadOptions)
+  nameWithType: TexFontMap.Load(ReadOnlySpan<byte>, FontLoadOptions?)
+  nameWithType.vb: TexFontMap.Load(ReadOnlySpan(Of Byte), FontLoadOptions)
+- uid: Egami.Fonts.TeX.TexFontMap.Load*
+  name: Load
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_Load_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMap.Load
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMap.Load
+  nameWithType: TexFontMap.Load
+- uid: Egami.Fonts.TeX.TexFontMap.TryGetEntry(System.String,Egami.Fonts.TeX.TexFontMapEntry@)
+  name: TryGetEntry(string, out TexFontMapEntry?)
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_TryGetEntry_System_String_Egami_Fonts_TeX_TexFontMapEntry__
+  commentId: M:Egami.Fonts.TeX.TexFontMap.TryGetEntry(System.String,Egami.Fonts.TeX.TexFontMapEntry@)
+  name.vb: TryGetEntry(String, TexFontMapEntry)
+  fullName: Egami.Fonts.TeX.TexFontMap.TryGetEntry(string, out Egami.Fonts.TeX.TexFontMapEntry?)
+  fullName.vb: Egami.Fonts.TeX.TexFontMap.TryGetEntry(String, Egami.Fonts.TeX.TexFontMapEntry)
+  nameWithType: TexFontMap.TryGetEntry(string, out TexFontMapEntry?)
+  nameWithType.vb: TexFontMap.TryGetEntry(String, TexFontMapEntry)
+- uid: Egami.Fonts.TeX.TexFontMap.TryGetEntry*
+  name: TryGetEntry
+  href: api/Egami.Fonts.TeX.TexFontMap.html#Egami_Fonts_TeX_TexFontMap_TryGetEntry_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMap.TryGetEntry
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMap.TryGetEntry
+  nameWithType: TexFontMap.TryGetEntry
+- uid: Egami.Fonts.TeX.TexFontMapEntry
+  name: TexFontMapEntry
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html
+  commentId: T:Egami.Fonts.TeX.TexFontMapEntry
+  fullName: Egami.Fonts.TeX.TexFontMapEntry
+  nameWithType: TexFontMapEntry
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Embedding
+  name: Embedding
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Embedding
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.Embedding
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Embedding
+  nameWithType: TexFontMapEntry.Embedding
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Embedding*
+  name: Embedding
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Embedding_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.Embedding
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Embedding
+  nameWithType: TexFontMapEntry.Embedding
+- uid: Egami.Fonts.TeX.TexFontMapEntry.EncodingFile
+  name: EncodingFile
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_EncodingFile
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.EncodingFile
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.EncodingFile
+  nameWithType: TexFontMapEntry.EncodingFile
+- uid: Egami.Fonts.TeX.TexFontMapEntry.EncodingFile*
+  name: EncodingFile
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_EncodingFile_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.EncodingFile
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.EncodingFile
+  nameWithType: TexFontMapEntry.EncodingFile
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Extend
+  name: Extend
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Extend
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.Extend
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Extend
+  nameWithType: TexFontMapEntry.Extend
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Extend*
+  name: Extend
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Extend_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.Extend
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Extend
+  nameWithType: TexFontMapEntry.Extend
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Flags
+  name: Flags
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Flags
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.Flags
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Flags
+  nameWithType: TexFontMapEntry.Flags
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Flags*
+  name: Flags
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Flags_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.Flags
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Flags
+  nameWithType: TexFontMapEntry.Flags
+- uid: Egami.Fonts.TeX.TexFontMapEntry.FontFile
+  name: FontFile
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_FontFile
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.FontFile
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.FontFile
+  nameWithType: TexFontMapEntry.FontFile
+- uid: Egami.Fonts.TeX.TexFontMapEntry.FontFile*
+  name: FontFile
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_FontFile_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.FontFile
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.FontFile
+  nameWithType: TexFontMapEntry.FontFile
+- uid: Egami.Fonts.TeX.TexFontMapEntry.HeaderFiles
+  name: HeaderFiles
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_HeaderFiles
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.HeaderFiles
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.HeaderFiles
+  nameWithType: TexFontMapEntry.HeaderFiles
+- uid: Egami.Fonts.TeX.TexFontMapEntry.HeaderFiles*
+  name: HeaderFiles
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_HeaderFiles_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.HeaderFiles
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.HeaderFiles
+  nameWithType: TexFontMapEntry.HeaderFiles
+- uid: Egami.Fonts.TeX.TexFontMapEntry.PostScriptName
+  name: PostScriptName
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_PostScriptName
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.PostScriptName
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.PostScriptName
+  nameWithType: TexFontMapEntry.PostScriptName
+- uid: Egami.Fonts.TeX.TexFontMapEntry.PostScriptName*
+  name: PostScriptName
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_PostScriptName_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.PostScriptName
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.PostScriptName
+  nameWithType: TexFontMapEntry.PostScriptName
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Slant
+  name: Slant
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Slant
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.Slant
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Slant
+  nameWithType: TexFontMapEntry.Slant
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Slant*
+  name: Slant
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Slant_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.Slant
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Slant
+  nameWithType: TexFontMapEntry.Slant
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Special
+  name: Special
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Special
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.Special
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Special
+  nameWithType: TexFontMapEntry.Special
+- uid: Egami.Fonts.TeX.TexFontMapEntry.Special*
+  name: Special
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_Special_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.Special
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.Special
+  nameWithType: TexFontMapEntry.Special
+- uid: Egami.Fonts.TeX.TexFontMapEntry.TfmName
+  name: TfmName
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_TfmName
+  commentId: P:Egami.Fonts.TeX.TexFontMapEntry.TfmName
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.TfmName
+  nameWithType: TexFontMapEntry.TfmName
+- uid: Egami.Fonts.TeX.TexFontMapEntry.TfmName*
+  name: TfmName
+  href: api/Egami.Fonts.TeX.TexFontMapEntry.html#Egami_Fonts_TeX_TexFontMapEntry_TfmName_
+  commentId: Overload:Egami.Fonts.TeX.TexFontMapEntry.TfmName
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFontMapEntry.TfmName
+  nameWithType: TexFontMapEntry.TfmName
 - uid: Egami.Fonts.TeX.TexFontMetrics
   name: TexFontMetrics
   href: api/Egami.Fonts.TeX.TexFontMetrics.html
@@ -41804,6 +42580,411 @@ references:
   commentId: F:Egami.Fonts.TrueTypeTarget.GdiPlus
   fullName: Egami.Fonts.TrueTypeTarget.GdiPlus
   nameWithType: TrueTypeTarget.GdiPlus
+- uid: Egami.Fonts.Type1CharString
+  name: Type1CharString
+  href: api/Egami.Fonts.Type1CharString.html
+  commentId: T:Egami.Fonts.Type1CharString
+  fullName: Egami.Fonts.Type1CharString
+  nameWithType: Type1CharString
+- uid: Egami.Fonts.Type1CharString.#ctor(System.String,System.ReadOnlyMemory{System.Byte},System.Collections.Generic.IReadOnlyList{System.ReadOnlyMemory{System.Byte}})
+  name: Type1CharString(string, ReadOnlyMemory<byte>, IReadOnlyList<ReadOnlyMemory<byte>>)
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString__ctor_System_String_System_ReadOnlyMemory_System_Byte__System_Collections_Generic_IReadOnlyList_System_ReadOnlyMemory_System_Byte___
+  commentId: M:Egami.Fonts.Type1CharString.#ctor(System.String,System.ReadOnlyMemory{System.Byte},System.Collections.Generic.IReadOnlyList{System.ReadOnlyMemory{System.Byte}})
+  name.vb: New(String, ReadOnlyMemory(Of Byte), IReadOnlyList(Of ReadOnlyMemory(Of Byte)))
+  fullName: Egami.Fonts.Type1CharString.Type1CharString(string, System.ReadOnlyMemory<byte>, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>)
+  fullName.vb: Egami.Fonts.Type1CharString.New(String, System.ReadOnlyMemory(Of Byte), System.Collections.Generic.IReadOnlyList(Of System.ReadOnlyMemory(Of Byte)))
+  nameWithType: Type1CharString.Type1CharString(string, ReadOnlyMemory<byte>, IReadOnlyList<ReadOnlyMemory<byte>>)
+  nameWithType.vb: Type1CharString.New(String, ReadOnlyMemory(Of Byte), IReadOnlyList(Of ReadOnlyMemory(Of Byte)))
+- uid: Egami.Fonts.Type1CharString.#ctor*
+  name: Type1CharString
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString__ctor_
+  commentId: Overload:Egami.Fonts.Type1CharString.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Fonts.Type1CharString.Type1CharString
+  fullName.vb: Egami.Fonts.Type1CharString.New
+  nameWithType: Type1CharString.Type1CharString
+  nameWithType.vb: Type1CharString.New
+- uid: Egami.Fonts.Type1CharString.Data
+  name: Data
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString_Data
+  commentId: P:Egami.Fonts.Type1CharString.Data
+  fullName: Egami.Fonts.Type1CharString.Data
+  nameWithType: Type1CharString.Data
+- uid: Egami.Fonts.Type1CharString.Data*
+  name: Data
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString_Data_
+  commentId: Overload:Egami.Fonts.Type1CharString.Data
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1CharString.Data
+  nameWithType: Type1CharString.Data
+- uid: Egami.Fonts.Type1CharString.Name
+  name: Name
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString_Name
+  commentId: P:Egami.Fonts.Type1CharString.Name
+  fullName: Egami.Fonts.Type1CharString.Name
+  nameWithType: Type1CharString.Name
+- uid: Egami.Fonts.Type1CharString.Name*
+  name: Name
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString_Name_
+  commentId: Overload:Egami.Fonts.Type1CharString.Name
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1CharString.Name
+  nameWithType: Type1CharString.Name
+- uid: Egami.Fonts.Type1CharString.Subroutines
+  name: Subroutines
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString_Subroutines
+  commentId: P:Egami.Fonts.Type1CharString.Subroutines
+  fullName: Egami.Fonts.Type1CharString.Subroutines
+  nameWithType: Type1CharString.Subroutines
+- uid: Egami.Fonts.Type1CharString.Subroutines*
+  name: Subroutines
+  href: api/Egami.Fonts.Type1CharString.html#Egami_Fonts_Type1CharString_Subroutines_
+  commentId: Overload:Egami.Fonts.Type1CharString.Subroutines
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1CharString.Subroutines
+  nameWithType: Type1CharString.Subroutines
+- uid: Egami.Fonts.Type1Font
+  name: Type1Font
+  href: api/Egami.Fonts.Type1Font.html
+  commentId: T:Egami.Fonts.Type1Font
+  fullName: Egami.Fonts.Type1Font
+  nameWithType: Type1Font
+- uid: Egami.Fonts.Type1Font.Cff
+  name: Cff
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Cff
+  commentId: P:Egami.Fonts.Type1Font.Cff
+  fullName: Egami.Fonts.Type1Font.Cff
+  nameWithType: Type1Font.Cff
+- uid: Egami.Fonts.Type1Font.Cff*
+  name: Cff
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Cff_
+  commentId: Overload:Egami.Fonts.Type1Font.Cff
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.Cff
+  nameWithType: Type1Font.Cff
+- uid: Egami.Fonts.Type1Font.CreateTypeface
+  name: CreateTypeface()
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_CreateTypeface
+  commentId: M:Egami.Fonts.Type1Font.CreateTypeface
+  fullName: Egami.Fonts.Type1Font.CreateTypeface()
+  nameWithType: Type1Font.CreateTypeface()
+- uid: Egami.Fonts.Type1Font.CreateTypeface*
+  name: CreateTypeface
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_CreateTypeface_
+  commentId: Overload:Egami.Fonts.Type1Font.CreateTypeface
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.CreateTypeface
+  nameWithType: Type1Font.CreateTypeface
+- uid: Egami.Fonts.Type1Font.Encoding
+  name: Encoding
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Encoding
+  commentId: P:Egami.Fonts.Type1Font.Encoding
+  fullName: Egami.Fonts.Type1Font.Encoding
+  nameWithType: Type1Font.Encoding
+- uid: Egami.Fonts.Type1Font.Encoding*
+  name: Encoding
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Encoding_
+  commentId: Overload:Egami.Fonts.Type1Font.Encoding
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.Encoding
+  nameWithType: Type1Font.Encoding
+- uid: Egami.Fonts.Type1Font.FamilyName
+  name: FamilyName
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FamilyName
+  commentId: P:Egami.Fonts.Type1Font.FamilyName
+  fullName: Egami.Fonts.Type1Font.FamilyName
+  nameWithType: Type1Font.FamilyName
+- uid: Egami.Fonts.Type1Font.FamilyName*
+  name: FamilyName
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FamilyName_
+  commentId: Overload:Egami.Fonts.Type1Font.FamilyName
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.FamilyName
+  nameWithType: Type1Font.FamilyName
+- uid: Egami.Fonts.Type1Font.FontBox
+  name: FontBox
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FontBox
+  commentId: P:Egami.Fonts.Type1Font.FontBox
+  fullName: Egami.Fonts.Type1Font.FontBox
+  nameWithType: Type1Font.FontBox
+- uid: Egami.Fonts.Type1Font.FontBox*
+  name: FontBox
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FontBox_
+  commentId: Overload:Egami.Fonts.Type1Font.FontBox
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.FontBox
+  nameWithType: Type1Font.FontBox
+- uid: Egami.Fonts.Type1Font.FontMatrix
+  name: FontMatrix
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FontMatrix
+  commentId: P:Egami.Fonts.Type1Font.FontMatrix
+  fullName: Egami.Fonts.Type1Font.FontMatrix
+  nameWithType: Type1Font.FontMatrix
+- uid: Egami.Fonts.Type1Font.FontMatrix*
+  name: FontMatrix
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FontMatrix_
+  commentId: Overload:Egami.Fonts.Type1Font.FontMatrix
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.FontMatrix
+  nameWithType: Type1Font.FontMatrix
+- uid: Egami.Fonts.Type1Font.FontName
+  name: FontName
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FontName
+  commentId: P:Egami.Fonts.Type1Font.FontName
+  fullName: Egami.Fonts.Type1Font.FontName
+  nameWithType: Type1Font.FontName
+- uid: Egami.Fonts.Type1Font.FontName*
+  name: FontName
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FontName_
+  commentId: Overload:Egami.Fonts.Type1Font.FontName
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.FontName
+  nameWithType: Type1Font.FontName
+- uid: Egami.Fonts.Type1Font.FromCharStrings(System.String,System.Collections.Generic.IReadOnlyList{System.Double},System.Collections.Generic.IEnumerable{Egami.Fonts.Type1CharString},System.Int64,Egami.Fonts.FontLoadOptions)
+  name: FromCharStrings(string, IReadOnlyList<double>, IEnumerable<Type1CharString>, long, FontLoadOptions?)
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FromCharStrings_System_String_System_Collections_Generic_IReadOnlyList_System_Double__System_Collections_Generic_IEnumerable_Egami_Fonts_Type1CharString__System_Int64_Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.Type1Font.FromCharStrings(System.String,System.Collections.Generic.IReadOnlyList{System.Double},System.Collections.Generic.IEnumerable{Egami.Fonts.Type1CharString},System.Int64,Egami.Fonts.FontLoadOptions)
+  name.vb: FromCharStrings(String, IReadOnlyList(Of Double), IEnumerable(Of Type1CharString), Long, FontLoadOptions)
+  fullName: Egami.Fonts.Type1Font.FromCharStrings(string, System.Collections.Generic.IReadOnlyList<double>, System.Collections.Generic.IEnumerable<Egami.Fonts.Type1CharString>, long, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.Type1Font.FromCharStrings(String, System.Collections.Generic.IReadOnlyList(Of Double), System.Collections.Generic.IEnumerable(Of Egami.Fonts.Type1CharString), Long, Egami.Fonts.FontLoadOptions)
+  nameWithType: Type1Font.FromCharStrings(string, IReadOnlyList<double>, IEnumerable<Type1CharString>, long, FontLoadOptions?)
+  nameWithType.vb: Type1Font.FromCharStrings(String, IReadOnlyList(Of Double), IEnumerable(Of Type1CharString), Long, FontLoadOptions)
+- uid: Egami.Fonts.Type1Font.FromCharStrings*
+  name: FromCharStrings
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FromCharStrings_
+  commentId: Overload:Egami.Fonts.Type1Font.FromCharStrings
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.FromCharStrings
+  nameWithType: Type1Font.FromCharStrings
+- uid: Egami.Fonts.Type1Font.FullName
+  name: FullName
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FullName
+  commentId: P:Egami.Fonts.Type1Font.FullName
+  fullName: Egami.Fonts.Type1Font.FullName
+  nameWithType: Type1Font.FullName
+- uid: Egami.Fonts.Type1Font.FullName*
+  name: FullName
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_FullName_
+  commentId: Overload:Egami.Fonts.Type1Font.FullName
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.FullName
+  nameWithType: Type1Font.FullName
+- uid: Egami.Fonts.Type1Font.GetType2CharString(System.Int32)
+  name: GetType2CharString(int)
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_GetType2CharString_System_Int32_
+  commentId: M:Egami.Fonts.Type1Font.GetType2CharString(System.Int32)
+  name.vb: GetType2CharString(Integer)
+  fullName: Egami.Fonts.Type1Font.GetType2CharString(int)
+  fullName.vb: Egami.Fonts.Type1Font.GetType2CharString(Integer)
+  nameWithType: Type1Font.GetType2CharString(int)
+  nameWithType.vb: Type1Font.GetType2CharString(Integer)
+- uid: Egami.Fonts.Type1Font.GetType2CharString*
+  name: GetType2CharString
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_GetType2CharString_
+  commentId: Overload:Egami.Fonts.Type1Font.GetType2CharString
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.GetType2CharString
+  nameWithType: Type1Font.GetType2CharString
+- uid: Egami.Fonts.Type1Font.GlyphNames
+  name: GlyphNames
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_GlyphNames
+  commentId: P:Egami.Fonts.Type1Font.GlyphNames
+  fullName: Egami.Fonts.Type1Font.GlyphNames
+  nameWithType: Type1Font.GlyphNames
+- uid: Egami.Fonts.Type1Font.GlyphNames*
+  name: GlyphNames
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_GlyphNames_
+  commentId: Overload:Egami.Fonts.Type1Font.GlyphNames
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.GlyphNames
+  nameWithType: Type1Font.GlyphNames
+- uid: Egami.Fonts.Type1Font.IsFixedPitch
+  name: IsFixedPitch
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_IsFixedPitch
+  commentId: P:Egami.Fonts.Type1Font.IsFixedPitch
+  fullName: Egami.Fonts.Type1Font.IsFixedPitch
+  nameWithType: Type1Font.IsFixedPitch
+- uid: Egami.Fonts.Type1Font.IsFixedPitch*
+  name: IsFixedPitch
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_IsFixedPitch_
+  commentId: Overload:Egami.Fonts.Type1Font.IsFixedPitch
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.IsFixedPitch
+  nameWithType: Type1Font.IsFixedPitch
+- uid: Egami.Fonts.Type1Font.IsTruncated
+  name: IsTruncated
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_IsTruncated
+  commentId: P:Egami.Fonts.Type1Font.IsTruncated
+  fullName: Egami.Fonts.Type1Font.IsTruncated
+  nameWithType: Type1Font.IsTruncated
+- uid: Egami.Fonts.Type1Font.IsTruncated*
+  name: IsTruncated
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_IsTruncated_
+  commentId: Overload:Egami.Fonts.Type1Font.IsTruncated
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.IsTruncated
+  nameWithType: Type1Font.IsTruncated
+- uid: Egami.Fonts.Type1Font.ItalicAngle
+  name: ItalicAngle
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_ItalicAngle
+  commentId: P:Egami.Fonts.Type1Font.ItalicAngle
+  fullName: Egami.Fonts.Type1Font.ItalicAngle
+  nameWithType: Type1Font.ItalicAngle
+- uid: Egami.Fonts.Type1Font.ItalicAngle*
+  name: ItalicAngle
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_ItalicAngle_
+  commentId: Overload:Egami.Fonts.Type1Font.ItalicAngle
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.ItalicAngle
+  nameWithType: Type1Font.ItalicAngle
+- uid: Egami.Fonts.Type1Font.JoinPfbSegments(System.ReadOnlySpan{System.Byte})
+  name: JoinPfbSegments(ReadOnlySpan<byte>)
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_JoinPfbSegments_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Fonts.Type1Font.JoinPfbSegments(System.ReadOnlySpan{System.Byte})
+  name.vb: JoinPfbSegments(ReadOnlySpan(Of Byte))
+  fullName: Egami.Fonts.Type1Font.JoinPfbSegments(System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Fonts.Type1Font.JoinPfbSegments(System.ReadOnlySpan(Of Byte))
+  nameWithType: Type1Font.JoinPfbSegments(ReadOnlySpan<byte>)
+  nameWithType.vb: Type1Font.JoinPfbSegments(ReadOnlySpan(Of Byte))
+- uid: Egami.Fonts.Type1Font.JoinPfbSegments*
+  name: JoinPfbSegments
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_JoinPfbSegments_
+  commentId: Overload:Egami.Fonts.Type1Font.JoinPfbSegments
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.JoinPfbSegments
+  nameWithType: Type1Font.JoinPfbSegments
+- uid: Egami.Fonts.Type1Font.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)
+  name: Load(Stream, FontLoadOptions?)
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.Type1Font.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)
+  name.vb: Load(Stream, FontLoadOptions)
+  fullName: Egami.Fonts.Type1Font.Load(System.IO.Stream, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.Type1Font.Load(System.IO.Stream, Egami.Fonts.FontLoadOptions)
+  nameWithType: Type1Font.Load(Stream, FontLoadOptions?)
+  nameWithType.vb: Type1Font.Load(Stream, FontLoadOptions)
+- uid: Egami.Fonts.Type1Font.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)
+  name: Load(ReadOnlySpan<byte>, FontLoadOptions?)
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_
+  commentId: M:Egami.Fonts.Type1Font.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)
+  name.vb: Load(ReadOnlySpan(Of Byte), FontLoadOptions)
+  fullName: Egami.Fonts.Type1Font.Load(System.ReadOnlySpan<byte>, Egami.Fonts.FontLoadOptions?)
+  fullName.vb: Egami.Fonts.Type1Font.Load(System.ReadOnlySpan(Of Byte), Egami.Fonts.FontLoadOptions)
+  nameWithType: Type1Font.Load(ReadOnlySpan<byte>, FontLoadOptions?)
+  nameWithType.vb: Type1Font.Load(ReadOnlySpan(Of Byte), FontLoadOptions)
+- uid: Egami.Fonts.Type1Font.Load*
+  name: Load
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Load_
+  commentId: Overload:Egami.Fonts.Type1Font.Load
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.Load
+  nameWithType: Type1Font.Load
+- uid: Egami.Fonts.Type1Font.Operations
+  name: Operations
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Operations
+  commentId: P:Egami.Fonts.Type1Font.Operations
+  fullName: Egami.Fonts.Type1Font.Operations
+  nameWithType: Type1Font.Operations
+- uid: Egami.Fonts.Type1Font.Operations*
+  name: Operations
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Operations_
+  commentId: Overload:Egami.Fonts.Type1Font.Operations
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.Operations
+  nameWithType: Type1Font.Operations
+- uid: Egami.Fonts.Type1Font.TryGetMetrics(System.String,Egami.Fonts.Type1GlyphMetrics@)
+  name: TryGetMetrics(string, out Type1GlyphMetrics)
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_TryGetMetrics_System_String_Egami_Fonts_Type1GlyphMetrics__
+  commentId: M:Egami.Fonts.Type1Font.TryGetMetrics(System.String,Egami.Fonts.Type1GlyphMetrics@)
+  name.vb: TryGetMetrics(String, Type1GlyphMetrics)
+  fullName: Egami.Fonts.Type1Font.TryGetMetrics(string, out Egami.Fonts.Type1GlyphMetrics)
+  fullName.vb: Egami.Fonts.Type1Font.TryGetMetrics(String, Egami.Fonts.Type1GlyphMetrics)
+  nameWithType: Type1Font.TryGetMetrics(string, out Type1GlyphMetrics)
+  nameWithType.vb: Type1Font.TryGetMetrics(String, Type1GlyphMetrics)
+- uid: Egami.Fonts.Type1Font.TryGetMetrics*
+  name: TryGetMetrics
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_TryGetMetrics_
+  commentId: Overload:Egami.Fonts.Type1Font.TryGetMetrics
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.TryGetMetrics
+  nameWithType: Type1Font.TryGetMetrics
+- uid: Egami.Fonts.Type1Font.UsesStandardEncoding
+  name: UsesStandardEncoding
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_UsesStandardEncoding
+  commentId: P:Egami.Fonts.Type1Font.UsesStandardEncoding
+  fullName: Egami.Fonts.Type1Font.UsesStandardEncoding
+  nameWithType: Type1Font.UsesStandardEncoding
+- uid: Egami.Fonts.Type1Font.UsesStandardEncoding*
+  name: UsesStandardEncoding
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_UsesStandardEncoding_
+  commentId: Overload:Egami.Fonts.Type1Font.UsesStandardEncoding
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.UsesStandardEncoding
+  nameWithType: Type1Font.UsesStandardEncoding
+- uid: Egami.Fonts.Type1Font.Weight
+  name: Weight
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Weight
+  commentId: P:Egami.Fonts.Type1Font.Weight
+  fullName: Egami.Fonts.Type1Font.Weight
+  nameWithType: Type1Font.Weight
+- uid: Egami.Fonts.Type1Font.Weight*
+  name: Weight
+  href: api/Egami.Fonts.Type1Font.html#Egami_Fonts_Type1Font_Weight_
+  commentId: Overload:Egami.Fonts.Type1Font.Weight
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1Font.Weight
+  nameWithType: Type1Font.Weight
+- uid: Egami.Fonts.Type1GlyphMetrics
+  name: Type1GlyphMetrics
+  href: api/Egami.Fonts.Type1GlyphMetrics.html
+  commentId: T:Egami.Fonts.Type1GlyphMetrics
+  fullName: Egami.Fonts.Type1GlyphMetrics
+  nameWithType: Type1GlyphMetrics
+- uid: Egami.Fonts.Type1GlyphMetrics.#ctor(System.Double,System.Double)
+  name: Type1GlyphMetrics(double, double)
+  href: api/Egami.Fonts.Type1GlyphMetrics.html#Egami_Fonts_Type1GlyphMetrics__ctor_System_Double_System_Double_
+  commentId: M:Egami.Fonts.Type1GlyphMetrics.#ctor(System.Double,System.Double)
+  name.vb: New(Double, Double)
+  fullName: Egami.Fonts.Type1GlyphMetrics.Type1GlyphMetrics(double, double)
+  fullName.vb: Egami.Fonts.Type1GlyphMetrics.New(Double, Double)
+  nameWithType: Type1GlyphMetrics.Type1GlyphMetrics(double, double)
+  nameWithType.vb: Type1GlyphMetrics.New(Double, Double)
+- uid: Egami.Fonts.Type1GlyphMetrics.#ctor*
+  name: Type1GlyphMetrics
+  href: api/Egami.Fonts.Type1GlyphMetrics.html#Egami_Fonts_Type1GlyphMetrics__ctor_
+  commentId: Overload:Egami.Fonts.Type1GlyphMetrics.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Fonts.Type1GlyphMetrics.Type1GlyphMetrics
+  fullName.vb: Egami.Fonts.Type1GlyphMetrics.New
+  nameWithType: Type1GlyphMetrics.Type1GlyphMetrics
+  nameWithType.vb: Type1GlyphMetrics.New
+- uid: Egami.Fonts.Type1GlyphMetrics.SideBearing
+  name: SideBearing
+  href: api/Egami.Fonts.Type1GlyphMetrics.html#Egami_Fonts_Type1GlyphMetrics_SideBearing
+  commentId: P:Egami.Fonts.Type1GlyphMetrics.SideBearing
+  fullName: Egami.Fonts.Type1GlyphMetrics.SideBearing
+  nameWithType: Type1GlyphMetrics.SideBearing
+- uid: Egami.Fonts.Type1GlyphMetrics.SideBearing*
+  name: SideBearing
+  href: api/Egami.Fonts.Type1GlyphMetrics.html#Egami_Fonts_Type1GlyphMetrics_SideBearing_
+  commentId: Overload:Egami.Fonts.Type1GlyphMetrics.SideBearing
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1GlyphMetrics.SideBearing
+  nameWithType: Type1GlyphMetrics.SideBearing
+- uid: Egami.Fonts.Type1GlyphMetrics.Width
+  name: Width
+  href: api/Egami.Fonts.Type1GlyphMetrics.html#Egami_Fonts_Type1GlyphMetrics_Width
+  commentId: P:Egami.Fonts.Type1GlyphMetrics.Width
+  fullName: Egami.Fonts.Type1GlyphMetrics.Width
+  nameWithType: Type1GlyphMetrics.Width
+- uid: Egami.Fonts.Type1GlyphMetrics.Width*
+  name: Width
+  href: api/Egami.Fonts.Type1GlyphMetrics.html#Egami_Fonts_Type1GlyphMetrics_Width_
+  commentId: Overload:Egami.Fonts.Type1GlyphMetrics.Width
+  isSpec: "True"
+  fullName: Egami.Fonts.Type1GlyphMetrics.Width
+  nameWithType: Type1GlyphMetrics.Width
 - uid: Egami.Fonts.Typeface
   name: Typeface
   href: api/Egami.Fonts.Typeface.html

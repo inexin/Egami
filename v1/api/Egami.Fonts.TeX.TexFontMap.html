@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class TexFontMap | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class TexFontMap | Egami ">
+      
+      <meta name="description" content="A font map file (pdftex.map, psfonts.map or a dvipdfm map): for TFM names, their outline fonts and encodings. Immutable and safe to share across threads.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Fonts_TeX_TexFontMap.md&amp;value=---%0Auid%3A%20Egami.Fonts.TeX.TexFontMap%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Fonts.TeX.TexFontMap">
+
+
+
+  <h1 id="Egami_Fonts_TeX_TexFontMap" data-uid="Egami.Fonts.TeX.TexFontMap" class="text-break">
+Class TexFontMap  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L76"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Fonts.html">Fonts</a>.<a class="xref" href="Egami.Fonts.TeX.html">TeX</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Fonts.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A font map file (<code>pdftex.map</code>, <code>psfonts.map</code> or a dvipdfm map): for TFM names, their outline fonts and encodings.
+Immutable and safe to share across threads.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class TexFontMap</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">TexFontMap</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Fonts_TeX_TexFontMap_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A map line ties a TFM name to an outline font, its encoding and effects.
+TexFontMap map = TexFontMap.Load("sample Sample-Roman \" .167 SlantFont \" &lt;sample.enc &lt;sample.pfb\n"u8);
+if (map.TryGetEntry("sample", out TexFontMapEntry? entry))
+{
+    Console.WriteLine($"{entry.FontFile} by {entry.EncodingFile}, slant {entry.Slant}");
+    Console.WriteLine(entry.Embedding == TexFontEmbedding.Subset ? "embed a subset" : "embed all or nothing");
+}
+
+// A .enc file names the glyphs of the codes 0 to 255.
+TexEncoding encoding = TexEncoding.Load(enc);
+Console.WriteLine($"{encoding.Name}: code 255 is {encoding.Glyphs[255]}");</code></pre>
+
+
+  <h2 id="Egami_Fonts_TeX_TexFontMap_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+Lines of the dvips and pdfTeX form (as their manuals describe it) and of the dvipdfm form
+(<code>tfmname encoding fontfile -s slant -e extend</code>) may be mixed. Of several lines for one name the first counts.
+</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFontMap_Empty_" data-uid="Egami.Fonts.TeX.TexFontMap.Empty*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMap_Empty" data-uid="Egami.Fonts.TeX.TexFontMap.Empty">
+  Empty
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L92"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a map with no lines.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexFontMap Empty { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMap.html">TexFontMap</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMap_Entries_" data-uid="Egami.Fonts.TeX.TexFontMap.Entries*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMap_Entries" data-uid="Egami.Fonts.TeX.TexFontMap.Entries">
+  Entries
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the entries in the file's order, one for each TFM name.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;TexFontMapEntry&gt; Entries { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Fonts.TeX.TexFontMapEntry.html">TexFontMapEntry</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Fonts_TeX_TexFontMap_Combine_" data-uid="Egami.Fonts.TeX.TexFontMap.Combine*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMap_Combine_System_Collections_Generic_IEnumerable_Egami_Fonts_TeX_TexFontMap__" data-uid="Egami.Fonts.TeX.TexFontMap.Combine(System.Collections.Generic.IEnumerable{Egami.Fonts.TeX.TexFontMap})">
+  Combine(params IEnumerable&lt;TexFontMap&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Joins maps; of a name in several, the line of the first map that has it counts.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexFontMap Combine(params IEnumerable&lt;TexFontMap&gt; maps)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>maps</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ienumerable-1">IEnumerable</a>&lt;<a class="xref" href="Egami.Fonts.TeX.TexFontMap.html">TexFontMap</a>&gt;</dt>
+    <dd><p>The maps, in order.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMap.html">TexFontMap</a></dt>
+    <dd><p>The joined map.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMap_Load_" data-uid="Egami.Fonts.TeX.TexFontMap.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMap_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.TexFontMap.Load(System.IO.Stream,Egami.Fonts.FontLoadOptions)">
+  Load(Stream, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L180"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads a map file from a stream, to its end.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexFontMap Load(Stream stream, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The stream; it is read but not closed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMap.html">TexFontMap</a></dt>
+    <dd><p>The map.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFontMap_Load_System_IO_Stream_Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A map line ties a TFM name to an outline font, its encoding and effects.
+TexFontMap map = TexFontMap.Load("sample Sample-Roman \" .167 SlantFont \" &lt;sample.enc &lt;sample.pfb\n"u8);
+if (map.TryGetEntry("sample", out TexFontMapEntry? entry))
+{
+    Console.WriteLine($"{entry.FontFile} by {entry.EncodingFile}, slant {entry.Slant}");
+    Console.WriteLine(entry.Embedding == TexFontEmbedding.Subset ? "embed a subset" : "embed all or nothing");
+}
+
+// A .enc file names the glyphs of the codes 0 to 255.
+TexEncoding encoding = TexEncoding.Load(enc);
+Console.WriteLine($"{encoding.Name}: code 255 is {encoding.Glyphs[255]}");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>A line is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The data is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMap_Load_" data-uid="Egami.Fonts.TeX.TexFontMap.Load*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMap_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.TeX.TexFontMap.Load(System.ReadOnlySpan{System.Byte},Egami.Fonts.FontLoadOptions)">
+  Load(ReadOnlySpan&lt;byte&gt;, FontLoadOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L135"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads a map file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static TexFontMap Load(ReadOnlySpan&lt;byte&gt; data, FontLoadOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The file.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Fonts.FontLoadOptions.html">FontLoadOptions</a></dt>
+    <dd><p>How to load, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Fonts.TeX.TexFontMap.html">TexFontMap</a></dt>
+    <dd><p>The map. A line that cannot be read, or an effect out of range, raises a <code>Font.BadTexMap</code> warning.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Fonts_TeX_TexFontMap_Load_System_ReadOnlySpan_System_Byte__Egami_Fonts_FontLoadOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A map line ties a TFM name to an outline font, its encoding and effects.
+TexFontMap map = TexFontMap.Load("sample Sample-Roman \" .167 SlantFont \" &lt;sample.enc &lt;sample.pfb\n"u8);
+if (map.TryGetEntry("sample", out TexFontMapEntry? entry))
+{
+    Console.WriteLine($"{entry.FontFile} by {entry.EncodingFile}, slant {entry.Slant}");
+    Console.WriteLine(entry.Embedding == TexFontEmbedding.Subset ? "embed a subset" : "embed all or nothing");
+}
+
+// A .enc file names the glyphs of the codes 0 to 255.
+TexEncoding encoding = TexEncoding.Load(enc);
+Console.WriteLine($"{encoding.Name}: code 255 is {encoding.Glyphs[255]}");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>A line is damaged and <a class="xref" href="Egami.Fonts.FontLoadOptions.html#Egami_Fonts_FontLoadOptions_Strict">Strict</a> is set.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Fonts_TeX_TexFontMap_TryGetEntry_" data-uid="Egami.Fonts.TeX.TexFontMap.TryGetEntry*"></a>
+
+  <h3 id="Egami_Fonts_TeX_TexFontMap_TryGetEntry_System_String_Egami_Fonts_TeX_TexFontMapEntry__" data-uid="Egami.Fonts.TeX.TexFontMap.TryGetEntry(System.String,Egami.Fonts.TeX.TexFontMapEntry@)">
+  TryGetEntry(string, out TexFontMapEntry?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L101"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the line for a TFM name.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryGetEntry(string tfmName, out TexFontMapEntry? entry)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>tfmName</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The name, without &quot;.tfm&quot;.</p>
+</dd>
+    <dt><code>entry</code> <a class="xref" href="Egami.Fonts.TeX.TexFontMapEntry.html">TexFontMapEntry</a></dt>
+    <dd><p>The entry, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether the map has the name.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFontMap.cs/#L76" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

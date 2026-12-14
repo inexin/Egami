@@ -329,12 +329,13 @@ Adobe-Identity-0; null for every other font.</p>
 
   <h3 id="Egami_Fonts_Typeface_Container" data-uid="Egami.Fonts.Typeface.Container">
   Container
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L141"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L143"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the container the face was read from: <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Sfnt">Sfnt</a>, <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Collection">Collection</a>,
 <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Cff">Cff</a>, <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_ResourceFork">ResourceFork</a> for a face from a .dfont file or a suitcase's resource fork,
-or <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Woff">Woff</a>, <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Woff2">Woff2</a> and <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Eot">Eot</a> for a web font, whose
+<a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Type1">Type1</a> for a PFB or PFA font, or <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Woff">Woff</a>, <a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Woff2">Woff2</a> and
+<a class="xref" href="Egami.Fonts.FontFileKind.html#Egami_Fonts_FontFileKind_Eot">Eot</a> for a web font, whose
 tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryGetTable_Egami_Fonts_FontTag_System_ReadOnlyMemory_System_Byte___">TryGetTable(FontTag, out ReadOnlyMemory&lt;byte&gt;)</a> returns decoded.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -364,7 +365,7 @@ tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryG
 
   <h3 id="Egami_Fonts_Typeface_Embedding" data-uid="Egami.Fonts.Typeface.Embedding">
   Embedding
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L133"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L134"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the embedding permissions the face declares (OS/2 fsType). Egami never enforces them.</p>
@@ -428,7 +429,7 @@ tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryG
 
   <h3 id="Egami_Fonts_Typeface_FaceIndex" data-uid="Egami.Fonts.Typeface.FaceIndex">
   FaceIndex
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the face's index in its collection, 0 for a single font.</p>
@@ -460,7 +461,7 @@ tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryG
 
   <h3 id="Egami_Fonts_Typeface_FamilyName" data-uid="Egami.Fonts.Typeface.FamilyName">
   FamilyName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L109"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L110"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the typographic family name in English (name ID 16, else 1), such as &quot;Noto Sans&quot;; &quot;Unknown&quot; when the font has none.</p>
@@ -492,7 +493,7 @@ tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryG
 
   <h3 id="Egami_Fonts_Typeface_FullName" data-uid="Egami.Fonts.Typeface.FullName">
   FullName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L115"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L116"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the full name in English (name ID 4), such as &quot;Noto Sans Bold Italic&quot;.</p>
@@ -524,7 +525,7 @@ tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryG
 
   <h3 id="Egami_Fonts_Typeface_GlyphCount" data-uid="Egami.Fonts.Typeface.GlyphCount">
   GlyphCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L127"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L128"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the number of glyphs.</p>
@@ -652,7 +653,7 @@ tables <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_TryG
 
   <h3 id="Egami_Fonts_Typeface_IsFixedPitch" data-uid="Egami.Fonts.Typeface.IsFixedPitch">
   IsFixedPitch
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L144"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L146"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether every glyph has the same advance (post isFixedPitch, or the CFF isFixedPitch entry).</p>
@@ -814,7 +815,7 @@ the first time it is asked for. An instance of a variable font gives the default
 
   <h3 id="Egami_Fonts_Typeface_Outlines" data-uid="Egami.Fonts.Typeface.Outlines">
   Outlines
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L131"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how the face stores its outlines.</p>
@@ -878,7 +879,7 @@ the first time it is asked for. An instance of a variable font gives the default
 
   <h3 id="Egami_Fonts_Typeface_PostScriptName" data-uid="Egami.Fonts.Typeface.PostScriptName">
   PostScriptName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L118"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L119"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the PostScript name (name ID 6, or the CFF font name), such as &quot;NotoSans-BoldItalic&quot;, which PDF uses as BaseFont.</p>
@@ -910,7 +911,7 @@ the first time it is asked for. An instance of a variable font gives the default
 
   <h3 id="Egami_Fonts_Typeface_Style" data-uid="Egami.Fonts.Typeface.Style">
   Style
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L122"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the weight, width and slant the face declares in OS/2 (or head and post when OS/2 is missing).</p>
@@ -942,7 +943,7 @@ the first time it is asked for. An instance of a variable font gives the default
 
   <h3 id="Egami_Fonts_Typeface_SubfamilyName" data-uid="Egami.Fonts.Typeface.SubfamilyName">
   SubfamilyName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L112"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L113"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the typographic subfamily name in English (name ID 17, else 2), such as &quot;Bold Italic&quot;; &quot;Regular&quot; when the font has none.</p>
@@ -1006,7 +1007,7 @@ the first time it is asked for. An instance of a variable font gives the default
 
   <h3 id="Egami_Fonts_Typeface_UnitsPerEm" data-uid="Egami.Fonts.Typeface.UnitsPerEm">
   UnitsPerEm
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L124"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L125"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the font units per em, 16 to 16384.</p>
@@ -1181,7 +1182,7 @@ for a static font.</p>
 
   <h3 id="Egami_Fonts_Typeface_FromCff_System_ReadOnlyMemory_System_Byte__Egami_Fonts_CffOptions_" data-uid="Egami.Fonts.Typeface.FromCff(System.ReadOnlyMemory{System.Byte},Egami.Fonts.CffOptions)">
   FromCff(ReadOnlyMemory&lt;byte&gt;, CffOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L301"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L318"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads a bare CFF stream as PDF embeds it (FontFile3 with subtype Type1C or CIDFontType0C). The face has no character map:
@@ -1241,7 +1242,7 @@ float width = embedded.GetAdvance(1);</code></pre>
 
   <h3 id="Egami_Fonts_Typeface_FromFile_System_String_System_Int32_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.Typeface.FromFile(System.String,System.Int32,Egami.Fonts.FontLoadOptions)">
   FromFile(string, int, FontLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L174"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L176"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads one face from a font file, reading the whole file into memory and closing it.</p>
@@ -1255,7 +1256,7 @@ float width = embedded.GetAdvance(1);</code></pre>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd><p>The file: .ttf, .otf, .ttc, .otc, .woff, .woff2, .eot or a bare CFF stream.</p>
+    <dd><p>The file: .ttf, .otf, .ttc, .otc, .woff, .woff2, .eot, .pfb, .pfa or a bare CFF stream.</p>
 </dd>
     <dt><code>index</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
     <dd><p>The face to load from a collection; 0 for a single font.</p>
@@ -1315,11 +1316,12 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 
   <h3 id="Egami_Fonts_Typeface_FromMemory_System_ReadOnlyMemory_System_Byte__System_Int32_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.Typeface.FromMemory(System.ReadOnlyMemory{System.Byte},System.Int32,Egami.Fonts.FontLoadOptions)">
   FromMemory(ReadOnlyMemory&lt;byte&gt;, int, FontLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L216"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L219"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads one face from memory, which is kept, not copied, and must not change afterwards. A WOFF, WOFF2 or EOT file is unwrapped
-into an sfnt in new memory once, and the compressed input is not kept.</p>
+into an sfnt in new memory once, and the compressed input is not kept. A Type 1 font (PFB or PFA) is converted to CFF once
+(see <a class="xref" href="Egami.Fonts.Type1Font.html">Type1Font</a>).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -1330,7 +1332,7 @@ into an sfnt in new memory once, and the compressed input is not kept.</p>
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
-    <dd><p>The font data: an sfnt, a collection, a WOFF, WOFF2 or EOT file, a bare CFF stream, or a Macintosh resource
+    <dd><p>The font data: an sfnt, a collection, a WOFF, WOFF2 or EOT file, a bare CFF stream, a Type 1 font, or a Macintosh resource
 fork (a .dfont file or a suitcase's fork) whose 'sfnt' resources are the faces; the face shares the fork's memory.</p>
 </dd>
     <dt><code>index</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
@@ -1391,7 +1393,7 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 
   <h3 id="Egami_Fonts_Typeface_FromStream_System_IO_Stream_System_Int32_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.Typeface.FromStream(System.IO.Stream,System.Int32,Egami.Fonts.FontLoadOptions)">
   FromStream(Stream, int, FontLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L193"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L195"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads one face from a stream, reading it to the end.</p>
@@ -1839,7 +1841,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_GetNames" data-uid="Egami.Fonts.Typeface.GetNames">
   GetNames()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L311"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L328"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets every decoded string of the naming table, in every language present.</p>
@@ -1872,7 +1874,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_GetWoffMetadata" data-uid="Egami.Fonts.Typeface.GetWoffMetadata">
   GetWoffMetadata()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L282"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L299"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the extended metadata block of a WOFF or WOFF2 file, decompressed: XML in UTF-8, as the W3C WOFF specifications define it.</p>
@@ -1905,7 +1907,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_GetWoffPrivateData" data-uid="Egami.Fonts.Typeface.GetWoffPrivateData">
   GetWoffPrivateData()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L286"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L303"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the private data block of a WOFF or WOFF2 file, whose meaning only its vendor knows.</p>
@@ -2026,7 +2028,7 @@ it instead of adding one.</p>
 
   <h3 id="Egami_Fonts_Typeface_ToString" data-uid="Egami.Fonts.Typeface.ToString">
   ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L334"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L351"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the full name, such as &quot;Noto Sans Bold&quot;.</p>
@@ -2327,7 +2329,7 @@ emoji.TryGetColorGlyph(emoji.GetGlyph(0x1F680), darkMode.Palette, out ColorGlyph
 
   <h3 id="Egami_Fonts_Typeface_TryGetTable_Egami_Fonts_FontTag_System_ReadOnlyMemory_System_Byte___" data-uid="Egami.Fonts.Typeface.TryGetTable(Egami.Fonts.FontTag,System.ReadOnlyMemory{System.Byte}@)">
   TryGetTable(FontTag, out ReadOnlyMemory&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L317"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L334"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a table's bytes as stored in the font, without parsing them.</p>

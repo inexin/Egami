@@ -46,6 +46,10 @@ and no `Configuration`.
 - `new TeX.DviCommandReader(bytes)`: the commands of a DVI file, with `TryRead(out DviCommand)`.
 - `TeX.VirtualFont.Load(bytes)`: a VF file's local fonts and character packets (DVI commands).
 - `TeX.TexBitmapFont.Load(bytes)`: a PK or GF file; `TryGetGlyph(code, out glyph)` and `glyph.CreateMask()`.
+- `TeX.TexFontMap.Load(bytes)` and `TeX.TexEncoding.Load(bytes)`: font map lines and `.enc` vectors.
+- `new TeX.TexFontLibrary().TryGetFont("cmr10", out font)`: an installed TeX's font by TFM name: metrics, and an outline,
+  virtual or bitmap font (`font.Kind`).
+- `Type1Font.Load(bytes)`: a PFB or PFA font's encoding and glyph metrics; `Typeface.FromFile` draws it.
 - Egami.Fonts.Substitutes: bundled metric-compatible stand-ins for Arial, Times New Roman, Courier New, Calibri and Cambria.
 
 ## Samples

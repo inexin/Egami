@@ -1376,6 +1376,16 @@ are one activity each.</p>
 <td>A TeX PK font file does not end as it should; its characters are still read (Egami.Fonts)</td>
 </tr>
 <tr>
+<td><code>Font.BadTexEncoding</code></td>
+<td>Warning</td>
+<td>A TeX encoding file does not list 256 names; it is filled with .notdef or cut (Egami.Fonts)</td>
+</tr>
+<tr>
+<td><code>Font.BadTexMap</code></td>
+<td>Warning</td>
+<td>A font map line cannot be read, or has a slant or extension out of range (Egami.Fonts)</td>
+</tr>
+<tr>
 <td><code>Font.BadTfm</code></td>
 <td>Warning</td>
 <td>A TeX font metrics file has a field TFtoPL calls bad (a size, index, character or ligature step that is wrong); it is repaired as TFtoPL repairs it (Egami.Fonts)</td>
@@ -1384,6 +1394,11 @@ are one activity each.</p>
 <td><code>Font.BadTable</code></td>
 <td>Warning</td>
 <td>A font table is damaged; its documented default is used (Egami.Fonts)</td>
+</tr>
+<tr>
+<td><code>Font.BadType1</code></td>
+<td>Warning</td>
+<td>A Type 1 font has a damaged charstring, matrix or encoding, or no .notdef glyph; a glyph keeps what it drew before the fault (Egami.Fonts)</td>
 </tr>
 <tr>
 <td><code>Font.BadVf</code></td>

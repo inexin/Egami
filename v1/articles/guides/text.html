@@ -910,7 +910,71 @@ if (font.TryGetGlyph(1, out TexBitmapGlyph? glyph))
 }
 </code></pre>
 <p>The readers draw one glyph at a time; setting a DVI page with them is left to the caller.</p>
-<h2 id="recipes">Recipes</h2>
+<h2 id="tex-font-maps-and-installed-fonts">TeX font maps and installed fonts</h2>
+<p><code>TexFontMap</code> reads <code>pdftex.map</code>, <code>psfonts.map</code> and dvipdfm maps: each <code>TexFontMapEntry</code> ties a TFM name to its font file,
+encoding file, <code>Slant</code>, <code>Extend</code> and <code>TexFontEmbedding</code>. <code>TexEncoding</code> reads a <code>.enc</code> file's 256 glyph names.</p>
+<pre><code class="lang-csharp">// A map line ties a TFM name to an outline font, its encoding and effects.
+TexFontMap map = TexFontMap.Load(&quot;sample Sample-Roman \&quot; .167 SlantFont \&quot; &lt;sample.enc &lt;sample.pfb\n&quot;u8);
+if (map.TryGetEntry(&quot;sample&quot;, out TexFontMapEntry? entry))
+{
+    Console.WriteLine($&quot;{entry.FontFile} by {entry.EncodingFile}, slant {entry.Slant}&quot;);
+    Console.WriteLine(entry.Embedding == TexFontEmbedding.Subset ? &quot;embed a subset&quot; : &quot;embed all or nothing&quot;);
+}
+
+// A .enc file names the glyphs of the codes 0 to 255.
+TexEncoding encoding = TexEncoding.Load(enc);
+Console.WriteLine($&quot;{encoding.Name}: code 255 is {encoding.Glyphs[255]}&quot;);
+</code></pre>
+<p><code>TexFontLibrary</code> finds the trees of an installed TeX Live or MiKTeX (and any folders of your <code>TexFontLibraryOptions</code>) and
+resolves a TFM name to a <code>TexFont</code>: its metrics, and by <code>TexFontKind</code> a virtual font, the map's outline font as a <code>Typeface</code>, or
+a PK or GF bitmap at the resolution for its size. <code>FindFile</code> looks up one file by its <code>TexFileKind</code>. Egami bundles no TeX fonts
+and runs no TeX program.</p>
+<pre><code class="lang-csharp">// The fonts of the installed TeX Live or MiKTeX, after any folders of your own.
+var library = new TexFontLibrary(new TexFontLibraryOptions { Folders = [folder] });
+if (library.TryGetFont(&quot;sample&quot;, out TexFont? font, size: 12))
+{
+    switch (font.Kind)
+    {
+        case TexFontKind.Outline when font.TryGetGlyph('f', out ushort glyph):
+            Console.WriteLine($&quot;{font.Typeface!.PostScriptName} glyph {glyph}&quot;);
+            break;
+        case TexFontKind.Virtual:
+            Console.WriteLine($&quot;made of {font.VirtualFont!.Fonts.Count} fonts&quot;);
+            break;
+        case TexFontKind.Bitmap:
+            Console.WriteLine($&quot;bitmaps at {font.BitmapResolution} dpi&quot;);
+            break;
+        default:
+            Console.WriteLine($&quot;metrics only, {font.Metrics.FamilyName}&quot;);
+            break;
+    }
+}
+
+string? encodingFile = library.FindFile(&quot;8r.enc&quot;, TexFileKind.Encoding);
+</code></pre><h2 id="type-1-fonts">Type 1 fonts</h2>
+<p>PFB and PFA files load as a <code>Typeface</code> with <code>FromFile</code>, <code>FromMemory</code> and <code>FontLoader</code>; <code>Container</code> is
+<code>FontFileKind.Type1</code>. Loading converts the program to CFF: eexec and charstring decryption, subroutines, flex, hint replacement
+and accented characters (<code>seac</code>). Hints are dropped. A Type 1 font has no Unicode character map, so reach glyphs by name with
+<code>TryGetGlyphByName</code>, or by code through <code>BuiltInEncoding</code>.</p>
+<p><code>Type1Font</code> gives what a typeface does not: the <code>Encoding</code> by name, each glyph's <code>Type1GlyphMetrics</code>, the <code>FontMatrix</code> and the
+<code>Cff</code> bytes. <code>FromCharStrings</code> converts charstrings a PostScript interpreter already holds, each a <code>Type1CharString</code>.</p>
+<pre><code class="lang-csharp">// A PFB or PFA file loads as any font does. It has no character map: characters go by name or by the font's encoding.
+Typeface face = Typeface.FromFile(path);
+ushort byCode = face.BuiltInEncoding!.GetGlyph('A');
+Console.WriteLine($&quot;{face.PostScriptName}: {face.GetGlyphName(byCode)} is {face.GetAdvance(byCode)} units wide&quot;);
+
+// The Type 1 program's own facts, and the CFF font it became.
+Type1Font font = Type1Font.Load(File.ReadAllBytes(path));
+if (font.TryGetMetrics(&quot;A&quot;, out Type1GlyphMetrics metrics))
+{
+    Console.WriteLine($&quot;side bearing {metrics.SideBearing}, width {metrics.Width}, {font.Cff.Length} bytes of CFF&quot;);
+}
+</code></pre><pre><code class="lang-csharp">// Charstrings a PostScript interpreter holds, decrypted, each with the subroutines it calls.
+byte[] square = [139, 249, 80, 13, 139, 139, 21, 247, 92, 6, 247, 92, 7, 14];
+Type1Font made = Type1Font.FromCharStrings(
+    &quot;Square&quot;, [0, 0, 200, 200], [new Type1CharString(&quot;square&quot;, square, [])]);
+Typeface squareFace = made.CreateTypeface();
+</code></pre><h2 id="recipes">Recipes</h2>
 <p>Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.</p>
 <h3 id="a-label-along-a-curve">A label along a curve</h3>
 <pre><code class="lang-csharp">// A round badge: one label along the top of a circle and one along the bottom, both reading left to right and centred.

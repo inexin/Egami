@@ -6433,6 +6433,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexEncoding.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexEncoding.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexEncoding",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexEncoding.yml\" sourcestartlinenumber=\"1\">An encoding vector from a <code>.enc</code> file, as dvips and pdfTeX read it: a name and the glyph names of the codes 0 to 255.\nImmutable.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.TeX.TexExtensibleRecipe.yml",
       "output": {
         ".html": {
@@ -6447,6 +6461,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFileKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFileKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFileKind",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFileKind.yml\" sourcestartlinenumber=\"1\">The kinds of file a TeX installation keeps for its fonts.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.TeX.TexFixWord.yml",
       "output": {
         ".html": {
@@ -6458,6 +6486,104 @@
       "IsMRef": true,
       "Title": "Egami.Fonts.TeX.TexFixWord",
       "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFixWord.yml\" sourcestartlinenumber=\"1\">A TFM <code>fix_word</code>: a signed 32-bit fixed-point number with 20 bits after the binary point, kept exactly.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFont.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFont.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFont",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFont.yml\" sourcestartlinenumber=\"1\">A font as TeX knows it: metrics by TFM name, with shapes from a <xref href=\"Egami.Fonts.TeX.TexFontLibrary\" data-throw-if-not-resolved=\"false\"></xref>. Immutable.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontEmbedding.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontEmbedding.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontEmbedding",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontEmbedding.yml\" sourcestartlinenumber=\"1\">How a map line asks for its font file to be embedded in output.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontKind",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontKind.yml\" sourcestartlinenumber=\"1\">Where a <xref href=\"Egami.Fonts.TeX.TexFont\" data-throw-if-not-resolved=\"false\"></xref>'s shapes come from.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontLibrary.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontLibrary.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontLibrary",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontLibrary.yml\" sourcestartlinenumber=\"1\">The fonts of a TeX installation: finds files in the texmf trees of TeX Live and MiKTeX and resolves a TFM name to its\nmetrics with an outline, virtual or bitmap font. Nothing is bundled and no program is run. Safe to share across threads.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontLibraryOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontLibraryOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontLibraryOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontLibraryOptions.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Egami.Fonts.TeX.TexFontLibrary\" data-throw-if-not-resolved=\"false\"></xref> finds its files.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontMap.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontMap.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontMap",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontMap.yml\" sourcestartlinenumber=\"1\">A font map file (<code>pdftex.map</code>, <code>psfonts.map</code> or a dvipdfm map): for TFM names, their outline fonts and encodings.\nImmutable and safe to share across threads.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexFontMapEntry.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexFontMapEntry.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexFontMapEntry",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexFontMapEntry.yml\" sourcestartlinenumber=\"1\">One line of a font map: the outline font behind a TFM name.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -6654,6 +6780,48 @@
       "IsMRef": true,
       "Title": "Egami.Fonts.TrueTypeTarget",
       "Summary": "<p sourcefile=\"api/Egami.Fonts.TrueTypeTarget.yml\" sourcestartlinenumber=\"1\">Which rasterizer the TrueType interpreter answers for: what GETINFO tells the font and how instructions are softened.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Type1CharString.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Type1CharString.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Type1CharString",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Type1CharString.yml\" sourcestartlinenumber=\"1\">A glyph's charstring as a PostScript interpreter holds it: decrypted, without the leading bytes <code>lenIV</code> counts.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Type1Font.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Type1Font.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Type1Font",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Type1Font.yml\" sourcestartlinenumber=\"1\">A Type 1 font program (Adobe Type 1 Font Format), as a PFB or PFA file holds it, converted to a bare CFF font that a\n<xref href=\"Egami.Fonts.Typeface\" data-throw-if-not-resolved=\"false\"></xref> draws. Immutable and safe to share across threads.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Type1GlyphMetrics.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Type1GlyphMetrics.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Type1GlyphMetrics",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Type1GlyphMetrics.yml\" sourcestartlinenumber=\"1\">A glyph's left side bearing and advance width from its <code>hsbw</code> or <code>sbw</code> command, in charstring units.</p>\n"
     },
     {
       "type": "ManagedReference",
