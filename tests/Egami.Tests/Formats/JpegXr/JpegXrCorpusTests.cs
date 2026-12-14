@@ -13,7 +13,8 @@ namespace Egami.Tests.Formats.JpegXr;
 /// <summary>
 /// Decodes against jxrlib's JxrDecApp on a corpus that is not in the repository: set EGAMI_JPEGXR_CORPUS to egami-compare's
 /// .corpus/jpegxr folder. Images in forms Egami does not decode yet are counted and skipped. The partial decodes also need
-/// EGAMI_JXRDECAPP, the path of JxrDecApp itself.
+/// EGAMI_JXRDECAPP, the path of JxrDecApp itself. EGAMI_JPEGXR_THREADS decodes every file on that many threads, above one
+/// through the parallel pipeline whatever the image's size.
 /// </summary>
 [Trait("Category", "Slow")]
 public class JpegXrCorpusTests
@@ -32,6 +33,16 @@ public class JpegXrCorpusTests
         Compare(Directory.GetFiles(Path.Combine(root, "jxr"), "*.jxr", SearchOption.AllDirectories)
             .Concat(Directory.GetFiles(Path.Combine(root, "jxr"), "*.jpx", SearchOption.AllDirectories))
             .Select(file => (file, Path.Combine(root, Path.GetFileName(Path.GetDirectoryName(file))!, Path.GetFileName(file).Split('.')[0] + ".tif"))));
+    }
+
+    /// <summary>The sets egami-compare's gate adds: HD Photo 1.0 streams and the files Windows' encoder wrote.</summary>
+    [Theory]
+    [InlineData("legacy")]
+    [InlineData("wic-written")]
+    public void AddedImagesMatchJxrDecApp(string set)
+    {
+        string root = Root(set);
+        Compare(Directory.GetFiles(Path.Combine(root, "jxr"), "*.jxr").Select(file => (file, Path.Combine(root, "ref", Path.GetFileNameWithoutExtension(file) + ".tif"))));
     }
 
     [Fact]
@@ -120,7 +131,7 @@ public class JpegXrCorpusTests
                 string name = Path.GetFileName(file);
                 byte[] data = File.ReadAllBytes(file);
                 RasterInfo info = Raster.Probe(data);
-                using Raster whole = Raster.Load(data);
+                using Raster whole = Raster.Load(data, Context, With(new JpegXrReaderOptions()));
                 JpegXrDetails details = (JpegXrDetails)whole.Metadata.FormatDetails!;
                 foreach (PartialCase one in PartialCase.For(info.Width, info.Height, details.IsFrequencyOrder))
                 {
@@ -235,7 +246,7 @@ public class JpegXrCorpusTests
             Bands = one.Bands,
             Components = ycc ? JpegXrComponents.Raw : JpegXrComponents.Color,
         };
-        using Raster decoded = Raster.Load(data, null, options);
+        using Raster decoded = Raster.Load(data, Context, With(options));
         if ((decoded.Width, decoded.Height) != (reference.Width, reference.Height))
         {
             return $"size {decoded.Width}x{decoded.Height}, expected {reference.Width}x{reference.Height}";
@@ -355,6 +366,12 @@ public class JpegXrCorpusTests
             new(name, ["-r", $"{r.Y}", $"{r.X}", $"{r.Height}", $"{r.Width}"], r, null, JpegXrBands.All);
     }
 
+    private static int Threads => int.TryParse(Environment.GetEnvironmentVariable("EGAMI_JPEGXR_THREADS"), out int n) ? n : 0;
+
+    private static EgamiContext Context => Threads > 0 ? EgamiContext.Default with { MaxParallelism = Threads } : EgamiContext.Default;
+
+    private static JpegXrReaderOptions With(JpegXrReaderOptions options) => options with { ForcePipeline = Threads > 1 };
+
     private static string Root(string set)
     {
         string? folder = Environment.GetEnvironmentVariable("EGAMI_JPEGXR_CORPUS");
@@ -379,7 +396,7 @@ public class JpegXrCorpusTests
             try
             {
                 byte[] data = File.ReadAllBytes(one.File);
-                using Raster decoded = Raster.Load(data);
+                using Raster decoded = Raster.Load(data, Context, With(new JpegXrReaderOptions()));
                 if (!File.Exists(one.Reference))
                 {
                     withoutReference.Add(name);
@@ -465,7 +482,7 @@ public class JpegXrCorpusTests
 
     private static string? DirectBlack(byte[] data, JpegXrReference reference)
     {
-        SampleImage image = SampleImage.Load(data);
+        SampleImage image = SampleImage.Load(data, Context);
         ReadOnlySpan<int> samples = image.Samples.Span;
         for (int i = 0; i < image.Width * image.Height; i++)
         {
@@ -485,7 +502,7 @@ public class JpegXrCorpusTests
         SampleImage image;
         try
         {
-            image = SampleImage.Load(data);
+            image = SampleImage.Load(data, Context);
         }
         catch (NotSupportedException)
         {

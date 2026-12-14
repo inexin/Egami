@@ -65,6 +65,7 @@ documented set of built-in codecs.
 | HEIC | RW (Egami.Heic) | – | – ³ | RW ¹ | – ² | – |
 | JPEG XL | RW | – | – ³ | RW ¹ | – ² | – |
 | JPEG 2000 | R, High-Throughput (HTJ2K) too | – | – | RW ¹ | – ² | – |
+| JPEG XR | R | – | – | RW ¹ | – ² | – |
 | OpenEXR | RW | RW | – | RW ¹ | – ² | – |
 | Radiance HDR | RW | – | – | RW | – ² | – |
 | PSD and PSB | R, layers included | – | – | RW | – | – |
