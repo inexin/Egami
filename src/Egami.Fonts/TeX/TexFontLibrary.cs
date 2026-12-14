@@ -416,6 +416,22 @@ public sealed class TexFontLibrary
         return true;
     }
 
+    internal FontLoadOptions LoadOptions => _options.LoadOptions;
+
+    // An installed encoding file by name, or null.
+    internal TexEncoding? FindEncoding(string file) => FindFile(file, TexFileKind.Encoding) is string path ? LoadFile(path, TexEncoding.Load) : null;
+
+    // The glyph names of a TFM file's coding scheme, from the installed encoding file for it, for characters nothing else names.
+    internal TexEncoding? CodingSchemeEncoding(string? scheme) => scheme?.ToUpperInvariant() switch
+    {
+        "TEX TEXT" => FindEncoding("7t.enc"),
+        "TEX MATH ITALIC" => FindEncoding("texmital.enc"),
+        "TEX MATH SYMBOLS" => FindEncoding("texmsym.enc"),
+        "TEX MATH EXTENSION" => FindEncoding("texmext.enc"),
+        "EXTENDED TEX FONT ENCODING - LATIN" => FindEncoding("ec.enc"),
+        _ => null,
+    };
+
     // The resolution itself, else the nearest within 0.2% and one dot, as kpathsea accepts.
     private (string Path, int Dpi)? FindBitmap(string name, int dpi)
     {

@@ -227,6 +227,7 @@ static Action<Stream> Target(string name) => name switch
     "gvar" => LoadVariable,
     "cff2" => LoadVariable,
     "tfm" => LoadTfm,
+    "textypeface" => MakeTexTypeface,
     "dvi" => ReadDvi,
     "vf" => LoadVf,
     "pk" or "gf" => LoadTexBitmap,
@@ -2695,6 +2696,36 @@ static void LoadTexBitmap(Stream stream)
         catch (EgamiException)
         {
         }
+    }
+}
+
+// The textypeface target (TeX fonts stage D) makes a typeface of fuzzed TFM metrics, with a made-up bitmap for every code, and
+// shapes the file's own bytes with it: the ligature and kern program as GSUB and GPOS.
+static void MakeTexTypeface(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    var pk = new Egami.Fonts.Tests.TeX.PkBuilder();
+    for (int code = 0; code < 256; code++)
+    {
+        pk.Short(code, 14 << 4, 3, 3, 0, 2, 0b111_010_01, 0);
+    }
+
+    var options = new Egami.Fonts.FontLoadOptions { Strict = false, Context = Context() };
+    try
+    {
+        var library = new Egami.Fonts.TeX.TexFontLibrary(new Egami.Fonts.TeX.TexFontLibraryOptions { SearchInstalledTrees = false, LoadOptions = options });
+        var font = new Egami.Fonts.TeX.TexFont(library, "fuzz", Egami.Fonts.TeX.TexFontMetrics.Load(data, options), 10, 600)
+        {
+            Kind = Egami.Fonts.TeX.TexFontKind.Bitmap,
+            BitmapFont = Egami.Fonts.TeX.TexBitmapFont.Load(pk.Build(), options),
+        };
+        var face = font.ToTypeface();
+        _ = font.TypefaceLimits;
+        string word = string.Concat(data.Take(256).Select(b => (char)(0xF000 + b)));
+        Egami.Fonts.Shaping.TextShaper.Shape(word, new Egami.Fonts.Font(face, 12));
+    }
+    catch (EgamiException)
+    {
     }
 }
 

@@ -230,6 +230,11 @@ the pdfTeX and dvips manuals, and the dvipdfm form follows the map files of an i
 TeX Directory Structure and Kpathsea's documented variables, with `kpsewhich` run as a black box to check it. pdfTeX, dvips,
 dvipdfmx, Kpathsea and FontForge sources are never read.
 
+For the OpenType fonts `TexFont.ToTypeface` makes, the OpenType specification and Technical Note #5176 are the references, and
+for the characters of glyph names Adobe's *Adobe Glyph List Specification* with its list (`glyphlist.txt`, Apache 2.0, the copy
+in TeX Live; `tools/make-glyph-names.py` writes it into the source, with its notice in THIRD-PARTY-NOTICES.md). The GPL glyph
+lists beside it (`texglyphlist.txt`) are not used.
+
 For TrueType hinting (2.7.5), FreeType (FreeType License or GPLv2) is never read; its behaviour comes from the 2.7.5 FreeType
 Hinting Study and FreeType's public documentation pages. The OpenType and Apple TrueType specifications, Microsoft's ClearType
 backward-compatibility page and *The Raster Tragedy* are the references, with skrifa as the listed library.

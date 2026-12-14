@@ -557,6 +557,26 @@ and runs no TeX program.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-library)]
 
+### TeX fonts as typefaces
+
+`TexFont.ToTypeface` makes an OpenType font of a TeX font, so it sets, draws, subsets and embeds like any other: CFF outlines
+(of a Type 1, TrueType or OpenType font, of a virtual font's characters put together, or of a bitmap font's pixels) with the
+TFM file's widths, its ligature program as GSUB and its kerns as GPOS. A bitmap font also has an EBLC and EBDT strike
+(`Font.EmbeddedBitmaps` draws it). A character is reached by what its glyph name says (the Adobe Glyph List), and every code
+also at U+F000 plus the code; the space is TeX's interword space.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#tex-typeface)]
+
+`TexFontMetrics.Shape` stays the exact way to set TeX text. `TexFont.TypefaceLimits`, a set of `TexTypefaceLimits`, says
+where the typeface differs:
+
+- `LeftBoundary` and `RightBoundary`: ligatures and kerns at the start or end of a word, which OpenType has no way to say.
+- `CursorLigatures`: a ligature that keeps one of its characters may go on differently than at TeX's cursor. Over every pair
+  and a sample of longer words in TeX Live 2026 (40 million words), only input that no text holds differs, in the DejaVu Greek
+  (LGR) fonts.
+- `MissingGlyphs`: a character with metrics has no outline or bitmap, as when a virtual font's local font is not installed.
+- `NoBitmapStrike`: a bitmap too large for EBDT; the outlines still have its pixels.
+
 ## Type 1 fonts
 
 PFB and PFA files load as a `Typeface` with `FromFile`, `FromMemory` and `FontLoader`; `Container` is

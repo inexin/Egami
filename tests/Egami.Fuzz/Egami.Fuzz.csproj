@@ -25,6 +25,7 @@
   <ItemGroup>
     <!-- The vf target's TFM metrics and the type1 target's encryption. -->
     <Compile Include="../Egami.Fonts.Tests/TeX/TfmBuilder.cs" Link="TfmBuilder.cs" />
+    <Compile Include="../Egami.Fonts.Tests/TeX/PkBuilder.cs" Link="PkBuilder.cs" />
     <Compile Include="../Egami.Fonts.Tests/Type1/Type1Builder.cs" Link="Type1Builder.cs" />
   </ItemGroup>
 

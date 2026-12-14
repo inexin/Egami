@@ -1273,6 +1273,42 @@ public class Text
         Directory.Delete(folder, recursive: true);
     }
 
+    [Fact]
+    public void TexTypefaceSample()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-texmf").FullName;
+        File.WriteAllBytes(System.IO.Path.Combine(folder, "sample.tfm"), SampleTfm());
+        var glyphs = new Egami.Fonts.Tests.Type1.Type1Builder { Encoding = "/Encoding 256 array dup 102 /f put dup 111 /o put dup 11 /ff put readonly def" };
+        foreach (string name in (string[])["f", "o", "ff"])
+        {
+            glyphs.Glyph(name, 0, 500, "hsbw", 100, 0, "rmoveto", 300, "hlineto", -150, 600, "rlineto", "closepath", "endchar");
+        }
+
+        File.WriteAllBytes(System.IO.Path.Combine(folder, "sample.pfb"), glyphs.ToPfb());
+        File.WriteAllText(System.IO.Path.Combine(folder, "pdftex.map"), "sample Sample <sample.pfb\n");
+        var library = new TexFontLibrary(new TexFontLibraryOptions { Folders = [folder], SearchInstalledTrees = false });
+
+        #region tex-typeface
+        if (library.TryGetFont("sample", out TexFont? font))
+        {
+            // An OpenType font with the TFM file's widths, ligatures and kerns: set, draw, subset and embed it like any other.
+            Typeface face = font.ToTypeface();
+            using Raster<Rgba8> image = Raster.Create(200, 60, Rgba8.White);
+            using (RasterCanvas<Rgba8> canvas = image.CreateCanvas())
+            {
+                canvas.DrawText("off", new Vector2(10, 45), new Font(face, 40), Rgba8.Black);
+            }
+
+            // Where the typeface cannot do what TeX does, TexFontMetrics.Shape still does.
+            Console.WriteLine(font.TypefaceLimits);
+        }
+        #endregion
+
+        Assert.Equal(TexTypefaceLimits.None, font!.TypefaceLimits);
+        Assert.Single(new Font(font.ToTypeface(), 10).Shape("ff").Glyphs.ToArray());
+        Directory.Delete(folder, recursive: true);
+    }
+
     // A made-up font of two letters and a ligature.
     private static byte[] SampleTfm()
     {
