@@ -13,7 +13,7 @@ namespace Egami.Metafiles.Cgm;
 /// </summary>
 internal sealed partial class CgmPlayer
 {
-    private const int AlphaEscape = 45;
+    private const int AlphaEscape = 45, TransparentCellEscape = 22;
 
     private readonly ReadOnlyMemory<byte> _data;
     private readonly MetafileReport _report;
@@ -182,7 +182,7 @@ internal sealed partial class CgmPlayer
         }
     }
 
-    /// <summary>ESCAPE: private to a device or a registry; none is applied by this version.</summary>
+    /// <summary>ESCAPE: private to a device or a registry; the two WebCGM uses are applied, transparent cell colour and alpha.</summary>
     private void Escape(CgmElement element)
     {
         if (element.Id != 1)
@@ -195,6 +195,12 @@ internal sealed partial class CgmPlayer
         if (id == AlphaEscape)
         {
             SetAlpha();
+            return;
+        }
+
+        if (id == TransparentCellEscape)
+        {
+            SetTransparentCell();
             return;
         }
 
@@ -217,6 +223,30 @@ internal sealed partial class CgmPlayer
         double alpha = record.ReadReal();
         _a.Alpha = (float)Math.Clamp(double.IsFinite(alpha) ? alpha : 1, 0, 1);
         _colourChanges++;
+    }
+
+    /// <summary>
+    /// The registered ESCAPE 22, TRANSPARENT CELL COLOUR for versions 1 and 2. Its data record holds the indicator, an
+    /// enumerated value (data type 5), and the colour (data type 2, an index, or 3, direct).
+    /// </summary>
+    private void SetTransparentCell()
+    {
+        CgmReader record = _reader.OpenRecord(_reader.ReadString());
+        if (record.ReadIndex() == 5 && record.ReadInt() == 1)
+        {
+            bool on = record.ReadEnum(["OFF", "ON"]) == 1;
+            int type = record.ReadIndex();
+            if (type is 2 or 3 && record.ReadInt() == 1)
+            {
+                CgmColour colour = type == 3
+                    ? new CgmColour(-1, _space.Read(record))
+                    : new CgmColour(record.ReadColourIndex(), null);
+                _a.TransparentCell = on ? colour : null;
+                return;
+            }
+        }
+
+        NotApplied("a transparent cell colour that is not an indicator and a colour is ignored");
     }
 
     /// <summary>MESSAGE and APPLICATION DATA: nothing to draw, but reported.</summary>

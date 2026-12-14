@@ -378,9 +378,9 @@ internal sealed partial class CgmPlayer
                 case 4: // circle
                     path.AddCircle(p, half);
                     break;
-                case 5: // cross
-                    Segment(path, p, new Vector2(side, side));
-                    Segment(path, p, new Vector2(side, -side));
+                case 5: // cross: as wide and as high as the size, like the plus
+                    Segment(path, p, new Vector2(half, half));
+                    Segment(path, p, new Vector2(half, -half));
                     break;
                 default: // plus, and the asterisk every other type falls back to
                     Segment(path, p, new Vector2(half, 0));

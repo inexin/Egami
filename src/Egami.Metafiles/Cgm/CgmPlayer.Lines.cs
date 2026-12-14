@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using Egami.Drawing;
 
 namespace Egami.Metafiles.Cgm;
@@ -10,6 +12,7 @@ internal readonly record struct CgmStroke(
 internal sealed partial class CgmPlayer
 {
     private const int MaximumDefinitions = 1024;
+    private const double UnspecifiedMitreLimit = 10;
 
     private readonly Dictionary<int, (CgmSizeMode Mode, double Cycle, int[] Elements)> _lineTypes = [];
     private readonly CgmPath _pieces = new();
@@ -91,9 +94,26 @@ internal sealed partial class CgmPlayer
         return dashes;
     }
 
+    /// <summary>
+    /// A width in the canvas's units that is at least a pixel of a raster canvas: a thinner line would fade into the
+    /// background. Vector canvases keep the file's width.
+    /// </summary>
+    private float AtLeastOnePixel(float width)
+    {
+        Type canvas = _canvas!.GetType();
+        if (!canvas.IsGenericType || canvas.GetGenericTypeDefinition() != typeof(RasterCanvas<>))
+        {
+            return width;
+        }
+
+        Matrix3x2 m = _canvas.Matrix;
+        float scale = MathF.Sqrt(MathF.Abs((m.M11 * m.M22) - (m.M12 * m.M21)));
+        return scale > 0 && width * scale < 1 ? 1 / scale : width;
+    }
+
     private void StrokeStyled(CgmPath path, in CgmStroke style)
     {
-        float width = style.Width;
+        float width = AtLeastOnePixel(style.Width);
         float[]? dashes = Dashes(style.Type, width);
         double cycle = 0;
         if (dashes is not null)
@@ -123,7 +143,9 @@ internal sealed partial class CgmPlayer
             // Dashes end as their own cap says: like the line's ends only when it asks for that.
             Cap = dashes is not null && style.DashCap != 3 ? LineCap.Butt : cap,
             Join = style.Join switch { 3 => LineJoin.Round, 4 => LineJoin.Bevel, _ => LineJoin.Miter },
-            MiterLimit = (float)Math.Clamp(_a.MitreLimit, 1, 1e4),
+            // A join the file does not choose is the interpreter's: mitred, but never with the spike that the default limit
+            // of 32767 allows where a line turns back on itself.
+            MiterLimit = (float)Math.Clamp(_a.MitreLimit, 1, style.Join == 1 ? UnspecifiedMitreLimit : 1e4),
         };
 
         CgmPath drawn = path;

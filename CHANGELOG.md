@@ -110,7 +110,7 @@ changes that break code come only in a new major version.
   every picture of a file (`MetafileKind.Cgm`). Lines, markers, polygons and polygon sets, rectangles, circles, ellipses and
   their arcs, and text are drawn with their attributes and bundles; so are line and edge types of the file's own, caps and
   joins, hatches, patterns, geometric patterns and gradient interiors, closed figures, compound lines, clipping modes,
-  protection regions, segments and the alpha ESCAPE 45; parabolic, hyperbolic, B-spline, NURB and Bezier curves; text on a
+  protection regions, segments and the two ESCAPEs of WebCGM (transparent cell colour and alpha); parabolic, hyperbolic, B-spline, NURB and Bezier curves; text on a
   compound text path; cell arrays (packed or run length, with a transparent cell colour) and tile arrays (bitmap, run length,
   CCITT, JPEG and PNG tiles). The cells of a picture are bounded by the context's `SafetyLimits.MaxPixels`. Symbols of
   symbol libraries are not drawn, and every element left out is named in a warning.

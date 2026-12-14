@@ -18,6 +18,7 @@ internal sealed partial class CgmPlayer
     private (CgmPoint A, CgmPoint B)? _extent;
     private CgmColour? _background;
     private bool _realVdc;
+    private int _version = 1;
 
     private void ReadMetafileName()
     {
@@ -70,6 +71,8 @@ internal sealed partial class CgmPlayer
         switch (element.Id)
         {
             case 1: // METAFILE VERSION
+                _version = _reader.ReadInt();
+                break;
             case 7: // COLOUR PRECISION and COLOUR INDEX PRECISION: clear text gives the largest value, which tiles need
             case 8:
                 if (_reader is CgmTextReader)
@@ -92,6 +95,13 @@ internal sealed partial class CgmPlayer
                 break;
             case 2: // METAFILE DESCRIPTION
                 Description = ReadName();
+
+                // Versions 1 and 2 cannot name a RESTRICTED TEXT TYPE; the WebCGM profile gives them boxed-cap.
+                if (_version < 3 && Description.Contains("ProfileId:WebCGM", StringComparison.Ordinal))
+                {
+                    _a.RestrictedTextType = 2;
+                }
+
                 break;
             case 3: // VDC TYPE
                 _realVdc = _reader.ReadEnum(["INTEGER", "REAL"]) == 1;
@@ -187,7 +197,13 @@ internal sealed partial class CgmPlayer
                 }
 
             case 2: // COLOUR SELECTION MODE
-                _directColour = _reader.ReadEnum(["INDEXED", "DIRECT"]) == 1;
+                bool direct = _reader.ReadEnum(["INDEXED", "DIRECT"]) == 1;
+                if (direct != _directColour)
+                {
+                    _directColour = direct;
+                    _a.SwapColourModes();
+                }
+
                 break;
             case 3:
                 _lineMode = ReadSizeMode();
