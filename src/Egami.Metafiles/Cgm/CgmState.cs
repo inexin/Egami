@@ -70,6 +70,22 @@ internal sealed record class CgmAttributes
 
     public CgmColour LineColour { get; set; } = CgmColour.Foreground;
 
+    /// <summary>
+    /// The colours last given in the other COLOUR SELECTION MODE: each mode keeps its own current colours, and those of
+    /// the mode in force are used (ISO/IEC 8632-1).
+    /// </summary>
+    public (CgmColour Line, CgmColour Marker, CgmColour Text, CgmColour Fill, CgmColour Edge, CgmColour Auxiliary) OtherModeColours
+    { get; private set; } = (CgmColour.Foreground, CgmColour.Foreground, CgmColour.Foreground, CgmColour.Foreground,
+        CgmColour.Foreground, CgmColour.Background);
+
+    /// <summary>Changes to the colours of the other selection mode, and keeps those in use for the way back.</summary>
+    public void SwapColourModes()
+    {
+        var next = OtherModeColours;
+        OtherModeColours = (LineColour, MarkerColour, TextColour, FillColour, EdgeColour, Auxiliary);
+        (LineColour, MarkerColour, TextColour, FillColour, EdgeColour, Auxiliary) = next;
+    }
+
     public int LineCap { get; set; } = 1;
 
     public int LineJoin { get; set; } = 1;
