@@ -515,13 +515,15 @@ internal sealed partial class JpegXrDecoder : IDisposable
             int at = (mb + 1) * 256;
             if (_scale == 1)
             {
-                for (int y = 0; y < 16; y++)
+                // Sixteen 4x4 blocks, 16 apart down the macroblock and 64 apart across it.
+                for (int block = 0; block < 16; block++)
                 {
-                    Span<int> line = target.Slice((y * width) + (mb * 16), 16);
-                    for (int x = 0; x < 16; x++)
-                    {
-                        line[x] = source[at + ((x >> 2) << 6) + ((y >> 2) << 4) + Within[((y & 3) << 2) | (x & 3)]];
-                    }
+                    int row = block >> 2 << 2;
+                    int column = (mb * 16) + ((block & 3) * 4);
+                    Block(
+                        source.AsSpan(at + ((block & 3) << 6) + (row << 2), 16),
+                        target.Slice((row * width) + column, (3 * width) + 4),
+                        width);
                 }
 
                 continue;
@@ -533,6 +535,35 @@ internal sealed partial class JpegXrDecoder : IDisposable
                 {
                     target[(y * width) + (mb * _samples) + x] = source[at + (x << 6) + (y << 4)];
                 }
+            }
+        }
+    }
+
+    // The sixteen samples of a 4x4 block, which the transform leaves in the order of Within, as four lines "width" apart.
+    private static void Block(ReadOnlySpan<int> block, Span<int> lines, int width)
+    {
+        if (Vector128.IsHardwareAccelerated)
+        {
+            ref int from = ref MemoryMarshal.GetReference(block[..16]);
+            ref int to = ref MemoryMarshal.GetReference(lines[..((3 * width) + 4)]);
+
+            // Each line takes a half of one four of the block and, with its two swapped, a half of the next.
+            Vector128<long> first = Vector128.LoadUnsafe(ref from).AsInt64();
+            Vector128<long> second = Vector128.Shuffle(Vector128.LoadUnsafe(ref from, 4), Vector128.Create(1, 0, 3, 2)).AsInt64();
+            Vector128<long> third = Vector128.LoadUnsafe(ref from, 8).AsInt64();
+            Vector128<long> fourth = Vector128.Shuffle(Vector128.LoadUnsafe(ref from, 12), Vector128.Create(1, 0, 3, 2)).AsInt64();
+            Vector128.Create(first.GetLower(), second.GetLower()).AsInt32().StoreUnsafe(ref to);
+            Vector128.Create(first.GetUpper(), second.GetUpper()).AsInt32().StoreUnsafe(ref to, (nuint)width);
+            Vector128.Create(third.GetUpper(), fourth.GetUpper()).AsInt32().StoreUnsafe(ref to, (nuint)(2 * width));
+            Vector128.Create(third.GetLower(), fourth.GetLower()).AsInt32().StoreUnsafe(ref to, (nuint)(3 * width));
+            return;
+        }
+
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                lines[(y * width) + x] = block[Within[(y << 2) | x]];
             }
         }
     }

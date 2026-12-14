@@ -104,6 +104,22 @@ public class AllocationTests
         Assert.True(loadLarge - loadSmall < allowance, $"Loading 3,000 rows allocated {loadLarge:N0} bytes against {loadSmall:N0} for 64 rows.");
     }
 
+    [Theory]
+    [InlineData("rgb24-444-tiles")]
+    [InlineData("rgb48-lossy")]
+    [InlineData("rgba64half")]
+    [InlineData("rgba128float")]
+    public void JpegXrLoadAllocatesLittle(string name)
+    {
+        AllocationMeter.SkipUnlessOnDemand();
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "jpegxr", name + ".jxr"));
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = 1 };
+
+        // The decoder's rows, coefficients and adaptive state are pooled: what is left is a handful of small objects.
+        long load = Allocated(() => Raster.Load(file, context).Dispose());
+        Assert.True(load < 32 * 1024, $"Loading {name} allocated {load:N0} bytes.");
+    }
+
     /// <summary>The fewest bytes one call allocated over several tries; see <see cref="AllocationMeter"/>.</summary>
     private static long Allocated(Action action) => AllocationMeter.Fewest(action, warmUps: 3, tries: 10);
 

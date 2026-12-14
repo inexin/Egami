@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
 namespace Egami.Formats.JpegXr;
 
 /// <summary>Entropy decoding of the lowpass and highpass bands (T.832's MB_LP, MB_CBPHP and MB_HP_FLEX).</summary>
@@ -21,51 +24,71 @@ internal sealed partial class JpegXrPlane
 
     private readonly int[] _runs = new int[32];
 
-    private static int DecodeRun(JpegXrBitReader bits, JpegXrContext context, int maxRun)
+    private static int DecodeRun(JpegXrBitReader bits, JpegXrContext context, int maxRun) => DecodeRun(bits, ref bits.State, context, maxRun);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int DecodeRun(JpegXrBitReader reader, ref JpegXrBits bits, JpegXrContext context, int maxRun)
     {
         if (maxRun < 5)
         {
-            if (maxRun == 1 || bits.ReadBit())
+            if (maxRun == 1 || Read(reader, ref bits, 1) != 0)
             {
                 return 1;
             }
 
-            if (maxRun == 2 || bits.ReadBit())
+            if (maxRun == 2 || Read(reader, ref bits, 1) != 0)
             {
                 return 2;
             }
 
-            return maxRun == 3 || bits.ReadBit() ? 3 : 4;
+            return maxRun == 3 || Read(reader, ref bits, 1) != 0 ? 3 : 4;
         }
 
-        int index = context.Run.DecodeFixed(bits) + (RunBin[maxRun] * 5);
+        int index = context.Run.DecodeFixed(reader, ref bits) + (RunBin[maxRun] * 5);
         int run = RunRemap[index];
-        return RunLength[index] != 0 ? run + (int)bits.Read(RunLength[index]) : run;
+        return RunLength[index] != 0 ? run + (int)Read(reader, ref bits, RunLength[index]) : run;
     }
 
-    private static int DecodeIndex(JpegXrBitReader bits, JpegXrAdaptiveCode code, int location)
+    // Up to 32 bits from a local copy of a reader's state.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint Read(JpegXrBitReader reader, ref JpegXrBits bits, int count)
+    {
+        if (bits.Count < count)
+        {
+            reader.Refill(ref bits);
+        }
+
+        uint value = bits.Top(count);
+        bits.Skip(count);
+        return value;
+    }
+
+    private static int DecodeIndex(JpegXrBitReader bits, JpegXrAdaptiveCode code, int location) => DecodeIndex(bits, ref bits.State, code, location);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int DecodeIndex(JpegXrBitReader reader, ref JpegXrBits bits, JpegXrAdaptiveCode code, int location)
     {
         if (location < 15)
         {
-            return code.Decode(bits);
+            return code.Decode(reader, ref bits);
         }
 
         if (location == 15)
         {
-            if (!bits.ReadBit())
+            if (Read(reader, ref bits, 1) == 0)
             {
                 return 0;
             }
 
-            if (!bits.ReadBit())
+            if (Read(reader, ref bits, 1) == 0)
             {
                 return 2;
             }
 
-            return bits.ReadBit() ? 3 : 1;
+            return Read(reader, ref bits, 1) != 0 ? 3 : 1;
         }
 
-        return (int)bits.Read(1);
+        return (int)Read(reader, ref bits, 1);
     }
 
     /// <summary>Reads DECODE_BLOCK into (run, level) pairs in <see cref="_runs"/> and returns their number.</summary>
@@ -477,44 +500,55 @@ internal sealed partial class JpegXrPlane
         context.HighpassModel.Update(luma, chroma, 2, Color, Channels);
     }
 
-    private static void RefineBlock(JpegXrBitReader bits, Span<int> block, int flex, int step)
+    // Appends the flexbits of a block's fifteen highpass coefficients: to one that is not zero a magnitude with its sign, and
+    // to a zero one a magnitude and, when that is not zero, a sign. Without branches on the coefficients, which are unpredictable.
+    private static void RefineBlock(JpegXrBitReader reader, Span<int> block, int flex, int step)
     {
+        JpegXrBits bits = reader.State;
+        ref int first = ref MemoryMarshal.GetReference(block[..16]);
+        ReadOnlySpan<byte> positions = CoefficientPosition[..16];
         for (int k = 1; k < 16; k++)
         {
-            ref int value = ref block[CoefficientPosition[k]];
-            if (value > 0)
+            if (bits.Count <= flex)
             {
-                value += step * (int)bits.Read(flex);
+                reader.Refill(ref bits);
             }
-            else if (value < 0)
-            {
-                value -= step * (int)bits.Read(flex);
-            }
-            else
-            {
-                value = step * bits.ReadSigned(flex);
-            }
+
+            ref int value = ref Unsafe.Add(ref first, positions[k]);
+            int held = value;
+            int nonzero = (held | -held) >> 31;
+            int magnitude = (int)bits.Top(flex);
+
+            // All ones for a value to take away: by the coefficient's sign, or for a zero one by the bit after the magnitude.
+            int negative = (held >> 31) | (~nonzero & (int)((long)(bits.Cache << flex) >> 63));
+            value = held + (step * ((magnitude ^ negative) - negative));
+            bits.Skip(flex + (~nonzero & ((magnitude | -magnitude) >>> 31)));
         }
+
+        reader.State = bits;
     }
 
-    private static int DecodeHighpassBlock(JpegXrBitReader bits, JpegXrContext context, int chroma, int step, Span<int> block, JpegXrScan scan)
+    private static int DecodeHighpassBlock(JpegXrBitReader reader, JpegXrContext context, int chroma, int step, Span<int> block, JpegXrScan scan)
     {
+        JpegXrBits bits = reader.State;
         JpegXrAdaptiveCode[] codes = context.HighpassIndex;
-        int first = codes[chroma * 3].Decode(bits);
+        int first = codes[chroma * 3].Decode(reader, ref bits);
         int significantRun = first & 1;
         int next = first >> 2;
         int continued = significantRun & next;
-        int sign = bits.ReadBit() ? -1 : 0;
+        int sign = -(int)Read(reader, ref bits, 1);
         int level = (step ^ sign) - sign;
         if ((first & 2) != 0)
         {
-            level *= DecodeAbsoluteLevel(bits, context.HighpassLevel[continued]);
+            reader.State = bits;
+            level *= DecodeAbsoluteLevel(reader, context.HighpassLevel[continued]);
+            bits = reader.State;
         }
 
         int location = 1;
         if (significantRun == 0)
         {
-            location += DecodeRun(bits, context, 15 - location);
+            location += DecodeRun(reader, ref bits, context, 15 - location);
         }
 
         location &= 15;
@@ -525,21 +559,23 @@ internal sealed partial class JpegXrPlane
         {
             if ((next & 1) == 0)
             {
-                location += DecodeRun(bits, context, 15 - location);
+                location += DecodeRun(reader, ref bits, context, 15 - location);
                 if (location >= 16)
                 {
                     throw new InvalidDataException("A highpass block's runs pass its last coefficient.");
                 }
             }
 
-            int index = DecodeIndex(bits, codes[(chroma * 3) + continued + 1], location + 1);
+            int index = DecodeIndex(reader, ref bits, codes[(chroma * 3) + continued + 1], location + 1);
             next = index >> 1;
             continued &= next;
-            sign = bits.ReadBit() ? -1 : 0;
+            sign = -(int)Read(reader, ref bits, 1);
             level = (step ^ sign) - sign;
             if ((index & 1) != 0)
             {
-                level *= DecodeAbsoluteLevel(bits, context.HighpassLevel[continued]);
+                reader.State = bits;
+                level *= DecodeAbsoluteLevel(reader, context.HighpassLevel[continued]);
+                bits = reader.State;
             }
 
             block[scan.Take(location)] = level;
@@ -550,6 +586,7 @@ internal sealed partial class JpegXrPlane
             }
         }
 
+        reader.State = bits;
         return count;
     }
 }
