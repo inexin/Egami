@@ -40583,6 +40583,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.TeX.TexFont.Size
   nameWithType: TexFont.Size
+- uid: Egami.Fonts.TeX.TexFont.ToTypeface
+  name: ToTypeface()
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_ToTypeface
+  commentId: M:Egami.Fonts.TeX.TexFont.ToTypeface
+  fullName: Egami.Fonts.TeX.TexFont.ToTypeface()
+  nameWithType: TexFont.ToTypeface()
+- uid: Egami.Fonts.TeX.TexFont.ToTypeface*
+  name: ToTypeface
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_ToTypeface_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.ToTypeface
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.ToTypeface
+  nameWithType: TexFont.ToTypeface
 - uid: Egami.Fonts.TeX.TexFont.TryGetGlyph(System.Int32,System.UInt16@)
   name: TryGetGlyph(int, out ushort)
   href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TryGetGlyph_System_Int32_System_UInt16__
@@ -40628,6 +40641,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.TeX.TexFont.Typeface
   nameWithType: TexFont.Typeface
+- uid: Egami.Fonts.TeX.TexFont.TypefaceLimits
+  name: TypefaceLimits
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TypefaceLimits
+  commentId: P:Egami.Fonts.TeX.TexFont.TypefaceLimits
+  fullName: Egami.Fonts.TeX.TexFont.TypefaceLimits
+  nameWithType: TexFont.TypefaceLimits
+- uid: Egami.Fonts.TeX.TexFont.TypefaceLimits*
+  name: TypefaceLimits
+  href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_TypefaceLimits_
+  commentId: Overload:Egami.Fonts.TeX.TexFont.TypefaceLimits
+  isSpec: "True"
+  fullName: Egami.Fonts.TeX.TexFont.TypefaceLimits
+  nameWithType: TexFont.TypefaceLimits
 - uid: Egami.Fonts.TeX.TexFont.VirtualFont
   name: VirtualFont
   href: api/Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_VirtualFont
@@ -41988,6 +42014,48 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.TeX.TexShapedRun.MissingCount
   nameWithType: TexShapedRun.MissingCount
+- uid: Egami.Fonts.TeX.TexTypefaceLimits
+  name: TexTypefaceLimits
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html
+  commentId: T:Egami.Fonts.TeX.TexTypefaceLimits
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits
+  nameWithType: TexTypefaceLimits
+- uid: Egami.Fonts.TeX.TexTypefaceLimits.CursorLigatures
+  name: CursorLigatures
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html#Egami_Fonts_TeX_TexTypefaceLimits_CursorLigatures
+  commentId: F:Egami.Fonts.TeX.TexTypefaceLimits.CursorLigatures
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits.CursorLigatures
+  nameWithType: TexTypefaceLimits.CursorLigatures
+- uid: Egami.Fonts.TeX.TexTypefaceLimits.LeftBoundary
+  name: LeftBoundary
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html#Egami_Fonts_TeX_TexTypefaceLimits_LeftBoundary
+  commentId: F:Egami.Fonts.TeX.TexTypefaceLimits.LeftBoundary
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits.LeftBoundary
+  nameWithType: TexTypefaceLimits.LeftBoundary
+- uid: Egami.Fonts.TeX.TexTypefaceLimits.MissingGlyphs
+  name: MissingGlyphs
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html#Egami_Fonts_TeX_TexTypefaceLimits_MissingGlyphs
+  commentId: F:Egami.Fonts.TeX.TexTypefaceLimits.MissingGlyphs
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits.MissingGlyphs
+  nameWithType: TexTypefaceLimits.MissingGlyphs
+- uid: Egami.Fonts.TeX.TexTypefaceLimits.NoBitmapStrike
+  name: NoBitmapStrike
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html#Egami_Fonts_TeX_TexTypefaceLimits_NoBitmapStrike
+  commentId: F:Egami.Fonts.TeX.TexTypefaceLimits.NoBitmapStrike
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits.NoBitmapStrike
+  nameWithType: TexTypefaceLimits.NoBitmapStrike
+- uid: Egami.Fonts.TeX.TexTypefaceLimits.None
+  name: None
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html#Egami_Fonts_TeX_TexTypefaceLimits_None
+  commentId: F:Egami.Fonts.TeX.TexTypefaceLimits.None
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits.None
+  nameWithType: TexTypefaceLimits.None
+- uid: Egami.Fonts.TeX.TexTypefaceLimits.RightBoundary
+  name: RightBoundary
+  href: api/Egami.Fonts.TeX.TexTypefaceLimits.html#Egami_Fonts_TeX_TexTypefaceLimits_RightBoundary
+  commentId: F:Egami.Fonts.TeX.TexTypefaceLimits.RightBoundary
+  fullName: Egami.Fonts.TeX.TexTypefaceLimits.RightBoundary
+  nameWithType: TexTypefaceLimits.RightBoundary
 - uid: Egami.Fonts.TeX.VirtualCharacter
   name: VirtualCharacter
   href: api/Egami.Fonts.TeX.VirtualCharacter.html

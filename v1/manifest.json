@@ -6685,6 +6685,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.TeX.TexTypefaceLimits.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.TeX.TexTypefaceLimits.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.TeX.TexTypefaceLimits",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.TeX.TexTypefaceLimits.yml\" sourcestartlinenumber=\"1\">Where the OpenType typeface of a <xref href=\"Egami.Fonts.TeX.TexFont\" data-throw-if-not-resolved=\"false\"></xref> does not do all that the TeX font does.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.TeX.VirtualCharacter.yml",
       "output": {
         ".html": {

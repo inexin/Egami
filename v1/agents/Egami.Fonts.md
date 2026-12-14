@@ -45,6 +45,8 @@ and no `Configuration`.
 - `TeX.TexFontMetrics.Load(stream)`: a TeX font's TFM metrics; `Shape(bytes)` applies its ligatures and kerns to one word.
 - `new TeX.DviCommandReader(bytes)`: the commands of a DVI file, with `TryRead(out DviCommand)`.
 - `TeX.VirtualFont.Load(bytes)`: a VF file's local fonts and character packets (DVI commands).
+- `TexFont.ToTypeface()`: that TeX font as an OpenType `Typeface` (TFM widths, ligatures, kerns) for layout, drawing,
+  subsetting and embedding; `TypefaceLimits` says where it differs from TeX.
 - `TeX.TexBitmapFont.Load(bytes)`: a PK or GF file; `TryGetGlyph(code, out glyph)` and `glyph.CreateMask()`.
 - `TeX.TexFontMap.Load(bytes)` and `TeX.TexEncoding.Load(bytes)`: font map lines and `.enc` vectors.
 - `new TeX.TexFontLibrary().TryGetFont("cmr10", out font)`: an installed TeX's font by TFM name: metrics, and an outline,

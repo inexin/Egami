@@ -951,7 +951,37 @@ if (library.TryGetFont(&quot;sample&quot;, out TexFont? font, size: 12))
 }
 
 string? encodingFile = library.FindFile(&quot;8r.enc&quot;, TexFileKind.Encoding);
-</code></pre><h2 id="type-1-fonts">Type 1 fonts</h2>
+</code></pre><h3 id="tex-fonts-as-typefaces">TeX fonts as typefaces</h3>
+<p><code>TexFont.ToTypeface</code> makes an OpenType font of a TeX font, so it sets, draws, subsets and embeds like any other: CFF outlines
+(of a Type 1, TrueType or OpenType font, of a virtual font's characters put together, or of a bitmap font's pixels) with the
+TFM file's widths, its ligature program as GSUB and its kerns as GPOS. A bitmap font also has an EBLC and EBDT strike
+(<code>Font.EmbeddedBitmaps</code> draws it). A character is reached by what its glyph name says (the Adobe Glyph List), and every code
+also at U+F000 plus the code; the space is TeX's interword space.</p>
+<pre><code class="lang-csharp">if (library.TryGetFont(&quot;sample&quot;, out TexFont? font))
+{
+    // An OpenType font with the TFM file's widths, ligatures and kerns: set, draw, subset and embed it like any other.
+    Typeface face = font.ToTypeface();
+    using Raster&lt;Rgba8&gt; image = Raster.Create(200, 60, Rgba8.White);
+    using (RasterCanvas&lt;Rgba8&gt; canvas = image.CreateCanvas())
+    {
+        canvas.DrawText(&quot;off&quot;, new Vector2(10, 45), new Font(face, 40), Rgba8.Black);
+    }
+
+    // Where the typeface cannot do what TeX does, TexFontMetrics.Shape still does.
+    Console.WriteLine(font.TypefaceLimits);
+}
+</code></pre>
+<p><code>TexFontMetrics.Shape</code> stays the exact way to set TeX text. <code>TexFont.TypefaceLimits</code>, a set of <code>TexTypefaceLimits</code>, says
+where the typeface differs:</p>
+<ul>
+<li><code>LeftBoundary</code> and <code>RightBoundary</code>: ligatures and kerns at the start or end of a word, which OpenType has no way to say.</li>
+<li><code>CursorLigatures</code>: a ligature that keeps one of its characters may go on differently than at TeX's cursor. Over every pair
+and a sample of longer words in TeX Live 2026 (40 million words), only input that no text holds differs, in the DejaVu Greek
+(LGR) fonts.</li>
+<li><code>MissingGlyphs</code>: a character with metrics has no outline or bitmap, as when a virtual font's local font is not installed.</li>
+<li><code>NoBitmapStrike</code>: a bitmap too large for EBDT; the outlines still have its pixels.</li>
+</ul>
+<h2 id="type-1-fonts">Type 1 fonts</h2>
 <p>PFB and PFA files load as a <code>Typeface</code> with <code>FromFile</code>, <code>FromMemory</code> and <code>FontLoader</code>; <code>Container</code> is
 <code>FontFileKind.Type1</code>. Loading converts the program to CFF: eexec and charstring decryption, subroutines, flex, hint replacement
 and accented characters (<code>seac</code>). Hints are dropped. A Type 1 font has no Unicode character map, so reach glyphs by name with
