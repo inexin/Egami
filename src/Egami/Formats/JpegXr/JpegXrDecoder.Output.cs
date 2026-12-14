@@ -436,11 +436,7 @@ internal sealed partial class JpegXrDecoder
 
                 break;
             case JpegXrOutputDepth.Bd32S:
-                for (int x = 0; x < values.Length; x++)
-                {
-                    values[x] = (values[x] >> shift) << length;
-                }
-
+                Clip(values, shift, length, int.MinValue, int.MaxValue);
                 break;
             case JpegXrOutputDepth.Bd16F:
                 // The sign and magnitude of a half, from two's complement.
