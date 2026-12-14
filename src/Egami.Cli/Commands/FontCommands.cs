@@ -492,6 +492,7 @@ internal static class FontCommands
         {
             FontFileKind.Unknown => throw new UnsupportedFormatException($"{input.File.Display} is not a TrueType, OpenType, collection, WOFF or WOFF2 font."),
             FontFileKind.ResourceFork when !allowResourceFork => throw new UnsupportedFormatException($"{input.File.Display} is a Macintosh resource fork (a .dfont file or suitcase); egami font info reads it, and convert --loadable makes a TrueType font of one of its fonts; the other commands read TrueType, OpenType, collections, WOFF and WOFF2."),
+            FontFileKind.Type1 => throw new UnsupportedFormatException($"{input.File.Display} is a Type 1 font (PFB or PFA), which has no sfnt tables; egami font reads TrueType, OpenType, collections, WOFF and WOFF2."),
             FontFileKind.Cff => throw new UnsupportedFormatException($"{input.File.Display} is a bare CFF font, which has no sfnt tables; egami font reads TrueType, OpenType, collections, WOFF and WOFF2."),
             _ => probe,
         };

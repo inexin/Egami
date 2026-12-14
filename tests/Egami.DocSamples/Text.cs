@@ -1175,6 +1175,104 @@ public class Text
         Assert.Equal(3, glyph!.MaskWidth);
     }
 
+    [Fact]
+    public void Type1Fonts()
+    {
+        var builder = new Egami.Fonts.Tests.Type1.Type1Builder()
+            .Glyph("A", 20, 600, "hsbw", 0, 0, "rmoveto", 500, "hlineto", -250, 700, "rlineto", "closepath", "endchar");
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pfb");
+        File.WriteAllBytes(path, builder.ToPfb());
+
+        #region type1
+        // A PFB or PFA file loads as any font does. It has no character map: characters go by name or by the font's encoding.
+        Typeface face = Typeface.FromFile(path);
+        ushort byCode = face.BuiltInEncoding!.GetGlyph('A');
+        Console.WriteLine($"{face.PostScriptName}: {face.GetGlyphName(byCode)} is {face.GetAdvance(byCode)} units wide");
+
+        // The Type 1 program's own facts, and the CFF font it became.
+        Type1Font font = Type1Font.Load(File.ReadAllBytes(path));
+        if (font.TryGetMetrics("A", out Type1GlyphMetrics metrics))
+        {
+            Console.WriteLine($"side bearing {metrics.SideBearing}, width {metrics.Width}, {font.Cff.Length} bytes of CFF");
+        }
+        #endregion
+
+        Assert.Equal(600, face.GetAdvance(byCode));
+
+        #region type1-charstrings
+        // Charstrings a PostScript interpreter holds, decrypted, each with the subroutines it calls.
+        byte[] square = [139, 249, 80, 13, 139, 139, 21, 247, 92, 6, 247, 92, 7, 14];
+        Type1Font made = Type1Font.FromCharStrings(
+            "Square", [0, 0, 200, 200], [new Type1CharString("square", square, [])]);
+        Typeface squareFace = made.CreateTypeface();
+        #endregion
+
+        Assert.True(squareFace.TryGetGlyphByName("square", out ushort glyph));
+        Assert.Equal(700, squareFace.GetAdvance(glyph));
+        Assert.Equal(200, squareFace.GetGlyphExtents(glyph).XMax);
+    }
+
+    [Fact]
+    public void TexMapsAndEncodings()
+    {
+        byte[] enc = System.Text.Encoding.ASCII.GetBytes(
+            "/Sample [" + string.Concat(Enumerable.Repeat(" /.notdef", 255)) + " /A ] def");
+
+        #region tex-map
+        // A map line ties a TFM name to an outline font, its encoding and effects.
+        TexFontMap map = TexFontMap.Load("sample Sample-Roman \" .167 SlantFont \" <sample.enc <sample.pfb\n"u8);
+        if (map.TryGetEntry("sample", out TexFontMapEntry? entry))
+        {
+            Console.WriteLine($"{entry.FontFile} by {entry.EncodingFile}, slant {entry.Slant}");
+            Console.WriteLine(entry.Embedding == TexFontEmbedding.Subset ? "embed a subset" : "embed all or nothing");
+        }
+
+        // A .enc file names the glyphs of the codes 0 to 255.
+        TexEncoding encoding = TexEncoding.Load(enc);
+        Console.WriteLine($"{encoding.Name}: code 255 is {encoding.Glyphs[255]}");
+        #endregion
+
+        Assert.Equal(0.167, entry!.Slant);
+        Assert.Equal("A", encoding.Glyphs[255]);
+    }
+
+    [Fact]
+    public void TexFontLibrarySample()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-texmf").FullName;
+        File.WriteAllBytes(System.IO.Path.Combine(folder, "sample.tfm"), SampleTfm());
+
+        #region tex-library
+        // The fonts of the installed TeX Live or MiKTeX, after any folders of your own.
+        var library = new TexFontLibrary(new TexFontLibraryOptions { Folders = [folder] });
+        if (library.TryGetFont("sample", out TexFont? font, size: 12))
+        {
+            switch (font.Kind)
+            {
+                case TexFontKind.Outline when font.TryGetGlyph('f', out ushort glyph):
+                    Console.WriteLine($"{font.Typeface!.PostScriptName} glyph {glyph}");
+                    break;
+                case TexFontKind.Virtual:
+                    Console.WriteLine($"made of {font.VirtualFont!.Fonts.Count} fonts");
+                    break;
+                case TexFontKind.Bitmap:
+                    Console.WriteLine($"bitmaps at {font.BitmapResolution} dpi");
+                    break;
+                default:
+                    Console.WriteLine($"metrics only, {font.Metrics.FamilyName}");
+                    break;
+            }
+        }
+
+        string? encodingFile = library.FindFile("8r.enc", TexFileKind.Encoding);
+        #endregion
+
+        Assert.NotNull(font);
+        Assert.Equal(12, font.Size);
+        Assert.True(encodingFile is null || File.Exists(encodingFile));
+        Directory.Delete(folder, recursive: true);
+    }
+
     // A made-up font of two letters and a ligature.
     private static byte[] SampleTfm()
     {

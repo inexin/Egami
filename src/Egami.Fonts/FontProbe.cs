@@ -35,6 +35,9 @@ public enum FontFileKind
     /// resource is one face, in the order the resource map lists them.
     /// </summary>
     ResourceFork,
+
+    /// <summary>A Type 1 font program in a PFB or PFA file, which Egami reads from 1.7 on (see <see cref="Type1Font"/>).</summary>
+    Type1,
 }
 
 /// <summary>The result of <see cref="FontLoader.Probe(ReadOnlySpan{byte})"/>.</summary>
