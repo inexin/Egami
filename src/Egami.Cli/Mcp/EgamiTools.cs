@@ -120,12 +120,13 @@ internal static class EgamiTools
                 "Strip location and camera data",
                 "Remove location (GPS) and camera data from the images in a folder before sharing them.",
                 [folder],
-                ["metadata_show", "metadata_strip"],
+                ["metadata_show", "metadata_strip", "metadata_set"],
                 a => $"Remove location and camera data from every image in {a["folder"]}. "
                     + $"Call metadata_show on the folder to see which images carry GPS or camera EXIF and XMP; then call metadata_strip with inputs [\"{a["folder"]}\"], "
                     + "keep \"icc\" (so colors stay right) and output \"{dir}/clean/{name}.{ext}\". "
-                    + "A lossy image (JPEG, WebP, AVIF, JPEG XL) that keeps its color profile is written again, which needs reencode true and costs a generation: "
-                    + "ask the user first, or leave keep out so JPEGs lose everything and are rewritten without decoding. Call metadata_show on the results to confirm."),
+                    + "JPEG, PNG, WebP, GIF, TIFF, AVIF, HEIC and JPEG XL files are edited without re-encoding; pass on the warnings, such as data kept in "
+                    + "other images of a file. To remove only the location and keep the camera data, call metadata_set with remove_gps true instead. "
+                    + "Call metadata_show on the results to confirm."),
             new(
                 "make_workflow",
                 "Write a workflow",

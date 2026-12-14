@@ -56,10 +56,14 @@ public sealed class ReviewTests : IDisposable
     public void MetadataEditsRefuseLossyOutputsUnlessAsked()
     {
         string jpeg = _tool.Copy("metadata/synthetic/iptc-latin1.jpg", "tagged.jpg");
-        ToolRun refused = _tool.Run("metadata", "strip", jpeg, "-o", "kept.jpg", "--keep", "icc");
+        // A JPEG is edited without decoding it; another lossy format written again is refused.
+        Assert.Equal(0, _tool.Run("metadata", "strip", jpeg, "-o", "kept.jpg", "--keep", "icc").Code);
+        ToolRun refused = _tool.Run("metadata", "strip", jpeg, "-o", "kept.webp", "--keep", "icc");
         Assert.Equal(ExitCodes.Usage, refused.Code);
         Assert.Contains("--reencode", refused.Error, StringComparison.Ordinal);
-        Assert.Equal(0, _tool.Run("metadata", "strip", jpeg, "-o", "kept.jpg", "--keep", "icc", "--reencode").Code);
+        Assert.Equal(0, _tool.Run("metadata", "strip", jpeg, "-o", "kept.webp", "--keep", "icc", "--reencode").Code);
+        ToolRun again = _tool.Run("metadata", "strip", jpeg, "-o", "again.jpg", "--reencode");
+        Assert.Contains("re-encoded", again.Text, StringComparison.Ordinal);
         Assert.Equal(0, _tool.Run("metadata", "strip", jpeg, "-o", "kept.png", "--keep", "icc").Code);
         Assert.Equal(0, _tool.Run("metadata", "strip", jpeg, "-o", "lossless.jpg").Code);
         Assert.Equal(ExitCodes.Usage, _tool.Run("metadata", "copy", "kept.png", "--from", jpeg, "-o", "back.webp").Code);

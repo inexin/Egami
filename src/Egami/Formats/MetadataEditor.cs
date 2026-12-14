@@ -30,6 +30,12 @@ internal abstract class MetadataRewrite
     /// <summary>Gets the file's metadata.</summary>
     internal RasterMetadata Metadata { get; }
 
+    /// <summary>Gets or sets whether <see cref="Write"/> keeps data outside the main image and the metadata blocks.</summary>
+    internal bool KeepOtherData { get; set; } = true;
+
+    /// <summary>Gets whether <see cref="Write"/> left such data out. A format that always keeps it never sets this.</summary>
+    internal bool DroppedOtherData { get; private protected set; }
+
     /// <summary>Gets the blocks the format has a place for.</summary>
     internal virtual MetadataBlocks Supported => MetadataBlocks.All;
 
@@ -62,7 +68,7 @@ internal abstract class MetadataRewrite
     /// <summary>Warns of what an edit leaves behind that no longer matches the file, or may still say what it removed.</summary>
     protected void WarnOfStaleData(RasterMetadata target, MetadataBlocks changed, bool contentCredentials, bool otherImages, WarningList warnings)
     {
-        if (contentCredentials)
+        if (contentCredentials && !DroppedOtherData)
         {
             warnings.Add("Metadata.ContentCredentialsInvalid", "The file's Content Credentials (C2PA) are kept but no longer verify, because the file changed.");
         }
@@ -73,7 +79,7 @@ internal abstract class MetadataRewrite
         }
 
         bool others = otherImages || Contains(Metadata.Xmp, "MotionPhoto"u8) || Contains(Metadata.Xmp, "MicroVideo"u8);
-        if (_hadGps && others && !HasGps(target))
+        if (_hadGps && others && !DroppedOtherData && !HasGps(target))
         {
             warnings.Add("Metadata.SecondaryImagesKept", "The position was removed from the main image's metadata only; other images or video in the file were copied as they were and may still hold it.");
         }
@@ -159,6 +165,7 @@ internal static class MetadataEditor
 
             using EgamiInput? held = editor.NeedsSeek && input.Length is null ? Held(input, format) : null;
             MetadataRewrite rewrite = editor.OpenForEdit(held ?? input, read);
+            rewrite.KeepOtherData = options.KeepOtherData;
             RasterMetadata metadata = rewrite.Metadata;
             metadata.MergeExtendedXmp();
             MetadataSnapshot before = MetadataSnapshot.Of(metadata);
@@ -183,7 +190,7 @@ internal static class MetadataEditor
             // What the edit found, then what reading the file and the edited blocks reported.
             List<EgamiDiagnostic> all = [.. metadata.Warnings];
             all.AddRange(warnings);
-            return new MetadataEditResult(changed, lengthBefore, lengthAfter, all);
+            return new MetadataEditResult(changed, rewrite.DroppedOtherData, lengthBefore, lengthAfter, all);
         }, CancellationToken.None);
     }
 
@@ -263,7 +270,7 @@ internal static class MetadataEditor
                 destination.Flush(flushToDisk: true);
             }
 
-            if (result.ChangedBlocks != MetadataBlocks.None)
+            if (result.ChangedBlocks != MetadataBlocks.None || result.DroppedOtherData)
             {
                 if (!OperatingSystem.IsWindows())
                 {

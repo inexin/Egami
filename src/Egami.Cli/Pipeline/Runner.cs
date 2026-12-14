@@ -171,7 +171,8 @@ internal static class Runner
     }
 
     /// <summary>Where a save writes and in which format.</summary>
-    public static (SaveSpec Save, string Path, FormatInfo Format) Resolve(CliSession session, InputSource input, SaveSpec save, OutputTemplate? defaultOutput, FormatInfo inputFormat)
+    public static (SaveSpec Save, string Path, FormatInfo Format) Resolve(
+        CliSession session, InputSource input, SaveSpec save, OutputTemplate? defaultOutput, FormatInfo inputFormat, bool needsWriter = true)
     {
         OutputTemplate template = save.Path is not null
             ? OutputTemplate.Parse(save.Path)
@@ -209,7 +210,8 @@ internal static class Runner
             throw new UsageException($"{input.File.Display}: the output would replace the input; give another -o, or --in-place to replace it.");
         }
 
-        if (format.Writer is null)
+        // A metadata edit writes its input's format without the format's writer, such as DNG.
+        if (format.Writer is null && (needsWriter || format != inputFormat))
         {
             throw new UsageException($"egami can read {format.Name} but not write it; 'egami formats' lists what it writes.");
         }

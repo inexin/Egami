@@ -124,9 +124,33 @@ metadata. The other commands do those only when asked: `--auto-orient`, `--to sr
 
 `rotate`, `flip` and `auto-orient` turn a JPEG written as JPEG without decoding it, so no quality is lost, when the angle
 allows; `--reencode` decodes instead. `flip` has no default direction: give `horizontal`, `vertical` or `both`, since
-ImageMagick's `-flip` and a photo app's flip mirror opposite ways. `metadata strip` without `--keep` rewrites a JPEG without
-decoding it too; any other metadata edit that would write a lossy format again (JPEG, lossy WebP, AVIF, JPEG XL) asks for
-`--reencode`.
+ImageMagick's `-flip` and a photo app's flip mirror opposite ways.
+
+## Metadata
+
+`metadata show` reads a file's color profile, EXIF, XMP, IPTC, text and resolution without decoding its pixels. `metadata set`,
+`strip` and `copy` change them and copy the coded pixels byte for byte in JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and
+JPEG XL files ([what each format holds](../guides/metadata-editing.md#what-each-format-holds)):
+
+```sh
+egami metadata set photo.jpg --in-place --copyright "Ada Lovelace" --keywords "sea,sky" --rating 4
+egami metadata set "photos/*.heic" -o shared/{name}.heic --remove-gps
+egami metadata strip photo.png -o clean.png --keep icc
+egami metadata copy edited.jpg --from original.jpg --only exif,xmp --in-place
+```
+
+- `set` writes each value to EXIF, XMP and IPTC [as they belong](../guides/metadata-editing.md#setting-a-value-everywhere-it-belongs).
+  An empty value removes it. It does not convert: the output has the input's format.
+- `strip` removes every block but those `--keep` names. To remove only the position, use `set --remove-gps`.
+- Without `--keep`, an edited JPEG also loses the images after its first one (HDR gain maps, depth maps, motion video) and
+  the segments that are not metadata, such as a camera's own. With `--keep`, and in `set` and `copy`, they stay; a gain map
+  counts as part of the image, but one that is described in XMP may not be applied when XMP is not kept
+  (`Metadata.GainMapMetadataRemoved`). `--reencode` writes a new file from what Egami reads, a gain map included.
+- Each file gets a line saying whether it was edited or re-encoded, which blocks changed and its size before and after, and
+  then every warning, such as `Metadata.SecondaryImagesKept`.
+- `--in-place` replaces the file in one step, so a failure leaves the original; a file with nothing to change is not touched.
+- `strip` and `copy` to another format, with a writer option such as `--quality`, or with `--reencode`, decode the image and
+  write it again; a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) then asks for `--reencode`, since it loses quality.
 
 ## Chaining steps with run
 

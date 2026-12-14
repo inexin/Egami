@@ -10,7 +10,8 @@ namespace Egami.Formats.Jpeg;
 /// <summary>
 /// Rewrites a JPEG's metadata segments (ITU-T T.81 B.2.4.5 and B.2.4.6; Exif, XMP part 3, Photoshop and CIPA DC-007 for what
 /// they hold). The segments before the first scan are held in memory; those of unchanged blocks, and everything from the first
-/// scan to the end of the file, are copied byte for byte.
+/// scan to the end of the file, are copied byte for byte. Without <see cref="MetadataRewrite.KeepOtherData"/> the copy stops at
+/// the first image's end and leaves out the application segments that are neither metadata nor needed to decode.
 /// </summary>
 internal sealed class JpegRewrite : MetadataRewrite
 {
@@ -28,6 +29,8 @@ internal sealed class JpegRewrite : MetadataRewrite
     private static ReadOnlySpan<byte> IccId => "ICC_PROFILE\0"u8;
 
     private static ReadOnlySpan<byte> PhotoshopId => "Photoshop 3.0\0"u8;
+
+    private static ReadOnlySpan<byte> AdobeId => "Adobe"u8;
 
     // Where a new segment goes: before the first one of a higher rank.
     private enum Kind
@@ -61,6 +64,7 @@ internal sealed class JpegRewrite : MetadataRewrite
     private readonly ReadOnlyMemory<byte> _photoshop;
     private readonly string[] _comments;
     private readonly TextEntry[] _text;
+    private readonly ReadOnlyMemory<byte> _iptc;
     private readonly bool _hadExif;
     private readonly bool _hadGainMapXmp;
 
@@ -73,6 +77,7 @@ internal sealed class JpegRewrite : MetadataRewrite
         _colorSpace = details.ColorSpace;
         _photoshop = details.PhotoshopResources;
         _text = [.. metadata.Text];
+        _iptc = metadata.IptcBytes;
         _comments = [.. _text.Where(t => t.Key == "Comment").Select(t => t.Value)];
         _hadExif = metadata.Exif is not null;
         _hadGainMapXmp = ExtendedXmp.Contains(metadata.Xmp.Span, "http://ns.adobe.com/hdr-gain-map/1.0/");
@@ -202,15 +207,14 @@ internal sealed class JpegRewrite : MetadataRewrite
             WriteComments(output, target.Text, warnings);
         }
 
+        if (!KeepOtherData)
+        {
+            DropOtherSegments(output, Has(MetadataBlocks.Iptc) ? target.IptcBytes : _iptc);
+        }
+
         long before = 2 + _segments.Sum(s => (long)s.Length);
         long after = 2 + output.Sum(s => (long)s.Length);
         MoveMultiPicture(output, after - before, warnings);
-        if (changed != MetadataBlocks.None)
-        {
-            // C2PA sits in APP11 JUMBF boxes.
-            bool credentials = _segments.Any(x => x.Marker == 0xEB && x.Data.StartsWith("JP"u8) && x.Data.IndexOf("c2pa"u8) >= 0);
-            WarnOfStaleData(target, changed, credentials, _segments.Any(x => x.Kind == Kind.Mpf), warnings);
-        }
 
         destination.WriteByte(0xFF);
         destination.WriteByte(JpegMarker.Soi);
@@ -220,15 +224,34 @@ internal sealed class JpegRewrite : MetadataRewrite
             destination.Write(segment.Body.Span);
         }
 
-        long rest = 0;
+        long read = 0;
+        long written = 0;
         byte[] buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
         try
         {
-            int read;
-            while ((read = _input.Read(buffer)) > 0)
+            if (!KeepOtherData)
             {
-                destination.Write(buffer, 0, read);
-                rest += read;
+                (read, written) = CopyFirstImage(destination, buffer);
+                if (written < read)
+                {
+                    DroppedOtherData = true;
+                }
+            }
+
+            // What is left of the source: copied, or, after the first image's end, only counted.
+            int count;
+            while ((count = _input.Read(buffer)) > 0)
+            {
+                read += count;
+                if (KeepOtherData)
+                {
+                    destination.Write(buffer, 0, count);
+                    written += count;
+                }
+                else
+                {
+                    DroppedOtherData = true;
+                }
             }
         }
         finally
@@ -236,7 +259,126 @@ internal sealed class JpegRewrite : MetadataRewrite
             ArrayPool<byte>.Shared.Return(buffer);
         }
 
-        return (before + rest, after + rest);
+        if (changed != MetadataBlocks.None)
+        {
+            // C2PA sits in APP11 JUMBF boxes.
+            bool credentials = _segments.Any(x => x.Marker == 0xEB && x.Data.StartsWith("JP"u8) && x.Data.IndexOf("c2pa"u8) >= 0);
+            WarnOfStaleData(target, changed, credentials, _segments.Any(x => x.Kind == Kind.Mpf), warnings);
+        }
+
+        return (before + read, after + written);
+    }
+
+    private static bool IsOtherSegment(byte marker, ReadOnlySpan<byte> payload) => marker switch
+    {
+        JpegMarker.App0 => !payload.StartsWith(JfifId),
+        JpegMarker.App14 => !payload.StartsWith(AdobeId),
+        _ => Classify(marker, payload) is Kind.App or Kind.Mpf,
+    };
+
+    // Before the first scan: the segments that are neither a metadata block nor needed to decode, and of Photoshop's all but IPTC.
+    private void DropOtherSegments(List<Segment> output, ReadOnlyMemory<byte> iptc)
+    {
+        DroppedOtherData |= output.RemoveAll(s => IsOtherSegment(s.Marker, s.Data)) > 0;
+        List<PhotoshopResources.Resource> resources = [];
+        if (output.Exists(s => s.Kind == Kind.Photoshop)
+            && (!PhotoshopResources.TryWalk(_photoshop.Span, resources)
+                || resources.Exists(r => r.Id is not (PhotoshopResources.IptcId or PhotoshopResources.IptcDigestId))))
+        {
+            Replace(output, Kind.Photoshop, iptc.IsEmpty ? [] : PhotoshopSegments(PhotoshopResources.Create(iptc.Span)));
+            DroppedOtherData = true;
+        }
+    }
+
+    // Copies from the first scan to the end of the first image byte for byte, but for the application and comment segments between
+    // its scans. Stops after the EOI, or at the end of a file that has none. Returns the bytes taken from the source and written.
+    private (long Read, long Written) CopyFirstImage(Stream destination, byte[] buffer)
+    {
+        int start = 0;
+        int end = 0;
+        long read = 0;
+        long written = 0;
+
+        // Makes `count` bytes available at `start`, or as many as the file still has.
+        int Fill(int count)
+        {
+            if (end - start < count)
+            {
+                buffer.AsSpan(start, end - start).CopyTo(buffer);
+                end -= start;
+                start = 0;
+                int got;
+                while (end < count && (got = _input.Read(buffer.AsSpan(end))) > 0)
+                {
+                    end += got;
+                    read += got;
+                }
+            }
+
+            return end - start;
+        }
+
+        void Take(int count, bool keep = true)
+        {
+            if (keep)
+            {
+                destination.Write(buffer, start, count);
+                written += count;
+            }
+
+            start += count;
+        }
+
+        while (Fill(1) > 0)
+        {
+            int at = buffer.AsSpan(start, end - start).IndexOf((byte)0xFF);
+            if (at != 0)
+            {
+                Take(at < 0 ? end - start : at);
+                continue;
+            }
+
+            if (Fill(2) < 2)
+            {
+                Take(end - start);
+                break;
+            }
+
+            byte marker = buffer[start + 1];
+            if (marker == JpegMarker.Eoi)
+            {
+                Take(2);
+                break;
+            }
+
+            // A fill byte, then what carries no length: a stuffed zero, a restart marker or a stray code.
+            if (marker == 0xFF)
+            {
+                Take(1);
+                continue;
+            }
+
+            if (marker < 0xC0 || marker is >= 0xD0 and <= 0xD8 || Fill(4) < 4)
+            {
+                Take(2);
+                continue;
+            }
+
+            int length = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(start + 2));
+            if (length < 2)
+            {
+                Take(2);
+                continue;
+            }
+
+            int total = Math.Min(length + 2, Fill(length + 2));
+            bool drop = marker == JpegMarker.Com
+                || (marker is >= JpegMarker.App0 and <= JpegMarker.App15 && !(marker == JpegMarker.App14 && buffer.AsSpan(start, total)[4..].StartsWith(AdobeId)));
+            Take(total, !drop);
+        }
+
+        // What was read past the end is not written.
+        return (read, written);
     }
 
     // The header's segments read in turn as one stream, so the parser needs no joined copy of them.
@@ -441,7 +583,7 @@ internal sealed class JpegRewrite : MetadataRewrite
             }
         }
 
-        if (_hadGainMapXmp && !ExtendedXmp.Contains(xmp.Span, "http://ns.adobe.com/hdr-gain-map/1.0/"))
+        if (KeepOtherData && _hadGainMapXmp && !ExtendedXmp.Contains(xmp.Span, "http://ns.adobe.com/hdr-gain-map/1.0/"))
         {
             warnings.Add("Metadata.GainMapMetadataRemoved", "The XMP no longer describes the file's gain map, so readers may not apply it.");
         }
@@ -484,6 +626,11 @@ internal sealed class JpegRewrite : MetadataRewrite
         byte[] block = !resources.IsEmpty ? PhotoshopResources.WithIptc(resources, iim)
             : iim.IsEmpty ? [] : PhotoshopResources.Create(iim);
 
+        Replace(output, Kind.Photoshop, PhotoshopSegments(block));
+    }
+
+    private static List<Segment> PhotoshopSegments(byte[] block)
+    {
         const int Part = MaxPayload - 14;
         List<Segment> segments = [];
         for (int at = 0; at < block.Length; at += Part)
@@ -491,7 +638,7 @@ internal sealed class JpegRewrite : MetadataRewrite
             segments.Add(Make(Kind.Photoshop, JpegMarker.App13, PhotoshopId, block.AsMemory(at, Math.Min(Part, block.Length - at))));
         }
 
-        Replace(output, Kind.Photoshop, segments);
+        return segments;
     }
 
     private void WriteComments(List<Segment> output, IList<TextEntry> text, WarningList warnings)

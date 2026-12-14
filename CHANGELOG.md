@@ -15,7 +15,8 @@ changes that break code come only in a new major version.
 - Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
 - Egami: `Raster.EditMetadata` changes the EXIF, XMP, IPTC, ICC profile, text and resolution of JPEG, PNG, APNG, WebP,
   GIF, TIFF (BigTIFF too), PSD and PSB files without re-encoding their pixels, replacing a file in one step or copying a
-  stream. `MetadataEditOptions` limits what may change.
+  stream. `MetadataEditOptions` limits what may change, and its `KeepOtherData` can leave out a JPEG's images after the first
+  and the segments that are not metadata.
 - Egami.Formats.Extended: DNG files can be edited the same way.
 - Egami: AVIF, HEIC and JPEG XL files can be edited the same way. Coded images are copied byte for byte.
 - Egami: AVIF and HEIC image sequences now give the EXIF and XMP of their primary image.
@@ -159,6 +160,16 @@ changes that break code come only in a new major version.
   `overviews` in `--json`), and `egami info --check-cog` checks each file's COG layout as GDAL's validator does, lists every
   error and warning (`cogErrors`, `cogWarnings`), and exits with 1 when a file is not a COG; through MCP that is a result, not
   a failed call.
+- `egami metadata set` sets the copyright, artist, description, date taken, keywords, rating and orientation of images, and
+  removes their position (`--remove-gps`), without re-encoding them.
+- `egami metadata strip` and `copy` edit JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files without
+  re-encoding, also when blocks are kept, and print what each file got and every warning. A JPEG stripped of everything
+  still loses its images after the first (gain maps, depth maps, motion video) and the segments that are not metadata; one
+  that keeps a block keeps them. When a position is removed and such images stay, `Metadata.SecondaryImagesKept` says so.
+  `--reencode` decodes and writes the image again.
+- `egami metadata show` and `copy --from` read metadata without decoding pixels, so files whose pixels Egami.Cli cannot decode
+  are read too.
+- `egami mcp` has the tool `metadata_set`.
 
 ## Egami.Video 1.5.0 (unreleased)
 

@@ -58,6 +58,26 @@ Passing a `RasterMetadata` instead of a callback makes the selected blocks say w
 
 [!code-csharp[](../../../tests/Egami.DocSamples/MetadataEditing.cs#result)]
 
+## From the shell
+
+The [egami command](../cli/index.md#metadata) does the same without any code:
+
+```sh
+egami metadata show photo.jpg
+egami metadata set photo.jpg --in-place --copyright "Ada Lovelace" --date-taken 2026-05-17T14:30:00+02:00
+egami metadata set "photos/*.jpg" -o shared/{name}.jpg --remove-gps
+egami metadata strip photo.jpg -o clean.jpg --keep icc
+```
+
+`set` takes `--copyright`, `--artist`, `--description`, `--date-taken`, `--keywords`, `--rating`, `--orientation` and
+`--remove-gps`. `strip` and `copy` edit the file the same way when the output keeps its format.
+
+## With an AI assistant
+
+[`egami mcp`](../cli/assistants.md) serves the same commands as the tools `metadata_show`, `metadata_set`, `metadata_strip`
+and `metadata_copy`, with the options in snake case (`remove_gps`, `date_taken`, `in_place`). Their results hold the lines
+and warnings the command prints, and they read and write only the folders the assistant may use.
+
 ## What each format holds
 
 | Block | JPEG | PNG, APNG | WebP | GIF | TIFF, DNG | PSD, PSB | AVIF, HEIC | JPEG XL |
@@ -65,8 +85,9 @@ Passing a `RasterMetadata` instead of a callback makes the selected blocks say w
 | EXIF | yes | yes | yes | no | yes | yes | yes | yes |
 | XMP | yes | yes | yes | yes | yes | yes | yes | yes |
 | IPTC | yes | as ImageMagick stores it | no | no | yes | yes | no | no |
-| ICC profile | yes | yes | yes | yes | yes | yes | yes, not in sequences | no |
+| ICC profile | yes | yes | yes | yes | yes | yes | yes, not in sequences | read only |
 | Text | comments | any key | no | comments | no | no | no | no |
+| Orientation | yes | yes | yes | no | yes | yes | yes | read only |
 | Resolution | yes | yes | in EXIF | no | yes | yes | no | no |
 
 A block the format has no place for is left out and reported, for example as `Metadata.ExifNotStored` when `SetCopyright`
@@ -76,6 +97,10 @@ edits a GIF, which keeps the XMP copy.
 
 - Everything from the first scan to the end of the file is copied byte for byte, including images after the first (HDR gain
   maps, depth maps, motion-photo video). The Multi-Picture Format index is updated to point at them.
+- `MetadataEditOptions.KeepOtherData = false` leaves out those images and the segments that are not metadata, such as a
+  camera's own, and `DroppedOtherData` says that it did. `egami metadata strip` without `--keep` does this. A strip that
+  keeps a block keeps them: a gain map counts as part of the image, but one that is described in XMP may not be applied once
+  the XMP is removed (`Metadata.GainMapMetadataRemoved`).
 - XMP too big for one segment is split into standard and extended XMP, and read back whole.
 - `Resolution` goes into the JFIF segment, and into EXIF's resolution tags when the file has them.
 - A comment is the `Text` key `"Comment"`. JPEG has no place for other keys (`Metadata.TextNotStored`).
@@ -136,6 +161,9 @@ edits a GIF, which keeps the XMP copy.
 
 ## What to watch for
 
+- **Refused files.** Editing throws `UnsupportedFormatException`, and leaves the file as it is, for other formats, for camera
+  RAW files other than DNG, and for AVIF and HEIC files with a `mini` box or laid out in movie fragments. In a TIFF, only the
+  first full-resolution page is edited.
 - **Content Credentials (C2PA)** are kept but no longer verify once a file changes
   (`Metadata.ContentCredentialsInvalid`).
 - **Removing a position** cleans the main image's metadata only. Later images and motion-photo video are copied as they are

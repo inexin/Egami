@@ -10,7 +10,7 @@ using Egami.Metadata;
 
 namespace Egami.Cli.Commands;
 
-/// <summary><c>egami metadata show|strip|copy</c> and <c>egami color</c> (stage C).</summary>
+/// <summary><c>egami metadata show|set|strip|copy</c> and <c>egami color</c> (stage C).</summary>
 internal static class MetadataCommands
 {
     /// <summary>The metadata blocks strip can keep and copy can copy.</summary>
@@ -18,8 +18,9 @@ internal static class MetadataCommands
 
     public static Command Create(CliSession session)
     {
-        Command metadata = new("metadata", "Show, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.");
+        Command metadata = new("metadata", "Show, set, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.");
         metadata.Subcommands.Add(Show(session));
+        metadata.Subcommands.Add(MetadataEdits.Set(session));
         metadata.Subcommands.Add(Strip(session));
         metadata.Subcommands.Add(Copy(session));
         return metadata;
@@ -144,23 +145,21 @@ internal static class MetadataCommands
     {
         ImageOptions options = new();
         Option<string?> keep = new("--keep") { Description = $"Blocks to keep, comma-separated: {string.Join(", ", Blocks)}.", HelpName = "blocks" };
-        Option<bool> reencode = new("--reencode") { Description = "Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation." };
+        Option<bool> reencode = new("--reencode") { Description = "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation." };
         Command command = new(
             "strip",
-            "Remove metadata. A JPEG losing everything is rewritten without decoding; otherwise the image is written again, which a lossy format allows only with --reencode.");
+            "Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, "
+            + "or an output in another format, are written again, which a lossy format allows only with --reencode. Without --keep, an "
+            + "edited JPEG also loses its images after the first (gain maps, depth maps, motion video) and segments that are not metadata.");
         options.AddTo(command, read: false);
         command.Options.Add(keep);
         command.Options.Add(reencode);
         command.SetAction(result =>
         {
             HashSet<string> kept = ParseBlocks(result.GetValue(keep), "--keep");
-            return ImageCommand.Run(
-                session,
-                result,
-                options,
-                () => new Plan([new EditItem("metadata-strip", image => Strip(image.Metadata, kept)), new SaveItem(options.Save(result))], ReadSpec.Default),
-                (input, output) => (kept.Count == 0 && !options.Save(result).HasSettings ? LosslessJpegStrip(session, result, options, input, output) : null)
-                    ?? RefuseLossy(session, result, options, reencode, input, output));
+            // A strip that keeps nothing also drops what is not metadata: images after the first and a camera's own segments.
+            MetadataEditOptions? edit = kept.Count == 0 ? new() { KeepOtherData = false } : null;
+            return Edit(session, result, options, reencode, "metadata-strip", () => metadata => Strip(metadata, kept), edit);
         });
         return command;
     }
@@ -170,8 +169,11 @@ internal static class MetadataCommands
         ImageOptions options = new();
         Option<string> from = new("--from") { Description = "The image to copy metadata from.", HelpName = "image", Required = true };
         Option<string?> only = new("--only") { Description = $"Blocks to copy, comma-separated: {string.Join(", ", Blocks)}; all by default.", HelpName = "blocks" };
-        Option<bool> reencode = new("--reencode") { Description = "Allow writing a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) again, which costs a generation." };
-        Command command = new("copy", "Copy metadata from one image to others, which are written again with it; a lossy format only with --reencode.");
+        Option<bool> reencode = new("--reencode") { Description = "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation." };
+        Command command = new(
+            "copy",
+            "Copy metadata from one image to others. A file whose format can be edited keeps its pixels as they are; other formats, "
+            + "or an output in another format, are written again, which a lossy format allows only with --reencode.");
         options.AddTo(command, read: false);
         command.Options.Add(from);
         command.Options.Add(only);
@@ -184,19 +186,67 @@ internal static class MetadataCommands
                 blocks = [.. Blocks];
             }
 
-            return ImageCommand.Run(
-                session,
-                result,
-                options,
-                () =>
-                {
-                    InputFile source = Globber.Expand(session, [result.GetValue(from)!], recursive: false)[0];
-                    RasterMetadata donor = MetadataReport.Load(session, new InputSource(source));
-                    return new Plan([new EditItem("metadata-copy", image => CopyInto(donor, image.Metadata, blocks)), new SaveItem(options.Save(result))], ReadSpec.Default);
-                },
-                (input, output) => RefuseLossy(session, result, options, reencode, input, output));
+            return Edit(session, result, options, reencode, "metadata-copy", () =>
+            {
+                InputFile source = Globber.Expand(session, [result.GetValue(from)!], recursive: false)[0];
+                RasterMetadata donor = MetadataReport.Load(session, new InputSource(source));
+                return metadata => CopyInto(donor, metadata, blocks);
+            });
         });
         return command;
+    }
+
+    /// <summary>
+    /// Applies a change of metadata to every input: without re-encoding where the file's format and the output allow it, else by
+    /// writing the image again. Then says which of the two each file got.
+    /// </summary>
+    private static int Edit(
+        CliSession session, System.CommandLine.ParseResult result, ImageOptions options, Option<bool> reencode, string name, Func<Action<RasterMetadata>> change,
+        MetadataEditOptions? editing = null)
+    {
+        BatchOptions batch = options.Batch(session, result);
+        List<InputFile> inputs = options.ExpandInputs(session, result);
+        GlobalOptions.Configure(session, result, inputs.Count > 1 && batch.Jobs != 1 ? 1 : 0);
+        OutputTemplate? output = options.OutputTemplate(session, result, inputs);
+        SaveSpec save = options.Save(result);
+        Action<RasterMetadata> edit = change();
+        Plan plan = new([new EditItem(name, image => edit(image.Metadata)), new SaveItem(save)], ReadSpec.Default);
+        MetadataEdits.Done?[] done = new MetadataEdits.Done?[inputs.Count];
+        try
+        {
+            return Batch.Run(session, inputs, batch, InputSource.Each(input =>
+            {
+                FormatInfo format = input.Probe(session).Format;
+                bool own = input.File.Path is { } file && output is null && batch.InPlace;
+                if (!result.GetValue(reencode) && !save.HasSettings && MetadataEdits.Editable(format))
+                {
+                    (string path, FormatInfo written) = MetadataEdits.Target(session, input, save, output);
+                    if (written == format)
+                    {
+                        try
+                        {
+                            MetadataEditResult edited = MetadataEdits.Write(session, input, path, edit, editing);
+                            done[input.File.Index] = new(input.File.Display, path, format.Name, own || (input.File.Path is { } p && Batch.SamePath(p, path)), edited);
+                            return [path];
+                        }
+                        catch (UnsupportedFormatException error)
+                        {
+                            throw new UnsupportedFormatException($"{error.Message} --reencode writes the image again instead, where egami can write it.");
+                        }
+                    }
+                }
+
+                RefuseLossy(session, result, options, reencode, input, output);
+                IReadOnlyList<string> paths = Runner.Run(session, input, plan, output);
+                done[input.File.Index] = new(input.File.Display, paths[0], Runner.Resolve(session, input, save, output, format).Format.Name, own, null);
+                return paths;
+            }));
+        }
+        finally
+        {
+            // Files written before a failure are still reported.
+            MetadataEdits.Report(session, done);
+        }
     }
 
     private static void Strip(RasterMetadata metadata, HashSet<string> keep)
@@ -291,13 +341,13 @@ internal static class MetadataCommands
 
     /// <summary>
     /// Refuses to write a lossy format again for a metadata edit, which would lose quality the user did not ask to lose, unless
-    /// --reencode allows it (review R5). Returns <see langword="null"/> so the plan runs when the output is lossless.
+    /// --reencode allows it (review R5).
     /// </summary>
-    private static IReadOnlyList<string>? RefuseLossy(CliSession session, System.CommandLine.ParseResult result, ImageOptions options, Option<bool> reencode, InputSource input, OutputTemplate? output)
+    private static void RefuseLossy(CliSession session, System.CommandLine.ParseResult result, ImageOptions options, Option<bool> reencode, InputSource input, OutputTemplate? output)
     {
         if (result.GetValue(reencode))
         {
-            return null;
+            return;
         }
 
         SaveSpec save = options.Save(result);
@@ -307,29 +357,5 @@ internal static class MetadataCommands
         {
             throw new UsageException($"{input.File.Display}: writing {format.Name} again loses quality; add --reencode to allow it, or write a lossless format.");
         }
-
-        return null;
-    }
-
-    private static IReadOnlyList<string>? LosslessJpegStrip(CliSession session, System.CommandLine.ParseResult result, ImageOptions options, InputSource input, OutputTemplate? output)
-    {
-        RasterInfo info = input.Probe(session);
-        if (info.Format != JpegFormat.Info)
-        {
-            return null;
-        }
-
-        (_, string path, FormatInfo format) = Runner.Resolve(session, input, options.Save(result), output, info.Format);
-        if (format != JpegFormat.Info)
-        {
-            return null;
-        }
-
-        Output.Write(session, path, destination =>
-        {
-            using Stream source = input.Open(session);
-            JpegTransform.Apply(source, destination, new JpegTransformOptions { CopyMetadata = false }, session.Context);
-        });
-        return [path];
     }
 }
