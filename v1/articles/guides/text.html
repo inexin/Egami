@@ -1004,6 +1004,14 @@ byte[] square = [139, 249, 80, 13, 139, 139, 21, 247, 92, 6, 247, 92, 7, 14];
 Type1Font made = Type1Font.FromCharStrings(
     &quot;Square&quot;, [0, 0, 200, 200], [new Type1CharString(&quot;square&quot;, square, [])]);
 Typeface squareFace = made.CreateTypeface();
+</code></pre>
+<p><code>LoadableFont.Make</code> makes an OpenType font of a Type 1 font, so programs that take no PFB take it, and <code>WebFontWriter</code> makes
+WOFF2 of that. Characters come from the glyph names (Adobe Glyph List), and the font's own encoding is at U+F000 plus the
+code. A PFB has no kerns or ligatures: for a TeX font, <code>TexFont.ToTypeface</code> adds them from the metrics. <code>egami font convert</code>
+does both from a shell, and <code>egami font info</code> describes PFB, PFA and TeX's files.</p>
+<pre><code class="lang-csharp">// An OpenType font of a Type 1 font: its outlines and widths, a character map from its glyph names, and names.
+byte[] otf = LoadableFont.Make(Typeface.FromFile(path)).Data.ToArray();
+byte[] woff2 = WebFontWriter.Write(otf);
 </code></pre><h2 id="recipes">Recipes</h2>
 <p>Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.</p>
 <h3 id="a-label-along-a-curve">A label along a curve</h3>

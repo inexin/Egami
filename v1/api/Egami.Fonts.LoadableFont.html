@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Fonts_LoadableFont" data-uid="Egami.Fonts.LoadableFont" class="text-break">
-Class LoadableFont  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/LoadableFont.cs/#L56"><i class="bi bi-code-slash"></i></a>
+Class LoadableFont  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/LoadableFont.Type1.cs/#L9"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -170,6 +170,11 @@ font has TrueType outlines (a Mac font's is often <code>true</code>), and an App
 <code>bdat</code> tables become <code>head</code>, <code>EBLC</code> and <code>EBDT</code>, which they equal in layout. Tables the font already has are
 never changed, and a face that needs nothing is written back as it is.
 </p>
+<p>
+A Type 1 font (PFB or PFA) becomes an OpenType font: its CFF conversion with the sfnt tables around it, a character map from
+its glyph names (Adobe Glyph List) and its encoding (U+F000 plus the code), and its own widths. It has no kerning or
+ligatures: those are in its metrics file.
+</p>
 <p>The result is a single font, whether the face came from a collection, a .dfont file, a suitcase or a WOFF file.</p>
 </div>
 
@@ -182,7 +187,7 @@ never changed, and a face that needs nothing is written back as it is.
 
   <h3 id="Egami_Fonts_LoadableFont_Make_Egami_Fonts_Typeface_" data-uid="Egami.Fonts.LoadableFont.Make(Egami.Fonts.Typeface)">
   Make(Typeface)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/LoadableFont.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/LoadableFont.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a face loadable by Windows and other loaders. See the class remarks for what is added.</p>
@@ -243,7 +248,7 @@ byte[] file = loadable.Data.ToArray();</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/LoadableFont.cs/#L56" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/LoadableFont.Type1.cs/#L9" class="edit-link">Edit this page</a>
         </div>
 
 

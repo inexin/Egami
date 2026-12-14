@@ -169,7 +169,7 @@ byte[] file = loadable.Data.ToArray();</code></pre>
 
   <div class="markdown level1 summary"><p>Gets what was added or changed to make the font loadable, in the order done: <code>sfnt version</code>, <code>head (from bhed)</code>,
 <code>EBLC (from bloc)</code>, <code>EBDT (from bdat)</code>, <code>cmap (3,1)</code> or <code>cmap (3,10)</code>, <code>name (Windows)</code>, <code>OS/2</code>
-and <code>post</code>. Empty when the face had everything a Windows loader wants.</p>
+and <code>post</code>, and <code>sfnt tables (from Type 1)</code> first for a Type 1 font. Empty when the face had everything a Windows loader wants.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
