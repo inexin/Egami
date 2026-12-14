@@ -56,9 +56,10 @@ internal sealed partial class CgmPlayer
     };
 
     /// <summary>A string outside graphical text (SF): Latin-1, or Unicode where the file says so.</summary>
-    private string ReadName()
+    private string ReadName() => Decode(_reader.ReadString());
+
+    private string Decode(ReadOnlySpan<byte> bytes)
     {
-        ReadOnlySpan<byte> bytes = _reader.ReadString();
         return UnicodeEscape(bytes, out int skip) is Encoding escaped
             ? escaped.GetString(bytes[skip..])
             : _stringEncoding.GetString(bytes);

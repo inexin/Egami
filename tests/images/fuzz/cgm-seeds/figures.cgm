@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+intstyle hatch; hatchindex 3; fillcolr 255 0 0; edgevis on; BEGFIGURE; line 20 20 180 20; arc3pt 180 20 190 100 180 180; line 180 180 20 180; ENDFIGURE; BEGCOMPOLINE; line 10 10 50 50; line 50 50 90 10; ENDCOMPOLINE; BEGPROTREGION 1; rect 40 40 160 160; ENDPROTREGION; protregion 1 2; intstyle pat; patindex 1; rect 0 0 200 200; intstyle geopat; patindex 1;
+ENDPIC;
+ENDMF;

@@ -5,7 +5,7 @@
     <PackageId>Egami</PackageId>
     <Version>$(EgamiVersion)</Version>
     <Description>A fully managed, MIT-licensed 2D imaging library for .NET.</Description>
-    <PackageTags>$(EgamiPackageTags);image;png;jpeg;gif;webp;tiff;bmp;avif;jpegxl;jxl;openexr;hdr;resize;color-management;exif</PackageTags>
+    <PackageTags>$(EgamiPackageTags);image;png;jpeg;gif;webp;tiff;bmp;avif;jpegxl;jxl;jpegxr;jxr;openexr;hdr;resize;color-management;exif</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsTrimmable>true</IsTrimmable>
     <IsAotCompatible>true</IsAotCompatible>

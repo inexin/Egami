@@ -49,6 +49,7 @@ Targets:
 | `odg` | OpenDocument drawings (Egami.VectorFormats): `VectorDrawing.Load` with the password `fuzz`, so encrypted seeds decrypt; up to four pages drawn at 64 by 64 pixels and recorded on a `PictureRecorder`; then Probe and Load through `VectorFormat.Odg`; only an `EgamiException` may come out | `tests/images/fuzz/odg-seeds/*` |
 | `cdr` | CorelDRAW drawings (Egami.VectorFormats): the `odg` target's code, run on CorelDRAW 3 to X3 RIFF files, X4 and X6 ZIPs and compressed lists, through `VectorFormat.Cdr` too; only an `EgamiException` may come out | `tests/images/fuzz/cdr-seeds/*` |
 | `wmf`, `emf` | WMF and EMF files (Egami.Metafiles): loaded under small limits, probed through MetafileFormat, drawn at up to 128 pixels with both playbacks, aliased and antialiased, and onto a box with text as paths; only the load may fail, with an `EgamiException` | `tests/images/metafiles/synthetic/*.wmf`, `gdi-*.emf` |
+| `cgm` | CGM files, binary and clear text (Egami.Metafiles): as `wmf` and `emf` | `tests/images/fuzz/cgm-seeds/*` (small hand-built files) |
 | `emfplus` | A stream of EMF+ records, wrapped in EMF comments of up to 8 KB behind a fixed header, then as `emf` | `tests/images/fuzz/emfplus-seeds/*` (the records of the synthetic EMF+ files) |
 | `emf-resave` | A WMF or EMF that loads, drawn onto an `EmfCanvas` as dual EMF+, EMF+ only (glyph text) and GDI only (glyph text); each written file must load and draw | `tests/images/metafiles/synthetic/gdi-*.emf` and `plus-*.emf` |
 | `bidi` | The bytes as UTF-16 text: resolved in every direction, reordered over line cuts the bytes pick (runs must cover each line exactly), split into graphemes and words (which must tile the text) and shaped with an embedded Arabic font | `tests/images/fuzz/bidi-seeds/*` |
@@ -63,6 +64,7 @@ Targets:
 | `xz` | xz streams (TIFF LZMA): decoded into a large output and into one of exactly the size written, which must give the same bytes; only an `EgamiException` may escape | `tests/images/xz/*.xz` |
 | `xz-write` | A byte picking the preset (low four bits) and the delta distance (high four bits), then data for the xz encoder: the stream must decode back to the data exactly | `tests/images/fuzz/zstd-write-seeds/*` |
 | `deflate-write` | A byte picking the level (0-12, or 13 for the run-length parser) and the framing, then data for the Deflate encoder: the output must fit `GetMaxCompressedLength` and decode back to the data exactly through .NET's decoder | `tests/images/fuzz/zstd-write-seeds/*` |
+| `jpegxr` | JXR, HD Photo and JPX files: loaded strictly and leniently and probed, then on several threads (which must match one), a region (which must match the whole), a reduced size, bands left out, the stored channels or `SampleImage.Load` | `tests/images/jpegxr/*` |
 
 ## Running locally (Linux or WSL)
 

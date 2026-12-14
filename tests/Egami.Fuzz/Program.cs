@@ -214,6 +214,7 @@ static Action<Stream> Target(string name) => name switch
     "cube" => LoadCube,
     "jpeg2000" => LoadJpeg2000,
     "jpeg2000codec" => DecodeJpeg2000Codec,
+    "jpegxr" => stream => Egami.Fuzz.JpegXrFuzzTarget.Load(ReadAll(stream), Context()),
     "font" => LoadFont,
     "hinting" => HintFont,
     "cff" => LoadCff,
@@ -229,6 +230,8 @@ static Action<Stream> Target(string name) => name switch
     "dvi" => ReadDvi,
     "vf" => LoadVf,
     "pk" or "gf" => LoadTexBitmap,
+    "type1" => LoadType1,
+    "texmap" => LoadTexMap,
     "colr" => LoadColor,
     "instance" => InstanceFont,
     "svgpath" => ParseSvgPath,
@@ -283,7 +286,7 @@ static Action<Stream> Target(string name) => name switch
     "eps" => stream => Egami.Fuzz.EpsFuzzTarget.Run(stream, Context()),
     "odg" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
     "cdr" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
-    "wmf" or "emf" => stream => Egami.Fuzz.MetafileFuzzTarget.Run(ReadAll(stream)),
+    "wmf" or "emf" or "cgm" => stream => Egami.Fuzz.MetafileFuzzTarget.Run(ReadAll(stream)),
     "emfplus" => stream => Egami.Fuzz.MetafileFuzzTarget.RunPlus(ReadAll(stream)),
     "emf-resave" => stream => Egami.Fuzz.MetafileFuzzTarget.RunResave(ReadAll(stream)),
     "sysdrawing" => stream => Egami.Fuzz.SystemDrawingFuzzTarget.Run(ReadAll(stream)),
@@ -295,7 +298,7 @@ static Action<Stream> Target(string name) => name switch
     "barcode-micropdf417-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MicroPdf417Read(ReadAll(stream)),
     "barcode-maxicode-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MaxiCodeRead(ReadAll(stream)),
     "paragraph" => stream => Egami.Fuzz.ParagraphFuzzTarget.Run(ReadAll(stream), ParagraphFaces(), DrawParagraph),
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, cog, httprange, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, font, cff, subset, woff2, eot, dfont, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, cog, httprange, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, jpegxr, font, cff, subset, woff2, eot, dfont, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, cgm, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
 };
 
 static EgamiContext Context()
@@ -2549,6 +2552,84 @@ static void ReadDvi(Stream stream)
     }
     catch (EgamiException)
     {
+    }
+}
+
+// The type1 target (TeX fonts stage C) loads the input as a PFB or PFA file, then as the text of the encrypted part (mutations of
+// ciphertext would only garble what follows), then as charstrings and subroutines cut at its zero bytes.
+static void LoadType1(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    byte[] wrapped =
+    [
+        .. "%!PS-AdobeFont-1.0\n/FontName /F def currentfile eexec\n"u8,
+        .. Egami.Fonts.Tests.Type1.Type1Builder.Encrypt(data, 55665, 4),
+    ];
+    var parts = new List<ReadOnlyMemory<byte>>();
+    for (int at = 0; at <= data.Length && parts.Count < 64;)
+    {
+        int length = data.AsSpan(at).IndexOf((byte)0);
+        length = length < 0 ? data.Length - at : length;
+        parts.Add(data.AsMemory(at, length));
+        at += length + 1;
+    }
+
+    Egami.Fonts.Type1CharString[] glyphs =
+    [
+        new("a", parts[0], parts), new("A", parts[1 % parts.Count], parts), new("acute", parts[^1], parts),
+    ];
+    foreach (bool strict in new[] { false, true })
+    {
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = Context() };
+        for (int form = 0; form < 3; form++)
+        {
+            try
+            {
+                var font = form == 0 ? Egami.Fonts.Type1Font.Load(data, options)
+                    : form == 1 ? Egami.Fonts.Type1Font.Load(wrapped, options)
+                    : Egami.Fonts.Type1Font.FromCharStrings("F", [0, 0, 1000, 1000], glyphs, 200_000, options);
+                Egami.Fonts.Typeface face = font.CreateTypeface();
+                _ = (face.FamilyName, face.FullName, face.PostScriptName, face.Style, face.UnitsPerEm, face.IsFixedPitch, face.BuiltInEncoding);
+                for (int g = 0; g < Math.Min(face.GlyphCount, 16); g++)
+                {
+                    _ = (face.GetGlyphName((ushort)g), face.GetAdvance((ushort)g), face.GetGlyphExtents((ushort)g));
+                }
+            }
+            catch (EgamiException)
+            {
+            }
+        }
+    }
+}
+
+// The texmap target (TeX fonts stage C) reads the input as a font map and as an encoding file, leniently and strictly.
+static void LoadTexMap(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    foreach (bool strict in new[] { false, true })
+    {
+        var options = new Egami.Fonts.FontLoadOptions { Strict = strict, Context = Context() };
+        try
+        {
+            var map = Egami.Fonts.TeX.TexFontMap.Load(data, options);
+            foreach (var entry in map.Entries)
+            {
+                map.TryGetEntry(entry.TfmName, out _);
+            }
+
+            _ = Egami.Fonts.TeX.TexFontMap.Combine(map, map).Entries.Count;
+        }
+        catch (EgamiException)
+        {
+        }
+
+        try
+        {
+            _ = Egami.Fonts.TeX.TexEncoding.Load(data, options).Glyphs.Count;
+        }
+        catch (EgamiException)
+        {
+        }
     }
 }
 

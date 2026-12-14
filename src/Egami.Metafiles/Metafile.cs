@@ -53,6 +53,15 @@ public sealed class Metafile
     /// </summary>
     public string? Description => Content.Description;
 
+    /// <summary>
+    /// Gets the objects of a CGM picture (its application structures), each before those that stand in it: hotspots with
+    /// their links, layers and the like. Empty for WMF and EMF, and for a CGM without any.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Metafiles.cs" region="metafile-objects"/>
+    /// </example>
+    public IReadOnlyList<MetafileObject> Objects => Content.Objects;
+
     /// <summary>Gets what the load skipped or assumed, such as a record that runs past the end of the file.</summary>
     public IReadOnlyList<EgamiDiagnostic> Warnings { get; }
 

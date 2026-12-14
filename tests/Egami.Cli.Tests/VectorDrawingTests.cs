@@ -43,6 +43,21 @@ public sealed class VectorDrawingTests : IDisposable
         Assert.Equal(0, png.GetPixel(50, 25).G);
     }
 
+    [Fact]
+    public void ACgmConverts()
+    {
+        // 200 units are 200 pixels at 96 DPI; the fill covers the left half.
+        File.WriteAllText(
+            _tool.PathOf("half.cgm"),
+            "BEGMF 'x'; mfversion 1; BEGPIC 'p'; colrmode direct; vdcext (0,0) (200,200); BEGPICBODY; intstyle solid; "
+            + "fillcolr 255 0 0; rect (0,0) (100,200); ENDPIC; ENDMF;");
+        Expect(0, _tool.Run("convert", "half.cgm", "-o", "out.png"));
+        using Raster<Rgba8> png = Raster.Load<Rgba8>(_tool.PathOf("out.png"));
+        Assert.Equal((200, 200), (png.Width, png.Height));
+        Assert.Equal(new Rgba8(255, 0, 0, 255), png.GetPixel(50, 100));
+        Assert.Equal(0, png.GetPixel(150, 100).A);
+    }
+
     private static void Expect(int code, ToolRun run) => Assert.True(run.Code == code, $"exit {run.Code}: {run.Error}");
 
     [Theory]

@@ -371,8 +371,11 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Font.BadGf` | Warning | A TeX GF font file breaks a rule GFtype checks (a pointer, bound, locator or ending byte); its characters are still read (Egami.Fonts) |
 | `Font.BadGlyph` | Warning | A glyph's data cannot be read; it draws empty (Egami.Fonts) |
 | `Font.BadPk` | Warning | A TeX PK font file does not end as it should; its characters are still read (Egami.Fonts) |
+| `Font.BadTexEncoding` | Warning | A TeX encoding file does not list 256 names; it is filled with .notdef or cut (Egami.Fonts) |
+| `Font.BadTexMap` | Warning | A font map line cannot be read, or has a slant or extension out of range (Egami.Fonts) |
 | `Font.BadTfm` | Warning | A TeX font metrics file has a field TFtoPL calls bad (a size, index, character or ligature step that is wrong); it is repaired as TFtoPL repairs it (Egami.Fonts) |
 | `Font.BadTable` | Warning | A font table is damaged; its documented default is used (Egami.Fonts) |
+| `Font.BadType1` | Warning | A Type 1 font has a damaged charstring, matrix or encoding, or no .notdef glyph; a glyph keeps what it drew before the fault (Egami.Fonts) |
 | `Font.BadVf` | Warning | A TeX virtual font file has something VFtoVP calls bad; it is repaired as VFtoVP repairs it (Egami.Fonts) |
 | `Font.FileSkipped` | Warning | A file in a font folder cannot be indexed; it is left out of the collection (Egami.Fonts) |
 | `Font.MissingTable` | Warning | A font lacks a table; its documented default is used (Egami.Fonts) |
@@ -464,7 +467,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.CgmMessage` | Warning | A CGM holds a MESSAGE element; the warning quotes it (Egami.Metafiles) |
 | `Metafile.CgmPictureCount` | Warning | A CGM holds several pictures and `Metafile.Load` read the first; `Metafile.LoadAll` reads them all (Egami.Metafiles) |
 | `Metafile.CgmUnknownElement` | Warning | A CGM element the standard does not define; it is left out (Egami.Metafiles) |
-| `Metafile.CgmValueNotApplied` | Warning | A value of a CGM element cannot be applied, such as an unknown hatch style or an undefined line type; the nearest thing is drawn, or the value ignored (Egami.Metafiles) |
+| `Metafile.CgmValueNotApplied` | Warning | A value of a CGM element cannot be applied, such as an unknown hatch style, an undefined line type or an application structure attribute that is not WebCGM's; the nearest thing is drawn, or the value ignored (Egami.Metafiles) |
 | `Metafile.FallbackImage` | Warning | `EmfCanvas` drew something EMF has no record for in this version (a sweep or two-point conical gradient, a clamped image paint, a blend mode or blur, an image mask, a mesh, a layer whose shapes overlap with opacity, or one with blending, a filter or a mask; in a GDI-only file, also a turned or mirrored image) as an image; one warning per kind (Egami.Metafiles) |
 | `Metafile.FontSubstituted` | Warning | A text record names a face that is not installed; a metric-compatible or generic face is used (in WMF and EMF with the record's own advances), or, with no font at all, the text is not drawn (design question 8) (Egami.Metafiles) |
 | `Metafile.GlyphIndices` | Warning | Text given as glyph indices of a face that is not installed is skipped, since the indices would show wrong letters in another face (design question 9) (Egami.Metafiles) |

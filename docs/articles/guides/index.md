@@ -41,6 +41,7 @@ format, with its options:
 - [JPEG](../formats/jpeg.md)
 - [JPEG 2000](../formats/jpeg2000.md)
 - [JPEG XL](../formats/jxl.md)
+- [JPEG XR](../formats/jpegxr.md)
 - [Netpbm](../formats/pnm.md)
 - [OpenEXR](../formats/openexr.md)
 - [PNG and APNG](../formats/png.md)

@@ -1,0 +1,5 @@
+BEGMF 'seed'; mfversion 4; BEGPIC 'picture'; colrmode direct; vdcext (0,0) (200,200); 
+BEGPICBODY;
+begtilearray 20 180 0 270 2 1 8 8 0.125 0.125 0 0 0 0; bitonaltile 5 0 (255 255 255) (0 0 0) '' CCCC3333CCCC3333; bitonaltile 1 0 (255 255 255) (0 0 0) ''; endtilearray;
+ENDPIC;
+ENDMF;

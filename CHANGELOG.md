@@ -112,8 +112,13 @@ changes that break code come only in a new major version.
   joins, hatches, patterns, geometric patterns and gradient interiors, closed figures, compound lines, clipping modes,
   protection regions, segments and the alpha ESCAPE 45; parabolic, hyperbolic, B-spline, NURB and Bezier curves; text on a
   compound text path; cell arrays (packed or run length, with a transparent cell colour) and tile arrays (bitmap, run length,
-  CCITT, JPEG and PNG tiles). The cells of a picture are bounded by the context's `SafetyLimits.MaxPixels`. Symbols and
-  application structure attributes are not drawn or read yet, and every element left out is named in a warning.
+  CCITT, JPEG and PNG tiles). The cells of a picture are bounded by the context's `SafetyLimits.MaxPixels`. Symbols of
+  symbol libraries are not drawn, and every element left out is named in a warning.
+- CGM application structures and their WebCGM 2.1 attributes: the new `Metafile.Objects` lists a picture's objects
+  (`MetafileObject`: type, identifier, names, links as `MetafileLink`, hotspot region, view context, tool tip, text, layer,
+  visibility and interactivity), and what is not visible is not drawn.
+- `MetafileFormat` reads CGM: registered in a context, `Raster.Load` and `Raster.Probe` take `.cgm` files (`image/cgm`), and
+  so do the `egami` command and its MCP server.
 - `EmfCanvas` no longer stalls on a nonzero path with many overlapping parts, such as a glyph run drawn thousands of times at
   one point. Repeated copies of its contours are dropped, groups of contours apart from each other are made overlap-free one
   by one, and a path still past a budget of work is filled as an image in the EMF+ part and as vectors in the GDI part, with a
@@ -229,6 +234,11 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: the fonts of a TeX installation. `TexFontLibrary` finds TeX Live and MiKTeX trees and resolves a TFM name to
+  a `TexFont` with its outline, virtual or bitmap font; `TexFontMap` reads pdftex, dvips and dvipdfm maps and `TexEncoding`
+  `.enc` files (`Font.BadTexMap` and `Font.BadTexEncoding` warnings).
+- Egami.Fonts: Type 1 fonts. PFB and PFA files load as a `Typeface` (converted to CFF), and `Type1Font` reads them and the
+  charstrings a PostScript interpreter holds (`Font.BadType1` warnings).
 - Egami.Fonts: `DviCommandReader` (namespace `Egami.Fonts.TeX`) reads the commands of a DVI file without allocating.
 - Egami.Fonts: TeX virtual fonts. `VirtualFont.Load` reads VF files with the checks and repairs of Knuth's VFtoVP: the local
   fonts, and each character's width and packet of DVI commands (`Font.BadVf` warnings).
