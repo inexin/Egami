@@ -235,6 +235,10 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: TeX fonts as typefaces. `TexFont.ToTypeface` makes an OpenType font (CFF) of a TeX font's Type 1, TrueType,
+  OpenType, virtual or bitmap glyphs with the TFM file's widths, its ligatures as GSUB and its kerns as GPOS, so text layout,
+  drawing, subsetting and embedding can use it; bitmap fonts also get an EBDT strike. `TexFont.TypefaceLimits` says where it
+  differs from TeX. Characters go by the Adobe Glyph List names of their glyphs.
 - Egami.Fonts: the fonts of a TeX installation. `TexFontLibrary` finds TeX Live and MiKTeX trees and resolves a TFM name to
   a `TexFont` with its outline, virtual or bitmap font; `TexFontMap` reads pdftex, dvips and dvipdfm maps and `TexEncoding`
   `.enc` files (`Font.BadTexMap` and `Font.BadTexEncoding` warnings).

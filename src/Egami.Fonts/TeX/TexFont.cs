@@ -2,6 +2,32 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Egami.Fonts.TeX;
 
+/// <summary>Where the OpenType typeface of a <see cref="TexFont"/> does not do all that the TeX font does.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/Text.cs" region="tex-typeface"/>
+/// </example>
+[Flags]
+public enum TexTypefaceLimits
+{
+    /// <summary>The typeface has the same glyph widths, ligatures and kerns.</summary>
+    None = 0,
+
+    /// <summary>A ligature that keeps one of its characters goes on differently in OpenType than at TeX's cursor.</summary>
+    CursorLigatures = 1,
+
+    /// <summary>The font has a ligature and kern program for the start of a word, which OpenType cannot express.</summary>
+    LeftBoundary = 2,
+
+    /// <summary>The font ligates or kerns against the end of a word, which OpenType cannot express.</summary>
+    RightBoundary = 4,
+
+    /// <summary>Some character with metrics has no outline or bitmap, or only part of one.</summary>
+    MissingGlyphs = 8,
+
+    /// <summary>A bitmap font's size or a glyph's is past what an EBDT strike holds; the outlines still have the pixels.</summary>
+    NoBitmapStrike = 16,
+}
+
 /// <summary>Where a <see cref="TexFont"/>'s shapes come from.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Text.cs" region="tex-library"/>
@@ -28,6 +54,7 @@ public enum TexFontKind
 public sealed class TexFont
 {
     private readonly TexFontLibrary _library;
+    private Tuple<Typeface, TexTypefaceLimits>? _built;
 
     internal TexFont(TexFontLibrary library, string name, TexFontMetrics metrics, double size, int resolution)
     {
@@ -75,6 +102,57 @@ public sealed class TexFont
 
     /// <summary>Gets the resolution of <see cref="BitmapFont"/>'s file, in dots per inch, or 0.</summary>
     public int BitmapResolution { get; internal set; }
+
+    /// <summary>
+    /// Makes an OpenType font of this TeX font, for text layout, drawing, subsetting and embedding: CFF outlines of its glyphs
+    /// (from its Type 1, TrueType or OpenType outlines, its virtual characters put together, or its bitmaps' pixels) with the
+    /// TFM file's widths, its ligatures as GSUB and its kerns as GPOS. A bitmap font also has an EBLC and EBDT strike. The font
+    /// is made once.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A character is reached by what its glyph name says (Adobe Glyph List), and every code also at U+F000 plus the code. The
+    /// space is TeX's interword space. A unit is 1/4000 of the size, so a width is off by less than 1/8000 of it.
+    /// </para>
+    /// <para>
+    /// <see cref="TexFontMetrics.Shape"/> stays the exact way to set TeX text; <see cref="TypefaceLimits"/> says where the
+    /// typeface differs.
+    /// </para>
+    /// </remarks>
+    /// <returns>The typeface.</returns>
+    /// <exception cref="InvalidOperationException"><see cref="Kind"/> is <see cref="TexFontKind.MetricsOnly"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Text.cs" region="tex-typeface"/>
+    /// </example>
+    public Typeface ToTypeface() => Build(0);
+
+    /// <summary>Gets where the typeface <see cref="ToTypeface"/> makes differs from the TeX font, making it if needed.</summary>
+    /// <exception cref="InvalidOperationException"><see cref="Kind"/> is <see cref="TexFontKind.MetricsOnly"/>.</exception>
+    public TexTypefaceLimits TypefaceLimits
+    {
+        get
+        {
+            Build(0);
+            return BuiltLimits;
+        }
+    }
+
+    internal TexFontLibrary Library => _library;
+
+    internal TexTypefaceLimits BuiltLimits => _built?.Item2 ?? TexTypefaceLimits.None;
+
+    // depth counts the virtual fonts above this one, so a font that uses itself ends.
+    internal Typeface Build(int depth)
+    {
+        if (Volatile.Read(ref _built) is not { } built)
+        {
+            (Typeface face, TexTypefaceLimits limits) = TexTypefaceBuilder.Build(this, depth);
+            var made = Tuple.Create(face, limits);
+            built = Interlocked.CompareExchange(ref _built, made, null) ?? made;
+        }
+
+        return built.Item1;
+    }
 
     /// <summary>Gets the outline font's glyph for a character code.</summary>
     /// <param name="code">The code, 0 to 255 (more for a font with a larger character map).</param>

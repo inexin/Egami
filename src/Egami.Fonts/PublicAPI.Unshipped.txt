@@ -193,9 +193,11 @@ Egami.Fonts.TeX.TexFont.Name.get -> string!
 Egami.Fonts.TeX.TexFont.Path.get -> string?
 Egami.Fonts.TeX.TexFont.Resolution.get -> int
 Egami.Fonts.TeX.TexFont.Size.get -> double
+Egami.Fonts.TeX.TexFont.ToTypeface() -> Egami.Fonts.Typeface!
 Egami.Fonts.TeX.TexFont.TryGetGlyph(int code, out ushort glyph) -> bool
 Egami.Fonts.TeX.TexFont.TryGetLocalFont(int number, out Egami.Fonts.TeX.TexFont? font) -> bool
 Egami.Fonts.TeX.TexFont.Typeface.get -> Egami.Fonts.Typeface?
+Egami.Fonts.TeX.TexFont.TypefaceLimits.get -> Egami.Fonts.TeX.TexTypefaceLimits
 Egami.Fonts.TeX.TexFont.VirtualFont.get -> Egami.Fonts.TeX.VirtualFont?
 Egami.Fonts.TeX.TexFontEmbedding
 Egami.Fonts.TeX.TexFontEmbedding.Full = 2 -> Egami.Fonts.TeX.TexFontEmbedding
@@ -350,6 +352,13 @@ Egami.Fonts.TeX.TexShapedRun
 Egami.Fonts.TeX.TexShapedRun.Characters.get -> System.ReadOnlySpan<Egami.Fonts.TeX.TexShapedCharacter>
 Egami.Fonts.TeX.TexShapedRun.LeadingKern.get -> Egami.Fonts.TeX.TexFixWord
 Egami.Fonts.TeX.TexShapedRun.MissingCount.get -> int
+Egami.Fonts.TeX.TexTypefaceLimits
+Egami.Fonts.TeX.TexTypefaceLimits.CursorLigatures = 1 -> Egami.Fonts.TeX.TexTypefaceLimits
+Egami.Fonts.TeX.TexTypefaceLimits.LeftBoundary = 2 -> Egami.Fonts.TeX.TexTypefaceLimits
+Egami.Fonts.TeX.TexTypefaceLimits.MissingGlyphs = 8 -> Egami.Fonts.TeX.TexTypefaceLimits
+Egami.Fonts.TeX.TexTypefaceLimits.NoBitmapStrike = 16 -> Egami.Fonts.TeX.TexTypefaceLimits
+Egami.Fonts.TeX.TexTypefaceLimits.None = 0 -> Egami.Fonts.TeX.TexTypefaceLimits
+Egami.Fonts.TeX.TexTypefaceLimits.RightBoundary = 4 -> Egami.Fonts.TeX.TexTypefaceLimits
 Egami.Fonts.TeX.VirtualCharacter
 Egami.Fonts.TeX.VirtualCharacter.Code.get -> int
 Egami.Fonts.TeX.VirtualCharacter.Code.init -> void
