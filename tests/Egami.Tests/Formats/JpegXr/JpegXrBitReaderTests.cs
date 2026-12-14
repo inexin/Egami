@@ -104,6 +104,18 @@ public class JpegXrBitReaderTests
         }
     }
 
+    [Fact]
+    public void EveryHalfBecomesTheSameFloatOnVectors()
+    {
+        // Every bit pattern in order, so that each vector holds neighbours, and again with zeros and ordinary values between.
+        int[] halves = [.. Enumerable.Range(0, 1 << 16), .. Enumerable.Range(0, 1 << 16).Select(i => (i & 3) == 0 ? i : i % 3 == 0 ? 0 : 0x3C00)];
+        int[] expected = [.. halves.Select(h => BitConverter.SingleToInt32Bits((float)BitConverter.UInt16BitsToHalf((ushort)h)))];
+
+        JpegXrDecoder.HalfToFloatBits(halves);
+
+        Assert.Equal(expected, halves);
+    }
+
     private static uint Bits(byte[] data, int end, long at, int count)
     {
         uint value = 0;

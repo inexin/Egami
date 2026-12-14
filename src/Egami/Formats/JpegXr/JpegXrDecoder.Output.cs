@@ -375,9 +375,19 @@ internal sealed partial class JpegXrDecoder
         if (_header.Depth is JpegXrOutputDepth.Bd5 or JpegXrOutputDepth.Bd565 or JpegXrOutputDepth.Bd10
             && _header.OutputColor == JpegXrOutputColor.Rgb && !_header.RedBlueSwapped)
         {
-            for (int x = 0; x < _width; x++)
+            Span<int> red = values[.._width];
+            Span<int> blue = values.Slice(2 * _width, _width);
+            int x = 0;
+            for (; x <= red.Length - Vector<int>.Count; x += Vector<int>.Count)
             {
-                (values[x], values[(2 * _width) + x]) = (values[(2 * _width) + x], values[x]);
+                Vector<int> held = new(red[x..]);
+                new Vector<int>(blue[x..]).CopyTo(red[x..]);
+                held.CopyTo(blue[x..]);
+            }
+
+            for (; x < red.Length; x++)
+            {
+                (red[x], blue[x]) = (blue[x], red[x]);
             }
         }
     }
@@ -426,11 +436,7 @@ internal sealed partial class JpegXrDecoder
 
                 break;
             case JpegXrOutputDepth.Bd32S:
-                for (int x = 0; x < values.Length; x++)
-                {
-                    values[x] = (values[x] >> shift) << length;
-                }
-
+                Clip(values, shift, length, int.MinValue, int.MaxValue);
                 break;
             case JpegXrOutputDepth.Bd16F:
                 // The sign and magnitude of a half, from two's complement.
@@ -578,14 +584,6 @@ internal sealed partial class JpegXrDecoder
         return (sign & int.MinValue) | (exponent << 23) | (mantissa << (23 - length));
     }
 
-    private float Float(int value) => _header.Depth switch
-    {
-        JpegXrOutputDepth.Bd16S => value / 8192f,
-        JpegXrOutputDepth.Bd32S => value / 16777216f,
-        JpegXrOutputDepth.Bd16F => (float)BitConverter.UInt16BitsToHalf((ushort)value),
-        _ => BitConverter.Int32BitsToSingle(value),
-    };
-
     // Puts a row of samples into pixels.
     private void Pack(Span<int> values, Span<byte> row)
     {
@@ -609,7 +607,7 @@ internal sealed partial class JpegXrDecoder
         {
             case JpegXrNatural.Gray8:
                 int white = _header.Depth is JpegXrOutputDepth.Bd1White1 or JpegXrOutputDepth.Bd1Black1 ? 255 : 1;
-                for (int x = 0; x < width; x++)
+                for (int x = GrayBytes(first, row, white); x < width; x++)
                 {
                     row[x] = (byte)(first[x] * white);
                 }
@@ -618,7 +616,7 @@ internal sealed partial class JpegXrDecoder
 
             case JpegXrNatural.Gray16:
                 Span<ushort> gray = MemoryMarshal.Cast<byte, ushort>(row);
-                for (int x = 0; x < width; x++)
+                for (int x = GrayWords(first, gray); x < width; x++)
                 {
                     gray[x] = (ushort)first[x];
                 }
@@ -626,18 +624,14 @@ internal sealed partial class JpegXrDecoder
                 break;
 
             case JpegXrNatural.GrayF32:
-                Span<float> luminance = MemoryMarshal.Cast<byte, float>(row);
-                for (int x = 0; x < width; x++)
-                {
-                    luminance[x] = Float(first[x]);
-                }
-
+                ToFloatBits(values[..width]);
+                MemoryMarshal.AsBytes(first).CopyTo(row);
                 break;
 
             case JpegXrNatural.Bgr555 or JpegXrNatural.Bgr565:
                 Span<ushort> words = MemoryMarshal.Cast<byte, ushort>(row);
                 int redAt = _natural == JpegXrNatural.Bgr555 ? 10 : 11;
-                for (int x = 0; x < width; x++)
+                for (int x = PackedWords(values, words, redAt); x < width; x++)
                 {
                     words[x] = (ushort)((first[x] << redAt) | (values[width + x] << 5) | values[(2 * width) + x]);
                 }
@@ -646,7 +640,7 @@ internal sealed partial class JpegXrDecoder
 
             case JpegXrNatural.Rgb10A2:
                 Span<uint> packed = MemoryMarshal.Cast<byte, uint>(row);
-                for (int x = 0; x < width; x++)
+                for (int x = PackedTens(values, packed); x < width; x++)
                 {
                     packed[x] = (uint)(first[x] | (values[width + x] << 10) | (values[(2 * width) + x] << 20)) | 0xC000_0000u;
                 }
@@ -740,19 +734,96 @@ internal sealed partial class JpegXrDecoder
         return x;
     }
 
+    // The packings below work on whole vectors and return how many pixels they took.
+    private static int GrayBytes(ReadOnlySpan<int> values, Span<byte> row, int white)
+    {
+        int x = 0;
+        int step = Vector<byte>.Count;
+        for (; x <= values.Length - step; x += step)
+        {
+            Vector<uint> first = (new Vector<int>(values[x..]) * white).As<int, uint>();
+            Vector<uint> second = (new Vector<int>(values[(x + Vector<int>.Count)..]) * white).As<int, uint>();
+            Vector<uint> third = (new Vector<int>(values[(x + (2 * Vector<int>.Count))..]) * white).As<int, uint>();
+            Vector<uint> fourth = (new Vector<int>(values[(x + (3 * Vector<int>.Count))..]) * white).As<int, uint>();
+            Vector.Narrow(Vector.Narrow(first, second), Vector.Narrow(third, fourth)).CopyTo(row[x..]);
+        }
+
+        return x;
+    }
+
+    private static int GrayWords(ReadOnlySpan<int> values, Span<ushort> row)
+    {
+        int x = 0;
+        for (; x <= values.Length - Vector<ushort>.Count; x += Vector<ushort>.Count)
+        {
+            Vector<uint> first = new Vector<int>(values[x..]).As<int, uint>();
+            Vector<uint> second = new Vector<int>(values[(x + Vector<int>.Count)..]).As<int, uint>();
+            Vector.Narrow(first, second).CopyTo(row[x..]);
+        }
+
+        return x;
+    }
+
+    // 5 bits of blue, 5 or 6 of green and 5 of red, each already within its bits.
+    private int PackedWords(ReadOnlySpan<int> values, Span<ushort> row, int redAt)
+    {
+        int width = _width;
+        int x = 0;
+        for (; x <= width - Vector<ushort>.Count; x += Vector<ushort>.Count)
+        {
+            Vector.Narrow(Word(values, x, width, redAt), Word(values, x + Vector<int>.Count, width, redAt)).CopyTo(row[x..]);
+        }
+
+        return x;
+
+        static Vector<uint> Word(ReadOnlySpan<int> values, int x, int width, int redAt) =>
+            (Vector.ShiftLeft(new Vector<int>(values[x..]), redAt) | Vector.ShiftLeft(new Vector<int>(values[(width + x)..]), 5)
+                | new Vector<int>(values[((2 * width) + x)..])).As<int, uint>();
+    }
+
+    private int PackedTens(ReadOnlySpan<int> values, Span<uint> row)
+    {
+        int width = _width;
+        int x = 0;
+        Vector<int> opaque = new(unchecked((int)0xC000_0000u));
+        for (; x <= width - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            (new Vector<int>(values[x..]) | Vector.ShiftLeft(new Vector<int>(values[(width + x)..]), 10)
+                | Vector.ShiftLeft(new Vector<int>(values[((2 * width) + x)..]), 20) | opaque).As<int, uint>().CopyTo(row[x..]);
+        }
+
+        return x;
+    }
+
     // The first channels of each pixel, as bytes.
     private void Bytes(ReadOnlySpan<int> values, Span<byte> row, int step, int channels)
     {
         int width = _width;
+        int first = step == 4 && channels == 4 && BitConverter.IsLittleEndian ? PackedBytes(values, row) : 0;
         for (int c = 0; c < channels; c++)
         {
             // Raw color with alpha reaches here with alpha as its fourth channel.
             ReadOnlySpan<int> source = values.Slice(c * width, width);
-            for (int x = 0; x < width; x++)
+            for (int x = first; x < width; x++)
             {
                 row[(x * step) + c] = (byte)source[x];
             }
         }
+    }
+
+    private int PackedBytes(ReadOnlySpan<int> values, Span<byte> row)
+    {
+        int width = _width;
+        int x = 0;
+        Vector<int> low = new(255);
+        for (; x <= width - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            ((new Vector<int>(values[x..]) & low) | Vector.ShiftLeft(new Vector<int>(values[(width + x)..]) & low, 8)
+                | Vector.ShiftLeft(new Vector<int>(values[((2 * width) + x)..]) & low, 16)
+                | Vector.ShiftLeft(new Vector<int>(values[((3 * width) + x)..]), 24)).As<int, byte>().CopyTo(row[(4 * x)..]);
+        }
+
+        return x;
     }
 
     private void Words(ReadOnlySpan<int> values, Span<byte> row, int step, int channels, int opaque)
@@ -872,18 +943,74 @@ internal sealed partial class JpegXrDecoder
         }
     }
 
-    // BD32F samples are their floats' bits already.
+    // Replaces samples by their floats' bits, which BD32F samples are already.
     private void ToFloatBits(Span<int> values)
     {
-        if (_header.Depth == JpegXrOutputDepth.Bd32F)
+        switch (_header.Depth)
         {
-            return;
+            case JpegXrOutputDepth.Bd16S:
+                FixedToFloatBits(values, 1f / 8192);
+                break;
+            case JpegXrOutputDepth.Bd32S:
+                FixedToFloatBits(values, 1f / 16777216);
+                break;
+            case JpegXrOutputDepth.Bd16F:
+                HalfToFloatBits(values);
+                break;
+        }
+    }
+
+    private static void FixedToFloatBits(Span<int> values, float unit)
+    {
+        int x = 0;
+        Vector<float> scale = new(unit);
+        for (; x <= values.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector.AsVectorInt32(Vector.ConvertToSingle(new Vector<int>(values[x..])) * scale).CopyTo(values[x..]);
         }
 
-        for (int x = 0; x < values.Length; x++)
+        for (; x < values.Length; x++)
         {
-            values[x] = BitConverter.SingleToInt32Bits(Float(values[x]));
+            values[x] = BitConverter.SingleToInt32Bits(values[x] * unit);
         }
+    }
+
+    // Zeros and normal halves are moved to a float's bits on whole vectors; a vector with another kind, which is rare, is
+    // converted one at a time.
+    internal static void HalfToFloatBits(Span<int> values)
+    {
+        int x = 0;
+        Vector<int> signBit = new(0x8000);
+        Vector<int> magnitudeBits = new(0x7FFF);
+        Vector<int> smallest = new(0x0400);
+        Vector<int> infinity = new(0x7C00);
+        Vector<int> rebias = new((127 - 15) << 23);
+        for (; x <= values.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> value = new(values[x..]);
+            Vector<int> magnitude = value & magnitudeBits;
+            Vector<int> zero = Vector.Equals(magnitude, Vector<int>.Zero);
+            Vector<int> normal = Vector.GreaterThanOrEqual(magnitude, smallest) & Vector.LessThan(magnitude, infinity);
+            if (!Vector.EqualsAll(zero | normal, Vector<int>.AllBitsSet))
+            {
+                for (int i = x; i < x + Vector<int>.Count; i++)
+                {
+                    values[i] = HalfBits(values[i]);
+                }
+
+                continue;
+            }
+
+            Vector<int> bits = Vector.ShiftLeft(magnitude, 13) + rebias;
+            (Vector.ShiftLeft(value & signBit, 16) | Vector.AndNot(bits, zero)).CopyTo(values[x..]);
+        }
+
+        for (; x < values.Length; x++)
+        {
+            values[x] = HalfBits(values[x]);
+        }
+
+        static int HalfBits(int value) => BitConverter.SingleToInt32Bits((float)BitConverter.UInt16BitsToHalf((ushort)value));
     }
 
     private bool IsYccConverted => !_raw && _header.OutputColor is JpegXrOutputColor.Yuv420 or JpegXrOutputColor.Yuv422 or JpegXrOutputColor.Yuv444;
