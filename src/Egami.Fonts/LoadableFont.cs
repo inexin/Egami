@@ -27,7 +27,7 @@ public sealed class LoadableFontResult
     /// <summary>
     /// Gets what was added or changed to make the font loadable, in the order done: <c>sfnt version</c>, <c>head (from bhed)</c>,
     /// <c>EBLC (from bloc)</c>, <c>EBDT (from bdat)</c>, <c>cmap (3,1)</c> or <c>cmap (3,10)</c>, <c>name (Windows)</c>, <c>OS/2</c>
-    /// and <c>post</c>. Empty when the face had everything a Windows loader wants.
+    /// and <c>post</c>, and <c>sfnt tables (from Type 1)</c> first for a Type 1 font. Empty when the face had everything a Windows loader wants.
     /// </summary>
     public IReadOnlyList<string> Added { get; }
 }
@@ -48,12 +48,17 @@ public sealed class LoadableFontResult
 /// <c>bdat</c> tables become <c>head</c>, <c>EBLC</c> and <c>EBDT</c>, which they equal in layout. Tables the font already has are
 /// never changed, and a face that needs nothing is written back as it is.
 /// </para>
+/// <para>
+/// A Type 1 font (PFB or PFA) becomes an OpenType font: its CFF conversion with the sfnt tables around it, a character map from
+/// its glyph names (Adobe Glyph List) and its encoding (U+F000 plus the code), and its own widths. It has no kerning or
+/// ligatures: those are in its metrics file.
+/// </para>
 /// <para>The result is a single font, whether the face came from a collection, a .dfont file, a suitcase or a WOFF file.</para>
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Text.cs" region="loadable"/>
 /// </example>
-public static class LoadableFont
+public static partial class LoadableFont
 {
     private static readonly uint s_bhed = new FontTag("bhed").Value, s_bloc = new FontTag("bloc").Value, s_bdat = new FontTag("bdat").Value,
         s_eblc = new FontTag("EBLC").Value, s_ebdt = new FontTag("EBDT").Value, s_os2 = new FontTag("OS/2").Value;
@@ -81,6 +86,11 @@ public static class LoadableFont
     public static LoadableFontResult Make(Typeface face)
     {
         ArgumentNullException.ThrowIfNull(face);
+        if (face.Container == FontFileKind.Type1)
+        {
+            return FromType1(face);
+        }
+
         if (face.IsBareCff)
         {
             throw new ArgumentException("A bare CFF font has no sfnt tables to make loadable; subset it to OpenType CFF first.", nameof(face));

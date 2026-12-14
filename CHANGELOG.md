@@ -151,6 +151,10 @@ changes that break code come only in a new major version.
 
 ## Egami.Cli 1.7.0 (unreleased)
 
+- `font info` also describes Type 1 fonts and TeX's TFM, VF, PK, GF, encoding and map files.
+- `font convert` also makes OpenType, WOFF2 or WOFF fonts of Type 1 fonts and of TeX fonts given by their TFM file.
+- `font convert` and `font info` take font names of an installed TeX Live or MiKTeX with `--tex`. The MCP tools
+  `font_convert` and `font_info` follow.
 - `egami font convert --loadable` writes a face made loadable as TTF, WOFF or WOFF2 (TTF by default), from a TTF or a
   Macintosh `.dfont` or suitcase; `--face` picks the font of a collection or resource fork, and the command says what it added.
 - `egami convert --cog` writes a Cloud Optimized GeoTIFF, as do the other commands that write, the `save` step (`--cog`, `"cog":
@@ -235,6 +239,8 @@ changes that break code come only in a new major version.
 
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: `LoadableFont.Make` makes an OpenType font of a Type 1 font: its CFF conversion with the sfnt tables, a
+  character map from its glyph names and encoding, and its widths.
 - Egami.Fonts: TeX fonts as typefaces. `TexFont.ToTypeface` makes an OpenType font (CFF) of a TeX font's Type 1, TrueType,
   OpenType, virtual or bitmap glyphs with the TFM file's widths, its ligatures as GSUB and its kerns as GPOS, so text layout,
   drawing, subsetting and embedding can use it; bitmap fonts also get an EBDT strike. `TexFont.TypefaceLimits` says where it

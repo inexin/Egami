@@ -996,22 +996,22 @@ Options:
   --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
-  convert <inputs>  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.
+  convert <inputs>  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs. Type 1 fonts (PFB, PFA) and TeX fonts (a TFM file, or a name with --tex) become OpenType, WOFF2 or WOFF fonts.
   subset <inputs>   Subset fonts to the characters a page uses and write WOFF2 (the default), WOFF, TTF or OTF. By default the subset keeps every glyph the layout tables can substitute and those tables cut down to the kept glyphs, renumbered from 0, so it shapes the text as the full font does; prints the glyphs kept, the characters the font lacks and the sizes.
-  info <inputs>     Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered.
+  info <inputs>     Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered. Also Type 1 fonts and TeX's TFM, VF, PK, GF, encoding and map files, and with --tex what an installed TeX has for a font name.
 ```
 
 ### font convert
 
 ```text
 Description:
-  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.
+  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs. Type 1 fonts (PFB, PFA) and TeX fonts (a TFM file, or a name with --tex) become OpenType, WOFF2 or WOFF fonts.
 
 Usage:
   egami font convert <inputs>... [options]
 
 Arguments:
-  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex.
 
 Options:
   -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output. The extension picks the format.
@@ -1020,6 +1020,7 @@ Options:
   --metadata <file>                    An XML file to store as the WOFF or WOFF2 extended metadata block, replacing the source's.
   --loadable                           Make the font loadable by Windows and other loaders: add a Windows Unicode character map, Windows names, OS/2 and post tables where the font lacks them (Macintosh fonts often do), and write TTF, WOFF or WOFF2 (TTF by default). Reads Macintosh .dfont files and suitcases too.
   --face <index>                       With --loadable, which font of a collection or a .dfont file or suitcase to write, from 0; needed when the input has more than one. [default: -1]
+  --tex                                The inputs are names of fonts of the installed TeX Live or MiKTeX, such as cmr10 or ptmr8t, not files.
   -r, --recursive                      Take every font in folders given as inputs, at any depth.
   -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
   --in-place                           Allow outputs to replace their inputs; without -o, each input is written over in its own format.
@@ -1041,7 +1042,7 @@ Usage:
   egami font subset <inputs>... [options]
 
 Arguments:
-  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex.
 
 Options:
   -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output. The extension picks the format.
@@ -1072,19 +1073,20 @@ Options:
 
 ```text
 Description:
-  Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered.
+  Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered. Also Type 1 fonts and TeX's TFM, VF, PK, GF, encoding and map files, and with --tex what an installed TeX has for a font name.
 
 Usage:
   egami font info <inputs>... [options]
 
 Arguments:
-  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex.
 
 Options:
   --json                               Write JSON, with every name, table and block, and the coverage as a CSS unicode-range.
   -r, --recursive                      Take every font in folders given as inputs, at any depth.
   -j, --jobs <count>                   How many files to read at once; 0 (the default) for one per processor.
   --fail-fast                          Stop at the first file that fails.
+  --tex                                The inputs are names of fonts of the installed TeX Live or MiKTeX, such as cmr10 or ptmr8t, not files.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.

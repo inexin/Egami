@@ -243,7 +243,7 @@ internal sealed partial class TexTypefaceBuilder
         return clean.Length > 0 ? clean : "TeXFont";
     }
 
-    private static byte[] Names(string family, bool bold, bool italic, string postScript)
+    internal static byte[] Names(string family, bool bold, bool italic, string postScript)
     {
         string style = bold ? italic ? "Bold Italic" : "Bold" : italic ? "Italic" : "Regular";
         string[] values = [family, style, postScript, $"{family} {style}", "Version 1.0", postScript];

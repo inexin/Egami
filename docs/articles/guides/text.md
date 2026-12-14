@@ -591,6 +591,13 @@ and accented characters (`seac`). Hints are dropped. A Type 1 font has no Unicod
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#type1-charstrings)]
 
+`LoadableFont.Make` makes an OpenType font of a Type 1 font, so programs that take no PFB take it, and `WebFontWriter` makes
+WOFF2 of that. Characters come from the glyph names (Adobe Glyph List), and the font's own encoding is at U+F000 plus the
+code. A PFB has no kerns or ligatures: for a TeX font, `TexFont.ToTypeface` adds them from the metrics. `egami font convert`
+does both from a shell, and `egami font info` describes PFB, PFA and TeX's files.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#type1-opentype)]
+
 ## Recipes
 
 Short answers to common tasks in this area. Each one compiles and runs in Egami's test run.

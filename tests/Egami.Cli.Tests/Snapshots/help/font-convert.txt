@@ -1,11 +1,11 @@
 Description:
-  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.
+  Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs. Type 1 fonts (PFB, PFA) and TeX fonts (a TFM file, or a name with --tex) become OpenType, WOFF2 or WOFF fonts.
 
 Usage:
   egami font convert <inputs>... [options]
 
 Arguments:
-  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+  <inputs>  Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex.
 
 Options:
   -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output. The extension picks the format.
@@ -14,6 +14,7 @@ Options:
   --metadata <file>                    An XML file to store as the WOFF or WOFF2 extended metadata block, replacing the source's.
   --loadable                           Make the font loadable by Windows and other loaders: add a Windows Unicode character map, Windows names, OS/2 and post tables where the font lacks them (Macintosh fonts often do), and write TTF, WOFF or WOFF2 (TTF by default). Reads Macintosh .dfont files and suitcases too.
   --face <index>                       With --loadable, which font of a collection or a .dfont file or suitcase to write, from 0; needed when the input has more than one. [default: -1]
+  --tex                                The inputs are names of fonts of the installed TeX Live or MiKTeX, such as cmr10 or ptmr8t, not files.
   -r, --recursive                      Take every font in folders given as inputs, at any depth.
   -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
   --in-place                           Allow outputs to replace their inputs; without -o, each input is written over in its own format.

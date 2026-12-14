@@ -2595,6 +2595,8 @@ static void LoadType1(Stream stream)
                 {
                     _ = (face.GetGlyphName((ushort)g), face.GetAdvance((ushort)g), face.GetGlyphExtents((ushort)g));
                 }
+
+                _ = Egami.Fonts.LoadableFont.Make(face).Data.Length;
             }
             catch (EgamiException)
             {

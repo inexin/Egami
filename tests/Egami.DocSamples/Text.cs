@@ -1207,6 +1207,14 @@ public class Text
         Typeface squareFace = made.CreateTypeface();
         #endregion
 
+        #region type1-opentype
+        // An OpenType font of a Type 1 font: its outlines and widths, a character map from its glyph names, and names.
+        byte[] otf = LoadableFont.Make(Typeface.FromFile(path)).Data.ToArray();
+        byte[] woff2 = WebFontWriter.Write(otf);
+        #endregion
+
+        Assert.NotEqual(0, Typeface.FromMemory(otf).GetGlyph('A'));
+        Assert.Equal(FontFileKind.Woff2, FontLoader.Probe(woff2).Kind);
         Assert.True(squareFace.TryGetGlyphByName("square", out ushort glyph));
         Assert.Equal(700, squareFace.GetAdvance(glyph));
         Assert.Equal(200, squareFace.GetGlyphExtents(glyph).XMax);
