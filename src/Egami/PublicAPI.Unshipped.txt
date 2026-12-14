@@ -127,6 +127,8 @@ Egami.Metadata.MetadataEditOptions.Blocks.init -> void
 Egami.Metadata.MetadataEditOptions.Equals(Egami.Metadata.MetadataEditOptions? other) -> bool
 Egami.Metadata.MetadataEditOptions.KeepExifThumbnail.get -> bool
 Egami.Metadata.MetadataEditOptions.KeepExifThumbnail.init -> void
+Egami.Metadata.MetadataEditOptions.KeepOtherData.get -> bool
+Egami.Metadata.MetadataEditOptions.KeepOtherData.init -> void
 Egami.Metadata.MetadataEditOptions.MetadataEditOptions() -> void
 Egami.Metadata.MetadataEditOptions.Recovery.get -> Egami.Formats.RecoveryMode
 Egami.Metadata.MetadataEditOptions.Recovery.init -> void
@@ -134,6 +136,7 @@ Egami.Metadata.MetadataEditResult
 Egami.Metadata.MetadataEditResult.BytesAfter.get -> long
 Egami.Metadata.MetadataEditResult.BytesBefore.get -> long
 Egami.Metadata.MetadataEditResult.ChangedBlocks.get -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataEditResult.DroppedOtherData.get -> bool
 Egami.Metadata.MetadataEditResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<Egami.EgamiDiagnostic>!
 Egami.Metadata.RasterMetadata.RemoveGps() -> void
 Egami.Metadata.RasterMetadata.SetArtist(params string![]! names) -> void

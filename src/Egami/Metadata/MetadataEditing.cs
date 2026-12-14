@@ -46,6 +46,15 @@ public sealed record MetadataEditOptions
     /// <summary>Gets whether the EXIF thumbnail is kept. Defaults to <see langword="true"/>.</summary>
     public bool KeepExifThumbnail { get; init; } = true;
 
+    /// <summary>
+    /// Gets whether a JPEG keeps what is neither its main image nor metadata: the images and video after the first image's end (HDR
+    /// gain maps, depth maps, motion-photo video) and the application segments that are not a metadata block, the JFIF header or
+    /// Adobe's color marker, such as a camera's own. When <see langword="false"/>, they are left out whatever
+    /// <see cref="Blocks"/> says, as are the Photoshop resources other than IPTC. Other formats keep everything. Defaults to
+    /// <see langword="true"/>.
+    /// </summary>
+    public bool KeepOtherData { get; init; } = true;
+
     /// <summary>Gets how a damaged file is handled. Defaults to <see cref="RecoveryMode.Lenient"/>.</summary>
     public RecoveryMode Recovery { get; init; } = RecoveryMode.Lenient;
 }
@@ -56,16 +65,23 @@ public sealed record MetadataEditOptions
 /// </example>
 public sealed class MetadataEditResult
 {
-    internal MetadataEditResult(MetadataBlocks changed, long before, long after, IReadOnlyList<EgamiDiagnostic> warnings)
+    internal MetadataEditResult(MetadataBlocks changed, bool dropped, long before, long after, IReadOnlyList<EgamiDiagnostic> warnings)
     {
+        DroppedOtherData = dropped;
         ChangedBlocks = changed;
         BytesBefore = before;
         BytesAfter = after;
         Warnings = warnings;
     }
 
-    /// <summary>Gets the blocks that were rewritten or removed. <see cref="MetadataBlocks.None"/> means nothing changed.</summary>
+    /// <summary>
+    /// Gets the blocks that were rewritten or removed. <see cref="MetadataBlocks.None"/>, with <see cref="DroppedOtherData"/>
+    /// <see langword="false"/>, means nothing changed.
+    /// </summary>
     public MetadataBlocks ChangedBlocks { get; }
+
+    /// <summary>Gets whether data was left out because <see cref="MetadataEditOptions.KeepOtherData"/> is <see langword="false"/>.</summary>
+    public bool DroppedOtherData { get; }
 
     /// <summary>Gets the source file's size in bytes.</summary>
     public long BytesBefore { get; }

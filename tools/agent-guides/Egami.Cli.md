@@ -135,7 +135,7 @@ each returns one message naming the tools to call.
 - Writing over the originals: egami refuses unless `--in-place`. Write to a new folder with `-o out/{name}.{ext}`.
 - Converting or using `--reencode` to change metadata: `metadata set`, `strip` and `copy` edit JPEG, PNG, WebP, GIF, TIFF,
   DNG, PSD, AVIF, HEIC and JPEG XL files without re-encoding. Removing only the position is `metadata set --remove-gps`, not
-  `strip`. Read the warnings: they say what a format could not hold and what other images in a file still carry.
+  `strip`. A `strip` without `--keep` also drops a JPEG's gain map and other extra images. Read the warnings: they say what a format could not hold and what other images in a file still carry.
 - Anonymizing a DICOM tree into one folder: series often name their files alike (`IM0001`), and egami refuses outputs that
   clash. Keep the folders with `-o "anon/{dir}/{name}.dcm"`. Without `--key` or `--save-key` each run draws a new key, so
   UIDs differ from one run to the next.

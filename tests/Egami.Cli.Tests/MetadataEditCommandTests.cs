@@ -3,6 +3,7 @@ using System.Text.Json;
 using Egami.Cli.Commands;
 using Egami.Cli.Host;
 using Egami.Formats;
+using Egami.Formats.Jpeg;
 using Egami.Metadata;
 
 namespace Egami.Cli.Tests;
@@ -203,6 +204,32 @@ public sealed class MetadataEditCommandTests : IDisposable
 
         ToolRun again = _tool.Run("metadata", "strip", name, "-o", "again.png");
         Assert.Contains("re-encoded", again.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyAStripThatKeepsNothingDropsTheImagesAfterTheFirst()
+    {
+        string name = _tool.Copy("gainmap/uhdr-default.jpg", "hdr.jpg");
+        Assert.Equal(0, _tool.Run("metadata", "strip", name, "-o", "kept.jpg", "--keep", "icc").Code);
+        using (Raster kept = Raster.Load(_tool.PathOf("kept.jpg")))
+        {
+            Assert.NotNull(((JpegDetails)kept.Metadata.FormatDetails!).MultiPicture);
+        }
+
+        ToolRun run = _tool.Run("metadata", "strip", name, "--in-place");
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Contains("removed other data", run.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning", run.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(((JpegDetails)Raster.ReadMetadata(_tool.PathOf(name)).FormatDetails!).MultiPicture);
+        Assert.Equal([0xFF, 0xD9], File.ReadAllBytes(_tool.PathOf(name))[^2..]);
+
+        // Bytes after the image and no metadata left to change: still written.
+        long clean = new FileInfo(_tool.PathOf(name)).Length;
+        File.AppendAllText(_tool.PathOf(name), "trailer");
+        ToolRun again = _tool.Run("metadata", "strip", name, "--in-place");
+        Assert.Contains("edited without re-encoding; removed other data", again.Text, StringComparison.Ordinal);
+        Assert.Equal(clean, new FileInfo(_tool.PathOf(name)).Length);
+        Assert.Contains("nothing to change", _tool.Run("metadata", "strip", name, "--in-place").Text, StringComparison.Ordinal);
     }
 
     [Fact]

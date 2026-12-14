@@ -40,15 +40,15 @@ internal static class MetadataEdits
     /// Edits one input into <paramref name="path"/>. A file edited over itself is left untouched when nothing changes; every
     /// output is written beside its target and then put in its place, so a failure leaves what was there.
     /// </summary>
-    public static MetadataEditResult Write(CliSession session, InputSource input, string path, Action<RasterMetadata> edit)
+    public static MetadataEditResult Write(CliSession session, InputSource input, string path, Action<RasterMetadata> edit, MetadataEditOptions? options = null)
     {
         // The result carries every warning, and the report prints them, so they are not also written as they happen.
         EgamiContext context = session.Context with { Diagnostics = null };
         if (input.File.Path is { } source && Batch.SamePath(path, source))
         {
             session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
-            MetadataEditResult changed = Raster.EditMetadata(source, edit, context: context);
-            if (changed.ChangedBlocks != MetadataBlocks.None)
+            MetadataEditResult changed = Raster.EditMetadata(source, edit, options, context);
+            if (changed.ChangedBlocks != MetadataBlocks.None || changed.DroppedOtherData)
             {
                 session.Written.Enqueue(path);
             }
@@ -60,7 +60,7 @@ internal static class MetadataEdits
         Output.Write(session, path, destination =>
         {
             using Stream stream = input.Open(session);
-            result = Raster.EditMetadata(stream, destination, edit, context: context);
+            result = Raster.EditMetadata(stream, destination, edit, options, context);
         });
         return result!;
     }
@@ -90,7 +90,7 @@ internal static class MetadataEdits
             }
 
             string sizes = string.Create(CultureInfo.InvariantCulture, $"{result.BytesBefore} -> {result.BytesAfter} bytes");
-            if (result.ChangedBlocks == MetadataBlocks.None)
+            if (result.ChangedBlocks == MetadataBlocks.None && !result.DroppedOtherData)
             {
                 text.WriteLine(done.InPlace
                     ? $"{done.Display}: nothing to change; the file is left as it is"
@@ -98,7 +98,9 @@ internal static class MetadataEdits
             }
             else
             {
-                text.WriteLine($"{done.Display}: edited without re-encoding; changed {Names(result.ChangedBlocks)}; {sizes}; wrote {to}");
+                string what = result.ChangedBlocks == MetadataBlocks.None ? "removed other data"
+                    : $"changed {Names(result.ChangedBlocks)}{(result.DroppedOtherData ? " and removed other data" : string.Empty)}";
+                text.WriteLine($"{done.Display}: edited without re-encoding; {what}; {sizes}; wrote {to}");
             }
 
             foreach (EgamiDiagnostic warning in result.Warnings)

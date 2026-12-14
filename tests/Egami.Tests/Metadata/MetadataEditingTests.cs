@@ -180,6 +180,56 @@ public class MetadataEditingTests
         }
     }
 
+    [Theory]
+    [InlineData("uhdr-default.jpg")]
+    [InlineData("adobe-xmp.jpg")]
+    [InlineData("apple-gainmap-new.jpg")]
+    public void WithoutOtherDataOnlyTheFirstImageAndItsMetadataRemain(string name)
+    {
+        byte[] jpeg = File.ReadAllBytes(Path.Combine(Images, "gainmap", name));
+        MpfData source = ((JpegDetails)Raster.ReadMetadata(jpeg).FormatDetails!).MultiPicture!;
+
+        (byte[] output, MetadataEditResult result) = Edit(jpeg, _ => { }, new MetadataEditOptions { KeepOtherData = false });
+
+        Assert.True(result.DroppedOtherData);
+        Assert.Equal(MetadataBlocks.None, result.ChangedBlocks);
+        Assert.Empty(result.Warnings);
+        Assert.Equal((jpeg.Length, output.Length), (result.BytesBefore, result.BytesAfter));
+        Assert.True(output.Length < jpeg.Length - source.Images[1].Length);
+        Assert.Equal([0xFF, 0xD9], output[^2..]);
+        Assert.Null(((JpegDetails)Raster.ReadMetadata(output).FormatDetails!).MultiPicture);
+        Assert.Equal(Pixels(jpeg), Pixels(output));
+        Assert.False(Edit(output, _ => { }, new MetadataEditOptions { KeepOtherData = false }).Result.DroppedOtherData);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WithoutOtherDataSegmentsAreDroppedBeforeAndBetweenScansAndAfterTheImage(bool progressive)
+    {
+        using Raster<Rgb8> raster = Gradient(640, 480);
+        Fill(raster.Metadata);
+        using MemoryStream stream = new();
+        raster.Save(stream, JpegFormat.Info, new JpegWriterOptions { Progressive = progressive });
+        byte[] plain = stream.ToArray();
+        byte[] camera = [0xFF, 0xE4, 0x00, 0x08, (byte)'M', (byte)'a', (byte)'k', (byte)'e', (byte)'r', 0];
+        byte[] comment = [0xFF, 0xFE, 0x00, 0x04, (byte)'h', (byte)'i'];
+
+        // A camera's segment after SOI; in a progressive file also a comment before the second scan; and data after the EOI.
+        int second = plain.AsSpan().LastIndexOf([(byte)0xFF, (byte)0xDA]);
+        byte[] jpeg = progressive
+            ? [.. plain[..2], .. camera, .. plain[2..second], .. comment, .. camera, .. plain[second..], .. "trailer"u8]
+            : [.. plain[..2], .. camera, .. plain[2..], .. "trailer"u8];
+
+        (byte[] kept, MetadataEditResult unchanged) = Edit(jpeg, _ => { });
+        (byte[] output, MetadataEditResult result) = Edit(jpeg, _ => { }, new MetadataEditOptions { KeepOtherData = false });
+
+        Assert.Equal(jpeg, kept);
+        Assert.False(unchanged.DroppedOtherData);
+        Assert.True(result.DroppedOtherData);
+        Assert.Equal(plain, output);
+    }
+
     [Fact]
     public void ANewExifBlockSaysWhereTheChromaSits()
     {

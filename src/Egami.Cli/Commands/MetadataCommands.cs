@@ -149,14 +149,17 @@ internal static class MetadataCommands
         Command command = new(
             "strip",
             "Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, "
-            + "or an output in another format, are written again, which a lossy format allows only with --reencode.");
+            + "or an output in another format, are written again, which a lossy format allows only with --reencode. Without --keep, an "
+            + "edited JPEG also loses its images after the first (gain maps, depth maps, motion video) and segments that are not metadata.");
         options.AddTo(command, read: false);
         command.Options.Add(keep);
         command.Options.Add(reencode);
         command.SetAction(result =>
         {
             HashSet<string> kept = ParseBlocks(result.GetValue(keep), "--keep");
-            return Edit(session, result, options, reencode, "metadata-strip", () => metadata => Strip(metadata, kept));
+            // A strip that keeps nothing also drops what is not metadata: images after the first and a camera's own segments.
+            MetadataEditOptions? edit = kept.Count == 0 ? new() { KeepOtherData = false } : null;
+            return Edit(session, result, options, reencode, "metadata-strip", () => metadata => Strip(metadata, kept), edit);
         });
         return command;
     }
@@ -198,7 +201,8 @@ internal static class MetadataCommands
     /// writing the image again. Then says which of the two each file got.
     /// </summary>
     private static int Edit(
-        CliSession session, System.CommandLine.ParseResult result, ImageOptions options, Option<bool> reencode, string name, Func<Action<RasterMetadata>> change)
+        CliSession session, System.CommandLine.ParseResult result, ImageOptions options, Option<bool> reencode, string name, Func<Action<RasterMetadata>> change,
+        MetadataEditOptions? editing = null)
     {
         BatchOptions batch = options.Batch(session, result);
         List<InputFile> inputs = options.ExpandInputs(session, result);
@@ -221,7 +225,7 @@ internal static class MetadataCommands
                     {
                         try
                         {
-                            MetadataEditResult edited = MetadataEdits.Write(session, input, path, edit);
+                            MetadataEditResult edited = MetadataEdits.Write(session, input, path, edit, editing);
                             done[input.File.Index] = new(input.File.Display, path, format.Name, own || (input.File.Path is { } p && Batch.SamePath(p, path)), edited);
                             return [path];
                         }

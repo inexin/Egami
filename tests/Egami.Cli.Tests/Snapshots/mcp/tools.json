@@ -1652,7 +1652,7 @@
     {
       "name": "metadata_strip",
       "title": "egami metadata strip",
-      "description": "Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.",
+      "description": "Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode. Without --keep, an edited JPEG also loses its images after the first (gain maps, depth maps, motion video) and segments that are not metadata.",
       "inputSchema": {
         "type": "object",
         "properties": {

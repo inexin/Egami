@@ -97,6 +97,10 @@ edits a GIF, which keeps the XMP copy.
 
 - Everything from the first scan to the end of the file is copied byte for byte, including images after the first (HDR gain
   maps, depth maps, motion-photo video). The Multi-Picture Format index is updated to point at them.
+- `MetadataEditOptions.KeepOtherData = false` leaves out those images and the segments that are not metadata, such as a
+  camera's own, and `DroppedOtherData` says that it did. `egami metadata strip` without `--keep` does this. A strip that
+  keeps a block keeps them: a gain map counts as part of the image, but one that is described in XMP may not be applied once
+  the XMP is removed (`Metadata.GainMapMetadataRemoved`).
 - XMP too big for one segment is split into standard and extended XMP, and read back whole.
 - `Resolution` goes into the JFIF segment, and into EXIF's resolution tags when the file has them.
 - A comment is the `Text` key `"Comment"`. JPEG has no place for other keys (`Metadata.TextNotStored`).

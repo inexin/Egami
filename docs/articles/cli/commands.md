@@ -620,7 +620,7 @@ Options:
 Commands:
   show <inputs>   Show every piece of metadata an image holds.
   set <inputs>    Set metadata values in image files without re-encoding them, in EXIF, XMP and IPTC alike.
-  strip <inputs>  Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
+  strip <inputs>  Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode. Without --keep, an edited JPEG also loses its images after the first (gain maps, depth maps, motion video) and segments that are not metadata.
   copy <inputs>   Copy metadata from one image to others. A file whose format can be edited keeps its pixels as they are; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
 ```
 
@@ -685,7 +685,7 @@ Options:
 
 ```text
 Description:
-  Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode.
+  Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, or an output in another format, are written again, which a lossy format allows only with --reencode. Without --keep, an edited JPEG also loses its images after the first (gain maps, depth maps, motion video) and segments that are not metadata.
 
 Usage:
   egami metadata strip <inputs>... [options]
