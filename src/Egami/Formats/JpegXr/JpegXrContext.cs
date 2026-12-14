@@ -5,15 +5,15 @@ namespace Egami.Formats.JpegXr;
 /// <summary>An adaptive scan order: positions that receive nonzero values move towards the front (T.832 adaptive scan).</summary>
 internal sealed class JpegXrScan
 {
-    private readonly int[] _order = new int[16];
-    private readonly int[] _total = new int[16];
+    // Each scan index's position in the low byte and, above it, how often it has been taken.
+    private readonly int[] _entries = new int[16];
 
     /// <summary>Restores the starting order and counts, as at the start of a tile.</summary>
     public void Reset(ReadOnlySpan<byte> order)
     {
         for (int i = 0; i < 16; i++)
         {
-            _order[i] = order[i];
+            _entries[i] = order[i];
         }
 
         ResetTotals();
@@ -22,10 +22,10 @@ internal sealed class JpegXrScan
     /// <summary>Restores the counts, not the order: done every sixteen macroblocks of a tile.</summary>
     public void ResetTotals()
     {
-        _total[0] = short.MaxValue;
+        _entries[0] = (short.MaxValue << 8) | (_entries[0] & 255);
         for (int i = 1; i < 16; i++)
         {
-            _total[i] = 32 - (2 * (i - 1));
+            _entries[i] = ((32 - (2 * (i - 1))) << 8) | (_entries[i] & 255);
         }
     }
 
@@ -33,15 +33,22 @@ internal sealed class JpegXrScan
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Take(int index)
     {
-        int position = _order[index];
-        _total[index]++;
-        if (index > 0 && _total[index] > _total[index - 1])
+        int[] entries = _entries;
+        int entry = entries[index] + 256;
+        entries[index] = entry;
+        if (index > 0)
         {
-            (_total[index], _total[index - 1]) = (_total[index - 1], _total[index]);
-            (_order[index], _order[index - 1]) = (_order[index - 1], _order[index]);
+            int before = entries[index - 1];
+
+            // Whether this one's count is now the greater, whatever the positions are.
+            if ((entry | 255) > (before | 255))
+            {
+                entries[index] = before;
+                entries[index - 1] = entry;
+            }
         }
 
-        return position;
+        return entry & 255;
     }
 }
 

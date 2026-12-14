@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Egami.Formats.JpegXr;
 
@@ -433,7 +434,7 @@ internal sealed partial class JpegXrDecoder
                 break;
             case JpegXrOutputDepth.Bd16F:
                 // The sign and magnitude of a half, from two's complement.
-                for (int x = 0; x < values.Length; x++)
+                for (int x = Halves(values, shift); x < values.Length; x++)
                 {
                     int value = values[x] >> shift;
                     int sign = value >> 31;
@@ -442,7 +443,7 @@ internal sealed partial class JpegXrDecoder
 
                 break;
             case JpegXrOutputDepth.Bd32F:
-                for (int x = 0; x < values.Length; x++)
+                for (int x = FloatBitsVectors(values, shift, _header.Primary.ExponentBias, length); x < values.Length; x++)
                 {
                     values[x] = FloatBits(values[x] >> shift, _header.Primary.ExponentBias, length);
                 }
@@ -466,6 +467,54 @@ internal sealed partial class JpegXrDecoder
 
                 break;
         }
+    }
+
+    // FloatBits on whole vectors; returns how many samples it took. A vector with a value below the smallest normal mantissa,
+    // which has to be shifted up, is done one value at a time.
+    internal static int FloatBitsVectors(Span<int> values, int shift, int exponentBias, int length)
+    {
+        int x = 0;
+        Vector<int> fraction = new((1 << length) - 1);
+        Vector<int> rebias = new(127 - exponentBias);
+        Vector<int> signBit = new(int.MinValue);
+        for (; x <= values.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> value = Vector.ShiftRightArithmetic(new Vector<int>(values[x..]), shift);
+            Vector<int> sign = Vector.ShiftRightArithmetic(value, 31);
+            Vector<int> magnitude = (value ^ sign) - sign;
+            Vector<int> exponent = Vector.ShiftRightLogical(magnitude, length);
+            Vector<int> zero = Vector.Equals(magnitude, Vector<int>.Zero);
+            if (Vector.EqualsAny(Vector.ConditionalSelect(zero, Vector<int>.One, exponent), Vector<int>.Zero))
+            {
+                for (int i = x; i < x + Vector<int>.Count; i++)
+                {
+                    values[i] = FloatBits(values[i] >> shift, exponentBias, length);
+                }
+
+                continue;
+            }
+
+            Vector<int> bits = (sign & signBit) | Vector.ShiftLeft(exponent + rebias, 23) | Vector.ShiftLeft(magnitude & fraction, 23 - length);
+            Vector.AndNot(bits, zero).CopyTo(values[x..]);
+        }
+
+        return x;
+    }
+
+    // The same on whole vectors; returns how many samples it took.
+    private static int Halves(Span<int> values, int shift)
+    {
+        int x = 0;
+        Vector<int> magnitude = new(0x7FFF);
+        Vector<int> half = new(0xFFFF);
+        for (; x <= values.Length - Vector<int>.Count; x += Vector<int>.Count)
+        {
+            Vector<int> value = Vector.ShiftRightArithmetic(new Vector<int>(values[x..]), shift);
+            Vector<int> sign = Vector.ShiftRightArithmetic(value, 31);
+            ((((value & magnitude) ^ sign) - sign) & half).CopyTo(values[x..]);
+        }
+
+        return x;
     }
 
     private static void Clip(Span<int> values, int shift, int length, int low, int high)
@@ -497,7 +546,7 @@ internal sealed partial class JpegXrDecoder
     }
 
     // The bits of the float a BD32F sample stands for: an exponent biased by EXP_BIAS over a LEN_MANTISSA bit mantissa.
-    private static int FloatBits(int value, int exponentBias, int length)
+    internal static int FloatBits(int value, int exponentBias, int length)
     {
         int one = 1 << length;
         int sign = value >> 31;
@@ -653,7 +702,7 @@ internal sealed partial class JpegXrDecoder
     private void Rgb(ReadOnlySpan<int> values, Span<byte> row)
     {
         int width = _width;
-        for (int x = 0; x < width - 1; x++)
+        for (int x = RgbVectors(values, row); x < width - 1; x++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(row[(x * 3)..], Rgb(values, x));
         }
@@ -661,6 +710,34 @@ internal sealed partial class JpegXrDecoder
         uint last = Rgb(values, width - 1);
         Span<byte> end = row.Slice((width - 1) * 3, 3);
         (end[0], end[1], end[2]) = ((byte)last, (byte)(last >> 8), (byte)(last >> 16));
+    }
+
+    // Four pixels at a time: twelve bytes of a vector's sixteen, the rest the next four's to overwrite. Returns how many
+    // pixels it took.
+    private int RgbVectors(ReadOnlySpan<int> values, Span<byte> row)
+    {
+        if (!Vector128.IsHardwareAccelerated || !BitConverter.IsLittleEndian)
+        {
+            return 0;
+        }
+
+        int width = _width;
+        ref int red = ref MemoryMarshal.GetReference(values[..width]);
+        ref int green = ref MemoryMarshal.GetReference(values.Slice(width, width));
+        ref int blue = ref MemoryMarshal.GetReference(values.Slice(2 * width, width));
+        ref byte to = ref MemoryMarshal.GetReference(row[..(3 * width)]);
+        Vector128<int> low = Vector128.Create(255);
+        int x = 0;
+        for (; x <= width - 6; x += 4)
+        {
+            Vector128<int> pixels = (Vector128.LoadUnsafe(ref red, (nuint)x) & low)
+                | ((Vector128.LoadUnsafe(ref green, (nuint)x) & low) << 8)
+                | ((Vector128.LoadUnsafe(ref blue, (nuint)x) & low) << 16);
+            Vector128.Shuffle(pixels.AsByte(), Vector128.Create((byte)0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 3, 7, 11, 15))
+                .StoreUnsafe(ref to, (nuint)(3 * x));
+        }
+
+        return x;
     }
 
     // The first channels of each pixel, as bytes.
@@ -682,6 +759,12 @@ internal sealed partial class JpegXrDecoder
     {
         int width = _width;
         Span<ushort> target = MemoryMarshal.Cast<byte, ushort>(row);
+        if (channels == 3 && BitConverter.IsLittleEndian)
+        {
+            Triples(values, row[..(2 * step * width)], step, HasAlpha && step == 4, (ushort)opaque);
+            return;
+        }
+
         for (int c = 0; c < channels; c++)
         {
             ReadOnlySpan<int> source = values.Slice(c * width, width);
@@ -691,17 +774,62 @@ internal sealed partial class JpegXrDecoder
             }
         }
 
-        if (channels == 3 && step == 4)
+    }
+
+    // Three channels of 16 bits, and with a step of four a fourth.
+    private void Triples(ReadOnlySpan<int> values, Span<byte> row, int step, bool alpha, ushort opaque)
+    {
+        int width = _width;
+        ReadOnlySpan<int> red = values[..width];
+        ReadOnlySpan<int> green = values.Slice(width, width);
+        ReadOnlySpan<int> blue = values.Slice(2 * width, width);
+        ReadOnlySpan<int> coverage = alpha ? values.Slice(Channels * width, width) : default;
+        Span<ushort> target = MemoryMarshal.Cast<byte, ushort>(row);
+        int x = 0;
+        if (Vector128.IsHardwareAccelerated)
         {
-            ReadOnlySpan<int> alpha = HasAlpha ? values.Slice(Channels * width, width) : default;
-            for (int x = 0; x < width; x++)
+            ref int r = ref MemoryMarshal.GetReference(red);
+            ref int g = ref MemoryMarshal.GetReference(green);
+            ref int b = ref MemoryMarshal.GetReference(blue);
+            ref byte to = ref MemoryMarshal.GetReference(row[..(2 * step * width)]);
+            Vector128<int> low = Vector128.Create(0xFFFF);
+            Vector128<int> fourth = Vector128.Create((int)opaque);
+
+            // Four pixels at a time, two to a vector. With a step of three each vector's last four bytes are the next pixels'
+            // to overwrite, so the last pixels are left to the loop below.
+            for (; x <= width - 6; x += 4)
             {
-                target[(x * 4) + 3] = (ushort)(HasAlpha ? alpha[x] : opaque);
+                Vector128<int> last = alpha ? Vector128.LoadUnsafe(ref MemoryMarshal.GetReference(coverage[x..])) : fourth;
+                Vector128<int> rg = (Vector128.LoadUnsafe(ref r, (nuint)x) & low) | (Vector128.LoadUnsafe(ref g, (nuint)x) << 16);
+                Vector128<int> ba = (Vector128.LoadUnsafe(ref b, (nuint)x) & low) | (last << 16);
+                Vector128<int> first = Vector128.Shuffle(Vector128.Create(rg.GetLower(), ba.GetLower()), Vector128.Create(0, 2, 1, 3));
+                Vector128<int> second = Vector128.Shuffle(Vector128.Create(rg.GetUpper(), ba.GetUpper()), Vector128.Create(0, 2, 1, 3));
+                if (step == 4)
+                {
+                    first.AsByte().StoreUnsafe(ref to, (nuint)(8 * x));
+                    second.AsByte().StoreUnsafe(ref to, (nuint)((8 * x) + 16));
+                }
+                else
+                {
+                    Vector128<byte> three = Vector128.Create((byte)0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 6, 7, 14, 15);
+                    Vector128.Shuffle(first.AsByte(), three).StoreUnsafe(ref to, (nuint)(6 * x));
+                    Vector128.Shuffle(second.AsByte(), three).StoreUnsafe(ref to, (nuint)((6 * x) + 12));
+                }
+            }
+        }
+
+        for (; x < width; x++)
+        {
+            Span<ushort> pixel = target.Slice(x * step, step);
+            (pixel[0], pixel[1], pixel[2]) = ((ushort)red[x], (ushort)green[x], (ushort)blue[x]);
+            if (step == 4)
+            {
+                pixel[3] = alpha ? (ushort)coverage[x] : opaque;
             }
         }
     }
 
-    private void Floats(ReadOnlySpan<int> values, Span<byte> row, int step)
+    private void Floats(Span<int> values, Span<byte> row, int step)
     {
         int width = _width;
         Span<float> target = MemoryMarshal.Cast<byte, float>(row);
@@ -720,23 +848,41 @@ internal sealed partial class JpegXrDecoder
             return;
         }
 
-        for (int c = 0; c < 3; c++)
+        // Every sample becomes its float's bits first; YCC is converted to RGB floats in place before this.
+        if (!IsYccConverted)
         {
-            ReadOnlySpan<int> source = values.Slice(c * width, width);
-            for (int x = 0; x < width; x++)
-            {
-                // YCC is converted to RGB floats in place.
-                target[(x * step) + c] = IsYccConverted ? BitConverter.Int32BitsToSingle(source[x]) : Float(source[x]);
-            }
+            ToFloatBits(values[..(3 * width)]);
         }
 
-        if (step == 4)
+        Span<int> alpha = step == 4 && HasAlpha ? values.Slice(Channels * width, width) : default;
+        ToFloatBits(alpha);
+        ReadOnlySpan<int> red = values[..width];
+        ReadOnlySpan<int> green = values.Slice(width, width);
+        ReadOnlySpan<int> blue = values.Slice(2 * width, width);
+        Span<int> pixels = MemoryMarshal.Cast<byte, int>(row);
+        int one = BitConverter.SingleToInt32Bits(1);
+        for (int x = 0; x < width; x++)
         {
-            ReadOnlySpan<int> alpha = HasAlpha ? values.Slice(Channels * width, width) : default;
-            for (int x = 0; x < width; x++)
+            Span<int> pixel = pixels.Slice(x * step, step);
+            (pixel[0], pixel[1], pixel[2]) = (red[x], green[x], blue[x]);
+            if (step == 4)
             {
-                target[(x * 4) + 3] = HasAlpha ? Float(alpha[x]) : 1;
+                pixel[3] = alpha.IsEmpty ? one : alpha[x];
             }
+        }
+    }
+
+    // BD32F samples are their floats' bits already.
+    private void ToFloatBits(Span<int> values)
+    {
+        if (_header.Depth == JpegXrOutputDepth.Bd32F)
+        {
+            return;
+        }
+
+        for (int x = 0; x < values.Length; x++)
+        {
+            values[x] = BitConverter.SingleToInt32Bits(Float(values[x]));
         }
     }
 

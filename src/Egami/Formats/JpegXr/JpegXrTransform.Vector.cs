@@ -74,6 +74,7 @@ internal static partial class JpegXrTransform
         c = Low(upperAb, upperCd).AsInt32();
         d = High(upperAb, upperCd).AsInt32();
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Vector128<T> Low<T>(Vector128<T> x, Vector128<T> y)
             where T : struct
         {
@@ -85,6 +86,7 @@ internal static partial class JpegXrTransform
             return typeof(T) == typeof(int) ? AdvSimd.Arm64.ZipLow(x.AsInt32(), y.AsInt32()).As<int, T>() : AdvSimd.Arm64.ZipLow(x.AsInt64(), y.AsInt64()).As<long, T>();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Vector128<T> High<T>(Vector128<T> x, Vector128<T> y)
             where T : struct
         {
