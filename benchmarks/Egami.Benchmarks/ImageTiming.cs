@@ -157,6 +157,7 @@ internal static class ImageTiming
             YuvRaster<byte> yuv = YuvRaster.FromRaster(Hd.Value, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
             return () => yuv.CopyFrom(rgba);
         };
+        CgmTiming.Add(scenarios);
         return scenarios;
     }
 
